@@ -47,6 +47,7 @@ pub mod ray;
 pub mod recipe;
 pub mod region;
 pub mod rtsim;
+pub mod seamcraft;
 pub mod skillset_builder;
 pub mod slowjob;
 pub mod spiral;

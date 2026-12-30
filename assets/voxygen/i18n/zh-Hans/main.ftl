@@ -6,29 +6,32 @@ main-creating_world = 创建世界中
 main-tip = 小提示:
 main-unbound_key_tip = 自由
 main-notice =
-    欢迎来到 Veloren Alpha 版本！
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    在你开始享受游戏之前，请注意以下几点：
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - 这是非常前期的 alpha 版本，你会遇到不少bug、未完成的玩法、未完善的游戏机制以及缺失的功能。
+    Before you dive into the fun, please keep a few things in mind:
 
-    - 如果你有建设性的意见反馈或是bug汇报，可以通过 Reddit、GitLab 或者我们的 Discord 服务器联系我们。
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - Veloren是开源的。你可以基于GPL3协议免费游玩、修改和重新发布游戏。
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - Veloren 是一个非营利的社区项目， 参与该项目的都是志愿者。
-    如果想在项目中看到你的身影，欢迎加入我们的开发团队！
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    感谢你抽出宝贵的时间阅读此通知，希望你喜欢这款游戏！
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ 开发团队
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    关于多人模式：
+    About multiplayer mode:
 
-    请注意，您需要一个账号才能在启用了身份验证的服务器上游玩。
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    您可以在以下网址创建账号：
-    https://veloren.net/account/
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-singleplayer-new = 新建
 main-singleplayer-delete = 删除
 main-singleplayer-regenerate = 重新生成
@@ -100,7 +103,7 @@ loading-tips =
     .a11 = 和其他人一起游玩时! 按下 '{ $gameinput-social }' 查看在线玩家.
     .a12 = 按下 '{ $gameinput-dance }' 跳舞!
     .a13 = 按下 '{ $gameinput-glide }' 可以打开滑翔翼并立刻起飞
-    .a14 = Veloren 处于Pre-Alpha阶段. 我们每天都在努力改善它!
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a15 = 如果您想加入开发团队或与我们聊天,请加入我们的Discord服务器.
     .a16 = 你可以在设置中的生命栏中切换显示你的生命状态.
     .a17 = 坐在篝火旁(同时按下 '{ $gameinput-sit }' 键),会缓慢恢复血量.

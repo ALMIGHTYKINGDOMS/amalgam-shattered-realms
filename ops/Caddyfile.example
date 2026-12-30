@@ -1,0 +1,34 @@
+# Example Caddy reverse proxy for an Amalgam deployment.
+#
+# Replace every example.org name with your real domain before use. Caddy gets
+# and renews TLS certificates automatically.
+#
+# Run the services first (see ops/README.md):
+#   amalgam-auth --bind 127.0.0.1:8081 --trust-proxy --db /var/lib/amalgam/auth/auth.sqlite
+# and publish the website/ folder on the main host.
+#
+# The account service must use HTTPS for every non-localhost name, because
+# release builds of the game client reject plain HTTP auth URLs.
+# The game server itself is not HTTP: open TCP 14004 (and UDP 14006 for the
+# query port) on the host firewall and point a DNS record at the machine.
+
+# Account service host. Build the game with
+#   AMALGAM_AUTH_SERVER_URL=https://auth.example.org
+# (no trailing slash, no path).
+auth.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8081
+}
+
+# Main website host. /account and /account/* go to the account service so the
+# account portal appears under the same domain as the website.
+example.org {
+	encode zstd gzip
+	handle /account* {
+		reverse_proxy 127.0.0.1:8081
+	}
+	handle {
+		root * ./website
+		file_server
+	}
+}

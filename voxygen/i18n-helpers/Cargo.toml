@@ -16,5 +16,6 @@ i18n = {package = "veloren-client-i18n", path = "../../client/i18n"}
 tracing = { workspace = true }
 
 [dev-dependencies]
+fluent-syntax = "0.12"
 rand = { workspace = true }
 vek = { workspace = true }

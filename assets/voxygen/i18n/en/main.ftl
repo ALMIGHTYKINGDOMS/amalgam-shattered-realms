@@ -15,13 +15,13 @@ main-notice =
 
     - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - For feedback or bug reports about this rebrand, contact the Amalgam maintainers through the support channel or repository where you obtained the build. Please do not send Amalgam-specific reports to the upstream Veloren project.
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
     - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
     - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    - Online play currently uses Veloren's account and authentication services. See the multiplayer note below.
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
 
     Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
 
@@ -29,10 +29,10 @@ main-notice =
 main-login_process =
     About multiplayer mode:
 
-    Amalgam currently uses Veloren's account and authentication services for online play.
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    You need a Veloren account to play on servers with authentication enabled. You can create one at:
-    https://veloren.net/account/
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-singleplayer-new = New
 main-singleplayer-delete = Delete
 main-singleplayer-regenerate = Regenerate

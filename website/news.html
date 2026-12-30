@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Amalgam devlog: own account service and defaults, asset audit, CC0 placeholder soundtrack, and the identity pass.">
+<title>News | Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/amalgam-icon-256.png" type="image/png">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/amalgam-horizontal.svg" alt="Amalgam: The Shattered Realms - home" width="220" height="73"></a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="self-host.html">Self-host</a></li>
+      <li><a href="news.html">News</a></li>
+      <li><a href="credits.html">Credits</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+<h1>News and devlog</h1>
+<p>Short notes on what changed. The full list is in <code>CHANGELOG.md</code> in the repository.</p>
+
+<article class="card" id="live">
+  <p class="eyebrow">2026-12-30 &middot; Release</p>
+  <h2>Source on GitHub and website on Cloudflare Pages</h2>
+  <p>The source code is now public at <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">ALMIGHTYKINGDOMS/amalgam-shattered-realms</a>, and this website is live at <a href="https://amalgam-shattered-realms.pages.dev/" rel="noopener noreferrer">amalgam-shattered-realms.pages.dev</a> on Cloudflare Pages. GitHub Actions runs the brand check, the website check, and the Rust tests on every push.</p>
+  <p>The AppStream metadata now lists owned homepage, source, issue tracker, help, and contact links, and the first-run notice sends bug reports to the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">issue tracker</a>. That clears six of the seven release gates; the upstream Discord application ID is still open.</p>
+  <p>Still not live: the public account service and game server (no host or domain yet), public downloads, and the Discord app. The 73 uncredited soundtrack files, 3 noncommercial-only models, and native review of the five draft translations are also still open.</p>
+</article>
+
+<article class="card" id="services">
+  <p class="eyebrow">2026-12-30 &middot; Services</p>
+  <h2>Own account service, own defaults, and the website</h2>
+  <p>Amalgam now has its own account and login service in <code>services/amalgam-auth</code>. It speaks the same HTTP JSON protocol as the game client: register, generate a token, verify a token, and look up names. It also serves a browser account portal for sign-up, sign-in, password change, game session sign-out, and account deletion.</p>
+  <p>Passwords stay compatible with the game client: the client sends its usual argon2 prehash, and the service stores a second argon2id hash with a random salt. Game tokens expire after 30 days. Login and sign-up have simple rate limits.</p>
+  <p>The client and server now default to our own services: account URL <code>http://localhost:8081</code>, server address <code>localhost:14004</code>. The values live in <code>common/src/brand.rs</code> and can be replaced at build time for a public domain.</p>
+  <p>This website source, the server registry format, the self-host guide, backup script, and proxy example are in the repository too. The static website is now live; the account service and game server are not hosted yet. The tests cover the login protocol and the portal; a full in-window client login and join is still to be tested.</p>
+</article>
+
+<article class="card" id="audit">
+  <p class="eyebrow">2026-12-30 &middot; Audit</p>
+  <h2>Asset audit and improvement list</h2>
+  <p>The asset audit now has 658 rows: 582 documented, 73 soundtrack files without a recorded license, and 3 models that are noncommercial only. The new <a href="credits.html">credits page</a> is built from that table.</p>
+  <p><code>docs/amalgam/IMPROVEMENTS.md</code> lists the work in priority order: own servers and accounts, website jobs, gameplay, onboarding, audio, and release engineering.</p>
+</article>
+
+<article class="card" id="soundtrack">
+  <p class="eyebrow">2026-12-30 &middot; Audio</p>
+  <h2>CC0 placeholder soundtrack</h2>
+  <p>Seven restricted Veloren-only tracks were replaced with original CC0 procedural placeholders made by <code>scripts/generate_placeholder_music.py</code>. They are stand-ins for the real score.</p>
+</article>
+
+<article class="card" id="identity">
+  <p class="eyebrow">2026-12-29 &middot; Brand</p>
+  <h2>The Amalgam identity pass</h2>
+  <p>The name, mark, icons, desktop metadata, window title, and English player copy moved from Veloren to Amalgam: The Shattered Realms. The code, binary names, save format, and multiplayer protocol stay compatible with Veloren 0.18.0.</p>
+</article>
+</main>
+<footer class="site-footer">
+  <p>Amalgam: The Shattered Realms is an independent community rebrand of <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>. It is not affiliated with or endorsed by the Veloren project. Code is licensed under GPL-3.0-or-later.</p>
+  <p><a href="privacy.html">Privacy</a> &middot; <a href="credits.html">Credits and licenses</a> &middot; <a href="self-host.html">Self-host a server</a></p>
+  <p><a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">Source code on GitHub</a> &middot; <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">Report an issue</a></p>
+</footer>
+</body>
+</html>

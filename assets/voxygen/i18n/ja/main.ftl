@@ -5,32 +5,32 @@ main-connecting = 接続中
 main-creating_world = 世界を生成中
 main-tip = ヒント:
 main-notice =
-    Velorenアルファ版へようこそ！
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    楽しいゲームへ飛び込む前に、いくつか注意事項があります。
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - このゲームは、非常に開発初期状態のアルファ版ゲームです。バグ、極めて未完成なゲーム性、洗練されていない操作性、不足している機能が予想されます。
+    Before you dive into the fun, please keep a few things in mind:
 
-    - あなたが建設的なフィードバックやバグ報告をしたいなら、Reddit、GitLab、コミュニティのDiscordサーバーから英語で私たちにご連絡ください。
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - VelorenはGPL 3のオープンソースライセンスの下に提供されています。つまり、あなたはゲームを自由に遊んだり、改造したりコピーできます
-     （派生した作品もGPL 3の下ならばという条件でです）
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - Velorenは非営利のコミュニティプロジェクトで、作業をしている人も全員、無償のボランティアです。
-    気に入ったなら、開発チームやアートチームにぜひご参加ください。
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    このお知らせを読んでいただき、ありがとうございます。それではゲームを楽しんでください！
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ Veloren開発チームより
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    ログインについてのご案内
+    About multiplayer mode:
 
-    認証が必要なサーバーでプレイするには
-    アカウントが必要です。
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    アカウントは、以下のURLで作成できます。
-
-    https://veloren.net/account/
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-login-server_not_found = サーバーが見つかりません
 main-login-authentication_error = サーバーで認証エラーです
 main-login-failed_auth_server_url_invalid = 認証サーバーへの接続に失敗しました
@@ -64,7 +64,7 @@ loading-tips =
     .a11 = 誰かと一緒に遊ぶのは楽しいですよね！{ $gameinput-social }キーを押すと誰がオンラインかわかります。
     .a12 = { $gameinput-dance }キーを押すとダンスします。パーティ！
     .a13 = { $gameinput-glide }キーを押すとグライダーが開いて空を攻略できます。
-    .a14 = Velorenは、まだアルファ版です。私たちは日々、改善のためにベストを尽くしています！
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a15 = 開発チームに参加したい方や私たちとチャットしたい方はDiscordサーバーに参加しましょう。
     .a16 = 体力バーに表示される体力量の表示は、設定で切り替えられます。
     .a17 = { $gameinput-sit }キーを押して焚き火のそばに座ると体力がゆっくり回復します

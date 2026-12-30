@@ -112,6 +112,22 @@ def check_code() -> None:
         'pub const WINDOW_CLASS: &str = "amalgam";',
     )
     require_text("common/src/lib.rs", "pub mod brand;")
+    require_text(
+        "common/src/brand.rs",
+        "pub const AUTH_SERVER_URL",
+        "pub const OFFICIAL_SERVER_ADDRESS",
+    )
+
+    require_text("Cargo.toml", '"services/amalgam-auth"')
+    for rel in (
+        "services/amalgam-auth/Cargo.toml",
+        "services/amalgam-auth/src/main.rs",
+        "services/amalgam-auth/src/store.rs",
+        "services/amalgam-auth/src/http.rs",
+        "services/amalgam-auth/src/portal.rs",
+        "services/amalgam-auth/tests/service.rs",
+    ):
+        check((ROOT / rel).is_file(), f"missing Amalgam auth service file: {rel}")
 
     window = forbid_text("voxygen/src/window.rs", '.with_title("Veloren")', '"net.veloren.veloren", "veloren"')
     check(".with_title(common::brand::WINDOW_TITLE)" in window, "window.rs must use brand::WINDOW_TITLE")
@@ -144,8 +160,14 @@ def check_code() -> None:
     require_text("server/src/settings/server_description.rs", "This is the best Amalgam server")
     require_text(
         "server/src/settings/mod.rs",
-        'auth_server_address: Some("https://auth.veloren.net".into())',
+        'auth_server_address: Some(common::brand::AUTH_SERVER_URL.into())',
     )
+    require_text(
+        "voxygen/src/settings/networking.rs",
+        "brand::OFFICIAL_SERVER_ADDRESS",
+        "brand::AUTH_SERVER_URL",
+    )
+    forbid_text("voxygen/src/settings/networking.rs", "server.veloren.net", "auth.veloren.net")
     require_text("voxygen/Cargo.toml", 'desktopFile = "./assets/voxygen/com.amalgam.shatteredrealms.desktop"')
 
 
@@ -154,11 +176,32 @@ def check_copy_and_packaging() -> None:
         "assets/voxygen/i18n/en/main.ftl",
         "Welcome to the pre-alpha build of Amalgam: The Shattered Realms!",
         "Amalgam is a community rebrand built on the open-source Veloren project.",
-        "Amalgam currently uses Veloren's account and authentication services for online play.",
-        "https://veloren.net/account/",
+        "Amalgam servers use Amalgam accounts.",
+        "Online play uses Amalgam's own account service by default.",
+    )
+    check(
+        re.search(r"https?://[^\s]+/account/", en_main) is not None,
+        "assets/voxygen/i18n/en/main.ftl multiplayer note must give an account URL ending in /account/",
     )
     check("Welcome to the alpha version of Veloren!" not in en_main, "English welcome notice still uses the old Veloren intro")
+    check(
+        "https://veloren.net/account/" not in en_main,
+        "English multiplayer note still points at the upstream Veloren account page",
+    )
     check(".a14 = Veloren" not in en_main, "English loading tip a14 still brands the game as Veloren")
+    check(
+        "https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" in en_main,
+        "English welcome notice must give the Amalgam issue tracker URL as the support destination",
+    )
+    for locale in ("de", "es", "fr", "pt-BR", "ru"):
+        locale_path = ROOT / "assets" / "voxygen" / "i18n" / locale / "main.ftl"
+        locale_main = locale_path.read_text(encoding="utf-8", errors="replace")
+        check(
+            "http://localhost:8081/account/" in locale_main
+            and "Welcome to the pre-alpha build of Amalgam" not in locale_main
+            and "Amalgam servers use Amalgam accounts." not in locale_main,
+            f"assets/voxygen/i18n/{locale}/main.ftl needs a translated notice, login note, and account URL",
+        )
     forbid_text("assets/voxygen/i18n/en/item/armor/armor.ftl", "byways of Veloren.")
 
     desktop = require_text(
@@ -244,8 +287,18 @@ def check_release_gates() -> None:
 
     settings = (ROOT / "server/src/settings/mod.rs").read_text(encoding="utf-8", errors="replace")
     check(
-        'Some("https://auth.veloren.net".into())' not in settings,
-        "release blocker: default authentication still points at auth.veloren.net; launch an Amalgam auth service and migrate the default",
+        "auth.veloren.net" not in settings,
+        "release blocker: default authentication still points at auth.veloren.net; use the Amalgam auth service",
+    )
+
+    networking = (ROOT / "voxygen/src/settings/networking.rs").read_text(encoding="utf-8", errors="replace")
+    check(
+        "server.veloren.net" not in networking,
+        "release blocker: client default server list still points at server.veloren.net; point it at an Amalgam server or registry",
+    )
+    check(
+        "auth.veloren.net" not in networking,
+        "release blocker: client trusted auth servers still point at auth.veloren.net; point them at the Amalgam auth service",
     )
 
     metainfo = (ROOT / "assets/voxygen/com.amalgam.shatteredrealms.metainfo.xml").read_text(

@@ -5,15 +5,25 @@ main-connecting = Свързване
 main-creating_world = Създаване на свят
 main-tip = Съвет:
 main-notice =
-    r#Добре дошли в алфа версията на Велорен!
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    Преди да се впуснете в приключения, моля имайте няколно неща предвид:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    Това е много ранен стадий на играта. Очаквайте бъгове, незавършен геймплей, недоизпипани механик и липсващи функии.
+    Before you dive into the fun, please keep a few things in mind:
 
-    Благодаяря ви за отделеното време, надяваме се, че ще се насладите на играта!
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    Разработчиците на Велорен#
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
+
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
+
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
+
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login-server_not_found = Сървърът не е намерен
 main-login-server_full = Сървърът е пълен
 main-login-server_shut_down = Спиране на съврвър

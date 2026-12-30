@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Self-host guide for an Amalgam server: build the server and account service, settings, accounts, ports, admins, backups, and public deployment.">
+<title>Self-host a server | Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/amalgam-icon-256.png" type="image/png">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/amalgam-horizontal.svg" alt="Amalgam: The Shattered Realms - home" width="220" height="73"></a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="self-host.html">Self-host</a></li>
+      <li><a href="news.html">News</a></li>
+      <li><a href="credits.html">Credits</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+<h1>Self-host an Amalgam server</h1>
+<p>You can run a server and its account service from this repository. The guide uses the same commands on Windows and Linux. Get the source from <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms</a>.</p>
+
+<h2>1. Build</h2>
+<p>Install the pinned Rust toolchain (<code>nightly-2026-06-13</code>, see <code>rust-toolchain</code>), then:</p>
+<pre><code>cargo build --release --bin amalgam-auth
+cargo build --release --bin veloren-server-cli</code></pre>
+<p>The server and account service do not use the shader compiler, so they build without <code>shaderc</code>.</p>
+
+<h2>2. Start the account service</h2>
+<pre><code>./target/release/amalgam-auth</code></pre>
+<p>Defaults: it listens on <code>127.0.0.1:8081</code> and creates <code>userdata/auth/auth.sqlite</code>. The account portal is at <code>/account/</code>. Options: <code>--bind</code>, <code>--db</code>, <code>--token-days</code>, <code>--close-registration</code>, <code>--trust-proxy</code>, <code>--insecure-cookies</code> (plain-HTTP local test only). Each option has an <code>AMALGAM_AUTH_*</code> environment variable. Reset a forgotten password with <code>amalgam-auth reset-password &lt;username&gt;</code>.</p>
+
+<h2>3. Start the game server</h2>
+<pre><code>./target/release/veloren-server-cli</code></pre>
+<p>The first run writes <code>userdata/server/server_config/settings.ron</code> and the world database <code>userdata/server/saves/db.sqlite</code>. It listens on TCP 14004 and queries on UDP 14006. The default account address is our own service: <code>http://localhost:8081</code>.</p>
+
+<h2>4. Accounts</h2>
+<ul>
+  <li><strong>Own account service (default):</strong> players create an account on the portal and sign in with the same username and password in the client.</li>
+  <li><strong>Another Amalgam account service:</strong> set <code>auth_server_address</code> to its URL and make sure players trust that URL in the client.</li>
+  <li><strong>No auth:</strong> <code>veloren-server-cli --no-auth</code> accepts any username. Use it for LAN tests only, never for a public server.</li>
+</ul>
+
+<h2>5. Server settings</h2>
+<p>Edit <code>userdata/server/server_config/settings.ron</code> and restart the server. The main fields:</p>
+<ul>
+  <li><code>server_name</code> and <code>description.ron</code> in the same folder.</li>
+  <li><code>max_players</code> (default 100). Measure what your machine holds before promising a cap.</li>
+  <li><code>auth_server_address</code>, <code>gameserver_protocols</code>, <code>query_address</code>.</li>
+  <li><code>moderation.automod</code> and <code>moderation.banned_words_files</code> (word lists in <code>server_config</code>).</li>
+  <li><code>world_seed</code> or <code>map_file</code> to pick a world.</li>
+</ul>
+<p>Open TCP 14004 (and UDP 14006 if you want the query port) in your firewall. The server CLI's status web page binds to localhost port 14005 by default; do not expose it to the internet.</p>
+
+<h2>6. Admins and moderation</h2>
+<p>Add or remove roles with the server CLI (the account service resolves the username):</p>
+<pre><code>veloren-server-cli admin add &lt;username&gt; moderator
+veloren-server-cli admin add &lt;username&gt; admin
+veloren-server-cli admin remove &lt;username&gt;</code></pre>
+<p>Roles are stored in <code>admins.ron</code>. Bans and whitelist records live in <code>banlist.ron</code> and <code>whitelist.ron</code> in <code>server_config</code>. Write your rules and appoint at least one moderator before you open the server.</p>
+
+<h2>7. Backups</h2>
+<pre><code>python ops/backup_world.py --source userdata/server/saves --dest backups --keep 14</code></pre>
+<p>The script uses the SQLite backup function, so it is safe while the server runs, and keeps dated copies. Copy backups off the machine and test a restore on a test world.</p>
+
+<h2 id="public">8. Public deployment</h2>
+<ol>
+  <li>Get a domain and a host. Point an auth host (for example <code>auth.example.org</code>) at the account service through a TLS reverse proxy (see <code>ops/Caddyfile.example</code>). Point the main host at the <code>website/</code> folder and proxy <code>/account</code> to the account service.</li>
+  <li>Build the client and the server with your addresses. Build both with the same values: these environment variables are read at compile time by <code>common/src/brand.rs</code>:</li>
+</ol>
+<pre><code>AMALGAM_AUTH_SERVER_URL=https://auth.example.org
+AMALGAM_SERVER_ADDRESS=play.example.org:14004</code></pre>
+<ol start="3">
+  <li>Use HTTPS for the auth URL and no trailing slash or path. Release clients refuse plain HTTP except on localhost.</li>
+  <li>Run the account service with <code>--trust-proxy</code> behind the proxy so rate limits use real client addresses. Keep its bind address on localhost or a private network.</li>
+  <li>If you run a public account service, update its URL in <code>assets/voxygen/i18n/en/main.ftl</code> and the other locale files. Then run <code>python scripts/check-amalgam-brand.py --release</code>.</li>
+  <li>See <code>ops/README.md</code> and <code>ops/</code> for the proxy example, service examples, and the official server runbook.</li>
+</ol>
+
+<h2>9. List your server</h2>
+<p>Add an entry to <code>website/servers.json</code> (format: <code>website/servers.schema.json</code>) and run <code>python scripts/build_website.py</code>. Run <code>python scripts/build_website.py --check</code> before you publish.</p>
+
+<h2>10. Licenses</h2>
+<p>The server code is GPL-3.0-or-later. If you give binaries to other people, give them the source or a written offer to get it. Game assets keep their own licenses; keep <code>assets/credits.ron</code> with any copy of the game.</p>
+</main>
+<footer class="site-footer">
+  <p>Amalgam: The Shattered Realms is an independent community rebrand of <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>. It is not affiliated with or endorsed by the Veloren project. Code is licensed under GPL-3.0-or-later.</p>
+  <p><a href="privacy.html">Privacy</a> &middot; <a href="credits.html">Credits and licenses</a> &middot; <a href="self-host.html">Self-host a server</a></p>
+  <p><a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">Source code on GitHub</a> &middot; <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">Report an issue</a></p>
+</footer>
+</body>
+</html>

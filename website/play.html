@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How to play Amalgam locally with its own account service and server, official server status, server rules, and the public server registry.">
+<title>Play and servers | Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/amalgam-icon-256.png" type="image/png">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/amalgam-horizontal.svg" alt="Amalgam: The Shattered Realms - home" width="220" height="73"></a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="self-host.html">Self-host</a></li>
+      <li><a href="news.html">News</a></li>
+      <li><a href="credits.html">Credits</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+<h1>Play and servers</h1>
+<p>You can build the game and our own account service and server from source today. Public servers are not open yet. Automated tests cover the login protocol and the account portal; the full client-window login and join test is still to do.</p>
+<p>Source and build steps: <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms</a>. Report a bug on the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">issue tracker</a>.</p>
+
+<section class="card" aria-labelledby="local-heading">
+<h2 id="local-heading">Run the local Amalgam stack</h2>
+<p>This works on one machine and uses our own services:</p>
+<ol>
+  <li><strong>Start the account service:</strong> <code>cargo run --release --bin amalgam-auth</code>. It listens on port 8081 and serves the account portal at <code>http://localhost:8081/account/</code>. Create an account there.</li>
+  <li><strong>Start the game server</strong> in a second terminal: <code>cargo run --release --bin veloren-server-cli</code>. It listens on port 14004 and uses <code>http://localhost:8081</code> for accounts by default.</li>
+  <li><strong>Start the client:</strong> <code>cargo run --release --bin veloren-voxygen</code>. The server list already holds <code>localhost:14004</code>. Choose Multiplayer and sign in with the account you just made.</li>
+</ol>
+<p>The account portal hashes passwords before storage. It never stores your plain password. For a public domain, read <a href="self-host.html#public">Self-host: public deployment</a>.</p>
+</section>
+
+<h2>Official server</h2>
+<p><span class="status">Not live yet</span></p>
+<p>No official Amalgam server is open. We will start with one PvE hub, with backups, rules, and moderators, when the launch gates pass. This page will show its address and status.</p>
+
+<h2 id="server-list">Server registry</h2>
+<p>The registry lists public Amalgam servers. <code>scripts/build_website.py</code> builds this table from <code>website/servers.json</code>. Entries must follow the rules below and use HTTPS contact links.</p>
+<!-- SERVERS:START -->
+<p class="empty">No public Amalgam servers are listed yet. The registry is open for community servers that follow the rules below.</p>
+<!-- SERVERS:END -->
+
+<h2 id="rules">Server rules (draft)</h2>
+<p>These rules are a draft for review before the first public server opens.</p>
+<ul>
+  <li>Play fair. No cheats, exploits, or modified clients that give an advantage.</li>
+  <li>Be civil. No harassment, hate, threats, or personal attacks.</li>
+  <li>No spam, scams, or advertising.</li>
+  <li>Follow moderator instructions. Reports go to the published support contact.</li>
+  <li>An account or character can be removed for breaking the rules. Bans may include the account and its addresses.</li>
+</ul>
+
+<h2>Joining a community server</h2>
+<p>Ask the server owner for its address and account service. If a server uses an account service the client does not trust yet, the client asks you to confirm it before login. Servers with authentication off accept any username; use those only for testing.</p>
+<p>Want to run a server? The <a href="self-host.html">self-host guide</a> covers build, settings, accounts, backups, and listing.</p>
+</main>
+<footer class="site-footer">
+  <p>Amalgam: The Shattered Realms is an independent community rebrand of <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>. It is not affiliated with or endorsed by the Veloren project. Code is licensed under GPL-3.0-or-later.</p>
+  <p><a href="privacy.html">Privacy</a> &middot; <a href="credits.html">Credits and licenses</a> &middot; <a href="self-host.html">Self-host a server</a></p>
+  <p><a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">Source code on GitHub</a> &middot; <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">Report an issue</a></p>
+</footer>
+</body>
+</html>

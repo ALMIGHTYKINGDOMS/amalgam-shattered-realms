@@ -270,9 +270,9 @@
             artist: ("Oolnokk", "https://soundcloud.com/walkerhallplaysthegeetar"),
         )),
         Individual((
-            title: "Moonlit Canopy",
+            title: "Moonlit Canopy (Amalgam placeholder)",
             path: "voxygen.audio.soundtrack.overworld.moonlit_canopy",
-            length: 170.0,
+            length: 169.3,
             timing: Night,
             weather: None,
             biomes: [
@@ -281,7 +281,7 @@
             ],
             sites: [Void],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
             title: "Adventurous Soul",
@@ -298,9 +298,9 @@
             artist: ("Crow", None),
         )),
         Individual((
-            title: "Stargazing",
+            title: "Stargazing (Amalgam placeholder)",
             path: "voxygen.audio.soundtrack.overworld.stargazing",
-            length: 216.0,
+            length: 215.2,
             timing: Night,
             weather: None,
             biomes: [
@@ -309,7 +309,7 @@
             ],
             sites: [Void],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
             title: "The Heavens Weep",
@@ -745,9 +745,9 @@
             artist: ("Stone Music Productions", "https://soundcloud.com/stone_music_productions/"),
         )),
         Individual((
-            title: "Life of a Background Mob",
+            title: "Hearthwake Morning",
             path: "voxygen.audio.soundtrack.town.life_of_a_background_mob",
-            length: 234.0,
+            length: 233.2,
             timing: Day,
             weather: None,
             biomes: [
@@ -761,7 +761,7 @@
                 Settlement(CoastalTown),
             ],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
             title: "Warmth of the Hearth",
@@ -923,15 +923,15 @@
             artist: ("DragonDee", "https://soundcloud.com/deanna-rusnock"),
         )),
         Individual((
-            title: "Cavernous Hollow",
+            title: "Cavernous Hollow (Amalgam placeholder)",
             path: "voxygen.audio.soundtrack.cave.cavernous_hollow",
-            length: 256.0,
+            length: 254.8,
             timing: None,
             weather: None,
             biomes: [],
             sites: [Cave],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
             title: "Saturated Hallows",
@@ -971,9 +971,9 @@
         // TBD : Addition of specific tracks for teracotta dungeons and vampire castle
 
         Individual((
-            title: "Still Heart's Coffin",
+            title: "Still Heart's Coffin (Amalgam placeholder)",
             path: "voxygen.audio.soundtrack.dungeon.still_hearts_coffin",
-            length: 199.0,
+            length: 199.7,
             timing: None,
             weather: None,
             biomes:[],
@@ -981,12 +981,12 @@
                 Dungeon(VampireCastle),
             ],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
-            title: "A Heart's Ice-Cold Protection",
+            title: "A Heart's Ice-Cold Protection (Amalgam placeholder)",
             path: "voxygen.audio.soundtrack.dungeon.a_hearts_ice-cold_protection",
-            length: 205.0,
+            length: 204.8,
             timing: None,
             weather: None,
             biomes:[],
@@ -994,7 +994,7 @@
                 Dungeon(Adlet),
             ],
             music_state: Activity(Explore),
-            artist: ("GeekyGami", "https://geekygami.newgrounds.com/audio/"),
+            artist: ("Amalgam project", None),
         )),
         Individual((
             title: "Mysty Temple",

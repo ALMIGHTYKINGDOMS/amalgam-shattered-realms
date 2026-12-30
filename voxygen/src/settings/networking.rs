@@ -1,3 +1,4 @@
+use common::brand;
 use hashbrown::HashSet;
 use serde::{Deserialize, Serialize};
 
@@ -21,9 +22,9 @@ impl Default for NetworkingSettings {
     fn default() -> Self {
         Self {
             username: "".to_string(),
-            servers: vec!["server.veloren.net".to_string()],
-            default_server: "server.veloren.net".to_string(),
-            trusted_auth_servers: ["https://auth.veloren.net"]
+            servers: vec![brand::OFFICIAL_SERVER_ADDRESS.to_string()],
+            default_server: brand::OFFICIAL_SERVER_ADDRESS.to_string(),
+            trusted_auth_servers: [brand::AUTH_SERVER_URL]
                 .iter()
                 .map(|s| s.to_string())
                 .collect(),

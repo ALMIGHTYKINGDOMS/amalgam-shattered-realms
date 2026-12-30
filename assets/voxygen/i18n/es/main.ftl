@@ -6,29 +6,32 @@ main-creating_world = Creando mundo
 main-tip = Consejo:
 main-unbound_key_tip = sin definir
 main-notice =
-    ¡Bienvenido a la versión alfa de Veloren!
+    ¡Bienvenido a la versión prealfa de Amalgam: The Shattered Realms!
 
-    Antes de lanzarte a la diversión, por favor ten en cuenta un par de cosas:
+    Amalgam es una renovación de marca comunitaria basada en el proyecto de código abierto Veloren.
 
-    - Esto es un alfa muy temprano. Espera errores, mecánicas de juego inacabadas, mecánicas sin pulir, y funcionalidades faltantes.
+    Antes de empezar a divertirte, ten en cuenta algunas cosas:
 
-    - Si tienes críticas constructivas o reportes de errores, puedes contactar con nosotros en nuestro repositorio de GitLab, o en nuestro servidor de Discord o de Matrix.
+    - Esta es una versión muy temprana. Espera errores, jugabilidad sin terminar, mecánicas sin pulir y funciones que faltan.
 
-    - Veloren es un juego de código abierto. Eres libre de jugar, modificar y redistribuir el juego en acuerdo con los términos y condiciones de la versión 3 de la licencia "GNU General Public License".
+    - Para enviar comentarios o informar de errores sobre esta renovación, abre un issue en https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. No envíes informes específicos de Amalgam al proyecto original de Veloren.
 
-    - Veloren es un proyecto comunitario sin ánimo de lucro, y todo aquél que trabaja en él es un voluntario.
-    Si te gusta lo que ves, ¡eres bienvenido a unirte a nuestros grupos de trabajo!
+    - Amalgam se basa en Veloren, que es software libre con licencia GNU General Public License versión 3. Puedes jugarlo, modificarlo y redistribuirlo bajo esa licencia.
 
-    Gracias por dedicar tu tiempo para leer esta noticia, ¡esperamos que disfrutes del juego!
+    - El proyecto original Veloren es un proyecto comunitario sin ánimo de lucro hecho por voluntarios. Este fork conserva los créditos originales y el historial del código fuente.
 
-    ~ El equipo de desarrollo
+    - El juego en línea usa por defecto el servicio de cuentas propio de Amalgam. Los servidores también pueden elegir otro servicio de cuentas compatible. Consulta la nota sobre multijugador más abajo.
+
+    Gracias por leer este aviso. ¡Diviértete en The Shattered Realms!
+
+    ~ Los mantenedores de Amalgam
 main-login_process =
-    Información sobre el modo multijugador:
+    Sobre el modo multijugador:
 
-    Por favor, ten en cuenta que necesitas una cuenta para jugar en servidores con autenticación activada.
+    Los servidores de Amalgam usan cuentas de Amalgam. Necesitas una cuenta en el servicio de cuentas del servidor para jugar en servidores con la autenticación activada.
 
-    Puedes crear una cuenta en:
-    https://veloren.net/account/
+    El servicio de cuentas predeterminado de Amalgam funciona en http://localhost:8081. Puedes crear una cuenta en:
+    http://localhost:8081/account/
 main-login-server_not_found = Servidor no encontrado.
 main-login-authentication_error = Error de autenticación al servidor.
 main-login-internal_error = Error interno en el cliente. Consejo: puede ser que el personaje esté borrado.
@@ -81,7 +84,7 @@ loading-tips =
     .a11 = ¡Jugar con otros jugadores es divertido! Pulsa '{ $gameinput-social }' para ver quien esta en línea.
     .a12 = Pulsa '{ $gameinput-dance }' para bailar. ¡Fiesta!
     .a13 = Pulsa '{ $gameinput-glide }' para utilizar tu paravela y conquistar los cielos.
-    .a14 = Veloren está todavia en pre-alfa. ¡Hacemos lo posible para mejorarlo día a día!
+    .a14 = Amalgam: The Shattered Realms aún está en prealfa. ¡Hacemos lo posible por mejorarlo cada día!
     .a15 = Si quieres unirte al equipo de desarrollo o conversar con nosotros, únete a nuestro servidor de Discord.
     .a16 = Puedes mostrar u ocultar tu total de salud en la barra de salud en los ajustes.
     .a17 = Siéntate cerca de una hoguera (con la tecla '{ $gameinput-sit }') para recuperarte lentamente de tus heridas.

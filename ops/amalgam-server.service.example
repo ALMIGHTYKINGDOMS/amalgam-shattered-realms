@@ -1,0 +1,35 @@
+# Example systemd unit for the official Amalgam game server.
+# Template only: edit paths, user, and limits for your host.
+#
+# Install:
+#   sudo cp ops/amalgam-server.service.example /etc/systemd/system/amalgam-server.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now amalgam-server
+#
+# The server uses our own account service by default (common::brand::AUTH_SERVER_URL,
+# http://localhost:8081 unless built with AMALGAM_AUTH_SERVER_URL).
+# Open TCP 14004 (and UDP 14006 for server queries) on the firewall.
+# Back up /var/lib/amalgam/userdata/server/saves/db.sqlite with ops/backup_world.py.
+
+[Unit]
+Description=Amalgam game server
+After=network-online.target amalgam-auth.service
+Wants=network-online.target
+
+[Service]
+User=amalgam
+Group=amalgam
+WorkingDirectory=/opt/amalgam
+Environment=VELOREN_USERDATA=/var/lib/amalgam/userdata
+ExecStart=/opt/amalgam/veloren-server-cli --non-interactive
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=180
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/amalgam
+
+[Install]
+WantedBy=multi-user.target

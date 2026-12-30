@@ -5,34 +5,32 @@ main-connecting = Bağlanılıyor
 main-creating_world = Dünya oluşturuluyor
 main-tip = İpucu:
 main-notice =
-    Veloren Alfa sürümüne hoşgeldin!
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    Eğlenmeye başlamadan önce, lütfen bir kaç şeyi aklında tut:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - Bu alfa sürümü daha çok yeni. Hatalar, bitmemiş oynanış, elden geçirilmemiş mekanikler ve eksik özellikler bulunuyor.
+    Before you dive into the fun, please keep a few things in mind:
 
-    - Yapıcı geri bildirim veya hata raporların varsa bize Reddit, GitLab veya Discord kullanarak ulaşabilirsin.
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - Veloren GPL 3 açık kaynak lisansı ile lisanslıdır. Bunun anlamı, oyunu istediğin gibi oynayabilir, değiştirebilir ve dağıtabilirsin
-    (türetilmiş çalışmalarda GPL 3 ile lisanslanmış olduğu sürece)
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - Veloren kar gütmeyen bir topluluk projesidir ve üzerinde çalışan herkes birer gönüllüdür.
-    Gördüklerini beğendiysen, geliştirme veya sanat takımlarına katılabilirsin!
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    Bu bildiriyi okumaya zaman ayırdığın için teşekkür ederiz, umarız ki oyundan memnun kalırsın!
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ Veloren Geliştiricileri
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    Giriş işlemi hakkında bilgi:
+    About multiplayer mode:
 
-    Eğer giriş yaparken sorunlarla karşılaşıyorsan:
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    Lütfen kimlik doğrulaması gerektiren sunucularda
-    oynamak için bir hesaba ihtiyacın olduğunu hatırla.
-
-    https://veloren.net/account/ adresinden
-
-    bir hesap oluşturabilirsin.
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-login-server_not_found = Sunucu bulunamadı
 main-login-authentication_error = Sunucuda kimlik doğrulama hatası
 main-login-internal_error = İç istemci hatası (büyük ihtimalle oyuncu karakteri silindi.)
@@ -69,7 +67,7 @@ loading-tips =
     .a11 = Can barının yanında kurukafa olan bir NPC senden hayli bir güçlüdür.
     .a12 = '{ $gameinput-dance }'ye basarak dans et. Parti!
     .a13 = '{ $gameinput-glide }'e basarak Planörünü aç ve gökyüzünü fethet.
-    .a14 = Veloren hala Pre-Alpha'da. Onu geliştirmek için her gün elimizden geleni yapıyoruz!
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a15 = Geliştirme Takımına katılmak istiyorsan veya sadece sohbet etmek istiyorsan Discord sunucumuza katıl.
     .a16 = Can barında canı sayı olarak görmek istiyorsan, bunu ayarlardan aktifleştirebilirsin.
     .a17 = Niteliklerini görmek için envanterindeki 'Nitelikler' düğmesine tıklayabilirsin.

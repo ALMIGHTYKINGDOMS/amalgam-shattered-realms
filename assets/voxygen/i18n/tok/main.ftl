@@ -2,29 +2,32 @@ main-username = nimi sijelo
 main-server = kulupu
 main-password = nimi open
 main-notice =
-    o kama pona tawa musi Veloren. jan li awen pali e musi ni.
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    sina wile musi la, o sona e ni:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - musi ni li pini ala a. ona li jo e pakala, e ijo pi pini ala, e nasin nasa, e ijo pi lon ala.
+    Before you dive into the fun, please keep a few things in mind:
 
-    - sina wile toki e pilin anu pakala la, o toki tawa mi lon lipu GitLab anu kulupu Discord anu kulupu Matrix.
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - musi Veloren la insa li open. sina ken musi, li ken ante, li ken pana e musi ni kepeken nasin GNU General Public License nanpa 3.
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - musi Veloren li wile ala e mani, li pali tan jan ale. jan pali ale li kama ala jo e mani.
-    musi ni li pona tawa sina la, o kama lon kulupu pali mi a!
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    sina lukin e toki ni la sina pona a. o musi pona a!
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ kulupu pali
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    musi kulupu la:
+    About multiplayer mode:
 
-    o sona e ni: sina wile musi lon kulupu pi wile sijelo la, sina o jo e sijelo.
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    sina ken pali e sijelo kepeken lipu ni:
-    https://veloren.net/account/
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-singleplayer-delete = o weka
 main-connecting = mi toki tawa kulupu
 main-creating_world = mi pali e ma

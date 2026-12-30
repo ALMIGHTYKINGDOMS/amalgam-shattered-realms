@@ -6,29 +6,32 @@ main-creating_world = 세계 만드는 중
 main-tip = 팁:
 main-unbound_key_tip = 키설정 없음
 main-notice =
-    벨로렌의 알파 버전에 오신 것을 환영합니다!
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    게임을 즐기시기 전에 다음 사항들을 꼭 참고해 주세요:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - 지금은 매우 초기 단계의 알파 버전입니다. 버그가 많고, 게임플레이가 매우 미완성 상태이며, 시스템과 기능들도 다듬어지지 않았거나 아예 없는 경우도 많습니다.
+    Before you dive into the fun, please keep a few things in mind:
 
-    - 건설적인 피드백이나 버그 제보가 있다면 GitLab 저장소 또는 Discord, Matrix 서버를 통해 저희에게 알려주세요.
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - 벨로렌은 오픈소스 프로젝트입니다. GNU 일반 공중 사용 허가서 버전 3에 따라 자유롭게 게임을 플레이, 수정, 재배포하실 수 있습니다.
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - 벨로렌은 비영리 커뮤니티 프로젝트이며, 참여하는 모든 사람들은 자원봉사자입니다.
-    마음에 드신다면 언제든 저희 작업 그룹 중 하나에 참여하실 수 있습니다!
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    안내문을 읽어 주셔서 감사합니다. 즐거운 플레이 되시길 바랍니다!
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ 개발팀
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    멀티플레이어 모드에 대하여:
+    About multiplayer mode:
 
-    인증이 활성화된 서버에서 플레이하려면 계정이 필요합니다.
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    계정을 생성하는 곳에 대하여:
-    https://veloren.net/account/
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-login-server_not_found = 서버를 찾지 못했습니다.
 main-login-authentication_error = 서버에서 인증 오류가 발생했습니다.
 main-login-internal_error = 클라이언트에서 내부 오류가 발생했습니다. 힌트: 플레이어 캐릭터가 삭제되었을 수 있습니다.
@@ -81,7 +84,7 @@ loading-tips =
     .a11 = 다른 사람들과 함께 하면 더 재밌습니다! '{ $gameinput-social }' 키를 눌러 누가 온라인 상태인지 볼수 있습니다.
     .a12 = '{ $gameinput-dance }' 키를 눌러 춤을 추세요. 야호!
     .a13 = '{ $gameinput-glide }' 키를 눌러 글라이더를 펼쳐 하늘을 마음껏 활공하세요.
-    .a14 = 벨로렌은 아직 프리알파 입니다. 다들 매일 게임을 더 좋게 만들기 위해 노력하고 있어요!
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a15 = 게임 개발에 참여하고 싶거나 개발자들과 대화하고 싶다면 디스코드 서버에 가입하세요.
     .a16 = 설정에서 체력이 어떻게 보이는지 바꿀수 있습니다.
     .a17 = '{ $gameinput-sit }' 키를 눌러 모닥불 근처에 앉아서 상처를 더 빨리 낫게 하세요.

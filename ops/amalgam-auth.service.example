@@ -1,0 +1,32 @@
+# Example systemd unit for the Amalgam account service.
+# Template only: edit paths, user, and domain settings for your host.
+#
+# Install:
+#   sudo cp ops/amalgam-auth.service.example /etc/systemd/system/amalgam-auth.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now amalgam-auth
+#
+# The service keeps the Secure cookie flag on by default. Put it behind a TLS
+# reverse proxy (see ops/Caddyfile.example) and pass --trust-proxy so rate
+# limits use real client addresses.
+
+[Unit]
+Description=Amalgam account and authentication service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=amalgam
+Group=amalgam
+WorkingDirectory=/opt/amalgam
+ExecStart=/opt/amalgam/amalgam-auth --bind 127.0.0.1:8081 --db /var/lib/amalgam/auth/auth.sqlite --trust-proxy
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/amalgam
+
+[Install]
+WantedBy=multi-user.target

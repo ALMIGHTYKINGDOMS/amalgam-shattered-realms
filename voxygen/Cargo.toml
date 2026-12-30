@@ -46,7 +46,10 @@ default-publish = [
     "discord",
     "simd",
 ]
-default = ["default-publish", "hot-reloading", "shaderc-from-source", "egui-ui"]
+# shaderc-from-source is opt-in: the default build links a native shaderc
+# library (set SHADERC_LIB_DIR to the folder holding shaderc_combined.lib on
+# Windows, or install shaderc through the system package manager elsewhere).
+default = ["default-publish", "hot-reloading", "egui-ui"]
 
 [dependencies]
 client = { package = "veloren-client", path = "../client" }

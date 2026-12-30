@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Privacy note for the Amalgam website and account service. No analytics, no cookies on the static site, and a short description of account data.">
+<title>Privacy | Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/amalgam-icon-256.png" type="image/png">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/amalgam-horizontal.svg" alt="Amalgam: The Shattered Realms - home" width="220" height="73"></a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="self-host.html">Self-host</a></li>
+      <li><a href="news.html">News</a></li>
+      <li><a href="credits.html">Credits</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+<h1>Privacy</h1>
+<p class="notice">This is a working note for the pre-alpha stage. A full privacy notice will replace it before any public account service opens. Questions and requests can go to the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">project issue tracker</a>.</p>
+
+<h2>This website</h2>
+<ul>
+  <li>These pages are static files hosted on Cloudflare Pages. They have no scripts, no cookies, no analytics, and no forms.</li>
+  <li>Fonts and images load from this site only. No third-party requests are made.</li>
+  <li>Like any web host, the server that delivers these files may keep standard access logs such as IP address, time, and page requested.</li>
+</ul>
+
+<h2>Account service and game login</h2>
+<p>The account service (<code>services/amalgam-auth</code>) stores this to run accounts:</p>
+<ul>
+  <li>Your username and a random account ID (UUID).</li>
+  <li>A one-way password hash. When you use the browser portal, your plain password is sent once over HTTPS and turned into a hash before storage. The service never stores the plain password.</li>
+  <li>Game login tokens with their issue and expiry times, so the game server can check a login.</li>
+  <li>Browser session records (a hash of the session token, a form token, and an expiry time) for the account portal.</li>
+</ul>
+<p>The service does not ask for an email address, real name, phone number, or payment data. Do not put personal information in your username.</p>
+
+<h2>Game servers</h2>
+<p>Game servers keep characters, inventories, positions, chat, and logs needed to run the world. A server operator can see player names, account IDs, and connection addresses. Deleting your account does not delete characters saved on a game server; ask that server's operator.</p>
+
+<h2>Your choices</h2>
+<ul>
+  <li>Sign out all game sessions or all browsers from the account portal.</li>
+  <li>Change your password from the account portal. This signs out every device.</li>
+  <li>Delete your account from the account portal. It removes the account, its login tokens, and its browser sessions.</li>
+  <li>Server operators can reset a forgotten password and can restore backups; keep that in mind when you choose a server.</li>
+</ul>
+
+<h2>Before public launch</h2>
+<p>Before the account service opens to the public, this notice needs retention periods, a backup policy, and a review. Public questions can go to the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">project issue tracker</a>.</p>
+</main>
+<footer class="site-footer">
+  <p>Amalgam: The Shattered Realms is an independent community rebrand of <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>. It is not affiliated with or endorsed by the Veloren project. Code is licensed under GPL-3.0-or-later.</p>
+  <p><a href="privacy.html">Privacy</a> &middot; <a href="credits.html">Credits and licenses</a> &middot; <a href="self-host.html">Self-host a server</a></p>
+  <p><a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">Source code on GitHub</a> &middot; <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">Report an issue</a></p>
+</footer>
+</body>
+</html>

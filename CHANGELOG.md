@@ -1,5 +1,144 @@
 # Changelog
 
+## [Amalgam on GitHub and Cloudflare Pages] - 2026-12-30
+
+### Published source and website
+
+- Published the repository as `ALMIGHTYKINGDOMS/amalgam-shattered-realms` on
+  GitHub under `main`; the local branch `amalgam-rebrand` tracks `origin/main`.
+- Published the static website with Cloudflare Pages at
+  `https://amalgam-shattered-realms.pages.dev/` (project
+  `amalgam-shattered-realms`).
+- Added a GitHub Actions workflow (`.github/workflows/amalgam-checks.yml`):
+  brand check, website check, a non-blocking release-gate report, and Rust
+  tests for the auth service and the translation syntax test.
+
+### Owned links and release gates
+
+- Filled the five AppStream URLs with owned links: homepage and help on the
+  Cloudflare Pages site; source, issue tracker, and contact on the GitHub
+  repository.
+- The first-run notice (English, the five translated drafts, and all locale
+  stopgaps) now sends feedback to
+  `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues`.
+- The brand checker now requires that issue tracker URL in the English notice,
+  and the website footer links the source repository and issue tracker.
+- Release check: 169 passed, 1 failed (upstream Discord application ID only);
+  development check: 159 passed, 0 failed; website check: 470 passed, 0 failed.
+- Not done yet: hosting the account service and game server (no host or domain
+  yet), the Discord application, and public downloads.
+
+## [Amalgam services start] - 2026-12-30
+
+### Own account service
+
+- Added `services/amalgam-auth`, the Amalgam account and authentication
+  service. It speaks the game client's login protocol (`/register`,
+  `/generate_token`, `/verify`, `/username_to_uuid`, `/uuid_to_username`),
+  keeps the client Argon2i password prehash compatible, stores a second
+  random-salt Argon2id hash, issues 30-day game tokens, and serves a
+  server-rendered account portal at `/account/` (sign up, sign in, change
+  password, sign out all game sessions, delete account).
+- Security basics in the service: Argon2id hashing, constant-time secret
+  comparison, session tokens stored as SHA-256 hashes, per-session CSRF tokens,
+  Origin/Host form checks, login and sign-up rate limits, security headers,
+  and no plaintext passwords in logs. Operator command:
+  `amalgam-auth reset-password <username>`.
+- Tests: `cargo test -p amalgam-auth` runs 13 unit tests and 6 end-to-end
+  tests (protocol payloads, portal flows, CSRF, rate limits, expiry, deletion,
+  plus 2 tests in `tests/authc_client.rs` that drive the real game-client
+  `authc` library against the service: register, sign in, token validation,
+  name lookups, and a portal password cross-check). `cargo test -p
+  veloren-voxygen-i18n-helpers --test ftl_syntax` parses the English file and
+  the five translated files with the Fluent parser.
+
+### Own defaults and player copy
+
+- `common/src/brand.rs` now holds `AUTH_SERVER_URL` (`http://localhost:8081`)
+  and `OFFICIAL_SERVER_ADDRESS` (`localhost:14004`), each replaceable at
+  build time with `AMALGAM_AUTH_SERVER_URL` and `AMALGAM_SERVER_ADDRESS`.
+- The server default auth address, the client default server list, and the
+  client trusted auth servers now use those constants instead of
+  `auth.veloren.net` and `server.veloren.net`.
+- English first-run notice and multiplayer note now say Amalgam servers use
+  Amalgam accounts and name our account portal. The other 25 locale stopgaps
+  plus Bulgarian's stale Veloren notice were updated to the same English text.
+- Draft translations of the first-run notice, multiplayer note, and loading
+  tip for the five priority locales (`de`, `es`, `fr`, `pt-BR`, `ru`). They
+  need native review. The checker now requires translated text in those five.
+
+### Website and operations
+
+- Added the static website source in `website/` (home, play, self-host, news,
+  privacy, generated credits) with no JavaScript and no external requests.
+- Added `scripts/build_website.py` (build and `--check`): generates
+  `credits.html` from the asset audit, renders the server registry table from
+  `website/servers.json`, copies brand artwork, and validates links, anchors,
+  metadata, HTTPS-only external links, and the registry format.
+- Added the server registry format (`website/servers.json`,
+  `website/servers.schema.json`), currently empty.
+- Added `ops/`: `backup_world.py` (SQLite online backup with integrity check
+  and rotation), `Caddyfile.example`, systemd unit examples, and `ops/README.md`.
+- Added `docs/amalgam/SELF_HOSTING.md` and `.gitlab/CI/amalgam.gitlab-ci.yml`
+  (static checks, a non-blocking release-gate report, and Rust tests for the
+  auth service and translation syntax, with the `mold` linker installed; needs
+  an Amalgam remote with a runner).
+- `scripts/check-amalgam-brand.py` now guards the owned defaults and the five
+  priority translations: development 158 passed, 0 failed; release 162 passed,
+  7 failed (upstream Discord ID, five AppStream URLs, generic support line).
+
+## [Amalgam alpha start] - 2026-12-30
+
+### Music and licensing
+
+- Replaced all seven restricted Veloren-only soundtrack tracks with original CC0
+  procedural placeholders from `scripts/generate_placeholder_music.py`:
+  Hearthwake Morning, Moonlit Canopy, A Heart's Ice-Cold Protection, Stargazing,
+  Cavernous Hollow, Still Heart's Coffin, and Ballerine Macabre (placeholders).
+- Rewrote the music section of `assets/credits.ron` to credit the seven CC0
+  placeholders and removed the eight restricted GeekyGami music entries.
+  GeekyGami's upstream sound and contributor credits are preserved.
+- Updated the six active `assets/voxygen/audio/soundtrack.ron` entries (title,
+  artist, measured length) for the replaced tracks.
+- Fixed the placeholder generator: it now encodes Ogg Vorbis through `ffmpeg`
+  instead of soundfile (which crashed and wrote zero-frame files) and rejects
+  zero-frame or wrong-duration output.
+- Deleted nine unreferenced legacy combat tracks (`barred_paths`, `clash`,
+  `reversal`) that had no recorded license and no active manifest entry.
+- `docs/amalgam/ASSET_AUDIT.csv` is no longer ignored by `.gitignore` (commit
+  it with this change) and was regenerated: 658 rows, 0 restricted music, 73
+  uncredited active music files, 3 noncommercial-only models.
+- The `--release` brand check now passes its restricted-music gate and also
+  checks the client's default server list and trusted auth servers (135
+  passed, 10 failed; the remaining failures are owned service gates).
+
+### Localization
+
+- Replaced the stale localized first-run notice, multiplayer account note, and
+  pre-alpha loading tip in 30 non-English `main.ftl` files with the accurate
+  English text as a stopgap; recorded the translation status in
+  `assets/voxygen/i18n/README.md`.
+
+### Gameplay start
+
+- Added `common/src/seamcraft.rs`, the pure Seamcraft v0 rules core: six traits,
+  conflict checks, stable and overcharge previews, deterministic naming, and
+  unit tests (8 passing). It is not yet connected to items, inventory, the
+  server, or the UI.
+
+### Build
+
+- Recorded the native shaderc build setup and the env/feature notes in README.
+
+### Documentation
+
+- Added `docs/amalgam/IMPROVEMENTS.md`: measured audit summary and a
+  prioritized improvement list for Amalgam-owned servers (auth, official game
+  servers, downloads, status), the website, gameplay, audio, and release work.
+- Updated `PROVENANCE.md`, `OPERATIONS.md`, and `GAME_AUDIT_AND_PLAN.md` to
+  reflect the resolved restricted-music gate and the remaining 73 uncredited
+  tracks.
+
 ## [Amalgam identity pass] - 2026-12-29
 
 This repository is now rebranded as **Amalgam: The Shattered Realms**, derived

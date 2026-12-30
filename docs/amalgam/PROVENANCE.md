@@ -1,6 +1,6 @@
 # Provenance, licensing, and release blockers
 
-Last reviewed: 2026-12-29.
+Last reviewed: 2026-12-30.
 
 This document records where Amalgam: The Shattered Realms came from, what this
 rebrand changed, what licenses apply, and what must be resolved before any
@@ -82,37 +82,47 @@ the file; treat the full audit as a required release task.
 
 ## 4. Known hard release blockers
 
-### 4.1 Restricted soundtrack entries
+### 4.1 Restricted soundtrack entries (resolved for alpha on 2026-12-30)
 
-`assets/credits.ron` contains eight music credit entries covering seven unique
-tracks by GeekyGami. Each is nominally CC-BY-NC-SA 4.0 but adds:
+Upstream `assets/credits.ron` had eight music credit entries covering seven
+GeekyGami tracks that added this restriction:
 
 > Should not be used in other games than Veloren unless it is parody.
 
-Those seven files are still present in the development snapshot:
+All seven files were replaced on 2026-12-30 with original CC0 procedural
+placeholders, synthesized from scratch by `scripts/generate_placeholder_music.py`
+with no third-party samples, recordings, or melodies:
 
-| Track | File |
-|---|---|
-| Life of a Background Mob | `assets/voxygen/audio/soundtrack/town/life_of_a_background_mob.ogg` |
-| Moonlit Canopy | `assets/voxygen/audio/soundtrack/overworld/moonlit_canopy.ogg` |
-| A Heart's IceCold Protection | `assets/voxygen/audio/soundtrack/dungeon/a_hearts_ice-cold_protection.ogg` |
-| Stargazing | `assets/voxygen/audio/soundtrack/overworld/stargazing.ogg` |
-| Cavernous Hollow | `assets/voxygen/audio/soundtrack/cave/cavernous_hollow.ogg` |
-| Still Heart's Coffin | `assets/voxygen/audio/soundtrack/dungeon/still_hearts_coffin.ogg` |
-| Ballerine Macabre | `assets/voxygen/audio/soundtrack/overworld/ballerine_macabre.ogg` |
+| Placeholder | Replaced track | File |
+|---|---|---|
+| Hearthwake Morning | Life of a Background Mob | `assets/voxygen/audio/soundtrack/town/life_of_a_background_mob.ogg` |
+| Moonlit Canopy (Amalgam placeholder) | Moonlit Canopy | `assets/voxygen/audio/soundtrack/overworld/moonlit_canopy.ogg` |
+| A Heart's Ice-Cold Protection (Amalgam placeholder) | A Heart's IceCold Protection | `assets/voxygen/audio/soundtrack/dungeon/a_hearts_ice-cold_protection.ogg` |
+| Stargazing (Amalgam placeholder) | Stargazing | `assets/voxygen/audio/soundtrack/overworld/stargazing.ogg` |
+| Cavernous Hollow (Amalgam placeholder) | Cavernous Hollow | `assets/voxygen/audio/soundtrack/cave/cavernous_hollow.ogg` |
+| Still Heart's Coffin (Amalgam placeholder) | Still Heart's Coffin | `assets/voxygen/audio/soundtrack/dungeon/still_hearts_coffin.ogg` |
+| Ballerine Macabre (Amalgam placeholder) | Ballerine Macabre | `assets/voxygen/audio/soundtrack/overworld/ballerine_macabre.ogg` |
 
-`Cavernous Hollow` appears twice in the credits, which explains eight entries
-for seven files.
+Each replacement is credited in `assets/credits.ron` as CC0-1.0 with its new
+author and file path. The restricted credit entries were removed. The six
+entries referenced by `assets/voxygen/audio/soundtrack.ron` also received the
+new title, artist field, and measured length; `Ballerine Macabre` is not
+referenced by any active manifest. The release checker no longer reports
+restricted music.
 
-**Why this blocks a rebrand release:** the added restriction is tied to use in
-"other games than Veloren". Shipping them in Amalgam without separate
-permission or a clear parody basis conflicts with that restriction. The
-noncommercial clause also constrains any monetization.
+The generator renders WAV with soundfile and encodes Ogg Vorbis through
+`ffmpeg` (`libvorbis`). Direct Ogg writes from soundfile crashed on the Windows
+editor machine and left zero-frame files; the script now rejects zero-frame or
+wrong-duration output. Phase 8 replaces these placeholders with the commissioned
+score.
 
-**Resolution:** replace all seven files with original, commissioned, or
-permissively licensed tracks; update `assets/credits.ron` with the new authors,
-source, license, and files; rerun the release check. A short-term placeholder
-replacement may use CC0 or CC-BY 4.0 tracks with complete attribution.
+**Still open:** 73 active soundtrack files listed in `soundtrack.ron` have no
+license record in `assets/credits.ron`. Most have an artist and source link in
+that manifest, but 8 have no source link and `Veloren Title Tune` has neither
+an artist nor a source link; resolve that one first. They remain
+`needs_human_review` in `ASSET_AUDIT.csv`. Nine unreferenced legacy combat
+tracks (`barred_paths`, `clash`, `reversal`) were deleted on 2026-12-30 to
+remove dead unknown-license audio.
 
 ### 4.2 Noncommercial-only models
 
@@ -149,34 +159,42 @@ title, qualify it, or replace the public title. Visual identity can proceed
 while this gate is open; purchases of domains, merchandise, or paid store
 placements should wait for the outcome.
 
-### 4.4 Build verification is pending
+### 4.4 Build verification
 
-The rebrand changed Rust source files and Cargo metadata but no full Rust build
-ran on the editing machine. The snapshot pins `nightly-2026-06-13`, while only
-Rust `1.90.0` and `1.95.0` toolchains were installed. This is a verification
-gap, not evidence that the code is broken.
+Resolved on 2026-12-30: the pinned `nightly-2026-06-13` toolchain is installed
+and `cargo check --workspace --bins` passes. Debug `veloren-voxygen.exe` and
+`veloren-server-cli.exe` build and print `--help`. The new `amalgam-auth`
+service passes `cargo test -p amalgam-auth` (13 unit + 6 end-to-end tests,
+including two that drive the real game-client `authc` library against the
+service), and `cargo test -p veloren-voxygen-i18n-helpers --test ftl_syntax`
+parses the English file and the five translated priority-locale files with the
+Fluent parser.
+Still open: launching the client window, signing in and joining a server from
+the real client, a long play session, and a release build.
 
-**Resolution:** install `nightly-2026-06-13` (or update the workspace toolchain
-policy deliberately), run formatting, `cargo check`, and the relevant tests,
-then launch the client and verify the window title, menu logo, version labels,
-icon, and crash dialog on a clean profile.
+### 4.5 Upstream services and remaining release gates
 
-### 4.5 Upstream services still in default paths
+Resolved on 2026-12-30: the default auth server, the client's default server
+list, and the client's trusted auth servers now point at Amalgam's own
+service and server (`common/src/brand.rs`). The English notice and locale
+stopgaps now describe Amalgam accounts. Five priority locales (`de`, `es`,
+`fr`, `pt-BR`, `ru`) carry draft translations of the notice, login note, and
+loading tip; a native speaker must review them.
 
-The following still point at upstream Veloren services and are tracked by the
-release checker:
+On 2026-12-30 the source was published at
+`https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms` and the static
+website at `https://amalgam-shattered-realms.pages.dev/`. The AppStream
+metadata now lists owned homepage, VCS, bug tracker, help, and contact URLs,
+and the first-run notice sends feedback to
+`https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues`.
 
-- Default auth server: `https://auth.veloren.net` in
-  `server/src/settings/mod.rs` (and the account portal in the English notice).
+The release checker still fails on:
+
 - Rich Presence Discord app ID `1006661232465563698` and asset keys in
   `voxygen/src/discord.rs`.
-- Generic crash-report wording without an Amalgam-owned tracker URL.
-- AppStream metadata without Amalgam-owned homepage, bug tracker, help, VCS,
-  or contact URLs.
 
-These are deliberately retained so development and online play keep working.
-They must be replaced or explicitly approved as launch exceptions before the
-release checker passes.
+This waits for an Amalgam Discord application. It must be replaced or
+explicitly approved as a launch exception before the release checker passes.
 
 ## 5. What the automated check covers
 
@@ -191,15 +209,20 @@ release checker passes.
 
 `python scripts/check-amalgam-brand.py --release` additionally fails on:
 
-- the restricted soundtrack entries described above,
 - the upstream Discord application ID,
-- the upstream default auth URL,
 - missing Amalgam-owned AppStream URLs,
 - the generic first-run support destination.
 
-The release mode is intentionally red at the end of this pass. It does not
-replace the full asset audit, build matrix, localization review, trademark
-search, or playtest gates.
+It also guards that the server default auth address, the client default server
+list, and the client trusted auth servers stay on Amalgam's own constants and
+not on upstream `auth.veloren.net` / `server.veloren.net`.
+
+As of 2026-12-30 the restricted-music gate, the upstream-default gates, the
+AppStream URL gates, and the support-destination gate pass; development mode
+reports 159 passed and 0 failed; release mode reports 169 passed and 1 failed
+(the upstream Discord application ID). The checker does not replace the full
+asset audit, build matrix, localization review, trademark search, or playtest
+gates.
 
 ## 6. Upstream sync policy
 

@@ -20,6 +20,25 @@ pub const WINDOW_TITLE: &str = "Amalgam: The Shattered Realms";
 /// Name of the upstream project this fork is derived from.
 pub const UPSTREAM_NAME: &str = "Veloren";
 
+/// Default Amalgam account and authentication service used by the client and
+/// server. Override at build time with `AMALGAM_AUTH_SERVER_URL` (no trailing
+/// slash) for a public deployment.
+///
+/// No trailing slash and no path prefix: the game client appends `/register`,
+/// `/generate_token`, `/verify`, `/username_to_uuid`, and `/uuid_to_username`
+/// directly to this URL.
+pub const AUTH_SERVER_URL: &str = match option_env!("AMALGAM_AUTH_SERVER_URL") {
+    Some(url) => url,
+    None => "http://localhost:8081",
+};
+
+/// Default Amalgam game server address shown in the client's server list.
+/// Override at build time with `AMALGAM_SERVER_ADDRESS` (`host:port`).
+pub const OFFICIAL_SERVER_ADDRESS: &str = match option_env!("AMALGAM_SERVER_ADDRESS") {
+    Some(address) => address,
+    None => "localhost:14004",
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +55,16 @@ mod tests {
         assert_eq!(WINDOW_CLASS, "amalgam");
         assert!(APP_ID.split('.').count() >= 3);
         assert!(!WINDOW_CLASS.contains('.'));
+    }
+
+    #[test]
+    fn service_defaults_are_owned_by_amalgam_not_upstream() {
+        assert!(AUTH_SERVER_URL.starts_with("http://") || AUTH_SERVER_URL.starts_with("https://"));
+        assert!(!AUTH_SERVER_URL.ends_with('/'));
+        assert!(!AUTH_SERVER_URL.contains("veloren"));
+        assert!(!OFFICIAL_SERVER_ADDRESS.contains("veloren"));
+        assert!(OFFICIAL_SERVER_ADDRESS.rsplit_once(':').is_some_and(|(host, port)| {
+            !host.is_empty() && port.parse::<u16>().is_ok()
+        }));
     }
 }

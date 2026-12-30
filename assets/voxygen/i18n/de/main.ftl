@@ -6,30 +6,32 @@ main-creating_world = Welt wird generiert
 main-tip = Tipp:
 main-unbound_key_tip = Keine Taste ausgewählt
 main-notice =
-    Wilkommen in der Alpha-Version von Veloren!
+    Willkommen in der Pre-Alpha-Version von Amalgam: The Shattered Realms!
 
-    Bevor du dich ins Abenteuer stürzt, behalte bitte einige Dinge im Hinterkopf:
+    Amalgam ist ein Community-Rebrand, das auf dem Open-Source-Projekt Veloren aufbaut.
 
-    - Dies ist eine frühe Alpha. Du wirst auf Bugs, sehr unfertiges Gameplay und Mechaniken, sowie fehlende Features stoßen.
+    Bevor du in den Spaß eintauchst, beachte bitte ein paar Dinge:
 
-    - Für konstruktives Feedback und Bug-Reports kannst du uns in unserem Gitlab-Repository und über unseren Discord- oder Matrix-Server kontaktieren.
+    - Dies ist eine sehr frühe Version. Erwarte Fehler, unfertiges Gameplay, unausgereifte Mechaniken und fehlende Funktionen.
 
-    - Veloren ist Open Source. Du hast die Freiheit, das Spiel unter den Bedingungen der GPL-3-Lizenz zu spielen, zu verändern und weiterzuverbreiten.
+    - Für Feedback oder Fehlerberichte zu diesem Rebrand erstelle bitte ein Issue unter https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Bitte schicke keine Amalgam-spezifischen Berichte an das ursprüngliche Veloren-Projekt.
 
-    - Veloren ist ein Non-Profit Community Projekt und jeder Mitarbeiter entwickelt es als Hobby in seiner Freizeit.
-    Wenn dir die Idee gefällt, dann schließe dich doch einfach einer unserer Arbeitsgruppen an!
+    - Amalgam basiert auf Veloren, das freie Software unter der GNU General Public License Version 3 ist. Du darfst es unter dieser Lizenz spielen, verändern und weitergeben.
 
-    Danke, dass du dir die Zeit genommen hast, diese Zeilen zu lesen. Wir hoffen, dass du das Spiel genießt!
+    - Das ursprüngliche Veloren ist ein gemeinnütziges Community-Projekt, das von Freiwilligen entwickelt wird. Dieser Fork bewahrt die ursprünglichen Credits und die Quellcode-Historie.
 
-    ~ Die Entwickler*innen
+    - Der Online-Modus verwendet standardmäßig Amalgams eigenen Kontodienst. Server können auch einen anderen kompatiblen Kontodienst wählen. Siehe den Mehrspieler-Hinweis unten.
+
+    Danke, dass du dir die Zeit für diesen Hinweis genommen hast. Viel Spaß in The Shattered Realms!
+
+    ~ Die Amalgam-Maintainer
 main-login_process =
-    Über den Mehrspielermodus:
+    Über den Mehrspieler-Modus:
 
-    Bitte beachte, dass du einen Account benötigst, um
-    auf Servern mit aktivierter Authentifizierung zu spielen.
+    Amalgam-Server verwenden Amalgam-Konten. Du brauchst ein Konto beim Kontodienst des Servers, um auf Servern mit aktivierter Authentifizierung zu spielen.
 
-    Du kannst deinen Account hier erstellen:
-    https://veloren.net/account/
+    Der Standard-Kontodienst von Amalgam läuft unter http://localhost:8081. Ein Konto kannst du hier erstellen:
+    http://localhost:8081/account/
 main-login-server_not_found = Server nicht gefunden.
 main-login-authentication_error = Authentifizierungsfehler auf dem Server.
 main-login-internal_error = Interner Fehler beim Client. Hinweis: Vielleicht wurde der Charakter gelöscht.
@@ -82,7 +84,7 @@ loading-tips =
     .a11 = Mit Anderen zusammen zu spielen macht noch viel mehr Spaß! Mit '{ $gameinput-social }' kannst du sehen, wer gerade online ist.
     .a12 = Mit '{ $gameinput-dance }' kannst du das Tanzbein schwingen. Party!
     .a13 = Mit '{ $gameinput-glide }' kannst du den Gleiter öffnen und hohe Lüfte erobern.
-    .a14 = Veloren ist immernoch in der Pre-Alpha. Wir tun unser Bestes, um es jeden Tag ein Stück besser zu machen!
+    .a14 = Amalgam: The Shattered Realms ist noch in der Pre-Alpha. Wir geben jeden Tag unser Bestes, um es zu verbessern!
     .a15 = Du möchtest aktiv an der Entwicklung mitwirken oder einfach nur chatten? Dann komm auf unseren Discord-Server.
     .a16 = Die Art, wie dir deine Lebensenergie angezeigt wird, kannst du in den Einstellungen ändern.
     .a17 = Setze dich neben ein Lagerfeuer (drücke dafür '{ $gameinput-sit }') um dich langsam von deinen Verletzungen zu erholen.

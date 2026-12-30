@@ -3,7 +3,8 @@
 __pycache__/
 *.pyc
 dist/
-!docs/amalgam/ASSET_AUDIT.csv
+backups/
+.cargo-home/
 
 ## Veloren
 *.log
@@ -27,6 +28,7 @@ Makefile
 
 ## Export data
 *.csv
+!docs/amalgam/ASSET_AUDIT.csv
 img-export/**/*.png
 
 ## Game data stored with SQLite

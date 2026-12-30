@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Amalgam: The Shattered Realms is a free voxel action RPG rebrand of Veloren with its own accounts, servers, and website. Pre-alpha, built from source.">
+<title>Home | Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/amalgam-icon-256.png" type="image/png">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/amalgam-horizontal.svg" alt="Amalgam: The Shattered Realms - home" width="220" height="73"></a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="self-host.html">Self-host</a></li>
+      <li><a href="news.html">News</a></li>
+      <li><a href="credits.html">Credits</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+<section class="hero">
+  <div>
+    <p class="eyebrow">Pre-alpha &middot; Source open; the public launch is not open yet</p>
+    <h1>Amalgam: The Shattered Realms</h1>
+    <p class="tagline">A world forged from what broke.</p>
+    <p>Amalgam is a free, open-source voxel action RPG assembled from the pieces of a broken world. It is a community rebrand of Veloren, run by its own maintainers, with its own name, accounts, and servers.</p>
+    <div class="actions">
+      <a class="button" href="play.html">Play now</a>
+      <a class="button secondary" href="self-host.html">Host a server</a>
+    </div>
+    <p><span class="status">No public download yet</span></p>
+  </div>
+  <img class="hero-banner" src="assets/amalgam-banner.png" width="1600" height="600" alt="Amalgam: The Shattered Realms banner artwork">
+</section>
+
+<h2>Where the project stands</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Game</h3>
+    <p>Singleplayer and multiplayer work on the Veloren 0.18.0 base. Our first gameplay difference, Seamcraft trait fusion, is in development.</p>
+  </div>
+  <div class="card">
+    <h3>Accounts</h3>
+    <p>Our own account service is in this repository and runs locally. It uses the same login protocol as the game client. The client and server point at it by default.</p>
+  </div>
+  <div class="card">
+    <h3>Servers</h3>
+    <p>The official server is not live yet. You can run your own server today. The public <a href="play.html#server-list">server registry</a> is ready for entries.</p>
+  </div>
+  <div class="card">
+    <h3>Downloads</h3>
+    <p>There is no public build yet. Build the client, account service, and server from the source in this repository.</p>
+  </div>
+</div>
+
+<h2>What is ours now</h2>
+<ul>
+  <li><strong>Own identity:</strong> name, mark, icons, desktop entry, and player-facing text are Amalgam's.</li>
+  <li><strong>Own accounts:</strong> <code>services/amalgam-auth</code> handles sign-up, game login tokens, name lookups, and a browser account portal with password change and account deletion.</li>
+  <li><strong>Own defaults:</strong> <code>common/src/brand.rs</code> sets the account service and server address for the client and server.</li>
+  <li><strong>Own operations:</strong> server guide, backup script, reverse proxy example, account portal, and server registry live in the same repository.</li>
+  <li><strong>Own story:</strong> Seamcraft, storms, sagas, and kingdoms are planned. The Seamcraft rules core is in <code>common/src/seamcraft.rs</code>.</li>
+</ul>
+
+<h2 id="download">Download and build</h2>
+<div class="card">
+  <p><strong>No public Amalgam build exists yet.</strong> Before a public build ships, we still need asset license cleanup, a public host for the account and game servers, a Discord app for Rich Presence, and the name check.</p>
+  <p>The source is public on GitHub: <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">ALMIGHTYKINGDOMS/amalgam-shattered-realms</a>. Report a problem on the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">issue tracker</a>.</p>
+  <p>Build from source today:</p>
+  <pre><code>rustup toolchain install nightly-2026-06-13
+cargo run --release --bin amalgam-auth
+cargo run --release --bin veloren-server-cli
+cargo run --release --bin veloren-voxygen</code></pre>
+  <p>Windows client builds need a native <code>shaderc_combined.lib</code>. See "Build from source" in the repository README. The server and account service do not need it.</p>
+  <p>Next step: <a href="play.html">run the local stack</a> or <a href="self-host.html">read the server guide</a>.</p>
+</div>
+
+<h2>Built on Veloren</h2>
+<p>Amalgam is based on <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>, free software under GPL-3.0-or-later. Amalgam is independent and is not affiliated with or endorsed by the Veloren project. Asset credits and licenses are on the <a href="credits.html">credits page</a>.</p>
+</main>
+<footer class="site-footer">
+  <p>Amalgam: The Shattered Realms is an independent community rebrand of <a href="https://veloren.net" rel="noopener noreferrer">Veloren</a>. It is not affiliated with or endorsed by the Veloren project. Code is licensed under GPL-3.0-or-later.</p>
+  <p><a href="privacy.html">Privacy</a> &middot; <a href="credits.html">Credits and licenses</a> &middot; <a href="self-host.html">Self-host a server</a></p>
+  <p><a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">Source code on GitHub</a> &middot; <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">Report an issue</a></p>
+</footer>
+</body>
+</html>

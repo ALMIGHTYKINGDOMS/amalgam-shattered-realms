@@ -134,6 +134,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "amalgam-auth"
+version = "0.1.0"
+dependencies = [
+ "authc",
+ "bytes",
+ "chrono",
+ "clap",
+ "fxhash",
+ "hex",
+ "http-body-util",
+ "hyper-rustls",
+ "hyper-util",
+ "rand 0.8.8",
+ "rusqlite",
+ "rust-argon2",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "android-activity"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9380,6 +9405,7 @@ dependencies = [
 name = "veloren-voxygen-i18n-helpers"
 version = "0.18.0"
 dependencies = [
+ "fluent-syntax",
  "rand 0.10.3",
  "tracing",
  "vek 0.17.2",

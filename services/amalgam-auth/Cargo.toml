@@ -1,0 +1,40 @@
+[package]
+name = "amalgam-auth"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Amalgam account and authentication service: Veloren-compatible token API plus a browser account portal."
+
+[lints]
+workspace = true
+
+[lib]
+name = "amalgam_auth"
+path = "src/lib.rs"
+
+[[bin]]
+name = "amalgam-auth"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = { package = "rust-argon2", version = "2.1.0" }
+chrono = { workspace = true }
+clap = { workspace = true }
+fxhash = { workspace = true }
+hex = { workspace = true }
+rand = "0.8"
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+subtle = "2.6"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+authc = { git = "https://gitlab.com/veloren/auth.git", rev = "ae0e16783a9f9041951296885f082308e155db79" }
+bytes = "1"
+http-body-util = "0.1"
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "ring"] }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+rustls = { workspace = true, features = ["ring", "tls12"] }
+tokio = { workspace = true, features = ["rt", "net", "time", "sync", "io-util"] }

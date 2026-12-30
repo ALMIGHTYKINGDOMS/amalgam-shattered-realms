@@ -6,29 +6,32 @@ main-creating_world = Création du monde
 main-tip = Astuce :
 main-unbound_key_tip = non définie
 main-notice =
-    Bienvenue dans la version alpha de Veloren !
+    Bienvenue dans la version pré-alpha d'Amalgam: The Shattered Realms !
 
-    Avant de commencer à vous amuser, merci de garder les choses suivantes en tête :
+    Amalgam est une refonte communautaire basée sur le projet open source Veloren.
 
-    - Le jeu est actuellement en alpha très précoce. Attendez-vous à des bugs, des boucles de gameplay non terminées, des mécaniques non peaufinées et des fonctionalités manquantes.
+    Avant de commencer à jouer, gardez quelques points en tête :
 
-    - Si vous avez des retours constructifs ou avez trouvé un bug, vous pouvez nous contacter via sur notre dépôt GitLab et sur notre serveur Discord ou Matrix.
+    - Ceci est une version très précoce. Attendez-vous à des bugs, du gameplay inachevé, des mécaniques non polies et des fonctionnalités manquantes.
 
-    - Veloren est un jeu open source. Vous êtes libre de jouer, de modifier et de redistribuer le jeu conformément à la version 3 de la licence publique générale GNU.
+    - Pour vos retours ou signalements de bugs concernant cette refonte, ouvrez un ticket sur https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Merci de ne pas envoyer de rapports spécifiques à Amalgam au projet Veloren d'origine.
 
-    - Veloren est un projet communautaire à but non-lucratif développé par des bénévoles.
-    Si vous appréciez ce jeu, vous êtes les bienvenus pour rejoindre l'une de nos équipes !
+    - Amalgam est basé sur Veloren, un logiciel libre sous licence GNU General Public License version 3. Vous pouvez y jouer, le modifier et le redistribuer selon cette licence.
 
-    Merci d'avoir pris le temps de lire cette annonce, nous espérons que vous apprécierez le jeu !
+    - Le projet Veloren d'origine est un projet communautaire à but non lucratif construit par des bénévoles. Ce fork préserve les crédits et l'historique du code source d'origine.
 
-    ~ L'équipe de développement
+    - Le jeu en ligne utilise par défaut le service de comptes propre à Amalgam. Les serveurs peuvent aussi choisir un autre service de comptes compatible. Voir la note sur le multijoueur ci-dessous.
+
+    Merci d'avoir pris le temps de lire cet avis. Amusez-vous bien dans The Shattered Realms !
+
+    ~ Les mainteneurs d'Amalgam
 main-login_process =
     À propos du mode multijoueur :
 
-    Veuillez noter que vous avez besoin d'un compte pour jouer sur des serveurs où l'authentification est activée.
+    Les serveurs Amalgam utilisent des comptes Amalgam. Vous avez besoin d'un compte sur le service de comptes du serveur pour jouer sur les serveurs avec authentification activée.
 
-    Vous pouvez créer un compte à l'adresse suivante :
-    https://veloren.net/account/
+    Le service de comptes Amalgam par défaut tourne sur http://localhost:8081. Vous pouvez créer un compte sur :
+    http://localhost:8081/account/
 main-login-server_not_found = Serveur introuvable.
 main-login-authentication_error = Erreur d'authentification sur le serveur.
 main-login-internal_error = Erreur interne du client. Remarque : le personnage du joueur a peut-être été supprimé.
@@ -81,7 +84,7 @@ loading-tips =
     .a11 = Jouer à plusieurs est amusant ! Appuyez sur '{ $gameinput-social }' pour voir qui est en ligne.
     .a12 = Appuyez sur '{ $gameinput-dance }' pour danser. C'est la fête !
     .a13 = Appuyez sur '{ $gameinput-glide }' pour ouvrir votre deltaplane et conquérir les cieux.
-    .a14 = Veloren est encore en pré-alpha. Nous faisons de notre mieux pour l'améliorer chaque jour !
+    .a14 = Amalgam: The Shattered Realms est encore en pré-alpha. Nous faisons de notre mieux pour l'améliorer chaque jour !
     .a15 = Si vous voulez vous joindre à l'équipe de développement ou juste discuter avec nous, rejoignez notre serveur Discord.
     .a16 = Vous pouvez activer l'affichage du nombre de points de vie sur la barre de santé dans les options.
     .a17 = Asseyez-vous près d'un feu de camp (avec la touche '{ $gameinput-sit }') pour vous reposer et régénérer votre santé.

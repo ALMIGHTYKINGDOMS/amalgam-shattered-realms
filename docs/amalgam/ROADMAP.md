@@ -40,13 +40,14 @@ What matters, in order:
    entries covering seven tracks carry an explicit "should not be used in other
    games than Veloren unless it is parody" restriction. No logo change fixes
    that. Replacing those seven files is the first real content task.
-3. **Prove the build.** This pass was made without the pinned Rust nightly, so
-   no compile or runtime smoke test happened. Build proof and CI come before
-   more feature work.
-4. **Own the player relationship.** Using Veloren's auth and official server
-   indefinitely means Amalgam is a skin, not a product. A free alpha can launch
-   with clearly disclosed upstream auth, but an independent Amalgam account,
-   server, website, and update feed are required for a real launch.
+3. **Prove the build and run it.** On 2026-12-30 `cargo check --workspace
+   --bins` and debug builds pass with the pinned nightly, and the own account
+   service passes its tests. A GUI login and join test, release build, and CI
+   come before more feature work.
+4. **Own the player relationship.** Amalgam now has its own account service,
+   server defaults, website source, and operator files in the repository. A
+   free alpha can ship before they are perfect, but public accounts, servers,
+   website, and an update feed must be Amalgam-operated for a real launch.
 5. **Give players a reason to choose Amalgam.** Veloren already exists and is
    free. A new logo does not create retention. The differentiator should be a
    tight vertical slice - one strong realm/event pillar, distinctive art and
@@ -89,12 +90,16 @@ and that no engine rewrite, console port, or account-system merge is attempted.
 - English notice, multiplayer auth disclosure, loading tips, and one armor
   flavor line updated. Upstream credits, GPL license, and changelog preserved.
 - Brand guidelines, provenance register, and an automated checker created.
-- The first-pass brand check passes 120+ assertions in development mode.
+- The brand check passes in development mode (159 assertions on 2026-12-30).
 
-Not done: full Rust build, non-English copy sweep, Windows/macOS product
-metadata beyond the icon, own auth/service endpoints, launcher/updater, Discord
-application, restricted-music replacement, full asset audit, store assets,
-trademark clearance, and any gameplay differentiation.
+Status on 2026-12-30: the pinned nightly is installed, the workspace checks and
+debug binaries build, the own account service passes its tests, the source is
+public on GitHub with GitHub Actions checks, the website is live on Cloudflare
+Pages, the AppStream URLs and support link are owned, and the seven restricted
+tracks are replaced with CC0 placeholders. Still open: GUI login/join test,
+release build, hosting the account service and game server, native review of
+the five draft translations, the Discord application, remaining soundtrack
+licenses, store assets, trademark clearance, and gameplay differentiation.
 
 ## 3. Definition of "rebrand complete"
 
@@ -173,9 +178,9 @@ Purpose: stop borrowing the upstream product's front door.
 
 | Task | Deliverable | Done when | Estimate |
 |---|---|---|---:|
-| P3.1 Domain and website | Working-name HTTPS site, download page, FAQ, changelog, credits page, privacy note; final-brand domain selected after G1 | Site is live on owned infrastructure and linked from AppStream and in-game copy | 3-5 days |
+| P3.1 Domain and website | Static source in `website/` builds and passes checks; hosting, real domain URLs, AppStream links, and full policy pages still open | Site is live on owned infrastructure and linked from AppStream and in-game copy | 3-5 days (source done) |
 | P3.2 Community and support | Amalgam Discord/Matrix, issue tracker, support inbox, moderation policy | Crash dialog and first-run copy point at working Amalgam support | 2 days |
-| P3.3 Auth service | Amalgam-hosted Veloren-compatible auth endpoint with TLS, database backups, and a tested account flow | Test client creates an account and logs in through the Amalgam endpoint; default config points at it | 6-10 days |
+| P3.3 Auth service | Service in `services/amalgam-auth` speaks the client login protocol and serves the account portal; client/server default to it; tests pass. Hosting, TLS, and public URL migration still open | Test client creates an account and logs in through the Amalgam endpoint; default config points at it | 6-10 days (service done, deploy open) |
 | P3.4 Official server | Named Amalgam realm, rules, moderation tooling, backups, metrics, restart runbook | Server survives a 72-hour soak with restore drill completed | 4-6 days |
 | P3.5 Update feed and download telemetry | Signed release feed, download page checksums, minimal privacy-respecting analytics | Release candidate can check, download, and verify an update | 2-3 days |
 
@@ -233,7 +238,7 @@ Veloren branding, and can name one thing Amalgam does differently.
 | Noncommercial assets conflict with monetization | High | Medium | Decide business model in Phase 0; replace NC assets if monetized |
 | Fork drifts from upstream fixes | Medium | High | Keep rebrand hunks small; merge upstream regularly; rerun brand/license checks after merges |
 | Solo-bandwidth bottleneck | High | High | Finish the rebrand-only gates first; defer differentiation and account migration until alpha demand is shown |
-| Auth migration locks players out | High | Medium | Keep upstream auth disclosed and working during alpha; test account creation, password reset path, and server trust prompts before switching defaults |
+| Auth migration locks players out | High | Medium | Defaults now point at Amalgam's own auth; test account creation, operator password reset, and server trust prompts before a public deployment; keep a rollback plan |
 | "It's just Veloren with a new logo" | High | High | One focused vertical slice, new music, better onboarding, and visible art/UI changes before open alpha |
 | Server abuse or moderation overload | Medium | Medium | Rules, roles, logging, backup/restore drills, and a written incident process before open alpha |
 | Packaging complexity delays launch | Medium | Medium | Ship portable archives first on one primary OS, then add installers and launcher updates |
@@ -287,17 +292,20 @@ No public telemetry should ship without a plain-language privacy note.
 
 ## 10. Next 10 days
 
-1. Run the pinned nightly build and fix every compile or formatting failure.
-2. Register the Git repo, issue tracker, domain, support inbox, and community
-   server under the owner's control.
+1. Run the client-window login and join test, a one-hour session, and a
+   release build on a clean machine.
+2. The GitHub repo, issue tracker, website hosting, and public support link are
+   live (2026-12-30). Still open from this item: the domain, a private support
+   email, and a community server.
 3. Run and record the naming clearance search; decide whether the public title
    changes before any domain or store spend.
-4. Complete the full asset audit; replace the seven restricted tracks with
-   clearly licensed placeholders or finished tracks.
-5. Update `assets/credits.ron` and make `check-amalgam-brand.py --release`
-   fail only on gates that are genuinely still open.
-6. Deploy a staging Amalgam auth endpoint and server; test the full account and
-   join flow without changing public defaults yet.
+4. Resolve the 73 uncredited soundtrack files and the 3 noncommercial-only
+   models; record replacements or decisions.
+5. Keep `check-amalgam-brand.py --release` failing only on genuinely open
+   gates (currently only the upstream Discord application ID).
+6. The website is live on Cloudflare Pages. Deploy the Amalgam auth service and
+   one staging game server on a real domain with TLS; test the full account and
+   join flow.
 7. Capture new screenshots and a 60-second gameplay clip using the rebranded
    build.
 8. Recruit 20 closed-alpha testers and schedule the first playtest.
@@ -307,7 +315,9 @@ No public telemetry should ship without a plain-language privacy note.
 These are decisions, not technical unknowns:
 
 - Final public title after the naming search (keep, qualify, or replace).
-- Owned domain, repository host, support inbox, and community platform.
+- Owned domain for the account and game servers, private support email, and
+  community platform (the GitHub repository, issue tracker, and website
+  hosting are live).
 - Business model: free/noncommercial, donations, cosmetics, or paid product.
 - One vertical-slice premise and the first realm/faction name.
 - Target alpha dates and the people/contractors assigned to each workstream.

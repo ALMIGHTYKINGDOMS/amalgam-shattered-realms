@@ -5,31 +5,32 @@ main-connecting = Đang kết nối
 main-creating_world = Đang tạo thế giới mới
 main-tip = Mẹo:
 main-notice =
-    Chào mừng đến với Veloren phiên bản alpha!
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    Trước khi bạn bắt đầu chơi Veloren, bạn cần chú ý những điều sau:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - Đây là một phiên bản alpha chưa hoàn thiện. Trò chơi còn nhiều lỗi, cơ chế và tính năng cũng còn nhiều thiết sót.
+    Before you dive into the fun, please keep a few things in mind:
 
-    - Nếu bạn muốn phản hồi hoặc báo lỗi, hãy liên hệ với chúng tôi trên Reddit, GitLab, hoặc trên Discord của chúng tôi.
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - Veloren được cấp phép theo giấy phép GPL 3 open-source. Có nghĩa là bạn được phép chơi miễn phí, sửa đổi, và phân phối lại trò chơi theo cách bạn muốn (miễn là nó cũng theo giấy phép GPL 3).
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - Veloren là một dự án cộng đồng phi lợi nhuận, mọi người cùng tình nguyện đóng góp. Nếu bạn thích, hãy tham gia đội phát triển hoặc đội mỹ thuật của chúng tôi!
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    Cảm ơn bạn đã dành thời gian đọc thông báo này, chúng tôi hy vọng bạn thích trò chơi này!
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ The Veloren Devs
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    Thông tin về quá trình đăng nhập:
+    About multiplayer mode:
 
-    Xin lưu ý rằng bạn cần có tài khoản
-    để chơi trên máy chủ được xác thực.
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    Bạn có thể tạo một tài khoản tại
-
-    
-    https://veloren.net/account/.
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-login-server_not_found = Không tìm thấy máy chủ
 main-login-authentication_error = Lỗi xác thực trên máy chủ
 main-login-internal_error = Lỗi client (có vẻ nhân vật của người chơi đã bị xóa)
@@ -66,8 +67,8 @@ loading-tips =
     .a11 = Chơi vui hơn khi có bạn! Nhấn '{ $gameinput-social }' để xem ai đang trực tuyến.
     .a12 = Kẻ thù có đầu lâu bên dưới thanh máu mạnh hơn so với chính bạn.
     .a13 = Nhấn '{ $gameinput-dance }' để nhảy múa. Quẩy lên!
-    .a14 = Nhấn '{ $gameinput-glide }' để bật dù lượn và chinh phục bầu trời.
-    .a15 = Veloren vẫn đang trong giai đoạn Pre-Alpha. Chúng tôi đang cố gắng hết sức để cải thiện nó mỗi ngày!
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
+    .a15 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a16 = Nếu bạn muốn tham gia nhóm phát triển hoặc chỉ đơn giản là trò chuyện, hãy tham gia Discord-Server.
     .a17 = Bạn có thể thay đổi hiển thị lượng máu của mình trên thanh máu trong cài đặt.
     .a18 = Để xem chỉ số của bạn, hãy nhấn vào nút 'Stats' trong kho.

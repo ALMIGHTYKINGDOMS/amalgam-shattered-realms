@@ -20,6 +20,7 @@ members = [
     "server",
     "server/agent",
     "server-cli",
+    "services/amalgam-auth",
     "voxygen",
     "voxygen/anim",
     "voxygen/credentialstore",

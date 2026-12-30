@@ -5,33 +5,32 @@ main-connecting = Csatlakozás
 main-creating_world = Világ létrehozása
 main-tip = Tipp:
 main-notice =
-    Üdvözlünk a Veloren alfa verziójában!
+    Welcome to the pre-alpha build of Amalgam: The Shattered Realms!
 
-    Mielőtt fejest ugrasz a játékba szeretnénk felhívhi a figyelmedet pár dologra:
+    Amalgam is a community rebrand built on the open-source Veloren project.
 
-    - Ez egy nagyon korai alfa verzió, vagyis akadnak még benne hibák, a játékmenet és a különféle játékmechanikák még csiszolásra szorulnak, bizonyos elemek pedig még nem kerültek implementálásra.
+    Before you dive into the fun, please keep a few things in mind:
 
-    - Ha van valamilyen építő jellegű visszajelzésed, vagy hibát szeretnél bejelenteni, nyugodtan keress fel minket Redditen, GitLab-en, vagy a közösségi Discord-szerverünkön.
+    - This is a very early build. Expect bugs, unfinished gameplay, unpolished mechanics, and missing features.
 
-    - A Veloren a GPL 3 nyílt forráskódú licenc alatt van kiadva. Ezt azt jelenti, hogy megkötések nélül játhatsz vele, továbbá saját igényeid szerint módosíthatod és terjesztheted (már amennyiben az új produktum is GPL 3-as licensszel rendelkezik).
+    - For feedback or bug reports about this rebrand, open an issue at https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues. Please do not send Amalgam-specific reports to the upstream Veloren project.
 
-    - A Veloren egy nonprofit, közösségi projekt, a fejlesztésben részt vevő emberek pedig egytől-egyik önkéntesek.
-    Ha tetszik amit látsz, örömmel várunk akár a fejlesztői, akár a művészeti csapatban!
+    - Amalgam is based on Veloren, which is free software licensed under version 3 of the GNU General Public License. You are free to play, modify, and redistribute it under that license.
 
-    Köszönjük, hogy szakítottál időt ezen kis értesítő elolvasására. Jó játékot kívánunk!
+    - Upstream Veloren is a non-profit community project built by volunteers. This fork preserves the upstream credits and source-code history.
 
-    ~ A Veloren fejlesztői
+    - Online play uses Amalgam's own account service by default. Servers can also choose another compatible account service. See the multiplayer note below.
+
+    Thanks for taking the time to read this notice. Have fun in the Shattered Realms!
+
+    ~ The Amalgam maintainers
 main-login_process =
-    Információ a bejelentkezési folyamatról:
+    About multiplayer mode:
 
-    Ahhoz, hogy játszani tudj hitelesített
-    szervereken előbb létre kell hoznod
-    egy felhasználói fiókot.
+    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
 
-    Ezt a fiókot a következő weboldalon
-    tudod létrehozni:
-
-    https://veloren.net/account/.
+    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
+    http://localhost:8081/account/
 main-login-server_not_found = Szerver nem található
 main-login-authentication_error = Hitelesítési hiba a szerveren
 main-login-internal_error = Klienshiba (minden bizonnyal törölve lett a karakter)
@@ -68,7 +67,7 @@ loading-tips =
     .a11 = Másokkal játszani bizony jó muri! Hogy lásd, épp ki van fönn a hálózaton nyomd meg az '{ $gameinput-social }' gombot!
     .a12 = A táncoláshoz nyomd meg a '{ $gameinput-dance }' gombot. Bulira föl!
     .a13 = Nyomd meg a '{ $gameinput-glide }'-t és hódítsd meg sárkányrepülőddel az eget!
-    .a14 = A Veloren még mindig előzetes alfában van. Igyekszünk mindent megtenni annak érdekében, hogy napról-napra jobb és jobb legyen!
+    .a14 = Amalgam: The Shattered Realms is still in pre-alpha. We do our best to improve it every day!
     .a15 = Szeretnél a feljesztői csapat tagja lenni, vagy netán csak csevegnél velünk? Csatlakozz a Discord szerverünkhöz!
     .a16 = A beállításokban azt is eldöntheted, hogy megjelenjen-e az életerőd mennyisége az életerő sávban, vagy sem.
     .a17 = Ha lehuppansz (a '{ $gameinput-sit }' gombbal) egy tábortűz mellé szép lassan be fognak gyógyulni a sebeid.

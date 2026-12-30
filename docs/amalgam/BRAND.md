@@ -220,8 +220,7 @@ These are compatibility identifiers, not brand defects:
 | userdata/config paths | Existing worlds and settings must keep loading |
 | plugin WIT namespace `veloren:*` | Existing plugins would stop loading |
 | network/query protocol identifiers | Multiplayer compatibility with existing servers and clients |
-| `https://auth.veloren.net` default | It is the live account service; replacing it before Amalgam auth is live would break online play |
-| upstream wiki/book/account links | They still resolve to the working upstream resource and are labeled as upstream |
+| upstream wiki/book links | They still resolve to the working upstream resource and are labeled as upstream; account and server defaults are now Amalgam-owned constants in `common/src/brand.rs` |
 
 When a compatibility identifier is eventually replaced, provide an alias or
 migration. Never combine an alias change with a visual redesign.
