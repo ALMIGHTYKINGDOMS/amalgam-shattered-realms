@@ -1,14 +1,56 @@
 # Changelog
 
-## [Amalgam on GitHub and Cloudflare Pages] - 2026-12-30
+## [Amalgam brand art and UI theme] - 2026-12-30
+
+### New logo and art
+
+- Added project-owned source art in `brand/source/`: a painted crystal emblem
+  (teal and amber halves split by a molten gold seam) and a voxel key art scene
+  of shattered floating islands, a watchtower, a lantern bearer, and the split
+  crystal.
+- Rebuilt the brand assets from that art: a rounded emblem badge beside the
+  outlined Metamorphous wordmark for the horizontal and compact lockups and
+  SVGs; a new 1024/256 app icon, `amalgam.ico`, runtime copies, a 1600x600
+  banner, a 1920x1080 main-menu backdrop (`bg_main.jpg`), and installer
+  bitmaps. Generators: `brand/tools/generate_brand_assets.py` and
+  `brand/tools/generate_menu_art.py`.
+
+### In-game UI and HUD theme
+
+- Added `brand/tools/generate_ui_theme.py` and restyled 32 widget images:
+  buttons, selection frames, text box, sliders and scrollbars, checkboxes,
+  radio buttons, close buttons, item-slot borders, hotbar brackets, and key
+  caps. The style is midnight-ink panels with bronze frames, amber/gold hover
+  and selection, and teal press accents.
+- Updated the UI palette in `voxygen/src/hud/mod.rs` and the menu panels:
+  warm bone panel tint and text, amber highlight glow, teal stamina bar,
+  amber-gold experience bar, and ink-and-bronze main-menu panels.
+- Regenerated the website assets, credits page, and asset audit.
+- Checks: brand development 159 passed, 0 failed; release 169 passed, 1 failed
+  (upstream Discord ID only); website check 470 passed, 0 failed; `cargo check
+  --bin veloren-voxygen` passes with the new UI constants. The new art and
+  widgets were not viewed in a running game window.
+
+### Website hosting
+
+- The live site runs on a Cloudflare Worker (`amalgam-shattered-realms`, source
+  `ops/cloudflare/amalgam-site-worker.js`) at
+  `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The
+  worker serves the published files from `website/` on `main`, caches them at
+  the edge for five minutes, and falls back to jsDelivr if GitHub raw fails.
+- The Cloudflare Pages project `amalgam-shattered-realms` is unused: the
+  account's Pages Git installation returned an error, and Direct Upload
+  projects cannot take a Git source. Docs and site copy now give the Worker
+  URL.
+
+## [Amalgam on GitHub and Cloudflare] - 2026-12-30
 
 ### Published source and website
 
 - Published the repository as `ALMIGHTYKINGDOMS/amalgam-shattered-realms` on
   GitHub under `main`; the local branch `amalgam-rebrand` tracks `origin/main`.
-- Published the static website with Cloudflare Pages at
-  `https://amalgam-shattered-realms.pages.dev/` (project
-  `amalgam-shattered-realms`).
+- Published the static website on Cloudflare (Worker `amalgam-shattered-realms`
+  at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`).
 - Added a GitHub Actions workflow (`.github/workflows/amalgam-checks.yml`):
   brand check, website check, a non-blocking release-gate report, and Rust
   tests for the auth service and the translation syntax test.
@@ -16,7 +58,7 @@
 ### Owned links and release gates
 
 - Filled the five AppStream URLs with owned links: homepage and help on the
-  Cloudflare Pages site; source, issue tracker, and contact on the GitHub
+  Cloudflare site; source, issue tracker, and contact on the GitHub
   repository.
 - The first-run notice (English, the five translated drafts, and all locale
   stopgaps) now sends feedback to

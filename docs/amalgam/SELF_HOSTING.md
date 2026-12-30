@@ -213,9 +213,10 @@ Copy backups off the machine and test a restore on a copy before you need it.
 4. For a public account service, update `http://localhost:8081` in
    `assets/voxygen/i18n/en/main.ftl` and the other locale files. Run
    `python scripts/check-amalgam-brand.py --release`.
-5. The project website is published on Cloudflare Pages from `website/` (see
-   `website/README.md`); run `python scripts/build_website.py --check` after
-   edits. For your own site, publish the same files.
+5. The project website is served from `website/` on `main` by a Cloudflare
+   Worker (`ops/cloudflare/amalgam-site-worker.js`; see `website/README.md`);
+   run `python scripts/build_website.py --check` after edits. For your own
+   site, publish the same files.
 6. Open TCP 14004 and UDP 14006 on the game host firewall; open 80/443 on the
    proxy host. Keep the account database and backups private.
 7. `ops/amalgam-auth.service.example` and `ops/amalgam-server.service.example`

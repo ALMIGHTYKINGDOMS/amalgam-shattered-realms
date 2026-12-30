@@ -56,14 +56,20 @@ server only after the rules, moderation, and contact link are real.
 
 ## Deploying
 
-The live site is published with Cloudflare Pages from the files in this folder:
+The live site is served by a Cloudflare Worker that reads the published files
+from this folder on the `main` branch of the GitHub repository:
 
-- Project: `amalgam-shattered-realms`
-- URL: <https://amalgam-shattered-realms.pages.dev/>
+- URL: <https://amalgam-shattered-realms.amalgam-essentials.workers.dev/>
+- Worker script: `amalgam-shattered-realms` (source:
+  `ops/cloudflare/amalgam-site-worker.js`)
 - Source repository: <https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms>
 
-The files to publish are the six `.html` pages, `style.css`, and `assets/`.
-Do not publish `README.md`, `servers.json`, or `servers.schema.json`.
+The worker serves only the six `.html` pages, `style.css`, and `assets/` from
+`website/` on `main`, so a push to `main` updates the site. It caches
+successful answers at the edge for five minutes and falls back to jsDelivr if
+GitHub raw fails. It does not serve `README.md`, `servers.json`, or
+`servers.schema.json`. Redeploy the worker only after you change the worker
+script itself.
 
 Before a public account service opens, also:
 

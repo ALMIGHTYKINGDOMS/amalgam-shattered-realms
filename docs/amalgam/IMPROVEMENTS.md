@@ -3,7 +3,7 @@
 Date: 2026-12-30 (state updated after the services pass)
 Status: working plan. The owner is the operator. "Done" marks work that exists
 in the repository and passes its checks. The source is public on GitHub and the
-static website is live on Cloudflare Pages (2026-12-30); the account service
+static website is live on Cloudflare (2026-12-30); the account service
 and game server are not hosted yet.
 
 This document answers one question: **what would make Amalgam better, and what
@@ -25,7 +25,8 @@ priority order.
 | Audio licensing | 7 restricted tracks replaced with valid CC0 placeholders (Done); 73 active soundtrack files still have no recorded license (8 lack a source link; `Veloren Title Tune` has no artist or source); 3 models are noncommercial-only | `ASSET_AUDIT.csv` (658 rows: 582 documented, 73 review, 3 noncommercial) |
 | Localization | Draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English locales (plus `bg`) use the accurate English notice as a stopgap naming the Amalgam account service | `assets/voxygen/i18n/README.md` |
 | Own services | **Done locally, not hosted.** `services/amalgam-auth` speaks the game login protocol and serves an account portal; `cargo test -p amalgam-auth` passes 19 tests (13 unit + 6 end-to-end); client and server default to `http://localhost:8081` and `localhost:14004` | `services/amalgam-auth`, `common/src/brand.rs`, test log |
-| Website and registry | **Live on Cloudflare Pages** at `https://amalgam-shattered-realms.pages.dev/` (project `amalgam-shattered-realms`); static site in `website/` passes `scripts/build_website.py --check` (470 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
+| Website and registry | **Live on Cloudflare** at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute edge cache); static site in `website/` passes `scripts/build_website.py --check` (470 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
+| Brand art and UI theme | **Done (2026-12-30), not viewed in a running client:** new crystal emblem and voxel key art (`brand/source/`); regenerated logo, icon, banner, installer, and main-menu art; restyled 32 UI widget images plus HUD and menu palette (ink, amber, teal) | brand check, website check, `cargo check --bin veloren-voxygen` |
 | Gameplay identity | Seamcraft v0 rules core added in `common/src/seamcraft.rs` with 8 passing unit tests; **not connected** to items, server, or UI. Storms, sagas, kingdoms, quests, combat feel: not started | code, test log |
 | Server browser | Client saved server list (add, select, delete) now defaults to `localhost:14004`; public registry format exists; no live server directory or player counts yet | `voxygen/src/settings/networking.rs`, `website/servers.json` |
 | Upstream features | Full singleplayer and multiplayer sandbox, procedural world, crafting, modular weapons, skills, dungeons, rtsim economy, chat, mail, trading | upstream Veloren v0.18.0 |
@@ -57,7 +58,7 @@ player can install, log in, and play without help.
 - Release gates that guarded the old upstream service defaults now pass; three
   default-related release failures are gone (10 to 7).
 - Published on 2026-12-30: public GitHub repository with GitHub Actions checks
-  and a live Cloudflare Pages website. AppStream URLs and the first-run support
+  and a live Cloudflare website. AppStream URLs and the first-run support
   link now point at owned URLs; six of the seven release gates are cleared
   (only the Discord application ID remains).
 
@@ -134,7 +135,7 @@ Done when: a new player joins the official server from a fresh install on
 another location with no direct owner help, and the world survives a planned
 restart and a restored-backup drill.
 
-**State:** the static website is live on Cloudflare Pages; the account service
+**State:** the static website is live on Cloudflare; the account service
 and game server are not hosted yet. The backup script (`ops/backup_world.py`)
 is tested; proxy and systemd examples are untested.
 
@@ -334,7 +335,7 @@ Design rules:
 **State of the first 30 days (2026-12-30):** items 2 and 9 are done, except
 that the release check still fails on the Discord app ID and the draft
 translations need native review. Item 3 is partly done: the auth service,
-portal, owned defaults, website (live on Cloudflare Pages), registry, and
+portal, owned defaults, website (live on Cloudflare), registry, and
 self-host guide exist; the hosted staging auth endpoint is not live yet.
 Missing: domain and host, TLS deployment for the auth service and game server,
 the Seamcraft vertical slice, native translation review, and the Discord

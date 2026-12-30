@@ -1,7 +1,7 @@
 # Operations and ownership map - Amalgam
 
 **Status:** the project owner is the operator. The source is public on GitHub,
-the static website is live on Cloudflare Pages, and the own account service
+the static website is live on Cloudflare, and the own account service
 runs locally; hosting the account service and game server waits for a host and
 a domain.  
 **Date:** 2026-12-30
@@ -15,7 +15,7 @@ Veloren, and what is still needed to run public services.
 |---|---|---|---|
 | Source repository | Public on GitHub: `ALMIGHTYKINGDOMS/amalgam-shattered-realms`; local branch `amalgam-rebrand` tracks `origin/main` | Keep the GitHub remote; mirror to GitLab only if wanted | Keep full history; push only to the owner remote |
 | Final-brand domain and email | Not registered; local defaults use `localhost` | Owner picks the domain and mail host | Use `localhost` for local work; do not publish placeholder domains in player-facing links |
-| Website and server registry | Live at `https://amalgam-shattered-realms.pages.dev/` (Cloudflare Pages project `amalgam-shattered-realms`); `scripts/build_website.py --check` passes 470 checks; registry `servers.json` is empty | Account service host and domain; proxy `/account*` to the account service when hosted | Only list servers that are really live; redeploy the Pages project after website edits |
+| Website and server registry | Live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Cloudflare Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute cache); `scripts/build_website.py --check` passes 470 checks; registry `servers.json` is empty | Account service host and domain; proxy `/account*` to the account service when hosted | Only list servers that are really live; push website edits to `main` so the worker serves them |
 | Support inbox and issue tracker | Public issue tracker: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues`; the first-run notice and website point to it; no private email inbox yet | Private support email address for account recovery and reports that should not be public | Use the issue tracker for public reports; do not promise email support yet |
 | Community server | Not created | Platform, invite link, moderators | Do not claim public community links |
 | Account and authentication service | Own service in `services/amalgam-auth`; tests pass; client and server default to `http://localhost:8081`; browser portal at `/account/`; not hosted yet | Host, domain, TLS reverse proxy, backups, mail sender for resets | Keep the bind address private; use HTTPS for any public name |
@@ -36,8 +36,9 @@ Veloren, and what is still needed to run public services.
 
 - Public GitHub repository `ALMIGHTYKINGDOMS/amalgam-shattered-realms` and its
   GitHub Actions checks.
-- Live website `https://amalgam-shattered-realms.pages.dev/` on Cloudflare
-  Pages (project `amalgam-shattered-realms`).
+- Live website `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`
+  on Cloudflare (Worker `amalgam-shattered-realms`, source
+  `ops/cloudflare/amalgam-site-worker.js`).
 - Rebrand code and documentation on `amalgam-rebrand` (`common/src/brand.rs`,
   generated brand assets, docs, scripts).
 - Account and authentication service (`services/amalgam-auth`) and its tests.
@@ -74,14 +75,14 @@ The owner is the operator. These are the practical inputs still needed before
 public services can open:
 
 Done on 2026-12-30: the GitHub repository, the issue tracker, the GitHub
-Actions checks, and the Cloudflare Pages website are live.
+Actions checks, and the Cloudflare website are live.
 
 1. **Domain and DNS:** a real domain for the account service host and the game
    server host. Local defaults (`localhost`) are compile-time replaceable
    through `AMALGAM_AUTH_SERVER_URL` and `AMALGAM_SERVER_ADDRESS`.
 2. **Hosting and credentials:** a host (VPS or similar) for the account
    service and the game server; who controls DNS, TLS, databases, and backups.
-   The static website already runs on Cloudflare Pages.
+   The static website already runs on Cloudflare.
 3. **Support and mail:** a private support email address and an email sender
    for verification and password resets. The auth service has no email reset
    yet; public bug reports go to the GitHub issue tracker.

@@ -89,14 +89,24 @@ Example copy:
 
 ### The mark
 
-A faceted hexagonal crystal split into two unequal halves:
+The emblem is a tall faceted crystal shard split into two halves by a jagged
+molten-gold seam on a rounded midnight-navy badge:
 
-- **Teal half:** the cool, living, arcane side of the fracture.
-- **Amber half:** the warm, forged, contested side.
+- **Teal half (left):** the cool, living, arcane side of the fracture.
+- **Amber half (right):** the warm, forged, contested side.
 - **Gold seam:** raw energy binding unlike pieces into one object.
 
 The seam is deliberately jagged. A clean straight line would read as a normal
-gem; the break is the identity.
+gem; the break is the identity. The emblem and the key art are painted source
+art (`brand/source/emblem.jpg` and `brand/source/key-art.jpg`); the key art
+shows the same split crystal above a voxel world of floating islands, a
+watchtower, and a lantern bearer. The wordmark stays outlined Metamorphous
+beside the emblem badge.
+
+The UI palette maps the same tokens into the game: midnight-ink panels
+(`#081320`, `#040A12`), bronze resting frames (`#86643A`), amber highlight
+(`#F2BC68`), teal press and stamina accents (`#2ED9C8`), and bone text
+(`#F4EFE4`).
 
 ### Color palette
 

@@ -654,9 +654,9 @@ impl Screen {
                 let over = Container::new(over_content)
                     .style(
                         style::container::Style::color_with_double_cornerless_border(
-                            (0, 0, 0, 200).into(),
-                            (3, 4, 4, 255).into(),
-                            (28, 28, 22, 255).into(),
+                            (5, 13, 22, 215).into(),
+                            (3, 9, 16, 255).into(),
+                            (92, 70, 40, 255).into(),
                         ),
                     )
                     .width(Length::Shrink)

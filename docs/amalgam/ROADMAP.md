@@ -303,7 +303,7 @@ No public telemetry should ship without a plain-language privacy note.
    models; record replacements or decisions.
 5. Keep `check-amalgam-brand.py --release` failing only on genuinely open
    gates (currently only the upstream Discord application ID).
-6. The website is live on Cloudflare Pages. Deploy the Amalgam auth service and
+6. The website is live on Cloudflare. Deploy the Amalgam auth service and
    one staging game server on a real domain with TLS; test the full account and
    join flow.
 7. Capture new screenshots and a 60-second gameplay clip using the rebranded

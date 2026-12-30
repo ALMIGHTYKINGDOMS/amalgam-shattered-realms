@@ -293,9 +293,9 @@ def main() -> None:
                 "rebrand_status": "documented",
                 "commercial_status": "not_flagged_noncommercial",
                 "action": "retain_with_attribution",
-                "rationale": "Original Amalgam brand artwork generated for this fork from bundled OFL/Open Sans fonts; no upstream Veloren logo pixels reused.",
+                "rationale": "Original Amalgam brand artwork: project-owned source art in brand/source/ (crystal emblem and voxel key art) composited with outlined OFL fonts; no upstream Veloren logo pixels reused.",
                 "modifications": "",
-                "notes": "Fonts used for outlines: Metamorphous Regular (OFL) and Open Sans Regular (bundled license in assets/voxygen/font/).",
+                "notes": "Source art: brand/source/emblem.jpg and brand/source/key-art.jpg. Generators: brand/tools/generate_brand_assets.py and generate_menu_art.py. Fonts used for outlines: Metamorphous Regular (OFL) and Open Sans Regular (bundled license in assets/voxygen/font/).",
             })
     for rel, note in (
         ("assets/voxygen/element/v_logo.png", "Runtime copy of brand/logo/amalgam-compact.png."),

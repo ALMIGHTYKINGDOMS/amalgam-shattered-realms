@@ -149,7 +149,7 @@ use std::{
 use tracing::{instrument, trace, warn};
 use vek::*;
 
-const TEXT_COLOR: Color = Color::Rgba(1.0, 1.0, 1.0, 1.0);
+const TEXT_COLOR: Color = Color::Rgba(0.96, 0.94, 0.89, 1.0);
 const TEXT_VELORITE: Color = Color::Rgba(0.0, 0.66, 0.66, 1.0);
 const TEXT_BLUE_COLOR: Color = Color::Rgba(0.8, 0.9, 1.0, 1.0);
 const TEXT_GRAY_COLOR: Color = Color::Rgba(0.5, 0.5, 0.5, 1.0);
@@ -164,9 +164,9 @@ const BLACK: Color = Color::Rgba(0.0, 0.0, 0.0, 1.0);
 const HP_COLOR: Color = Color::Rgba(0.33, 0.63, 0.0, 1.0);
 const LOW_HP_COLOR: Color = Color::Rgba(0.93, 0.59, 0.03, 1.0);
 const CRITICAL_HP_COLOR: Color = Color::Rgba(0.79, 0.19, 0.17, 1.0);
-const STAMINA_COLOR: Color = Color::Rgba(0.29, 0.62, 0.75, 0.9);
+const STAMINA_COLOR: Color = Color::Rgba(0.18, 0.85, 0.78, 0.9);
 const ENEMY_HP_COLOR: Color = Color::Rgba(0.93, 0.1, 0.29, 1.0);
-const XP_COLOR: Color = Color::Rgba(0.59, 0.41, 0.67, 1.0);
+const XP_COLOR: Color = Color::Rgba(0.95, 0.74, 0.41, 1.0);
 const POISE_COLOR: Color = Color::Rgba(0.70, 0.0, 0.60, 1.0);
 const POISEBAR_TICK_COLOR: Color = Color::Rgba(0.70, 0.90, 0.0, 1.0);
 //const TRANSPARENT: Color = Color::Rgba(0.0, 0.0, 0.0, 0.0);
@@ -216,12 +216,12 @@ const DEFAULT_NPC: Color = Color::Rgba(1.0, 1.0, 1.0, 1.0);
 const MARKED_NPC: Color = Color::Rgba(1.0, 0.8, 0.0, 1.0);
 
 // UI Color-Theme
-const UI_MAIN: Color = Color::Rgba(0.61, 0.70, 0.70, 1.0); // Greenish Blue
-const UI_SUBTLE: Color = Color::Rgba(0.2, 0.24, 0.24, 1.0); // Dark Greenish Blue
+const UI_MAIN: Color = Color::Rgba(0.80, 0.78, 0.70, 1.0); // Warm bone tint for panels
+const UI_SUBTLE: Color = Color::Rgba(0.10, 0.14, 0.18, 1.0); // Slate ink
 //const UI_MAIN: Color = Color::Rgba(0.1, 0.1, 0.1, 0.97); // Dark
-const UI_HIGHLIGHT_0: Color = Color::Rgba(0.79, 1.09, 1.09, 1.0);
+const UI_HIGHLIGHT_0: Color = Color::Rgba(1.10, 0.90, 0.55, 1.0); // Amalgam amber glow
 // Pull-Down menu BG color
-const MENU_BG: Color = Color::Rgba(0.1, 0.12, 0.12, 1.0);
+const MENU_BG: Color = Color::Rgba(0.03, 0.07, 0.11, 1.0); // Midnight ink
 //const UI_DARK_0: Color = Color::Rgba(0.25, 0.37, 0.37, 1.0);
 
 /// Distance at which nametags are visible for group members
