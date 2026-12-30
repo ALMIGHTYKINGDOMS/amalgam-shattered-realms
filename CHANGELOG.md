@@ -1,5 +1,20 @@
 # Changelog
 
+## [Platform port plan and Windows portable release] - 2026-12-30
+
+### Platform plan
+
+- Added `docs/amalgam/PLATFORM_PORT_PLAN.md`: a measured platform audit (window loop, renderer, runtime shaderc, touch input, feature flags, singleplayer, save paths, 427 MB assets, CI), a 13-item blocker register, what each platform needs, a five-phase order with gates and size ranges, 15 first actions, and owner decisions. Linked it from the README, `RPG_REMAKE_BLUEPRINT.md`, and `GAME_AUDIT_AND_PLAN.md`. The mobile blockers include cleartext HTTP rules, NDK r28+ for 16 KB pages, the Google Play 200 MB base size limit, winit's Android activity feature, in-app account deletion, and the GPL-3.0 / Apple App Store conflict.
+- Short finding: PC is near ready. Android (30-60 pd), iOS (15-30 pd after shared mobile work, needs a Mac), web (40-80 pd), and consoles (after 1.0) need real port work. No APK or iOS build exists; this machine has no NDK, Xcode, or test phones.
+
+### Windows release build and portable package
+
+- Built the Windows release binaries with the pinned nightly and native shaderc: `veloren-voxygen.exe` (77 MB), `veloren-server-cli.exe` (47 MB), and `amalgam-auth.exe` (2.4 MB). The client and server link took 55m 39s (fat LTO).
+- Added `scripts/package_windows_portable.py` and `packaging/launchers/amalgam-auth.cmd`. The script writes `dist/Amalgam-The-Shattered-Realms-0.18.0-windows-x64-portable.zip` (390.0 MB, 10,646 files, SHA-256 `de6ccf2c042454981f3b56b055d16f12181c7dbac80c6964e902b317f2ebddbc`) with the three programs, launchers, assets (without `assets/test`), LICENSE, and PLAY.txt, plus a `.sha256` file. It uses fixed zip timestamps, streams each file, and its `--check` flag reruns the extracted `--help` checks. `dist/` is git-ignored.
+- Smoke-tested the extracted zip in a temp folder: all three programs print help; the client lists OpenGL, DX12, and Vulkan backends and finds the GPU; the packaged server starts, writes `userdata/` beside the executables, and listens on port 14004. The GUI window was not opened; the computer tool failed to start, so no window test was possible.
+- Updated the release-build status in `GAME_AUDIT_AND_PLAN.md`, `IMPROVEMENTS.md`, and `ROADMAP.md`.
+- Not done: APK, iOS, web, and console builds; no engine code changed; no public download (asset licenses, the Discord gate, and code signing are still open).
+
 ## [RPG remake blueprint] - 2026-12-30
 
 ### Documentation

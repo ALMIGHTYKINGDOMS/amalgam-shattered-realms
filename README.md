@@ -44,6 +44,7 @@ Each retained name is deliberate. The rules and replacement path are in [`docs/a
 | [Provenance and release blockers](docs/amalgam/PROVENANCE.md) | What came from Veloren, what licenses apply, and what must be replaced before release |
 | [Whole-game audit and execution plan](docs/amalgam/GAME_AUDIT_AND_PLAN.md) | What the repository contains today, which release gates are open, and the order to close them |
 | [RPG remake blueprint](docs/amalgam/RPG_REMAKE_BLUEPRINT.md) | Whole-game audit against the "upgraded RPG fantasy remake of Minecraft" target, the full add/upgrade list, and the wave order |
+| [Platform port plan](docs/amalgam/PLATFORM_PORT_PLAN.md) | How to make the game playable on PC, Android (APK), iOS, web, handhelds, and consoles: measured audit, blockers, phases, and costs |
 | [Game vision and expanded phase plan](docs/amalgam/GAME_VISION.md) | The four-act, eleven-phase plan to make Amalgam exceptional: upgrades, signature systems, metrics, team, and live ops |
 | [Expansion Atlas](docs/amalgam/EXPANSION_ATLAS.md) | Nine realms across launch and post-launch waves: new verbs, hazards, creatures, resources, factions, dungeons, and events |
 | [Crowns & Charters](docs/amalgam/KINGDOMS_AND_STRUCTURES.md) | NPC kingdoms, player-founded kingdoms, physical structures, living simulation, diplomacy, and opt-in conflict |
@@ -100,6 +101,17 @@ cargo run --release --bin veloren-voxygen
 
 The account portal runs at `http://localhost:8081/account/`; create an account there and use it in the client. The server listens on `localhost:14004`. The full guide, including public deployment and backups, is in [`docs/amalgam/SELF_HOSTING.md`](docs/amalgam/SELF_HOSTING.md) and [`ops/README.md`](ops/README.md). Test the account service with `cargo test -p amalgam-auth`.
 
+### Portable Windows build
+
+`scripts/package_windows_portable.py` packs the release executables, launchers, and assets into `dist/Amalgam-The-Shattered-Realms-<version>-windows-x64-portable.zip` (plus a `.sha256` file). Build the binaries first:
+
+```powershell
+cargo +nightly-2026-06-13 build --release --bin veloren-voxygen --bin veloren-server-cli --bin amalgam-auth
+python scripts/package_windows_portable.py
+```
+
+Extract the zip anywhere and run `amalgam.cmd` (singleplayer), or `amalgam-auth.cmd` and `amalgam-server.cmd` for local multiplayer; `PLAY.txt` inside the zip lists the steps. `dist/` is git-ignored, so the zip stays local. The build, smoke tests, and the path to Android, iOS, web, and other platforms are in the [platform port plan](docs/amalgam/PLATFORM_PORT_PLAN.md).
+
 ## Build from source
 
 The snapshot pins `nightly-2026-06-13` in [`rust-toolchain`](rust-toolchain). Install that toolchain, then run the client or server using the existing compatibility binary names:
@@ -118,7 +130,7 @@ By default the client links a native `shaderc` library instead of compiling shad
 - **Linux / macOS:** install the `shaderc` development package from your package manager or distro, or set `SHADERC_LIB_DIR` the same way.
 - **Force a source build instead:** `cargo build --bin veloren-voxygen --features shaderc-from-source`. This needs `ninja` on `PATH`. On the current Windows editing machine the source build still failed inside CMake with MSVC error D8050 even with Ninja and toolset 14.44, so use the native library there.
 
-On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `veloren-voxygen.exe` / `veloren-server-cli.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 159 assertions in development mode, the release check passes 169 and fails only on the upstream Discord application ID, and the website check passes 472 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. A client-window login and join test, a visual check of the new art and UI in a running window, a release build, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
+On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `veloren-voxygen.exe` / `veloren-server-cli.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 159 assertions in development mode, the release check passes 169 and fails only on the upstream Discord application ID, and the website check passes 472 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. On 2026-12-30 the release binaries also linked (release profile with fat LTO, 55m 39s): `veloren-voxygen.exe` 77 MB, `veloren-server-cli.exe` 47 MB, and `amalgam-auth.exe` 2.4 MB. A client-window login and join test, a visual check of the new art and UI in a running window, code signing, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
 
 ## License, credits, and lineage
 

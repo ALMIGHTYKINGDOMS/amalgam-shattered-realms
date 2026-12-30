@@ -17,9 +17,9 @@ priority order.
 
 | Area | State on 2026-12-30 | Source |
 |---|---|---|
-| Build | `cargo check --workspace --bins` passes; debug client and server binaries build and link on Windows | cargo, 2026-12-30 |
+| Build | `cargo check --workspace --bins` passes; debug and release client and server binaries build and link on Windows | cargo, 2026-12-30 |
 | Run test | Client window launch, server join, and a long play session are **not yet tested** | not run |
-| Release build | Not built; release packaging and signing not tested | not run |
+| Release build | Built 2026-12-30: client 77 MB, server 47 MB, auth 2.4 MB; portable zip smoke-tested from an extracted copy; signing and the NSIS installer not tested | release build log, [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5 |
 | Brand check | Development 159 passed, 0 failed; release 169 passed, 1 failed | `scripts/check-amalgam-brand.py` |
 | Release blockers left | Upstream Discord app ID only | release check |
 | Audio licensing | 7 restricted tracks replaced with valid CC0 placeholders (Done); 73 active soundtrack files still have no recorded license (8 lack a source link; `Veloren Title Tune` has no artist or source); 3 models are noncommercial-only | `ASSET_AUDIT.csv` (660 rows: 584 documented, 73 review, 3 noncommercial) |
@@ -299,9 +299,11 @@ Design rules:
    release-gate report, auth tests, and the translation syntax test. Still
    wanted: clean Windows and Linux release builds in CI, the Seamcraft tests
    when the slice lands, and a mirror runner only if the project is mirrored.
-2. **Release build and smoke tests:** build the release profile, launch the
-   client, join the staging server, play for an hour, check logs. This has not
-   been done yet.
+2. **Release build and smoke tests:** the release profile now builds and a
+   portable Windows zip passed command-line smoke tests (2026-12-30; see
+   [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5). Still open:
+   launch the client window, join the staging server, play for an hour, check
+   logs.
 3. **Packaging and signing:** test the installer on a clean machine, sign
    Windows binaries when possible, document Linux packaging.
 4. **Crash reporting and logging:** teach players where logs are; collect

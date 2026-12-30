@@ -319,6 +319,7 @@ Ranked by impact toward the target:
 
 | Question | Read |
 |---|---|
+| How do we make the game playable on PC, Android (APK), iOS, web, and other platforms? | [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) |
 | What is missing and what to add or upgrade for the remake? | This document |
 | What does the repository contain and which release gates are open? | [GAME_AUDIT_AND_PLAN.md](GAME_AUDIT_AND_PLAN.md) |
 | What are the phases, signature systems, and gates? | [GAME_VISION.md](GAME_VISION.md) |

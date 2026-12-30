@@ -41,9 +41,10 @@ What matters, in order:
    games than Veloren unless it is parody" restriction. No logo change fixes
    that. Replacing those seven files is the first real content task.
 3. **Prove the build and run it.** On 2026-12-30 `cargo check --workspace
-   --bins` and debug builds pass with the pinned nightly, and the own account
-   service passes its tests. A GUI login and join test, release build, and CI
-   come before more feature work.
+   --bins`, debug builds, and a release build (client, server, auth service)
+   pass with the pinned nightly, the own account service passes its tests, and
+   a portable Windows zip passed command-line smoke tests. A GUI login and
+   join test and client builds in CI come before more feature work.
 4. **Own the player relationship.** Amalgam now has its own account service,
    server defaults, website source, and operator files in the repository. A
    free alpha can ship before they are perfect, but public accounts, servers,
@@ -92,14 +93,15 @@ and that no engine rewrite, console port, or account-system merge is attempted.
 - Brand guidelines, provenance register, and an automated checker created.
 - The brand check passes in development mode (159 assertions on 2026-12-30).
 
-Status on 2026-12-30: the pinned nightly is installed, the workspace checks and
-debug binaries build, the own account service passes its tests, the source is
+Status on 2026-12-30: the pinned nightly is installed, the workspace checks,
+debug binaries, and release binaries build, the own account service passes its
+tests, a portable Windows zip passed command-line smoke tests, the source is
 public on GitHub with GitHub Actions checks, the website is live on Cloudflare
 Pages, the AppStream URLs and support link are owned, and the seven restricted
 tracks are replaced with CC0 placeholders. Still open: GUI login/join test,
-release build, hosting the account service and game server, native review of
-the five draft translations, the Discord application, remaining soundtrack
-licenses, store assets, trademark clearance, and gameplay differentiation.
+hosting the account service and game server, native review of the five draft
+translations, the Discord application, remaining soundtrack licenses, store
+assets, trademark clearance, and gameplay differentiation.
 
 ## 3. Definition of "rebrand complete"
 
@@ -292,8 +294,8 @@ No public telemetry should ship without a plain-language privacy note.
 
 ## 10. Next 10 days
 
-1. Run the client-window login and join test, a one-hour session, and a
-   release build on a clean machine.
+1. Run the client-window login and join test and a one-hour session from the
+   portable build on a clean machine (the release build is done).
 2. The GitHub repo, issue tracker, website hosting, and public support link are
    live (2026-12-30). Still open from this item: the domain, a private support
    email, and a community server.
