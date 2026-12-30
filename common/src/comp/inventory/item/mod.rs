@@ -14,6 +14,7 @@ use crate::{
     lottery::LootSpec,
     recipe::RecipeInput,
     resources::ProgramTime,
+    seamcraft::{SeamState, SeamTrait},
     terrain::{Block, sprite::SpriteCfg},
 };
 use common_i18n::Content;
@@ -490,6 +491,9 @@ pub struct Item {
     /// converted into the items durability. Only tracked for tools and armor
     /// currently.
     durability_lost: Option<u32>,
+    /// Seamcraft seam on this item instance, if it was fused.
+    #[serde(default)]
+    seam: Option<SeamState>,
 }
 
 /// Newtype around [`Item`] used for frontend events to prevent it accidentally
@@ -534,6 +538,7 @@ impl Hash for Item {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.item_definition_id().hash(state);
         self.components.iter().for_each(|comp| comp.hash(state));
+        self.seam.hash(state);
     }
 }
 
@@ -808,6 +813,10 @@ pub struct ItemDef {
     /// Used to specify a custom ability set for a weapon. Leave None (or don't
     /// include field in ItemDef) to use default ability set for weapon kind.
     pub ability_spec: Option<AbilitySpec>,
+    /// Seamcraft traits this item can pass into a fusion (empty for most
+    /// items).
+    #[serde(default)]
+    pub seam_traits: Vec<SeamTrait>,
 }
 
 impl PartialEq for ItemDef {
@@ -916,6 +925,7 @@ impl ItemDef {
             tags,
             slots,
             ability_spec: None,
+            seam_traits: vec![],
         }
     }
 
@@ -930,6 +940,7 @@ impl ItemDef {
             tags: vec![],
             slots: 0,
             ability_spec: None,
+            seam_traits: vec![],
         }
     }
 }
@@ -949,6 +960,7 @@ impl PartialEq for Item {
             (ItemBase::Modular(our_base), ItemBase::Modular(other_base)) => our_base == other_base,
             _ => false,
         }) && self.components() == other.components()
+            && self.seam == other.seam
     }
 }
 
@@ -971,6 +983,7 @@ impl Asset for ItemDef {
             tags,
             slots,
             ability_spec,
+            seam_traits,
         } = cache.load::<Ron<_>>(specifier)?.cloned().into_inner();
 
         // Some commands like /give_item provide the asset specifier separated with \
@@ -988,6 +1001,7 @@ impl Asset for ItemDef {
             tags,
             slots,
             ability_spec,
+            seam_traits,
         })
     }
 }
@@ -1003,6 +1017,8 @@ struct RawItemDef {
     #[serde(default)]
     slots: u16,
     ability_spec: Option<AbilitySpec>,
+    #[serde(default)]
+    seam_traits: Vec<SeamTrait>,
 }
 
 #[derive(Debug)]
@@ -1031,6 +1047,7 @@ impl Item {
             item_config: None,
             hash: 0,
             durability_lost: None,
+            seam: None,
         };
         item.durability_lost = item.has_durability().then_some(0);
         item.update_item_state(ability_map, msm);
@@ -1148,6 +1165,8 @@ impl Item {
                     .map(|old_item| old_item.duplicate(ability_map, msm));
             },
         );
+        new_item.seam = self.seam;
+        new_item.recompute_hash();
         new_item
     }
 
@@ -1261,11 +1280,15 @@ impl Item {
             self.item_config = Some(Box::new(item_config));
         }
         // Updates hash of an item
-        self.hash = {
-            let mut s = DefaultHasher::new();
-            self.hash(&mut s);
-            s.finish()
-        };
+        self.recompute_hash();
+    }
+
+    /// Refresh the cached hash after any field covered by `Hash for Item`
+    /// changes.
+    fn recompute_hash(&mut self) {
+        let mut s = DefaultHasher::new();
+        self.hash(&mut s);
+        self.hash = s.finish();
     }
 
     /// Returns an iterator that drains items contained within the item's slots
@@ -1368,6 +1391,24 @@ impl Item {
     }
 
     pub fn amount(&self) -> u32 { u32::from(self.amount) }
+
+    /// Returns the Seamcraft seam on this item instance, if any.
+    pub fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
+
+    /// Attach a computed seam to this item instance and refresh the cached
+    /// hash.
+    pub fn set_seam(&mut self, seam: SeamState) {
+        self.seam = Some(seam);
+        self.recompute_hash();
+    }
+
+    /// Traits this item can pass into a seam (empty for modular items).
+    pub fn base_seam_traits(&self) -> &[SeamTrait] {
+        match &self.item_base {
+            ItemBase::Simple(def) => &def.seam_traits,
+            ItemBase::Modular(_) => &[],
+        }
+    }
 
     pub fn is_stackable(&self) -> bool {
         match &self.item_base {
@@ -1794,6 +1835,9 @@ pub trait ItemDesc {
     fn durability_lost(&self) -> Option<u32>;
     fn stats_durability_multiplier(&self) -> DurabilityMultiplier;
 
+    /// Seam carried by this item instance, if it was fused.
+    fn seam(&self) -> Option<&SeamState> { None }
+
     fn tool_info(&self) -> Option<ToolKind> {
         if let ItemKind::Tool(tool) = &*self.kind() {
             Some(tool.kind)
@@ -1897,6 +1941,8 @@ impl ItemDesc for Item {
     fn stats_durability_multiplier(&self) -> DurabilityMultiplier {
         self.stats_durability_multiplier()
     }
+
+    fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
 }
 
 impl ItemDesc for FrontendItem {
@@ -1928,6 +1974,8 @@ impl ItemDesc for FrontendItem {
     fn stats_durability_multiplier(&self) -> DurabilityMultiplier {
         self.0.stats_durability_multiplier()
     }
+
+    fn seam(&self) -> Option<&SeamState> { self.0.seam() }
 }
 
 impl ItemDesc for ItemDef {
@@ -1994,6 +2042,8 @@ impl ItemDesc for PickupItem {
     fn stats_durability_multiplier(&self) -> DurabilityMultiplier {
         self.item().stats_durability_multiplier()
     }
+
+    fn seam(&self) -> Option<&SeamState> { self.item().seam() }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -2043,6 +2093,8 @@ impl<T: ItemDesc + ?Sized> ItemDesc for &T {
     fn stats_durability_multiplier(&self) -> DurabilityMultiplier {
         (*self).stats_durability_multiplier()
     }
+
+    fn seam(&self) -> Option<&SeamState> { (*self).seam() }
 }
 
 /// Returns all item asset specifiers

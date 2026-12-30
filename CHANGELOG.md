@@ -1,5 +1,12 @@
 # Changelog
 
+## [Client window launch and Seamcraft data/server layer] - 2026-12-30
+
+- Started the rebuilt Windows release client from the repository. It opened a 1920x1080 window titled `Amalgam: The Shattered Realms` with the crystal key art, Amalgam wordmark, `Pre-Alpha` label, the Amalgam account notice, and the Servers/Languages/Credits/Quit buttons. A pre-existing Windows firewall prompt for `veloren-server-cli` covered the centre of the screen. Login, join, menu QA at other sizes, and a clean-machine test were not run.
+- Seamcraft data and server layer (v0): optional `seam_traits` on `ItemDef` with 7 starter weapons tagged across the six traits; `SeamState` stored on fused `Item` instances; `SeamState` and `fuse_traits` rules in `common/src/seamcraft.rs`; inventory fusion in `common/src/comp/inventory/seam.rs`; `CraftEvent::SeamFuse` with a client `seam_fuse_items` request; a server check that the player is near an Anvil; item tooltip lines for the seam name, trait summaries, and tradeoffs; and persistence of the seam through the item-properties JSON. 16 seam tests pass, including checks that the cached item hash is refreshed when a seam is set or duplicated. The server persistence test loads a real fused item through the item-properties helpers.
+- Not built yet: Seamforge station, choose-trait preview/confirm UI, combat stat effects for traits and tradeoffs, translated seam tooltip text, and a quest or vendor introduction.
+- Rebuilt the release binaries (`veloren-voxygen.exe` 77 MB, `veloren-server-cli.exe` 47 MB with the `plugins` feature, `amalgam-auth.exe` 2.4 MB) and repacked `dist/Amalgam-The-Shattered-Realms-0.18.0-windows-x64-portable.zip` on 2026-12-30: 389.7 MB / 408,597,930 bytes, 10,645 files, SHA-256 `d52ee110bf37edadbb1108e298b5b81517eba83a71b4b27704d0cbf32078d5e9`. The `--check` smoke test passed for all three programs; the rebuilt client was started again and showed the same 1920x1080 title window.
+
 ## [Soundtrack credits, Discord Rich Presence off, automated gates green] - 2026-12-30
 
 - Recorded credits for the 72 active soundtrack files that had no entry in `assets/credits.ron`: title, artist, and artist link come from `assets/voxygen/audio/soundtrack.ron`, and the license is GPL-3.0-or-later, the repository default for files with no separate license. Regenerated `docs/amalgam/ASSET_AUDIT.csv` (668 rows, all 668 documented) and `website/credits.html`.

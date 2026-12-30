@@ -995,6 +995,31 @@ impl ServerEvent for InventoryManipEvent {
                                 None
                             }
                         },
+                        CraftEvent::SeamFuse {
+                            first_slot,
+                            first_trait,
+                            second_slot,
+                            second_trait,
+                            temper,
+                        } => {
+                            let sprite = get_craft_sprite(craft_sprite);
+                            if matches!(sprite, Some(SpriteKind::Anvil)) {
+                                common::comp::inventory::seam::fuse_inventory(
+                                    &mut inventory,
+                                    first_slot,
+                                    first_trait,
+                                    second_slot,
+                                    second_trait,
+                                    temper,
+                                    &data.ability_map,
+                                    &data.msm,
+                                )
+                                .ok()
+                                .map(|item| vec![item])
+                            } else {
+                                None
+                            }
+                        },
                         CraftEvent::Salvage(slot) => {
                             let sprite = get_craft_sprite(craft_sprite);
                             if matches!(sprite, Some(SpriteKind::DismantlingBench)) {

@@ -482,7 +482,11 @@ impl Widget for ItemTooltip<'_> {
 
         let equipped_item = inventory.equipped_items_replaceable_by(item_kind).next();
 
-        let (title, desc) = util::item_text(item, i18n, item_i18n);
+        let (title, mut desc) = util::item_text(item, i18n, item_i18n);
+        if let Some(seam) = item.seam() {
+            desc.push_str("\n\n");
+            desc.push_str(&seam.summary_lines().join("\n"));
+        }
 
         let item_kind = util::kind_text(item_kind, i18n).to_string();
 

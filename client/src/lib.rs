@@ -1599,6 +1599,49 @@ impl Client {
         }
     }
 
+    /// Sends a request to fuse two Seamcraft items at an Anvil.
+    ///
+    /// The server rechecks slots, traits, and station range before it changes
+    /// the inventory; this only performs a cheap local presence check.
+    pub fn seam_fuse_items(
+        &mut self,
+        first_slot: InvSlotId,
+        first_trait: common::seamcraft::SeamTrait,
+        second_slot: InvSlotId,
+        second_trait: common::seamcraft::SeamTrait,
+        temper: common::seamcraft::Temper,
+        sprite_pos: Option<VolumePos>,
+    ) -> bool {
+        let inventories = self.inventories();
+        let valid = inventories.get(self.entity()).is_some_and(|inv| {
+            first_slot != second_slot
+                && inv.get(first_slot).is_some_and(|item| {
+                    item.seam().is_none() && item.base_seam_traits().contains(&first_trait)
+                })
+                && inv.get(second_slot).is_some_and(|item| {
+                    item.seam().is_none() && item.base_seam_traits().contains(&second_trait)
+                })
+        });
+        drop(inventories);
+        if valid {
+            self.send_msg(ClientGeneral::ControlEvent(ControlEvent::InventoryEvent(
+                InventoryEvent::CraftRecipe {
+                    craft_event: CraftEvent::SeamFuse {
+                        first_slot,
+                        first_trait,
+                        second_slot,
+                        second_trait,
+                        temper,
+                    },
+                    craft_sprite: sprite_pos,
+                },
+            )));
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn craft_modular_weapon_component(
         &mut self,
         toolkind: tool::ToolKind,

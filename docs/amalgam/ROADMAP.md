@@ -43,8 +43,10 @@ What matters, in order:
 3. **Prove the build and run it.** On 2026-12-30 `cargo check --workspace
    --bins`, debug builds, and a release build (client, server, auth service)
    pass with the pinned nightly, the own account service passes its tests, and
-   a portable Windows zip passed command-line smoke tests. A GUI login and
-   join test and client builds in CI come before more feature work.
+   a portable Windows zip passed command-line smoke tests. On 2026-12-30 the release client opened its 1920x1080 title
+   window with the new menu art, wordmark, `Pre-Alpha` label, and Amalgam
+   account notice (a pre-existing firewall prompt hid the centre). A GUI login
+   and join test and client builds in CI come before more feature work.
 4. **Own the player relationship.** Amalgam now has its own account service,
    server defaults, website source, and operator files in the repository. A
    free alpha can ship before they are perfect, but public accounts, servers,
@@ -99,7 +101,8 @@ tests, a portable Windows zip passed command-line smoke tests, the source is
 public on GitHub with GitHub Actions checks, the website is live on Cloudflare
 Pages, the AppStream URLs and support link are owned, and the seven restricted
 tracks are replaced with CC0 placeholders. Soundtrack credits are recorded and the release check passes (2026-12-30).
-Still open: GUI login/join test, hosting the account service and game server,
+The release client opened its title menu window on 2026-12-30 (login and join
+not tested yet). Still open: GUI login/join test, hosting the account service and game server,
 native review of the five draft translations, an Amalgam Discord app
 (optional; Rich Presence stays off), store assets, trademark clearance, and
 gameplay differentiation.

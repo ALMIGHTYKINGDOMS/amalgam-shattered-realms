@@ -23,20 +23,21 @@
 
 Measured on 2026-12-30 from the repository and the local smoke test:
 
-- 0.18.0-based release client (77 MB), server CLI (47 MB), and account service (2.4 MB) link with the pinned nightly toolchain. A portable Windows zip (389.7 MB, 10,645 files) passed a command-line smoke test from an extracted copy: all three programs print help; the client lists OpenGL, DirectX 12, and Vulkan backends and finds the GPU; the packaged server listens on port 14004.
-- **The game window was not opened during these tests.** First-run menu, login, and joining a game are unverified.
+- 0.18.0-based release client (77 MB), server CLI (47 MB), and account service (2.4 MB) link with the pinned nightly toolchain. A portable Windows zip (389.7 MB, 10,645 files; SHA-256 `d52ee110bf37edadbb1108e298b5b81517eba83a71b4b27704d0cbf32078d5e9`) passed a command-line smoke test from an extracted copy: all three programs print help. An earlier packaging pass with the same asset and program set also showed that the client lists OpenGL, DirectX 12, and Vulkan backends, finds the GPU, and the packaged server listens on port 14004.
+- On 2026-12-30 the Windows release client opened its 1920x1080 title window with the Amalgam title, crystal menu art, wordmark, Pre-Alpha label, and account notice. A pre-existing Windows firewall prompt covered the centre. Login, joining a game, other window sizes, and a clean-machine run were not tested.
 - World and content counts: 11 biomes plus the Void; 10 dungeon kinds; 5 settlement kinds; 1,312 items; 612 abilities; 245 loot tables.
-- Modes: singleplayer (embeds the server) and multiplayer. Saves and protocol stay compatible with Veloren 0.18.0.
+- Modes: singleplayer (embeds the server) and multiplayer. Saves stay compatible with Veloren 0.18.0 (the seam is an optional item property). Item and crafting messages gained Amalgam-only fields, so use an Amalgam client and server together; upstream 0.18.0 peers are not wire-compatible.
+- Seamcraft v0 data/server layer: 7 starter weapons carry traits, fused items store a seam, the server validates fusion at an Anvil, and tooltips list the seam; 16 seam tests pass. No Seamforge station, fusion screen, or combat stat effects yet.
 - Rebrand: title, logo, icon, banner, menu key art, 33 restyled UI widgets, and UI palette; brand check passes in development mode (159 passed, 0 failed).
 - Asset audit: 668 rows, all 668 documented; 0 noncommercial models (the 3 CC-BY-NC-SA models were replaced or removed on 2026-12-30); 0 restricted tracks and 0 uncredited files (7 restricted tracks and the title tune were replaced with 8 CC0 placeholders; the other 72 soundtrack files are credited under the repository default GPL-3.0-or-later).
 - No telemetry and no analytics.
 
 ## Not built yet (do not imply otherwise)
 
-- No story campaign, quest lines beyond the existing rtsim contract kinds, Seamcraft gameplay (rules core only), storms, kingdoms play, or new player-facing systems from [RPG_REMAKE_BLUEPRINT.md](../RPG_REMAKE_BLUEPRINT.md).
+- No story campaign, quest lines beyond the existing rtsim contract kinds, Seamcraft station, fusion screen, or combat stat effects (data/server layer only), storms, kingdoms play, or new player-facing systems from [RPG_REMAKE_BLUEPRINT.md](../RPG_REMAKE_BLUEPRINT.md).
 - No official public servers, no hosted account service, no public download, no store page, no mobile or console build.
 - No finished original score (8 placeholder tracks are procedural stand-ins; the other 72 soundtrack files are credited under the repository default GPL-3.0-or-later).
-- No code signing (planned before any sale), no installer test (NSIS not installed on the build machine), and no widescreen/visual review of the new art in a running client.
+- No code signing (planned before any sale), no installer test (NSIS not installed on the build machine), and no widescreen/visual review of the new art beyond the first 1920x1080 menu window (seen 2026-12-30).
 
 ## Brand assets
 

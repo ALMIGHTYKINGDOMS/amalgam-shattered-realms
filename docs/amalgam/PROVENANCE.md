@@ -64,6 +64,11 @@ or credit obligations.
 - Internal crate names, binary names, environment variables, userdata paths,
   plugin WIT namespaces, network protocol values, and auth defaults.
 
+Later gameplay additions (Seamcraft, 2026-12-30) added optional fields to the
+item and crafting messages. Protocol constants and message types are otherwise
+unchanged, but upstream 0.18.0 peers are no longer wire-compatible; use an
+Amalgam client and server together.
+
 ## 3. License inventory
 
 | Work | License / status | Obligation or note |

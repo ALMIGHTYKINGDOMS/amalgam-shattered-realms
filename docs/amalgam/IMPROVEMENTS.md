@@ -20,15 +20,15 @@ priority order.
 | Build | `cargo check --workspace --bins` passes; debug and release client and server binaries build and link on Windows | cargo, 2026-12-30 |
 | Run test | Client window launch, server join, and a long play session are **not yet tested** | not run |
 | Release build | Built 2026-12-30: client 77 MB, server 47 MB, auth 2.4 MB; portable zip smoke-tested from an extracted copy; signing and the NSIS installer not tested | release build log, [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5 |
-| Commercial readiness | **Automated checks pass (2026-12-30):** 0 noncommercial, 0 uncredited, all audit paths exist, replacement models credited, release brand check 170/0. Open owner steps: name decision, seller/store account, tax and refunds, signed build, window test, hosted services | `scripts/check_commercial_gate.py`, [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
+| Commercial readiness | **Automated checks pass (2026-12-30):** 0 noncommercial, 0 uncredited, all audit paths exist, replacement models credited, release brand check 170/0. Open owner steps: name decision, seller/store account, tax and refunds, signed build, login/join window test, hosted services | `scripts/check_commercial_gate.py`, [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
 | Brand check | Development 159 passed, 0 failed; release 170 passed, 0 failed | `scripts/check-amalgam-brand.py` |
 | Release blockers left | None automated: release check passes 170/0 (Rich Presence stays off until an Amalgam Discord app exists) | release check |
 | Audio and model licensing | 7 restricted tracks and the uncredited title tune replaced with 8 CC0 procedural placeholders (Done); 72 soundtrack files credited under the repository default GPL-3.0-or-later (2026-12-30); 3 noncommercial models replaced or removed with CC0/GPL originals (2026-12-30); 0 uncredited entries left | `ASSET_AUDIT.csv` (668 rows: 668 documented, 0 review, 0 noncommercial) |
 | Localization | Draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English locales (plus `bg`) use the accurate English notice as a stopgap naming the Amalgam account service | `assets/voxygen/i18n/README.md` |
 | Own services | **Done locally, not hosted.** `services/amalgam-auth` speaks the game login protocol and serves an account portal; `cargo test -p amalgam-auth` passes 19 tests (13 unit + 6 end-to-end); client and server default to `http://localhost:8081` and `localhost:14004` | `services/amalgam-auth`, `common/src/brand.rs`, test log |
 | Website and registry | **Live on Cloudflare** at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute edge cache); static site in `website/` passes `scripts/build_website.py --check` (550 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
-| Brand art and UI theme | **Done (2026-12-30), not viewed in a running client:** new crystal emblem and voxel key art (`brand/source/`); regenerated logo, icon, banner, installer, and main-menu art; restyled 33 UI widget images plus HUD and menu palette (ink, amber, teal), owned by `voxygen/src/ui/brand.rs` | brand check, website check, `cargo check --bin veloren-voxygen` |
-| Gameplay identity | Seamcraft v0 rules core added in `common/src/seamcraft.rs` with 8 passing unit tests; **not connected** to items, server, or UI. Storms, sagas, kingdoms, quests, combat feel: not started | code, test log |
+| Brand art and UI theme | **Done (2026-12-30); main menu seen in the running client on 2026-12-30:** new crystal emblem and voxel key art (`brand/source/`); regenerated logo, icon, banner, installer, and main-menu art; restyled 33 UI widget images plus HUD and menu palette (ink, amber, teal), owned by `voxygen/src/ui/brand.rs` | brand check, website check, `cargo check --bin veloren-voxygen` |
+| Gameplay identity | Seamcraft v0 rules core and data/server layer added (2026-12-30): six traits, conflict checks, previews, persisted `SeamState`, `seam_traits` on 7 starter weapon defs, inventory `fuse_inventory`, `CraftEvent::SeamFuse` + server Anvil check, tooltip lines; 16 seam tests pass. No Seamforge station, choose-trait UI, or combat stat effects yet. Storms, sagas, kingdoms, quests, combat feel: not started | code, test log |
 | Server browser | Client saved server list (add, select, delete) now defaults to `localhost:14004`; public registry format exists; no live server directory or player counts yet | `voxygen/src/settings/networking.rs`, `website/servers.json` |
 | Upstream features | Full singleplayer and multiplayer sandbox, procedural world, crafting, modular weapons, skills, dungeons, rtsim economy, chat, mail, trading | upstream Veloren v0.18.0 |
 
@@ -237,12 +237,14 @@ Design rules:
 
 ### 4.1 Make one thing feel different (highest gameplay priority)
 
-1. **Finish the Seamcraft vertical slice.** Wiring task list based on the
-   rules core in `common/src/seamcraft.rs`: give real items a trait list, add
-   a Seamforge station, a preview/confirm UI that shows both traits and the
-   tradeoff, server-side recompute of the preview, save/load the fused item,
-   and reject bad requests. Add a short quest or vendor that introduces it
-   naturally.
+1. **Finish the Seamcraft vertical slice.** Done in the rules/data/server
+   layer (2026-12-30): `seam_traits` on 7 starter weapon defs, persistent
+   `SeamState` saved on items, server-validated inventory fusion at an Anvil
+   (`CraftEvent::SeamFuse`, `fuse_inventory`, 16 seam tests), and tooltip lines
+   for the seam, traits, and tradeoffs. Still open: a Seamforge station, the
+   choose-trait preview/confirm UI, combat stat effects for traits and
+   tradeoffs, translated tooltip text, and a short quest or vendor that
+   introduces it naturally.
 2. **Test it with players.** Five to ten new players; can they find the forge,
    understand the tradeoff, and want a second fusion? Record the answers and
    fix the top three problems.
@@ -330,7 +332,7 @@ Design rules:
 | 2 | Repo on GitHub and Amalgam GitHub Actions checks are live (2026-12-30); keep them green | Protects work; makes every later change safer | small |
 | 3 | Launch staging auth + account pages on the website MVP, then switch server and client defaults | Removes the upstream login dependency | medium |
 | 4 | Launch one official staging game server with backups and rules | Proves the online path end to end | medium |
-| 5 | Build the Seamcraft slice on the existing rules core (items, station, UI, save) | First real gameplay difference | medium-large |
+| 5 | Build the Seamcraft slice on the existing rules core (item traits, saved seam, server fusion at an Anvil, and tooltips done 2026-12-30; station, choose-trait UI, and stat effects open) | First real gameplay difference | medium-large |
 | 6 | Run the first clean-machine install, join, and one-hour play test | Finds the real blockers early | small |
 | 7 | Combat feel + first-ten-minutes fixes from that test | Makes the slice feel good | medium |
 | 8 | Soundtrack credits and title tune are done (2026-12-30); keep artist replies on file if collected | Asset audit has 0 uncredited entries | done |

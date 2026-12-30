@@ -328,17 +328,23 @@ pub fn active_abilities_from_db_model(
 pub struct DatabaseItemProperties {
     #[serde(skip_serializing_if = "Option::is_none")]
     durability: Option<NonZeroU32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seam: Option<common::seamcraft::SeamState>,
 }
 
 pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties {
     DatabaseItemProperties {
         durability: item.persistence_durability(),
+        seam: item.seam().copied(),
     }
 }
 
 pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItemProperties) {
-    let DatabaseItemProperties { durability } = properties;
+    let DatabaseItemProperties { durability, seam } = properties;
     item.persistence_set_durability(*durability);
+    if let Some(seam) = seam {
+        item.set_seam(*seam);
+    }
 }
 
 #[cfg(test)]
@@ -351,5 +357,38 @@ pub mod tests {
             "Default value should always load to ensure that changes to item properties is always \
              forward compatible with migration V50.",
         );
+    }
+
+    #[test]
+    fn test_seam_item_properties_roundtrip() {
+        use super::{
+            DatabaseItemProperties, apply_db_item_properties, item_properties_to_db_model,
+        };
+        use common::{
+            comp::Item,
+            seamcraft::{SeamKind, SeamState, SeamTrait},
+        };
+        const SWORD: &str = "common.items.weapons.sword_1h.starter";
+        let seam = SeamState::new(
+            [SeamTrait::Keen, SeamTrait::Stormcalled],
+            SeamKind::Overcharged,
+        )
+        .expect("valid seam");
+        let mut item = Item::new_from_asset_expect(SWORD);
+        item.set_seam(seam);
+        let json = serde_json::to_string(&item_properties_to_db_model(&item))
+            .expect("serialize properties");
+        let decoded: DatabaseItemProperties =
+            serde_json::de::from_str(&json).expect("deserialize properties");
+        let mut loaded = Item::new_from_asset_expect(SWORD);
+        apply_db_item_properties(&mut loaded, &decoded);
+        assert_eq!(loaded.seam(), Some(&seam));
+        assert_eq!(loaded.item_hash(), item.item_hash());
+
+        let legacy: DatabaseItemProperties =
+            serde_json::de::from_str("{}").expect("legacy properties load");
+        let mut plain = Item::new_from_asset_expect(SWORD);
+        apply_db_item_properties(&mut plain, &legacy);
+        assert!(plain.seam().is_none());
     }
 }

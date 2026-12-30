@@ -10,6 +10,7 @@ use crate::{
     },
     mounting::VolumePos,
     rtsim,
+    seamcraft::{SeamTrait, Temper},
     trade::{TradeAction, TradeId},
     uid::Uid,
     util::Dir,
@@ -120,6 +121,14 @@ pub enum CraftEvent {
         slots: Vec<(u32, InvSlotId)>,
     },
     Repair(Slot),
+    /// Server-validated Seamcraft fusion at an Anvil.
+    SeamFuse {
+        first_slot: InvSlotId,
+        first_trait: SeamTrait,
+        second_slot: InvSlotId,
+        second_trait: SeamTrait,
+        temper: Temper,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

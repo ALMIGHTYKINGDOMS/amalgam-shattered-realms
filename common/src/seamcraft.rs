@@ -5,9 +5,10 @@
 //! a visible seam, and accepts a tradeoff. Tempering can stabilize the seam or
 //! overcharge it for a stronger result with one extra drawback.
 //!
-//! The module is pure data plus preview logic. It is not yet connected to
-//! inventories, crafting stations, the server transaction log, or the UI; the
-//! vertical slice will build those around this core.
+//! The module is pure data plus preview logic. Inventory fusion uses it from
+//! `comp::inventory::seam`, the server validates `CraftEvent::SeamFuse` at an
+//! Anvil, and item tooltips show the saved seam. A dedicated Seamforge station,
+//! a choose-trait preview UI, and combat stat effects are not built yet.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -222,7 +223,12 @@ impl fmt::Display for SeamError {
                 write!(f, "Both items cannot pass the same trait ({}).", t.name())
             },
             SeamError::ConflictingTraits(a, b) => {
-                write!(f, "{} and {} are opposites and reject each other.", a.name(), b.name())
+                write!(
+                    f,
+                    "{} and {} are opposites and reject each other.",
+                    a.name(),
+                    b.name()
+                )
             },
         }
     }
@@ -244,6 +250,118 @@ pub struct SeamPreview {
     pub tradeoffs: Vec<Tradeoff>,
 }
 
+/// Extra tradeoff added by an overcharged seam.
+const OVERCHARGE_TRADEOFF: Tradeoff = Tradeoff {
+    effect: "Drains 15% more durability per kill",
+    stat: TradeoffStat::DurabilityDrain,
+    percent: -15,
+};
+
+/// The seam carried by a fused item instance.
+///
+/// Only the chosen traits and temper are stored; tradeoffs, the display name,
+/// and tooltip lines are derived from them, so saves stay small and
+/// deterministic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SeamState {
+    pub traits: [SeamTrait; 2],
+    pub kind: SeamKind,
+}
+
+impl SeamState {
+    /// Build a seam and reject duplicate or conflicting traits.
+    pub fn new(traits: [SeamTrait; 2], kind: SeamKind) -> Result<Self, SeamError> {
+        let state = Self { traits, kind };
+        state.validate()?;
+        Ok(state)
+    }
+
+    /// Check that the two traits can share a seam.
+    pub fn validate(&self) -> Result<(), SeamError> {
+        let [first, second] = self.traits;
+        if first == second {
+            return Err(SeamError::DuplicateTrait(first));
+        }
+        if first.conflicts_with(second) {
+            return Err(SeamError::ConflictingTraits(first, second));
+        }
+        Ok(())
+    }
+
+    /// Tradeoffs applied by this seam.
+    pub fn tradeoffs(&self) -> Vec<Tradeoff> {
+        let mut tradeoffs = vec![self.traits[0].tradeoff(), self.traits[1].tradeoff()];
+        if self.kind == SeamKind::Overcharged {
+            tradeoffs.push(OVERCHARGE_TRADEOFF);
+        }
+        tradeoffs
+    }
+
+    /// Deterministic, order-independent display name.
+    pub fn suggested_name(&self) -> String { suggested_name(self.traits[0], self.traits[1]) }
+
+    /// Build the saved state from a computed preview.
+    pub fn from_preview(preview: &SeamPreview) -> Self {
+        Self {
+            traits: preview.traits,
+            kind: preview.kind,
+        }
+    }
+
+    /// Player-facing summary lines, used by item tooltips.
+    pub fn summary_lines(&self) -> Vec<String> {
+        let kind = match self.kind {
+            SeamKind::Stable => "Stable",
+            SeamKind::Overcharged => "Overcharged",
+        };
+        let mut lines = vec![format!("{} ({})", self.suggested_name(), kind)];
+        for trait_ in self.traits {
+            lines.push(format!("{}: {}", trait_.name(), trait_.summary()));
+        }
+        for tradeoff in self.tradeoffs() {
+            lines.push(format!("Tradeoff: {}", tradeoff.effect));
+        }
+        lines
+    }
+}
+
+/// Choose one trait from each item and combine them into a seam.
+///
+/// Pure validation shared by previews, recipe checks, and the server.
+pub fn fuse_traits(
+    first_traits: &[SeamTrait],
+    first_trait: SeamTrait,
+    second_traits: &[SeamTrait],
+    second_trait: SeamTrait,
+    temper: Temper,
+) -> Result<SeamState, SeamError> {
+    if !first_traits.contains(&first_trait) {
+        return Err(SeamError::TraitNotOnItem {
+            side: SeamSide::First,
+            trait_: first_trait,
+        });
+    }
+    if !second_traits.contains(&second_trait) {
+        return Err(SeamError::TraitNotOnItem {
+            side: SeamSide::Second,
+            trait_: second_trait,
+        });
+    }
+    if first_trait == second_trait {
+        return Err(SeamError::DuplicateTrait(first_trait));
+    }
+    if first_trait.conflicts_with(second_trait) {
+        return Err(SeamError::ConflictingTraits(first_trait, second_trait));
+    }
+    Ok(SeamState {
+        traits: [first_trait, second_trait],
+        kind: match temper {
+            Temper::Stable => SeamKind::Stable,
+            Temper::Overcharge => SeamKind::Overcharged,
+        },
+    })
+}
+
 /// Build the preview for a fusion without committing anything.
 ///
 /// The result is fully determined by the inputs, so the server can recompute
@@ -258,39 +376,20 @@ pub fn preview_fusion(
     if first.item_id == second.item_id {
         return Err(SeamError::SameItem);
     }
-    if !first.traits.contains(&first_trait) {
-        return Err(SeamError::TraitNotOnItem { side: SeamSide::First, trait_: first_trait });
-    }
-    if !second.traits.contains(&second_trait) {
-        return Err(SeamError::TraitNotOnItem { side: SeamSide::Second, trait_: second_trait });
-    }
-    if first_trait == second_trait {
-        return Err(SeamError::DuplicateTrait(first_trait));
-    }
-    if first_trait.conflicts_with(second_trait) {
-        return Err(SeamError::ConflictingTraits(first_trait, second_trait));
-    }
-
-    let mut tradeoffs = vec![first_trait.tradeoff(), second_trait.tradeoff()];
-    let kind = match temper {
-        Temper::Stable => SeamKind::Stable,
-        Temper::Overcharge => {
-            tradeoffs.push(Tradeoff {
-                effect: "Drains 15% more durability per kill",
-                stat: TradeoffStat::DurabilityDrain,
-                percent: -15,
-            });
-            SeamKind::Overcharged
-        },
-    };
-
+    let state = fuse_traits(
+        &first.traits,
+        first_trait,
+        &second.traits,
+        second_trait,
+        temper,
+    )?;
     Ok(SeamPreview {
         first_item_id: first.item_id,
         second_item_id: second.item_id,
-        suggested_name: suggested_name(first_trait, second_trait),
-        traits: [first_trait, second_trait],
-        kind,
-        tradeoffs,
+        suggested_name: state.suggested_name(),
+        traits: state.traits,
+        kind: state.kind,
+        tradeoffs: state.tradeoffs(),
     })
 }
 
@@ -312,15 +411,25 @@ mod tests {
     use super::*;
 
     fn item(id: u64, name: &str, traits: &[SeamTrait]) -> SeamItem {
-        SeamItem { item_id: id, name: name.to_owned(), traits: traits.to_vec() }
+        SeamItem {
+            item_id: id,
+            name: name.to_owned(),
+            traits: traits.to_vec(),
+        }
     }
 
     #[test]
     fn stable_fusion_keeps_both_traits_and_both_tradeoffs() {
         let sword = item(1, "Iron Sword", &[SeamTrait::Keen, SeamTrait::Emberbound]);
         let axe = item(2, "Iron Axe", &[SeamTrait::Relentless]);
-        let preview = preview_fusion(&sword, SeamTrait::Keen, &axe, SeamTrait::Relentless, Temper::Stable)
-            .expect("valid fusion");
+        let preview = preview_fusion(
+            &sword,
+            SeamTrait::Keen,
+            &axe,
+            SeamTrait::Relentless,
+            Temper::Stable,
+        )
+        .expect("valid fusion");
         assert_eq!(preview.traits, [SeamTrait::Keen, SeamTrait::Relentless]);
         assert_eq!(preview.kind, SeamKind::Stable);
         assert_eq!(preview.tradeoffs.len(), 2);
@@ -332,8 +441,22 @@ mod tests {
     fn preview_name_is_order_independent() {
         let a = item(1, "A", &[SeamTrait::Keen]);
         let b = item(2, "B", &[SeamTrait::Stonewrought]);
-        let ab = preview_fusion(&a, SeamTrait::Keen, &b, SeamTrait::Stonewrought, Temper::Stable).unwrap();
-        let ba = preview_fusion(&b, SeamTrait::Stonewrought, &a, SeamTrait::Keen, Temper::Stable).unwrap();
+        let ab = preview_fusion(
+            &a,
+            SeamTrait::Keen,
+            &b,
+            SeamTrait::Stonewrought,
+            Temper::Stable,
+        )
+        .unwrap();
+        let ba = preview_fusion(
+            &b,
+            SeamTrait::Stonewrought,
+            &a,
+            SeamTrait::Keen,
+            Temper::Stable,
+        )
+        .unwrap();
         assert_eq!(ab.suggested_name, ba.suggested_name);
     }
 
@@ -341,7 +464,13 @@ mod tests {
     fn rejects_same_item() {
         let a = item(7, "A", &[SeamTrait::Keen, SeamTrait::Relentless]);
         assert_eq!(
-            preview_fusion(&a, SeamTrait::Keen, &a, SeamTrait::Relentless, Temper::Stable),
+            preview_fusion(
+                &a,
+                SeamTrait::Keen,
+                &a,
+                SeamTrait::Relentless,
+                Temper::Stable
+            ),
             Err(SeamError::SameItem)
         );
     }
@@ -351,12 +480,30 @@ mod tests {
         let a = item(1, "A", &[SeamTrait::Keen]);
         let b = item(2, "B", &[SeamTrait::Stormcalled]);
         assert_eq!(
-            preview_fusion(&a, SeamTrait::Emberbound, &b, SeamTrait::Stormcalled, Temper::Stable),
-            Err(SeamError::TraitNotOnItem { side: SeamSide::First, trait_: SeamTrait::Emberbound })
+            preview_fusion(
+                &a,
+                SeamTrait::Emberbound,
+                &b,
+                SeamTrait::Stormcalled,
+                Temper::Stable
+            ),
+            Err(SeamError::TraitNotOnItem {
+                side: SeamSide::First,
+                trait_: SeamTrait::Emberbound
+            })
         );
         assert_eq!(
-            preview_fusion(&a, SeamTrait::Keen, &b, SeamTrait::Emberbound, Temper::Stable),
-            Err(SeamError::TraitNotOnItem { side: SeamSide::Second, trait_: SeamTrait::Emberbound })
+            preview_fusion(
+                &a,
+                SeamTrait::Keen,
+                &b,
+                SeamTrait::Emberbound,
+                Temper::Stable
+            ),
+            Err(SeamError::TraitNotOnItem {
+                side: SeamSide::Second,
+                trait_: SeamTrait::Emberbound
+            })
         );
     }
 
@@ -375,8 +522,17 @@ mod tests {
         let a = item(1, "A", &[SeamTrait::Emberbound]);
         let b = item(2, "B", &[SeamTrait::Tidetouched]);
         assert_eq!(
-            preview_fusion(&a, SeamTrait::Emberbound, &b, SeamTrait::Tidetouched, Temper::Stable),
-            Err(SeamError::ConflictingTraits(SeamTrait::Emberbound, SeamTrait::Tidetouched))
+            preview_fusion(
+                &a,
+                SeamTrait::Emberbound,
+                &b,
+                SeamTrait::Tidetouched,
+                Temper::Stable
+            ),
+            Err(SeamError::ConflictingTraits(
+                SeamTrait::Emberbound,
+                SeamTrait::Tidetouched
+            ))
         );
         assert!(SeamTrait::Emberbound.conflicts_with(SeamTrait::Tidetouched));
         assert!(!SeamTrait::Keen.conflicts_with(SeamTrait::Relentless));
@@ -386,8 +542,14 @@ mod tests {
     fn overcharge_adds_cost_and_third_tradeoff() {
         let a = item(1, "A", &[SeamTrait::Keen]);
         let b = item(2, "B", &[SeamTrait::Tidetouched]);
-        let preview = preview_fusion(&a, SeamTrait::Keen, &b, SeamTrait::Tidetouched, Temper::Overcharge)
-            .expect("valid overcharge");
+        let preview = preview_fusion(
+            &a,
+            SeamTrait::Keen,
+            &b,
+            SeamTrait::Tidetouched,
+            Temper::Overcharge,
+        )
+        .expect("valid overcharge");
         assert_eq!(preview.kind, SeamKind::Overcharged);
         assert_eq!(preview.tradeoffs.len(), 3);
         assert_eq!(preview.tradeoffs[2].stat, TradeoffStat::DurabilityDrain);
@@ -403,5 +565,116 @@ mod tests {
         names.dedup();
         assert_eq!(ids.len(), SeamTrait::ALL.len());
         assert_eq!(names.len(), SeamTrait::ALL.len());
+    }
+
+    #[test]
+    fn seam_state_matches_preview_and_roundtrips_through_ron() {
+        let a = item(1, "A", &[SeamTrait::Keen]);
+        let b = item(2, "B", &[SeamTrait::Tidetouched]);
+        let preview = preview_fusion(
+            &a,
+            SeamTrait::Keen,
+            &b,
+            SeamTrait::Tidetouched,
+            Temper::Overcharge,
+        )
+        .unwrap();
+        let state = SeamState::from_preview(&preview);
+        assert_eq!(state.traits, preview.traits);
+        assert_eq!(state.kind, SeamKind::Overcharged);
+        assert_eq!(state.tradeoffs(), preview.tradeoffs);
+        assert_eq!(state.suggested_name(), preview.suggested_name);
+
+        let encoded = ron::to_string(&state).unwrap();
+        let decoded: SeamState = ron::from_str(&encoded).unwrap();
+        assert_eq!(state, decoded);
+    }
+
+    #[test]
+    fn seam_state_rejects_duplicate_and_conflicting_traits() {
+        assert_eq!(
+            SeamState::new([SeamTrait::Keen, SeamTrait::Keen], SeamKind::Stable),
+            Err(SeamError::DuplicateTrait(SeamTrait::Keen))
+        );
+        assert_eq!(
+            SeamState::new(
+                [SeamTrait::Emberbound, SeamTrait::Tidetouched],
+                SeamKind::Overcharged
+            ),
+            Err(SeamError::ConflictingTraits(
+                SeamTrait::Emberbound,
+                SeamTrait::Tidetouched
+            ))
+        );
+        assert!(SeamState::new([SeamTrait::Keen, SeamTrait::Relentless], SeamKind::Stable).is_ok());
+    }
+
+    #[test]
+    fn fuse_traits_checks_both_sides_and_applies_temper() {
+        let state = fuse_traits(
+            &[SeamTrait::Keen],
+            SeamTrait::Keen,
+            &[SeamTrait::Relentless],
+            SeamTrait::Relentless,
+            Temper::Overcharge,
+        )
+        .unwrap();
+        assert_eq!(state.kind, SeamKind::Overcharged);
+        assert_eq!(state.tradeoffs().len(), 3);
+        assert_eq!(
+            fuse_traits(
+                &[SeamTrait::Keen],
+                SeamTrait::Emberbound,
+                &[SeamTrait::Relentless],
+                SeamTrait::Relentless,
+                Temper::Stable
+            ),
+            Err(SeamError::TraitNotOnItem {
+                side: SeamSide::First,
+                trait_: SeamTrait::Emberbound
+            })
+        );
+        assert_eq!(
+            fuse_traits(
+                &[SeamTrait::Keen],
+                SeamTrait::Keen,
+                &[SeamTrait::Relentless],
+                SeamTrait::Emberbound,
+                Temper::Stable
+            ),
+            Err(SeamError::TraitNotOnItem {
+                side: SeamSide::Second,
+                trait_: SeamTrait::Emberbound
+            })
+        );
+    }
+
+    #[test]
+    fn seam_summary_lines_show_traits_and_tradeoffs() {
+        let state =
+            SeamState::new([SeamTrait::Stormcalled, SeamTrait::Keen], SeamKind::Stable).unwrap();
+        let lines = state.summary_lines();
+        assert_eq!(lines[0], "Keen–Stormcalled Seam (Stable)");
+        assert!(lines.iter().any(|line| line.starts_with("Keen:")));
+        assert!(lines.iter().any(|line| line.starts_with("Stormcalled:")));
+        assert_eq!(
+            lines
+                .iter()
+                .filter(|line| line.starts_with("Tradeoff:"))
+                .count(),
+            2
+        );
+        assert_eq!(lines.len(), 5);
+        let overcharged = SeamState::new(
+            [SeamTrait::Keen, SeamTrait::Stormcalled],
+            SeamKind::Overcharged,
+        )
+        .unwrap();
+        assert!(
+            overcharged
+                .summary_lines()
+                .iter()
+                .any(|line| line.contains("Durability") || line.contains("durability"))
+        );
     }
 }
