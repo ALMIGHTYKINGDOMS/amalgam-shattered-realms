@@ -38,6 +38,10 @@ Each retained name is deliberate. The rules and replacement path are in [`docs/a
 | [Brand guidelines](docs/amalgam/BRAND.md) | Name rules, visual identity, voice, palette, and asset usage |
 | [Provenance and release blockers](docs/amalgam/PROVENANCE.md) | What came from Veloren, what licenses apply, and what must be replaced before release |
 | [Game vision and expanded phase plan](docs/amalgam/GAME_VISION.md) | The four-act, eleven-phase plan to make Amalgam exceptional: upgrades, signature systems, metrics, team, and live ops |
+| [Expansion Atlas](docs/amalgam/EXPANSION_ATLAS.md) | Nine realms across launch and post-launch waves: new verbs, hazards, creatures, resources, factions, dungeons, and events |
+| [Crowns & Charters](docs/amalgam/KINGDOMS_AND_STRUCTURES.md) | NPC kingdoms, player-founded kingdoms, physical structures, living simulation, diplomacy, and opt-in conflict |
+| [Technology Roadmap](docs/amalgam/TECH_ROADMAP.md) | Sixteen technical tracks: rendering, simulation, AI, networking, backend, tools, modding, QA, accessibility, and security |
+| [Expansion Library](docs/amalgam/EXPANSION_LIBRARY.md) | Prioritized extra modes, weapon families, systems, quality-of-life, accessibility, creator tools, and dream backlog |
 | [Rebrand and launch roadmap](docs/amalgam/ROADMAP.md) | Release gates, rebrand tasks, what remains, how long it takes, and the honest risks |
 | [Design spec](docs/superpowers/specs/2026-12-29-amalgam-rebrand-design.md) | Scope, architecture, and acceptance criteria for this rebrand |
 | [Implementation plan](docs/superpowers/plans/2026-12-29-amalgam-rebrand.md) | Task-by-task plan with files, commands, tests, and exit gates |

@@ -6,9 +6,17 @@ Prepared 2026-12-29 from the Veloren 0.18.0 source snapshot.
 > For the full four-act, eleven-phase game-improvement plan - covering combat
 > feel, onboarding, builds, Seamcraft, the living world, multiplayer, narrative,
 > accessibility, creators, and live ops - read [GAME_VISION.md](GAME_VISION.md).
-> That plan expands the six phases below into Phases 0-10 plus Gate 4.5 and adds the 10/10
-> player-experience bar, signature systems, metrics, kill lines, and revised
-> effort estimates. The release gates and rebrand tasks here still apply.
+> It expands the six phases below into Phases 0-10 plus Gate 4.5 and adds the
+> 10/10 player-experience bar, signature systems, metrics, kill lines, and
+> revised effort estimates.
+>
+> **The wider expansion:** [EXPANSION_ATLAS.md](EXPANSION_ATLAS.md) adds nine
+> realms in launch and post-launch waves; [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md)
+> designs NPC kingdoms, player-founded kingdoms, physical structures, and their
+> simulation; [TECH_ROADMAP.md](TECH_ROADMAP.md) covers sixteen technology
+> tracks; and [EXPANSION_LIBRARY.md](EXPANSION_LIBRARY.md) prioritizes extra
+> modes, weapons, systems, quality-of-life, accessibility, creators, and dream
+> ideas. The release gates and rebrand tasks here still apply.
 
 ## 1. Executive assessment
 
@@ -61,7 +69,7 @@ closed alpha** first, then a **differentiated open alpha**:
 |---|---:|---:|---:|
 | Finish rebrand-only release work (gates, packaging, locales, asset replacement, owned links) | 25-40 | 5-8 weeks | 2-3 weeks (2-3 people) |
 | Differentiated alpha with owned services and a vertical slice | 70-110 | 14-22 weeks | 6-10 weeks (2-3 people) |
-| Best-in-class 1.0 attempt (expanded Phases 0-10 plus Gate 4.5 in GAME_VISION.md, core effort) | 258-392 | 14-22 months | 7-11 months (4-5 people) |
+| Best-in-class 1.0 attempt (expanded Phases 0-10 plus Gate 4.5 and bounded NPC Kingdoms v1, core effort) | 268-406 | 15-23 months | 7-11 months (4-5 people) |
 
 These estimates assume the existing Veloren build can be made to compile early
 and that no engine rewrite, console port, or account-system merge is attempted.

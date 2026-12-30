@@ -3,7 +3,7 @@
 **Status:** working master plan, version 1.0  
 **Date:** 2026-12-29  
 **Baseline:** Veloren 0.18.0 source snapshot, rebrand branch `amalgam-rebrand`  
-**Companion documents:** [launch roadmap](ROADMAP.md), [brand guidelines](BRAND.md), [provenance register](PROVENANCE.md), [implementation plan](../superpowers/plans/2026-12-29-amalgam-rebrand.md)
+**Companion documents:** [launch roadmap](ROADMAP.md), [brand guidelines](BRAND.md), [provenance register](PROVENANCE.md), [realm atlas](EXPANSION_ATLAS.md), [Crowns & Charters](KINGDOMS_AND_STRUCTURES.md), [technology roadmap](TECH_ROADMAP.md), [expansion library](EXPANSION_LIBRARY.md), [implementation plan](../superpowers/plans/2026-12-29-amalgam-rebrand.md)
 
 ---
 
@@ -23,6 +23,8 @@ This plan expands the original six-phase sketch into **four acts, eleven phases 
 | Phase 5 - Alpha, launch, stewardship | Phases 9-10 - Reach, creators, alpha, launch, and living game |
 
 `ROADMAP.md` remains the gate and release-task register. This document is the product and game-improvement master plan. The task-by-task package still lives in the [implementation plan](../superpowers/plans/2026-12-29-amalgam-rebrand.md); new features should get their own implementation plans after the relevant phase design is approved.
+
+**Where the "a lot more" lives:** the [Expansion Atlas](EXPANSION_ATLAS.md) details nine realms in four waves; [Crowns & Charters](KINGDOMS_AND_STRUCTURES.md) adds NPC kingdoms, player-founded kingdoms, physical structures, and the kingdom simulation; the [Technology Roadmap](TECH_ROADMAP.md) covers sixteen tech tracks; and the [Expansion Library](EXPANSION_LIBRARY.md) holds prioritized extra modes, weapons, systems, accessibility, creator tools, and dream ideas. This document remains the single source of truth for the 1.0 core plan and phase gates.
 
 **Planning assumption:** the public name gate is still open. The plan uses "Amalgam: The Shattered Realms" as the working brand, and Phase 0 decides whether that title survives clearance.
 
@@ -161,6 +163,17 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 - **Guardrails:** capability-based WASM permissions, clear API versioning, no silent auto-download, no malware-friendly arbitrary file/network access, a review and takedown process.
 - **Success test:** at least three non-trivial community mods work across a server join by the end of the phase; docs and templates are rated 4/5 or better.
 
+### 5.6 Crowns & Charters - kingdoms that actually rule
+
+**Phase 6 for NPC Kingdoms v1; Waves 1-3 for player kingdoms and full diplomacy.**
+
+NPC crowns have rulers, courts, laws, treasuries, priorities, public works, standing, envoys, and memories. Players serve them, trade with them, petition them, and watch their projects change the world physically. In Wave 1, players can earn a charter and found their own kingdom: surveyed plots, blueprint structures, capped taxes, a transparent treasury, officers, edicts, succession, and diplomacy. Wave 2 adds full diplomacy and opt-in kingdom defense campaigns; no surprise PvP, no offline raiding, no permadeath for a kingdom.
+
+- **Why it fits:** it turns the living-world simulation into the largest thing a player can help build, and gives guilds, crafters, explorers, and leaders a shared long-term story.
+- **Guardrails:** surveyed plots and blueprints instead of unrestricted block claims; no forced citizenship or guest taxes; income/tax caps, double-approval for large spending, admin freeze/audit; no daily chores; wars only on opt-in rulesets with scheduled windows and protected core structures.
+- **Success test:** 8 of 10 testers can name their capital crown's ruler and current priority; 60% complete a crown service action in the first session; 70% notice a completed public work changed the hub. Charter metrics begin in Wave 1.
+- **Full design:** [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md).
+
 ---
 
 ## 6. Phase map at a glance
@@ -174,13 +187,13 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 | II - Win the First Hour | 4. The First 30 Minutes | Weeks 6-9 | New players understand, care, and return | 80% tutorial completion; 70% choose a second goal | 18-26 pd |
 | II -> III | Gate 4.5 - Slice and Capacity | Week 9-10 | One small vertical slice proves the loop and prices the full 1.0 floor | 10 external testers; 80% tutorial completion; discipline budgets signed | 8-12 pd |
 | III - Earn the Next Hundred Hours | 5. The 20-Hour Obsession | Weeks 8-13 | Builds, loot, crafting, and Seamcraft have depth | 3 viable builds per archetype; 2+ builds tried by hour 10 | 28-40 pd |
-| III - Earn the Next Hundred Hours | 6. The World Worth Loving | Weeks 10-16 | Exploration, dungeons, storms, and living towns delight | 8/10 name a favorite place; 30% join a storm | 28-42 pd |
+| III - Earn the Next Hundred Hours | 6. The World Worth Loving | Weeks 10-16 | Exploration, dungeons, storms, NPC crowns, and living towns delight | 8/10 name a favorite place; 30% join a storm; crown/ruler recall passes | 38-56 pd |
 | III - Earn the Next Hundred Hours | 7. Better Together | Weeks 12-18 | Grouping, guilds, campaigns, market, safety work | 50% group by day 7; 3-minute grouping; low incidents | 26-40 pd |
 | IV - Become Unforgettable | 8. The Shattered Realms | Weeks 14-21 | Narrative, art, music, and Sagas make it iconic | 70% finish Act I; 8/10 name a realm or character | 34-52 pd |
 | IV - Become Unforgettable | 9. Reach, Polish, and Creators | Weeks 16-23 | UX, accessibility, platforms, mods, and low-end reach | Controller-only full flow; 3 real mods | 24-36 pd |
 | IV - Become Unforgettable | 10. Alpha, Beta, 1.0, and Living Game | Weeks 23-36+ | Launch, learn, and keep the world alive | All gates; launch metrics and stable live cadence | 30-50 pd + ongoing |
 
-**Total core effort:** 258-392 person-days (about 260-390) for core design, engineering, content, QA, and live-readiness work, including Gate 4.5. It excludes commissioned art/audio hours, localization vendor hours, legal fees, and ongoing community operations; Gate 4.5 prices those explicitly. The windows assume a 4-5 person team running parallel tracks. A solo owner executes sequentially, treats person-days as the primary estimate, and should expect to cut scope.
+**Total core effort:** 268-406 person-days (about 270-410) for core design, engineering, content, QA, and live-readiness work, including Gate 4.5 and bounded NPC Kingdoms v1. It excludes commissioned art/audio hours, localization vendor hours, legal fees, and ongoing community operations; Gate 4.5 prices those explicitly. Expansion realms, player kingdoms, new weapon families, and the extra modes in the Expansion Library are post-launch waves with their own business cases and are not included in this 1.0 total. The windows assume a 4-5 person team running parallel tracks. A solo owner executes sequentially, treats person-days as the primary estimate, and should expect to cut scope.
 
 ---
 
@@ -376,6 +389,7 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 
 - One realm slice built from existing assets where possible: the new-player flow through first fight and first objective, one dungeon with one boss, Seamcraft v0 trait-fusion preview, one Realm Storm stub, and one Saga share card.
 - Run 10 external first-time testers through the slice, plus 10 more from the Phase 3 combat cohort for comparison. Record time-to-task, deaths, survey scores, and any moment a tester describes as "I want to see what happens next."
+- Run a 1-2 day feasibility spike inside the gate for the bounded Crown Ledger and one authored structure stage swap: prove that a crown progress state, a public-works stage, and a visible hub change can be saved, reloaded, and rendered inside the server and frame budgets.
 
 **Capacity pricing**
 
@@ -436,11 +450,11 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 **Window:** Weeks 10-16. **Question:** *Do players want to explore for its own sake, and does the world feel alive?*  
 **Promise:** you can see a place worth walking toward from far away, and when you get there, the world has changed.
 
-**Why it matters:** procedural scale is not the same as wonder. Veloren already has procedural world generation, biomes, settlements, dungeons, airships, weather, rtsim economies, and factions. This phase gives that world a deliberate visual and experiential language.
+**Why it matters:** procedural scale is not the same as wonder. Veloren already has procedural world generation, biomes, settlements, dungeons, airships, weather, rtsim sites/factions/reports, and trade and pricing systems. This phase gives that world a deliberate visual and experiential language.
 
 **Player-facing upgrades**
 
-1. **Three headline realms, each with a point of view.** First launch scope: three named realms with distinct skyline, palette, soundscape, hazard, two signature creatures, one unique resource, one landmark type, and one story hook. "Shard scars" visually stitch adjacent realms together - a teal forest bleeding into amber ashlands across a cliff of fused glass.
+1. **Three launch realms, each with a point of view.** First launch scope: Hearthwake Reach, Cinderfall Marches, and Veilwood - the first three of the nine realms in the [Expansion Atlas](EXPANSION_ATLAS.md). Each has a distinct skyline, palette, soundscape, hazard, signature creatures, one unique resource, one landmark type, and one story hook. "Shard scars" visually stitch adjacent realms together - a teal forest bleeding into amber ashlands across a cliff of fused glass. Six further realms are designed for post-launch waves, not 1.0.
 2. **Landmark grammar.** Landmarks are readable at a distance, interesting from the approach, rewarding inside, and memorable after leaving. Each has a silhouette, an encounter, and a story beat. No copy-paste towers without purpose. Budget roughly one memorable thing per five minutes of glide.
 3. **Exploration rewards.** Rumor leads from NPCs, treasure maps, hidden caves, glider/air currents, vertical routes, archaeology/relic collectibles, and a discovery codex. The map fills through discovery rather than dumping every icon at once.
 4. **Dungeon 2.0.** Rework existing dungeons and add new ones with intentional room grammar: optional vaults, environmental story, one puzzle or traversal beat, mini-boss, boss with 2-3 mechanics, reward room, and a hidden secret. Target 15-20 minutes for the main path; solo and duo scaling; no trash-mob slog. First target: 6-8 strong dungeons rather than 20 shallow ones.
@@ -449,13 +463,15 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 7. **Travel worth doing.** Glider courses with medal rewards, airship routes that reveal map regions, earned fast-travel points rather than paid convenience, mount QoL, boats for coastal discovery, and return shortcuts that respect exploration.
 8. **Photo mode and map tools.** Clean photo mode with hide-UI, camera height/FOV, and time-of-day controls in safe areas; custom waypoints, labels, and a share-current-location chat action. Photo mode shots can feed community showcases (never automatic uploads).
 9. **Reward curiosity, not compulsion.** No daily checklist. Discoveries are permanent, scattered, and coverable at any pace; "return later" secrets are marked for the player, not lost forever.
+10. **Crowned neighbours (NPC Kingdoms v1).** Each launch realm has a crown with 1 ruler NPC and 1 steward NPC, one active public-works chain of 3 visible stages, one repeatable service action, 3 standing bands (Guest/Friend/Honored), and a cut-down Crown tab with a "Why?" line. Public works visibly change hubs; steward dialogue remembers service. Full design in [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md). Player-founded kingdoms, multi-need kingdom AI, taxes, laws, envoys, LOD layers, the Kingdom Inspector, and wars are deliberately out of 1.0.
 
 **Under the hood**
 
 - Build landmark/dungeon data validation and generation tests so new content can be verified without full manual playthroughs.
-- Extend rtsim settlement/economy state to expose player-safe "what changed" summaries through the API/UI; surface reports in town dialogue, map, and Saga events.
+- Build player-safe "what changed" summaries from existing settlement/faction/report state and the new Crown Ledger; surface them in town dialogue, map, and Saga events. rtsim 0.18.0 does not model treasury, taxes, trade stockpiles, caravans, or projects - the Crown Ledger/Crown Engine adds that state.
 - Implement storm scheduling, persistence, contribution accounting, catch-up windows, and offline server configuration.
 - Add fast-travel/unlock data, map waypoint persistence, and photo-mode rendering controls.
+- Build the bounded Crown Ledger for 1.0: three authored launch crowns, one progress/treasury counter and one public-works chain of 3 visible stages per crown, standing (Guest/Friend/Honored), save/load, a "Why?" panel, one repeatable service action, and a read-only debug view. No LOD layers, multi-need AI, laws, taxes, or Kingdom Inspector in 1.0. Bounded NPC Kingdoms v1 is 10-16 person-days inside this phase's estimate; the full Crown Engine, charters, diplomacy, and inspector are Wave 1-2 work in [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md).
 - Code anchors: `world/src/`, `world/src/site/`, `rtsim/src/data/site.rs`, `rtsim/src/data/faction.rs`, `rtsim/src/data/report.rs`, `common/src/region.rs`, `assets/world/features.ron`, `voxygen/src/hud/map.rs`, `voxygen/src/hud/minimap.rs`, `voxygen/src/scene/`.
 
 **Exit gate**
@@ -464,8 +480,9 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 - 30% of active alpha players join a storm window; return rate for the following week does not fall for people who missed it.
 - A "town change" test: after a storm or campaign shift, 7 of 10 testers notice a visible difference in the town and can explain one cause.
 - At least 6 dungeons meet the 15-minute main-path target and pass fair-death checks after Phase 3 tuning.
+- Crown clarity: 8 of 10 new testers can name their capital crown's ruler and current priority after 20 minutes; 60% complete at least one crown service action in their first session; 70% notice a completed public work changed the hub. Kingdom state survives save/load with no duplicate grants, and simulation stays within the reference server budget.
 
-**Estimate:** 28-42 person-days for core design, engineering, and content implementation; commissioned environment art and audio are priced at Gate 4.5. **Kill line:** if testers beeline between markers and ignore the world, remove map icons and strengthen landmark silhouettes before adding more landmass.
+**Estimate:** 38-56 person-days for core design, engineering, content implementation, and bounded NPC Kingdoms v1 (10-16 person-days of that is Kingdom v1); commissioned environment art, structure art, and audio are priced at Gate 4.5. **Kill line:** if testers beeline between markers and ignore the world, remove map icons and strengthen landmark silhouettes before adding more landmass; if the bound Crown Ledger misses clarity or save/load gates, cut map layers and optional dialogue before cutting the three ruler/steward basics and nine public-works stages.
 
 ---
 
@@ -488,6 +505,8 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 8. **Trading and market.** Secure two-step trade window with clear item/value display and history; a regional consignment market for stackable goods in hubs with taxes and price discovery. Warnings for suspicious trades, block/mute in trade chat, and anti-dupe checks. No real-money trading.
 9. **Safety and moderation.** One-click report with the last relevant chat/combat context, mute/block, appeal flow, staff roles, and visible action feedback where appropriate. Publish the conduct policy and privacy note. No always-on voice recording.
 10. **Solo parity.** Solo players can complete the story and reach equivalent gear through scaling and player-facing companion NPCs. This is new work: the existing `NpcMsg::RequestHire` path is NPC-to-NPC pirate hiring, not a ready-made player companion system. Budget companion AI, progression, and command UI here; if capacity slips, cut companions and preserve story and gear parity through scaling.
+
+**Out of scope for 1.0:** player-founded kingdoms, charters, structure claims, succession, and kingdom-vs-kingdom diplomacy. Phase 7's guilds, party finder, and Seam Alliances must work without kingdoms. Player charters and kingdom diplomacy enter as a Wave 1 beta with their own business case; see [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md).
 
 **Under the hood**
 
@@ -518,7 +537,7 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 
 **Player-facing upgrades**
 
-1. **A lean lore bible.** 12-20 pages: three realms, three or four factions, six to eight key characters, the fracture's rules, a timeline, naming rules, and a canonical glossary. Every entry has a gameplay or visual consequence. Original to Amalgam; upstream Veloren lore remains credited where inherited.
+1. **A lean lore bible.** 12-20 pages: the three launch realms (Hearthwake Reach, Cinderfall Marches, Veilwood) of the wider nine-realm [Expansion Atlas](EXPANSION_ATLAS.md), three or four factions, six to eight key characters, the fracture's rules, a timeline, naming rules, and a canonical glossary. Every entry has a gameplay or visual consequence. Original to Amalgam; upstream Veloren lore remains credited where inherited.
 2. **A three-act main story for 1.0 (4-6 hours).** Act I in the starter hub and first realm; Act II through a dungeon and a realm storm; Act III through a co-op-capable climax in a third realm. The existing rtsim quest primitives cover Escort, Slay, and Courier only. Build a new authored-quest layer for dialogue choices, investigation steps, crafting deliveries, and faction consequences, reusing those primitives where they fit. That layer is new engineering and is budgeted in this phase. Story-critical rewards are power-neutral or easily replaceable; the story never becomes a group gate.
 3. **Memory Echoes.** Environmental storytelling vignettes at ruins and landmarks: short, replayable, in-engine scenes or tableaux with a discovered relic, one line of lore, and a permanent codex entry. Cheap to produce, high wonder per hour.
 4. **Art direction pass.** A clear "seam material" language in UI, props, armor trims, weapon skins, banners, and VFX: molten gold cracks, teal/amber glass, stitched stone and wood. Three realm palettes that read at a glance. New earnable armor sets and weapon skins; new menu, loading, and launcher key art. Keep strong upstream assets; replace icons, menus, and loading screens first.
@@ -609,10 +628,13 @@ A creator program and toolchain for mods, events, cosmetic packs, and server exp
 - 15-20 build-defining uniques and 20+ Seamcraft traits with clear sources.
 - 4-6 hour main story across three acts, 6-8 key characters, 20+ codex entries.
 - 8-10 dynamic events and 2 Realm Storm templates; Seam Alliances campaigns.
+- **NPC Kingdoms v1 (bounded Crown Ledger):** 3 launch crowns, each with 1 ruler + 1 steward NPC, 8-12 dialogue lines, 1 public-works chain of 3 visible stages, 1 repeatable service action, 3 standing bands, and a cut-down Crown tab with "Why?" explanations.
 - Party finder, companies/guilds, regional market, opt-in PvP, 3 co-op boss encounters, solo companions.
 - All 7 restricted tracks removed in Phase 0; 30-45 minutes of final original score integrated and credited.
 - Creator API v1, mod CLI, 3 launch mods, operator kit.
 - Launch localization set, accessibility statement, privacy note, support and moderation rota.
+
+Post-launch realms, player-founded kingdoms, future weapon families, extra modes, and the technology moonshots are defined in [EXPANSION_ATLAS.md](EXPANSION_ATLAS.md), [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md), [TECH_ROADMAP.md](TECH_ROADMAP.md), and [EXPANSION_LIBRARY.md](EXPANSION_LIBRARY.md). They stay outside the 1.0 floor and outside the 268-406 core person-day total. Each wave carries its own aggregate business case: planning envelopes are 110-190 core person-days for Wave 1, 115-195 for Wave 2, and 85-150 for Wave 3, plus commissioned art/audio, localization vendors, and live operations (see Expansion Library section 13).
 
 **Living-game cadence**
 
@@ -679,8 +701,8 @@ Small upgrades that make the whole game feel expensive. Each belongs to a phase;
 | Pod | Accountable for | Typical roles |
 |---|---|---|
 | Core game pod | Combat feel, onboarding, builds, loot, Seamcraft, encounters | Gameplay engineer, game designer, animator/VFX |
-| World pod | Realms, dungeons, storms, towns, rtsim surfacing, traversal | World/content designer, systems engineer, environment artist |
-| Social & services pod | Accounts, servers, groups, guilds, market, moderation, operator tools | Backend engineer, platform engineer, community lead/mod |
+| World pod | Realms, dungeons, storms, towns, rtsim surfacing, traversal, NPC Kingdoms v1 (Crown Ledger) and the Wave 1+ Crown Engine | World/content designer, systems/simulation engineer, environment artist |
+| Social & services pod | Accounts, servers, groups, guilds, market, moderation, operator tools; kingdom ledgers and diplomacy from Wave 1 | Backend engineer, platform engineer, community lead/mod |
 | Identity & reach pod | Narrative, art direction, music/SFX, UX, accessibility, localization, creators | Writer/loremaster, UI/UX designer, artist, composer, translators, developer advocate |
 | Owner | Gates, name, money, priority calls, partnerships, launch sign-off | Owner/product lead |
 
@@ -693,9 +715,9 @@ A solo owner can execute this by following phases sequentially, cutting the cont
 | Minimal rebrand release (gates, identity, packaging, owned auth/server, locale) | 25-40 | 5-8 weeks | 2-3 weeks (2-3 people) |
 | Expanded foundation (Phases 0-2 as written) | 42-64 | 9-14 weeks | 3-4 weeks |
 | First-hour alpha + Slice Gate (Phases 0-4 + Gate 4.5) | 88-132 | 20-30 weeks | 5-7 weeks |
-| Best-in-class 1.0 attempt (Phases 0-10 + Gate 4.5 core effort) | 258-392 | 14-22 months | 7-11 months (4-5 people) |
+| Best-in-class 1.0 attempt (Phases 0-10 + Gate 4.5 + bounded NPC Kingdoms v1 core effort) | 268-406 | 15-23 months | 7-11 months (4-5 people) |
 
-Add 15-25% contingency for bugs, external gates, rewrites, and live-ops. Core person-days exclude commissioned art/audio hours, localization vendor hours, legal fees, and ongoing community operations; Gate 4.5 prices the 1.0 floor in those disciplines and adds them to the budget. "Best game ever" is earned by iterations after launch as well; the calendar above is for reaching a credible 1.0, not for stopping there.
+Add 15-25% contingency for bugs, external gates, rewrites, and live-ops. Core person-days exclude commissioned art/audio hours, localization vendor hours, legal fees, and ongoing community operations; Gate 4.5 prices the 1.0 floor in those disciplines and adds them to the budget. Expansion waves, player-founded kingdoms, new weapon families, and post-launch realms sit outside this 1.0 total and are priced in their own wave business cases. "Best game ever" is earned by iterations after launch as well; the calendar above is for reaching a credible 1.0, not for stopping there.
 
 ### 9.3 Master timeline (overlapping tracks)
 
@@ -706,8 +728,8 @@ Add 15-25% contingency for bugs, external gates, rewrites, and live-ops. Core pe
 | 3-7 | 3, early 4 | Combat feel gate; first-hour paper prototype |
 | 6-9 | 4, 5 | Onboarding gate; build/loot design lock |
 | 9-10 | Gate 4.5 | Two-week vertical slice; costed 1.0 floor; go/rescope decision |
-| 8-13 | 5, 6 (design from week 8, production after gate) | Seamcraft v1; three realm bibles; dungeon grammar |
-| 10-16 | 6, 7, 8 | Realm Storms prototype; party finder; lore/art/audio production |
+| 8-13 | 5, 6 (design from week 8, production after gate) | Seamcraft v1; three realm bibles; dungeon grammar; launch crown/court design |
+| 10-16 | 6, 7, 8 | Realm Storms prototype; NPC Kingdoms v1; party finder; lore/art/audio production |
 | 12-18 | 7, 8, 9 | Guilds/campaigns; first story act; UX/accessibility audit |
 | 14-21 | 8, 9 | Original score; Saga share cards; mod CLI beta; lore/art feature lock |
 | 16-23 | 9 | Accessibility gate; 3 launch mods; operator kit; closed-alpha tooling; 1.0 content freeze at end of Week 23 |
@@ -728,11 +750,13 @@ Plan for a neutral working domain and email, server/auth hosting, backups and mo
 | Risk | Impact | Probability | Mitigation |
 |---|---|---|---|
 | Scope creep across eleven phases plus Gate 4.5 | High | High | One signature idea per phase; gate metrics; cut list owned by the owner |
+| Expansion breadth (nine realms, kingdoms, future weapons) outruns depth | High | Medium | 1.0 stays at three realms and NPC-only kingdoms; each wave has a costed business case and health gate; no new realm while favorite-place/return metrics fail |
 | Capacity under-priced across art, audio, content, and community | High | High | Gate 4.5 vertical slice and `CAPACITY_PLAN.md` with per-discipline person-days; fund full production only after a costed go decision |
 | Combat feel still misses after Phase 3 | High | Medium | Two-week polish loop; freeze content; bring in external playtesters; cut systems before shipping feel debt |
 | Economy inflation, dupes, or market manipulation | High | Medium | Server-authoritative item state, aggregate faucet/sink dashboard, caps, taxes, dupe tests, staged market rollout |
 | Live-ops burnout | High | High | 6-8 week chapter cadence, reusable event templates, admin tooling, scheduled on-call, community creators |
 | Mod/API security incident | High | Medium | Capability-based WASM sandbox, checksums, no silent auto-download, security review, kill switch |
+| Kingdom land grabs, treasury abuse, or griefing | High | Medium | Surveyed plots and claim caps, no forced/guest taxes, double approval on large spending, public ledger, inactivity/regency rules, admin freeze/audit, opt-in conflict only (see KINGDOMS_AND_STRUCTURES.md) |
 | Performance regression from VFX/UI/events | Medium | High | Frame-time benchmarks in CI/nightly, reference hardware budget, particle/effect budgets, toggle controls |
 | Name/trademark conflict after launch spend | High | Medium | G1 before final-brand domains/handles/merch/store spend; neutral working infrastructure until then; swap-ready title system around stable mark and short name |
 | Narrative/art drift from brand | Medium | Medium | Lore bible, glossary, art direction review, brand check for visual and copy surfaces |
@@ -767,7 +791,9 @@ Plan for a neutral working domain and email, server/auth hosting, backups and mo
 
 These are bold, expensive, and exciting. They stay parked until the first-hour and 1.0 gates are green and the live cadence is healthy.
 
-1. **Persistent guild halls and player-built settlements.** Shared structures that persist on a server, with permissions, upkeep, and cosmetic identity. Needs strong anti-grief, moderation, and save tooling first.
+The [Expansion Atlas](EXPANSION_ATLAS.md), [Crowns & Charters](KINGDOMS_AND_STRUCTURES.md), [Technology Roadmap](TECH_ROADMAP.md), and [Expansion Library](EXPANSION_LIBRARY.md) contain the full post-1.0 wave plan; this shelf lists only the largest bets already visible in the master plan.
+
+1. **Persistent player-built settlements and freeform kingdom expansion.** Beyond the charter blueprint system and guild halls (which arrive earlier), allow players to expand, customize, and beautify settlements freely with permissions and cosmetic identity. Needs strong anti-grief, moderation, and save tooling first.
 2. **Cross-realm Seam Expeditions.** Mirror-variant dungeons with modifiers and leaderboards, where parties chase build-defining Seamcraft materials. Low narrative cost, high replay value; start as a 1.1 event.
 3. **Server-wide meta-campaign with real territory changes.** Seam Alliances evolve into persistent map control with visible borders and seasonal resets. Requires mature rtsim surfacing and anti-abuse.
 4. **Co-op raids for 8-12 players.** Multi-phase bosses with role-flexible mechanics and private loot rooms. Build one exceptional raid, not five.
@@ -785,7 +811,7 @@ Each moonshot needs its own design doc, metric, owner, and kill line before ente
 1. **Week 1 - Prove and clear.** Install pinned nightly and get a clean client/server build; record name clearance; stand up owned repo, support inbox, and staging hosts on neutral working names (final-brand domain purchase waits for G1); finish the asset audit; replace the seven restricted tracks with clearly licensed placeholders or finished replacements before any build leaves the team.
 2. **Week 2 - Front door.** Ship a staging Amalgam auth endpoint and official server; create website landing page, alpha signup, privacy note, and provenance page; finish locale sweep; start Discord application.
 3. **Week 3 - First-minute experiments.** Prototype three combat changes (input buffering, hit-stop/impact feedback, enemy telegraph readability) behind toggles; run a 10-person "first 60 seconds" test; draft the playable cold open on paper and in-engine greybox.
-4. **Week 4 - Gate review.** Review available G0-G4 evidence; if a gate is not met, re-baseline the schedule instead of declaring it passed. Draft the Gate 4.5 slice, lock the provisional 1.0 content floor and cut list, choose the first three realm names, and write the Phase 3 implementation plan for combat feel. Do not start Phase 5+ production before Gate 4.5 passes.
+4. **Week 4 - Gate review.** Review available G0-G4 evidence; if a gate is not met, re-baseline the schedule instead of declaring it passed. Draft the Gate 4.5 slice, lock the provisional 1.0 content floor and cut list, confirm the first three working realm names (Hearthwake Reach, Cinderfall Marches, Veilwood), and write the Phase 3 implementation plan for combat feel. Do not start Phase 5+ production before Gate 4.5 passes.
 
 ---
 
@@ -795,11 +821,12 @@ These unlock the next phase and cannot be delegated to code:
 
 1. **Public name after clearance:** keep, qualify, or replace. (Impacts every store page, domain, and asset subtitle.)
 2. **Business model:** free noncommercial community project, donations/supporter cosmetics, or paid product. (Impacts NC asset replacement and budget.)
-3. **First three realm names and one faction/key character.** (Needed for Phase 4 and Phase 6 content.)
+3. **First three realm names and crown identities:** confirm or revise Hearthwake Reach, Cinderfall Marches, Veilwood, and their crowns from the Expansion Atlas/Crowns & Charters docs.
 4. **Team capacity and contractors:** who owns engineering, world/content, art/audio, community/moderation, and localization.
 5. **Platform priority:** Windows first vs simultaneous Windows/Linux/macOS/Steam Deck.
 6. **Competitive appetite:** opt-in duels only, arenas, faction PvP zones, or none. (Affects balance and moderation.)
 7. **Acceptable timeline and cut appetite:** which of the 1.0 content floor and moonshots are non-negotiable.
+8. **Kingdom ruleset and charter limits:** confirm NPC-only official servers for 1.0 and the charter founding/claim/war settings for Waves 1-2 (see [KINGDOMS_AND_STRUCTURES.md](KINGDOMS_AND_STRUCTURES.md) section 11).
 
 ---
 

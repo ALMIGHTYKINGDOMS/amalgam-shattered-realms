@@ -10,10 +10,28 @@ preserved upstream Veloren changelog and are not claims of upstream endorsement.
 
 - Added `docs/amalgam/GAME_VISION.md`: a four-act, eleven-phase game-improvement
   master plan with a 10/10 player-experience bar, signature systems (Seamcraft,
-  Realm Storms, Seam Alliances, Sagas, Realmwrights), concrete upgrades for
-  every phase, metrics, kill lines, QoL backlog, staffing, and live-ops plan.
-- Expanded the launch roadmap, README, and product decisions to link the game
-  vision while keeping rebrand release gates as the source of truth.
+  Realm Storms, Seam Alliances, Sagas, Realmwrights, Crowns & Charters),
+  concrete upgrades for every phase, metrics, kill lines, QoL backlog,
+  staffing, and live-ops plan.
+- Added `docs/amalgam/EXPANSION_ATLAS.md`: a nine-realm world atlas (three
+  launch realms plus six post-launch realms in gated waves), Shard Scar border
+  zones, dungeons, raids, events, factions, and wave health gates.
+- Added `docs/amalgam/KINGDOMS_AND_STRUCTURES.md`: Crowns & Charters - simulated
+  NPC kingdoms, player-founded kingdoms, physical structures, diplomacy,
+  opt-in conflict, succession, and living-world simulation (NPC Kingdoms v1 in
+  Phase 6/1.0; player charters in Wave 1; full diplomacy in Wave 2).
+- Added `docs/amalgam/TECH_ROADMAP.md` (sixteen technology tracks, phase
+  delivery, SLOs, moonshots, and what not to build) and
+  `docs/amalgam/EXPANSION_LIBRARY.md` (prioritized extra modes, weapon
+  families, systems, quality-of-life, accessibility, creator tools, and dream
+  backlog).
+- Updated `docs/amalgam/GAME_VISION.md`, the launch roadmap, README, and product
+  decisions to link the expansions; added Crowns & Charters as a sixth
+  signature system, folded a bounded Crown Ledger (NPC Kingdoms v1) into
+  Phase 6, and revised the 1.0 core effort to 268-406 person-days.
+  Post-launch waves are excluded from that total and priced in their own
+  business cases (planning envelopes: Wave 1 110-190, Wave 2 115-195,
+  Wave 3 85-150 core person-days).
 
 ### Added
 
