@@ -45,6 +45,7 @@ Each retained name is deliberate. The rules and replacement path are in [`docs/a
 | [Whole-game audit and execution plan](docs/amalgam/GAME_AUDIT_AND_PLAN.md) | What the repository contains today, which release gates are open, and the order to close them |
 | [RPG remake blueprint](docs/amalgam/RPG_REMAKE_BLUEPRINT.md) | Whole-game audit against the "upgraded RPG fantasy remake of Minecraft" target, the full add/upgrade list, and the wave order |
 | [Platform port plan](docs/amalgam/PLATFORM_PORT_PLAN.md) | How to make the game playable on PC, Android (APK), iOS, web, handhelds, and consoles: measured audit, blockers, phases, and costs |
+| [Monetization plan](docs/amalgam/MONETIZATION_PLAN.md) | How the game can earn money: recommended model, prices, blockers, first 90 days, owner decisions, draft store copy, and fact sheet |
 | [Game vision and expanded phase plan](docs/amalgam/GAME_VISION.md) | The four-act, eleven-phase plan to make Amalgam exceptional: upgrades, signature systems, metrics, team, and live ops |
 | [Expansion Atlas](docs/amalgam/EXPANSION_ATLAS.md) | Nine realms across launch and post-launch waves: new verbs, hazards, creatures, resources, factions, dungeons, and events |
 | [Crowns & Charters](docs/amalgam/KINGDOMS_AND_STRUCTURES.md) | NPC kingdoms, player-founded kingdoms, physical structures, living simulation, diplomacy, and opt-in conflict |

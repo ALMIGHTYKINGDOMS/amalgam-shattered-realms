@@ -16,7 +16,7 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 - The workspace **builds and links**. `cargo check --workspace --bins` and `cargo build --bin veloren-voxygen --bin veloren-server-cli` both pass after installing Ninja 1.13.2 and a native `shaderc_combined.lib` (see section 4, P0 item 1). Both binaries start and print `--help`. On 2026-12-30 the release client (77 MB), server (47 MB), and `amalgam-auth` (2.4 MB) also linked, and a portable Windows zip was packed and smoke-tested from an extracted copy ([PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5). A GUI window launch and join test is still the next proof step.
 - The public release check fails in **1 place**: the upstream Discord application ID. The AppStream URLs (homepage, source, issue tracker, help, contact) and the support destination (the GitHub issue tracker in the first-run notice) were filled on 2026-12-30. The restricted-music gate passes (seven restricted tracks replaced with CC0 placeholders on 2026-12-30), and the upstream auth/server default gates pass because the defaults are now Amalgam-owned.
 - **Own services are public (2026-12-30):** `services/amalgam-auth` (Veloren-compatible login API plus browser account portal; 19 tests pass), default addresses in `common/src/brand.rs`, source on GitHub at `ALMIGHTYKINGDOMS/amalgam-shattered-realms`, static website live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare (Worker `amalgam-shattered-realms`; 472 website checks pass), server registry, operator files in `ops/`, and `docs/amalgam/SELF_HOSTING.md`. Hosting the account service and game server (host, domain, TLS) and a real client-window login test are still open.
-- The asset audit has **73 active soundtrack files with no recorded license**, plus 3 noncommercial-only models tied to an unmade business-model decision. Nine dead uncredited combat tracks were removed.
+- The asset audit has **73 active soundtrack files with no recorded license**. The 3 noncommercial-only models were replaced or removed on 2026-12-30 (see [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)). Nine dead uncredited combat tracks were removed.
 - **Gameplay differentiation has started, but nothing player-facing ships yet.** The first Seamcraft step is in code: a pure trait-fusion rules core in `common/src/seamcraft.rs` with unit tests (six traits, conflict checks, stable/overcharge previews). It is not yet wired to items, the server, or the UI. Storms, sagas, kingdoms, new realms, authored quests, and combat-feel work are still plans.
 - All pending rebrand, service, website, and documentation work was committed and pushed to the public GitHub repository (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`) on 2026-12-30.
 
@@ -38,7 +38,7 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 | Kingdoms | No treasury, tax, stockpile, trade, or public-works state in `rtsim`. Crowns & Charters is greenfield. |
 | Modding | `plugin/wit/veloren.wit` plus two examples (`hello`, `anim`) |
 | Localization | 44 locale folders; draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English `main.ftl` files (plus `bg`) use the accurate English notice and login note as a stopgap naming Amalgam accounts (2026-12-30) |
-| Assets audit | `ASSET_AUDIT.csv` has 660 rows: 584 documented, 73 uncredited music, 3 noncommercial-only models; 0 restricted music |
+| Assets audit | `ASSET_AUDIT.csv` has 668 rows: 595 documented, 73 uncredited music, 0 noncommercial models; 0 restricted music |
 | Brand and audio assets | New mark, lockups, icons, installer art, menu background, and 7 valid CC0 placeholder tracks replacing the restricted music |
 
 ---
@@ -49,7 +49,7 @@ Status values: **GREEN** = evidence passes now; **RED** = blocker present; **AMB
 
 | Gate | Status | Evidence | What closes it |
 |---|---|---|---|
-| G0 - Provenance | AMBER | Restricted tracks replaced with valid CC0 placeholders and credited (2026-12-30); release music gate passes. 73 active soundtrack files still lack a recorded license; 3 NC models undecided | Resolve licenses for the 73 tracks (document permission or replace), record the monetization decision |
+| G0 - Provenance | AMBER | Restricted tracks replaced with valid CC0 placeholders and credited (2026-12-30); release music gate passes. 73 active soundtrack files still lack a recorded license; 3 NC models replaced or removed (2026-12-30) | Resolve licenses for the 73 tracks (document permission or replace); record the monetization decision ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)) |
 | G1 - Naming | RED | `NAME_CLEARANCE.md` records collisions on both halves of the title; owner decision open | Formal search and a recorded keep / qualify / replace decision |
 | G2 - Build | AMBER | Pinned `nightly-2026-06-13` is installed and active. On 2026-12-30 `cargo check --workspace --bins` passed (exit 0), a debug build of `veloren-voxygen.exe` and `veloren-server-cli.exe` linked, and a release build of the client (77 MB), server (47 MB), and `amalgam-auth` (2.4 MB) linked and was packed into a smoke-tested portable Windows zip ([PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5). `amalgam-auth` passes 19 tests. No GUI window launch or join test recorded yet | Launch the client and server on a clean profile and join a local game |
 | G3 - Brand | AMBER | Development checker 159/0. Draft translations of the notice, login note, and loading tip exist for the top five locales (`de`, `es`, `fr`, `pt-BR`, `ru`) and need native review; other locales show the accurate English notice as a stopgap and their stale Veloren notice text is gone; no menu QA runs recorded | Native review of the five drafts; translate the rest; visual QA at 1280x720, 1920x1080, 2560x1440 |
@@ -85,7 +85,7 @@ python scripts/build_website.py --check          -> 472 passed, 0 failed
 ### P1 - Gaps that block a credible alpha
 
 5. **Owned front door (mostly open).** The website, repository, issue tracker, AppStream links, and release-checker support link are owned now (2026-12-30). Still missing: a hosted account service and game server (needs a host and domain), a Discord application, an update feed, and code signing. The release checker must fail only on approved exceptions.
-6. **Monetization is undecided.** The three CC-BY-NC-SA model assets (glider `vroom.vox`, mineral ingots, wood log) can stay only for a free noncommercial project. Decide before more art is produced.
+6. **Monetization is undecided.** A recommended model is drafted in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md). The three CC-BY-NC-SA model assets (glider `vroom.vox`, mineral ingots, wood log) were already replaced or removed on 2026-12-30, so the choice no longer depends on them; the owner still picks the model before any store page or price.
 7. **Localization drift.** English is updated. Draft translations exist for the top five locales (`de`, `es`, `fr`, `pt-BR`, `ru`) and need native review. The other 25 locales (plus `bg` notice) show the accurate English notice and login note as a stopgap, with stale Veloren notice text removed. Native review and further translation are still pending.
 8. **The game is still Veloren.** There is no Amalgam-specific content, loop, or verb. A new logo and menu art do not give players a reason to choose this over upstream.
 
@@ -204,7 +204,7 @@ Do **not** cut these from the slice:
 3. ~~Commit or discard the pending working-tree changes.~~ Done 2026-12-30: committed and pushed to GitHub.
 4. ~~Replace the restricted tracks and update credits.~~ Done 2026-12-30.
 5. Audit the 73 remaining uncredited music files; get a recorded license or replace them.
-6. Record the monetization decision for the 3 NC models.
+6. Record the monetization decision ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)); the 3 NC models are already replaced or removed.
 7. Re-run the release brand check and record the remaining failures as owner decisions.
 8. Record owner inputs in `OPERATIONS.md` (domain and host for the auth service and game server, private support mail, title plan); the repo remote, issue tracker, website, and CI are done.
 9. Stand up the staging auth and server and test the join flow.
@@ -218,6 +218,7 @@ Do **not** cut these from the slice:
 |---|---|
 | What should we add or upgrade to be an upgraded RPG fantasy remake of Minecraft? | [RPG_REMAKE_BLUEPRINT.md](RPG_REMAKE_BLUEPRINT.md) |
 | How do we make the game playable on PC, Android (APK), iOS, web, and other platforms? | [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) |
+| How can the game make money? | [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
 | What is the game. What should it become? | [GAME_VISION.md](GAME_VISION.md) |
 | What is the state today. What next? | This document |
 | Which release gates are open? | [ROADMAP.md](ROADMAP.md), section 5 |

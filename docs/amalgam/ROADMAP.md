@@ -138,7 +138,7 @@ the budget, or the release.
 | P0.1 Name clearance | `docs/amalgam/NAME_CLEARANCE.md` | Searches recorded for target stores, USPTO/EUIPO/WIPO where relevant, domain and handle availability; decision is keep, qualify, or replace the public title | 2-4 days |
 | P0.2 Ownership map | `docs/amalgam/OPERATIONS.md` | Owned repo, domain, support inbox, community server, auth host, and release host are listed with their accountable owner | 1 day |
 | P0.3 Full asset license audit | `docs/amalgam/ASSET_AUDIT.csv` | Every shipped music/art/model/font asset has path, author, source, license, commercial/rebrand status, and action | 3-5 days |
-| P0.4 Monetization decision | Section in `OPERATIONS.md` | Free/noncommercial vs monetized path chosen; NC asset replacement scope fixed (see provenance 4.2) | 1 day |
+| P0.4 Monetization decision | [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) and a section in `OPERATIONS.md` | Business model, prices, and channel chosen; NC asset scope resolved (the 3 NC models were replaced or removed on 2026-12-30; 73 uncredited tracks remain); owner decision pending | 1 day |
 | P0.5 Upstream sync policy | Section in `OPERATIONS.md` | Cadence, merge owner, and conflict strategy for Veloren updates agreed | 1 day |
 
 Exit gate: name risk and asset risk are explicit decisions, not assumptions.
@@ -237,7 +237,7 @@ Veloren branding, and can name one thing Amalgam does differently.
 |---|---|---|---|
 | Name collision or trademark/store objection | High | High | Finish G1 before spending on name; keep the brand system able to swap the subtitle without redesigning the mark |
 | Restricted music remains in a build | High | Medium | Hard release check and blocked release pipeline; replacement task is on the critical path |
-| Noncommercial assets conflict with monetization | High | Medium | Decide business model in Phase 0; replace NC assets if monetized |
+| Noncommercial assets conflict with monetization | High | Medium | The 3 NC assets were replaced or removed (2026-12-30); decide the business model in Phase 0 ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)) |
 | Fork drifts from upstream fixes | Medium | High | Keep rebrand hunks small; merge upstream regularly; rerun brand/license checks after merges |
 | Solo-bandwidth bottleneck | High | High | Finish the rebrand-only gates first; defer differentiation and account migration until alpha demand is shown |
 | Auth migration locks players out | High | Medium | Defaults now point at Amalgam's own auth; test account creation, operator password reset, and server trust prompts before a public deployment; keep a rollback plan |
@@ -301,8 +301,9 @@ No public telemetry should ship without a plain-language privacy note.
    email, and a community server.
 3. Run and record the naming clearance search; decide whether the public title
    changes before any domain or store spend.
-4. Resolve the 73 uncredited soundtrack files and the 3 noncommercial-only
-   models; record replacements or decisions.
+4. Resolve the 73 uncredited soundtrack files; the 3 noncommercial models are
+   already replaced or removed (2026-12-30). Decide the business model in
+   [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md).
 5. Keep `check-amalgam-brand.py --release` failing only on genuinely open
    gates (currently only the upstream Discord application ID).
 6. The website is live on Cloudflare. Deploy the Amalgam auth service and
@@ -320,7 +321,8 @@ These are decisions, not technical unknowns:
 - Owned domain for the account and game servers, private support email, and
   community platform (the GitHub repository, issue tracker, and website
   hosting are live).
-- Business model: free/noncommercial, donations, cosmetics, or paid product.
+- Business model: free/noncommercial, donations, cosmetics, or paid product
+  (plan drafted in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md); owner decision open).
 - One vertical-slice premise and the first realm/faction name.
 - Target alpha dates and the people/contractors assigned to each workstream.
 

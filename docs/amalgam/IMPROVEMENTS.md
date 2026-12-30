@@ -20,9 +20,10 @@ priority order.
 | Build | `cargo check --workspace --bins` passes; debug and release client and server binaries build and link on Windows | cargo, 2026-12-30 |
 | Run test | Client window launch, server join, and a long play session are **not yet tested** | not run |
 | Release build | Built 2026-12-30: client 77 MB, server 47 MB, auth 2.4 MB; portable zip smoke-tested from an extracted copy; signing and the NSIS installer not tested | release build log, [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5 |
+| Commercial readiness | **Blocked:** 73 uncredited soundtrack files, upstream Discord app ID, open name decision, no seller or store account, unsigned build, untested game window. The 3 noncommercial models were replaced or removed (2026-12-30) | `scripts/check_commercial_gate.py`, [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
 | Brand check | Development 159 passed, 0 failed; release 169 passed, 1 failed | `scripts/check-amalgam-brand.py` |
 | Release blockers left | Upstream Discord app ID only | release check |
-| Audio licensing | 7 restricted tracks replaced with valid CC0 placeholders (Done); 73 active soundtrack files still have no recorded license (8 lack a source link; `Veloren Title Tune` has no artist or source); 3 models are noncommercial-only | `ASSET_AUDIT.csv` (660 rows: 584 documented, 73 review, 3 noncommercial) |
+| Audio and model licensing | 7 restricted tracks replaced with valid CC0 placeholders (Done); 73 active soundtrack files still have no recorded license (8 lack a source link; `Veloren Title Tune` has no artist or source); 3 noncommercial models replaced or removed with CC0/GPL originals (2026-12-30) | `ASSET_AUDIT.csv` (668 rows: 595 documented, 73 review, 0 noncommercial) |
 | Localization | Draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English locales (plus `bg`) use the accurate English notice as a stopgap naming the Amalgam account service | `assets/voxygen/i18n/README.md` |
 | Own services | **Done locally, not hosted.** `services/amalgam-auth` speaks the game login protocol and serves an account portal; `cargo test -p amalgam-auth` passes 19 tests (13 unit + 6 end-to-end); client and server default to `http://localhost:8081` and `localhost:14004` | `services/amalgam-auth`, `common/src/brand.rs`, test log |
 | Website and registry | **Live on Cloudflare** at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute edge cache); static site in `website/` passes `scripts/build_website.py --check` (472 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
@@ -285,8 +286,8 @@ Design rules:
    files with no source link. This is still a release blocker.
 2. Replace the seven CC0 placeholders with a real score when budget allows
    (Phase 8); keep the placeholders until then.
-3. Give the 2–3 noncommercial models either a replacement or a recorded
-   owner decision on the business model.
+3. Decide the business model in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md);
+   the 3 noncommercial models are already replaced or removed (2026-12-30).
 4. Translate the first-run notice, login note, and loading tip into the top
    five player locales first; fix the rest when translators volunteer.
 5. Add a credits and license page built from the asset audit so contributors

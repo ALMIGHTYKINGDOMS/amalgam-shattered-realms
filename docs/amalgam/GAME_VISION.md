@@ -3,7 +3,7 @@
 **Status:** working master plan, version 1.0  
 **Date:** 2026-12-29  
 **Baseline:** Veloren 0.18.0 source snapshot, rebrand branch `amalgam-rebrand`  
-**Companion documents:** [launch roadmap](ROADMAP.md), [brand guidelines](BRAND.md), [provenance register](PROVENANCE.md), [realm atlas](EXPANSION_ATLAS.md), [Crowns & Charters](KINGDOMS_AND_STRUCTURES.md), [technology roadmap](TECH_ROADMAP.md), [expansion library](EXPANSION_LIBRARY.md), [implementation plan](../superpowers/plans/2026-12-29-amalgam-rebrand.md)
+**Companion documents:** [launch roadmap](ROADMAP.md), [brand guidelines](BRAND.md), [provenance register](PROVENANCE.md), [realm atlas](EXPANSION_ATLAS.md), [Crowns & Charters](KINGDOMS_AND_STRUCTURES.md), [technology roadmap](TECH_ROADMAP.md), [expansion library](EXPANSION_LIBRARY.md), [monetization plan](MONETIZATION_PLAN.md), [implementation plan](../superpowers/plans/2026-12-29-amalgam-rebrand.md)
 
 ---
 
@@ -220,7 +220,7 @@ NPC crowns have rulers, courts, laws, treasuries, priorities, public works, stan
 - Install pinned `nightly-2026-06-13` or deliberately update the workspace toolchain; run `cargo fmt`, `cargo check`, tests, and a clean client/server launch.
 - Finish the full asset audit and `ASSET_AUDIT.csv`. Replace the seven restricted tracks now with clearly licensed placeholders or finished tracks and update `assets/credits.ron`; do not wait for Phase 8. Internal-only local verification may keep upstream files temporarily, but nothing leaves the team until G0 is clean.
 - Record owned repo, support inbox, staging hosts, and community server in `OPERATIONS.md`; use neutral working names until G1 closes, so no final-brand domain or handle purchase is tied to an un-cleared title.
-- Decide monetization: noncommercial community project vs supporter cosmetics or paid product. That decision determines whether NC assets must be replaced.
+- Decide monetization (plan in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)): noncommercial community project vs supporter cosmetics or paid product. The 3 noncommercial assets are already replaced or removed (2026-12-30).
 - Define upstream sync cadence and merge owner; keep rebrand changes in small named hunks.
 - Specify telemetry events and retention limits; default to off for gameplay data collection.
 
@@ -820,7 +820,7 @@ Each moonshot needs its own design doc, metric, owner, and kill line before ente
 These unlock the next phase and cannot be delegated to code:
 
 1. **Public name after clearance:** keep, qualify, or replace. (Impacts every store page, domain, and asset subtitle.)
-2. **Business model:** free noncommercial community project, donations/supporter cosmetics, or paid product. (Impacts NC asset replacement and budget.)
+2. **Business model:** free noncommercial community project, donations/supporter cosmetics, or paid product. (Plan drafted in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md); the NC assets are already replaced; impacts budget.)
 3. **First three realm names and crown identities:** confirm or revise Hearthwake Reach, Cinderfall Marches, Veilwood, and their crowns from the Expansion Atlas/Crowns & Charters docs.
 4. **Team capacity and contractors:** who owns engineering, world/content, art/audio, community/moderation, and localization.
 5. **Platform priority:** Windows first vs simultaneous Windows/Linux/macOS/Steam Deck.

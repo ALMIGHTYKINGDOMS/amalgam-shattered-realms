@@ -1,0 +1,58 @@
+# Press fact sheet - Amalgam: The Shattered Realms
+
+**Status:** draft for store forms and press. No press contact or store page exists yet. Update every field that changes before sending it out.  
+**Date:** 2026-12-30
+
+## Basics
+
+| Field | Value |
+|---|---|
+| Title | Amalgam: The Shattered Realms (working title; name clearance G1 open, see [NAME_CLEARANCE.md](../NAME_CLEARANCE.md)) |
+| Developer / publisher | [OWNER / TRADING NAME TO FILL] |
+| Status | Alpha. A Windows release build exists locally and is not published. |
+| Release date | Not announced. |
+| Platforms | Windows 10/11 64-bit (built, smoke-tested, not released). Linux and macOS: source is available; builds are not tested here. Android, iOS, and web are planned only; no builds or dates. See [PLATFORM_PORT_PLAN.md](../PLATFORM_PORT_PLAN.md). |
+| Price / model | Not set. Proposed in [MONETIZATION_PLAN.md](../MONETIZATION_PLAN.md): alpha Supporter Edition (pay-what-you-want, proposed $7 minimum / $10 suggested), paid 1.0 at about $12.99, cosmetic-only packs after launch. |
+| Engine | Rust; fork of Veloren 0.18.0 (GPL-3.0-or-later). |
+| Accounts and servers | Own account service `services/amalgam-auth` (19 tests pass) and self-hosting guide. No official public server or hosted account service is live. |
+| Contact | GitHub issues: https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues (no press email yet) |
+| Source code | https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms |
+| Website | https://amalgam-shattered-realms.amalgam-essentials.workers.dev/ |
+
+## Verified facts about the current build
+
+Measured on 2026-12-30 from the repository and the local smoke test:
+
+- 0.18.0-based release client (77 MB), server CLI (47 MB), and account service (2.4 MB) link with the pinned nightly toolchain. A portable Windows zip (390.0 MB, 10,645 files) passed a command-line smoke test from an extracted copy: all three programs print help; the client lists OpenGL, DirectX 12, and Vulkan backends and finds the GPU; the packaged server listens on port 14004.
+- **The game window was not opened during these tests.** First-run menu, login, and joining a game are unverified.
+- World and content counts: 11 biomes plus the Void; 10 dungeon kinds; 5 settlement kinds; 1,312 items; 612 abilities; 245 loot tables.
+- Modes: singleplayer (embeds the server) and multiplayer. Saves and protocol stay compatible with Veloren 0.18.0.
+- Rebrand: title, logo, icon, banner, menu key art, 33 restyled UI widgets, and UI palette; brand check passes in development mode (159 passed, 0 failed).
+- Asset audit: 668 rows, 595 documented, 73 soundtrack files with no recorded license, 0 noncommercial models (the 3 CC-BY-NC-SA models were replaced or removed on 2026-12-30), 0 restricted tracks (7 restricted tracks were replaced with CC0 placeholders).
+- No telemetry and no analytics.
+
+## Not built yet (do not imply otherwise)
+
+- No story campaign, quest lines beyond the existing rtsim contract kinds, Seamcraft gameplay (rules core only), storms, kingdoms play, or new player-facing systems from [RPG_REMAKE_BLUEPRINT.md](../RPG_REMAKE_BLUEPRINT.md).
+- No official public servers, no hosted account service, no public download, no store page, no mobile or console build.
+- No finished original score (7 placeholder tracks are procedural stand-ins), and 73 active soundtrack tracks still need license records.
+- No code signing (planned before any sale), no installer test (NSIS not installed on the build machine), and no widescreen/visual review of the new art in a running client.
+
+## Brand assets
+
+- Logo, icon, banner, and menu art: `brand/` (see [BRAND.md](../BRAND.md)); website copies in `website/assets/`.
+- Current visuals: banner `brand/banner/amalgam-banner.png`, key art `brand/source/key-art.jpg`, emblem `brand/source/emblem.jpg`.
+- No gameplay screenshots or trailer exist yet. Capture them from the running rebranded build before any store or press use.
+
+## Disclosures
+
+- **Lineage:** Amalgam: The Shattered Realms is an independent rebrand of Veloren 0.18.0. It is not affiliated with or endorsed by the Veloren project or its contributors.
+- **License:** code is GPL-3.0-or-later; source is public at the repository above. Upstream Veloren license and credits are preserved.
+- **Assets:** licenses and authors are listed in `docs/amalgam/ASSET_AUDIT.csv` and on the website credits page. 73 soundtrack files are still uncredited; do not ship a commercial build until they are resolved (see `scripts/check_commercial_gate.py`).
+- **Names:** "Amalgam" and "Shattered Realms" are each used by other commercial games; the combined title is a working title and is not trademark-cleared.
+
+## Do not claim
+
+- Any release date, price, platform, or feature that the owner has not committed to.
+- Veloren affiliation, endorsement, or a "Veloren 2" relationship.
+- That purchases, wishlists, or downloads are open before a real store page exists.

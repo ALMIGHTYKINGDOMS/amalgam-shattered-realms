@@ -45,7 +45,7 @@ Measured on 2026-12-30 from the code, assets, and checks at HEAD `bf22e92`.
 | Interaction systems | Player trade exists; pets (tameable: low, small, and medium quadrupeds except a few large species, medium birds, and crustaceans); mounts; gliders (17); boats and airships; instruments; two-way NPC conversation | `common/src/comp`, `assets/common` |
 | UI surfaces | Main-menu screens (login, servers, world selector, connecting, credentials, credits, disclaimer), character selection, server info; HUD modules for bag, buffs, chat, crafting, diary, group, hotbar, map, minimap, quest, skillbar, social, trade, tutorial, subtitles; 11 settings tabs | `voxygen/src/menu`, `voxygen/src/hud`, `voxygen/src/settings` |
 | Services | Own account service passes 19 tests; website live on Cloudflare Worker; GitHub Actions run #3 success; auth and game server not hosted; no Discord app; no launcher or updater | [IMPROVEMENTS.md](IMPROVEMENTS.md) |
-| Assets | Audit has 660 rows: 584 documented, 73 uncredited music files, 3 noncommercial-only models; 7 restricted tracks replaced with CC0 placeholders | `ASSET_AUDIT.csv` |
+| Assets | Audit has 668 rows: 595 documented, 73 uncredited music files, 0 noncommercial models; 3 NC models replaced with CC0/GPL originals (2026-12-30); 7 restricted tracks replaced with CC0 placeholders | `ASSET_AUDIT.csv` |
 
 ---
 
@@ -320,6 +320,7 @@ Ranked by impact toward the target:
 | Question | Read |
 |---|---|
 | How do we make the game playable on PC, Android (APK), iOS, web, and other platforms? | [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) |
+| How can the game make money? | [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
 | What is missing and what to add or upgrade for the remake? | This document |
 | What does the repository contain and which release gates are open? | [GAME_AUDIT_AND_PLAN.md](GAME_AUDIT_AND_PLAN.md) |
 | What are the phases, signature systems, and gates? | [GAME_VISION.md](GAME_VISION.md) |
@@ -337,7 +338,7 @@ Ranked by impact toward the target:
 
 1. **Positioning:** do we market Amalgam as a voxel sandbox RPG with a Minecraft-style sandbox? This affects the name search, store copy, and legal review.
 2. **Survival defaults:** are hunger, temperature, and seasons on by default in new worlds, or opt-in? (The blueprint recommends opt-in at first, then switching defaults only if playtest data supports it.)
-3. **Business model:** free, donations, or cosmetic-only support. This decides the 3 noncommercial models and whether private-world hosting can be paid.
+3. **Business model:** see [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) (recommended: Supporter Edition now, paid 1.0 later, cosmetic-only extras). This decides whether private-world hosting can be paid.
 4. **Title:** keep, qualify, or replace after the name clearance search.
 5. **Canon names:** approve the six callings and the three launch realms, or send changes.
 6. **Capacity:** who owns each wave, and the date when the sandbox floor (Wave 1) starts. Gate 4.5 from GAME_VISION still applies before broad funding.

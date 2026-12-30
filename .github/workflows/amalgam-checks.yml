@@ -22,6 +22,8 @@ jobs:
         run: python scripts/check-amalgam-brand.py
       - name: Website check
         run: python scripts/build_website.py --check
+      - name: Asset file check
+        run: python scripts/check_asset_files.py
 
   # Release gates stay open until launch (currently the Discord application ID).
   # This job reports them but does not fail the run.
@@ -38,6 +40,23 @@ jobs:
         run: pip install --quiet --no-cache-dir pillow
       - name: Release check
         run: python scripts/check-amalgam-brand.py --release
+
+  # Commercial gates stay blocked until the uncredited soundtrack, the name
+  # decision, and the release check close. This job reports readiness for paid
+  # sales but does not fail the run.
+  commercial-gates:
+    name: Commercial gate report
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: pip install --quiet --no-cache-dir pillow
+      - name: Commercial readiness check
+        run: python scripts/check_commercial_gate.py
 
   rust-tests:
     name: Auth service and translation tests
