@@ -1,3 +1,4 @@
+pub mod brand;
 mod cache;
 mod event;
 pub mod graphic;

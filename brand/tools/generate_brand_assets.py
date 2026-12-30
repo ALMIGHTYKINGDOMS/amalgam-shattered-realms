@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import base64
 import io
-import math
 import shutil
 from pathlib import Path
 
@@ -62,8 +61,6 @@ SUBTITLE = "THE SHATTERED REALMS"
 TAGLINE = "A WORLD FORGED FROM WHAT BROKE"
 
 INK = (7, 17, 29)
-INK_DEEP = (3, 8, 14)
-BONE = (244, 239, 228)
 BONE_BRIGHT = (255, 253, 247)
 BONE_SHADE = (226, 214, 184)
 AMBER = (242, 188, 104)
@@ -419,27 +416,6 @@ def make_ico(png_1024: Path, ico_path: Path) -> None:
     image.save(ico_path, format="ICO", sizes=sizes)
 
 
-def tracked_text_draw(
-    canvas: Image.Image,
-    center_x: float,
-    top_y: float,
-    text: str,
-    font_path: Path,
-    size: float,
-    tracking: float,
-    color: tuple[int, int, int],
-    ss: int = 2,
-) -> float:
-    """Draw tracked text top-aligned around center_x; return drawn width."""
-    width_est = tracked_width(font_path, size, text, tracking)
-    _, bounds = font_metrics(font_path, size, text, tracking)
-    baseline = top_y - bounds[1]
-    x = center_x - width_est / 2.0
-    mask = text_mask(canvas.width, canvas.height, font_path, size, text, tracking, x, baseline, ss)
-    add_solid_text(canvas, mask, color)
-    return width_est
-
-
 def make_banner() -> None:
     """1600x600 banner: voxel key art on the right, ink fade on the left, logo + tagline."""
     w, h = 1600, 600
@@ -506,6 +482,8 @@ def make_banner() -> None:
     assert tag_x + tag_w < 700, "tagline runs into the key art"
 
     out = canvas.convert("RGB")
+    # A 256-color palette keeps the site payload small; the dither is invisible at banner size.
+    out = out.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
     out.save(BANNER_DIR / "amalgam-banner.png", optimize=True)
 
 

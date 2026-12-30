@@ -57,17 +57,19 @@ icon. The Linux desktop entry and AppStream metadata use the
 
 ## In-game UI theme
 
-`brand/tools/generate_ui_theme.py` generates 32 widget images in
+`brand/tools/generate_ui_theme.py` generates 33 widget and ornament images in
 `assets/voxygen/element/ui/generic/` at the same sizes as the upstream files
-they replace: buttons (default, hover, press), selection frames, text box,
-slider track/indicator, scrollbars, checkboxes, radio buttons, close buttons,
-item-slot borders, hotbar brackets, and key caps. The style is midnight-ink
-panels (`#081320`, `#040A14`) with bronze frames (`#86643A`), amber/gold hover
-and selection (`#F2BC68`, `#FFD078`), and teal press accents (`#2ED9C8`).
+they replace (all three button states are 212 x 52 so borders match): buttons
+(default, hover, press), selection frames (translucent), text box, slider
+track/indicator, scrollbars, checkboxes, radio buttons, close buttons,
+item-slot borders, hotbar brackets, key caps, and the menu `banner_top`
+ornament. The style is midnight-ink panels (`#081320`, `#040A12`) with bronze
+frames (`#86643A`), amber/gold hover and selection (`#F2BC68`, `#FFD078`), and
+teal press accents (`#2ED9C8`).
 
-The matching HUD and menu palette lives in code: `voxygen/src/hud/mod.rs`
-(`UI_MAIN`, `UI_HIGHLIGHT_0`, `UI_SUBTLE`, `MENU_BG`, stamina and experience
-colors) and the panel colors in the main-menu and character-selection views.
+The matching palette has one owner in code: `voxygen/src/ui/brand.rs`. The HUD
+constants in `voxygen/src/hud/mod.rs` and the menu panels and text colors in
+the main-menu and character-selection views all read from it.
 
 ## Backgrounds and clear space
 

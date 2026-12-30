@@ -64,10 +64,14 @@ python scripts/check-amalgam-brand.py --release
 
 The default check validates asset dimensions, required files, constants, English UI copy, and desktop metadata. The `--release` check enforces public-release gates: no restricted soundtrack entries, no upstream Discord application ID, no upstream default auth endpoint or upstream client server/auth defaults, Amalgam-owned AppStream URLs, and a concrete support destination. As of 2026-12-30, 169 release assertions pass and one fails (the upstream Discord application ID); AppStream now lists owned URLs and the first-run notice points to the GitHub issue tracker. GitHub Actions runs the development check, the website check, a non-blocking release-gate report, and the Rust tests on each push (`.github/workflows/amalgam-checks.yml`).
 
-Rebuild the brand assets (requires Pillow, fontTools, and ImageMagick 7 with `magick` on `PATH`):
+Rebuild the brand, menu, and UI-theme art (requires Python 3.11+, Pillow, fontTools, and numpy; ImageMagick is optional for previews):
 
 ```powershell
 python brand/tools/generate_brand_assets.py
+python brand/tools/generate_menu_art.py
+python brand/tools/generate_ui_theme.py
+python scripts/build_asset_audit.py
+python scripts/build_website.py
 ```
 
 Rebuild the CC0 placeholder soundtrack (requires Python 3.11+, numpy, soundfile, and `ffmpeg` with libvorbis on `PATH`):
@@ -113,7 +117,7 @@ By default the client links a native `shaderc` library instead of compiling shad
 - **Linux / macOS:** install the `shaderc` development package from your package manager or distro, or set `SHADERC_LIB_DIR` the same way.
 - **Force a source build instead:** `cargo build --bin veloren-voxygen --features shaderc-from-source`. This needs `ninja` on `PATH`. On the current Windows editing machine the source build still failed inside CMake with MSVC error D8050 even with Ninja and toolset 14.44, so use the native library there.
 
-On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `veloren-voxygen.exe` / `veloren-server-cli.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 159 assertions in development mode, the release check passes 169 and fails only on the upstream Discord application ID, and the website check passes 470 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. A client-window login and join test, a visual check of the new art and UI in a running window, a release build, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
+On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `veloren-voxygen.exe` / `veloren-server-cli.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 159 assertions in development mode, the release check passes 169 and fails only on the upstream Discord application ID, and the website check passes 472 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. A client-window login and join test, a visual check of the new art and UI in a running window, a release build, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
 
 ## License, credits, and lineage
 

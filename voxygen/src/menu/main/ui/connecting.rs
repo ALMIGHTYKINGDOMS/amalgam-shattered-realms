@@ -349,9 +349,9 @@ impl Screen {
                 let prompt_window = Container::new(content)
                     .style(
                         style::container::Style::color_with_double_cornerless_border(
-                            (8, 19, 32, 245).into(),
-                            (4, 10, 18, 255).into(),
-                            (110, 82, 46, 255).into(),
+                            crate::ui::brand::INK_PANEL,
+                            crate::ui::brand::INK_PANEL_INNER,
+                            crate::ui::brand::BRONZE_FRAME,
                         ),
                     )
                     .padding(20);

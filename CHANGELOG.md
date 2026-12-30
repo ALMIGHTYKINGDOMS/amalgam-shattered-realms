@@ -17,17 +17,19 @@
 
 ### In-game UI and HUD theme
 
-- Added `brand/tools/generate_ui_theme.py` and restyled 32 widget images:
-  buttons, selection frames, text box, sliders and scrollbars, checkboxes,
-  radio buttons, close buttons, item-slot borders, hotbar brackets, and key
-  caps. The style is midnight-ink panels with bronze frames, amber/gold hover
-  and selection, and teal press accents.
-- Updated the UI palette in `voxygen/src/hud/mod.rs` and the menu panels:
-  warm bone panel tint and text, amber highlight glow, teal stamina bar,
-  amber-gold experience bar, and ink-and-bronze main-menu panels.
+- Added `brand/tools/generate_ui_theme.py` and restyled 33 widget and ornament
+  images: buttons, translucent selection frames, text box, sliders and
+  scrollbars, checkboxes, radio buttons, close buttons, item-slot borders,
+  hotbar brackets, key caps, and the menu banner-top ornament. The style is
+  midnight-ink panels with bronze frames, amber/gold hover and selection, and
+  teal press accents.
+- Added `voxygen/src/ui/brand.rs` as the single owner of the UI palette. The
+  HUD constants and the menu panels and text colors read from it: warm bone
+  panel tint and text, amber highlight glow, teal stamina bar, amber-gold
+  experience bar, and ink-and-bronze main-menu panels.
 - Regenerated the website assets, credits page, and asset audit.
 - Checks: brand development 159 passed, 0 failed; release 169 passed, 1 failed
-  (upstream Discord ID only); website check 470 passed, 0 failed; `cargo check
+  (upstream Discord ID only); website check 472 passed, 0 failed; `cargo check
   --bin veloren-voxygen` passes with the new UI constants. The new art and
   widgets were not viewed in a running game window.
 
@@ -66,7 +68,7 @@
 - The brand checker now requires that issue tracker URL in the English notice,
   and the website footer links the source repository and issue tracker.
 - Release check: 169 passed, 1 failed (upstream Discord application ID only);
-  development check: 159 passed, 0 failed; website check: 470 passed, 0 failed.
+  development check: 159 passed, 0 failed; website check: 472 passed, 0 failed.
 - Not done yet: hosting the account service and game server (no host or domain
   yet), the Discord application, and public downloads.
 

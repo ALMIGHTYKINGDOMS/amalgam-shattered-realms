@@ -46,7 +46,7 @@ use iced::{
 use std::sync::Arc;
 use vek::{Rgba, Vec2};
 
-pub const TEXT_COLOR: iced::Color = iced::Color::from_rgb(0.96, 0.94, 0.89);
+pub const TEXT_COLOR: iced::Color = crate::ui::brand::TEXT_BONE;
 pub const DISABLED_TEXT_COLOR: iced::Color = iced::Color::from_rgba(1.0, 1.0, 1.0, 0.2);
 pub const TOOLTIP_BACK_COLOR: Rgba<u8> = Rgba::new(20, 18, 10, 255);
 const FILL_FRAC_ONE: f32 = 0.77;
@@ -68,7 +68,7 @@ const STARTER_SWORDS: &str = "common.items.weapons.sword_1h.starter";
 // // Use in future MR to make this a starter weapon
 
 // TODO: use for info popup frame/background
-const UI_MAIN: Rgba<u8> = Rgba::new(204, 199, 179, 255); // Warm bone
+const UI_MAIN: Rgba<u8> = crate::ui::brand::BONE_TINT;
 
 image_ids_ice! {
     struct Imgs {
@@ -938,9 +938,9 @@ impl Controls {
                     let over = Container::new(over_content)
                         .style(
                             style::container::Style::color_with_double_cornerless_border(
-                                (5, 13, 22, 215).into(),
-                                (3, 9, 16, 255).into(),
-                                (92, 70, 40, 255).into(),
+                                crate::ui::brand::OVERLAY_PANEL,
+                                crate::ui::brand::OVERLAY_PANEL_INNER,
+                                crate::ui::brand::OVERLAY_FRAME,
                             ),
                         )
                         .width(Length::Shrink)

@@ -15,7 +15,7 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 - Identity, docs, and planning are strong. The brand checker passes in development mode (159 passed, 0 failed).
 - The workspace **builds and links**. `cargo check --workspace --bins` and `cargo build --bin veloren-voxygen --bin veloren-server-cli` both pass after installing Ninja 1.13.2 and a native `shaderc_combined.lib` (see section 4, P0 item 1). Both binaries start and print `--help`. A full GUI launch and join test is still the next proof step.
 - The public release check fails in **1 place**: the upstream Discord application ID. The AppStream URLs (homepage, source, issue tracker, help, contact) and the support destination (the GitHub issue tracker in the first-run notice) were filled on 2026-12-30. The restricted-music gate passes (seven restricted tracks replaced with CC0 placeholders on 2026-12-30), and the upstream auth/server default gates pass because the defaults are now Amalgam-owned.
-- **Own services are public (2026-12-30):** `services/amalgam-auth` (Veloren-compatible login API plus browser account portal; 19 tests pass), default addresses in `common/src/brand.rs`, source on GitHub at `ALMIGHTYKINGDOMS/amalgam-shattered-realms`, static website live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare (Worker `amalgam-shattered-realms`; 470 website checks pass), server registry, operator files in `ops/`, and `docs/amalgam/SELF_HOSTING.md`. Hosting the account service and game server (host, domain, TLS) and a real client-window login test are still open.
+- **Own services are public (2026-12-30):** `services/amalgam-auth` (Veloren-compatible login API plus browser account portal; 19 tests pass), default addresses in `common/src/brand.rs`, source on GitHub at `ALMIGHTYKINGDOMS/amalgam-shattered-realms`, static website live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare (Worker `amalgam-shattered-realms`; 472 website checks pass), server registry, operator files in `ops/`, and `docs/amalgam/SELF_HOSTING.md`. Hosting the account service and game server (host, domain, TLS) and a real client-window login test are still open.
 - The asset audit has **73 active soundtrack files with no recorded license**, plus 3 noncommercial-only models tied to an unmade business-model decision. Nine dead uncredited combat tracks were removed.
 - **Gameplay differentiation has started, but nothing player-facing ships yet.** The first Seamcraft step is in code: a pure trait-fusion rules core in `common/src/seamcraft.rs` with unit tests (six traits, conflict checks, stable/overcharge previews). It is not yet wired to items, the server, or the UI. Storms, sagas, kingdoms, new realms, authored quests, and combat-feel work are still plans.
 - All pending rebrand, service, website, and documentation work was committed and pushed to the public GitHub repository (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`) on 2026-12-30.
@@ -38,7 +38,7 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 | Kingdoms | No treasury, tax, stockpile, trade, or public-works state in `rtsim`. Crowns & Charters is greenfield. |
 | Modding | `plugin/wit/veloren.wit` plus two examples (`hello`, `anim`) |
 | Localization | 44 locale folders; draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English `main.ftl` files (plus `bg`) use the accurate English notice and login note as a stopgap naming Amalgam accounts (2026-12-30) |
-| Assets audit | `ASSET_AUDIT.csv` has 658 rows: 582 documented, 73 uncredited music, 3 noncommercial-only models; 0 restricted music |
+| Assets audit | `ASSET_AUDIT.csv` has 660 rows: 584 documented, 73 uncredited music, 3 noncommercial-only models; 0 restricted music |
 | Brand and audio assets | New mark, lockups, icons, installer art, menu background, and 7 valid CC0 placeholder tracks replacing the restricted music |
 
 ---
@@ -65,7 +65,7 @@ python scripts/check-amalgam-brand.py --release  -> 169 passed, 1 failed (open l
 cargo check --workspace --bins                   -> exit 0, Finished `dev` profile in 55.6s (2026-12-30, after the services pass)
 cargo test --locked -p amalgam-auth              -> 13 unit + 6 end-to-end tests pass (4 HTTP service, 2 real `authc` client library)
 cargo test --locked -p veloren-voxygen-i18n-helpers --test ftl_syntax -> 1 passed
-python scripts/build_website.py --check          -> 470 passed, 0 failed
+python scripts/build_website.py --check          -> 472 passed, 0 failed
 ```
 
 ---

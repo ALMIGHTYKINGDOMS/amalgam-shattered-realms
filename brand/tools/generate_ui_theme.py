@@ -5,7 +5,7 @@ Palette: midnight ink panels, bronze resting borders, amber/gold highlights on
 hover and selection, teal accents on press, bone text.
 
 Outputs (same sizes as the upstream replacements, so layout is unchanged):
-  assets/voxygen/element/ui/generic/buttons/button.png           106x26
+  assets/voxygen/element/ui/generic/buttons/button.png           212x52
   assets/voxygen/element/ui/generic/buttons/button_hover.png     212x52
   assets/voxygen/element/ui/generic/buttons/button_press.png     212x52
   assets/voxygen/element/ui/generic/frames/selection.png         186x47
@@ -37,6 +37,10 @@ Outputs (same sizes as the upstream replacements, so layout is unchanged):
   assets/voxygen/element/ui/generic/buttons/hotbar_index.png             40x40
   assets/voxygen/element/ui/generic/buttons/key_button.png               20x20
   assets/voxygen/element/ui/generic/buttons/key_button_press.png         20x20
+  assets/voxygen/element/ui/generic/frames/banner_top.png                138x17
+
+All button states use 212x52 (the 106x26 design at 2x) so borders render at the
+same thickness for default, hover, and press.
 
 Requirements: Python 3.11+, Pillow, numpy.
 """
@@ -109,7 +113,7 @@ def soft_glow(w: int, h: int, radius: float, color: tuple[int, int, int], alpha:
     return img.filter(ImageFilter.GaussianBlur(blur))
 
 
-def button_art(w: int, h: int, state: str, scale: int) -> Image.Image:
+def button_art(w: int, h: int, state: str) -> Image.Image:
     """Button background at logical 106x26 proportions."""
     lw, lh = 106, 26
     if state == "default":
@@ -131,17 +135,22 @@ def button_art(w: int, h: int, state: str, scale: int) -> Image.Image:
         # top inner highlight
         d.line((5.0 * k, 2.2 * k, W - 5.0 * k, 2.2 * k), fill=(176, 220, 228, 46), width=max(1, int(round(0.8 * k))))
 
-    base = render(lw, lh, draw, ss=4)
-    if state != "default":
-        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gcol = AMBER if state == "hover" else TEAL
-        gd.rounded_rectangle((2, 2, w - 3, h - 3), radius=8, outline=(*gcol, 85), width=3)
-        glow = glow.filter(ImageFilter.GaussianBlur(2.2))
-        base2 = base.resize((w, h), Image.Resampling.LANCZOS)
-        glow.alpha_composite(base2)
-        return glow
-    return base
+    base = render(lw, lh, draw, ss=4).resize((w, h), Image.Resampling.LANCZOS)
+    if state == "default":
+        return base
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gcol = AMBER if state == "hover" else TEAL
+    gd.rounded_rectangle((2, 2, w - 3, h - 3), radius=8, outline=(*gcol, 85), width=3)
+    glow = glow.filter(ImageFilter.GaussianBlur(2.2))
+    glow.alpha_composite(base)
+    return glow
+
+
+def with_alpha(image: Image.Image, factor: float) -> Image.Image:
+    r, g, b, a = image.split()
+    a = a.point(lambda value: int(value * factor))
+    return Image.merge("RGBA", (r, g, b, a))
 
 
 def selection_art(state: str) -> Image.Image:
@@ -168,7 +177,8 @@ def selection_art(state: str) -> Image.Image:
     hl = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(hl).line((10, 3, w - 11, 3), fill=(170, 214, 224, 34), width=1)
     result.alpha_composite(hl)
-    return result
+    # Keep selections translucent so they read as highlights over menus and the 3D view.
+    return with_alpha(result, 0.84)
 
 
 def textbox_art() -> Image.Image:
@@ -379,6 +389,31 @@ def key_button_art(pressed: bool) -> Image.Image:
     return img
 
 
+def banner_top_art() -> Image.Image:
+    """Menu banner ornament: ink ribbon with a teal/amber seam and a gold-split crystal."""
+    w, h = 138, 17
+    result = gradient_panel(w, h, 5, (14, 30, 46), (6, 16, 27))
+    result.alpha_composite(rounded_stroke(w, h, 0.8, 5, (*BRONZE, 230), 1.2))
+    result = with_alpha(result, 0.96)
+
+    ss = 8
+    img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cy = (h * ss) / 2.0
+    d.line((12 * ss, cy, 60 * ss, cy), fill=(*TEAL, 190), width=int(1.4 * ss))
+    d.line((78 * ss, cy, 126 * ss, cy), fill=(*AMBER, 220), width=int(1.4 * ss))
+    left_pts = [(69 * ss, 2 * ss), (61.5 * ss, cy), (69 * ss, 15 * ss)]
+    right_pts = [(69 * ss, 2 * ss), (76.5 * ss, cy), (69 * ss, 15 * ss)]
+    d.polygon(left_pts, fill=(46, 190, 180, 255))
+    d.polygon(right_pts, fill=(*AMBER, 255))
+    d.line((69 * ss, 2 * ss, 69 * ss, 15 * ss), fill=(255, 236, 180, 255), width=int(1.6 * ss))
+    result.alpha_composite(img.resize((w, h), Image.Resampling.LANCZOS))
+
+    glow = soft_glow(w, h, 5, AMBER, 70, 1.5, inset=2.0)
+    glow.alpha_composite(result)
+    return glow
+
+
 def save(path: Path, image: Image.Image) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, optimize=True)
@@ -386,9 +421,9 @@ def save(path: Path, image: Image.Image) -> None:
 
 def main() -> None:
     outputs: list[tuple[str, Image.Image]] = [
-        ("buttons/button.png", button_art(106, 26, "default", 1)),
-        ("buttons/button_hover.png", button_art(212, 52, "hover", 2)),
-        ("buttons/button_press.png", button_art(212, 52, "press", 2)),
+        ("buttons/button.png", button_art(212, 52, "default")),
+        ("buttons/button_hover.png", button_art(212, 52, "hover")),
+        ("buttons/button_press.png", button_art(212, 52, "press")),
         ("frames/selection.png", selection_art("default")),
         ("frames/selection_hover.png", selection_art("hover")),
         ("frames/selection_press.png", selection_art("press")),
@@ -408,6 +443,7 @@ def main() -> None:
         ("buttons/hotbar_index.png", hotbar_index_art()),
         ("buttons/key_button.png", key_button_art(False)),
         ("buttons/key_button_press.png", key_button_art(True)),
+        ("frames/banner_top.png", banner_top_art()),
     ]
     for state in ("inactive", "inactive_hover", "press", "active", "hover"):
         outputs.append((f"buttons/checkbox/{state}.png", checkbox_art(state)))

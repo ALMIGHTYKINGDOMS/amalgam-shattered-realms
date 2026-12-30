@@ -241,8 +241,8 @@ impl PlayState for ServerInfoState {
 
 impl Controls {
     fn view(&mut self) -> Element<'_, Message> {
-        pub const TEXT_COLOR: iced::Color = iced::Color::from_rgb(0.96, 0.94, 0.89);
-        pub const IMPORTANT_TEXT_COLOR: iced::Color = iced::Color::from_rgb(0.95, 0.74, 0.41);
+        pub const TEXT_COLOR: iced::Color = crate::ui::brand::TEXT_BONE;
+        pub const IMPORTANT_TEXT_COLOR: iced::Color = crate::ui::brand::TEXT_AMBER;
         pub const DISABLED_TEXT_COLOR: iced::Color = iced::Color::from_rgba(1.0, 1.0, 1.0, 0.2);
 
         pub const FILL_FRAC_ONE: f32 = 0.67;
@@ -344,9 +344,9 @@ impl Controls {
             Container::new(Column::with_children(elements).spacing(10).padding(20))
                 .style(
                     style::container::Style::color_with_double_cornerless_border(
-                        (8, 19, 32, 245).into(),
-                        (4, 10, 18, 255).into(),
-                        (110, 82, 46, 255).into(),
+                        crate::ui::brand::INK_PANEL,
+                        crate::ui::brand::INK_PANEL_INNER,
+                        crate::ui::brand::BRONZE_FRAME,
                     ),
                 )
                 .max_width(1000)

@@ -36,7 +36,7 @@ use super::DetailedInitializationStage;
 // TODO: what is this? (showed up in rebase)
 //const COL1: Color = Color::Rgba(0.07, 0.1, 0.1, 0.9);
 
-pub const TEXT_COLOR: iced::Color = iced::Color::from_rgb(0.96, 0.94, 0.89);
+pub const TEXT_COLOR: iced::Color = crate::ui::brand::TEXT_BONE;
 pub const DISABLED_TEXT_COLOR: iced::Color = iced::Color::from_rgba(1.0, 1.0, 1.0, 0.2);
 
 pub const FILL_FRAC_ONE: f32 = 0.67;
