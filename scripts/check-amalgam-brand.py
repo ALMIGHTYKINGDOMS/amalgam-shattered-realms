@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Validate the Amalgam: The Shattered Realms rebrand.
+
+Default mode checks the identity pass that is safe to keep in development.
+`--release` adds gates that must pass before any public Amalgam build ships.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+try:
+    from PIL import Image
+except ImportError as exc:  # pragma: no cover
+    print("Pillow is required: python -m pip install Pillow")
+    raise SystemExit(2) from exc
+
+ROOT = Path(__file__).resolve().parents[1]
+FAILURES: list[str] = []
+PASSES = 0
+
+
+def check(condition: bool, message: str) -> None:
+    global PASSES
+    if condition:
+        PASSES += 1
+    else:
+        FAILURES.append(message)
+        print(f"[FAIL] {message}")
+
+
+def require_text(rel: str, *needles: str) -> str:
+    path = ROOT / rel
+    check(path.is_file(), f"missing required file: {rel}")
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for needle in needles:
+        check(needle in text, f"{rel} does not contain expected text: {needle!r}")
+    return text
+
+
+def forbid_text(rel: str, *needles: str) -> str:
+    path = ROOT / rel
+    check(path.is_file(), f"missing required file: {rel}")
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for needle in needles:
+        check(needle not in text, f"{rel} still contains stale text: {needle!r}")
+    return text
+
+
+def image_size(rel: str, size: tuple[int, int], *, alpha: bool = False) -> None:
+    path = ROOT / rel
+    check(path.is_file(), f"missing image: {rel}")
+    if not path.is_file():
+        return
+    with Image.open(path) as image:
+        check(image.size == size, f"{rel} is {image.size}, expected {size}")
+        if alpha:
+            check("A" in image.getbands(), f"{rel} must have an alpha channel")
+
+
+def check_assets() -> None:
+    image_size("brand/logo/amalgam-horizontal.png", (1200, 400), alpha=True)
+    image_size("brand/logo/amalgam-compact.png", (900, 300), alpha=True)
+    image_size("brand/icon/amalgam-icon-1024.png", (1024, 1024), alpha=True)
+    image_size("brand/icon/amalgam-icon-256.png", (256, 256), alpha=True)
+    image_size("brand/banner/amalgam-banner.png", (1600, 600))
+    image_size("assets/voxygen/element/v_logo.png", (900, 300), alpha=True)
+    image_size("assets/voxygen/com.amalgam.shatteredrealms.png", (256, 256), alpha=True)
+
+    ico = ROOT / "brand/icon/amalgam.ico"
+    check(ico.is_file(), "missing brand/icon/amalgam.ico")
+    if ico.is_file():
+        with Image.open(ico) as image:
+            sizes = set(image.info.get("sizes", set()))
+        for required in ((16, 16), (32, 32), (48, 48), (256, 256)):
+            check(required in sizes, f"amalgam.ico is missing {required[0]}px size")
+
+    for svg in (
+        "brand/logo/amalgam-mark.svg",
+        "brand/logo/amalgam-compact.svg",
+        "brand/logo/amalgam-horizontal.svg",
+        "brand/icon/amalgam-icon.svg",
+    ):
+        text = require_text(svg, "<svg", "</svg>", "viewBox=")
+        check(len(text) > 500, f"{svg} looks unexpectedly small")
+        check("<text" not in text, f"{svg} must keep text as outlines, not <text>")
+
+    for obsolete in (
+        "assets/voxygen/net.veloren.veloren.desktop",
+        "assets/voxygen/net.veloren.veloren.metainfo.xml",
+        "assets/voxygen/net.veloren.veloren.png",
+        "assets/voxygen/element/v_logo.vox",
+    ):
+        check(not (ROOT / obsolete).exists(), f"obsolete upstream brand asset still present: {obsolete}")
+
+
+def check_code() -> None:
+    require_text(
+        "common/src/brand.rs",
+        'pub const PRODUCT_NAME: &str = "Amalgam: The Shattered Realms";',
+        'pub const PRODUCT_SHORT_NAME: &str = "Amalgam";',
+        'pub const TAGLINE: &str = "The Shattered Realms";',
+        'pub const APP_ID: &str = "com.amalgam.shatteredrealms";',
+        'pub const WINDOW_CLASS: &str = "amalgam";',
+    )
+    require_text("common/src/lib.rs", "pub mod brand;")
+
+    window = forbid_text("voxygen/src/window.rs", '.with_title("Veloren")', '"net.veloren.veloren", "veloren"')
+    check(".with_title(common::brand::WINDOW_TITLE)" in window, "window.rs must use brand::WINDOW_TITLE")
+    check(
+        ".with_name(common::brand::APP_ID, common::brand::WINDOW_CLASS)" in window,
+        "window.rs must use brand::APP_ID and brand::WINDOW_CLASS",
+    )
+
+    for rel in (
+        "voxygen/src/menu/main/ui/mod.rs",
+        "voxygen/src/menu/char_selection/ui.rs",
+        "voxygen/src/hud/mod.rs",
+    ):
+        text = forbid_text(rel, 'format!("Veloren {}"')
+        check("common::brand::PRODUCT_SHORT_NAME" in text, f"{rel} must build the version label from PRODUCT_SHORT_NAME")
+
+    forbid_text(
+        "voxygen/src/panic_handler.rs",
+        ".set_title(\"Veloren has crashed!\")",
+        "on the Veloren \\\n            issue tracker",
+    )
+    require_text(
+        "voxygen/src/panic_handler.rs",
+        "common::brand::PRODUCT_NAME",
+        "common::brand::PRODUCT_SHORT_NAME",
+    )
+    require_text("voxygen/src/cli.rs", 'name = "amalgam"', "Amalgam: The Shattered Realms")
+    require_text("server-cli/src/cli.rs", 'name = "Amalgam server TUI"', 'name = "Amalgam server CLI"')
+    require_text("server/src/settings/mod.rs", 'server_name: "Amalgam Server".into()')
+    require_text("server/src/settings/server_description.rs", "This is the best Amalgam server")
+    require_text(
+        "server/src/settings/mod.rs",
+        'auth_server_address: Some("https://auth.veloren.net".into())',
+    )
+    require_text("voxygen/Cargo.toml", 'desktopFile = "./assets/voxygen/com.amalgam.shatteredrealms.desktop"')
+
+
+def check_copy_and_packaging() -> None:
+    en_main = require_text(
+        "assets/voxygen/i18n/en/main.ftl",
+        "Welcome to the pre-alpha build of Amalgam: The Shattered Realms!",
+        "Amalgam is a community rebrand built on the open-source Veloren project.",
+        "Amalgam currently uses Veloren's account and authentication services for online play.",
+        "https://veloren.net/account/",
+    )
+    check("Welcome to the alpha version of Veloren!" not in en_main, "English welcome notice still uses the old Veloren intro")
+    check(".a14 = Veloren" not in en_main, "English loading tip a14 still brands the game as Veloren")
+    forbid_text("assets/voxygen/i18n/en/item/armor/armor.ftl", "byways of Veloren.")
+
+    desktop = require_text(
+        "assets/voxygen/com.amalgam.shatteredrealms.desktop",
+        "Name=Amalgam: The Shattered Realms",
+        "Exec=veloren-voxygen",
+        "Icon=com.amalgam.shatteredrealms",
+        "StartupWMClass=amalgam",
+    )
+    check("Name=Veloren" not in desktop, "desktop entry still uses the upstream Name")
+
+    metainfo_rel = "assets/voxygen/com.amalgam.shatteredrealms.metainfo.xml"
+    metainfo = require_text(metainfo_rel, "<id>com.amalgam.shatteredrealms</id>", "<name>Amalgam: The Shattered Realms</name>")
+    if metainfo:
+        try:
+            tree = ET.fromstring(metainfo)
+            launchable = tree.findtext("launchable")
+            check(
+                launchable == "com.amalgam.shatteredrealms.desktop",
+                "metainfo launchable must match the new desktop file",
+            )
+            check(
+                tree.find(".//url[@type='homepage']") is None
+                or "veloren.net" not in (tree.find(".//url[@type='homepage']").text or ""),
+                "metainfo homepage must not point at the upstream Veloren site",
+            )
+            check(
+                "s3.eu-central-2.wasabisys.com" not in metainfo,
+                "metainfo still embeds upstream Veloren screenshots",
+            )
+        except ET.ParseError as exc:
+            check(False, f"metainfo XML does not parse: {exc}")
+
+    readme = require_text("README.md", "brand/banner/amalgam-banner.png", "Amalgam: The Shattered Realms", "docs/amalgam/ROADMAP.md")
+    check("veloren-blog" not in readme, "README still embeds upstream Veloren banner artwork")
+    for doc in (
+        "brand/README.md",
+        "docs/amalgam/BRAND.md",
+        "docs/amalgam/PROVENANCE.md",
+        "docs/amalgam/ROADMAP.md",
+        "docs/superpowers/specs/2026-12-29-amalgam-rebrand-design.md",
+        "docs/superpowers/plans/2026-12-29-amalgam-rebrand.md",
+    ):
+        check((ROOT / doc).is_file(), f"missing rebrand document: {doc}")
+
+    credits = ROOT / "assets/credits.ron"
+    check(credits.is_file(), "assets/credits.ron must be preserved")
+    if credits.is_file():
+        text = credits.read_text(encoding="utf-8", errors="replace")
+        check("GeekyGami" in text, "upstream music credits were removed")
+
+
+def check_release_gates() -> None:
+    """Gates that intentionally fail until public-launch work is completed."""
+    credits_path = ROOT / "assets/credits.ron"
+    if credits_path.is_file():
+        lines = credits_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        restricted: dict[str, str] = {}
+        last_name = "<unnamed music entry>"
+        for line in lines:
+            name_match = re.search(r'name:\s*"([^"]+)"', line)
+            if name_match:
+                last_name = name_match.group(1)
+            if "Should not be used in other games than Veloren" in line:
+                restricted[last_name] = line.strip()
+        check(
+            not restricted,
+            "release blocker: restricted soundtrack entries still present ("
+            + ", ".join(sorted(restricted))
+            + "); replace or separately license them, then update assets/credits.ron",
+        )
+
+    discord = (ROOT / "voxygen/src/discord.rs").read_text(encoding="utf-8", errors="replace")
+    check(
+        "1006661232465563698" not in discord,
+        "release blocker: Rich Presence still uses the upstream Veloren Discord application ID; register an Amalgam app and upload its assets",
+    )
+
+    settings = (ROOT / "server/src/settings/mod.rs").read_text(encoding="utf-8", errors="replace")
+    check(
+        'Some("https://auth.veloren.net".into())' not in settings,
+        "release blocker: default authentication still points at auth.veloren.net; launch an Amalgam auth service and migrate the default",
+    )
+
+    metainfo = (ROOT / "assets/voxygen/com.amalgam.shatteredrealms.metainfo.xml").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    for url_type in ("homepage", "vcs-browser", "bugtracker", "help", "contact"):
+        check(
+            f'<url type="{url_type}">' in metainfo,
+            f"release blocker: AppStream metadata has no Amalgam-owned {url_type} URL",
+        )
+
+    en_main = (ROOT / "assets/voxygen/i18n/en/main.ftl").read_text(encoding="utf-8", errors="replace")
+    check(
+        "contact the Amalgam maintainers through the support channel or repository where you obtained the build" not in en_main,
+        "release blocker: the welcome notice still uses generic placeholders instead of a concrete Amalgam support destination",
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", action="store_true", help="enable public-release gates that are expected to fail during development")
+    args = parser.parse_args()
+
+    check_assets()
+    check_code()
+    check_copy_and_packaging()
+    if args.release:
+        check_release_gates()
+
+    print(f"\nAmalgam brand check: {PASSES} passed, {len(FAILURES)} failed ({'release' if args.release else 'development'} mode)")
+    if FAILURES:
+        print("Failed gates:")
+        for failure in FAILURES:
+            print(f"  - {failure}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

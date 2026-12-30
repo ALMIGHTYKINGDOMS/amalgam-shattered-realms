@@ -16,6 +16,12 @@ use clap::{Parser, Subcommand};
 use common_net::msg::ClientType;
 
 #[derive(Parser, Clone)]
+#[command(
+    name = "amalgam",
+    version = common::util::DISPLAY_VERSION.as_str(),
+    about = "Amalgam: The Shattered Realms — a multiplayer voxel RPG",
+    author = "The Amalgam project; upstream Veloren by The Veloren devs"
+)]
 pub struct Args {
     /// Value to auto-fill into the server field.
     ///

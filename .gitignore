@@ -1,4 +1,10 @@
 # Project-specific
+## Amalgam rebrand tooling and release staging
+__pycache__/
+*.pyc
+dist/
+!docs/amalgam/ASSET_AUDIT.csv
+
 ## Veloren
 *.log
 *.rar

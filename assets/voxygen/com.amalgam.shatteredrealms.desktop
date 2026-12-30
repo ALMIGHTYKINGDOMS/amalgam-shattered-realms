@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Amalgam: The Shattered Realms
+Comment=A voxel action-adventure RPG forged from a shattered world
+Exec=veloren-voxygen
+Categories=Game;Simulation;
+Keywords=amalgam;veloren;voxel;sandbox;world;blocks;multiplayer;roleplaying;
+Icon=com.amalgam.shatteredrealms
+Terminal=false
+StartupWMClass=amalgam

@@ -13,8 +13,9 @@ use tracing::{debug, info, warn};
 
 /// Discord app id
 ///
-/// **Note:** currently a private app created for testing purposes, can be
-/// shared to a team or replaced entirely later on
+/// **Note:** this is the upstream Veloren test application. Before release,
+/// Amalgam needs its own Discord application and uploaded art assets under
+/// the same keys; see `docs/amalgam/ROADMAP.md`.
 const DISCORD_APP_ID: ds::AppId = 1006661232465563698;
 
 /// Discord presence update command

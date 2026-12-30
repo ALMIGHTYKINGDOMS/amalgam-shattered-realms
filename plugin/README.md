@@ -1,4 +1,7 @@
-# Veloren plugins
+# Amalgam plugins
+
+Amalgam uses the Veloren-compatible plugin interface. The WIT namespace stays
+`veloren` in this release so existing plugins continue to load.
 
 Plugins are tar files which contain assets and/or executable code.
 
