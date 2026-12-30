@@ -6,6 +6,15 @@ This repository is now rebranded as **Amalgam: The Shattered Realms**, derived
 from the Veloren 0.18.0 source snapshot. Entries below this section are the
 preserved upstream Veloren changelog and are not claims of upstream endorsement.
 
+### Planning
+
+- Added `docs/amalgam/GAME_VISION.md`: a four-act, eleven-phase game-improvement
+  master plan with a 10/10 player-experience bar, signature systems (Seamcraft,
+  Realm Storms, Seam Alliances, Sagas, Realmwrights), concrete upgrades for
+  every phase, metrics, kill lines, QoL backlog, staffing, and live-ops plan.
+- Expanded the launch roadmap, README, and product decisions to link the game
+  vision while keeping rebrand release gates as the source of truth.
+
 ### Added
 
 - New brand system under `brand/`: mark, compact and horizontal lockups, app

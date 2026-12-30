@@ -37,7 +37,8 @@ Each retained name is deliberate. The rules and replacement path are in [`docs/a
 | [Brand assets](brand/README.md) | Which logo/icon/banner file to use and how to rebuild the set |
 | [Brand guidelines](docs/amalgam/BRAND.md) | Name rules, visual identity, voice, palette, and asset usage |
 | [Provenance and release blockers](docs/amalgam/PROVENANCE.md) | What came from Veloren, what licenses apply, and what must be replaced before release |
-| [Roadmap and assessment](docs/amalgam/ROADMAP.md) | What remains, in what order, how long it takes, and the honest risks |
+| [Game vision and expanded phase plan](docs/amalgam/GAME_VISION.md) | The four-act, eleven-phase plan to make Amalgam exceptional: upgrades, signature systems, metrics, team, and live ops |
+| [Rebrand and launch roadmap](docs/amalgam/ROADMAP.md) | Release gates, rebrand tasks, what remains, how long it takes, and the honest risks |
 | [Design spec](docs/superpowers/specs/2026-12-29-amalgam-rebrand-design.md) | Scope, architecture, and acceptance criteria for this rebrand |
 | [Implementation plan](docs/superpowers/plans/2026-12-29-amalgam-rebrand.md) | Task-by-task plan with files, commands, tests, and exit gates |
 

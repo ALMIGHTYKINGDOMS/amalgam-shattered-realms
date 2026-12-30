@@ -2,6 +2,14 @@
 
 Prepared 2026-12-29 from the Veloren 0.18.0 source snapshot.
 
+> **Expanded game plan:** this document is the rebrand and launch gate register.
+> For the full four-act, eleven-phase game-improvement plan - covering combat
+> feel, onboarding, builds, Seamcraft, the living world, multiplayer, narrative,
+> accessibility, creators, and live ops - read [GAME_VISION.md](GAME_VISION.md).
+> That plan expands the six phases below into Phases 0-10 plus Gate 4.5 and adds the 10/10
+> player-experience bar, signature systems, metrics, kill lines, and revised
+> effort estimates. The release gates and rebrand tasks here still apply.
+
 ## 1. Executive assessment
 
 **Verdict:** the rebrand is viable and the visual identity is now real, but
@@ -49,10 +57,11 @@ closed alpha** first, then a **differentiated open alpha**:
 
 ### Effort reality
 
-| Scope | Person-days | Solo calendar | Small team (2-3 people) |
+| Scope | Person-days | Solo calendar | Small team calendar |
 |---|---:|---:|---:|
-| Finish rebrand-only release work (gates, packaging, locales, asset replacement, owned links) | 25-40 | 5-8 weeks | 3-4 weeks |
-| Full launch with owned services and a differentiated vertical slice | 70-110 | 14-22 weeks | 6-10 weeks |
+| Finish rebrand-only release work (gates, packaging, locales, asset replacement, owned links) | 25-40 | 5-8 weeks | 2-3 weeks (2-3 people) |
+| Differentiated alpha with owned services and a vertical slice | 70-110 | 14-22 weeks | 6-10 weeks (2-3 people) |
+| Best-in-class 1.0 attempt (expanded Phases 0-10 plus Gate 4.5 in GAME_VISION.md, core effort) | 258-392 | 14-22 months | 7-11 months (4-5 people) |
 
 These estimates assume the existing Veloren build can be made to compile early
 and that no engine rewrite, console port, or account-system merge is attempted.
@@ -98,6 +107,11 @@ The rebrand is complete when all of the following are true:
    describe without mentioning the logo.
 
 ## 4. Work plan
+
+The tables below are the original six-phase rebrand and launch plan. In the
+expanded plan, Phase 4 is developed into Phases 3-8 and Phase 5 becomes Phases
+9-10; use [GAME_VISION.md](GAME_VISION.md) for the product phases and keep this
+document as the release-task and gate reference.
 
 ### Phase 0 - Decisions and release gates (Week 0-1)
 
@@ -151,7 +165,7 @@ Purpose: stop borrowing the upstream product's front door.
 
 | Task | Deliverable | Done when | Estimate |
 |---|---|---|---:|
-| P3.1 Domain and website | Owned HTTPS site, download page, FAQ, changelog, credits page, privacy note | Site is live and linked from AppStream and in-game copy | 3-5 days |
+| P3.1 Domain and website | Working-name HTTPS site, download page, FAQ, changelog, credits page, privacy note; final-brand domain selected after G1 | Site is live on owned infrastructure and linked from AppStream and in-game copy | 3-5 days |
 | P3.2 Community and support | Amalgam Discord/Matrix, issue tracker, support inbox, moderation policy | Crash dialog and first-run copy point at working Amalgam support | 2 days |
 | P3.3 Auth service | Amalgam-hosted Veloren-compatible auth endpoint with TLS, database backups, and a tested account flow | Test client creates an account and logs in through the Amalgam endpoint; default config points at it | 6-10 days |
 | P3.4 Official server | Named Amalgam realm, rules, moderation tooling, backups, metrics, restart runbook | Server survives a 72-hour soak with restore drill completed | 4-6 days |
@@ -254,13 +268,14 @@ No public telemetry should ship without a plain-language privacy note.
 - **Crate and binary mass-renaming.** High risk, near-zero player value.
 - **Replacing every piece of Veloren art at once.** Replace what players see
   first: menus, loading, first region, screenshots, icons, music.
-- **Custom account migration before alpha proves demand.** Launch alpha on a
-  clearly disclosed auth arrangement or Amalgam-hosted compatible auth; defer
-  migration complexity until the game has real players.
-- **Console certification, official mod marketplace, and esports ambitions.**
+- **A bespoke auth rewrite before alpha proves demand.** Ship on an
+  Amalgam-hosted, Veloren-compatible auth service and defer a ground-up
+  identity system until scale, privacy, or product needs justify it.
+- **Console certification, a paid mod marketplace, and esports ambitions.**
   Premature for a pre-alpha fork.
-- **Large new combat or economy systems.** Use one content pillar and polish
-  it instead of forking the whole simulation layer.
+- **Unplanned new combat or economy systems before the first-hour gates pass.**
+  The expanded plan upgrades combat feel, builds, Seamcraft, and the economy
+  later; skip any new system that is not tied to a phased metric and owner.
 
 ## 10. Next 10 days
 
@@ -288,3 +303,7 @@ These are decisions, not technical unknowns:
 - Business model: free/noncommercial, donations, cosmetics, or paid product.
 - One vertical-slice premise and the first realm/faction name.
 - Target alpha dates and the people/contractors assigned to each workstream.
+
+The expanded product decisions (public name, business model, realm names,
+platform priority, competitive appetite, and cut list) are listed in
+[GAME_VISION.md](GAME_VISION.md) section 13.

@@ -199,6 +199,7 @@ def check_copy_and_packaging() -> None:
         "docs/amalgam/BRAND.md",
         "docs/amalgam/PROVENANCE.md",
         "docs/amalgam/ROADMAP.md",
+        "docs/amalgam/GAME_VISION.md",
         "docs/superpowers/specs/2026-12-29-amalgam-rebrand-design.md",
         "docs/superpowers/plans/2026-12-29-amalgam-rebrand.md",
     ):
