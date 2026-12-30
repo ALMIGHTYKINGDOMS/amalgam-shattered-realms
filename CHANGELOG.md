@@ -1,5 +1,13 @@
 # Changelog
 
+## [RPG remake blueprint] - 2026-12-30
+
+### Documentation
+
+- Added `docs/amalgam/RPG_REMAKE_BLUEPRINT.md`: a whole-game audit measured against the "upgraded RPG fantasy remake of Minecraft" target (16-pillar scorecard), and a 103-item add/upgrade list in 12 groups with priorities, size bands, one home wave for every item, a six-wave order, a top-12 shortlist, IP guardrails, metrics, and owner decisions.
+- Linked the blueprint from the README document table and the `GAME_AUDIT_AND_PLAN.md` document map.
+- Audit key findings: the RPG half is ahead (living simulation, 10 dungeon kinds, six weapon families, 1,312 items, 245 loot tables), while the sandbox half is the hole: admin-only, non-persistent block building, no digging into terrain blocks, no planting or growth loop, and no hunger, temperature, or seasons. The sandbox floor is new scope of about 120-185 core person-days on top of the 268-406 in `GAME_VISION.md`.
+
 ## [Amalgam brand art and UI theme] - 2026-12-30
 
 ### New logo and art

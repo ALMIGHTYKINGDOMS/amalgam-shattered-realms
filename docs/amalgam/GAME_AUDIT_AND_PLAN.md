@@ -216,6 +216,7 @@ Do **not** cut these from the slice:
 
 | Question | Read |
 |---|---|
+| What should we add or upgrade to be an upgraded RPG fantasy remake of Minecraft? | [RPG_REMAKE_BLUEPRINT.md](RPG_REMAKE_BLUEPRINT.md) |
 | What is the game. What should it become? | [GAME_VISION.md](GAME_VISION.md) |
 | What is the state today. What next? | This document |
 | Which release gates are open? | [ROADMAP.md](ROADMAP.md), section 5 |
