@@ -1,5 +1,12 @@
 # Changelog
 
+## [Seamcraft fusion tab in the crafting window] - 2026-12-30
+
+- Added a Seamcraft tab to the in-game crafting window. The tab appears only when the player is at an Anvil. The player drags two unseamed, unsplit items with seam traits into the slots, picks one trait from each (auto-picked when the item has one trait), toggles Stable or Overcharge, sees the live result preview from `fuse_traits` (name, traits, tradeoffs, or the error reason), and presses Fuse. The request goes through a new HUD event to `Client::seam_fuse_items`; the server rechecks the Anvil and the rules in `CraftEvent::SeamFuse`. Only unseamed, unsplit items with seam traits that are in the inventory can enter the slots; the Fuse button is disabled when the preview is not valid. The craft slots clear after a request. Unseamed items with traits list their Seamcraft traits in item tooltips.
+- Added English strings for the tab and panel in `assets/voxygen/i18n/en/hud/crafting.ftl`; the FTL syntax test passes.
+- The tab passed `cargo check` for `veloren-voxygen`, but it was not opened or clicked in a running game, so its layout and flow are untested in play.
+- Rebuilt the release client (`veloren-voxygen.exe` 77 MB; server and account binaries unchanged) and repacked the portable zip on 2026-12-30: 389.7 MB / 408,594,336 bytes, 10,645 files, SHA-256 `f7134fb27e707148379bc0df1a33f7dd5d67b4d9fcaf966c196773426af4186b`. The `--check` smoke test passed for all three programs.
+
 ## [Client window launch and Seamcraft data/server layer] - 2026-12-30
 
 - Started the rebuilt Windows release client from the repository. It opened a 1920x1080 window titled `Amalgam: The Shattered Realms` with the crystal key art, Amalgam wordmark, `Pre-Alpha` label, the Amalgam account notice, and the Servers/Languages/Credits/Quit buttons. A pre-existing Windows firewall prompt for `veloren-server-cli` covered the centre of the screen. Login, join, menu QA at other sizes, and a clean-machine test were not run.

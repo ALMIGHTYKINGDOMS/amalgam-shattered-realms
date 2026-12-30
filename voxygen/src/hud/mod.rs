@@ -724,6 +724,14 @@ pub enum Event {
         modifier: Option<InvSlotId>,
         craft_sprite: Option<VolumePos>,
     },
+    SeamFuse {
+        first_slot: InvSlotId,
+        first_trait: common::seamcraft::SeamTrait,
+        second_slot: InvSlotId,
+        second_trait: common::seamcraft::SeamTrait,
+        temper: common::seamcraft::Temper,
+        craft_sprite: Option<VolumePos>,
+    },
     RepairItem {
         item: Slot,
         sprite_pos: VolumePos,
@@ -3402,6 +3410,26 @@ impl Hud {
                             toolkind,
                             material,
                             modifier,
+                            craft_sprite: self
+                                .show
+                                .crafting_fields
+                                .craft_sprite
+                                .map(|(pos, _sprite)| pos),
+                        });
+                    },
+                    crafting::Event::SeamFuse {
+                        first_slot,
+                        first_trait,
+                        second_slot,
+                        second_trait,
+                        temper,
+                    } => {
+                        events.push(Event::SeamFuse {
+                            first_slot,
+                            first_trait,
+                            second_slot,
+                            second_trait,
+                            temper,
                             craft_sprite: self
                                 .show
                                 .crafting_fields

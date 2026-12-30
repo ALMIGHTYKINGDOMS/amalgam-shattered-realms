@@ -32,6 +32,7 @@ use common::{
     },
     mounting::VolumePos,
     recipe::{ComponentKey, Recipe, RecipeBookManifest, RecipeInput},
+    seamcraft::{SeamState, SeamTrait, Temper, fuse_traits},
     terrain::SpriteKind,
 };
 use conrod_core::{
@@ -100,6 +101,13 @@ widget_ids! {
         modular_wep_ing_1_bg,
         modular_wep_ing_2_bg,
         draggable_area,
+        seam_desc,
+        seam_hint[],
+        seam_trait_btns[],
+        seam_temper_label,
+        seam_temper_btns[],
+        seam_preview,
+        seam_fuse_btn,
     }
 }
 
@@ -116,6 +124,13 @@ pub enum Event {
         toolkind: ToolKind,
         material: InvSlotId,
         modifier: Option<InvSlotId>,
+    },
+    SeamFuse {
+        first_slot: InvSlotId,
+        first_trait: SeamTrait,
+        second_slot: InvSlotId,
+        second_trait: SeamTrait,
+        temper: Temper,
     },
     ChangeCraftingTab(CraftingTab),
     Close,
@@ -235,6 +250,7 @@ pub enum CraftingTab {
     Utility,
     Glider,
     Dismantle,
+    Seamcraft,
 }
 
 impl CraftingTab {
@@ -251,6 +267,7 @@ impl CraftingTab {
             CraftingTab::Bag => "hud-crafting-tabs-bag",
             CraftingTab::ProcessedMaterial => "hud-crafting-tabs-processed_material",
             CraftingTab::Dismantle => "hud-crafting-tabs-dismantle",
+            CraftingTab::Seamcraft => "hud-crafting-tabs-seamcraft",
         }
     }
 
@@ -268,6 +285,7 @@ impl CraftingTab {
             CraftingTab::ProcessedMaterial => imgs.icon_processed_material,
             // These tabs are never shown, so using not found is fine
             CraftingTab::Dismantle => imgs.not_found,
+            CraftingTab::Seamcraft => imgs.icon_mod_weap,
         }
     }
 
@@ -300,6 +318,7 @@ impl CraftingTab {
                 ) => true,
                 _ => false,
             },
+            CraftingTab::Seamcraft => false,
         }
     }
 
@@ -311,6 +330,8 @@ impl CraftingTab {
 pub struct State {
     ids: Ids,
     selected_recipe: Option<String>,
+    seam_traits: [Option<SeamTrait>; 2],
+    seam_temper: Temper,
 }
 
 enum SearchFilter {
@@ -337,6 +358,8 @@ impl Widget for Crafting<'_> {
         State {
             ids: Ids::new(id_gen),
             selected_recipe: None,
+            seam_traits: [None, None],
+            seam_temper: Temper::Stable,
         }
     }
 
@@ -486,8 +509,12 @@ impl Widget for Crafting<'_> {
             })
         };
         let sel_crafting_tab = &self.show.crafting_fields.crafting_tab;
+        let at_anvil = matches!(
+            self.show.crafting_fields.craft_sprite,
+            Some((_, SpriteKind::Anvil))
+        );
         for (i, crafting_tab) in CraftingTab::iter()
-            .filter(|tab| !tab.is_adhoc())
+            .filter(|tab| !tab.is_adhoc() && (*tab != CraftingTab::Seamcraft || at_anvil))
             .enumerate()
         {
             let tab_img = crafting_tab.img_id(self.imgs);
@@ -965,8 +992,433 @@ impl Widget for Crafting<'_> {
             state.update(|s| s.selected_recipe = None);
         }
 
-        // Selected Recipe
-        if let Some((recipe_name, recipe)) = match state.selected_recipe.as_deref() {
+        // Seamcraft tab: choose two items, one trait from each, then fuse at an Anvil
+        if *sel_crafting_tab == CraftingTab::Seamcraft {
+            fn eligible_seam_item(
+                item: &Item,
+                _: &common::recipe::ComponentRecipeBook,
+                _: Option<CraftSlotInfo>,
+            ) -> bool {
+                item.seam().is_none() && item.amount() == 1 && !item.base_seam_traits().is_empty()
+            }
+
+            Text::new(
+                &self
+                    .localized_strings
+                    .get_msg("hud-crafting-seamcraft-title"),
+            )
+            .mid_top_with_margin_on(state.ids.align_ing, -22.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(14))
+            .color(TEXT_COLOR)
+            .parent(state.ids.window)
+            .set(state.ids.title_ing, ui);
+
+            if state.ids.craft_slots.len() < 2 {
+                state.update(|s| {
+                    s.ids.craft_slots.resize(2, &mut ui.widget_id_generator());
+                });
+            }
+            if state.ids.seam_hint.len() < 2 {
+                state.update(|s| {
+                    s.ids.seam_hint.resize(2, &mut ui.widget_id_generator());
+                });
+            }
+            if state.ids.seam_temper_btns.len() < 2 {
+                state.update(|s| {
+                    s.ids
+                        .seam_temper_btns
+                        .resize(2, &mut ui.widget_id_generator());
+                });
+            }
+
+            let first_slot = CraftSlot {
+                index: 0,
+                slot: self.show.crafting_fields.recipe_inputs.get(&0).copied(),
+                requirement: eligible_seam_item,
+                info: None,
+            };
+            let second_slot = CraftSlot {
+                index: 1,
+                slot: self.show.crafting_fields.recipe_inputs.get(&1).copied(),
+                requirement: eligible_seam_item,
+                info: None,
+            };
+            let first_item = first_slot.item(self.inventory);
+            let second_item = second_slot.item(self.inventory);
+            let first_traits: &[SeamTrait] = first_item.map_or(&[], |item| item.base_seam_traits());
+            let second_traits: &[SeamTrait] =
+                second_item.map_or(&[], |item| item.base_seam_traits());
+
+            let mut seam_traits = state.seam_traits;
+            let mut traits_changed = false;
+            for (i, traits) in [first_traits, second_traits].into_iter().enumerate() {
+                let valid = seam_traits[i].filter(|t| traits.contains(t));
+                let next = if valid.is_some() {
+                    valid
+                } else if traits.len() == 1 {
+                    Some(traits[0])
+                } else {
+                    None
+                };
+                if next != seam_traits[i] {
+                    seam_traits[i] = next;
+                    traits_changed = true;
+                }
+            }
+            if traits_changed {
+                state.update(|s| s.seam_traits = seam_traits);
+            }
+            let mut seam_temper = state.seam_temper;
+
+            Text::new(
+                &self
+                    .localized_strings
+                    .get_msg("hud-crafting-seamcraft-desc"),
+            )
+            .top_left_with_margins_on(state.ids.align_ing, 4.0, 10.0)
+            .w(250.0)
+            .center_justify()
+            .wrap_by_word()
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(11))
+            .color(TEXT_COLOR)
+            .parent(state.ids.align_ing)
+            .set(state.ids.seam_desc, ui);
+
+            let mut slot_maker = SlotMaker {
+                empty_slot: self.imgs.inv_slot,
+                hovered_slot: self.imgs.skillbar_index,
+                filled_slot: self.imgs.inv_slot,
+                selected_slot: self.imgs.inv_slot_sel,
+                background_color: Some(UI_MAIN),
+                content_size: ContentSize {
+                    width_height_ratio: 1.0,
+                    max_fraction: 0.75,
+                },
+                selected_content_scale: 1.067,
+                amount_font: self.fonts.cyri.conrod_id,
+                amount_margins: Vec2::new(-4.0, 0.0),
+                amount_font_size: self.fonts.cyri.scale(12),
+                amount_text_color: TEXT_COLOR,
+                content_source: self.inventory,
+                image_source: self.item_imgs,
+                slot_manager: Some(self.slot_manager),
+                global_state: self.global_state,
+                pulse: self.pulse,
+            };
+            let slot_size = [44.0; 2];
+
+            let first_slot_widget = slot_maker
+                .fabricate(first_slot, slot_size, false, false)
+                .top_left_with_margins_on(state.ids.align_ing, 52.0, 22.0)
+                .parent(state.ids.align_ing);
+            if let Some(item) = first_item {
+                first_slot_widget
+                    .with_item_tooltip(
+                        self.item_tooltip_manager,
+                        core::iter::once(item as &dyn ItemDesc),
+                        &None,
+                        &item_tooltip,
+                    )
+                    .set(state.ids.craft_slots[0], ui);
+            } else {
+                first_slot_widget
+                    .with_tooltip(
+                        self.tooltip_manager,
+                        &self
+                            .localized_strings
+                            .get_msg("hud-crafting-seamcraft-first"),
+                        &self
+                            .localized_strings
+                            .get_msg("hud-crafting-seamcraft-first-hint"),
+                        &tabs_tooltip,
+                        TEXT_COLOR,
+                    )
+                    .set(state.ids.craft_slots[0], ui);
+            }
+
+            let second_slot_widget = slot_maker
+                .fabricate(second_slot, slot_size, false, false)
+                .top_left_with_margins_on(state.ids.align_ing, 52.0, 158.0)
+                .parent(state.ids.align_ing);
+            if let Some(item) = second_item {
+                second_slot_widget
+                    .with_item_tooltip(
+                        self.item_tooltip_manager,
+                        core::iter::once(item as &dyn ItemDesc),
+                        &None,
+                        &item_tooltip,
+                    )
+                    .set(state.ids.craft_slots[1], ui);
+            } else {
+                second_slot_widget
+                    .with_tooltip(
+                        self.tooltip_manager,
+                        &self
+                            .localized_strings
+                            .get_msg("hud-crafting-seamcraft-second"),
+                        &self
+                            .localized_strings
+                            .get_msg("hud-crafting-seamcraft-second-hint"),
+                        &tabs_tooltip,
+                        TEXT_COLOR,
+                    )
+                    .set(state.ids.craft_slots[1], ui);
+            }
+
+            let needed_trait_btns = [first_traits, second_traits]
+                .into_iter()
+                .filter(|traits| traits.len() > 1)
+                .map(|traits| traits.len())
+                .sum::<usize>()
+                .max(1);
+            if state.ids.seam_trait_btns.len() < needed_trait_btns {
+                state.update(|s| {
+                    s.ids
+                        .seam_trait_btns
+                        .resize(needed_trait_btns, &mut ui.widget_id_generator());
+                });
+            }
+
+            let mut y = 104.0;
+            let mut trait_btn_i = 0usize;
+            for (i, (item, traits)) in [(first_item, first_traits), (second_item, second_traits)]
+                .into_iter()
+                .enumerate()
+            {
+                let label_key = if i == 0 {
+                    "hud-crafting-seamcraft-first-trait"
+                } else {
+                    "hud-crafting-seamcraft-second-trait"
+                };
+                if item.is_some() && traits.len() == 1 {
+                    let text = format!(
+                        "{} {}",
+                        self.localized_strings.get_msg(label_key).to_string(),
+                        traits[0].name()
+                    );
+                    Text::new(text.as_str())
+                        .top_left_with_margins_on(state.ids.align_ing, y, 12.0)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(12))
+                        .color(TEXT_COLOR)
+                        .parent(state.ids.align_ing)
+                        .set(state.ids.seam_hint[i], ui);
+                    y += 22.0;
+                } else if item.is_some() && traits.len() > 1 {
+                    Text::new(&self.localized_strings.get_msg(label_key))
+                        .top_left_with_margins_on(state.ids.align_ing, y, 12.0)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(12))
+                        .color(TEXT_COLOR)
+                        .parent(state.ids.align_ing)
+                        .set(state.ids.seam_hint[i], ui);
+                    y += 20.0;
+                    let n = traits.len();
+                    let width = (248.0 - 4.0 * (n.saturating_sub(1) as f64)) / n as f64;
+                    for (j, trait_) in traits.iter().enumerate() {
+                        let selected = seam_traits[i] == Some(*trait_);
+                        if Button::image(if selected {
+                            self.imgs.button_press
+                        } else {
+                            self.imgs.button
+                        })
+                        .w_h(width, 20.0)
+                        .hover_image(self.imgs.button_hover)
+                        .press_image(self.imgs.button_press)
+                        .label(trait_.name())
+                        .label_y(conrod_core::position::Relative::Scalar(1.0))
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .top_left_with_margins_on(
+                            state.ids.align_ing,
+                            y,
+                            12.0 + j as f64 * (width + 4.0),
+                        )
+                        .parent(state.ids.align_ing)
+                        .set(state.ids.seam_trait_btns[trait_btn_i], ui)
+                        .was_clicked()
+                        {
+                            state.update(|s| s.seam_traits[i] = Some(*trait_));
+                            seam_traits[i] = Some(*trait_);
+                        }
+                        trait_btn_i += 1;
+                    }
+                    y += 25.0;
+                }
+            }
+
+            Text::new(
+                &self
+                    .localized_strings
+                    .get_msg("hud-crafting-seamcraft-temper"),
+            )
+            .top_left_with_margins_on(state.ids.align_ing, y, 12.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .parent(state.ids.align_ing)
+            .set(state.ids.seam_temper_label, ui);
+            y += 20.0;
+            for (j, (key, temper)) in [
+                ("hud-crafting-seamcraft-stable", Temper::Stable),
+                ("hud-crafting-seamcraft-overcharged", Temper::Overcharge),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let selected = seam_temper == temper;
+                if Button::image(if selected {
+                    self.imgs.button_press
+                } else {
+                    self.imgs.button
+                })
+                .w_h(122.0, 20.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label(&self.localized_strings.get_msg(key))
+                .label_y(conrod_core::position::Relative::Scalar(1.0))
+                .label_color(if selected {
+                    TEXT_COLOR
+                } else {
+                    TEXT_GRAY_COLOR
+                })
+                .label_font_size(self.fonts.cyri.scale(11))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .top_left_with_margins_on(state.ids.align_ing, y, 10.0 + j as f64 * 126.0)
+                .parent(state.ids.align_ing)
+                .set(state.ids.seam_temper_btns[j], ui)
+                .was_clicked()
+                {
+                    state.update(|s| s.seam_temper = temper);
+                    seam_temper = temper;
+                }
+            }
+            y += 28.0;
+
+            let items_in_inventory = matches!(first_slot.slot, Some(Slot::Inventory(_)))
+                && matches!(second_slot.slot, Some(Slot::Inventory(_)));
+            let craft_at_anvil = matches!(
+                self.show.crafting_fields.craft_sprite,
+                Some((_, SpriteKind::Anvil))
+            );
+            let seam_outcome: Result<SeamState, String> =
+                match (first_item, second_item, seam_traits[0], seam_traits[1]) {
+                    (Some(first), Some(second), Some(first_trait), Some(second_trait)) => {
+                        if first_slot.slot == second_slot.slot {
+                            Err(self
+                                .localized_strings
+                                .get_msg("hud-crafting-seamcraft-different-items")
+                                .to_string())
+                        } else if !items_in_inventory {
+                            Err(self
+                                .localized_strings
+                                .get_msg("hud-crafting-seamcraft-inventory-only")
+                                .to_string())
+                        } else {
+                            fuse_traits(
+                                first.base_seam_traits(),
+                                first_trait,
+                                second.base_seam_traits(),
+                                second_trait,
+                                seam_temper,
+                            )
+                            .map_err(|err| err.to_string())
+                        }
+                    },
+                    (Some(_), Some(_), _, _) => Err(self
+                        .localized_strings
+                        .get_msg("hud-crafting-seamcraft-choose-trait")
+                        .to_string()),
+                    _ => Err(self
+                        .localized_strings
+                        .get_msg("hud-crafting-seamcraft-place-items")
+                        .to_string()),
+                };
+            let (mut preview_text, preview_ok, preview_color) = match &seam_outcome {
+                Ok(seam) => (seam.summary_lines().join("\n"), true, TEXT_COLOR),
+                Err(err) => (err.clone(), false, TEXT_DULL_RED_COLOR),
+            };
+            if !craft_at_anvil {
+                preview_text.push_str("\n");
+                preview_text.push_str(
+                    &self
+                        .localized_strings
+                        .get_msg("hud-crafting-seamcraft-needs-anvil"),
+                );
+            }
+            Text::new(preview_text.as_str())
+                .top_left_with_margins_on(state.ids.align_ing, y, 12.0)
+                .w(246.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(preview_color)
+                .wrap_by_word()
+                .parent(state.ids.align_ing)
+                .set(state.ids.seam_preview, ui);
+
+            let can_fuse = preview_ok && craft_at_anvil && items_in_inventory;
+            if Button::image(self.imgs.button)
+                .w_h(105.0, 25.0)
+                .hover_image(if can_fuse {
+                    self.imgs.button_hover
+                } else {
+                    self.imgs.button
+                })
+                .press_image(if can_fuse {
+                    self.imgs.button_press
+                } else {
+                    self.imgs.button
+                })
+                .label(
+                    &self
+                        .localized_strings
+                        .get_msg("hud-crafting-seamcraft-fuse"),
+                )
+                .label_y(conrod_core::position::Relative::Scalar(1.0))
+                .label_color(if can_fuse {
+                    TEXT_COLOR
+                } else {
+                    TEXT_GRAY_COLOR
+                })
+                .label_font_size(self.fonts.cyri.scale(12))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .image_color(if can_fuse {
+                    TEXT_COLOR
+                } else {
+                    TEXT_GRAY_COLOR
+                })
+                .bottom_left_with_margins_on(state.ids.align_ing, -31.0, 10.0)
+                .parent(state.ids.window_frame)
+                .set(state.ids.seam_fuse_btn, ui)
+                .was_clicked()
+                && can_fuse
+            {
+                if let (
+                    Some(first_trait),
+                    Some(second_trait),
+                    Some(Slot::Inventory(first_inv)),
+                    Some(Slot::Inventory(second_inv)),
+                ) = (
+                    seam_traits[0],
+                    seam_traits[1],
+                    first_slot.slot,
+                    second_slot.slot,
+                ) {
+                    events.push(Event::SeamFuse {
+                        first_slot: first_inv,
+                        first_trait,
+                        second_slot: second_inv,
+                        second_trait,
+                        temper: seam_temper,
+                    });
+                    events.push(Event::ClearRecipeInputs);
+                    state.update(|s| s.seam_traits = [None, None]);
+                }
+            }
+        } else if let Some((recipe_name, recipe)) = match state.selected_recipe.as_deref() {
             Some(selected_recipe) => {
                 if let Some((modular_recipe, _pseudo_name, _filter_tab)) =
                     pseudo_entries.get(selected_recipe)

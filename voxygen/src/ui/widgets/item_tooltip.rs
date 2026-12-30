@@ -7,11 +7,13 @@ use crate::hud::{
 };
 use client::Client;
 use common::{
+    assets::AssetExt,
     comp::{
         Energy, Inventory,
         item::{
-            Item, ItemDesc, ItemI18n, ItemKind, ItemTag, MaterialStatManifest, Quality,
-            armor::Protection, item_key::ItemKey, modular::ModularComponent,
+            Item, ItemDef, ItemDefinitionId, ItemDesc, ItemI18n, ItemKind, ItemTag,
+            MaterialStatManifest, Quality, armor::Protection, item_key::ItemKey,
+            modular::ModularComponent,
         },
     },
     match_some,
@@ -27,6 +29,7 @@ use i18n::Localization;
 use lazy_static::lazy_static;
 use std::{
     borrow::Borrow,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -486,6 +489,15 @@ impl Widget for ItemTooltip<'_> {
         if let Some(seam) = item.seam() {
             desc.push_str("\n\n");
             desc.push_str(&seam.summary_lines().join("\n"));
+        } else if let ItemDefinitionId::Simple(id) = item.item_definition_id() {
+            let item_def = Arc::<ItemDef>::load_expect_cloned(id.as_ref());
+            if !item_def.seam_traits.is_empty() {
+                desc.push_str("\n\nSeamcraft traits:");
+                for trait_ in &item_def.seam_traits {
+                    desc.push_str(&format!("\n{}: {}", trait_.name(), trait_.summary()));
+                }
+                desc.push_str("\nFuse two tagged items at an Anvil in the Seamcraft tab.");
+            }
         }
 
         let item_kind = util::kind_text(item_kind, i18n).to_string();

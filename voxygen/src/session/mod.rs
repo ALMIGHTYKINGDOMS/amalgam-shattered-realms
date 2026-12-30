@@ -2152,6 +2152,23 @@ impl PlayState for SessionState {
                             );
                         }
                     },
+                    HudEvent::SeamFuse {
+                        first_slot,
+                        first_trait,
+                        second_slot,
+                        second_trait,
+                        temper,
+                        craft_sprite,
+                    } => {
+                        self.client.borrow_mut().seam_fuse_items(
+                            first_slot,
+                            first_trait,
+                            second_slot,
+                            second_trait,
+                            temper,
+                            craft_sprite,
+                        );
+                    },
                     HudEvent::SalvageItem { slot, salvage_pos } => {
                         self.client.borrow_mut().salvage_item(slot, salvage_pos);
                     },
