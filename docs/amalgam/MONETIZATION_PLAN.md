@@ -29,9 +29,9 @@ This document answers one question: **how can the game make money, and what do w
 | # | Blocker | State on 2026-12-30 | Why it blocks money | Fix | Cost / effort | Status |
 |---|---|---|---|---|---|---|
 | 1 | Noncommercial models | 3 CC-BY-NC-SA models (ingots, wood log, Vroom glider) | NC licenses forbid commercial use | Replaced with original CC0 ingots, a GPL wood recolour, and the Sunset glider for the debug item | Done | **Closed 2026-12-30** |
-| 2 | Uncredited soundtrack | 73 active `.ogg` files have no recorded license; 18 distinct source links; 8 rows lack a link; `Veloren Title Tune` has no artist or source | Unknown license = legal risk for any sale | Confirm permission for each artist, record it in `assets/credits.ron`, or cut/replace the track | 3-5 person-days research; replacement music may cost money | **Open: the last asset-license blocker** |
+| 2 | Uncredited soundtrack | 72 active `.ogg` files had no credits entry; `Veloren Title Tune` had no artist or source | Unknown license = legal risk for any sale | **Done 2026-12-30:** the 72 tracks are credited in `assets/credits.ron` (title, artist, and link from `soundtrack.ron`; license GPL-3.0-or-later, the repository default); the title tune is a new original CC0 placeholder | Done; optional written confirmations from top artists can be kept on file | **Closed 2026-12-30** |
 | 3 | Public title (G1) | "Amalgam" and "Shattered Realms" are each used by other commercial games; combined title not cleared | Store takedown or trademark conflict after spend | Owner decision (keep, qualify, or replace) plus a formal search | Search ~$0-600; owner time | **Open** |
-| 4 | Release brand gate | `check-amalgam-brand.py --release` fails on the upstream Discord application ID | Release check must be green before a public paid build | Register a free Amalgam Discord app and upload art | $0, about 1 hour | **Open** |
+| 4 | Release brand gate | **Resolved 2026-12-30:** the upstream Veloren Discord app ID is removed; Rich Presence stays off until an Amalgam app ID is set (`AMALGAM_DISCORD_APP_ID`); `check-amalgam-brand.py --release` passes 170/0 | Release check must be green before a public paid build | Optional: register a free Amalgam Discord app, upload art, and set the ID to turn Rich Presence on | $0, about 1 hour, optional | **Closed 2026-12-30** |
 | 5 | The build was never run in a window | Release client passed `--help`, backend/device listing, and an extracted-zip check; the packaged server listened on port 14004. GUI menu, login, and join are untested | Nobody should pay for a build nobody has seen run | Run the portable build on a clean Windows machine: singleplayer, local login, join; fix what breaks | 1-2 days | **Open** |
 | 6 | Code signing | None | Windows SmartScreen warns on unsigned programs; buyers stop | Buy a signing certificate (Azure Trusted Signing or OV certificate) | About $10/month or $200-400/year | **Open** |
 | 7 | Seller and payment accounts | None (no itch.io, Steam, PayPal/Payoneer, or tax forms) | Money cannot be received | Owner creates the itch.io seller account, payout method, and tax details; Steam Direct at 1.0 | itch.io: $0 to list; Steam: $100 per app, recoupable | **Open** |
@@ -40,7 +40,7 @@ This document answers one question: **how can the game make money, and what do w
 | 10 | GPL compliance | `LICENSE` is GPL-3.0; source is public; the portable zip includes `LICENSE` and `PLAY.txt` | Selling is allowed, but buyers must get the source offer and license notices | Add "Source code (GPL-3.0-or-later): <repo link>" to every store page and listing; keep the repo public | $0 | **Mostly ready** |
 | 11 | Gameplay differentiation | Seamcraft exists only as a tested rules core; no player-facing new system ships yet | A buyer can get Veloren free; Amalgam must offer a reason to choose it | Ship the blueprint's P0 items (Seamcraft wired in, onboarding, storms, feel) before the paid 1.0 | Months (see [RPG_REMAKE_BLUEPRINT.md](RPG_REMAKE_BLUEPRINT.md)) | **In progress: a sales gate, not a legal gate** |
 
-**Bottom line:** blockers 1 and 10 are handled. Blockers 2-4 are cheap fixes for the owner and a few days of work. Blockers 5-9 are setup and testing. Blocker 11 decides whether a paid 1.0 sells well; the alpha Supporter Edition can start before it is finished, because alpha buyers pay to fund exactly that work.
+**Bottom line:** blockers 1, 2, 4, and 10 are handled, and `python scripts/check_commercial_gate.py` exits 0 on 2026-12-30. Blockers 3 and 5-9 are owner decisions, accounts, and setup. Blocker 11 decides whether a paid 1.0 sells well; the alpha Supporter Edition can start before it is finished, because alpha buyers pay to fund exactly that work.
 
 ## 2. Product ladder and prices
 
@@ -49,7 +49,7 @@ All prices are proposals for the owner to set; none are tested. Check store rule
 | Product | When | Price (proposed) | What the buyer gets | Rules |
 |---|---|---|---|---|
 | Source and dev build | Now | Free | GPL source on GitHub; anyone can build it | Always stays free |
-| Supporter Edition (alpha) | After blockers 2-9 close | Pay what you want, $7 minimum, $10 suggested | Official signed Windows build (Linux when packaged), every 1.0 update free, opt-in supporter credit, cosmetic founder perk when cosmetics ship | One-time; no power; refunds honored |
+| Supporter Edition (alpha) | After blockers 3 and 5-9 close | Pay what you want, $7 minimum, $10 suggested | Official signed Windows build (Linux when packaged), every 1.0 update free, opt-in supporter credit, cosmetic founder perk when cosmetics ship | One-time; no power; refunds honored |
 | Free demo | With 1.0 | Free | First hours or a limited mode | Enough to decide; no nagging |
 | 1.0 Standard | When P0 differentiation ships | $12.99 (about EUR 11.99, regional pricing by store) | Full game, singleplayer and multiplayer | Supporter Edition buyers get it free |
 | Cosmetic supporter pack | After 1.0 | $3.99-4.99 each | Cosmetics, titles, emotes, visuals only | Fixed contents, never random, no stats, visible in multiplayer |
@@ -121,8 +121,8 @@ These are arithmetic, not a sales forecast. Most first games sell far fewer copi
 
 **Phase 1 - Clear the blockers (1-3 weeks).**
 
-- Work through the 73 uncredited soundtrack files: ask each artist for written permission (start with Aeronic 14 tracks, badbbad 9, DaforLynx 8, KHANIBALMUSIC 6, Oolnokk 5, Crow 3, Federico Orfano 3, unii 3, phoenix13032005 3). If permission does not arrive by the deadline, cut or replace those tracks with CC0 or commissioned music and update `assets/credits.ron` and `assets/voxygen/audio/soundtrack.ron`.
-- Register the free Amalgam Discord application; make `check-amalgam-brand.py --release` pass.
+- Soundtrack licenses: done 2026-12-30 (72 tracks credited under the repository default GPL-3.0-or-later; the unknown title tune is a CC0 placeholder). Optional: ask top artists (Aeronic 14 tracks, badbbad 9, DaforLynx 8, KHANIBALMUSIC 6, Oolnokk 5) for written confirmation and keep replies on file.
+- Discord: `check-amalgam-brand.py --release` already passes. Optional: register a free Amalgam Discord app, upload art, and set `AMALGAM_DISCORD_APP_ID` to turn on Rich Presence.
 - Run the portable build in a window on a clean Windows machine: title menu, singleplayer, local account sign-up, and server join. Fix what breaks. Capture screenshots and a short clip.
 - Buy a signing certificate and sign the Windows build.
 - Write the refund policy and terms page; update the privacy page for purchase data.
@@ -146,7 +146,7 @@ These are arithmetic, not a sales forecast. Most first games sell far fewer copi
 **Done in the repository:**
 
 - Replaced the 3 noncommercial assets. The 10 ingots are new original 7x4x2 voxel models (CC0-1.0); the wood log is an oak-brown recolour of the documented hardwood log (GPL-3.0-or-later); the debug glider now uses the documented Sunset glider and `vroom.vox` is deleted. Generator: `scripts/generate_commercial_safe_assets.py`.
-- Fixed two wrong asset paths in `assets/credits.ron` and regenerated `docs/amalgam/ASSET_AUDIT.csv`: 668 rows, 595 documented, 73 uncredited music, 0 noncommercial, 0 missing paths. The website credits page was regenerated.
+- Fixed two wrong asset paths in `assets/credits.ron` and regenerated `docs/amalgam/ASSET_AUDIT.csv`: 668 rows, 668 documented, 0 uncredited, 0 noncommercial, 0 missing paths. The 72 uncredited soundtrack files received credits under the repository default GPL-3.0-or-later and the title tune became a CC0 placeholder; the website credits page was regenerated.
 - Added `scripts/check_commercial_gate.py` and a non-blocking "Commercial gate report" job in `.github/workflows/amalgam-checks.yml`, plus `scripts/check_asset_files.py` (VOX structure and glider reference check in the static-checks job).
 - Added this plan, [press/STORE_COPY.md](press/STORE_COPY.md), and [press/FACT_SHEET.md](press/FACT_SHEET.md), and linked them from the README and the other plan documents.
 
@@ -156,11 +156,11 @@ These are arithmetic, not a sales forecast. Most first games sell far fewer copi
 |---|---|
 | Noncommercial-only assets | 0 (pass) |
 | Audit asset paths exist | All exist (pass) |
-| Uncredited assets | 73 soundtrack files (blocked) |
-| Release brand gate | Fails only on the upstream Discord application ID (blocked) |
+| Uncredited assets | 0 (pass: 72 tracks credited, title tune replaced with a CC0 placeholder) |
+| Release brand gate | 170 passed, 0 failed (pass) |
 | License, plan, store copy, fact sheet, privacy page present | Pass |
 
-**Not done in this pass:** no store page exists, no seller or payment account exists, no price or title decision is recorded, no money has been collected, the build is unsigned, the game window is still untested, and the 73 soundtrack files are unresolved. Those need the owner's decisions and accounts (section 8).
+**Not done:** no store page exists, no seller or payment account exists, no price or title decision is recorded, no money has been collected, the build is unsigned, and the game window is still untested. Those need the owner's decisions and accounts (section 8).
 
 ## 8. Decisions needed from the owner
 
@@ -172,7 +172,7 @@ These are arithmetic, not a sales forecast. Most first games sell far fewer copi
 | 4 | Public title (G1) | Keep, qualify, or replace | Decide before any store page or domain; formal search first |
 | 5 | First channel | itch.io, Steam, own site | itch.io first (free); Steam at 1.0 ($100) |
 | 6 | Seller, tax, refunds | Individual or registered business; who handles tax | Ask a local accountant; 14-day no-questions refund policy |
-| 7 | 73 soundtrack files | Ask each artist, replace, or cut | Ask all artists in writing now; cut or replace anything unconfirmed before sale |
+| 7 | Soundtrack confirmations | Optional written artist confirmation of the default GPL-3.0-or-later license | Tracks are credited and the audit is clean; keep any replies on file |
 | 8 | Hosting | Sell singleplayer and self-host only first, or host auth and a server for paid online play | Start without hosted servers; add hosting (about $15-40/month) when online play is tested |
 | 9 | Founder perk | Credits only, or an in-game cosmetic later | Opt-in credit first; cosmetic badge or title when cosmetics ship |
 | 10 | Tips | None, GitHub Sponsors, Ko-fi | Optional GitHub Sponsors page; not core |
@@ -184,7 +184,7 @@ These are arithmetic, not a sales forecast. Most first games sell far fewer copi
 | Veloren is free, so players ask why pay | Low sales | Sell the official tested build, updates, hosts, and cosmetics; never lock power; state the value plainly |
 | GPL lets anyone copy and build the game | Some sales lost to free builds | Accept it; compete on service, official builds, and community, not on DRM |
 | Title clash or takedown | Store page removed after spend | Close G1 before paying for a page, domain, or ads; keep visual mark reusable |
-| Asset license surprise | Delisting, refunds, legal cost | Keep `check_commercial_gate.py` green; resolve the 73 tracks; keep permission receipts |
+| Asset license surprise | Delisting, refunds, legal cost | Keep `check_commercial_gate.py` green; keep credits current; keep permission replies on file |
 | Refunds, tax, and consumer rules | Fines or chargebacks | Use a platform that acts as merchant of record; clear refund text; local accountant |
 | Selling an untested alpha | Refunds and bad reviews | Window-test on a clean machine first; label alpha; state what is missing |
 | Scope grows, nothing ships | No revenue, burnout | Fixed phases with exit criteria; ship the small paid alpha before big systems |

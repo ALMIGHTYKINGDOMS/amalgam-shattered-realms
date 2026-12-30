@@ -11,12 +11,14 @@ use tokio::{
 };
 use tracing::{debug, info, warn};
 
-/// Discord app id
+/// Discord application ID for Rich Presence.
 ///
-/// **Note:** this is the upstream Veloren test application. Before release,
-/// Amalgam needs its own Discord application and uploaded art assets under
-/// the same keys; see `docs/amalgam/ROADMAP.md`.
-const DISCORD_APP_ID: ds::AppId = 1006661232465563698;
+/// Amalgam has not registered its own Discord application yet, and it must not
+/// present itself as the upstream Veloren test application. `0` keeps Rich
+/// Presence off. After registering an Amalgam Discord app and uploading the
+/// asset keys below, set the ID here or pass it in the `AMALGAM_DISCORD_APP_ID`
+/// environment variable (a decimal snowflake); see `docs/amalgam/OPERATIONS.md`.
+const DISCORD_APP_ID: ds::AppId = 0;
 
 /// Discord presence update command
 #[derive(Debug, Clone)]
@@ -162,6 +164,15 @@ impl Discord {
     /// The [`update`](Discord::update) method can be used on the returned
     /// struct to update the Discord activity via a channel command
     pub fn start(rt: &tokio::runtime::Runtime) -> Self {
+        let app_id: ds::AppId = std::env::var("AMALGAM_DISCORD_APP_ID")
+            .ok()
+            .and_then(|value| value.trim().parse().ok())
+            .unwrap_or(DISCORD_APP_ID);
+        if app_id == 0 {
+            // No Amalgam Discord application is registered yet: stay inactive
+            // instead of using the upstream Veloren application ID.
+            return Self::Inactive;
+        }
         let (sender, mut receiver) = unbounded_channel::<ActivityUpdate>();
 
         rt.spawn(async move {
@@ -172,7 +183,7 @@ impl Discord {
             let mut user = wheel.user();
 
             let discord = match ds::Discord::new(
-                ds::DiscordApp::PlainId(DISCORD_APP_ID),
+                ds::DiscordApp::PlainId(app_id),
                 ds::Subscriptions::ACTIVITY,
                 Box::new(handler),
             ) {

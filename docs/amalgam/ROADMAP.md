@@ -98,10 +98,11 @@ debug binaries, and release binaries build, the own account service passes its
 tests, a portable Windows zip passed command-line smoke tests, the source is
 public on GitHub with GitHub Actions checks, the website is live on Cloudflare
 Pages, the AppStream URLs and support link are owned, and the seven restricted
-tracks are replaced with CC0 placeholders. Still open: GUI login/join test,
-hosting the account service and game server, native review of the five draft
-translations, the Discord application, remaining soundtrack licenses, store
-assets, trademark clearance, and gameplay differentiation.
+tracks are replaced with CC0 placeholders. Soundtrack credits are recorded and the release check passes (2026-12-30).
+Still open: GUI login/join test, hosting the account service and game server,
+native review of the five draft translations, an Amalgam Discord app
+(optional; Rich Presence stays off), store assets, trademark clearance, and
+gameplay differentiation.
 
 ## 3. Definition of "rebrand complete"
 
@@ -138,7 +139,7 @@ the budget, or the release.
 | P0.1 Name clearance | `docs/amalgam/NAME_CLEARANCE.md` | Searches recorded for target stores, USPTO/EUIPO/WIPO where relevant, domain and handle availability; decision is keep, qualify, or replace the public title | 2-4 days |
 | P0.2 Ownership map | `docs/amalgam/OPERATIONS.md` | Owned repo, domain, support inbox, community server, auth host, and release host are listed with their accountable owner | 1 day |
 | P0.3 Full asset license audit | `docs/amalgam/ASSET_AUDIT.csv` | Every shipped music/art/model/font asset has path, author, source, license, commercial/rebrand status, and action | 3-5 days |
-| P0.4 Monetization decision | [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) and a section in `OPERATIONS.md` | Business model, prices, and channel chosen; NC asset scope resolved (the 3 NC models were replaced or removed on 2026-12-30; 73 uncredited tracks remain); owner decision pending | 1 day |
+| P0.4 Monetization decision | [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) and a section in `OPERATIONS.md` | Business model, prices, and channel chosen; asset-license scope resolved (3 NC models replaced or removed, 72 tracks credited, title tune replaced; 2026-12-30); owner decision pending | 1 day |
 | P0.5 Upstream sync policy | Section in `OPERATIONS.md` | Cadence, merge owner, and conflict strategy for Veloren updates agreed | 1 day |
 
 Exit gate: name risk and asset risk are explicit decisions, not assumptions.
@@ -301,11 +302,11 @@ No public telemetry should ship without a plain-language privacy note.
    email, and a community server.
 3. Run and record the naming clearance search; decide whether the public title
    changes before any domain or store spend.
-4. Resolve the 73 uncredited soundtrack files; the 3 noncommercial models are
-   already replaced or removed (2026-12-30). Decide the business model in
-   [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md).
-5. Keep `check-amalgam-brand.py --release` failing only on genuinely open
-   gates (currently only the upstream Discord application ID).
+4. The 73 soundtrack files are credited, the title tune is a CC0 placeholder,
+   and the 3 noncommercial models are replaced or removed (2026-12-30).
+   Decide the business model in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md).
+5. Keep `check-amalgam-brand.py --release` passing (170 passed, 0 failed on
+   2026-12-30; Rich Presence stays off until an Amalgam Discord app exists).
 6. The website is live on Cloudflare. Deploy the Amalgam auth service and
    one staging game server on a real domain with TLS; test the full account and
    join flow.

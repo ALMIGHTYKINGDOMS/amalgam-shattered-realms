@@ -31,7 +31,7 @@ Measured on 2026-12-30 from the code, assets, and checks at HEAD `bf22e92`.
 | Workspace | 26 crates (including `services/amalgam-auth`); about 1,018 `.rs` files across the seven core crates, and about 317,000 lines in `common`, `rtsim`, `server`, and `voxygen` | `Cargo.toml`, file count |
 | Build | `cargo check --workspace --bins` passes; debug client/server binaries link; `cargo check --bin veloren-voxygen` passes with the UI theme | cargo, 2026-12-30 |
 | Run proof | No GUI launch log, no join test, no release build recorded | not run |
-| Brand and UI | Brand check 159 pass / 0 fail (development), 169 pass / 1 fail (release, Discord ID only); website check 472 / 0; 33 restyled UI widgets; HUD and menu palette owned by `voxygen/src/ui/brand.rs` | checks |
+| Brand and UI | Brand check 159 pass / 0 fail (development), 170 pass / 0 fail (release); website check 550 / 0; 33 restyled UI widgets; HUD and menu palette owned by `voxygen/src/ui/brand.rs` | checks |
 | Voxel world | 18 `BlockKind` values (`Air`, `Water`, `Rock`, `WeakRock`, `Lava`, `GlowingRock`, `GlowingWeakRock`, `Grass`, `Snow`, `ArtSnow`, `Earth`, `Sand`, `Wood`, `Leaves`, `GlowingMushroom`, `Ice`, `ArtLeaves`, `Misc`); each block stores a kind plus 3 data bytes (RGB color for filled blocks, sprite ID for non-filled blocks) | `common/src/terrain/block.rs` |
 | Block editing | Admin-only build mode: `/build` toggles it, `/permit_build` grants a bounded box; primary removes a block, secondary places the selected block; roll copies the targeted block. Changes persist only with the experimental terrain-persistence flag | `voxygen/src/session/mod.rs`, `server/src/sys/msg/in_game.rs`, `server/src/terrain_persistence.rs` |
 | Biomes | 11 real biomes plus `Void`: Lake, Grassland, Ocean, Mountain, Snowland, Desert, Swamp, Jungle, Forest, Savannah, Taiga | `common/src/terrain/biome.rs` |
@@ -45,7 +45,7 @@ Measured on 2026-12-30 from the code, assets, and checks at HEAD `bf22e92`.
 | Interaction systems | Player trade exists; pets (tameable: low, small, and medium quadrupeds except a few large species, medium birds, and crustaceans); mounts; gliders (17); boats and airships; instruments; two-way NPC conversation | `common/src/comp`, `assets/common` |
 | UI surfaces | Main-menu screens (login, servers, world selector, connecting, credentials, credits, disclaimer), character selection, server info; HUD modules for bag, buffs, chat, crafting, diary, group, hotbar, map, minimap, quest, skillbar, social, trade, tutorial, subtitles; 11 settings tabs | `voxygen/src/menu`, `voxygen/src/hud`, `voxygen/src/settings` |
 | Services | Own account service passes 19 tests; website live on Cloudflare Worker; GitHub Actions run #3 success; auth and game server not hosted; no Discord app; no launcher or updater | [IMPROVEMENTS.md](IMPROVEMENTS.md) |
-| Assets | Audit has 668 rows: 595 documented, 73 uncredited music files, 0 noncommercial models; 3 NC models replaced with CC0/GPL originals (2026-12-30); 7 restricted tracks replaced with CC0 placeholders | `ASSET_AUDIT.csv` |
+| Assets | Audit has 668 rows, all documented: 0 uncredited music files, 0 noncommercial models; 3 NC models replaced with CC0/GPL originals and 8 tracks replaced with CC0 placeholders (2026-12-30) | `ASSET_AUDIT.csv` |
 
 ---
 
@@ -69,7 +69,7 @@ Grades: **Strong** = good base, polish only; **Partial** = exists but thin or un
 | 12 | **Multiplayer and social** | Working multiplayer client/server, groups, invites, party chat, trade, social panel; **no guilds, no group finder, no server directory in the client, no hosted server** | **Partial** |
 | 13 | **Sharing and creation** | Plugin WIT interface with 2 examples; no creative mode, no blueprint sharing, no mod catalog, no photo mode | **Weak** |
 | 14 | **Onboarding and UX** | Tutorial system (949 lines), contextual hints, 11 settings tabs, controller support, subtitles, persistent HUD modules; no guided starter story, small quest tracker | **Partial** |
-| 15 | **Identity, art, and audio** | New crystal emblem, key art, menu backdrop, 33 themed UI widgets, ink/amber/teal palette; most 3D models and item art are still upstream Veloren; 73 soundtrack files have no recorded license; 7 tracks are CC0 placeholders | **Partial** |
+| 15 | **Identity, art, and audio** | New crystal emblem, key art, menu backdrop, 33 themed UI widgets, ink/amber/teal palette; most 3D models and item art are still upstream Veloren; all soundtrack files have recorded licenses (72 credited, 8 CC0 placeholders; 2026-12-30) | **Partial** |
 | 16 | **Endgame and live cadence** | Repeatable dungeons, holiday calendar entities (Christmas, Easter, Halloween, April Fools); no raids, no seasons, no world bosses, no seasonal arcs, no live ops | **Weak** |
 
 **Verdict:** Amalgam is ahead of a Minecraft-style game on combat, simulation, and world generation. It is far behind on sandbox agency: building, digging, farming, survival rules, and creative play. The shortest path to "upgraded RPG fantasy remake of Minecraft" is (a) make the sandbox half real and persistent, and (b) connect the RPG half (classes, story, quests, Seamcraft) to it so each feeds the other.
@@ -215,7 +215,7 @@ Grades: **Strong** = good base, polish only; **Partial** = exists but thin or un
 | J1 | **Art direction beyond the logo** | A style guide for materials, realm color scripts, silhouettes, VFX palette, and UI; apply it to screenshots, site, and store pages. | New mark, key art, menu backdrop, widget theme; [BRAND.md](BRAND.md) | P1 | S (guide) + art time |
 | J2 | **Model and animation polish** | Refresh key armor, weapon icons, and enemy silhouettes; add idle, run, and attack variety. | Most 3D models and item art are upstream Veloren | P2 | XL (art) |
 | J3 | **VFX and readability pass** | Hit sparks, spell trails, clear enemy telegraph decals, footstep dust, weather VFX; matched to the teal and amber identity. | Existing Veloren VFX; new palette | P1 | L |
-| J4 | **Licensed original soundtrack** | Resolve the 73 uncredited files (license or replace), replace the 7 CC0 placeholders with a crafted score, add adaptive layers for combat, town, dungeon, and storms, 4-6 tracks per realm. | 7 CC0 placeholders; 73 uncredited tracks; no original score | P0 (legal) / score in later waves | XL (audio) |
+| J4 | **Licensed original soundtrack** | The 72 uncredited files now carry credits under the repository default GPL-3.0-or-later and the title tune is a CC0 placeholder (2026-12-30); replace the 8 CC0 placeholders with a crafted score, add adaptive layers for combat, town, dungeon, and storms, 4-6 tracks per realm. | 8 CC0 placeholders; 0 uncredited tracks; no original score | P0 (legal) / score in later waves | XL (audio) |
 | J5 | **Sound and UI audio pass** | More hit variation, themed UI click and confirm sounds, richer biome ambience. | Hit sounds, ambience, Kira audio; old generic UI sounds | P1 | M |
 | J6 | **Loading art, vistas, and skies** | Painted loading screens per realm, storm skies, landmark vistas. | One menu backdrop and installer art | P1 | M |
 | J7 | **Cosmetics and expression** | Dyes, capes, trophies, emotes, instrument bands (instruments and dances exist), pet cosmetics. | 17 gliders, instruments, dance state | P2 | M |
@@ -255,7 +255,7 @@ The phases in [GAME_VISION.md](GAME_VISION.md) still set the order. This bluepri
 
 | Wave | Window (small team) | Theme | Main items | Exit gate | Core effort |
 |---|---|---|---|---|---|
-| **0** | Weeks 0-2 | **Trust and proof** | Clear 73 uncredited tracks or replace them; Discord app; host auth service and one PvE server (H5); launch GUI, join, restart, and backup-restore test; release build; view the new UI in a running window; CI and ops basics (K9, K10, L5); license part of J4 | Release check green; a fresh player installs, signs in on an Amalgam account, joins the hosted server; release build recorded | 15-30 pd (partly done) |
+| **0** | Weeks 0-2 | **Trust and proof** | Track licenses recorded (2026-12-30; optionally register a Discord app); host auth service and one PvE server (H5); launch GUI, join, restart, and backup-restore test; release build; view the new UI in a running window; CI and ops basics (K9, K10, L5); license part of J4 done | Release check green; a fresh player installs, signs in on an Amalgam account, joins the hosted server; release build recorded | 15-30 pd (partly done) |
 | **1** | Weeks 2-7 | **It is Minecraft too** | A1, A2, A3, A4, A6, A7, A14, A16, D5, E7, I1, I2, J1, K1 | A fresh tester mines ore, builds and keeps a 20-block house across a restart, grows and cooks food, and finishes the guided start without help | About 160-245 pd; new sandbox floor 120-185 pd |
 | **2** | Weeks 5-12 | **It is an RPG** | B1, B2, B5, C1, C2, C4, C5, D1, D2, E1, E2, E3, I3, I4, I9, J3 | 4-6 hour authored Act I is completable; six callings play differently; 60% of testers use Seamcraft by hour 10; first boss clear rate healthy | Inside GAME_VISION 268-406 (phases 3-5, 8) |
 | **3** | Weeks 10-18 | **It is alive and social** | B3, B4, B6, B7, D3, D4, D7, F1, G1, G2, G3, G4, H1, H2, H3, H4, H7, K7 | Guild and party finder work end to end; 8 of 10 testers can name the capital crown's ruler and current priority; 30% join a storm; town state is visible without a wiki | Inside GAME_VISION 268-406 (phases 5-7) |
@@ -284,7 +284,7 @@ Ranked by impact toward the target:
 9. **Guilds, party finder, and the client server directory** (H1, H2, H4): the multiplayer spine.
 10. **Visible living towns and one Realm Storm** (G1, G3): show the simulation that already exists.
 11. **UI theme completion, inventory UX, and accessibility baseline** (I1, I3, I6).
-12. **A licensed original score** (J4): resolve the 73 tracks and replace the 7 placeholders.
+12. **A licensed original score** (J4): the 73 tracks are credited under the default license (2026-12-30); replace the 8 placeholders when budget allows.
 
 ---
 
@@ -354,7 +354,7 @@ Ranked by impact toward the target:
 5. Write the Act I outline using only working verbs (E1, E2).
 6. Write the quest schema upgrade (objective types, chains, tracker).
 7. Host the auth service and one server; close the Discord gate (H5, Wave 0).
-8. Clear the 73 uncredited music files (J4, legal part).
+8. Soundtrack credits are recorded (2026-12-30, J4 legal part); keep artist replies on file if collected.
 9. Recruit 20 alpha testers for the Wave 1 gate.
 10. Record owner decisions from section 9 in [OPERATIONS.md](OPERATIONS.md).
 

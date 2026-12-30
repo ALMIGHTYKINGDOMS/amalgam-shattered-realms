@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate original CC0 ambient placeholders for the seven restricted Veloren tracks.
+"""Generate original CC0 ambient placeholders for the restricted Veloren tracks and the title tune.
 
 These are deliberate alpha placeholders. They contain no third-party samples,
 melodies, or recordings: every sound is synthesized from sine partials and
@@ -7,7 +7,8 @@ noise seeded by this script. Phase 8 replaces them with the final commissioned,
 adaptive score.
 
 Requirements: Python 3.11+, numpy, soundfile, and ffmpeg with libvorbis on PATH.
-Outputs: the seven .ogg paths under assets/voxygen/audio/soundtrack/.
+Outputs: eight .ogg paths under assets/voxygen/audio/soundtrack/ (seven
+restricted tracks plus the uncredited title tune).
 
 Audio is rendered to a temporary 16-bit WAV with soundfile and encoded to Ogg
 Vorbis with ffmpeg. Direct Ogg writes from soundfile crashed on the Windows
@@ -400,6 +401,28 @@ TRACKS: list[TrackSpec] = [
         ],
         melody_amp=0.058, melody_decay=1.9, melody_instrument="bell",
         noise_amp=0.012, noise_center=600.0, noise_bandwidth=1.0, space=0.50, seed=707,
+    ),
+    TrackSpec(
+        path="assets/voxygen/audio/soundtrack/veloren_title_tune.ogg",
+        title="Shattered Realms (Amalgam title placeholder)",
+        old_title="Veloren Title Tune",
+        duration=43.0,
+        bpm=72.0,
+        sections=4,
+        progression=[
+            [50, 57, 62, 66, 69], [46, 53, 58, 62, 65], [43, 50, 55, 58, 62], [45, 52, 57, 60, 64],
+        ],
+        pad_amp=0.030, pad_harmonics=((1.0, 1.0), (2.0, 0.26), (3.0, 0.10)),
+        pad_attack=2.6, pad_release=2.8, pad_overlap=2.0, pad_lfo=0.09,
+        bass_amp=0.078, bass_dur_factor=0.82,
+        arp_step=2, arp_pattern=[0, None, 2, 4, 3, None, 2, 1, 4, None, 3, 2],
+        arp_amp=0.058, arp_bright=0.46, arp_decay=1.8, arp_octave=1, arp_dur=2.2,
+        melody_pattern=[
+            (0.0, 2, 2, 1.5), (1.5, 4, 2, 1.0), (2.5, 3, 1, 1.5), (4.0, 1, 1, 1.0),
+            (5.0, 2, 2, 2.0), (7.0, 4, 2, 1.0),
+        ],
+        melody_amp=0.066, melody_decay=2.4, melody_instrument="bell",
+        noise_amp=0.014, noise_center=650.0, noise_bandwidth=1.0, space=0.50, seed=808,
     ),
 ]
 

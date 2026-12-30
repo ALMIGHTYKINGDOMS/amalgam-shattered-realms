@@ -25,8 +25,8 @@ jobs:
       - name: Asset file check
         run: python scripts/check_asset_files.py
 
-  # Release gates stay open until launch (currently the Discord application ID).
-  # This job reports them but does not fail the run.
+  # Release gates pass as of 2026-12-30; this job reports them but does not
+  # fail the run, so future gate failures stay visible without blocking.
   release-gates:
     name: Release gate report
     runs-on: ubuntu-latest

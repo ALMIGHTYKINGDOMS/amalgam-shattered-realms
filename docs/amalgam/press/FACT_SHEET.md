@@ -23,19 +23,19 @@
 
 Measured on 2026-12-30 from the repository and the local smoke test:
 
-- 0.18.0-based release client (77 MB), server CLI (47 MB), and account service (2.4 MB) link with the pinned nightly toolchain. A portable Windows zip (390.0 MB, 10,645 files) passed a command-line smoke test from an extracted copy: all three programs print help; the client lists OpenGL, DirectX 12, and Vulkan backends and finds the GPU; the packaged server listens on port 14004.
+- 0.18.0-based release client (77 MB), server CLI (47 MB), and account service (2.4 MB) link with the pinned nightly toolchain. A portable Windows zip (389.7 MB, 10,645 files) passed a command-line smoke test from an extracted copy: all three programs print help; the client lists OpenGL, DirectX 12, and Vulkan backends and finds the GPU; the packaged server listens on port 14004.
 - **The game window was not opened during these tests.** First-run menu, login, and joining a game are unverified.
 - World and content counts: 11 biomes plus the Void; 10 dungeon kinds; 5 settlement kinds; 1,312 items; 612 abilities; 245 loot tables.
 - Modes: singleplayer (embeds the server) and multiplayer. Saves and protocol stay compatible with Veloren 0.18.0.
 - Rebrand: title, logo, icon, banner, menu key art, 33 restyled UI widgets, and UI palette; brand check passes in development mode (159 passed, 0 failed).
-- Asset audit: 668 rows, 595 documented, 73 soundtrack files with no recorded license, 0 noncommercial models (the 3 CC-BY-NC-SA models were replaced or removed on 2026-12-30), 0 restricted tracks (7 restricted tracks were replaced with CC0 placeholders).
+- Asset audit: 668 rows, all 668 documented; 0 noncommercial models (the 3 CC-BY-NC-SA models were replaced or removed on 2026-12-30); 0 restricted tracks and 0 uncredited files (7 restricted tracks and the title tune were replaced with 8 CC0 placeholders; the other 72 soundtrack files are credited under the repository default GPL-3.0-or-later).
 - No telemetry and no analytics.
 
 ## Not built yet (do not imply otherwise)
 
 - No story campaign, quest lines beyond the existing rtsim contract kinds, Seamcraft gameplay (rules core only), storms, kingdoms play, or new player-facing systems from [RPG_REMAKE_BLUEPRINT.md](../RPG_REMAKE_BLUEPRINT.md).
 - No official public servers, no hosted account service, no public download, no store page, no mobile or console build.
-- No finished original score (7 placeholder tracks are procedural stand-ins), and 73 active soundtrack tracks still need license records.
+- No finished original score (8 placeholder tracks are procedural stand-ins; the other 72 soundtrack files are credited under the repository default GPL-3.0-or-later).
 - No code signing (planned before any sale), no installer test (NSIS not installed on the build machine), and no widescreen/visual review of the new art in a running client.
 
 ## Brand assets
@@ -48,7 +48,7 @@ Measured on 2026-12-30 from the repository and the local smoke test:
 
 - **Lineage:** Amalgam: The Shattered Realms is an independent rebrand of Veloren 0.18.0. It is not affiliated with or endorsed by the Veloren project or its contributors.
 - **License:** code is GPL-3.0-or-later; source is public at the repository above. Upstream Veloren license and credits are preserved.
-- **Assets:** licenses and authors are listed in `docs/amalgam/ASSET_AUDIT.csv` and on the website credits page. 73 soundtrack files are still uncredited; do not ship a commercial build until they are resolved (see `scripts/check_commercial_gate.py`).
+- **Assets:** licenses and authors are listed in `docs/amalgam/ASSET_AUDIT.csv` and on the website credits page. All 668 rows are documented, and `scripts/check_commercial_gate.py` exits 0 on automated checks. Owner steps (title clearance, seller account, tax, signing, hosted services, window test) still apply.
 - **Names:** "Amalgam" and "Shattered Realms" are each used by other commercial games; the combined title is a working title and is not trademark-cleared.
 
 ## Do not claim

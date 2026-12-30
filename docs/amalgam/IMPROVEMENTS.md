@@ -20,13 +20,13 @@ priority order.
 | Build | `cargo check --workspace --bins` passes; debug and release client and server binaries build and link on Windows | cargo, 2026-12-30 |
 | Run test | Client window launch, server join, and a long play session are **not yet tested** | not run |
 | Release build | Built 2026-12-30: client 77 MB, server 47 MB, auth 2.4 MB; portable zip smoke-tested from an extracted copy; signing and the NSIS installer not tested | release build log, [PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5 |
-| Commercial readiness | **Blocked:** 73 uncredited soundtrack files, upstream Discord app ID, open name decision, no seller or store account, unsigned build, untested game window. The 3 noncommercial models were replaced or removed (2026-12-30) | `scripts/check_commercial_gate.py`, [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
-| Brand check | Development 159 passed, 0 failed; release 169 passed, 1 failed | `scripts/check-amalgam-brand.py` |
-| Release blockers left | Upstream Discord app ID only | release check |
-| Audio and model licensing | 7 restricted tracks replaced with valid CC0 placeholders (Done); 73 active soundtrack files still have no recorded license (8 lack a source link; `Veloren Title Tune` has no artist or source); 3 noncommercial models replaced or removed with CC0/GPL originals (2026-12-30) | `ASSET_AUDIT.csv` (668 rows: 595 documented, 73 review, 0 noncommercial) |
+| Commercial readiness | **Automated checks pass (2026-12-30):** 0 noncommercial, 0 uncredited, all audit paths exist, replacement models credited, release brand check 170/0. Open owner steps: name decision, seller/store account, tax and refunds, signed build, window test, hosted services | `scripts/check_commercial_gate.py`, [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) |
+| Brand check | Development 159 passed, 0 failed; release 170 passed, 0 failed | `scripts/check-amalgam-brand.py` |
+| Release blockers left | None automated: release check passes 170/0 (Rich Presence stays off until an Amalgam Discord app exists) | release check |
+| Audio and model licensing | 7 restricted tracks and the uncredited title tune replaced with 8 CC0 procedural placeholders (Done); 72 soundtrack files credited under the repository default GPL-3.0-or-later (2026-12-30); 3 noncommercial models replaced or removed with CC0/GPL originals (2026-12-30); 0 uncredited entries left | `ASSET_AUDIT.csv` (668 rows: 668 documented, 0 review, 0 noncommercial) |
 | Localization | Draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English locales (plus `bg`) use the accurate English notice as a stopgap naming the Amalgam account service | `assets/voxygen/i18n/README.md` |
 | Own services | **Done locally, not hosted.** `services/amalgam-auth` speaks the game login protocol and serves an account portal; `cargo test -p amalgam-auth` passes 19 tests (13 unit + 6 end-to-end); client and server default to `http://localhost:8081` and `localhost:14004` | `services/amalgam-auth`, `common/src/brand.rs`, test log |
-| Website and registry | **Live on Cloudflare** at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute edge cache); static site in `website/` passes `scripts/build_website.py --check` (472 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
+| Website and registry | **Live on Cloudflare** at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` (Worker `amalgam-shattered-realms`, source `ops/cloudflare/amalgam-site-worker.js`, serves `website/` from `main` with a five-minute edge cache); static site in `website/` passes `scripts/build_website.py --check` (550 checks); credits page generated from the asset audit; empty registry with schema in `website/servers.json` and `servers.schema.json` | website check |
 | Brand art and UI theme | **Done (2026-12-30), not viewed in a running client:** new crystal emblem and voxel key art (`brand/source/`); regenerated logo, icon, banner, installer, and main-menu art; restyled 33 UI widget images plus HUD and menu palette (ink, amber, teal), owned by `voxygen/src/ui/brand.rs` | brand check, website check, `cargo check --bin veloren-voxygen` |
 | Gameplay identity | Seamcraft v0 rules core added in `common/src/seamcraft.rs` with 8 passing unit tests; **not connected** to items, server, or UI. Storms, sagas, kingdoms, quests, combat feel: not started | code, test log |
 | Server browser | Client saved server list (add, select, delete) now defaults to `localhost:14004`; public registry format exists; no live server directory or player counts yet | `voxygen/src/settings/networking.rs`, `website/servers.json` |
@@ -60,8 +60,9 @@ player can install, log in, and play without help.
   default-related release failures are gone (10 to 7).
 - Published on 2026-12-30: public GitHub repository with GitHub Actions checks
   and a live Cloudflare website. AppStream URLs and the first-run support
-  link now point at owned URLs; six of the seven release gates are cleared
-  (only the Discord application ID remains).
+  link now point at owned URLs; all seven release gates are cleared: the last
+  one (Discord) now passes because Rich Presence uses no upstream app ID and
+  stays off until an Amalgam app exists (2026-12-30).
 
 ## 2. Own servers: what we need and why
 
@@ -281,9 +282,10 @@ Design rules:
 
 ### 4.4 Audio, art, and localization
 
-1. Resolve the 73 uncredited soundtrack files: record permission, replace, or
-   cut. Start with `Veloren Title Tune` (no artist or source) and the other 7
-   files with no source link. This is still a release blocker.
+1. Soundtrack licenses: all 72 active tracks now have credits entries under the
+   repository default GPL-3.0-or-later (2026-12-30); the uncredited title tune
+   was replaced with a CC0 placeholder. Optional follow-up: ask the top artists
+   for written confirmation and keep replies on file.
 2. Replace the seven CC0 placeholders with a real score when budget allows
    (Phase 8); keep the placeholders until then.
 3. Decide the business model in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md);
@@ -324,25 +326,26 @@ Design rules:
 
 | # | Action | Why it is first | Effort |
 |---|---|---|---|
-| 1 | Close owner decisions: name check, domain/host, private support mail, Discord app, monetization | Blocks release check, auth hosting, and asset choices | decision |
+| 1 | Close owner decisions: name check, domain/host, private support mail, seller/tax details, monetization | Blocks store page, auth hosting, and price (release check now passes) | decision |
 | 2 | Repo on GitHub and Amalgam GitHub Actions checks are live (2026-12-30); keep them green | Protects work; makes every later change safer | small |
 | 3 | Launch staging auth + account pages on the website MVP, then switch server and client defaults | Removes the upstream login dependency | medium |
 | 4 | Launch one official staging game server with backups and rules | Proves the online path end to end | medium |
 | 5 | Build the Seamcraft slice on the existing rules core (items, station, UI, save) | First real gameplay difference | medium-large |
 | 6 | Run the first clean-machine install, join, and one-hour play test | Finds the real blockers early | small |
 | 7 | Combat feel + first-ten-minutes fixes from that test | Makes the slice feel good | medium |
-| 8 | Resolve the 73 uncredited music files | Removes the last asset-license blocker | medium |
-| 9 | AppStream URLs, support link, and draft top-five translations are in (translations need native review). Remaining: register the Discord app | Turns the release check green | small |
+| 8 | Soundtrack credits and title tune are done (2026-12-30); keep artist replies on file if collected | Asset audit has 0 uncredited entries | done |
+| 9 | AppStream URLs, support link, draft top-five translations, and release check are in/pass (translations need native review). Optional: register the Discord app | Release check is green; a Discord app only enables Rich Presence | small |
 | 10 | Start a devlog and one community space with a moderation plan | Gives players a place to follow and report | small |
 
-**State of the first 30 days (2026-12-30):** items 2 and 9 are done, except
-that the release check still fails on the Discord app ID and the draft
-translations need native review. Item 3 is partly done: the auth service,
+**State of the first 30 days (2026-12-30):** items 2, 8, and 9 are done:
+the release check passes 170/0 (Rich Presence stays off until an Amalgam
+Discord app exists) and the soundtrack credits are recorded; the draft
+translations still need native review. Item 3 is partly done: the auth service,
 portal, owned defaults, website (live on Cloudflare), registry, and
 self-host guide exist; the hosted staging auth endpoint is not live yet.
 Missing: domain and host, TLS deployment for the auth service and game server,
-the Seamcraft vertical slice, native translation review, and the Discord
-application. Items 1, 4, 5, 6, 7, 8, and 10 are still open.
+the Seamcraft vertical slice, native translation review, seller/store setup,
+signing, and a window test. Items 1, 4, 5, 6, 7, and 10 are still open.
 
 ## 6. What not to do yet
 

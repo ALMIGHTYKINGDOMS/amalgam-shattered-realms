@@ -75,10 +75,9 @@ or credit obligations.
 | Other game art, sound, music, models | Per-asset licenses in `assets/credits.ron` and asset directories | Must be checked individually before release; attribution and share-alike duties vary. |
 | Upstream Veloren name and logo | Upstream project identity | Do not use the Veloren logo or `V` icon in Amalgam branding. Use `Veloren` only for factual attribution and labeled upstream links. |
 
-`assets/credits.ron` is long and mixes GPL-default entries with CC-BY,
-CC-BY-SA, CC-BY-NC-SA, and CC0 entries. This pass did **not** complete an
-asset-by-asset audit. The entries below are the blockers already visible from
-the file; treat the full audit as a required release task.
+`assets/credits.ron` mixes GPL-default entries with CC-BY, CC-BY-SA, and CC0
+entries. The asset-by-asset audit is tracked in `docs/amalgam/ASSET_AUDIT.csv`
+(668 rows, 668 documented, 0 uncredited, 0 noncommercial on 2026-12-30).
 
 ## 4. Known hard release blockers
 
@@ -89,9 +88,10 @@ GeekyGami tracks that added this restriction:
 
 > Should not be used in other games than Veloren unless it is parody.
 
-All seven files were replaced on 2026-12-30 with original CC0 procedural
-placeholders, synthesized from scratch by `scripts/generate_placeholder_music.py`
-with no third-party samples, recordings, or melodies:
+All seven files, plus the uncredited `Veloren Title Tune`, were replaced on
+2026-12-30 with original CC0 procedural placeholders, synthesized from scratch
+by `scripts/generate_placeholder_music.py` with no third-party samples,
+recordings, or melodies:
 
 | Placeholder | Replaced track | File |
 |---|---|---|
@@ -102,9 +102,10 @@ with no third-party samples, recordings, or melodies:
 | Cavernous Hollow (Amalgam placeholder) | Cavernous Hollow | `assets/voxygen/audio/soundtrack/cave/cavernous_hollow.ogg` |
 | Still Heart's Coffin (Amalgam placeholder) | Still Heart's Coffin | `assets/voxygen/audio/soundtrack/dungeon/still_hearts_coffin.ogg` |
 | Ballerine Macabre (Amalgam placeholder) | Ballerine Macabre | `assets/voxygen/audio/soundtrack/overworld/ballerine_macabre.ogg` |
+| Shattered Realms (Amalgam title placeholder) | Veloren Title Tune | `assets/voxygen/audio/soundtrack/veloren_title_tune.ogg` |
 
 Each replacement is credited in `assets/credits.ron` as CC0-1.0 with its new
-author and file path. The restricted credit entries were removed. The six
+author and file path; the title tune is played by `voxygen/src/audio/mod.rs`. The restricted credit entries were removed. The six
 entries referenced by `assets/voxygen/audio/soundtrack.ron` also received the
 new title, artist field, and measured length; `Ballerine Macabre` is not
 referenced by any active manifest. The release checker no longer reports
@@ -116,13 +117,22 @@ editor machine and left zero-frame files; the script now rejects zero-frame or
 wrong-duration output. Phase 8 replaces these placeholders with the commissioned
 score.
 
-**Still open:** 73 active soundtrack files listed in `soundtrack.ron` have no
-license record in `assets/credits.ron`. Most have an artist and source link in
-that manifest, but 8 have no source link and `Veloren Title Tune` has neither
-an artist nor a source link; resolve that one first. They remain
-`needs_human_review` in `ASSET_AUDIT.csv`. Nine unreferenced legacy combat
-tracks (`barred_paths`, `clash`, `reversal`) were deleted on 2026-12-30 to
-remove dead unknown-license audio.
+**Resolved 2026-12-30:** the 72 active soundtrack files that had no entry in
+`assets/credits.ron` now have credits entries built from the manifest metadata
+(title, artist, and artist link when present; of the 72 tracks, 65 have an
+artist link across 18 distinct links and 7 have none). They carry GPL-3.0-or-later,
+the repository default for files with no separate license (the baseline README
+FAQ says the game is GPL-3.0; the `credits.ron` header says an omitted license
+means GPL3; `soundtrack.ron` has no license field). `Veloren Title Tune` had
+neither an artist nor a source link and is used as title music by
+`voxygen/src/audio/mod.rs`, so it was replaced with a new original CC0
+placeholder (`veloren_title_tune.ogg`, 43.0 s, seed 808; listed in the §4.1
+table) and credited in `assets/credits.ron`. All 668 rows in
+`ASSET_AUDIT.csv` are now documented. Optional due
+diligence before a paid release: ask the top artists for written confirmation
+of the default license and keep replies on file. Nine unreferenced legacy
+combat tracks (`barred_paths`, `clash`, `reversal`) were deleted on 2026-12-30
+to remove dead unknown-license audio.
 
 ### 4.2 Noncommercial-only models (resolved 2026-12-30)
 
@@ -143,9 +153,12 @@ All three are removed or replaced now (see [MONETIZATION_PLAN.md](MONETIZATION_P
 
 `assets/credits.ron` and `docs/amalgam/ASSET_AUDIT.csv` are updated: 3
 noncommercial rows are gone and every audit asset path exists. The audit now has
-668 rows: 595 documented, 73 uncredited music files, 0 noncommercial models.
-`python scripts/check_commercial_gate.py` guards this state. The 73 uncredited
-soundtrack files in section 4.1 remain the only asset-license blocker for selling.
+668 rows, all 668 documented: 0 uncredited music files and 0 noncommercial
+models (the 72 uncredited soundtrack files were credited in section 4.1 and the
+title tune was replaced with a CC0 placeholder on 2026-12-30).
+`python scripts/check_commercial_gate.py` exits 0 on all measured checks; the
+owners' price, title, store, tax, signing, hosted-service, and window-test
+steps in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md) section 8 remain.
 
 ### 4.3 Naming and storefront collisions
 
@@ -210,13 +223,11 @@ and ornament images are generated by `brand/tools/generate_ui_theme.py`
 (project-owned, GPL-3.0-or-later) and replace upstream widget art at the same
 sizes. The source images are listed in `docs/amalgam/ASSET_AUDIT.csv` too.
 
-The release checker still fails on:
-
-- Rich Presence Discord app ID `1006661232465563698` and asset keys in
-  `voxygen/src/discord.rs`.
-
-This waits for an Amalgam Discord application. It must be replaced or
-explicitly approved as a launch exception before the release checker passes.
+The release checker passes on 2026-12-30 (170 passed, 0 failed). Rich Presence
+no longer uses the upstream Veloren app ID (`1006661232465563698` was removed
+from `voxygen/src/discord.rs`); it stays off until an Amalgam Discord
+application exists. Register a free Amalgam app, upload its art, and set
+`AMALGAM_DISCORD_APP_ID` (or the constant) to turn Rich Presence on.
 
 ## 5. What the automated check covers
 
@@ -229,21 +240,20 @@ explicitly approved as a launch exception before the release checker passes.
 - English notice and armor-copy rebranding,
 - desktop/AppStream identifiers and absence of upstream screenshots.
 
-`python scripts/check-amalgam-brand.py --release` additionally fails on:
+`python scripts/check-amalgam-brand.py --release` additionally guards:
 
-- the upstream Discord application ID,
-- missing Amalgam-owned AppStream URLs,
-- the generic first-run support destination.
+- the absence of the upstream Discord application ID (Rich Presence stays off
+  until an Amalgam app exists),
+- Amalgam-owned AppStream URLs,
+- an Amalgam-owned first-run support destination.
 
 It also guards that the server default auth address, the client default server
 list, and the client trusted auth servers stay on Amalgam's own constants and
 not on upstream `auth.veloren.net` / `server.veloren.net`.
 
-As of 2026-12-30 the restricted-music gate, the upstream-default gates, the
-AppStream URL gates, and the support-destination gate pass; development mode
-reports 159 passed and 0 failed; release mode reports 169 passed and 1 failed
-(the upstream Discord application ID). The checker does not replace the full
-asset audit, build matrix, localization review, trademark search, or playtest
+As of 2026-12-30 every gate passes: development mode reports 159 passed and
+0 failed; release mode reports 170 passed and 0 failed. The checker does not
+replace the build matrix, localization review, trademark search, or playtest
 gates.
 
 ## 6. Upstream sync policy

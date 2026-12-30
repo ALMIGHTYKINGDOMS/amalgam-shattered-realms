@@ -227,7 +227,7 @@ NPC crowns have rulers, courts, laws, treasuries, priorities, public works, stan
 **Exit gate**
 
 - G0 provenance evidence recorded, including no restricted "Veloren-only" soundtrack entries in the active build and updated credits; G1 naming decision recorded; G2 clean build evidence on the reference machine.
-- `python scripts/check-amalgam-brand.py --release` fails only on clearly-owned future tasks (auth, Discord, owned URLs, support copy), not music or unknown asset risk.
+- `python scripts/check-amalgam-brand.py --release` passes all checks (2026-12-30: 170 passed, 0 failed), including owned auth, owned URLs, support copy, and no upstream Discord app ID.
 - 20+ provisional alpha testers are confirmed and a private feedback channel exists; external invites wait for G0 plus the G1 work-use decision.
 
 **Estimate:** 10-16 person-days. **Kill line:** if the full asset audit finds broad unclear licensing, narrow the launch asset set immediately rather than auditing forever.

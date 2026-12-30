@@ -26,11 +26,18 @@
 <h1>News and devlog</h1>
 <p>Short notes on what changed. The full list is in <code>CHANGELOG.md</code> in the repository.</p>
 
+<article class="card" id="score">
+  <p class="eyebrow">2026-12-30 &middot; Licensing</p>
+  <h2>Soundtrack credits recorded, title tune replaced, release gate green</h2>
+  <p>The 72 active soundtrack files that had no entry in <code>assets/credits.ron</code> now have credits entries (title, artist, and artist link from <code>soundtrack.ron</code>), under the repository default GPL-3.0-or-later license. The uncredited title tune was replaced with a new original 43-second CC0 placeholder, so the <a href="credits.html">credits page</a> now lists all 668 rows as documented.</p>
+  <p>The upstream Veloren Discord application ID was removed from the client. Rich Presence stays off until an Amalgam Discord app is registered (<code>AMALGAM_DISCORD_APP_ID</code>), so <code>check-amalgam-brand.py --release</code> now passes with 170 checks and <code>check_commercial_gate.py</code> reports all automated checks green. Owner steps (title decision, store and seller accounts, tax, signing, hosted services, and a window test) remain open.</p>
+</article>
+
 <article class="card" id="money">
   <p class="eyebrow">2026-12-30 &middot; Plan</p>
   <h2>Monetization plan and commercial-safe art</h2>
-  <p>The new <code>docs/amalgam/MONETIZATION_PLAN.md</code> proposes a paid Supporter Edition on itch.io, a paid 1.0 with a free demo, and cosmetic-only extras. No store page or price exists yet; owner decisions come first. The 3 noncommercial-only models were replaced with original CC0 ingots, a GPL wood recolour, and the Sunset glider, so the audit now has 668 rows: 595 documented, 73 uncredited soundtrack files, 0 noncommercial models.</p>
-  <p>A new <code>scripts/check_commercial_gate.py</code> reports readiness for selling. It stays blocked on the 73 soundtrack files and the Discord app ID until those close.</p>
+  <p>The new <code>docs/amalgam/MONETIZATION_PLAN.md</code> proposes a paid Supporter Edition on itch.io, a paid 1.0 with a free demo, and cosmetic-only extras. No store page or price exists yet; owner decisions come first. The 3 noncommercial-only models were replaced with original CC0 ingots, a GPL wood recolour, and the Sunset glider; the soundtrack credits and title tune followed the same day, so the audit now has 668 rows, all 668 documented and 0 noncommercial models.</p>
+  <p>A new <code>scripts/check_commercial_gate.py</code> reports readiness for selling: it exits 0 on all automated checks after the soundtrack credits and the Discord change. Owner steps (price, title, seller account, signing, hosted services, window test) remain open.</p>
 </article>
 
 <article class="card" id="art">
@@ -44,8 +51,8 @@
   <p class="eyebrow">2026-12-30 &middot; Release</p>
   <h2>Source on GitHub and website on Cloudflare</h2>
   <p>The source code is now public at <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms" rel="noopener noreferrer">ALMIGHTYKINGDOMS/amalgam-shattered-realms</a>, and this website is live at <a href="https://amalgam-shattered-realms.amalgam-essentials.workers.dev/" rel="noopener noreferrer">amalgam-shattered-realms.amalgam-essentials.workers.dev</a> on Cloudflare. GitHub Actions runs the brand check, the website check, and the Rust tests on every push.</p>
-  <p>The AppStream metadata now lists owned homepage, source, issue tracker, help, and contact links, and the first-run notice sends bug reports to the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">issue tracker</a>. That clears six of the seven release gates; the upstream Discord application ID is still open.</p>
-  <p>Still not live: the public account service and game server (no host or domain yet), public downloads, and the Discord app. The 73 uncredited soundtrack files and native review of the five draft translations are also still open.</p>
+  <p>The AppStream metadata now lists owned homepage, source, issue tracker, help, and contact links, and the first-run notice sends bug reports to the <a href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues" rel="noopener noreferrer">issue tracker</a>. The release check later passed all seven gates (2026-12-30; 170 checks).</p>
+  <p>Still not live: the public account service and game server (no host or domain yet), public downloads, and Discord Rich Presence (no Amalgam app yet). Native review of the five draft translations and the public title decision are also still open.</p>
 </article>
 
 <article class="card" id="services">
@@ -60,14 +67,14 @@
 <article class="card" id="audit">
   <p class="eyebrow">2026-12-30 &middot; Audit</p>
   <h2>Asset audit and improvement list</h2>
-  <p>The asset audit now has 668 rows: 595 documented, 73 soundtrack files without a recorded license, and 0 noncommercial models (the 3 noncommercial models were replaced; see the monetization plan). The <a href="credits.html">credits page</a> is built from that table.</p>
+  <p>The asset audit now has 668 rows, all 668 documented: 0 soundtrack files without a recorded license and 0 noncommercial models (72 files were credited and 8 are CC0 placeholders; see the monetization plan and provenance notes). The <a href="credits.html">credits page</a> is built from that table.</p>
   <p><code>docs/amalgam/IMPROVEMENTS.md</code> lists the work in priority order: own servers and accounts, website jobs, gameplay, onboarding, audio, and release engineering.</p>
 </article>
 
 <article class="card" id="soundtrack">
   <p class="eyebrow">2026-12-30 &middot; Audio</p>
   <h2>CC0 placeholder soundtrack</h2>
-  <p>Seven restricted Veloren-only tracks were replaced with original CC0 procedural placeholders made by <code>scripts/generate_placeholder_music.py</code>. They are stand-ins for the real score.</p>
+  <p>Seven restricted Veloren-only tracks were replaced with original CC0 procedural placeholders made by <code>scripts/generate_placeholder_music.py</code>; the uncredited title tune followed on the same day (eight placeholders in total). They are stand-ins for the real score.</p>
 </article>
 
 <article class="card" id="identity">

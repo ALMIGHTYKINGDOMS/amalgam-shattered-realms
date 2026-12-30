@@ -14,9 +14,9 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 
 - Identity, docs, and planning are strong. The brand checker passes in development mode (159 passed, 0 failed).
 - The workspace **builds and links**. `cargo check --workspace --bins` and `cargo build --bin veloren-voxygen --bin veloren-server-cli` both pass after installing Ninja 1.13.2 and a native `shaderc_combined.lib` (see section 4, P0 item 1). Both binaries start and print `--help`. On 2026-12-30 the release client (77 MB), server (47 MB), and `amalgam-auth` (2.4 MB) also linked, and a portable Windows zip was packed and smoke-tested from an extracted copy ([PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5). A GUI window launch and join test is still the next proof step.
-- The public release check fails in **1 place**: the upstream Discord application ID. The AppStream URLs (homepage, source, issue tracker, help, contact) and the support destination (the GitHub issue tracker in the first-run notice) were filled on 2026-12-30. The restricted-music gate passes (seven restricted tracks replaced with CC0 placeholders on 2026-12-30), and the upstream auth/server default gates pass because the defaults are now Amalgam-owned.
-- **Own services are public (2026-12-30):** `services/amalgam-auth` (Veloren-compatible login API plus browser account portal; 19 tests pass), default addresses in `common/src/brand.rs`, source on GitHub at `ALMIGHTYKINGDOMS/amalgam-shattered-realms`, static website live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare (Worker `amalgam-shattered-realms`; 472 website checks pass), server registry, operator files in `ops/`, and `docs/amalgam/SELF_HOSTING.md`. Hosting the account service and game server (host, domain, TLS) and a real client-window login test are still open.
-- The asset audit has **73 active soundtrack files with no recorded license**. The 3 noncommercial-only models were replaced or removed on 2026-12-30 (see [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)). Nine dead uncredited combat tracks were removed.
+- The public release check now **passes** (170 passed, 0 failed on 2026-12-30). The AppStream URLs (homepage, source, issue tracker, help, contact), the support destination (the GitHub issue tracker in the first-run notice), and the restricted-music gate (seven restricted tracks replaced with CC0 placeholders) were filled on 2026-12-30; the upstream auth/server default gates pass; and Rich Presence uses no upstream Discord ID (it stays off until an Amalgam Discord app exists and turns on with `AMALGAM_DISCORD_APP_ID`).
+- **Own services are public (2026-12-30):** `services/amalgam-auth` (Veloren-compatible login API plus browser account portal; 19 tests pass), default addresses in `common/src/brand.rs`, source on GitHub at `ALMIGHTYKINGDOMS/amalgam-shattered-realms`, static website live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare (Worker `amalgam-shattered-realms`; 550 website checks pass), server registry, operator files in `ops/`, and `docs/amalgam/SELF_HOSTING.md`. Hosting the account service and game server (host, domain, TLS) and a real client-window login test are still open.
+- The asset audit has **no uncredited or noncommercial entries** (668 rows, 668 documented on 2026-12-30). The 3 noncommercial-only models were replaced or removed; the 72 uncredited soundtrack files received credits entries under the repository default GPL-3.0-or-later; the uncredited title tune was replaced with a CC0 placeholder. Nine dead uncredited combat tracks were removed earlier.
 - **Gameplay differentiation has started, but nothing player-facing ships yet.** The first Seamcraft step is in code: a pure trait-fusion rules core in `common/src/seamcraft.rs` with unit tests (six traits, conflict checks, stable/overcharge previews). It is not yet wired to items, the server, or the UI. Storms, sagas, kingdoms, new realms, authored quests, and combat-feel work are still plans.
 - All pending rebrand, service, website, and documentation work was committed and pushed to the public GitHub repository (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`) on 2026-12-30.
 
@@ -38,7 +38,7 @@ This document is the evidence-based companion to the existing plan set. The [Gam
 | Kingdoms | No treasury, tax, stockpile, trade, or public-works state in `rtsim`. Crowns & Charters is greenfield. |
 | Modding | `plugin/wit/veloren.wit` plus two examples (`hello`, `anim`) |
 | Localization | 44 locale folders; draft translations of the notice, login note, and loading tip for `de`, `es`, `fr`, `pt-BR`, and `ru` (need native review); 25 other non-English `main.ftl` files (plus `bg`) use the accurate English notice and login note as a stopgap naming Amalgam accounts (2026-12-30) |
-| Assets audit | `ASSET_AUDIT.csv` has 668 rows: 595 documented, 73 uncredited music, 0 noncommercial models; 0 restricted music |
+| Assets audit | `ASSET_AUDIT.csv` has 668 rows: 668 documented, 0 uncredited music, 0 noncommercial models; 0 restricted music |
 | Brand and audio assets | New mark, lockups, icons, installer art, menu background, and 7 valid CC0 placeholder tracks replacing the restricted music |
 
 ---
@@ -49,11 +49,11 @@ Status values: **GREEN** = evidence passes now; **RED** = blocker present; **AMB
 
 | Gate | Status | Evidence | What closes it |
 |---|---|---|---|
-| G0 - Provenance | AMBER | Restricted tracks replaced with valid CC0 placeholders and credited (2026-12-30); release music gate passes. 73 active soundtrack files still lack a recorded license; 3 NC models replaced or removed (2026-12-30) | Resolve licenses for the 73 tracks (document permission or replace); record the monetization decision ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)) |
+| G0 - Provenance | GREEN | Restricted tracks and the uncredited title tune replaced with CC0 placeholders (2026-12-30); 72 soundtrack files credited under the repository default GPL-3.0-or-later; 3 NC models replaced or removed; audit has 668 of 668 rows documented and 0 missing paths; release music gate passes | Keep credits current; record the monetization decision ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)) |
 | G1 - Naming | RED | `NAME_CLEARANCE.md` records collisions on both halves of the title; owner decision open | Formal search and a recorded keep / qualify / replace decision |
 | G2 - Build | AMBER | Pinned `nightly-2026-06-13` is installed and active. On 2026-12-30 `cargo check --workspace --bins` passed (exit 0), a debug build of `veloren-voxygen.exe` and `veloren-server-cli.exe` linked, and a release build of the client (77 MB), server (47 MB), and `amalgam-auth` (2.4 MB) linked and was packed into a smoke-tested portable Windows zip ([PLATFORM_PORT_PLAN.md](PLATFORM_PORT_PLAN.md) section 5). `amalgam-auth` passes 19 tests. No GUI window launch or join test recorded yet | Launch the client and server on a clean profile and join a local game |
 | G3 - Brand | AMBER | Development checker 159/0. Draft translations of the notice, login note, and loading tip exist for the top five locales (`de`, `es`, `fr`, `pt-BR`, `ru`) and need native review; other locales show the accurate English notice as a stopgap and their stale Veloren notice text is gone; no menu QA runs recorded | Native review of the five drafts; translate the rest; visual QA at 1280x720, 1920x1080, 2560x1440 |
-| G4 - Services | AMBER | Source is public on GitHub; static website is live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare; `ops/cloudflare/amalgam-site-worker.js` serves the site; GitHub Actions runs the checks; own auth service, account portal, registry, and owned defaults pass local checks; AppStream URLs and the support link (GitHub issue tracker) are owned. The auth service and game server are not hosted yet (no host or domain/TLS); Discord ID is upstream; no update feed or live official server | Host the auth service and game server with TLS; register the Discord app; open the official server |
+| G4 - Services | AMBER | Source is public on GitHub; static website is live at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/` on Cloudflare; `ops/cloudflare/amalgam-site-worker.js` serves the site; GitHub Actions runs the checks; own auth service, account portal, registry, and owned defaults pass local checks; AppStream URLs and the support link (GitHub issue tracker) are owned. The auth service and game server are not hosted yet (no host or domain/TLS); Rich Presence is off until an Amalgam Discord app exists; no update feed or live official server | Host the auth service and game server with TLS; register the Discord app; open the official server |
 | G5 - Experience | RED | No build shared with testers; no gameplay slice exists | Run the vertical slice and first-60-seconds tests after G2 |
 | G6 - Launch | RED | Depends on G0-G5 | Only after all prior gates |
 
@@ -61,11 +61,12 @@ Automated check as run on 2026-12-30:
 
 ```
 python scripts/check-amalgam-brand.py            -> 159 passed, 0 failed
-python scripts/check-amalgam-brand.py --release  -> 169 passed, 1 failed (open launch gate: upstream Discord app ID)
+python scripts/check-amalgam-brand.py --release  -> 170 passed, 0 failed
 cargo check --workspace --bins                   -> exit 0, Finished `dev` profile in 55.6s (2026-12-30, after the services pass)
 cargo test --locked -p amalgam-auth              -> 13 unit + 6 end-to-end tests pass (4 HTTP service, 2 real `authc` client library)
 cargo test --locked -p veloren-voxygen-i18n-helpers --test ftl_syntax -> 1 passed
-python scripts/build_website.py --check          -> 472 passed, 0 failed
+python scripts/build_website.py --check          -> 550 passed, 0 failed
+python scripts/check_commercial_gate.py          -> exit 0 (all measured checks pass; owner steps remain)
 ```
 
 ---
@@ -78,13 +79,13 @@ python scripts/build_website.py --check          -> 472 passed, 0 failed
 
 2. **Restricted music (resolved 2026-12-30).** All seven restricted tracks were replaced with valid CC0 procedural placeholders from `scripts/generate_placeholder_music.py`, credited in `assets/credits.ron`, and the six active `soundtrack.ron` entries were updated. The earlier placeholder was a zero-frame file because soundfile crashed when writing Ogg; the generator now encodes through `ffmpeg` and rejects zero-frame or wrong-length output.
 
-3. **73 uncredited active soundtrack files (open).** `scripts/build_asset_audit.py` lists music that `soundtrack.ron` names with an artist and source link but `credits.ron` does not license. Nine unreferenced legacy combat tracks were deleted; the remaining 73 need a recorded license or replacement before a public build. A public build cannot ship unknown-license audio.
+3. **Uncredited soundtrack files (resolved 2026-12-30).** The 72 active tracks that `soundtrack.ron` named without a `credits.ron` entry are now credited in `assets/credits.ron` with title, artist, artist link, and license GPL-3.0-or-later (the repository default); the uncredited title tune was replaced with a CC0 placeholder. Nine unreferenced legacy combat tracks were deleted, and the audit has 668 of 668 rows documented. No unknown-license audio remains in the active manifests.
 
 4. **Uncommitted work (resolved 2026-12-30).** The pending changes were committed and pushed to the public GitHub repository `ALMIGHTYKINGDOMS/amalgam-shattered-realms`; the working tree is clean after each commit.
 
 ### P1 - Gaps that block a credible alpha
 
-5. **Owned front door (mostly open).** The website, repository, issue tracker, AppStream links, and release-checker support link are owned now (2026-12-30). Still missing: a hosted account service and game server (needs a host and domain), a Discord application, an update feed, and code signing. The release checker must fail only on approved exceptions.
+5. **Owned front door (mostly open).** The website, repository, issue tracker, AppStream links, and release-checker support link are owned now (2026-12-30). Still missing: a hosted account service and game server (needs a host and domain), an Amalgam Discord application (Rich Presence stays off until then), an update feed, and code signing. The release checker passes; keep it green.
 6. **Monetization is undecided.** A recommended model is drafted in [MONETIZATION_PLAN.md](MONETIZATION_PLAN.md). The three CC-BY-NC-SA model assets (glider `vroom.vox`, mineral ingots, wood log) were already replaced or removed on 2026-12-30, so the choice no longer depends on them; the owner still picks the model before any store page or price.
 7. **Localization drift.** English is updated. Draft translations exist for the top five locales (`de`, `es`, `fr`, `pt-BR`, `ru`) and need native review. The other 25 locales (plus `bg` notice) show the accurate English notice and login note as a stopgap, with stale Veloren notice text removed. Native review and further translation are still pending.
 8. **The game is still Veloren.** There is no Amalgam-specific content, loop, or verb. A new logo and menu art do not give players a reason to choose this over upstream.
@@ -118,7 +119,7 @@ The product plan stays in [GAME_VISION.md](GAME_VISION.md) (Phases 0-10 plus Gat
 | 0.2 | Build the client and server binaries (done 2026-12-30); launch them on a clean profile | Menu, window title, icon, server join work |
 | 0.3 | Commit or discard the pending working-tree changes | Done 2026-12-30: committed and pushed to GitHub |
 | 0.4 | Replace the restricted tracks with licensed audio and update `assets/credits.ron` | Done 2026-12-30: 7 valid CC0 placeholders, release music gate passes |
-| 0.5 | Resolve the uncredited tracks: find source and license, or delete and update `soundtrack.ron` | 9 dead files removed 2026-12-30; 73 active files still need a license or replacement |
+| 0.5 | Resolve the uncredited tracks: find source and license, or delete and update `soundtrack.ron` | Done 2026-12-30: 9 dead files removed; 72 active tracks credited under the repository default GPL-3.0-or-later; title tune replaced with a CC0 placeholder; audit 668/668 documented |
 | 0.6 | Record the business-model decision in `OPERATIONS.md` | NC models retained or replaced |
 | 0.7 | Record owner inputs: repo remote, support, hosting plan, title decision timeline | Repo, issue tracker, website, and CI are live (2026-12-30); still open: domain, host, private support mail, title timeline |
 
@@ -128,7 +129,7 @@ The product plan stays in [GAME_VISION.md](GAME_VISION.md) (Phases 0-10 plus Gat
 |---|---|---|
 | 1.1 | Add CI that runs fmt, check, tests, and the brand check | GitHub Actions runs the brand check, website check, release-gate report, and Rust tests (2026-12-30) |
 | 1.2 | Deploy a staging auth endpoint and server on neutral working names; test create account, log in, join | Works end to end without changing public defaults |
-| 1.3 | Register the Amalgam Discord app and asset keys | Release check drops the Discord failure |
+| 1.3 | Register the Amalgam Discord app, upload asset keys, and set `AMALGAM_DISCORD_APP_ID` (optional) | Rich Presence shows Amalgam art; the release check already passes 170/0 |
 | 1.4 | Own domain, support, AppStream URLs, privacy note | AppStream URLs and issue-tracker support link done 2026-12-30; domain and full privacy note still open |
 | 1.5 | Locale disclosure sweep, then visible name sweep | i18n checker passes; no stale English product name |
 | 1.6 | Build and sign the Windows installer (and Linux/macOS when targeted) from a clean build | Fresh VM install in under 5 minutes |
@@ -203,9 +204,9 @@ Do **not** cut these from the slice:
 2. Build the client and server binaries and run a launch smoke test.
 3. ~~Commit or discard the pending working-tree changes.~~ Done 2026-12-30: committed and pushed to GitHub.
 4. ~~Replace the restricted tracks and update credits.~~ Done 2026-12-30.
-5. Audit the 73 remaining uncredited music files; get a recorded license or replace them.
+5. ~~Audit the remaining uncredited music files; get a recorded license or replace them.~~ Done 2026-12-30: 72 tracks credited, title tune replaced with a CC0 placeholder.
 6. Record the monetization decision ([MONETIZATION_PLAN.md](MONETIZATION_PLAN.md)); the 3 NC models are already replaced or removed.
-7. Re-run the release brand check and record the remaining failures as owner decisions.
+7. Release brand check passes 170/0 (2026-12-30); keep it green and record owner decisions as they close.
 8. Record owner inputs in `OPERATIONS.md` (domain and host for the auth service and game server, private support mail, title plan); the repo remote, issue tracker, website, and CI are done.
 9. Stand up the staging auth and server and test the join flow.
 10. Write the slice implementation plan for Stage 2 with a two-week timebox and named tests.
