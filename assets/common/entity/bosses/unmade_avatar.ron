@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// World boss version of The Unmade. Same giant body, larger scale from the boss table.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.unmade_avatar"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

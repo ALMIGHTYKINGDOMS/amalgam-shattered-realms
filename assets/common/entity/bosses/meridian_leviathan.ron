@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_frost body parts for the sunken sea titan.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.meridian_leviathan"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

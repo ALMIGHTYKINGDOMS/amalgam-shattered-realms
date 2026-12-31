@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_frost body parts with the Frost Gigas chest
+// armour and gigas_frost_axe for the frost-crowned king.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.shattered_king"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

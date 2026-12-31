@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_fire body parts for the caldera titan.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.emberheart_titan"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

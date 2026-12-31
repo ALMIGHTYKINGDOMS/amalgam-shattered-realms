@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_fire body parts for The Unmade.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.the_unmade"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

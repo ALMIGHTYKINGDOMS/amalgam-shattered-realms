@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_frost body parts for the Starfall storm lord.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.starfall_archon"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

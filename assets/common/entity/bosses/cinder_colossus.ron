@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_fire body parts with the Fire Gigas chest armour
+// and gigas_fire_sword for the burning colossus.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.cinder_colossus"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

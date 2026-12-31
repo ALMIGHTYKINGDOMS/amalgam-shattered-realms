@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_frost body parts for the Frostmere queen.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.frost_matriarch"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

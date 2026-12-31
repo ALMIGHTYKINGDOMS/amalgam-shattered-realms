@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// Reuses the biped_large cultist_warlock body parts (hunched robed torso, head,
+// arms, legs) with the giant warlock chest and bipedlarge-cultist staff.
+(
+    name: Automatic,
+    body: RandomWith("cultist_warlock"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.mire_crone"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

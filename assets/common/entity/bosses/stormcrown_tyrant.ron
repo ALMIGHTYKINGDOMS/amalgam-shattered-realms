@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Reuses the biped_large gigas_fire body parts for the ash-and-storm tyrant.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.stormcrown_tyrant"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

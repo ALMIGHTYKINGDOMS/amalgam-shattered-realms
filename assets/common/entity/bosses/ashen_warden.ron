@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// Reuses the biped_large haniwa_general armoured body parts with the Haniwa
+// General chest armour and haniwa_general_sword for the armoured knight look.
+(
+    name: Automatic,
+    body: RandomWith("haniwa_general"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.ashen_warden"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

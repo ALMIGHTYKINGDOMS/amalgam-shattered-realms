@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// Reuses the boar quadruped_small voxel parts (head, chest, feet, tail) and the
+// boar tusk weapon. World generation scales it up for the Ember-Tusk Boar King.
+(
+    name: Automatic,
+    body: RandomWith("boar"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.ember_tusk"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

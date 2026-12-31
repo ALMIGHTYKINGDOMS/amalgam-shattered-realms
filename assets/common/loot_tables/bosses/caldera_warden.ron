@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        MultiDrop(LootTable("common.loot_tables.armor.hide.rawhide"), 3, 5),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 3, 5),
+        Item("common.items.mineral.ore.bloodstone"),
+        Item("common.items.mineral.ore.cobalt"),
+    ])),
+]

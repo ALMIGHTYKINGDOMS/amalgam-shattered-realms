@@ -1,0 +1,9 @@
+[
+    (1.0, All([
+        Item("common.items.boss_drops.realm_shard_storm"),
+        Item("common.items.mineral.ore.cobalt"),
+        MultiDrop(LootTable("common.loot_tables.armor.hide.rawhide"), 3, 5),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 3, 5),
+        Item("common.items.crafting_ing.leather.thick_leather"),
+    ])),
+]
