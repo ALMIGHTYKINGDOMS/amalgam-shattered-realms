@@ -2961,6 +2961,33 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_town_hall": (
+        output: ("common.items.blocks.town_hall", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 8, false),
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_barracks": (
+        output: ("common.items.blocks.barracks", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 8, false),
+            (Item("common.items.blocks.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_storehouse_upgrade": (
+        output: ("common.items.blocks.storehouse_upgrade", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 8, false),
+            (Item("common.items.crafting_ing.twigs"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
     "firedrop": (
         output: ("common.items.consumable.firedrop", 6),
         inputs: [

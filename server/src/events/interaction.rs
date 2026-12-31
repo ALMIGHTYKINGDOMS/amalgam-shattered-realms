@@ -53,6 +53,39 @@ type TerrainStoreData<'a> = core::marker::PhantomData<&'a mut ()>;
 
 use super::{ServerEvent, event_dispatch, mounting::within_mounting_range};
 
+/// Record an unauthorized claim edit as a claim attack, refresh every online
+/// player's kingdom view, and tell the attacker how many defenders answered.
+fn log_claim_attack(
+    kingdoms: &mut KingdomManager,
+    players: &ReadStorage<'_, comp::Player>,
+    clients: &ReadStorage<'_, Client>,
+    client: Option<&Client>,
+    pos: Vec3<i32>,
+    alias: Option<&str>,
+    reason: TerrainEditRejectReason,
+    day: u64,
+) {
+    if reason != TerrainEditRejectReason::ClaimDenied {
+        return;
+    }
+    let Some(attacker) = alias else {
+        return;
+    };
+    let Some(defense) = kingdoms.record_claim_attack(pos, attacker, day) else {
+        return;
+    };
+    broadcast_kingdom_views(kingdoms, players, clients);
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::server_msg(
+            ChatType::CommandError,
+            Content::localized_with_args("command-kingdom-claim-defended", [
+                ("defenders", defense.defenders.to_string()),
+                ("power", defense.defense_power.to_string()),
+            ]),
+        ));
+    }
+}
+
 pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
     event_dispatch::<SetLanternEvent>(builder, &[]);
     event_dispatch::<NpcInteractEvent>(builder, &[]);
@@ -304,6 +337,7 @@ impl ServerEvent for MineBlockEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         ReadExpect<'a, ProgramTime>,
         ReadExpect<'a, Time>,
+        ReadExpect<'a, TimeOfDay>,
         WriteStorage<'a, comp::SkillSet>,
         ReadStorage<'a, Uid>,
         (
@@ -340,6 +374,7 @@ impl ServerEvent for MineBlockEvent {
             outcomes,
             program_time,
             time,
+            time_of_day,
             mut skill_sets,
             uids,
             (settings, build_areas, mut edit_guard, mut kingdoms),
@@ -388,6 +423,17 @@ impl ServerEvent for MineBlockEvent {
                     player.map(|player| player.uuid()),
                     ev.pos,
                 ) {
+                    let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
+                    log_claim_attack(
+                        &mut kingdoms,
+                        &players,
+                        &clients,
+                        client,
+                        ev.pos,
+                        alias,
+                        reason,
+                        day,
+                    );
                     terrain_editing::notify_mining_refusal(
                         client,
                         character_id.0,
@@ -441,6 +487,12 @@ impl ServerEvent for MineBlockEvent {
                     Some(kingdom_config.banner_item.as_str())
                 } else if block_before == kingdom_config.farm_plot_block {
                     Some(kingdom_config.farm_plot_item.as_str())
+                } else if block_before == kingdom_config.town_hall_block {
+                    Some(kingdom_config.town_hall_item.as_str())
+                } else if block_before == kingdom_config.barracks_block {
+                    Some(kingdom_config.barracks_item.as_str())
+                } else if block_before == kingdom_config.storehouse_upgrade_block {
+                    Some(kingdom_config.storehouse_upgrade_item.as_str())
                 } else {
                     rule.drop
                 };
@@ -536,6 +588,8 @@ impl ServerEvent for MineBlockEvent {
                 } else if block_before == kingdom_config.farm_plot_block
                     && kingdoms.remove_farm_at(ev.pos).is_some()
                 {
+                    kingdom_changed = true;
+                } else if kingdoms.remove_building_at(ev.pos).is_some() {
                     kingdom_changed = true;
                 }
                 if kingdom_changed {
@@ -873,7 +927,13 @@ impl ServerEvent for PlaceBlockIntentEvent {
             msm,
             ability_map,
             spatial_grid,
-            (settings, build_areas, mut edit_guard, time_of_day, mut kingdoms),
+            (
+                settings,
+                build_areas,
+                mut edit_guard,
+                time_of_day,
+                mut kingdoms,
+            ),
             mut terrain_persistence,
             (
                 positions,
@@ -936,6 +996,17 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 == Some(kingdoms.config().banner_item.as_str());
             let placing_farm = placing_definition.as_deref()
                 == Some(kingdoms.config().farm_plot_item.as_str());
+            let placing_town_hall = placing_definition.as_deref()
+                == Some(kingdoms.config().town_hall_item.as_str());
+            let placing_barracks = placing_definition.as_deref()
+                == Some(kingdoms.config().barracks_item.as_str());
+            let placing_storehouse_upgrade = placing_definition.as_deref()
+                == Some(kingdoms.config().storehouse_upgrade_item.as_str());
+            let placing_claim_building = placing_banner
+                || placing_farm
+                || placing_town_hall
+                || placing_barracks
+                || placing_storehouse_upgrade;
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
@@ -944,16 +1015,27 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 player.map(|player| player.uuid()),
                 ev.pos,
             ) {
-                // Founding a kingdom is allowed outside claims even when the
-                // server edit policy is restrictive; the claim rules still
-                // reject banners inside another kingdom's land.
-                if !((placing_banner || placing_farm)
+                // Claim buildings are checked by the kingdom rules below even
+                // when the server edit policy is restrictive; the claim rules
+                // still reject banners inside another kingdom's land.
+                if !(placing_claim_building
                     && matches!(
                         reason,
                         TerrainEditRejectReason::NoPermission
                             | TerrainEditRejectReason::ProtectedRegion
                     ))
                 {
+                    let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
+                    log_claim_attack(
+                        &mut kingdoms,
+                        &players,
+                        &clients,
+                        client,
+                        ev.pos,
+                        alias,
+                        reason,
+                        day,
+                    );
                     reject!(reason);
                 }
             }
@@ -1010,9 +1092,16 @@ impl ServerEvent for PlaceBlockIntentEvent {
             let kingdom_config = kingdoms.config().clone();
             let is_banner = item_definition == kingdom_config.banner_item;
             let is_farm = item_definition == kingdom_config.farm_plot_item;
+            let is_town_hall = item_definition == kingdom_config.town_hall_item;
+            let is_barracks = item_definition == kingdom_config.barracks_item;
+            let is_storehouse_upgrade =
+                item_definition == kingdom_config.storehouse_upgrade_item;
             let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
             let mut founded_name = None;
             let mut farm_kingdom_name = None;
+            let mut town_hall_info = None;
+            let mut barracks_kingdom_name = None;
+            let mut storehouse_kingdom_name = None;
             if is_banner {
                 let Some(uuid) = player.map(|player| player.uuid()) else {
                     reject!(TerrainEditRejectReason::NoPermission);
@@ -1049,6 +1138,40 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     reject!(claim_error_to_reject_reason(error));
                 }
                 farm_kingdom_name = Some(claim_name);
+            } else if is_town_hall {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                match kingdoms.add_town_hall(uuid, ev.pos, day) {
+                    Ok((_, leveled_up, level)) => {
+                        let name = kingdoms
+                            .kingdom_of(uuid)
+                            .map(|kingdom| kingdom.name.clone())
+                            .unwrap_or_default();
+                        town_hall_info = Some((name, leveled_up, level));
+                    },
+                    Err(error) => reject!(claim_error_to_reject_reason(error)),
+                }
+            } else if is_barracks {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.add_barracks(uuid, ev.pos) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                barracks_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
+            } else if is_storehouse_upgrade {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.add_storehouse_upgrade(uuid, ev.pos) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                storehouse_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
             }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
@@ -1090,6 +1213,9 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     }
                     if is_farm {
                         kingdoms.remove_farm_at(ev.pos);
+                    }
+                    if is_town_hall || is_barracks || is_storehouse_upgrade {
+                        kingdoms.remove_building_at(ev.pos);
                     }
                     reject!(reason);
                 },
@@ -1143,6 +1269,54 @@ impl ServerEvent for PlaceBlockIntentEvent {
                             ChatType::CommandInfo,
                             Content::localized_with_args(
                                 "command-kingdom-farm-placed",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_town_hall {
+                if let Some((name, leveled_up, level)) = town_hall_info {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-capital-set",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                        if leveled_up {
+                            client.send_fallible(ServerGeneral::server_msg(
+                                ChatType::CommandInfo,
+                                Content::localized_with_args(
+                                    "command-kingdom-level-up",
+                                    [("level", level.to_string())],
+                                ),
+                            ));
+                        }
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_barracks {
+                if let Some(name) = barracks_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-barracks-built",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_storehouse_upgrade {
+                if let Some(name) = storehouse_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-storehouse-upgraded",
                                 [("kingdom", name)],
                             ),
                         ));

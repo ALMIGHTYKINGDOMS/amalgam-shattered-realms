@@ -22,6 +22,15 @@
             "common.items.blocks.farm_plot",
         ): "common-items-blocks-farm_plot",
         Simple(
+            "common.items.blocks.town_hall",
+        ): "common-items-blocks-town_hall",
+        Simple(
+            "common.items.blocks.barracks",
+        ): "common-items-blocks-barracks",
+        Simple(
+            "common.items.blocks.storehouse_upgrade",
+        ): "common-items-blocks-storehouse_upgrade",
+        Simple(
             "common.items.testing.test_bag_18_slot",
         ): "common-items-testing-test_bag_18_slot",
         Simple(

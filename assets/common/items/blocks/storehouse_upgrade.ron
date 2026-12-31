@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Storehouse Upgrade",
+    legacy_description: "A town building that marks a claim's upgraded storehouse.",
+    kind: Block((
+        block: (kind: Rock, data: (140, 140, 150)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

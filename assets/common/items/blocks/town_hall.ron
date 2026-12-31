@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Town Hall",
+    legacy_description: "The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.",
+    kind: Block((
+        block: (kind: Wood, data: (150, 110, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

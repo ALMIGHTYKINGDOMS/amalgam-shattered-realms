@@ -311,6 +311,16 @@ pub struct CreateNpcEvent {
     pub npc: NpcBuilder,
 }
 
+/// Spawns a recruited kingdom unit as a tamed pet of its owner so it follows
+/// the player in a small squad and defends the kingdom claim.
+pub struct CreateKingdomUnitEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub npc: NpcBuilder,
+    pub owner: EcsEntity,
+    pub unit: crate::kingdom::UnitKind,
+}
+
 pub struct CreateNpcGroupEvent {
     pub npcs: Vec<CreateNpcEvent>,
 }

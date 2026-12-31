@@ -4030,6 +4030,9 @@ impl Hud {
                     kingdom_panel::Event::RecruitVillager => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RecruitVillager,
                     )),
+                    kingdom_panel::Event::RecruitUnit(kind) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::RecruitUnit(kind),
+                    )),
                 }
             }
         }

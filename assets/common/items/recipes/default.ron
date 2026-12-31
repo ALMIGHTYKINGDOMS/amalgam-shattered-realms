@@ -70,6 +70,9 @@ ItemDef(
             "block_stone",
             "block_kingdom_banner",
             "block_farm_plot",
+            "block_town_hall",
+            "block_barracks",
+            "block_storehouse_upgrade",
             // Materials
             "tin_ingot",
             "copper_ingot",

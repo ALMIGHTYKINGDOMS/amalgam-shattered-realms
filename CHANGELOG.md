@@ -1,5 +1,14 @@
 # Changelog
 
+## [Kingdoms part 2: towns, growth, and armies] - 2026-12-31
+
+- Town Hall (`common.items.blocks.town_hall`): placed inside a claim by the kingdom owner only, sets the kingdom capital and writes a `CapitalSet` log line. Breaking it clears the capital and recomputes the level. A claim can have one Town Hall.
+- Villager growth: each Farm Plot adds one villager slot and a Town Hall adds two more up to the claim cap (`max_villagers`, default 8). At each day boundary the claim grows up to `villager_growth_per_day` villagers until capacity. Every villager is assigned a job: farm worker (first, one per farm), water carrier (up to `max_water_carriers`), then storehouse hauler. Farm workers pay the configured coins and storehouse item; water carriers and haulers add a configured storehouse bonus each.
+- Hamlet to town: with a Town Hall and at least `town_villagers` (default 4) villagers, the kingdom reaches level 2 and writes a `LevelUp` log line. Town level unlocks one Barracks (`common.items.blocks.barracks`) and one Storehouse Upgrade (`common.items.blocks.storehouse_upgrade`), both owner/officer buildings placed inside the claim.
+- Army units: at a Barracks, owners and officers recruit three unit types from the treasury: Militia (20 coins, upkeep 2, ATK 4 / DEF 5 / HP 60), Archer (30 coins, upkeep 2, ATK 6 / DEF 2 / HP 45), and Knight (50 coins, upkeep 4, ATK 9 / DEF 8 / HP 100). Squads are capped at 3. Recruited units spawn as the owner's tamed pet NPCs so they follow the owner. Daily upkeep is paid after farm yield; units that cannot be paid desert. An unauthorized edit/attack inside a claim writes a `ClaimAttacked` log line (one per attacker per day) and reports the defending squad size and summed defense power to the attacker.
+- Kingdom log: records Founded, CapitalSet, LevelUp, UnitRecruited, and ClaimAttacked lines (64 kept). The Kingdom panel (`]`) now shows capital, buildings, jobs, unit stats, upkeep, squad count, and the last four log lines, with Militia/Archer/Knight recruit buttons when a Barracks exists. New command `/kingdom unit <militia|archer|knight>`; `/kingdom info` shows buildings and units. New crafting bench recipes and voxel icons for the three buildings, and building plus unit names added to all 43 locales' `item/items/internal.ftl` with English stopgap text.
+- Checks: see the round report; unit tests cover villager growth caps, job assignment, town hall owner-only placement, level up, town building unlocks, unit cost, upkeep, desertion, squad cap, claim attack log and defense, and restart persistence of the new fields. Not run or tested in a game window.
+
 ## [Kingdoms part 1: founding, claims, permissions, and farms; snow and ice item images] - 2026-12-31
 
 - Snow and Ice blocks now have item images: new `snow.vox` and `ice.vox` models under `assets/voxygen/voxel/item/blocks/`, mapped in `assets/voxygen/item_image_manifest.ron`.

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Barracks",
+    legacy_description: "A town building where kingdom units are recruited from the treasury.",
+    kind: Block((
+        block: (kind: Wood, data: (110, 70, 50)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

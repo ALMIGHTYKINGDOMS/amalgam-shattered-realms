@@ -4433,6 +4433,10 @@ fn handle_kingdom(
                 Content::localized("command-kingdom-error-no_kingdom")
             })?;
             let members = 1 + view.members.len();
+            let capital = view
+                .capital
+                .map(|pos| format!("{}, {}, {}", pos.x, pos.y, pos.z))
+                .unwrap_or_else(|| "none".to_string());
             let info = Content::localized_with_args(
                 "command-kingdom-info",
                 [
@@ -4445,6 +4449,12 @@ fn handle_kingdom(
                     ("max_farms", view.max_farms.to_string()),
                     ("villagers", view.villagers.to_string()),
                     ("max_villagers", view.max_villagers.to_string()),
+                    ("capital", capital),
+                    ("barracks", if view.barracks.is_some() { "yes" } else { "no" }.to_string()),
+                    ("storehouse", if view.storehouse_upgrade.is_some() { "yes" } else { "no" }.to_string()),
+                    ("units", view.units.len().to_string()),
+                    ("max_units", view.max_units.to_string()),
+                    ("upkeep", view.upkeep.to_string()),
                 ],
             );
             drop(kingdoms);
@@ -4612,6 +4622,17 @@ fn handle_kingdom(
             server.state.emit_event_now(common::event::KingdomActionEvent {
                 entity: target,
                 action: common::kingdom::KingdomAction::RecruitVillager,
+            });
+            Ok(())
+        },
+        "unit" => {
+            let kind = args
+                .get(1)
+                .and_then(|id| common::kingdom::UnitKind::from_id(id))
+                .ok_or_else(|| Content::localized("command-kingdom-usage-unit"))?;
+            server.state.emit_event_now(common::event::KingdomActionEvent {
+                entity: target,
+                action: common::kingdom::KingdomAction::RecruitUnit(kind),
             });
             Ok(())
         },

@@ -4411,6 +4411,18 @@
         "voxel.item.blocks.farm_plot",
         (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
     ),
+    Simple("common.items.blocks.town_hall"): VoxTrans(
+        "voxel.item.blocks.town_hall",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    Simple("common.items.blocks.barracks"): VoxTrans(
+        "voxel.item.blocks.barracks",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    Simple("common.items.blocks.storehouse_upgrade"): VoxTrans(
+        "voxel.item.blocks.storehouse_upgrade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
     Simple("common.items.crafting_ing.abyssal_heart"): VoxTrans(
         "voxel.item.crafting.abyssal_heart",
         (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.8,
