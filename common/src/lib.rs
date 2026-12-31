@@ -16,6 +16,7 @@ pub use uuid;
 
 pub mod combat;
 pub mod comp;
+pub mod crafting;
 pub mod crops_food;
 pub mod survival;
 pub mod consts;

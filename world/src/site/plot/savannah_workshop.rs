@@ -286,6 +286,7 @@ impl Structure for SavannahWorkshop {
 
         let mut stations = vec![
             SpriteKind::CraftingBench,
+            SpriteKind::CarpenterTable,
             SpriteKind::Forge,
             SpriteKind::SpinningWheel,
             SpriteKind::TanningRack,

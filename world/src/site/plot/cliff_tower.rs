@@ -437,6 +437,7 @@ impl Structure for CliffTower {
                                 .clear();
                             let mut stations = vec![
                                 SpriteKind::CraftingBench,
+                                SpriteKind::CarpenterTable,
                                 SpriteKind::Forge,
                                 SpriteKind::SpinningWheel,
                                 SpriteKind::TanningRack,

@@ -324,6 +324,7 @@ impl Structure for CoastalWorkshop {
 
         let mut stations = vec![
             SpriteKind::CraftingBench,
+            SpriteKind::CarpenterTable,
             SpriteKind::Forge,
             SpriteKind::SpinningWheel,
             SpriteKind::TanningRack,

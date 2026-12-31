@@ -12,6 +12,7 @@ use crate::{
             tool::{AbilityMap, ToolKind},
         },
     },
+    tech_era::EraId,
     terrain::SpriteKind,
 };
 use hashbrown::HashMap;
@@ -88,6 +89,8 @@ pub struct Recipe {
     /// be tracked as a modular component
     pub inputs: Vec<(RecipeInput, u32, bool)>,
     pub craft_sprite: Option<SpriteKind>,
+    /// Player tech era that unlocks this recipe.
+    pub era: EraId,
 }
 
 impl Recipe {
@@ -498,6 +501,8 @@ pub(crate) struct RawRecipe {
     /// be tracked as a modular component
     pub(crate) inputs: Vec<(RawRecipeInput, u32, bool)>,
     pub(crate) craft_sprite: Option<SpriteKind>,
+    #[serde(default)]
+    pub(crate) era: EraId,
 }
 
 impl Asset for RecipeBookManifest {
@@ -524,6 +529,12 @@ impl Asset for RecipeBookManifest {
             .cloned()
             .into_inner();
         raw.extend(realm_raw);
+        // Merge the overworld crafting recipes (see common/src/crafting.rs).
+        let overworld_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.overworld_crafting_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(overworld_raw);
 
         let recipes = raw
             .iter()
@@ -534,6 +545,7 @@ impl Asset for RecipeBookManifest {
                         output,
                         inputs,
                         craft_sprite,
+                        era,
                     },
                 )| {
                     let inputs = inputs
@@ -545,6 +557,7 @@ impl Asset for RecipeBookManifest {
                         output,
                         inputs,
                         craft_sprite: *craft_sprite,
+                        era: *era,
                     }))
                 },
             )
@@ -598,6 +611,7 @@ pub struct ComponentRecipe {
     modifier: Option<(RecipeInput, u32)>,
     additional_inputs: Vec<(RecipeInput, u32)>,
     pub craft_sprite: Option<SpriteKind>,
+    pub era: EraId,
 }
 
 impl ComponentRecipe {
@@ -793,6 +807,8 @@ struct RawComponentRecipe {
     modifier: Option<(String, u32)>,
     additional_inputs: Vec<(RawRecipeInput, u32)>,
     craft_sprite: Option<SpriteKind>,
+    #[serde(default)]
+    era: EraId,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -862,6 +878,7 @@ impl Asset for ComponentRecipeBook {
                 modifier,
                 additional_inputs,
                 craft_sprite: raw_recipe.craft_sprite,
+                era: raw_recipe.era,
             })
         }
 

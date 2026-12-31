@@ -1050,12 +1050,12 @@ impl SpriteKind {
             SpriteKind::Velorite => item("common.items.mineral.ore.velorite"),
             SpriteKind::VeloriteFrag => item("common.items.mineral.ore.veloritefrag"),
             SpriteKind::Lodestone => item("common.items.mineral.ore.lodestone"),
-            //SpriteKind::BlueFlower => item("common.items.flowers.blue"),
-            //SpriteKind::PinkFlower => item("common.items.flowers.pink"),
+            SpriteKind::BlueFlower => item("common.items.flowers.blue"),
+            SpriteKind::PinkFlower => item("common.items.flowers.pink"),
             //SpriteKind::PurpleFlower => item("common.items.flowers.purple"),
             SpriteKind::RedFlower => item("common.items.flowers.red"),
-            //SpriteKind::WhiteFlower => item("common.items.flowers.white"),
-            //SpriteKind::YellowFlower => item("common.items.flowers.yellow"),
+            SpriteKind::WhiteFlower => item("common.items.flowers.white"),
+            SpriteKind::YellowFlower => item("common.items.flowers.yellow"),
             SpriteKind::Sunflower => item("common.items.flowers.sunflower"),
             SpriteKind::LongGrass => item("common.items.grasses.long"),
             SpriteKind::MediumGrass => item("common.items.grasses.medium"),
@@ -1290,7 +1290,10 @@ impl SpriteKind {
             | SpriteKind::Gold
             | SpriteKind::Lodestone => Some(ToolKind::Pick),
             SpriteKind::Grave | SpriteKind::Mud => Some(ToolKind::Shovel),
-            SpriteKind::Seamforge => Some(ToolKind::Pick),
+            SpriteKind::Seamforge
+            | SpriteKind::SmallCrate
+            | SpriteKind::Locker
+            | SpriteKind::Vault => Some(ToolKind::Pick),
             _ => None,
         }
     }

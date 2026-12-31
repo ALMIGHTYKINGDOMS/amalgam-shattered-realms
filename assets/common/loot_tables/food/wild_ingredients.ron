@@ -3,4 +3,14 @@
     (1.0, Item("common.items.food.coconut")),
     (1.0, MultiDrop(Item("common.items.food.mushroom"), 2, 4)),
     (1.0, Item("common.items.crafting_ing.honey")),
+    // Overworld wild herbs, vegetables and scraps. These make the base food
+    // and crafting ingredients gatherable from wild drops.
+    (1.0, Item("common.items.food.coltsfoot")),
+    (1.0, Item("common.items.food.dandelion")),
+    (1.0, Item("common.items.food.sage")),
+    (1.0, Item("common.items.food.garlic")),
+    (1.0, Item("common.items.food.onion")),
+    (0.8, Item("common.items.food.meat")),
+    (0.8, Item("common.items.crafting_ing.animal_misc.bone")),
+    (0.8, Item("common.items.crafting_ing.animal_misc.feather")),
 ]

@@ -72,13 +72,19 @@ impl RecipeBook {
     }
 
     pub fn recipe_book_from_persistence(mut recipe_groups: Vec<Item>) -> Self {
-        // Existing characters also learn the generated realm block recipes.
-        let realm_group = Item::new_from_asset_expect(crate::realm_blocks::RECIPE_GROUP_ITEM);
-        if !recipe_groups
-            .iter()
-            .any(|group| group.item_definition_id() == realm_group.item_definition_id())
-        {
-            recipe_groups.push(realm_group);
+        // Existing characters also learn the generated realm block recipes and
+        // the overworld crafting recipes.
+        for group_id in [
+            crate::realm_blocks::RECIPE_GROUP_ITEM,
+            crate::crafting::RECIPE_GROUP_ITEM,
+        ] {
+            let group = Item::new_from_asset_expect(group_id);
+            if !recipe_groups
+                .iter()
+                .any(|existing| existing.item_definition_id() == group.item_definition_id())
+            {
+                recipe_groups.push(group);
+            }
         }
         let mut book = Self {
             recipe_groups,
@@ -98,8 +104,14 @@ impl RecipeBook {
 #[cfg(test)]
 mod tests {
     use crate::{
-        comp::item::{Item, ItemKind},
-        recipe::{complete_recipe_book, default_component_recipe_book},
+        comp::{
+            Inventory,
+            item::{
+                Item, ItemBase, ItemKind, MaterialStatManifest, tool::AbilityMap,
+            },
+        },
+        recipe::{RecipeInput, complete_recipe_book, default_component_recipe_book},
+        terrain::SpriteKind,
     };
     use hashbrown::HashSet;
 
@@ -164,6 +176,76 @@ mod tests {
                 reachable_recipes.contains(recipe),
                 "{recipe} was not found in a recipe item"
             );
+        }
+    }
+
+    #[test]
+    fn block_and_seamforge_recipes_craft_at_the_crafting_bench() {
+        let recipe_book = complete_recipe_book();
+        let rbm = recipe_book.read();
+        let ability_map = AbilityMap::load().read();
+        let msm = MaterialStatManifest::load().read();
+        let expected = [
+            ("block_earth", "common.items.blocks.earth"),
+            ("block_grass", "common.items.blocks.grass"),
+            ("block_sand", "common.items.blocks.sand"),
+            ("block_stone", "common.items.blocks.stone"),
+            ("block_wood_planks", "common.items.blocks.wood"),
+            ("block_kingdom_banner", "common.items.blocks.kingdom_banner"),
+            ("block_farm_plot", "common.items.blocks.farm_plot"),
+            ("block_seamforge", "common.items.blocks.seamforge"),
+        ];
+
+        // The default recipe group is the one every new character receives.
+        let default_group = Item::new_from_asset_expect("common.items.recipes.default");
+        let ItemKind::RecipeGroup { recipes: default_keys } = &*default_group.kind() else {
+            panic!("default recipe item must be a recipe group");
+        };
+
+        for (recipe_key, output_id) in expected {
+            assert!(
+                default_keys.iter().any(|key| key == recipe_key),
+                "{recipe_key} is not in the default recipe group"
+            );
+            let recipe = rbm
+                .get(recipe_key)
+                .unwrap_or_else(|| panic!("missing recipe {recipe_key}"));
+            assert_eq!(
+                recipe.craft_sprite,
+                Some(SpriteKind::CraftingBench),
+                "{recipe_key} must be craftable at the crafting bench"
+            );
+            assert_eq!(recipe.output.0.id(), output_id, "{recipe_key} output");
+
+            let mut inventory = Inventory::with_empty();
+            for (input, amount, _) in recipe.inputs() {
+                let RecipeInput::Item(def) = input else {
+                    panic!("{recipe_key} uses a non-item ingredient");
+                };
+                let mut item = Item::new_from_item_base(
+                    ItemBase::Simple(def.clone()),
+                    Vec::new(),
+                    &ability_map,
+                    &msm,
+                );
+                if amount > 1 {
+                    item.set_amount(amount)
+                        .expect("recipe ingredient must be stackable");
+                }
+                inventory
+                    .push(item)
+                    .expect("test inventory has room for ingredients");
+            }
+
+            let slots = recipe
+                .inventory_contains_ingredients(&inventory, 1)
+                .unwrap_or_else(|missing| panic!("{recipe_key} missing ingredients: {missing:?}"));
+            let crafted = recipe
+                .craft_simple(&mut inventory, slots, &ability_map, &msm)
+                .unwrap_or_else(|missing| panic!("{recipe_key} could not craft: {missing:?}"));
+            assert_eq!(crafted.len(), recipe.output.1 as usize);
+            assert!(crafted.iter().all(|item| item.item_definition_id().to_owned()
+                == crate::comp::item::ItemDefinitionIdOwned::Simple(output_id.to_owned())));
         }
     }
 }
