@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Stone Block",
     legacy_description: "A solid block cut from durable stone.",
     kind: Block((
-        block: (kind: Rock, data: [105, 109, 116]),
+        block: (kind: Rock, data: (105, 109, 116)),
         require_replaceable_target: true,
     )),
     quality: Common,

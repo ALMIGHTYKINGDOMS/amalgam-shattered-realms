@@ -148,13 +148,27 @@ pub struct PlayerEditLimits {
     pub max_edits_per_second: u32,
     /// Maximum terrain edit records kept in the world journal.
     pub max_stored_edits: u64,
+    /// Maximum age in hours of edit records kept by journal pruning. The
+    /// newest record is always kept.
+    #[serde(default = "default_journal_retention_hours")]
+    pub journal_retention_hours: u64,
+    /// Maximum journal file size in bytes. Older records are pruned when the
+    /// journal grows past this size. The newest record is always kept.
+    #[serde(default = "default_max_journal_bytes")]
+    pub max_journal_bytes: u64,
 }
+
+fn default_journal_retention_hours() -> u64 { 7 * 24 }
+
+fn default_max_journal_bytes() -> u64 { 64 * 1024 * 1024 }
 
 impl Default for PlayerEditLimits {
     fn default() -> Self {
         Self {
             max_edits_per_second: 8,
             max_stored_edits: 100_000,
+            journal_retention_hours: default_journal_retention_hours(),
+            max_journal_bytes: default_max_journal_bytes(),
         }
     }
 }

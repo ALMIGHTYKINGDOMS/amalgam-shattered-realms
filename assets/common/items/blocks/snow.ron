@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Snow Block",
+    legacy_description: "A cold block of packed snow.",
+    kind: Block((
+        block: (kind: Snow, data: (238, 242, 248)),
+        require_replaceable_target: true,
+    )),
+    quality: Low,
+    tags: [],
+)

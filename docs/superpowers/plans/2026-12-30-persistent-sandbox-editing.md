@@ -10,7 +10,7 @@
 
 **Spec:** [docs/superpowers/specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md](../specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md)
 
-**Progress (2026-12-31):** Tasks 1-7 are implemented in the working tree. `cargo check --offline -p veloren-server-cli -p veloren-voxygen`, the FTL syntax test, and the repo checks pass. Nothing was run or tested in a game. Still open: recipes for packed earth, turf, and sand blocks, snow and ice drops, journal compaction and pruning, and Task 8 (roadmap alignment).
+**Progress (2026-12-31):** Tasks 1-7 are implemented in the working tree. `cargo check --offline -p veloren-server-cli` passes; the combined check with `-p veloren-voxygen` currently fails with 6 errors in another chat's unstaged class/skill UI files (`voxygen/src/hud/diary.rs`, `mod.rs`). The recipe test, the new terrain persistence tests, the FTL syntax test, and the repo checks pass. Nothing was run or tested in a game. Packed earth, turf, and sand recipes are in the default group with Crafting Bench stations; snow and ice drop their block items; the journal prunes old records and compacts to a size cap; `/rollback_edits` resolves offline players from the journal. Still open: Task 8 (roadmap alignment), in-game test, and release rebuild.
 
 ## Global Constraints
 
@@ -61,7 +61,7 @@
 - [x] Add a versioned, length-framed journal record with a checksum and a monotonically increasing sequence.
 - [x] Store a stable world UUID and terrain schema version in a manifest under the selected terrain root.
 - [x] Replay complete records at startup, report and ignore only a truncated final record, and preserve corrupt snapshots under a distinct backup name.
-- [ ] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history. (Partly done 2026-12-31: unload snapshots keep three valid backups; rollback reads actor-attributed journal history. Journal compaction and pruning are still open.)
+- [x] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history. (Done 2026-12-31: unload snapshots keep three valid backups; before pruning, snapshots for chunks touched by removed records are advanced to the latest sequence and written atomically with backups; the journal is rewritten atomically. Retention is `journal_retention_hours`, cap is `max_journal_bytes`; the newest record always stays.)
 - [x] Import existing `chunk_<x>_<y>.dat` files once, and mark migration complete only after the imported data can be reopened.
 - [x] Remove the experimental-only startup warning and make persistence initialize through the standard server startup path.
 - [x] Keep `VELOREN_TERRAIN` as the explicit terrain storage root and place each world under its UUID.
@@ -88,7 +88,7 @@
 - [x] Load each character’s saved cursor in `load_character_data` and include it in the character data result.
 - [x] Apply that character’s pending journal deltas before `handle_loaded_character_data` allows the character to control the entity.
 - [x] Extend `CharacterUpdateData` and `character::update` so inventory and cursor save in the same transaction.
-- [x] Retain journal entries for offline characters until their cursors advance or those characters are deleted. (Records stay in the journal; pruning old records is not implemented yet.)
+- [x] Retain journal entries for offline characters until their cursors advance or those characters are deleted. (Records stay in the journal until the retention window or size cap prunes them; pending inventory deltas in pruned records are dropped with them.)
 - [x] Remove all pending edit cursor rows when `delete_character` removes a character.
 
 ### Task 3: Add Data-Defined Placeable Block Items
@@ -109,7 +109,7 @@
 - [x] Define the serializable block item payload and reject invalid combinations such as a filled kind paired with sprite-only placement data.
 - [x] Update item category, durability, tags, tooltip, and match behavior for `ItemKind::Block`.
 - [x] Add placeable definitions for the initial soil, sand, stone, and wood construction materials using existing Amalgam identifiers and colors.
-- [ ] Add recipes that convert the existing gatherable materials into those block items. (Partly done 2026-12-31: wood planks come from logs and stone blocks from stones. Natural-block mining now drops packed earth, turf, and sand blocks, so those three blocks have a source; recipes for them, and snow and ice drops, remain open.)
+- [x] Add recipes that convert the existing gatherable materials into those block items. (Done 2026-12-31: wood planks come from logs; stone blocks from stones and a hammer; packed earth from stones and twigs; turf from packed earth and twigs; sand from a stone block and a hammer. All three new recipes use `Some(CraftingBench)` and are listed in the default recipe group. Natural-block mining drops packed earth, turf, and sand block items.)
 - [x] Add item images and item manifest entries so blocks display as inventory stacks in the current HUD.
 
 ### Task 4: Route Player Placement Through a Server-Validated Intent
@@ -152,7 +152,7 @@
 - Keep existing `Item::try_reclaim_from_block` and sprite mining skill progression for already-supported ore and gem sprites.
 
 - [x] Add mining rules for ordinary earth, sand, grass, wood, snow, ice, and rock blocks, assigning shovel, axe, or pick tools by material.
-- [ ] Add deterministic material drops for those ordinary blocks and retain existing sprite ore and gem drop rules. (Partly done 2026-12-31: earth, grass, sand, rock, and weak rock drop existing items; wood drops wood logs; snow and ice are mineable with the right tool but drop no item yet because no suitable existing item exists and the shared item manifests belong to the Seamcraft work.)
+- [x] Add deterministic material drops for those ordinary blocks and retain existing sprite ore and gem drop rules. (Done 2026-12-31: earth, grass, and sand drop their block items; rock and weak rock drop stones; wood drops wood logs; snow and ArtSnow drop `common.items.blocks.snow`; ice drops `common.items.blocks.ice`. Snow and ice items have no image mapping yet and use the not-found icon.)
 - [x] Track transient mining damage for filled terrain without using the block’s RGB bytes as damage storage. (Progress is per entity and per cell, in memory only.)
 - [x] Validate the player’s equipped tool and target reach on the server before each mining hit.
 - [x] Commit the final mined block mutation and actor attribution through `TerrainEditStore` before broadcasting `Outcome::BreakBlock`.
@@ -191,10 +191,11 @@
 - Add store query `preview_rollback(actor, region, since) -> RollbackPreview`.
 - Add store operation `apply_rollback(preview) -> Result<RollbackResult, TerrainEditError>`.
 - Rollback reverts a cell only when its current block equals the recorded after-state.
+- Add `resolve_player_actor(query) -> Option<String>` to resolve an offline player by alias or UUID from the journal.
 
 - [x] Preserve actor, timestamp, area, position, and before/after block data in every player and admin record. (Records store actor, timestamp, character ID, position, and before/after blocks; area membership is derived from the position against build areas.)
 - [x] Add an admin command that accepts a player name, bounded `BuildArea`, and time window.
-- [x] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback. (Conflicts are counted per cell and include cells whose live block differs from the journal.)
+- [x] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback. (Conflicts are counted per cell. Online targets also compare each cell with live terrain; offline targets resolve by alias or UUID from the journal and compare each cell with the journal's latest state only. Old records with actor `player:<uuid>` and no alias resolve offline by UUID only.)
 - [x] Commit rollback mutations through the same store, preserving a new audit record for the rollback itself.
 - [x] Add localized help, preview, success, conflict, and unavailable-history messages.
 

@@ -2904,6 +2904,30 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_earth": (
+        output: ("common.items.blocks.earth", 4),
+        inputs: [
+            (Item("common.items.crafting_ing.stones"), 4, false),
+            (Item("common.items.crafting_ing.twigs"), 2, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_grass": (
+        output: ("common.items.blocks.grass", 4),
+        inputs: [
+            (Item("common.items.blocks.earth"), 4, false),
+            (Item("common.items.crafting_ing.twigs"), 2, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_sand": (
+        output: ("common.items.blocks.sand", 4),
+        inputs: [
+            (Item("common.items.blocks.stone"), 1, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
     "block_wood_planks": (
         output: ("common.items.blocks.wood", 4),
         inputs: [

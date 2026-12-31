@@ -220,3 +220,18 @@ common-items-modular-weapon-primary-hammer-spikedmace = Spiked Mace Head
 
 common-items-modular-weapon-primary-hammer-warhammer = Warhammer Head
     .desc = {""}
+
+common-items-blocks-earth = Packed Earth
+    .desc = A compact block of warm, dense earth.
+
+common-items-blocks-grass = Turf Block
+    .desc = A block of soil bound together by hardy grass.
+
+common-items-blocks-sand = Sand Block
+    .desc = A tightly packed block of fine golden sand.
+
+common-items-blocks-snow = Snow Block
+    .desc = A cold block of packed snow.
+
+common-items-blocks-ice = Ice Block
+    .desc = A solid block of clear blue ice.

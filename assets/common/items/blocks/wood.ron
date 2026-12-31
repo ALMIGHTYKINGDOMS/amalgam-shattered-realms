@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Wood Planks",
     legacy_description: "A sturdy building block cut from seasoned wood.",
     kind: Block((
-        block: (kind: Wood, data: [126, 84, 52]),
+        block: (kind: Wood, data: (126, 84, 52)),
         require_replaceable_target: true,
     )),
     quality: Common,

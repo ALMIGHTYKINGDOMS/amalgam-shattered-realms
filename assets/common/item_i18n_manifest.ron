@@ -1,6 +1,21 @@
 (
     map: {
         Simple(
+            "common.items.blocks.earth",
+        ): "common-items-blocks-earth",
+        Simple(
+            "common.items.blocks.grass",
+        ): "common-items-blocks-grass",
+        Simple(
+            "common.items.blocks.sand",
+        ): "common-items-blocks-sand",
+        Simple(
+            "common.items.blocks.snow",
+        ): "common-items-blocks-snow",
+        Simple(
+            "common.items.blocks.ice",
+        ): "common-items-blocks-ice",
+        Simple(
             "common.items.testing.test_bag_18_slot",
         ): "common-items-testing-test_bag_18_slot",
         Simple(

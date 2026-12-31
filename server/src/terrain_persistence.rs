@@ -83,6 +83,47 @@ pub struct TerrainEditRecord {
     pub inventory_delta: Option<InventoryDelta>,
 }
 
+/// Retention and size limits for the terrain edit journal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TerrainJournalLimits {
+    /// Records older than this many milliseconds are pruned when possible.
+    pub retention_millis: u64,
+    /// Maximum number of records kept in the journal.
+    pub max_records: u64,
+    /// Maximum journal file size in bytes.
+    pub max_bytes: u64,
+}
+
+impl Default for TerrainJournalLimits {
+    fn default() -> Self {
+        Self {
+            retention_millis: 7 * 24 * 60 * 60 * 1_000,
+            max_records: 100_000,
+            max_bytes: 64 * 1024 * 1024,
+        }
+    }
+}
+
+impl From<&crate::settings::PlayerEditLimits> for TerrainJournalLimits {
+    fn from(limits: &crate::settings::PlayerEditLimits) -> Self {
+        Self {
+            retention_millis: limits.journal_retention_hours.saturating_mul(3_600_000),
+            max_records: limits.max_stored_edits.max(1),
+            max_bytes: limits.max_journal_bytes.max(1),
+        }
+    }
+}
+
+/// Summary of one journal compaction pass.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct JournalPruneReport {
+    pub pruned_records: usize,
+    pub remaining_records: usize,
+    pub refreshed_chunks: usize,
+    pub bytes_before: u64,
+    pub bytes_after: u64,
+}
+
 /// Plan for an actor-aware rollback of stored terrain edits.
 #[derive(Clone, Debug)]
 pub struct RollbackPreview {
@@ -143,7 +184,9 @@ impl From<io::Error> for TerrainEditError {
 pub struct TerrainPersistence {
     path: PathBuf,
     world_id: common::uuid::Uuid,
-    journal: File,
+    journal: Option<File>,
+    journal_bytes: u64,
+    limits: TerrainJournalLimits,
     records: Vec<TerrainEditRecord>,
     next_sequence: u64,
     storage_failed: bool,
@@ -165,7 +208,7 @@ impl TerrainPersistence {
     ///
     /// If the `VELOREN_TERRAIN` environment variable is set, this will be used
     /// as the persistence directory instead.
-    pub fn new(mut data_dir: PathBuf) -> Self {
+    pub fn new(mut data_dir: PathBuf, limits: TerrainJournalLimits) -> Self {
         let root = std::env::var("VELOREN_TERRAIN")
             .map(PathBuf::from)
             .unwrap_or_else(|_| {
@@ -214,19 +257,24 @@ impl TerrainPersistence {
         let records = Self::read_journal(&mut journal, manifest.world_id)
             .expect("Failed to replay terrain edit journal");
         let next_sequence = records.last().map_or(1, |record| record.sequence + 1);
+        let journal_bytes = journal.seek(SeekFrom::End(0)).unwrap_or(0);
 
         info!("Using {:?} as the terrain persistence path", path);
 
-        Self {
+        let mut persistence = Self {
             path,
             world_id: manifest.world_id,
-            journal,
+            journal: Some(journal),
+            journal_bytes,
+            limits,
             records,
             next_sequence,
             storage_failed: false,
             chunks: HashMap::default(),
             cached_chunks: LruMap::new(ByBlockLimiter::new(MAX_BLOCK_CACHE)),
-        }
+        };
+        persistence.maybe_prune(Self::now_millis());
+        persistence
     }
 
     fn write_manifest(path: &Path, manifest: &TerrainManifest) -> io::Result<()> {
@@ -309,7 +357,7 @@ impl TerrainPersistence {
         journal.read_to_end(&mut bytes)?;
         let mut records = Vec::new();
         let mut offset = 0;
-        let mut expected_sequence = 1;
+        let mut expected_sequence: Option<u64> = None;
         while offset < bytes.len() {
             if bytes.len() - offset < JOURNAL_HEADER_SIZE {
                 warn!("Ignoring a truncated final terrain journal header");
@@ -377,13 +425,21 @@ impl TerrainPersistence {
             if record.world_id != world_id {
                 return Err(TerrainEditError::WrongWorld);
             }
-            if record.sequence != expected_sequence {
-                return Err(TerrainEditError::InvalidJournal(format!(
-                    "expected sequence {expected_sequence}, found {}",
-                    record.sequence
-                )));
+            if record.sequence == 0 {
+                return Err(TerrainEditError::InvalidJournal(
+                    "sequence 0 is not valid".into(),
+                ));
             }
-            expected_sequence += 1;
+            if let Some(expected) = expected_sequence {
+                if record.sequence != expected {
+                    return Err(TerrainEditError::InvalidJournal(format!(
+                        "expected sequence {expected}, found {}",
+                        record.sequence
+                    )));
+                }
+            }
+            // The first record may be greater than 1 after an old-record prune.
+            expected_sequence = Some(record.sequence + 1);
             records.push(record);
             offset = end;
         }
@@ -395,20 +451,20 @@ impl TerrainPersistence {
         Ok(records)
     }
 
-    /// Append an edit durably before applying it to the loaded terrain cache.
-    pub fn commit(&mut self, mut record: TerrainEditRecord) -> Result<u64, TerrainEditError> {
-        if self.storage_failed {
-            return Err(TerrainEditError::StorageUnavailable);
-        }
-        record.world_id = self.world_id;
-        record.sequence = self.next_sequence;
-        if record.timestamp_millis == 0 {
-            record.timestamp_millis = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64;
-        }
-        let payload = encode_to_vec(&record, legacy())
+    fn now_millis() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
+
+    fn chunk_key(pos: Vec3<i32>) -> Vec2<i32> {
+        pos.xy()
+            .map2(TerrainChunk::RECT_SIZE, |e, size| e.div_euclid(size as i32))
+    }
+
+    fn encode_frame(record: &TerrainEditRecord) -> Result<Vec<u8>, TerrainEditError> {
+        let payload = encode_to_vec(record, legacy())
             .map_err(|error| TerrainEditError::InvalidJournal(error.to_string()))?;
         if payload.len() > MAX_JOURNAL_RECORD_SIZE {
             return Err(TerrainEditError::InvalidJournal(
@@ -421,14 +477,37 @@ impl TerrainPersistence {
         frame.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         frame.extend_from_slice(&checksum(&payload).to_le_bytes());
         frame.extend_from_slice(&payload);
-        if let Err(error) = self
-            .journal
-            .write_all(&frame)
-            .and_then(|_| self.journal.sync_data())
-        {
-            self.storage_failed = true;
-            return Err(TerrainEditError::Io(error));
+        Ok(frame)
+    }
+
+    /// Append an edit durably before applying it to the loaded terrain cache.
+    pub fn commit(&mut self, mut record: TerrainEditRecord) -> Result<u64, TerrainEditError> {
+        if self.storage_failed {
+            return Err(TerrainEditError::StorageUnavailable);
         }
+        record.world_id = self.world_id;
+        record.sequence = self.next_sequence;
+        if record.timestamp_millis == 0 {
+            record.timestamp_millis = Self::now_millis();
+        }
+        let frame = Self::encode_frame(&record)?;
+        let write_result = self
+            .journal
+            .as_mut()
+            .ok_or(TerrainEditError::StorageUnavailable)
+            .and_then(|journal| {
+                journal
+                    .write_all(&frame)
+                    .and_then(|_| journal.sync_data())
+                    .map_err(TerrainEditError::Io)
+            });
+        if let Err(error) = write_result {
+            if matches!(error, TerrainEditError::Io(_)) {
+                self.storage_failed = true;
+            }
+            return Err(error);
+        }
+        self.journal_bytes = self.journal_bytes.saturating_add(frame.len() as u64);
 
         let sequence = record.sequence;
         for mutation in &record.blocks {
@@ -436,7 +515,195 @@ impl TerrainPersistence {
         }
         self.records.push(record);
         self.next_sequence += 1;
+        self.maybe_prune(Self::now_millis());
         Ok(sequence)
+    }
+
+    fn should_prune(&self, now_millis: u64) -> bool {
+        if self.records.len() <= 1 {
+            return false;
+        }
+        let cutoff = now_millis.saturating_sub(self.limits.retention_millis);
+        self.records[0].timestamp_millis < cutoff
+            || self.records.len() as u64 > self.limits.max_records.max(1)
+            || self.journal_bytes > self.limits.max_bytes
+    }
+
+    fn maybe_prune(&mut self, now_millis: u64) {
+        if !self.should_prune(now_millis) {
+            return;
+        }
+        match self.prune_journal(now_millis) {
+            Ok(report) if report.pruned_records > 0 => info!(
+                pruned_records = report.pruned_records,
+                remaining_records = report.remaining_records,
+                refreshed_chunks = report.refreshed_chunks,
+                bytes_before = report.bytes_before,
+                bytes_after = report.bytes_after,
+                "Compacted terrain edit journal"
+            ),
+            Ok(_) => {},
+            Err(error) => warn!(?error, "Could not compact terrain edit journal"),
+        }
+    }
+
+    /// Remove old journal records while keeping rollback working for the
+    /// retained window and keeping the journal under its size limits.
+    ///
+    /// Snapshots for chunks changed by removed records are first advanced to the
+    /// latest sequence so their blocks remain after the records are dropped.
+    /// The newest record is always kept so replay stays anchored.
+    pub fn prune_journal(
+        &mut self,
+        now_millis: u64,
+    ) -> Result<JournalPruneReport, TerrainEditError> {
+        let total = self.records.len();
+        let bytes_before = self.journal_bytes;
+        if total <= 1 {
+            return Ok(JournalPruneReport {
+                remaining_records: total,
+                bytes_after: bytes_before,
+                ..Default::default()
+            });
+        }
+
+        let cutoff = now_millis.saturating_sub(self.limits.retention_millis);
+        let mut cut = 0;
+        while cut < total - 1 && self.records[cut].timestamp_millis < cutoff {
+            cut += 1;
+        }
+        let max_records = self.limits.max_records.max(1) as usize;
+        if total > max_records {
+            cut = cut.max(total - max_records);
+        }
+        if self.journal_bytes > self.limits.max_bytes {
+            let mut kept_bytes = 0_u64;
+            let mut keep_from = total;
+            for index in (0..total).rev() {
+                let size = Self::encode_frame(&self.records[index])?.len() as u64;
+                let is_newest = index == total - 1;
+                if is_newest || kept_bytes.saturating_add(size) <= self.limits.max_bytes {
+                    kept_bytes = kept_bytes.saturating_add(size);
+                    keep_from = index;
+                } else {
+                    break;
+                }
+            }
+            cut = cut.max(keep_from);
+        }
+        cut = cut.min(total - 1);
+        if cut == 0 {
+            return Ok(JournalPruneReport {
+                remaining_records: total,
+                bytes_after: bytes_before,
+                ..Default::default()
+            });
+        }
+
+        let latest_sequence = self.latest_sequence();
+        let mut affected: HashSet<Vec2<i32>> = HashSet::default();
+        for record in &self.records[..cut] {
+            for mutation in &record.blocks {
+                affected.insert(Self::chunk_key(mutation.pos));
+            }
+        }
+        let mut refreshed_chunks = 0;
+        for key in affected {
+            let origin = key * TerrainChunk::RECT_SIZE.map(|e| e as i32);
+            let chunk = if let Some(loaded) = self.chunks.get(&key) {
+                loaded.chunk.clone()
+            } else {
+                let mut loaded = self.load_chunk_from_disk(key);
+                let base_sequence = loaded.snapshot_sequence;
+                for record in &self.records {
+                    if record.sequence <= base_sequence {
+                        continue;
+                    }
+                    for mutation in &record.blocks {
+                        if Self::chunk_key(mutation.pos) == key {
+                            loaded.chunk.blocks.insert(mutation.pos - origin, mutation.after);
+                        }
+                    }
+                }
+                loaded.chunk
+            };
+            self.write_snapshot_file(key, &chunk, latest_sequence)?;
+            if let Some(loaded) = self.chunks.get_mut(&key) {
+                loaded.snapshot_sequence = latest_sequence;
+                loaded.modified = false;
+            }
+            self.cached_chunks.remove(&key);
+            refreshed_chunks += 1;
+        }
+
+        let mut bytes = Vec::new();
+        for record in &self.records[cut..] {
+            bytes.extend_from_slice(&Self::encode_frame(record)?);
+        }
+        let journal_path = self.path.join("edit.journal");
+        // Close the append handle before the atomic replace so the rename can
+        // replace the old journal on every platform.
+        self.journal = None;
+        let write_result = AtomicFile::new(&journal_path, OverwriteBehavior::AllowOverwrite)
+            .write(|file| file.write_all(&bytes))
+            .map_err(|error| match error {
+                atomicwrites::Error::Internal(error) | atomicwrites::Error::User(error) => error,
+            });
+        if let Err(error) = write_result {
+            match OpenOptions::new().read(true).append(true).open(&journal_path) {
+                Ok(journal) => self.journal = Some(journal),
+                Err(reopen_error) => {
+                    error!(
+                        ?reopen_error,
+                        "Could not reopen terrain edit journal after failed compaction"
+                    );
+                    self.storage_failed = true;
+                },
+            }
+            return Err(TerrainEditError::Io(error));
+        }
+        let journal = match OpenOptions::new().read(true).append(true).open(&journal_path) {
+            Ok(journal) => journal,
+            Err(error) => {
+                self.storage_failed = true;
+                return Err(TerrainEditError::Io(error));
+            },
+        };
+        self.journal = Some(journal);
+        let remaining_records = total - cut;
+        self.journal_bytes = bytes.len() as u64;
+        self.records.drain(..cut);
+        Ok(JournalPruneReport {
+            pruned_records: cut,
+            remaining_records,
+            refreshed_chunks,
+            bytes_before,
+            bytes_after: self.journal_bytes,
+        })
+    }
+
+    fn write_snapshot_file(
+        &self,
+        key: Vec2<i32>,
+        chunk: &Chunk,
+        sequence: u64,
+    ) -> Result<(), TerrainEditError> {
+        let snapshot = ChunkSnapshot {
+            schema_version: TERRAIN_SCHEMA_VERSION,
+            sequence,
+            chunk: chunk.clone(),
+        };
+        let bytes = encode_to_vec(snapshot, legacy())
+            .map_err(|error| TerrainEditError::InvalidJournal(error.to_string()))?;
+        let path = self.snapshot_path_for(key);
+        Self::rotate_snapshot_backups(&path);
+        AtomicFile::new(&path, OverwriteBehavior::AllowOverwrite)
+            .write(|file| file.write_all(&bytes))
+            .map_err(|error| match error {
+                atomicwrites::Error::Internal(error) | atomicwrites::Error::User(error) => {
+                    TerrainEditError::Io(error)
+                },
+            })
     }
 
     pub fn world_id(&self) -> common::uuid::Uuid { self.world_id }
@@ -446,6 +713,56 @@ impl TerrainPersistence {
     /// Number of records currently stored in the world journal.
     pub fn record_count(&self) -> u64 { self.records.len() as u64 }
 
+    fn actor_matches(record_actor: &str, filter: &str) -> bool {
+        record_actor == filter
+            || record_actor
+                .strip_prefix(filter)
+                .is_some_and(|suffix| suffix.starts_with(':'))
+    }
+
+    fn player_actor_parts(actor: &str) -> Option<(&str, &str)> {
+        let rest = actor.strip_prefix("player:")?;
+        let (uuid, alias) = rest.split_once(':')?;
+        (!uuid.is_empty() && !alias.is_empty()).then_some((uuid, alias))
+    }
+
+    fn clear_marker_chunks(actor: &str) -> Option<Vec<Vec2<i32>>> {
+        let body = actor.strip_prefix("system:clear_chunks:")?;
+        body.split(',')
+            .map(|pair| {
+                let (x, y) = pair.split_once(':')?;
+                Some(Vec2::new(x.parse::<i32>().ok()?, y.parse::<i32>().ok()?))
+            })
+            .collect()
+    }
+
+    /// Resolve an offline player name or UUID to a stable journal actor filter
+    /// (`player:<uuid>`) using only stored journal records.
+    pub fn resolve_player_actor(&self, query: &str) -> Option<String> {
+        let query = query.trim();
+        if query.is_empty() {
+            return None;
+        }
+        if let Ok(uuid) = common::uuid::Uuid::parse_str(query) {
+            return Some(format!("player:{uuid}"));
+        }
+        let raw = query.strip_prefix("player:").unwrap_or(query);
+        if let Ok(uuid) = common::uuid::Uuid::parse_str(raw) {
+            return Some(format!("player:{uuid}"));
+        }
+        if let Some(uuid) = self.records.iter().rev().find_map(|record| {
+            let (uuid, alias) = Self::player_actor_parts(&record.actor)?;
+            (alias == query).then_some(uuid)
+        }) {
+            return Some(format!("player:{uuid}"));
+        }
+        let query_lower = query.to_lowercase();
+        self.records.iter().rev().find_map(|record| {
+            let (uuid, alias) = Self::player_actor_parts(&record.actor)?;
+            (alias.to_lowercase() == query_lower).then(|| format!("player:{uuid}"))
+        })
+    }
+
     fn plan_rollback(
         &self,
         actor: Option<&str>,
@@ -453,6 +770,20 @@ impl TerrainPersistence {
         since_millis: u64,
         live_blocks: Option<&HashMap<Vec3<i32>, Block>>,
     ) -> RollbackPreview {
+        // Chunks cleared without per-cell records: older records in these chunks
+        // no longer describe the current state and must count as conflicts.
+        let mut cleared_chunks: HashMap<Vec2<i32>, u64> = HashMap::default();
+        for record in &self.records {
+            if let Some(chunks) = Self::clear_marker_chunks(&record.actor) {
+                for key in chunks {
+                    cleared_chunks
+                        .entry(key)
+                        .and_modify(|sequence| *sequence = (*sequence).max(record.sequence))
+                        .or_insert(record.sequence);
+                }
+            }
+        }
+
         // Current block for every cell touched by the journal.
         let mut simulated: HashMap<Vec3<i32>, Block> = HashMap::default();
         for record in &self.records {
@@ -477,7 +808,10 @@ impl TerrainPersistence {
         let mut mutations = Vec::new();
         let mut conflicted_cells: HashSet<Vec3<i32>> = HashSet::new();
         for record in self.records.iter().rev() {
-            if actor.is_some_and(|actor| record.actor != actor) {
+            if Self::clear_marker_chunks(&record.actor).is_some() {
+                continue;
+            }
+            if actor.is_some_and(|actor| !Self::actor_matches(&record.actor, actor)) {
                 continue;
             }
             if record.timestamp_millis < since_millis {
@@ -485,6 +819,13 @@ impl TerrainPersistence {
             }
             for mutation in record.blocks.iter().rev() {
                 if region.is_some_and(|region| !region.contains_point(mutation.pos)) {
+                    continue;
+                }
+                if cleared_chunks
+                    .get(&Self::chunk_key(mutation.pos))
+                    .is_some_and(|clear_sequence| record.sequence < *clear_sequence)
+                {
+                    conflicted_cells.insert(mutation.pos);
                     continue;
                 }
                 let current = simulated.get(&mutation.pos).copied();
@@ -645,16 +986,27 @@ impl TerrainPersistence {
     /// Maintain terrain persistence (writing changes changes back to
     /// filesystem, etc.)
     pub fn maintain(&mut self) {
-        if let Err(error) = self.journal.sync_data() {
+        let sync_result = self
+            .journal
+            .as_mut()
+            .ok_or_else(|| io::Error::other("terrain edit journal is closed"))
+            .and_then(|journal| journal.sync_data());
+        if let Err(error) = sync_result {
             self.storage_failed = true;
             error!(?error, "Failed to flush terrain edit journal");
         } else {
             self.storage_failed = false;
+            self.maybe_prune(Self::now_millis());
         }
     }
 
     pub fn flush(&mut self) -> Result<(), TerrainEditError> {
-        match self.journal.sync_all() {
+        let sync_result = self
+            .journal
+            .as_mut()
+            .ok_or_else(|| io::Error::other("terrain edit journal is closed"))
+            .and_then(|journal| journal.sync_all());
+        match sync_result {
             Ok(()) => {
                 self.storage_failed = false;
                 Ok(())
@@ -858,15 +1210,48 @@ impl TerrainPersistence {
         })
     }
 
-    pub fn clear_chunk(&mut self, chunk: Vec2<i32>) {
-        self.cached_chunks.remove(&chunk);
+    /// Clear persisted chunks and add one journal marker so a later offline
+    /// rollback does not restore blocks removed by the clear.
+    pub fn clear_chunks(&mut self, chunks: &[Vec2<i32>]) {
+        if chunks.is_empty() {
+            return;
+        }
+        let marker = format!(
+            "system:clear_chunks:{}",
+            chunks
+                .iter()
+                .map(|key| format!("{}:{}", key.x, key.y))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        let record = TerrainEditRecord {
+            world_id: common::uuid::Uuid::nil(),
+            sequence: 0,
+            actor: marker,
+            character_id: None,
+            timestamp_millis: 0,
+            blocks: Vec::new(),
+            inventory_delta: None,
+        };
+        if let Err(error) = self.commit(record) {
+            warn!(
+                ?error,
+                chunk_count = chunks.len(),
+                "Could not journal terrain chunk clear"
+            );
+        }
         let snapshot_sequence = self.latest_sequence();
-        self.chunks.insert(chunk, LoadedChunk {
-            chunk: Chunk::default(),
-            modified: true,
-            snapshot_sequence,
-        });
+        for chunk in chunks {
+            self.cached_chunks.remove(chunk);
+            self.chunks.insert(*chunk, LoadedChunk {
+                chunk: Chunk::default(),
+                modified: true,
+                snapshot_sequence,
+            });
+        }
     }
+
+    pub fn clear_chunk(&mut self, chunk: Vec2<i32>) { self.clear_chunks(&[chunk]); }
 
     pub fn unload_all(&mut self) {
         for key in self.chunks.keys().copied().collect::<Vec<_>>() {
@@ -875,14 +1260,30 @@ impl TerrainPersistence {
     }
 
     fn set_block(&mut self, pos: Vec3<i32>, block: Block, sequence: u64) {
-        let key = pos
-            .xy()
-            .map2(TerrainChunk::RECT_SIZE, |e, sz| e.div_euclid(sz as i32));
-        let loaded_chunk = self.load_chunk(key);
-        let old_block = loaded_chunk
-            .chunk
-            .blocks
-            .insert(pos - key * TerrainChunk::RECT_SIZE.map(|e| e as i32), block);
+        let key = Self::chunk_key(pos);
+        let origin = key * TerrainChunk::RECT_SIZE.map(|e| e as i32);
+        if !self.chunks.contains_key(&key) {
+            // Load the chunk from its snapshot (or the cache) and replay every
+            // journal record newer than that snapshot so the restored state is
+            // current even when the chunk is not loaded in the live terrain.
+            let mut loaded = self.load_chunk_from_disk(key);
+            let base_sequence = loaded.snapshot_sequence;
+            for record in &self.records {
+                if record.sequence <= base_sequence {
+                    continue;
+                }
+                for mutation in &record.blocks {
+                    if Self::chunk_key(mutation.pos) == key {
+                        loaded.chunk.blocks.insert(mutation.pos - origin, mutation.after);
+                        loaded.modified = true;
+                    }
+                }
+            }
+            loaded.snapshot_sequence = self.latest_sequence();
+            self.chunks.insert(key, loaded);
+        }
+        let loaded_chunk = self.chunks.get_mut(&key).expect("chunk was just inserted");
+        let old_block = loaded_chunk.chunk.blocks.insert(pos - origin, block);
         if old_block != Some(block) {
             loaded_chunk.modified = true;
         }
@@ -1135,5 +1536,227 @@ mod version {
                     None
                 },
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::terrain::BlockKind;
+
+    fn temp_data_dir() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "amalgam-terrain-test-{}",
+            common::uuid::Uuid::new_v4()
+        ))
+    }
+
+    fn test_limits() -> TerrainJournalLimits {
+        TerrainJournalLimits {
+            retention_millis: 60_000,
+            max_records: 100,
+            max_bytes: 1_000_000,
+        }
+    }
+
+    fn block(r: u8, g: u8, b: u8) -> Block {
+        Block::new(BlockKind::Rock, vek::Rgb::new(r, g, b))
+    }
+
+    fn record(
+        actor: &str,
+        timestamp_millis: u64,
+        pos: Vec3<i32>,
+        before: Block,
+        after: Block,
+    ) -> TerrainEditRecord {
+        TerrainEditRecord {
+            world_id: common::uuid::Uuid::nil(),
+            sequence: 0,
+            actor: actor.to_owned(),
+            character_id: None,
+            timestamp_millis,
+            blocks: vec![BlockMutation { pos, before, after }],
+            inventory_delta: None,
+        }
+    }
+
+    #[test]
+    fn prune_advances_snapshots_and_keeps_recent_rollback() {
+        let data_dir = temp_data_dir();
+        let limits = TerrainJournalLimits {
+            retention_millis: 10_000,
+            max_records: 100,
+            max_bytes: 1_000_000,
+        };
+        let now = TerrainPersistence::now_millis();
+        let a = block(1, 2, 3);
+        let b = block(4, 5, 6);
+        let c = block(7, 8, 9);
+        let pos1 = Vec3::new(5, 5, 5);
+        let pos2 = Vec3::new(40, 5, 5);
+        let mut store = TerrainPersistence::new(data_dir.clone(), limits);
+        assert_eq!(
+            store
+                .commit(record("player:u1:Alice", now, pos1, Block::empty(), a))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            store
+                .commit(record("player:u1:Alice", now, pos2, Block::empty(), b))
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            store
+                .commit(record("player:u1:Alice", now + 10_000, pos1, a, c))
+                .unwrap(),
+            3
+        );
+        let report = store.prune_journal(now + 20_000).unwrap();
+        assert_eq!(report.pruned_records, 2);
+        assert_eq!(report.remaining_records, 1);
+        assert_eq!(report.refreshed_chunks, 2);
+        assert_eq!(store.record_count(), 1);
+        assert_eq!(store.latest_sequence(), 3);
+        let chunk0 = store.load_chunk_from_disk(Vec2::new(0, 0));
+        assert_eq!(chunk0.snapshot_sequence, 3);
+        assert_eq!(chunk0.chunk.blocks.get(&Vec3::new(5, 5, 5)), Some(&c));
+        let chunk1 = store.load_chunk_from_disk(Vec2::new(1, 0));
+        assert_eq!(chunk1.snapshot_sequence, 3);
+        assert_eq!(chunk1.chunk.blocks.get(&Vec3::new(8, 5, 5)), Some(&b));
+        let preview = store.preview_rollback(Some("player:u1"), None, 0);
+        assert_eq!(preview.conflicts, 0);
+        assert_eq!(preview.mutations.len(), 1);
+        assert_eq!(preview.mutations[0].pos, pos1);
+        assert_eq!(preview.mutations[0].after, a);
+        let result = store.apply_rollback(&preview, "admin:test", None).unwrap();
+        assert_eq!(result.reverted, 1);
+        assert_eq!(result.sequence, 4);
+        drop(store);
+        let mut reopened = TerrainPersistence::new(data_dir.clone(), limits);
+        assert_eq!(reopened.latest_sequence(), 4);
+        let reopened_chunk0 = reopened.load_chunk_from_disk(Vec2::new(0, 0));
+        assert_eq!(
+            reopened_chunk0.chunk.blocks.get(&Vec3::new(5, 5, 5)),
+            Some(&a)
+        );
+        let reopened_chunk1 = reopened.load_chunk_from_disk(Vec2::new(1, 0));
+        assert_eq!(
+            reopened_chunk1.chunk.blocks.get(&Vec3::new(8, 5, 5)),
+            Some(&b)
+        );
+        drop(reopened);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn offline_actor_resolution_matches_aliases_and_old_records() {
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let now = TerrainPersistence::now_millis();
+        let old_uuid = "11111111-1111-1111-1111-111111111111";
+        let new_uuid = "22222222-2222-2222-2222-222222222222";
+        let pos1 = Vec3::new(5, 5, 5);
+        let pos2 = Vec3::new(40, 5, 5);
+        store
+            .commit(record(
+                &format!("player:{old_uuid}"),
+                now,
+                pos1,
+                Block::empty(),
+                block(1, 2, 3),
+            ))
+            .unwrap();
+        store
+            .commit(record(
+                &format!("player:{new_uuid}:Bob"),
+                now,
+                pos2,
+                Block::empty(),
+                block(4, 5, 6),
+            ))
+            .unwrap();
+        let new_filter = format!("player:{new_uuid}");
+        assert_eq!(store.resolve_player_actor("Bob"), Some(new_filter.clone()));
+        assert_eq!(store.resolve_player_actor("bob"), Some(new_filter.clone()));
+        assert_eq!(
+            store.resolve_player_actor(new_uuid),
+            Some(new_filter.clone())
+        );
+        assert_eq!(
+            store.resolve_player_actor(&format!("player:{new_uuid}")),
+            Some(new_filter.clone())
+        );
+        assert_eq!(store.resolve_player_actor("Nobody"), None);
+        let old_filter = format!("player:{old_uuid}");
+        let old_preview = store.preview_rollback(Some(&old_filter), None, 0);
+        assert_eq!(old_preview.mutations.len(), 1);
+        assert_eq!(old_preview.mutations[0].pos, pos1);
+        let new_preview = store.preview_rollback(Some(&new_filter), None, 0);
+        assert_eq!(new_preview.mutations.len(), 1);
+        assert_eq!(new_preview.mutations[0].pos, pos2);
+        drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn clear_marker_prevents_offline_rollback_resurrection() {
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let now = TerrainPersistence::now_millis();
+        let pos1 = Vec3::new(5, 5, 5);
+        store
+            .commit(record(
+                "player:u1:Alice",
+                now,
+                pos1,
+                Block::empty(),
+                block(1, 2, 3),
+            ))
+            .unwrap();
+        store.clear_chunks(&[Vec2::new(0, 0)]);
+        assert!(store.record_count() >= 2);
+        let preview = store.preview_rollback(Some("player:u1"), None, 0);
+        assert_eq!(preview.mutations.len(), 0);
+        assert_eq!(preview.conflicts, 1);
+        let result = store.apply_rollback(&preview, "admin:test", None).unwrap();
+        assert_eq!(result.reverted, 0);
+        store.unload_chunk(Vec2::new(0, 0));
+        let chunk = store.load_chunk_from_disk(Vec2::new(0, 0));
+        assert!(chunk.chunk.blocks.is_empty());
+        drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn set_block_replays_retained_records_for_unloaded_chunk() {
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let a = block(1, 2, 3);
+        let b = block(4, 5, 6);
+        let c = block(7, 8, 9);
+        let now = TerrainPersistence::now_millis();
+        let pos1 = Vec3::new(5, 5, 5);
+        let pos2 = Vec3::new(6, 5, 5);
+        let key = Vec2::new(0, 0);
+        store
+            .commit(record("player:u1:Alice", now, pos1, Block::empty(), a))
+            .unwrap();
+        store
+            .commit(record("player:u1:Alice", now, pos1, a, b))
+            .unwrap();
+        // Simulate a chunk that is not loaded and has no snapshot on disk yet.
+        store.chunks.remove(&key);
+        store.cached_chunks.remove(&key);
+        store
+            .commit(record("player:u1:Alice", now, pos2, Block::empty(), c))
+            .unwrap();
+        let loaded = store.chunks.get(&key).expect("commit should load the chunk");
+        assert_eq!(loaded.chunk.blocks.get(&Vec3::new(5, 5, 5)), Some(&b));
+        assert_eq!(loaded.chunk.blocks.get(&Vec3::new(6, 5, 5)), Some(&c));
+        drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
     }
 }

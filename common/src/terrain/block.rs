@@ -715,7 +715,7 @@ impl Block {
             BlockKind::Snow | BlockKind::ArtSnow => BlockMiningRule {
                 tool: ToolKind::Shovel,
                 required_hits: 1,
-                drop: None,
+                drop: Some("common.items.blocks.snow"),
             },
             BlockKind::Wood => BlockMiningRule {
                 tool: ToolKind::Axe,
@@ -735,7 +735,7 @@ impl Block {
             BlockKind::Ice => BlockMiningRule {
                 tool: ToolKind::Pick,
                 required_hits: 3,
-                drop: None,
+                drop: Some("common.items.blocks.ice"),
             },
             _ => return None,
         };

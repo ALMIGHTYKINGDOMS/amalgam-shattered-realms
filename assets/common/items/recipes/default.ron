@@ -63,6 +63,9 @@ ItemDef(
             "bronze_weapons",
             "wood_weapons",
             "shield",
+            "block_earth",
+            "block_grass",
+            "block_sand",
             "block_wood_planks",
             "block_stone",
             // Materials

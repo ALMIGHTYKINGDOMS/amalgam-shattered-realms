@@ -1042,7 +1042,7 @@ fn persist_admin_block_edit(
                 .get(actor)
                 .map_or_else(
                     || format!("entity:{actor:?}"),
-                    |player| format!("player:{}", player.uuid()),
+                    |player| format!("player:{}:{}", player.uuid(), player.alias),
                 );
             let character_id = ecs
                 .read_storage::<comp::Presence>()
@@ -2685,10 +2685,10 @@ fn handle_clear_persisted_terrain(
         .ecs()
         .try_fetch_mut::<crate::terrain_persistence::TerrainPersistence>();
     if let Some(ref mut terrain_persistence) = terrain_persistence2 {
-        for offset in Spiral2d::with_radius(radius) {
-            let chunk_key = chunk_key + offset;
-            terrain_persistence.clear_chunk(chunk_key);
-        }
+        let chunks = Spiral2d::with_radius(radius)
+            .map(|offset| chunk_key + offset)
+            .collect::<Vec<_>>();
+        terrain_persistence.clear_chunks(&chunks);
 
         drop(terrain_persistence2);
         reload_chunks_inner(server, pos.0, Some(radius), false);
@@ -2730,7 +2730,7 @@ fn handle_rollback_edits(
     if minutes == 0 {
         return Err(action.help_content());
     }
-    let (_target_entity, target_uuid) = find_alias(server.state.ecs(), &player_name, true)?;
+    let online_target = find_alias(server.state.ecs(), &player_name, true).ok();
     let bb_id = area(server, &area_name, "build")?;
     let region = {
         let build_areas = server
@@ -2746,7 +2746,26 @@ fn handle_rollback_edits(
         .unwrap_or_default()
         .as_millis() as u64;
     let since_ms = now_ms.saturating_sub(u64::from(minutes).saturating_mul(60_000));
-    let actor = format!("player:{target_uuid}");
+    let (actor, target_online) = if let Some((_target_entity, target_uuid)) = online_target {
+        (format!("player:{target_uuid}"), true)
+    } else {
+        let mut terrain_persistence = server
+            .state
+            .ecs()
+            .try_fetch_mut::<crate::terrain_persistence::TerrainPersistence>();
+        let Some(terrain_persistence) = terrain_persistence.as_mut() else {
+            return Err(Content::localized(
+                "command-experimental-terrain-persistence-disabled",
+            ));
+        };
+        let Some(actor) = terrain_persistence.resolve_player_actor(&player_name) else {
+            return Err(Content::localized_with_args(
+                "command-player-not-found",
+                [("player", player_name.clone())],
+            ));
+        };
+        (actor, false)
+    };
     let admin_actor = format!(
         "admin:{}",
         uuid(server, client, "client")
@@ -2764,23 +2783,29 @@ fn handle_rollback_edits(
         };
         terrain_persistence.preview_rollback(Some(&actor), Some(region), since_ms)
     };
-    // Confirm every candidate cell against live terrain so a later change that
-    // is not in the journal becomes a conflict instead of being overwritten.
-    let live_blocks = {
+    // Online targets also confirm every candidate cell against live terrain so
+    // a later change that is not in the journal becomes a conflict instead of
+    // being overwritten. Offline targets use the journal's latest per-cell
+    // state only.
+    let live_blocks = if target_online {
         let terrain = server
             .state
             .ecs()
             .read_resource::<common::terrain::TerrainGrid>();
-        preview
-            .mutations
-            .iter()
-            .filter_map(|mutation| {
-                terrain
-                    .get(mutation.pos)
-                    .ok()
-                    .map(|block| (mutation.pos, *block))
-            })
-            .collect::<HashMap<_, _>>()
+        Some(
+            preview
+                .mutations
+                .iter()
+                .filter_map(|mutation| {
+                    terrain
+                        .get(mutation.pos)
+                        .ok()
+                        .map(|block| (mutation.pos, *block))
+                })
+                .collect::<HashMap<_, _>>(),
+        )
+    } else {
+        None
     };
     let result = {
         let mut terrain_persistence = server
@@ -2793,7 +2818,7 @@ fn handle_rollback_edits(
             ));
         };
         terrain_persistence
-            .apply_rollback(&preview, &admin_actor, Some(&live_blocks))
+            .apply_rollback(&preview, &admin_actor, live_blocks.as_ref())
             .map_err(|error| {
                 Content::localized_with_args(
                     "command-rollback-edits-failed",

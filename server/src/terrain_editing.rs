@@ -185,7 +185,7 @@ pub fn reject_message_key(reason: TerrainEditRejectReason) -> &'static str {
 pub fn actor_for(player: Option<&Player>, fallback_entity: specs::Entity) -> String {
     player.map_or_else(
         || format!("entity:{fallback_entity:?}"),
-        |player| format!("player:{}", player.uuid()),
+        |player| format!("player:{}:{}", player.uuid(), player.alias),
     )
 }
 

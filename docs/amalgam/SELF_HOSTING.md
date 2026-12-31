@@ -155,7 +155,7 @@ and restart the server. The fields that matter most:
 | `moderation.automod` | `false` | Enable chat filtering |
 | `moderation.banned_words_files` | `[]` | Word lists in `server_config` |
 | `gameplay.player_edit_policy` | `Disabled` | Ordinary player terrain edits: `Disabled`, `ServerWide`, or `BuildAreas` (uses `/permit_build` areas). Singleplayer uses `ServerWide`; admins in `/build` mode can still edit. |
-| `gameplay.player_edit_limits` | `max_edits_per_second: 8`, `max_stored_edits: 100000` | Per-player edit rate limit and stored edit limit for player edits. `/rollback_edits <player> <area> <minutes>` previews and applies a safe rollback; the target player must be online. |
+| `gameplay.player_edit_limits` | `max_edits_per_second: 8`, `max_stored_edits: 100000`, `journal_retention_hours: 168`, `max_journal_bytes: 67108864` | Per-player edit rate limit, stored edit limit, journal retention window, and journal size cap. The journal keeps at most `max_stored_edits` records, prunes records older than `journal_retention_hours` (the newest record always stays), and compacts old records when the file passes `max_journal_bytes`. Pending inventory deltas in pruned records are dropped with them. `/rollback_edits <player> <area> <minutes>` previews and applies a safe rollback for an online or offline player (alias or UUID). Offline rollback checks only the journal's per-cell state; online rollback also checks live terrain. Journal records from before the alias was stored need an offline UUID lookup. `/clear_persisted_terrain` writes a journal clear marker, so rollback counts records from cleared chunks as conflicts. |
 
 Other files in `server_config`: `description.ron`, `admins.ron`,
 `whitelist.ron`, `banlist.ron`.

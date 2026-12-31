@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ice Block",
+    legacy_description: "A solid block of clear blue ice.",
+    kind: Block((
+        block: (kind: Ice, data: (154, 205, 226)),
+        require_replaceable_target: true,
+    )),
+    quality: Low,
+    tags: [],
+)

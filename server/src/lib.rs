@@ -406,7 +406,10 @@ impl Server {
         state.ecs_mut().insert(query_server_metrics);
         #[cfg(feature = "persistent_world")]
         let terrain_world_id = {
-            let terrain_persistence = TerrainPersistence::new(data_dir.to_owned());
+            let terrain_persistence = TerrainPersistence::new(
+                data_dir.to_owned(),
+                (&settings.gameplay.player_edit_limits).into(),
+            );
             let world_id = terrain_persistence.world_id();
             state.ecs_mut().insert(terrain_persistence);
             world_id
