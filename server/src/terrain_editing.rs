@@ -12,6 +12,7 @@ use common::{
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
 use common_state::{AreasContainer, BuildArea};
+use specs::Entity as EcsEntity;
 use tracing::warn;
 use vek::*;
 
@@ -37,7 +38,7 @@ pub struct PlayerEditGuard {
     rate_windows: hashbrown::HashMap<i64, VecDeque<Instant>>,
     seen_requests: hashbrown::HashMap<i64, VecDeque<u64>>,
     last_notice: hashbrown::HashMap<i64, Instant>,
-    mining_progress: hashbrown::HashMap<Vec3<i32>, MiningHit>,
+    mining_progress: hashbrown::HashMap<(EcsEntity, Vec3<i32>), MiningHit>,
 }
 
 impl PlayerEditGuard {
@@ -85,12 +86,14 @@ impl PlayerEditGuard {
         allowed
     }
 
-    /// Record one accepted mining hit on a natural block and return the
-    /// accumulated hit count. Stale or mismatched progress starts over.
-    pub fn mining_hit(&mut self, pos: Vec3<i32>, block: Block, now: f64) -> u8 {
+    /// Record one accepted mining hit by an entity on a natural block and
+    /// return the accumulated hit count. Stale or mismatched progress starts
+    /// over, and progress is tracked per entity.
+    pub fn mining_hit(&mut self, entity: EcsEntity, pos: Vec3<i32>, block: Block, now: f64) -> u8 {
+        let key = (entity, pos);
         let hit = self
             .mining_progress
-            .get(&pos)
+            .get(&key)
             .filter(|hit| {
                 hit.block == block
                     && now >= hit.last_hit
@@ -107,7 +110,7 @@ impl PlayerEditGuard {
                 last_hit: now,
             });
         let damage = hit.damage;
-        self.mining_progress.insert(pos, hit);
+        self.mining_progress.insert(key, hit);
         if self.mining_progress.len() > MAX_TRACKED_MINING_CELLS {
             self.mining_progress.retain(|_, hit| {
                 now >= hit.last_hit && now - hit.last_hit <= MINING_TIMEOUT_SECS
@@ -116,8 +119,16 @@ impl PlayerEditGuard {
         damage
     }
 
-    /// Forget transient mining progress for a cell.
-    pub fn clear_mining(&mut self, pos: Vec3<i32>) { self.mining_progress.remove(&pos); }
+    /// Forget this entity's transient mining progress for a cell.
+    pub fn clear_mining(&mut self, entity: EcsEntity, pos: Vec3<i32>) {
+        self.mining_progress.remove(&(entity, pos));
+    }
+
+    /// Forget all transient mining progress for a cell, such as when a block
+    /// is placed there.
+    pub fn clear_cell(&mut self, pos: Vec3<i32>) {
+        self.mining_progress.retain(|(_, cell), _| *cell != pos);
+    }
 }
 
 /// Check whether the entity may edit the given cell under the current policy.

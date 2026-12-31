@@ -8,7 +8,7 @@ use common::{
     terrain::{Block, TerrainChunk},
     vol::{RectRasterableVol, WriteVol},
 };
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 use schnellru::{Limiter, LruMap};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -88,7 +88,8 @@ pub struct TerrainEditRecord {
 pub struct RollbackPreview {
     /// Cells that can be restored, in rollback order.
     pub mutations: Vec<BlockMutation>,
-    /// Matching edits whose cell no longer matches the recorded after-state.
+    /// Cells skipped because the current block no longer matches the recorded
+    /// after-state of the matching edit.
     pub conflicts: usize,
     /// Matching edits that cannot be reverted because history is missing.
     pub unavailable: usize,
@@ -450,6 +451,7 @@ impl TerrainPersistence {
         actor: Option<&str>,
         region: Option<Aabb<i32>>,
         since_millis: u64,
+        live_blocks: Option<&HashMap<Vec3<i32>, Block>>,
     ) -> RollbackPreview {
         // Current block for every cell touched by the journal.
         let mut simulated: HashMap<Vec3<i32>, Block> = HashMap::default();
@@ -459,8 +461,21 @@ impl TerrainPersistence {
             }
         }
 
+        // When live terrain is supplied, a rollback only touches a cell when
+        // live terrain still equals the journal's current block. Missing live
+        // blocks (for example an unloaded chunk) count as a conflict so rollback
+        // never overwrites a change it cannot see.
+        let mut live_mismatch: HashSet<Vec3<i32>> = HashSet::new();
+        if let Some(live) = live_blocks {
+            for (pos, current) in &simulated {
+                if live.get(pos) != Some(current) {
+                    live_mismatch.insert(*pos);
+                }
+            }
+        }
+
         let mut mutations = Vec::new();
-        let mut conflicts = 0_usize;
+        let mut conflicted_cells: HashSet<Vec3<i32>> = HashSet::new();
         for record in self.records.iter().rev() {
             if actor.is_some_and(|actor| record.actor != actor) {
                 continue;
@@ -473,7 +488,7 @@ impl TerrainPersistence {
                     continue;
                 }
                 let current = simulated.get(&mutation.pos).copied();
-                if current == Some(mutation.after) {
+                if current == Some(mutation.after) && !live_mismatch.contains(&mutation.pos) {
                     simulated.insert(mutation.pos, mutation.before);
                     mutations.push(BlockMutation {
                         pos: mutation.pos,
@@ -481,14 +496,14 @@ impl TerrainPersistence {
                         after: mutation.before,
                     });
                 } else {
-                    conflicts += 1;
+                    conflicted_cells.insert(mutation.pos);
                 }
             }
         }
 
         RollbackPreview {
             mutations,
-            conflicts,
+            conflicts: conflicted_cells.len(),
             unavailable: 0,
             actor: actor.map(str::to_owned),
             region,
@@ -506,20 +521,22 @@ impl TerrainPersistence {
         actor: Option<&str>,
         region: Option<Aabb<i32>>,
         since_millis: u64,
-    ) -> RollbackPreview { self.plan_rollback(actor, region, since_millis) }
+    ) -> RollbackPreview { self.plan_rollback(actor, region, since_millis, None) }
 
-    /// Revalidate a rollback preview against the journal, commit the restored
-    /// blocks as a new audit record for the administrator, and return the
-    /// mutations to apply to live terrain.
+    /// Revalidate a rollback preview against the journal and live terrain,
+    /// commit the restored blocks as a new audit record for the administrator,
+    /// and return the mutations to apply to live terrain.
     pub fn apply_rollback(
         &mut self,
         preview: &RollbackPreview,
         admin_actor: &str,
+        live_blocks: Option<&HashMap<Vec3<i32>, Block>>,
     ) -> Result<RollbackResult, TerrainEditError> {
         let plan = self.plan_rollback(
             preview.actor.as_deref(),
             preview.region,
             preview.since_millis,
+            live_blocks,
         );
         if plan.mutations.is_empty() {
             return Ok(RollbackResult {
@@ -529,7 +546,12 @@ impl TerrainPersistence {
                 mutations: Vec::new(),
             });
         }
-        let reverted = plan.mutations.len();
+        let reverted = plan
+            .mutations
+            .iter()
+            .map(|mutation| mutation.pos)
+            .collect::<HashSet<_>>()
+            .len();
         let sequence = self.commit(TerrainEditRecord {
             world_id: common::uuid::Uuid::nil(),
             sequence: 0,

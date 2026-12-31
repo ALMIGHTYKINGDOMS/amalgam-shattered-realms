@@ -2752,7 +2752,7 @@ fn handle_rollback_edits(
         uuid(server, client, "client")
             .map_or_else(|_| "console".to_owned(), |uuid| uuid.to_string())
     );
-    let (preview, result) = {
+    let preview = {
         let mut terrain_persistence = server
             .state
             .ecs()
@@ -2762,18 +2762,52 @@ fn handle_rollback_edits(
                 "command-experimental-terrain-persistence-disabled",
             ));
         };
-        let preview = terrain_persistence.preview_rollback(Some(&actor), Some(region), since_ms);
-        let result = terrain_persistence
-            .apply_rollback(&preview, &admin_actor)
+        terrain_persistence.preview_rollback(Some(&actor), Some(region), since_ms)
+    };
+    // Confirm every candidate cell against live terrain so a later change that
+    // is not in the journal becomes a conflict instead of being overwritten.
+    let live_blocks = {
+        let terrain = server
+            .state
+            .ecs()
+            .read_resource::<common::terrain::TerrainGrid>();
+        preview
+            .mutations
+            .iter()
+            .filter_map(|mutation| {
+                terrain
+                    .get(mutation.pos)
+                    .ok()
+                    .map(|block| (mutation.pos, *block))
+            })
+            .collect::<HashMap<_, _>>()
+    };
+    let result = {
+        let mut terrain_persistence = server
+            .state
+            .ecs()
+            .try_fetch_mut::<crate::terrain_persistence::TerrainPersistence>();
+        let Some(terrain_persistence) = terrain_persistence.as_mut() else {
+            return Err(Content::localized(
+                "command-experimental-terrain-persistence-disabled",
+            ));
+        };
+        terrain_persistence
+            .apply_rollback(&preview, &admin_actor, Some(&live_blocks))
             .map_err(|error| {
                 Content::localized_with_args(
                     "command-rollback-edits-failed",
                     [("error", error.to_string())],
                 )
-            })?;
-        (preview, result)
+            })?
     };
-    let matched = (preview.mutations.len() + preview.conflicts) as u64;
+    let matched = (result
+        .mutations
+        .iter()
+        .map(|mutation| mutation.pos)
+        .collect::<HashSet<_>>()
+        .len()
+        + result.conflicts) as u64;
     server.notify_client(
         client,
         ServerGeneral::server_msg(
@@ -2782,7 +2816,7 @@ fn handle_rollback_edits(
                 "command-rollback-edits-preview",
                 [
                     ("matched", matched),
-                    ("conflicts", preview.conflicts as u64),
+                    ("conflicts", result.conflicts as u64),
                     ("unavailable", preview.unavailable as u64),
                 ],
             ),

@@ -153,7 +153,7 @@
 
 - [x] Add mining rules for ordinary earth, sand, grass, wood, snow, ice, and rock blocks, assigning shovel, axe, or pick tools by material.
 - [ ] Add deterministic material drops for those ordinary blocks and retain existing sprite ore and gem drop rules. (Partly done 2026-12-31: earth, grass, sand, rock, and weak rock drop existing items; wood drops wood logs; snow and ice are mineable with the right tool but drop no item yet because no suitable existing item exists and the shared item manifests belong to the Seamcraft work.)
-- [x] Track transient mining damage for filled terrain without using the block’s RGB bytes as damage storage.
+- [x] Track transient mining damage for filled terrain without using the block’s RGB bytes as damage storage. (Progress is per entity and per cell, in memory only.)
 - [x] Validate the player’s equipped tool and target reach on the server before each mining hit.
 - [x] Commit the final mined block mutation and actor attribution through `TerrainEditStore` before broadcasting `Outcome::BreakBlock`.
 - [x] Preserve the current collectible item entity behavior when an inventory is full.
@@ -194,7 +194,7 @@
 
 - [x] Preserve actor, timestamp, area, position, and before/after block data in every player and admin record. (Records store actor, timestamp, character ID, position, and before/after blocks; area membership is derived from the position against build areas.)
 - [x] Add an admin command that accepts a player name, bounded `BuildArea`, and time window.
-- [x] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback.
+- [x] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback. (Conflicts are counted per cell and include cells whose live block differs from the journal.)
 - [x] Commit rollback mutations through the same store, preserving a new audit record for the rollback itself.
 - [x] Add localized help, preview, success, conflict, and unavailable-history messages.
 

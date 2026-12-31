@@ -419,7 +419,7 @@ impl ServerEvent for MineBlockEvent {
                 if ev.tool != Some(rule.tool) {
                     continue;
                 }
-                let damage = edit_guard.mining_hit(ev.pos, block_before, time.0);
+                let damage = edit_guard.mining_hit(ev.entity, ev.pos, block_before, time.0);
                 if damage < rule.required_hits {
                     outcome_emitter.emit(Outcome::DamagedBlock {
                         pos: ev.pos,
@@ -506,7 +506,7 @@ impl ServerEvent for MineBlockEvent {
                 }
                 #[cfg(not(feature = "persistent_world"))]
                 let _ = (&mut terrain_persistence, &actor, record_character_id);
-                edit_guard.clear_mining(ev.pos);
+                edit_guard.clear_mining(ev.entity, ev.pos);
                 block_change.set(ev.pos, new_block);
                 if let Some(item) = drop_item {
                     let mut spill_item = None;
@@ -988,6 +988,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 let _ = (&mut terrain_persistence, item_definition);
                 0_u64
             };
+            edit_guard.clear_cell(ev.pos);
             block_change.set(ev.pos, new_block);
             let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
                 inventory.take_amount(

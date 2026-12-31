@@ -731,7 +731,7 @@ impl PlayState for SessionState {
                                 .get(player_entity)
                                 .map_or(1.6, |body| body.eye_height(scale));
                             let eye = pos.0 + Vec3::unit_z() * eye_height;
-                            eye.distance(build_target.kind.0) <= MAX_INTERACT_RANGE + 0.5
+                            eye.distance(build_target.kind.0) <= MAX_INTERACT_RANGE
                         })
                 }
             });
