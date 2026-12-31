@@ -42,6 +42,19 @@ pub fn asset_spec_for_model(model: &str) -> Option<String> {
     Some(path.replace('/', "."))
 }
 
+/// Convert a manifest texture path to a game asset specifier.
+pub fn asset_spec_for_texture(texture: &str) -> Option<String> {
+    let path = texture.strip_prefix("assets/")?.strip_suffix(".png")?;
+    Some(path.replace('/', "."))
+}
+
+/// Resolve an entity to its own art entry: explicit manifest id first, then
+/// body fallback for entities without an id.
+pub fn resolve_mob_art_for(id: Option<&str>, body: Option<&Body>) -> Option<&'static MobArtEntry> {
+    id.and_then(resolve_mob_art)
+        .or_else(|| body.and_then(mob_id_for_body).and_then(resolve_mob_art))
+}
+
 fn normalize(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_ascii_alphanumeric())

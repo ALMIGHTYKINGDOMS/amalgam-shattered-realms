@@ -2648,4 +2648,56 @@
         ],
         threshold: 0.5,
     ),
+    //
+    // Material mining impacts
+    //
+    MiningStone: (
+        files: [
+            "voxygen.audio.sfx.footsteps.stone_step_1",
+            "voxygen.audio.sfx.footsteps.stone_step_2",
+            "voxygen.audio.sfx.footsteps.stone_step_3",
+            "voxygen.audio.sfx.footsteps.stone_step_4",
+            "voxygen.audio.sfx.footsteps.stone_step_5",
+            "voxygen.audio.sfx.footsteps.stone_step_6",
+        ],
+        threshold: 0.15,
+    ),
+    MiningDirt: (
+        files: [
+            "voxygen.audio.sfx.footsteps.stepdirt_1",
+            "voxygen.audio.sfx.footsteps.stepdirt_2",
+            "voxygen.audio.sfx.footsteps.stepdirt_3",
+            "voxygen.audio.sfx.footsteps.stepdirt_4",
+            "voxygen.audio.sfx.footsteps.stepdirt_5",
+        ],
+        threshold: 0.15,
+    ),
+    MiningGrass: (
+        files: [
+            "voxygen.audio.sfx.footsteps.stepgrass_1",
+            "voxygen.audio.sfx.footsteps.stepgrass_2",
+            "voxygen.audio.sfx.footsteps.stepgrass_3",
+            "voxygen.audio.sfx.footsteps.stepgrass_4",
+            "voxygen.audio.sfx.footsteps.stepgrass_5",
+            "voxygen.audio.sfx.footsteps.stepgrass_6",
+        ],
+        threshold: 0.15,
+    ),
+    MiningWood: (
+        files: [
+            "voxygen.audio.sfx.footsteps.wood_step_1",
+            "voxygen.audio.sfx.footsteps.wood_step_2",
+            "voxygen.audio.sfx.footsteps.wood_step_3",
+            "voxygen.audio.sfx.footsteps.wood_step_4",
+        ],
+        threshold: 0.15,
+    ),
+    MiningSand: (
+        files: [
+            "voxygen.audio.sfx.footsteps.snow_step_1",
+            "voxygen.audio.sfx.footsteps.snow_step_2",
+            "voxygen.audio.sfx.footsteps.snow_step_3",
+        ],
+        threshold: 0.15,
+    ),
 }

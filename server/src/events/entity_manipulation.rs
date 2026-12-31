@@ -56,7 +56,7 @@ use common::{
     lottery::distribute_many,
     mounting::{Mounting, Rider, VolumeRider},
     npc::NPC_NAMES,
-    outcome::{HealthChangeInfo, Outcome},
+    outcome::{BossEventKind, HealthChangeInfo, Outcome},
     resources::{EntitiesDiedLastTick, ProgramTime, Secs, Time},
     spiral::Spiral2d,
     states::utils::StageSection,
@@ -356,6 +356,20 @@ pub struct HelpDownedEventData<'a> {
     rtsim_actors: ReadStorage<'a, rtsim::ActorId>,
     character_states: WriteStorage<'a, comp::CharacterState>,
     healths: WriteStorage<'a, comp::Health>,
+    groups: ReadStorage<'a, Group>,
+    positions: ReadStorage<'a, Pos>,
+    clients: ReadStorage<'a, Client>,
+    boss_manager: Write<'a, crate::sys::boss::BossManager>,
+}
+
+fn send_revive_note(client: &Client, key: &str, plain: &str) {
+    let _ = client.send_fallible(ServerGeneral::server_msg(
+        common::comp::ChatType::CommandInfo,
+        common::comp::Content::WithFallback(
+            Box::new(common::comp::Content::localized(key)),
+            Box::new(common::comp::Content::Plain(plain.to_owned())),
+        ),
+    ));
 }
 
 impl ServerEvent for HelpDownedEvent {
@@ -364,6 +378,96 @@ impl ServerEvent for HelpDownedEvent {
     fn handle(events: impl ExactSizeIterator<Item = Self>, mut data: Self::SystemData<'_>) {
         for ev in events {
             if let Some(entity) = data.id_maps.uid_entity(ev.target) {
+                let helper_entity = ev
+                    .helper
+                    .and_then(|uid| data.id_maps.uid_entity(uid));
+                let target_group = data.groups.get(entity).copied();
+                let same_party = helper_entity.is_some_and(|helper| {
+                    helper != entity && data.clients.get(helper).is_some()
+                }) && target_group.is_some()
+                    && target_group
+                        == helper_entity.and_then(|helper| data.groups.get(helper).copied());
+                let active_boss = data
+                    .positions
+                    .get(entity)
+                    .and_then(|pos| data.boss_manager.active_boss_at(pos.0));
+
+                if let Some(boss_uid) = active_boss {
+                    let already_revived = data.boss_manager.was_revived(boss_uid, ev.target);
+                    match common::bosses::party_revive_decision(
+                        same_party,
+                        already_revived,
+                        true,
+                    ) {
+                        common::bosses::PartyReviveDecision::Allow => {
+                            data.boss_manager.mark_revived(boss_uid, ev.target);
+                            if let Some(mut health) = data.healths.get_mut(entity) {
+                                health.revive();
+                                let half = health.maximum() * 0.5;
+                                health.set_amount(half);
+                            }
+                            if let Some(mut character_state) = data.character_states.get_mut(entity)
+                                && matches!(*character_state, comp::CharacterState::Crawl)
+                            {
+                                *character_state = CharacterState::Idle(Default::default());
+                            }
+                            if let Some(helper) = helper_entity
+                                && let Some(client) = data.clients.get(helper)
+                            {
+                                send_revive_note(
+                                    client,
+                                    "hud-boss-revive-done",
+                                    "You revived your party member.",
+                                );
+                            }
+                            if let Some(client) = data.clients.get(entity) {
+                                send_revive_note(
+                                    client,
+                                    "hud-boss-revived",
+                                    "A party member revived you.",
+                                );
+                            }
+                            continue;
+                        },
+                        common::bosses::PartyReviveDecision::NotPartyMember => {
+                            if let Some(helper) = helper_entity
+                                && let Some(client) = data.clients.get(helper)
+                            {
+                                send_revive_note(
+                                    client,
+                                    "hud-boss-revive-blocked-party",
+                                    "Only a party member can revive you during a boss fight.",
+                                );
+                            }
+                            continue;
+                        },
+                        common::bosses::PartyReviveDecision::AlreadyRevived => {
+                            if let Some(helper) = helper_entity
+                                && let Some(client) = data.clients.get(helper)
+                            {
+                                send_revive_note(
+                                    client,
+                                    "hud-boss-revive-blocked-used",
+                                    "This player was already revived once this fight.",
+                                );
+                            }
+                            continue;
+                        },
+                        common::bosses::PartyReviveDecision::NoBossFight => {}
+                    }
+                } else if target_group.is_some() && !same_party {
+                    if let Some(helper) = helper_entity
+                        && let Some(client) = data.clients.get(helper)
+                    {
+                        send_revive_note(
+                            client,
+                            "hud-boss-revive-blocked-party",
+                            "Only a party member can revive you during a boss fight.",
+                        );
+                    }
+                    continue;
+                }
+
                 if let Some(mut health) = data.healths.get_mut(entity) {
                     health.refresh_death_protection();
                 }
@@ -680,6 +784,13 @@ impl ServerEvent for DestroyEvent {
                 .get(ev.entity, &data.entities)
             {
                 outcomes_emitter.emit(Outcome::Death { pos: pos.0 });
+                if let Some(stats) = data.stats.get(ev.entity) {
+                    outcomes_emitter.emit(Outcome::Utterance {
+                        pos: pos.0,
+                        kind: common::comp::UtteranceKind::Death,
+                        body: stats.original_body,
+                    });
+                }
             }
 
             let mut should_delete = true;
@@ -3361,13 +3472,77 @@ impl ServerEvent for StartTeleportingEvent {
         WriteStorage<'a, comp::Teleporting>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, comp::Object>,
+        WriteStorage<'a, Inventory>,
+        ReadStorage<'a, Client>,
+        WriteExpect<'a, crate::sys::boss::RealmPortalState>,
+        Read<'a, EventBus<ChatEvent>>,
+        Read<'a, EventBus<Outcome>>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (time, mut teleportings, positions, objects): Self::SystemData<'_>,
+        (
+            time,
+            mut teleportings,
+            positions,
+            objects,
+            mut inventories,
+            clients,
+            mut portal_state,
+            chat_events,
+            outcome_bus,
+        ): Self::SystemData<'_>,
     ) {
+        use crate::sys::boss::{
+            PortalTurnIn, portal_at_pos, portal_closed_message, portal_open_message,
+            turn_in_shard,
+        };
+        use common::comp::{ChatType, Content};
+        let mut chat_emitter = chat_events.emitter();
         for ev in events {
+            let portal_pos = positions.get(ev.portal).map(|pos| pos.0);
+            if let Some(portal) = portal_pos.and_then(portal_at_pos)
+                && !portal_state.is_open(portal.id)
+            {
+                let result = inventories.get_mut(ev.entity).map_or(
+                    PortalTurnIn::MissingShard,
+                    |mut inventory| turn_in_shard(portal, &mut inventory, &mut portal_state),
+                );
+                let portal_outcome_pos = portal_pos.unwrap_or_default();
+                match result {
+                    PortalTurnIn::Opened => {
+                        chat_emitter.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(
+                                portal_open_message(portal),
+                            )),
+                            from_client: false,
+                        });
+                        outcome_bus.emit_now(Outcome::BossEvent {
+                            pos: portal_outcome_pos,
+                            kind: BossEventKind::PortalOpened {
+                                portal: portal.name.to_owned(),
+                                realm: portal.opens_realm.to_owned(),
+                            },
+                        });
+                    },
+                    PortalTurnIn::AlreadyOpen => {},
+                    PortalTurnIn::MissingShard => {
+                        outcome_bus.emit_now(Outcome::BossEvent {
+                            pos: portal_outcome_pos,
+                            kind: BossEventKind::PortalSealed {
+                                portal: portal.name.to_owned(),
+                            },
+                        });
+                        if let Some(client) = clients.get(ev.entity) {
+                            client.send_fallible(ServerGeneral::server_msg(
+                                ChatType::CommandError,
+                                Content::Plain(portal_closed_message(portal)),
+                            ));
+                        }
+                        continue;
+                    },
+                }
+            }
             if let Some(end_time) = (!teleportings.contains(ev.entity))
                 .then(|| positions.get(ev.entity))
                 .flatten()

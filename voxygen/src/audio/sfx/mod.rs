@@ -98,6 +98,7 @@ use common::{
         quadruped_low, quadruped_medium, quadruped_small,
     },
     outcome::{BossEventKind, Outcome, SurvivalSfxKind},
+    mining::{self, MiningMaterial, MiningSound, ToolClass},
     terrain::{BlockKind, SpriteKind, TerrainChunk},
     uid::Uid,
     vol::ReadVol,
@@ -160,6 +161,11 @@ pub enum SfxEvent {
     PickaxeDamage,
     PickaxeDamageStrong,
     PickaxeBreakBlock,
+    MiningStone,
+    MiningDirt,
+    MiningGrass,
+    MiningWood,
+    MiningSand,
     SceptreBeam,
     SkillPointGain,
     ArrowHit,
@@ -923,19 +929,19 @@ impl SfxMgr {
                     SfxTag::Interaction,
                 );
             },
-            Outcome::BreakBlock { pos, tool, .. } => {
-                let sfx_trigger_item =
-                    triggers
-                        .0
-                        .get_key_value(&if matches!(tool, Some(ToolKind::Pick)) {
-                            SfxEvent::PickaxeBreakBlock
-                        } else {
-                            SfxEvent::BreakBlock
-                        });
+            Outcome::BreakBlock { pos, tool, color } => {
+                let block = client.state().terrain().get(*pos).ok().copied();
+                let profile = block
+                    .as_ref()
+                    .map(mining::profile_for_block)
+                    .unwrap_or_else(|| mining::profile_from_color(*color, *tool));
+                let sound = mining::sound_for(&profile, *tool, true, true);
+                let (event, volume) = mining_sfx_event(sound);
+                let sfx_trigger_item = triggers.0.get_key_value(&event);
                 audio.emit_sfx(
                     sfx_trigger_item,
                     pos.map(|e| e as f32 + 0.5),
-                    Some(1.2),
+                    Some(volume),
                     SfxTag::Interaction,
                 );
             },
@@ -943,20 +949,19 @@ impl SfxMgr {
                 pos,
                 stage_changed,
                 tool,
-                ..
             } => {
-                let sfx_trigger_item = triggers.0.get_key_value(&match (stage_changed, tool) {
-                    (false, Some(ToolKind::Pick)) => SfxEvent::PickaxeDamage,
-                    (true, Some(ToolKind::Pick)) => SfxEvent::PickaxeDamageStrong,
-                    // SFX already emitted by ability
-                    (_, Some(ToolKind::Shovel)) => return,
-                    (_, _) => SfxEvent::BreakBlock,
-                });
-
+                let block = client.state().terrain().get(*pos).ok().copied();
+                let profile = block
+                    .as_ref()
+                    .map(mining::profile_for_block)
+                    .unwrap_or_else(|| mining::profile_from_color(None, *tool));
+                let sound = mining::sound_for(&profile, *tool, false, *stage_changed);
+                let (event, volume) = mining_sfx_event(sound);
+                let sfx_trigger_item = triggers.0.get_key_value(&event);
                 audio.emit_sfx(
                     sfx_trigger_item,
                     pos.map(|e| e as f32 + 0.5),
-                    Some(1.0),
+                    Some(volume),
                     SfxTag::Interaction,
                 );
             },
@@ -1363,4 +1368,43 @@ mod tests {
             }
         }
     }
+}
+
+fn mining_sfx_event(sound: MiningSound) -> (SfxEvent, f32) {
+    let volume = sound.volume();
+    let event = match sound.material {
+        MiningMaterial::Stone => match sound.tool {
+            ToolClass::Pick => {
+                if sound.breaking {
+                    SfxEvent::PickaxeBreakBlock
+                } else if sound.strong {
+                    SfxEvent::PickaxeDamageStrong
+                } else {
+                    SfxEvent::PickaxeDamage
+                }
+            },
+            _ => SfxEvent::MiningStone,
+        },
+        MiningMaterial::Metal => match sound.tool {
+            ToolClass::Pick => {
+                if sound.breaking {
+                    SfxEvent::PickaxeBreakBlock
+                } else if sound.strong {
+                    SfxEvent::PickaxeDamageStrong
+                } else {
+                    SfxEvent::PickaxeDamage
+                }
+            },
+            _ => SfxEvent::Klonk,
+        },
+        MiningMaterial::Glass => SfxEvent::IceCrack,
+        MiningMaterial::Dirt => match sound.tool {
+            ToolClass::Shovel => SfxEvent::GroundDig,
+            _ => SfxEvent::MiningDirt,
+        },
+        MiningMaterial::Grass => SfxEvent::MiningGrass,
+        MiningMaterial::Wood => SfxEvent::MiningWood,
+        MiningMaterial::Sand => SfxEvent::MiningSand,
+    };
+    (event, volume)
 }

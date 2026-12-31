@@ -18,6 +18,8 @@ pub mod combat;
 pub mod comp;
 pub mod crafting;
 pub mod crops_food;
+pub mod fishing;
+pub mod smithing;
 pub mod survival;
 pub mod consts;
 pub mod resources;

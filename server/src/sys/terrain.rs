@@ -464,6 +464,7 @@ impl SpawnEntityData {
             aggro_range_multiplier,
             // stats
             body,
+            overworld_art,
             name,
             scale,
             pos,
@@ -485,7 +486,8 @@ impl SpawnEntityData {
         }
 
         let name = name.unwrap_or_else(Content::dummy);
-        let stats = comp::Stats::new(name, body);
+        let mut stats = comp::Stats::new(name, body);
+        stats.overworld_art = overworld_art;
 
         let skill_set = {
             let skillset_builder = SkillSetBuilder::default();

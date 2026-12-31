@@ -76,6 +76,9 @@ impl Error for StatChangeError {}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Stats {
     pub name: Content,
+    /// Overworld art manifest id for this entity, when it is an overworld mob.
+    #[serde(default)]
+    pub overworld_art: Option<String>,
     pub original_body: Body,
     pub damage_reduction: StatsSplit,
     pub poise_reduction: StatsSplit,
@@ -125,6 +128,7 @@ impl Stats {
     pub fn new(name: Content, body: Body) -> Self {
         Self {
             name,
+            overworld_art: None,
             original_body: body,
             damage_reduction: StatsSplit::default(),
             poise_reduction: StatsSplit::default(),

@@ -1,24 +1,60 @@
 //! Draws the new per-mob overworld models in the figure renderer.
 //!
-//! Each overworld mob has one VOX model in the art manifest. If the manifest
-//! has an entry for the entity body and the VOX loads, the model replaces the
-//! old part-voxel meshes. If anything is missing, `None` is returned and the
-//! renderer keeps the old model.
+//! Each overworld mob has one VOX model and one 512x512 palette texture. If the
+//! entity has a manifest id, or a body fallback entry, and both load, the model
+//! replaces the old part-voxel meshes. Voxel colours are sampled from the mob
+//! texture at load time, so the texture detail shows in game. If anything is
+//! missing, `None` is returned and the renderer keeps the old model.
 
 use common::{
-    assets::{AssetExt, DotVox},
+    assets::{AssetExt, DotVox, Image},
     comp::Body,
     figure::Segment,
+    vol::{ReadVol, WriteVol},
 };
+use vek::*;
 
-pub fn mob_segment(body: &Body) -> Option<Segment> {
-    let id = common::overworld_art::mob_id_for_body(body)?;
-    let entry = common::overworld_art::resolve_mob_art(id)?;
+pub fn mob_segment(body: &Body, mob_id: Option<&str>) -> Option<Segment> {
+    let entry = common::overworld_art::resolve_mob_art_for(mob_id, Some(body))?;
     let spec = common::overworld_art::asset_spec_for_model(&entry.model)?;
     let vox = DotVox::load(&spec).ok()?;
-    let segment = Segment::from_vox_model_index(&vox.read().0, 0, None);
+    let mut segment = Segment::from_vox_model_index(&vox.read().0, 0, None);
     if segment.sz.x == 0 || segment.sz.y == 0 || segment.sz.z == 0 || segment.sz.z > 255 {
         return None;
+    }
+    if let Some(tex_spec) = common::overworld_art::asset_spec_for_texture(&entry.texture)
+        && let Ok(tex) = Image::load(&tex_spec)
+    {
+        let image = tex.read().to_image().to_rgba8();
+        let (tw, th) = (image.width().max(1) as f32, image.height().max(1) as f32);
+        let sz = Vec3::new(segment.sz.x as f32, segment.sz.y as f32, segment.sz.z as f32);
+        for z in 0..segment.sz.z {
+            for y in 0..segment.sz.y {
+                for x in 0..segment.sz.x {
+                    let pos = Vec3::new(x as i32, y as i32, z as i32);
+                    let Ok(cell) = segment.get(pos) else { continue };
+                    let Some(base) = cell.get_color() else { continue };
+                    // Map the voxel position into the texture. Use all three axes so
+                    // the texture detail appears on every face of the model.
+                    let u = ((x as f32 + z as f32 * 0.5) / (sz.x + sz.z as f32 * 0.5 + 1.0) * tw)
+                        as u32 % image.width().max(1);
+                    let v = ((y as f32 + z as f32 * 0.5) / (sz.y + sz.z as f32 * 0.5 + 1.0) * th)
+                        as u32 % image.height().max(1);
+                    let px = image.get_pixel(u, v);
+                    if px[3] == 0 {
+                        continue;
+                    }
+                    // Multiply by the texture colour so the sampled picture detail
+                    // modulates the mob palette instead of replacing it flatly.
+                    let tex = Rgb::new(px[0], px[1], px[2]);
+                    let mix = |a: u8, b: u8| -> u8 {
+                        (((a as u16) * (b as u16)) / 255).min(255) as u8
+                    };
+                    let out = Rgb::new(mix(base.r, tex.r), mix(base.g, tex.g), mix(base.b, tex.b));
+                    let _ = segment.set(pos, cell.map_rgb(|_| out));
+                }
+            }
+        }
     }
     Some(segment)
 }

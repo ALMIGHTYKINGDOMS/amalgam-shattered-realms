@@ -220,6 +220,7 @@ pub struct EntityInfo {
     pub aggro_range_multiplier: f32,
     // Stats
     pub body: Body,
+    pub overworld_art: Option<String>,
     pub name: Option<Content>,
     pub scale: f32,
     // Loot
@@ -265,6 +266,7 @@ impl EntityInfo {
             aggro_range_multiplier: 1.0,
 
             body: Body::Humanoid(humanoid::Body::random()),
+            overworld_art: None,
             name: None,
             scale: 1.0,
             loot: LootSpec::Nothing,
@@ -310,6 +312,12 @@ impl EntityInfo {
     where
         R: rand::RngExt,
     {
+        if let Some(asset) = config_asset {
+            let id = asset.rsplit('.').next().unwrap_or(asset);
+            if crate::overworld_art::resolve_mob_art(id).is_some() {
+                self.overworld_art = Some(id.to_owned());
+            }
+        }
         let EntityConfig {
             name,
             body,

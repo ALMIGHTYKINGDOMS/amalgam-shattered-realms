@@ -50,3 +50,80 @@ fn every_mob_id_resolves_to_a_new_model() {
     }
     assert_eq!(files, 178);
 }
+
+#[test]
+fn every_entity_id_resolves_to_its_own_model() {
+    let manifest = common::overworld_art::manifest();
+    let mut models = HashSet::new();
+    for entry in &manifest.mobs {
+        let resolved_id = common::overworld_art::resolve_mob_art_for(Some(&entry.id), None)
+            .unwrap_or_else(|| panic!("{}: id does not resolve", entry.id));
+        assert_eq!(resolved_id.id, entry.id, "{}: resolved to {}", entry.id, resolved_id.id);
+        assert!(
+            models.insert(resolved_id.model.as_str()),
+            "{}: model {} is shared with another mob",
+            entry.id,
+            resolved_id.model
+        );
+    }
+    // Shared-body groups still get one distinct model per entity id.
+    for group in [
+        ["cinder_colossus", "emberheart_titan", "stormcrown_tyrant", "the_unmade", "unmade_avatar"],
+        ["frost_matriarch", "meridian_leviathan", "shattered_king", "starfall_archon"],
+    ] {
+        let ids: HashSet<_> = group
+            .iter()
+            .map(|id| {
+                common::overworld_art::resolve_mob_art_for(Some(id), None)
+                    .unwrap()
+                    .model
+                    .clone()
+            })
+            .collect();
+        assert_eq!(ids.len(), group.len(), "shared-body bosses share a model");
+    }
+    for pair in [["arctic_fox", "forest_fox"], ["arctic_hare", "sand_hare"], ["cave_salamander", "salamander"], ["roshwalr", "roshwalr_boss"]] {
+        let a = common::overworld_art::resolve_mob_art_for(Some(pair[0]), None).unwrap();
+        let b = common::overworld_art::resolve_mob_art_for(Some(pair[1]), None).unwrap();
+        assert_ne!(a.id, b.id);
+        assert_ne!(a.model, b.model);
+    }
+}
+
+#[test]
+fn all_sound_families_play_idle_attack_hurt_and_death() {
+    let manifest = common::overworld_art::manifest();
+    let sfx = fs::read_to_string(repo_path("assets/voxygen/audio/sfx.ron")).unwrap();
+    let mut families: Vec<_> = manifest
+        .mobs
+        .iter()
+        .map(|entry| entry.sound_family.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    families.sort();
+    assert_eq!(families.len(), 11, "expected 11 sound families");
+    for kind in ["Calm", "Angry", "Hurt", "Death"] {
+        assert_eq!(
+            sfx.matches(&format!("Utterance({kind}, Mob")).count(),
+            11,
+            "missing {kind} utterance for a family"
+        );
+    }
+    let mut checked = 0;
+    for family in &families {
+        for clip in ["idle", "attack", "hurt", "death"] {
+            let first = format!("voxygen.audio.sfx.overworld_mobs.{family}_{clip}_1");
+            assert!(sfx.contains(&first), "sfx.ron missing {first}");
+            assert!(
+                repo_path(&format!(
+                    "assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg"
+                ))
+                .is_file(),
+                "missing ogg for {family}_{clip}_1"
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 44);
+}

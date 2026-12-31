@@ -230,6 +230,7 @@ fn load_npc_bones(
         Body::Humanoid(body) => comp::humanoid::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -239,6 +240,7 @@ fn load_npc_bones(
         Body::QuadrupedSmall(body) => comp::quadruped_small::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -248,6 +250,7 @@ fn load_npc_bones(
         Body::QuadrupedMedium(body) => comp::quadruped_medium::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -257,6 +260,7 @@ fn load_npc_bones(
         Body::BirdMedium(body) => comp::bird_medium::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -266,6 +270,7 @@ fn load_npc_bones(
         Body::FishMedium(body) => comp::fish_medium::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -275,6 +280,7 @@ fn load_npc_bones(
         Body::Dragon(body) => comp::dragon::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -284,6 +290,7 @@ fn load_npc_bones(
         Body::BirdLarge(body) => comp::bird_large::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -293,6 +300,7 @@ fn load_npc_bones(
         Body::FishSmall(body) => comp::fish_small::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -302,6 +310,7 @@ fn load_npc_bones(
         Body::BipedLarge(body) => comp::biped_large::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -311,6 +320,7 @@ fn load_npc_bones(
         Body::BipedSmall(body) => comp::biped_small::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -320,6 +330,7 @@ fn load_npc_bones(
         Body::Object(body) => comp::object::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -329,6 +340,7 @@ fn load_npc_bones(
         Body::Golem(body) => comp::golem::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -338,6 +350,7 @@ fn load_npc_bones(
         Body::Theropod(body) => comp::theropod::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -347,6 +360,7 @@ fn load_npc_bones(
         Body::QuadrupedLow(body) => comp::quadruped_low::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -356,6 +370,7 @@ fn load_npc_bones(
         Body::Arthropod(body) => comp::arthropod::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },
@@ -365,6 +380,7 @@ fn load_npc_bones(
         Body::Crustacean(body) => comp::crustacean::Body::bone_meshes(
             &FigureKey {
                 body,
+                overworld_art: None,
                 item_key: None,
                 extra,
             },

@@ -54,7 +54,7 @@ use anim::{
 use common::{
     comp::{
         self, Body, CharacterActivity, CharacterState, Collider, Controller, Health, Inventory,
-        ItemKey, Last, LightAnimation, LightEmitter, Object, Ori, Outfit, PhysicsState, PickupItem,
+        ItemKey, Last, LightAnimation, Stats, LightEmitter, Object, Ori, Outfit, PhysicsState, PickupItem,
         PoiseState, Pos, Scale, ThrownItem, Vel,
         body::{self, parts::HeadState},
         inventory::slot::EquipSlot,
@@ -548,6 +548,7 @@ struct FigureReadData<'a> {
     velocities: ReadStorage<'a, Vel>,
     scales: ReadStorage<'a, Scale>,
     bodies: ReadStorage<'a, Body>,
+    stats: ReadStorage<'a, Stats>,
     character_states: ReadStorage<'a, CharacterState>,
     character_activitys: ReadStorage<'a, CharacterActivity>,
     last_character_states: ReadStorage<'a, Last<CharacterState>>,
@@ -598,6 +599,7 @@ impl FigureReadData<'_> {
             vel: self.velocities.get(entity)?,
             scale: self.scales.get(entity),
             body: self.bodies.get(entity)?,
+            stats: self.stats.get(entity),
             character_state: self.character_states.get(entity),
             character_activity: self.character_activitys.get(entity),
             last_character_state: self.last_character_states.get(entity),
@@ -626,6 +628,7 @@ impl FigureReadData<'_> {
             &self.velocities,
             self.scales.maybe(),
             &self.bodies,
+            self.stats.maybe(),
             self.character_states.maybe(),
             self.character_activitys.maybe(),
             self.last_character_states.maybe(),
@@ -655,6 +658,7 @@ impl FigureReadData<'_> {
                     vel,
                     scale,
                     body,
+                    stats,
                     character_state,
                     character_activity,
                     last_character_state,
@@ -681,6 +685,7 @@ impl FigureReadData<'_> {
                     vel,
                     scale,
                     body,
+                    stats,
                     character_state,
                     character_activity,
                     last_character_state,
@@ -710,6 +715,7 @@ struct FigureUpdateParams<'a> {
     vel: &'a Vel,
     scale: Option<&'a Scale>,
     body: &'a Body,
+    stats: Option<&'a Stats>,
     character_state: Option<&'a CharacterState>,
     character_activity: Option<&'a CharacterActivity>,
     last_character_state: Option<&'a Last<CharacterState>>,
@@ -1207,6 +1213,7 @@ impl FigureMgr {
             vel,
             scale,
             body,
+            stats,
             character_state: character,
             character_activity,
             last_character_state: last_character,
@@ -1225,6 +1232,7 @@ impl FigureMgr {
             heads,
         } = *entity_data;
 
+        let overworld_art = stats.and_then(|s| s.overworld_art.as_deref());
         let renderer = &mut *data.renderer;
         let tick = data.tick;
         let slow_jobs = data.slow_jobs;
@@ -1465,6 +1473,7 @@ impl FigureMgr {
                         slow_jobs,
                         None,
                         outfit,
+                        overworld_art,
                     );
 
                 let holding_lantern = inventory
@@ -2299,6 +2308,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -2540,6 +2550,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -2891,6 +2902,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -3319,6 +3331,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -3638,6 +3651,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -3721,6 +3735,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -4369,6 +4384,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state =
@@ -4457,6 +4473,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -4624,6 +4641,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -4844,6 +4862,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -5112,6 +5131,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -5510,6 +5530,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -5593,6 +5614,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state = self
@@ -6313,6 +6335,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state =
@@ -6548,6 +6571,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     None,
+                        overworld_art,
                 );
 
                 let state =
@@ -6677,6 +6701,7 @@ impl FigureMgr {
                     viewpoint_character_state,
                     slow_jobs,
                     item_key,
+                        overworld_art,
                 );
 
                 let state =
@@ -6851,6 +6876,7 @@ impl FigureMgr {
                         viewpoint_character_state,
                         slow_jobs,
                         None,
+                        overworld_art,
                     );
 
                     let state = self.states.plugin_states.entry(entity).or_insert_with(|| {
@@ -6951,6 +6977,10 @@ impl FigureMgr {
             .filter(|(_, _, _, _, health, _, _, _, _)| health.is_none_or(|h| !h.is_dead))
             .filter(|(_, _, _, _, _, _, _, _, obj)| !self.should_flicker(*time, *obj))
             .for_each(|(entity, pos, _, body, _, inventory, scale, collider, _)| {
+                let ow_art = ecs
+                    .read_storage::<Stats>()
+                    .get(entity)
+                    .and_then(|s| s.overworld_art.clone());
                 if let Some((bound, model, _)) = self.get_model_for_render(
                     tick,
                     camera,
@@ -6976,6 +7006,7 @@ impl FigureMgr {
                         },
                         _ => None,
                     },
+                    ow_art.as_deref(),
                 ) {
                     drawer.draw(model, bound);
                 }
@@ -7137,6 +7168,10 @@ impl FigureMgr {
             .filter(|(entity, _, _, _, _, _, _, _)| *entity != viewpoint_entity)
             .filter(|(_, _, _, _, _, _, _, obj)| !self.should_flicker(*time, *obj))
         {
+            let ow_art = ecs
+                .read_storage::<Stats>()
+                .get(entity)
+                .and_then(|s| s.overworld_art.clone());
             if let Some((bound, model, atlas)) = self.get_model_for_render(
                 tick,
                 camera,
@@ -7162,6 +7197,7 @@ impl FigureMgr {
                     },
                     _ => None,
                 },
+                ow_art.as_deref(),
             ) {
                 drawer.draw(model, bound, atlas);
             }
@@ -7198,6 +7234,10 @@ impl FigureMgr {
             let inventory_storage = ecs.read_storage::<Inventory>();
             let inventory = inventory_storage.get(viewpoint_entity);
 
+            let ow_art = ecs
+                .read_storage::<Stats>()
+                .get(viewpoint_entity)
+                .and_then(|s| s.overworld_art.clone());
             if let Some((bound, model, atlas)) = self.get_model_for_render(
                 tick,
                 camera,
@@ -7222,6 +7262,7 @@ impl FigureMgr {
                     },
                     _ => None,
                 },
+                ow_art.as_deref(),
             ) {
                 drawer.draw(model, bound, atlas);
                 /*renderer.render_player_shadow(
@@ -7251,6 +7292,7 @@ impl FigureMgr {
         mut_count: usize,
         filter_state: impl Fn(&FigureStateMeta) -> bool,
         item_key: Option<ItemKey>,
+        overworld_art: Option<&str>,
     ) -> Option<FigureModelRef<'_>> {
         let body = *body;
 
@@ -7328,6 +7370,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7347,6 +7390,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7366,6 +7410,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7385,6 +7430,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7404,6 +7450,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7423,6 +7470,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7442,6 +7490,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7461,6 +7510,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7480,6 +7530,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7499,6 +7550,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7518,6 +7570,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7537,6 +7590,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7556,6 +7610,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7575,6 +7630,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7594,6 +7650,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7613,6 +7670,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 None,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7632,6 +7690,7 @@ impl FigureMgr {
                                 viewpoint_camera_mode,
                                 character_state,
                                 item_key,
+                                    overworld_art,
                             )
                             .map(ModelEntryRef::Figure),
                     )
@@ -7653,6 +7712,7 @@ impl FigureMgr {
                                         CameraMode::default(),
                                         None,
                                         None,
+                                    overworld_art,
                                     )
                                     .map(ModelEntryRef::Terrain),
                             )
@@ -7673,6 +7733,7 @@ impl FigureMgr {
                                         CameraMode::default(),
                                         None,
                                         None,
+                                    overworld_art,
                                     )
                                     .map(ModelEntryRef::Terrain),
                             )
@@ -7704,6 +7765,7 @@ impl FigureMgr {
                                         viewpoint_camera_mode,
                                         character_state,
                                         item_key,
+                                    overworld_art,
                                     )
                                     .map(ModelEntryRef::Figure),
                             )
@@ -8477,7 +8539,8 @@ impl<S: Skeleton, D: FigureData> FigureState<S, D> {
 
         self.meta.squash = Lerp::lerp(*squash, self.meta.squash, 0.5f32.powf(*dt * 50.0));
 
-        // NOTE: As long as update() always gets called after get_or_create_model(), and
+        // NOTE: As long as update() always gets called after get_or_create_model(
+                        overworld_art,), and
         // visibility is not set again until after the model is rendered, we
         // know we don't pair the character model with invalid model state.
         //

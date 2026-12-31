@@ -155,6 +155,8 @@ pub struct FigureKey<Body> {
     pub item_key: Option<Arc<ItemKey>>,
     /// Extra state.
     pub extra: Option<Arc<CharacterCacheKey>>,
+    /// Overworld art manifest id, for per-entity models.
+    pub overworld_art: Option<Arc<str>>,
 }
 
 #[derive(Clone, Deserialize, Eq, Hash, PartialEq, Debug)]
@@ -367,6 +369,7 @@ where
         camera_mode: CameraMode,
         character_state: Option<&CharacterState>,
         item_key: Option<ItemKey>,
+        overworld_art: Option<&str>,
     ) -> Option<
         &'b <<Skel::Body as BodySpec>::ModelEntryFuture<LOD_COUNT> as ModelEntryFuture<
             LOD_COUNT,
@@ -381,6 +384,7 @@ where
             character_state,
             item_key,
             None,
+            overworld_art,
         )
     }
 
@@ -397,6 +401,7 @@ where
         character_state: Option<&CharacterState>,
         item_key: Option<ItemKey>,
         outfit: Option<&Outfit>,
+        overworld_art: Option<&str>,
     ) -> Option<
         &'b <<Skel::Body as BodySpec>::ModelEntryFuture<LOD_COUNT> as ModelEntryFuture<
             LOD_COUNT,
@@ -405,6 +410,7 @@ where
         // TODO: Use raw entries to avoid lots of allocation (among other things).
         let key = FigureKey {
             body,
+            overworld_art: overworld_art.map(Arc::from),
             item_key: item_key.map(Arc::new),
             extra: inventory.map(|inventory| {
                 Arc::new(CharacterCacheKey::from(
@@ -464,6 +470,7 @@ where
         character_state: Option<&CharacterState>,
         slow_jobs: impl Into<Option<&'d SlowJobPool>>,
         item_key: Option<ItemKey>,
+        overworld_art: Option<&str>,
     ) -> (FigureModelEntryLod<'c>, &'c Skel::Attr)
     where
         Skel::Attr: 'c,
@@ -483,6 +490,7 @@ where
             slow_jobs,
             item_key,
             None,
+            overworld_art,
         )
     }
 
@@ -500,6 +508,7 @@ where
         slow_jobs: impl Into<Option<&'d SlowJobPool>>,
         item_key: Option<ItemKey>,
         outfit: Option<&Outfit>,
+        overworld_art: Option<&str>,
     ) -> (FigureModelEntryLod<'c>, &'c Skel::Attr)
     where
         Skel::Attr: 'c,
@@ -573,7 +582,7 @@ where
                 let job = move || {
                     // First, load all the base vertex data.
                     let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
-                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body) {
+                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body, key.overworld_art.as_deref()) {
                         let main_bone = meshes
                             .iter()
                             .enumerate()
@@ -841,7 +850,7 @@ where
                 slow_jobs.spawn("FIGURE_MESHING", move || {
                     // First, load all the base vertex data.
                     let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
-                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body) {
+                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body, key.overworld_art.as_deref()) {
                         let main_bone = meshes
                             .iter()
                             .enumerate()
