@@ -3041,6 +3041,191 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_fishing_dock": (
+        output: ("common.items.blocks.fishing_dock", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_grain_farm": (
+        output: ("common.items.blocks.grain_farm", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_orchard": (
+        output: ("common.items.blocks.orchard", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_windmill": (
+        output: ("common.items.blocks.windmill", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_well": (
+        output: ("common.items.blocks.well", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_smithy": (
+        output: ("common.items.blocks.smithy", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_bakery": (
+        output: ("common.items.blocks.bakery", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_tailor": (
+        output: ("common.items.blocks.tailor", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_alchemist": (
+        output: ("common.items.blocks.alchemist", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_magic_shop": (
+        output: ("common.items.blocks.magic_shop", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_enchanter": (
+        output: ("common.items.blocks.enchanter", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_general_store": (
+        output: ("common.items.blocks.general_store", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_market_square": (
+        output: ("common.items.blocks.market_square", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_warehouse": (
+        output: ("common.items.blocks.warehouse", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_inn": (
+        output: ("common.items.blocks.inn", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_school": (
+        output: ("common.items.blocks.school", 1),
+        inputs: [],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_library": (
+        output: ("common.items.blocks.library", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_drama_stage": (
+        output: ("common.items.blocks.drama_stage", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_festival_grounds": (
+        output: ("common.items.blocks.festival_grounds", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_healers_clinic": (
+        output: ("common.items.blocks.healers_clinic", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_bathhouse": (
+        output: ("common.items.blocks.bathhouse", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
     "firedrop": (
         output: ("common.items.consumable.firedrop", 6),
         inputs: [

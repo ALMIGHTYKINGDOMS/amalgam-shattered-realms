@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Warehouse",
+    legacy_description: "A town warehouse for stored goods.",
+    kind: Block((
+        block: (kind: Wood, data: (130, 100, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

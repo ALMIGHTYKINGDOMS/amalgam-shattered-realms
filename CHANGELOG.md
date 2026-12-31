@@ -1,5 +1,17 @@
 # Changelog
 
+## [Kingdoms part 7: real town building, shops, schools, drama, and festivals] - 2026-12-31
+
+- Build jobs: place a plan inside the home claim with treasury coins and stored goods. Villagers walk to the plan and add work each game day; the panel shows builders, build speed, work progress, and a scaffold tag. More free villagers and higher happiness (plus school levels) raise build speed. Cancel refunds `cancel_refund_percent` (50%) of the coins and goods.
+- Claim expansion: the panel starts an expansion job; villagers clear the land and the claim half-extent moves out by `expansion_size_step` (4) on completion. Coin, goods, and work costs rise with claim size. Only one expansion job runs at a time.
+- Town building upgrades: completed town buildings take a second build job on the same spot, up to level 3, for coins and goods. Town buildings show level, price, stock, staff, and upgrade cost in the panel.
+- 21 new placeable town buildings with block items, recipes, and English text: fishing dock, grain farm, orchard, windmill, well, smithy, bakery, tailor, alchemist, magic shop, enchanter, general store, market square, warehouse, inn, school, library, drama stage, festival grounds, healer's clinic, and bathhouse.
+- Shops: bakery, tailor, alchemist, magic shop, general store, market square, and inn sell stock when staffed by a villager, pay `shop_tax_percent` (10%) tax to the treasury, restock daily, and sell extra to caravans when a trade pact is active. Magic shop stock rotates each week. The enchanter adds an ability to Rare or better gear for `enchant_cost_coins` (40) and a diamond.
+- School: free to build and free to attend; levels 1 to 3 add students, then a library wing, then a magic class that teaches the player a spell. Smarter villagers build faster, sell better, and unlock student, scholar, healer, mage, and officer jobs.
+- Drama stage and festival grounds: the drama stage puts on a short play about a real recent event (war victory, big harvest, or town life) for a happiness boost; festival grounds host a paid festival day for a bigger boost and a chance of new settlers.
+- Town needs: the panel lists simple requests with a pointer to what to build when food is low, happiness is low, there is no defence, or crime is high.
+- English stopgap text for all new lines is added to all 42 non-English locales. Server tests cover build cost and time, cancel refund, worker speed, expansion cost and border move, shop prices and tax, school happiness and job unlocks, and the drama/festival boost. Not viewed in a game window.
+
 ## [Kingdoms part 6: building levels, town growth, jobs, happiness, and founding] - 2026-12-31
 
 - Building levels: the farm, mine, storehouse, barracks, and town hall now go from level 1 to `max_building_level` (default 3). Each upgrade costs coins (`upgrade_base_coins` 60 plus `upgrade_coin_step` 40 per level) and any stored goods (`upgrade_base_goods` 8 plus `upgrade_goods_step` 4). Gains: farm crop and coin yield scale with farm level; mine ore scales with mine level; storehouse capacity adds its bonus per level; barracks max units gain `barracks_unit_bonus_per_level` (default 2) per level; town hall cuts contract job time by `town_hall_job_time_percent_per_level` (default 30%, floor 40%) and scales contract work needed. The panel shows levels and upgrade buttons.

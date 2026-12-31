@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Bakery",
+    legacy_description: "A bakery shop. It sells bread and pays tax to the treasury.",
+    kind: Block((
+        block: (kind: Wood, data: (200, 150, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

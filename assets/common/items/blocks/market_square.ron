@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Market Square",
+    legacy_description: "A market square. Shops around it sell more goods and pay tax.",
+    kind: Block((
+        block: (kind: Earth, data: (180, 140, 100)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

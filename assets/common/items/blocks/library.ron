@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Library",
+    legacy_description: "A town library. It helps scholars and students learn.",
+    kind: Block((
+        block: (kind: Wood, data: (160, 130, 100)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

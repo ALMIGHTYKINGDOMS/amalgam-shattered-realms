@@ -4075,6 +4075,24 @@ impl Hud {
                     kingdom_panel::Event::UpgradeBuilding(kind) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::UpgradeBuilding(kind),
                     )),
+                    kingdom_panel::Event::StartExpansion => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::StartExpansion,
+                    )),
+                    kingdom_panel::Event::CancelBuildJob(job) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::CancelBuildJob(job),
+                    )),
+                    kingdom_panel::Event::UpgradeTownBuilding(pos) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
+                    )),
+                    kingdom_panel::Event::PutOnPlay => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::PutOnPlay,
+                    )),
+                    kingdom_panel::Event::HoldFestival => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::HoldFestival,
+                    )),
+                    kingdom_panel::Event::EnchantGear => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::EnchantGear,
+                    )),
                 }
             }
         }

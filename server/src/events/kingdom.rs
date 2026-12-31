@@ -4,7 +4,10 @@ use common::{
     assets::{AssetExt, Ron},
     comp::{
         self, ChatType, Content, Player,
-        inventory::slot::{ArmorSlot, EquipSlot, InvSlotId},
+        inventory::{
+            item::Quality,
+            slot::{ArmorSlot, EquipSlot, InvSlotId},
+        },
         item::MaterialStatManifest,
         tool::AbilityMap,
     },
@@ -46,6 +49,23 @@ fn send_info(client: Option<&Client>, content: Content) {
     if let Some(client) = client {
         client.send_fallible(ServerGeneral::server_msg(ChatType::CommandInfo, content));
     }
+}
+
+fn rare_gear_name(inventory: &comp::Inventory) -> Option<String> {
+    inventory
+        .slots()
+        .flatten()
+        .find(|item| {
+            matches!(
+                item.quality(),
+                Quality::High | Quality::Epic | Quality::Legendary | Quality::Artifact
+            )
+        })
+        .and_then(|item| {
+            item.item_definition_id()
+                .itemdef_id()
+                .map(str::to_string)
+        })
 }
 
 fn count_inventory_item(inventory: &comp::Inventory, item_id: &str) -> u64 {
@@ -413,6 +433,144 @@ impl ServerEvent for KingdomActionEvent {
                                     [
                                         ("name", founded.name),
                                         ("size", size.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::StartExpansion => {
+                    match kingdoms.start_expansion(uuid, day) {
+                        Ok(job) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-expansion-started",
+                                    [
+                                        (
+                                            "size",
+                                            (job.target_half_extent.saturating_mul(2).saturating_add(1))
+                                                .to_string(),
+                                        ),
+                                        ("work", job.required_work.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::CancelBuildJob(job_id) => {
+                    match kingdoms.cancel_build_job(uuid, job_id) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-job-cancelled",
+                                    [
+                                        ("coins", report.refund_coins.to_string()),
+                                        ("goods", report.refund_goods.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::UpgradeTownBuilding(pos) => {
+                    match kingdoms.start_town_upgrade(uuid, pos, day) {
+                        Ok(job) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-upgrade-started",
+                                    [
+                                        ("level", job.target_level.to_string()),
+                                        ("work", job.required_work.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::PutOnPlay => {
+                    match kingdoms.put_on_play(uuid, day) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-drama-played",
+                                    [
+                                        ("event", report.event),
+                                        ("boost", report.boost.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::HoldFestival => {
+                    match kingdoms.hold_festival(uuid, day) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-festival-held",
+                                    [
+                                        ("cost", report.cost_coins.to_string()),
+                                        ("boost", report.boost.to_string()),
+                                        ("settlers", report.settlers.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::EnchantGear => {
+                    let gear = inventories
+                        .get(event.entity)
+                        .and_then(rare_gear_name);
+                    let Some(gear) = gear else {
+                        send_info(
+                            client,
+                            claim_error_message(common::kingdom::ClaimError::NotRareGear),
+                        );
+                        continue;
+                    };
+                    let material_item = kingdoms.config().enchant_material_item.clone();
+                    let material_ok = inventories
+                        .get(event.entity)
+                        .map(|inventory| count_inventory_item(inventory, &material_item) >= 1)
+                        .unwrap_or(false);
+                    match kingdoms.enchant_gear(uuid, &gear, material_ok, day) {
+                        Ok(report) => {
+                            if let Some(mut inventory) = inventories.get_mut(event.entity) {
+                                take_inventory_item(
+                                    &mut inventory,
+                                    &material_item,
+                                    1,
+                                    &ability_map,
+                                    &msm,
+                                );
+                            }
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-enchanted",
+                                    [
+                                        ("item", report.item),
+                                        ("ability", report.ability),
+                                        ("coins", report.cost_coins.to_string()),
                                     ],
                                 ),
                             );

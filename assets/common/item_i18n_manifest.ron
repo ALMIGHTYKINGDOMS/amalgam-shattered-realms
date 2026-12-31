@@ -49,6 +49,69 @@
             "common.items.blocks.gate",
         ): "common-items-blocks-gate",
         Simple(
+            "common.items.blocks.fishing_dock",
+        ): "common-items-blocks-fishing_dock",
+        Simple(
+            "common.items.blocks.grain_farm",
+        ): "common-items-blocks-grain_farm",
+        Simple(
+            "common.items.blocks.orchard",
+        ): "common-items-blocks-orchard",
+        Simple(
+            "common.items.blocks.windmill",
+        ): "common-items-blocks-windmill",
+        Simple(
+            "common.items.blocks.well",
+        ): "common-items-blocks-well",
+        Simple(
+            "common.items.blocks.smithy",
+        ): "common-items-blocks-smithy",
+        Simple(
+            "common.items.blocks.bakery",
+        ): "common-items-blocks-bakery",
+        Simple(
+            "common.items.blocks.tailor",
+        ): "common-items-blocks-tailor",
+        Simple(
+            "common.items.blocks.alchemist",
+        ): "common-items-blocks-alchemist",
+        Simple(
+            "common.items.blocks.magic_shop",
+        ): "common-items-blocks-magic_shop",
+        Simple(
+            "common.items.blocks.enchanter",
+        ): "common-items-blocks-enchanter",
+        Simple(
+            "common.items.blocks.general_store",
+        ): "common-items-blocks-general_store",
+        Simple(
+            "common.items.blocks.market_square",
+        ): "common-items-blocks-market_square",
+        Simple(
+            "common.items.blocks.warehouse",
+        ): "common-items-blocks-warehouse",
+        Simple(
+            "common.items.blocks.inn",
+        ): "common-items-blocks-inn",
+        Simple(
+            "common.items.blocks.school",
+        ): "common-items-blocks-school",
+        Simple(
+            "common.items.blocks.library",
+        ): "common-items-blocks-library",
+        Simple(
+            "common.items.blocks.drama_stage",
+        ): "common-items-blocks-drama_stage",
+        Simple(
+            "common.items.blocks.festival_grounds",
+        ): "common-items-blocks-festival_grounds",
+        Simple(
+            "common.items.blocks.healers_clinic",
+        ): "common-items-blocks-healers_clinic",
+        Simple(
+            "common.items.blocks.bathhouse",
+        ): "common-items-blocks-bathhouse",
+        Simple(
             "common.items.testing.test_bag_18_slot",
         ): "common-items-testing-test_bag_18_slot",
         Simple(

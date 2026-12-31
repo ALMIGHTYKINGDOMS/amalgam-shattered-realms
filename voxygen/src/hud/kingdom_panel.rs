@@ -1,8 +1,10 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
 use common::kingdom::{
-    ArmyPhase, BuildingKind, ContractKind, KingdomRole, KingdomShortage, KingdomView, UnitKind,
+    ArmyPhase, BuildingKind, ContractKind, KingdomRole, KingdomShortage, KingdomView,
+    TownNeedKind, UnitKind,
 };
+use vek::Vec3;
 use std::cell::RefCell;
 use common::uuid::Uuid;
 use conrod_core::{
@@ -35,6 +37,12 @@ widget_ids! {
         contract_btns[],
         foreign_trade_btn,
         upgrade_btns[],
+        job_cancel_btns[],
+        expand_btn,
+        town_upgrade_btns[],
+        play_btn,
+        festival_btn,
+        enchant_btn,
         found_name_input,
         found_btn,
         peace_btn,
@@ -89,6 +97,12 @@ pub enum Event {
     DeliverContract(Uuid),
     FoundKingdom(String),
     UpgradeBuilding(BuildingKind),
+    StartExpansion,
+    CancelBuildJob(Uuid),
+    UpgradeTownBuilding(Vec3<i32>),
+    PutOnPlay,
+    HoldFestival,
+    EnchantGear,
     Close,
 }
 
@@ -455,6 +469,147 @@ impl Widget for KingdomPanel<'_> {
                     .to_string()
             };
             lines.push(storehouse);
+            for need in &view.town_needs {
+                let key = match need {
+                    TownNeedKind::FoodLow => "hud-kingdom-need-food",
+                    TownNeedKind::HappinessLow => "hud-kingdom-need-happiness",
+                    TownNeedKind::NoDefence => "hud-kingdom-need-defence",
+                    TownNeedKind::CrimeHigh => "hud-kingdom-need-crime",
+                };
+                lines.push(self.i18n.get_msg(key).to_string());
+            }
+            if view.school_level > 0 || view.builders > 0 || !view.build_jobs.is_empty() {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-builders",
+                            &i18n::fluent_args! {
+                                "builders" => view.builders.to_string(),
+                                "speed" => view.build_speed_percent.to_string(),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            for job in view.build_jobs.iter().take(3) {
+                let name = if job.is_expansion {
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-job-expand",
+                            &i18n::fluent_args! {
+                                "size" => (job.target_half_extent * 2 + 1).to_string(),
+                            },
+                        )
+                        .to_string()
+                } else {
+                    self.i18n.get_msg(&job.name_key).to_string()
+                };
+                let scaffold = if job.scaffold { " [scaffold]" } else { "" };
+                lines.push(format!(
+                    "{name} ({}, {}) {job_progress}%{scaffold} [{}/{}]",
+                    job.pos.x,
+                    job.pos.y,
+                    job.work_done,
+                    job.required_work,
+                    job_progress = job.progress_percent,
+                ));
+            }
+            for building in view.town_buildings.iter().take(4) {
+                let stock: u64 = building.stock.iter().map(|(_, amount)| *amount).sum();
+                let staff = if building.is_shop {
+                    self.i18n
+                        .get_msg(if building.staffed {
+                            "hud-kingdom-shop-staffed"
+                        } else {
+                            "hud-kingdom-shop-unstaffed"
+                        })
+                        .to_string()
+                } else {
+                    String::new()
+                };
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-town-building",
+                            &i18n::fluent_args! {
+                                "name" => self.i18n.get_msg(&building.name_key).to_string(),
+                                "level" => building.level.to_string(),
+                                "x" => building.pos.x.to_string(),
+                                "y" => building.pos.y.to_string(),
+                                "price" => building.price.to_string(),
+                                "stock" => stock.to_string(),
+                                "staff" => staff,
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            if view.school_level > 0 {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-school",
+                            &i18n::fluent_args! {
+                                "level" => view.school_level.to_string(),
+                                "students" => view.school_students.to_string(),
+                                "jobs" => view.school_job_unlocks.join(", "),
+                                "spell" => view.learned_spells.join(", "),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            if !view.learned_spells.is_empty() || view.drama_boost_until > 0 || view.festival_boost_until > 0 {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-drama",
+                            &i18n::fluent_args! {
+                                "boost" => view.drama_boost.to_string(),
+                                "until" => view.drama_boost_until.to_string(),
+                                "event" => view.drama_event.clone(),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            if view.festival_boost_until > 0 {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-festival",
+                            &i18n::fluent_args! {
+                                "boost" => view.festival_boost.to_string(),
+                                "until" => view.festival_boost_until.to_string(),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            if let Some(target) = view.expansion_target && view.can_expand {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-job-expand",
+                            &i18n::fluent_args! {
+                                "size" => (target * 2 + 1).to_string(),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
+            if !view.enchanted_abilities.is_empty() {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-enchanted",
+                            &i18n::fluent_args! {
+                                "abilities" => view.enchanted_abilities.join(", "),
+                            },
+                        )
+                        .to_string(),
+                );
+            }
             lines.push(
                 self.i18n
                     .get_msg_ctx(
@@ -676,7 +831,7 @@ impl Widget for KingdomPanel<'_> {
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
             let y = 46.0 + i as f64 * 16.5;
-            if y > 670.0 {
+            if y > 560.0 {
                 break;
             }
             if status_index == Some(i) {
@@ -1142,6 +1297,174 @@ impl Widget for KingdomPanel<'_> {
                         .was_clicked()
                     {
                         events.push(Event::UpgradeBuilding(building.kind));
+                    }
+                }
+            }
+            if !view.is_foreign {
+                for (i, job) in view.build_jobs.iter().take(3).enumerate() {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-cancel-job-btn",
+                            &i18n::fluent_args! {
+                                "coins" => job.refund_coins.to_string(),
+                                "goods" => job.refund_goods.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(200.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + i as f64 * 208.0,
+                            356.0,
+                        )
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.job_cancel_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::CancelBuildJob(job.id));
+                    }
+                }
+                if view.can_expand
+                    && let Some(target) = view.expansion_target
+                {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-expand-btn",
+                            &i18n::fluent_args! {
+                                "size" => (target * 2 + 1).to_string(),
+                                "coins" => view.expansion_cost_coins.to_string(),
+                                "goods" => view.expansion_cost_goods.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(260.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 14.0, 390.0)
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.expand_btn, ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::StartExpansion);
+                    }
+                }
+                for (i, building) in view
+                    .town_buildings
+                    .iter()
+                    .filter(|building| building.level < building.max_level)
+                    .take(5)
+                    .enumerate()
+                {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-upgrade-town-btn",
+                            &i18n::fluent_args! {
+                                "name" => self.i18n.get_msg(&building.name_key).to_string(),
+                                "level" => (building.level + 1).to_string(),
+                                "coins" => building.next_cost_coins.to_string(),
+                                "goods" => building.next_cost_goods.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(164.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + i as f64 * 170.0,
+                            424.0,
+                        )
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(9))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.town_upgrade_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::UpgradeTownBuilding(building.pos));
+                    }
+                }
+                let has_drama = view
+                    .town_buildings
+                    .iter()
+                    .any(|building| building.kind == common::kingdom::TownBuildingKind::DramaStage);
+                if has_drama
+                    && Button::image(self.imgs.pixel)
+                        .w_h(150.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 286.0, 390.0)
+                        .label(self.i18n.get_msg("hud-kingdom-play-btn").as_ref())
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.play_btn, ui)
+                        .was_clicked()
+                {
+                    events.push(Event::PutOnPlay);
+                }
+                let has_festival = view.town_buildings.iter().any(|building| {
+                    building.kind == common::kingdom::TownBuildingKind::FestivalGrounds
+                });
+                if has_festival {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-festival-btn",
+                            &i18n::fluent_args! {
+                                "coins" => view.festival_cost_coins.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(170.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 446.0, 390.0)
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.festival_btn, ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::HoldFestival);
+                    }
+                }
+                let has_enchanter = view.town_buildings.iter().any(|building| {
+                    building.kind == common::kingdom::TownBuildingKind::Enchanter
+                });
+                if has_enchanter {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-enchant-btn",
+                            &i18n::fluent_args! {
+                                "coins" => view.enchant_cost_coins.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(234.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 626.0, 390.0)
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.enchant_btn, ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::EnchantGear);
                     }
                 }
             }

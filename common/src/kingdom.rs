@@ -304,6 +304,339 @@ impl StructureKind {
     }
 }
 
+/// Town buildings that are placed as plans and built by villagers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TownBuildingKind {
+    FishingDock,
+    GrainFarm,
+    Orchard,
+    Windmill,
+    Well,
+    Smithy,
+    Bakery,
+    Tailor,
+    Alchemist,
+    MagicShop,
+    Enchanter,
+    GeneralStore,
+    MarketSquare,
+    Warehouse,
+    Inn,
+    School,
+    Library,
+    DramaStage,
+    FestivalGrounds,
+    HealersClinic,
+    Bathhouse,
+}
+
+impl TownBuildingKind {
+    pub const ALL: [TownBuildingKind; 21] = [
+        TownBuildingKind::FishingDock,
+        TownBuildingKind::GrainFarm,
+        TownBuildingKind::Orchard,
+        TownBuildingKind::Windmill,
+        TownBuildingKind::Well,
+        TownBuildingKind::Smithy,
+        TownBuildingKind::Bakery,
+        TownBuildingKind::Tailor,
+        TownBuildingKind::Alchemist,
+        TownBuildingKind::MagicShop,
+        TownBuildingKind::Enchanter,
+        TownBuildingKind::GeneralStore,
+        TownBuildingKind::MarketSquare,
+        TownBuildingKind::Warehouse,
+        TownBuildingKind::Inn,
+        TownBuildingKind::School,
+        TownBuildingKind::Library,
+        TownBuildingKind::DramaStage,
+        TownBuildingKind::FestivalGrounds,
+        TownBuildingKind::HealersClinic,
+        TownBuildingKind::Bathhouse,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            TownBuildingKind::FishingDock => "fishing_dock",
+            TownBuildingKind::GrainFarm => "grain_farm",
+            TownBuildingKind::Orchard => "orchard",
+            TownBuildingKind::Windmill => "windmill",
+            TownBuildingKind::Well => "well",
+            TownBuildingKind::Smithy => "smithy",
+            TownBuildingKind::Bakery => "bakery",
+            TownBuildingKind::Tailor => "tailor",
+            TownBuildingKind::Alchemist => "alchemist",
+            TownBuildingKind::MagicShop => "magic_shop",
+            TownBuildingKind::Enchanter => "enchanter",
+            TownBuildingKind::GeneralStore => "general_store",
+            TownBuildingKind::MarketSquare => "market_square",
+            TownBuildingKind::Warehouse => "warehouse",
+            TownBuildingKind::Inn => "inn",
+            TownBuildingKind::School => "school",
+            TownBuildingKind::Library => "library",
+            TownBuildingKind::DramaStage => "drama_stage",
+            TownBuildingKind::FestivalGrounds => "festival_grounds",
+            TownBuildingKind::HealersClinic => "healers_clinic",
+            TownBuildingKind::Bathhouse => "bathhouse",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            TownBuildingKind::FishingDock => "common-items-blocks-fishing_dock",
+            TownBuildingKind::GrainFarm => "common-items-blocks-grain_farm",
+            TownBuildingKind::Orchard => "common-items-blocks-orchard",
+            TownBuildingKind::Windmill => "common-items-blocks-windmill",
+            TownBuildingKind::Well => "common-items-blocks-well",
+            TownBuildingKind::Smithy => "common-items-blocks-smithy",
+            TownBuildingKind::Bakery => "common-items-blocks-bakery",
+            TownBuildingKind::Tailor => "common-items-blocks-tailor",
+            TownBuildingKind::Alchemist => "common-items-blocks-alchemist",
+            TownBuildingKind::MagicShop => "common-items-blocks-magic_shop",
+            TownBuildingKind::Enchanter => "common-items-blocks-enchanter",
+            TownBuildingKind::GeneralStore => "common-items-blocks-general_store",
+            TownBuildingKind::MarketSquare => "common-items-blocks-market_square",
+            TownBuildingKind::Warehouse => "common-items-blocks-warehouse",
+            TownBuildingKind::Inn => "common-items-blocks-inn",
+            TownBuildingKind::School => "common-items-blocks-school",
+            TownBuildingKind::Library => "common-items-blocks-library",
+            TownBuildingKind::DramaStage => "common-items-blocks-drama_stage",
+            TownBuildingKind::FestivalGrounds => "common-items-blocks-festival_grounds",
+            TownBuildingKind::HealersClinic => "common-items-blocks-healers_clinic",
+            TownBuildingKind::Bathhouse => "common-items-blocks-bathhouse",
+        }
+    }
+
+    pub fn item_id(self) -> &'static str {
+        match self {
+            TownBuildingKind::FishingDock => "common.items.blocks.fishing_dock",
+            TownBuildingKind::GrainFarm => "common.items.blocks.grain_farm",
+            TownBuildingKind::Orchard => "common.items.blocks.orchard",
+            TownBuildingKind::Windmill => "common.items.blocks.windmill",
+            TownBuildingKind::Well => "common.items.blocks.well",
+            TownBuildingKind::Smithy => "common.items.blocks.smithy",
+            TownBuildingKind::Bakery => "common.items.blocks.bakery",
+            TownBuildingKind::Tailor => "common.items.blocks.tailor",
+            TownBuildingKind::Alchemist => "common.items.blocks.alchemist",
+            TownBuildingKind::MagicShop => "common.items.blocks.magic_shop",
+            TownBuildingKind::Enchanter => "common.items.blocks.enchanter",
+            TownBuildingKind::GeneralStore => "common.items.blocks.general_store",
+            TownBuildingKind::MarketSquare => "common.items.blocks.market_square",
+            TownBuildingKind::Warehouse => "common.items.blocks.warehouse",
+            TownBuildingKind::Inn => "common.items.blocks.inn",
+            TownBuildingKind::School => "common.items.blocks.school",
+            TownBuildingKind::Library => "common.items.blocks.library",
+            TownBuildingKind::DramaStage => "common.items.blocks.drama_stage",
+            TownBuildingKind::FestivalGrounds => "common.items.blocks.festival_grounds",
+            TownBuildingKind::HealersClinic => "common.items.blocks.healers_clinic",
+            TownBuildingKind::Bathhouse => "common.items.blocks.bathhouse",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.id() == id.trim().to_ascii_lowercase())
+    }
+
+    pub fn from_item(item: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.item_id() == item)
+    }
+
+    pub fn block(self) -> Block {
+        let color = match self {
+            TownBuildingKind::FishingDock => (90, 120, 140),
+            TownBuildingKind::GrainFarm => (170, 150, 70),
+            TownBuildingKind::Orchard => (90, 140, 70),
+            TownBuildingKind::Windmill => (190, 180, 150),
+            TownBuildingKind::Well => (110, 130, 150),
+            TownBuildingKind::Smithy => (130, 80, 60),
+            TownBuildingKind::Bakery => (200, 150, 90),
+            TownBuildingKind::Tailor => (140, 90, 150),
+            TownBuildingKind::Alchemist => (100, 160, 130),
+            TownBuildingKind::MagicShop => (90, 70, 160),
+            TownBuildingKind::Enchanter => (150, 90, 200),
+            TownBuildingKind::GeneralStore => (170, 120, 80),
+            TownBuildingKind::MarketSquare => (180, 140, 100),
+            TownBuildingKind::Warehouse => (130, 100, 70),
+            TownBuildingKind::Inn => (160, 110, 80),
+            TownBuildingKind::School => (210, 180, 120),
+            TownBuildingKind::Library => (160, 130, 100),
+            TownBuildingKind::DramaStage => (180, 70, 80),
+            TownBuildingKind::FestivalGrounds => (200, 110, 150),
+            TownBuildingKind::HealersClinic => (210, 220, 220),
+            TownBuildingKind::Bathhouse => (120, 170, 190),
+        };
+        let block_kind = match self {
+            TownBuildingKind::GrainFarm
+            | TownBuildingKind::Orchard
+            | TownBuildingKind::MarketSquare
+            | TownBuildingKind::FestivalGrounds => BlockKind::Earth,
+            TownBuildingKind::Well
+            | TownBuildingKind::Smithy
+            | TownBuildingKind::Alchemist
+            | TownBuildingKind::MagicShop
+            | TownBuildingKind::Enchanter
+            | TownBuildingKind::HealersClinic
+            | TownBuildingKind::Bathhouse => BlockKind::Rock,
+            _ => BlockKind::Wood,
+        };
+        Block::new(block_kind, Rgb::new(color.0, color.1, color.2))
+    }
+
+    pub fn from_block(block: Block) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.block() == block)
+    }
+
+    pub fn is_shop(self) -> bool {
+        matches!(
+            self,
+            TownBuildingKind::Bakery
+                | TownBuildingKind::Tailor
+                | TownBuildingKind::Alchemist
+                | TownBuildingKind::MagicShop
+                | TownBuildingKind::GeneralStore
+                | TownBuildingKind::MarketSquare
+                | TownBuildingKind::Inn
+        )
+    }
+
+    pub fn is_school(self) -> bool { matches!(self, TownBuildingKind::School) }
+
+    pub fn base_price(self) -> u64 {
+        match self {
+            TownBuildingKind::Bakery => 6,
+            TownBuildingKind::Tailor => 12,
+            TownBuildingKind::Alchemist => 15,
+            TownBuildingKind::MagicShop => 30,
+            TownBuildingKind::GeneralStore => 8,
+            TownBuildingKind::MarketSquare => 5,
+            TownBuildingKind::Inn => 7,
+            _ => 0,
+        }
+    }
+
+    pub fn stock_item(self) -> &'static str {
+        match self {
+            TownBuildingKind::Bakery | TownBuildingKind::Inn => "common.items.food.cheese",
+            TownBuildingKind::Tailor | TownBuildingKind::MarketSquare => "common.items.food.carrot",
+            TownBuildingKind::Alchemist => "common.items.consumable.potion_minor",
+            TownBuildingKind::MagicShop | TownBuildingKind::GeneralStore => "common.items.food.apple",
+            _ => "common.items.log.wood",
+        }
+    }
+}
+
+/// The kind of work a build job does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildJobKind {
+    NewBuilding(TownBuildingKind),
+    UpgradeBuilding(TownBuildingKind),
+    ExpandClaim,
+}
+
+/// One active build job. Villagers walk to `pos` and add work over game days.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildJob {
+    pub id: Uuid,
+    pub kind: BuildJobKind,
+    pub pos: Vec3<i32>,
+    #[serde(default)]
+    pub target_level: u32,
+    #[serde(default)]
+    pub target_half_extent: i32,
+    pub required_work: u64,
+    #[serde(default)]
+    pub work_done: u64,
+    pub paid_coins: u64,
+    pub paid_goods: u64,
+    pub started_day: u64,
+    #[serde(default)]
+    pub scaffold: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BuildCancelReport {
+    pub refund_coins: u64,
+    pub refund_goods: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DramaReport {
+    pub event: String,
+    pub boost: u32,
+    pub until_day: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FestivalReport {
+    pub boost: u32,
+    pub until_day: u64,
+    pub settlers: u32,
+    pub cost_coins: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnchantReport {
+    pub item: String,
+    pub ability: String,
+    pub cost_coins: u64,
+}
+
+impl BuildJob {
+    pub fn progress_percent(&self) -> u32 {
+        if self.required_work == 0 {
+            return 100;
+        }
+        ((self.work_done.saturating_mul(100) / self.required_work).min(100)) as u32
+    }
+
+    pub fn label_key(&self) -> &'static str {
+        match self.kind {
+            BuildJobKind::NewBuilding(_) => "hud-kingdom-job-build",
+            BuildJobKind::UpgradeBuilding(_) => "hud-kingdom-job-upgrade",
+            BuildJobKind::ExpandClaim => "hud-kingdom-job-expand",
+        }
+    }
+}
+
+/// One completed town building with its level, shop stock, and price.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TownBuilding {
+    pub kind: TownBuildingKind,
+    pub pos: Vec3<i32>,
+    #[serde(default = "default_building_level")]
+    pub level: u32,
+    #[serde(default)]
+    pub price: u64,
+    #[serde(default)]
+    pub stock: BTreeMap<String, u64>,
+    #[serde(default)]
+    pub staffed: bool,
+    #[serde(default)]
+    pub last_magic_week: u64,
+    #[serde(default)]
+    pub completed_day: u64,
+}
+
+/// A town need shown in the panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TownNeedKind {
+    FoodLow,
+    HappinessLow,
+    NoDefence,
+    CrimeHigh,
+}
+
+impl TownNeedKind {
+    pub fn key(self) -> &'static str {
+        match self {
+            TownNeedKind::FoodLow => "hud-kingdom-need-food",
+            TownNeedKind::HappinessLow => "hud-kingdom-need-happiness",
+            TownNeedKind::NoDefence => "hud-kingdom-need-defence",
+            TownNeedKind::CrimeHigh => "hud-kingdom-need-crime",
+        }
+    }
+}
+
 /// Data-driven stats, cost, and upkeep for one unit type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitTypeConfig {
@@ -338,6 +671,13 @@ pub enum KingdomLogKind {
     Succession,
     ContractCompleted,
     TaxChanged,
+    BuildPlanPlaced,
+    BuildCompleted,
+    BuildingUpgraded,
+    ClaimExpanded,
+    DramaPlayed,
+    FestivalHeld,
+    Enchanted,
 }
 
 impl KingdomLogKind {
@@ -361,6 +701,13 @@ impl KingdomLogKind {
             KingdomLogKind::Succession => "hud-kingdom-log-succession",
             KingdomLogKind::ContractCompleted => "hud-kingdom-log-contract_completed",
             KingdomLogKind::TaxChanged => "hud-kingdom-log-tax_changed",
+            KingdomLogKind::BuildPlanPlaced => "hud-kingdom-log-build_plan_placed",
+            KingdomLogKind::BuildCompleted => "hud-kingdom-log-build_completed",
+            KingdomLogKind::BuildingUpgraded => "hud-kingdom-log-building_upgraded",
+            KingdomLogKind::ClaimExpanded => "hud-kingdom-log-claim_expanded",
+            KingdomLogKind::DramaPlayed => "hud-kingdom-log-drama_played",
+            KingdomLogKind::FestivalHeld => "hud-kingdom-log-festival_held",
+            KingdomLogKind::Enchanted => "hud-kingdom-log-enchanted",
         }
     }
 }
@@ -555,7 +902,146 @@ pub struct KingdomConfig {
     pub founding_goods_item: String,
     #[serde(default = "default_max_invited_members")]
     pub max_invited_members: u32,
+    #[serde(default = "default_build_base_coins")]
+    pub build_base_coins: u64,
+    #[serde(default = "default_build_coin_step")]
+    pub build_coin_step: u64,
+    #[serde(default = "default_build_base_goods")]
+    pub build_base_goods: u64,
+    #[serde(default = "default_build_goods_step")]
+    pub build_goods_step: u64,
+    #[serde(default = "default_build_work")]
+    pub build_work: u64,
+    #[serde(default = "default_build_work_per_villager")]
+    pub build_work_per_villager: u64,
+    #[serde(default = "default_build_max_workers_per_job")]
+    pub build_max_workers_per_job: u32,
+    #[serde(default = "default_cancel_refund_percent")]
+    pub cancel_refund_percent: u32,
+    #[serde(default = "default_build_goods_refund_item")]
+    pub build_goods_refund_item: String,
+    #[serde(default = "default_town_building_max_level")]
+    pub town_building_max_level: u32,
+    #[serde(default = "default_town_upgrade_work")]
+    pub town_upgrade_work: u64,
+    #[serde(default = "default_expansion_base_coins")]
+    pub expansion_base_coins: u64,
+    #[serde(default = "default_expansion_coin_step")]
+    pub expansion_coin_step: u64,
+    #[serde(default = "default_expansion_base_goods")]
+    pub expansion_base_goods: u64,
+    #[serde(default = "default_expansion_goods_step")]
+    pub expansion_goods_step: u64,
+    #[serde(default = "default_expansion_size_step")]
+    pub expansion_size_step: i32,
+    #[serde(default = "default_expansion_work_base")]
+    pub expansion_work_base: u64,
+    #[serde(default = "default_expansion_work_step")]
+    pub expansion_work_step: u64,
+    #[serde(default = "default_school_students_per_level")]
+    pub school_students_per_level: u32,
+    #[serde(default = "default_library_students_bonus")]
+    pub library_students_bonus: u32,
+    #[serde(default = "default_school_build_speed_percent")]
+    pub school_build_speed_percent: u32,
+    #[serde(default = "default_school_sales_percent")]
+    pub school_sales_percent: u32,
+    #[serde(default = "default_school_happiness")]
+    pub school_happiness: u32,
+    #[serde(default = "default_library_happiness")]
+    pub library_happiness: u32,
+    #[serde(default = "default_magic_class_spell")]
+    pub magic_class_spell: String,
+    #[serde(default = "default_drama_boost")]
+    pub drama_boost: u32,
+    #[serde(default = "default_drama_days")]
+    pub drama_days: u64,
+    #[serde(default = "default_drama_war_days")]
+    pub drama_war_days: u64,
+    #[serde(default = "default_big_harvest_threshold")]
+    pub big_harvest_threshold: u64,
+    #[serde(default = "default_festival_cost_coins")]
+    pub festival_cost_coins: u64,
+    #[serde(default = "default_festival_boost")]
+    pub festival_boost: u32,
+    #[serde(default = "default_festival_days")]
+    pub festival_days: u64,
+    #[serde(default = "default_festival_settler_percent")]
+    pub festival_settler_percent: u32,
+    #[serde(default = "default_shop_tax_percent")]
+    pub shop_tax_percent: u32,
+    #[serde(default = "default_shop_daily_sales")]
+    pub shop_daily_sales: u32,
+    #[serde(default = "default_shop_restock_amount")]
+    pub shop_restock_amount: u32,
+    #[serde(default = "default_shop_caravan_sales_bonus")]
+    pub shop_caravan_sales_bonus: u32,
+    #[serde(default = "default_magic_shop_week_days")]
+    pub magic_shop_week_days: u64,
+    #[serde(default = "default_magic_shop_stock")]
+    pub magic_shop_stock: Vec<String>,
+    #[serde(default = "default_enchant_cost_coins")]
+    pub enchant_cost_coins: u64,
+    #[serde(default = "default_enchant_material_item")]
+    pub enchant_material_item: String,
+    #[serde(default = "default_food_low_threshold")]
+    pub food_low_threshold: u64,
+    #[serde(default = "default_crime_villagers_threshold")]
+    pub crime_villagers_threshold: u32,
 }
+
+fn default_build_base_coins() -> u64 { 40 }
+fn default_build_coin_step() -> u64 { 4 }
+fn default_build_base_goods() -> u64 { 4 }
+fn default_build_goods_step() -> u64 { 1 }
+fn default_build_work() -> u64 { 40 }
+fn default_build_work_per_villager() -> u64 { 20 }
+fn default_build_max_workers_per_job() -> u32 { 2 }
+fn default_cancel_refund_percent() -> u32 { 50 }
+fn default_build_goods_refund_item() -> String { "common.items.log.wood".to_string() }
+fn default_town_building_max_level() -> u32 { 3 }
+fn default_town_upgrade_work() -> u64 { 60 }
+fn default_expansion_base_coins() -> u64 { 80 }
+fn default_expansion_coin_step() -> u64 { 50 }
+fn default_expansion_base_goods() -> u64 { 10 }
+fn default_expansion_goods_step() -> u64 { 5 }
+fn default_expansion_size_step() -> i32 { 4 }
+fn default_expansion_work_base() -> u64 { 40 }
+fn default_expansion_work_step() -> u64 { 20 }
+fn default_school_students_per_level() -> u32 { 5 }
+fn default_library_students_bonus() -> u32 { 5 }
+fn default_school_build_speed_percent() -> u32 { 10 }
+fn default_school_sales_percent() -> u32 { 10 }
+fn default_school_happiness() -> u32 { 5 }
+fn default_library_happiness() -> u32 { 10 }
+fn default_magic_class_spell() -> String { "Ember Bolt".to_string() }
+fn default_drama_boost() -> u32 { 10 }
+fn default_drama_days() -> u64 { 3 }
+fn default_drama_war_days() -> u64 { 30 }
+fn default_big_harvest_threshold() -> u64 { 10 }
+fn default_festival_cost_coins() -> u64 { 50 }
+fn default_festival_boost() -> u32 { 20 }
+fn default_festival_days() -> u64 { 2 }
+fn default_festival_settler_percent() -> u32 { 50 }
+fn default_shop_tax_percent() -> u32 { 10 }
+fn default_shop_daily_sales() -> u32 { 2 }
+fn default_shop_restock_amount() -> u32 { 4 }
+fn default_shop_caravan_sales_bonus() -> u32 { 1 }
+fn default_magic_shop_week_days() -> u64 { 7 }
+fn default_magic_shop_stock() -> Vec<String> {
+    vec![
+        "Spell Book: Ember Bolt".to_string(),
+        "Spell Book: Frost Ward".to_string(),
+        "Spell Book: Stone Skin".to_string(),
+        "Wand: Spark".to_string(),
+        "Wand: Gloom".to_string(),
+        "Wand: Gust".to_string(),
+    ]
+}
+fn default_enchant_cost_coins() -> u64 { 40 }
+fn default_enchant_material_item() -> String { "common.items.mineral.gem.diamond".to_string() }
+fn default_food_low_threshold() -> u64 { 5 }
+fn default_crime_villagers_threshold() -> u32 { 4 }
 
 fn default_trade_goods_item() -> String { "common.items.food.carrot".to_string() }
 fn default_trade_goods_amount() -> u32 { 4 }
@@ -745,6 +1231,49 @@ impl Default for KingdomConfig {
             founding_cost_goods: default_founding_cost_goods(),
             founding_goods_item: default_founding_goods_item(),
             max_invited_members: default_max_invited_members(),
+            build_base_coins: default_build_base_coins(),
+            build_coin_step: default_build_coin_step(),
+            build_base_goods: default_build_base_goods(),
+            build_goods_step: default_build_goods_step(),
+            build_work: default_build_work(),
+            build_work_per_villager: default_build_work_per_villager(),
+            build_max_workers_per_job: default_build_max_workers_per_job(),
+            cancel_refund_percent: default_cancel_refund_percent(),
+            build_goods_refund_item: default_build_goods_refund_item(),
+            town_building_max_level: default_town_building_max_level(),
+            town_upgrade_work: default_town_upgrade_work(),
+            expansion_base_coins: default_expansion_base_coins(),
+            expansion_coin_step: default_expansion_coin_step(),
+            expansion_base_goods: default_expansion_base_goods(),
+            expansion_goods_step: default_expansion_goods_step(),
+            expansion_size_step: default_expansion_size_step(),
+            expansion_work_base: default_expansion_work_base(),
+            expansion_work_step: default_expansion_work_step(),
+            school_students_per_level: default_school_students_per_level(),
+            library_students_bonus: default_library_students_bonus(),
+            school_build_speed_percent: default_school_build_speed_percent(),
+            school_sales_percent: default_school_sales_percent(),
+            school_happiness: default_school_happiness(),
+            library_happiness: default_library_happiness(),
+            magic_class_spell: default_magic_class_spell(),
+            drama_boost: default_drama_boost(),
+            drama_days: default_drama_days(),
+            drama_war_days: default_drama_war_days(),
+            big_harvest_threshold: default_big_harvest_threshold(),
+            festival_cost_coins: default_festival_cost_coins(),
+            festival_boost: default_festival_boost(),
+            festival_days: default_festival_days(),
+            festival_settler_percent: default_festival_settler_percent(),
+            shop_tax_percent: default_shop_tax_percent(),
+            shop_daily_sales: default_shop_daily_sales(),
+            shop_restock_amount: default_shop_restock_amount(),
+            shop_caravan_sales_bonus: default_shop_caravan_sales_bonus(),
+            magic_shop_week_days: default_magic_shop_week_days(),
+            magic_shop_stock: default_magic_shop_stock(),
+            enchant_cost_coins: default_enchant_cost_coins(),
+            enchant_material_item: default_enchant_material_item(),
+            food_low_threshold: default_food_low_threshold(),
+            crime_villagers_threshold: default_crime_villagers_threshold(),
         }
     }
 }
@@ -971,6 +1500,13 @@ pub struct FarmYieldReport {
     pub units_deserted: u32,
     pub level: u32,
     pub leveled_up: bool,
+    pub builders: u32,
+    pub build_work_done: u64,
+    pub jobs_completed: u32,
+    pub shop_sales: u64,
+    pub shop_tax: u64,
+    pub school_students: u32,
+    pub festival_settlers: u32,
 }
 
 /// How one kingdom's happiness adds up from its sources.
@@ -980,6 +1516,9 @@ pub struct HappinessBreakdown {
     pub tax: i32,
     pub tavern: i32,
     pub full_storehouse: i32,
+    pub school: i32,
+    pub drama: i32,
+    pub festival: i32,
     pub total: u32,
 }
 
@@ -991,6 +1530,8 @@ pub struct VillagerJobs {
     pub sawmill: u32,
     pub quarry: u32,
     pub tavern: u32,
+    pub build: u32,
+    pub shop: u32,
     pub water: u32,
     pub haul: u32,
 }
@@ -1002,6 +1543,8 @@ impl VillagerJobs {
             .saturating_add(self.sawmill)
             .saturating_add(self.quarry)
             .saturating_add(self.tavern)
+            .saturating_add(self.build)
+            .saturating_add(self.shop)
             .saturating_add(self.water)
             .saturating_add(self.haul)
     }
@@ -1229,6 +1772,32 @@ pub struct Kingdom {
     /// Serial used to give contract ids a stable order.
     #[serde(default)]
     pub contract_serial: u64,
+    /// Completed town buildings placed in the home claim.
+    #[serde(default)]
+    pub town_buildings: Vec<TownBuilding>,
+    /// Active build, upgrade, and expansion jobs.
+    #[serde(default)]
+    pub build_jobs: Vec<BuildJob>,
+    #[serde(default)]
+    pub build_serial: u64,
+    #[serde(default)]
+    pub last_big_harvest_day: Option<u64>,
+    #[serde(default)]
+    pub last_war_win_day: Option<u64>,
+    #[serde(default)]
+    pub drama_boost_until: u64,
+    #[serde(default)]
+    pub drama_event: String,
+    #[serde(default)]
+    pub festival_boost_until: u64,
+    #[serde(default)]
+    pub learned_spells: Vec<String>,
+    #[serde(default)]
+    pub enchanted_abilities: Vec<String>,
+    #[serde(default)]
+    pub school_students: u32,
+    #[serde(default)]
+    pub trade_active: bool,
 }
 
 impl Kingdom {
@@ -1278,6 +1847,18 @@ impl Kingdom {
             tax_rate: 0,
             contracts: Vec::new(),
             contract_serial: 0,
+            town_buildings: Vec::new(),
+            build_jobs: Vec::new(),
+            build_serial: 0,
+            last_big_harvest_day: None,
+            last_war_win_day: None,
+            drama_boost_until: 0,
+            drama_event: String::new(),
+            festival_boost_until: 0,
+            learned_spells: Vec::new(),
+            enchanted_abilities: Vec::new(),
+            school_students: 0,
+            trade_active: false,
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
         kingdom
@@ -1552,12 +2133,32 @@ impl Kingdom {
         } else {
             0
         };
-        let total = (base + tax + tavern + full_storehouse).max(0) as u32;
+        let school_level = self.school_level();
+        let school = school_level.saturating_mul(config.school_happiness) as i32
+            + if school_level >= 2 {
+                config.library_happiness as i32
+            } else {
+                0
+            };
+        let drama = if self.drama_boost_until > 0 {
+            config.drama_boost as i32
+        } else {
+            0
+        };
+        let festival = if self.festival_boost_until > 0 {
+            config.festival_boost as i32
+        } else {
+            0
+        };
+        let total = (base + tax + tavern + full_storehouse + school + drama + festival).max(0) as u32;
         HappinessBreakdown {
             base,
             tax,
             tavern,
             full_storehouse,
+            school,
+            drama,
+            festival,
             total,
         }
     }
@@ -1688,8 +2289,8 @@ impl Kingdom {
         Some((completed, reward))
     }
 
-    /// Each villager takes one job. Building jobs fill first, then water
-    /// carriers, then storehouse haulers.
+    /// Each villager takes one job. Production buildings come first, then
+    /// build jobs, shops, water carriers, then storehouse haulers.
     pub fn job_assignment(&self, config: &KingdomConfig) -> VillagerJobs {
         let mut remaining = self.villagers;
         let take = |remaining: &mut u32, cap: u32| {
@@ -1702,6 +2303,16 @@ impl Kingdom {
         let sawmill = take(&mut remaining, u32::from(self.sawmill.is_some()));
         let quarry = take(&mut remaining, u32::from(self.quarry.is_some()));
         let tavern = take(&mut remaining, u32::from(self.tavern.is_some()));
+        let build_cap = (self.build_jobs.len() as u32)
+            .saturating_mul(config.build_max_workers_per_job);
+        let build = take(&mut remaining, build_cap);
+        let shop_cap = self
+            .town_buildings
+            .iter()
+            .filter(|building| building.kind.is_shop())
+            .count()
+            .min(u32::MAX as usize) as u32;
+        let shop = take(&mut remaining, shop_cap);
         let water = take(&mut remaining, config.max_water_carriers);
         VillagerJobs {
             farm,
@@ -1709,8 +2320,240 @@ impl Kingdom {
             sawmill,
             quarry,
             tavern,
+            build,
+            shop,
             water,
             haul: remaining,
+        }
+    }
+
+    pub fn town_building_at(&self, pos: Vec3<i32>) -> Option<&TownBuilding> {
+        self.town_buildings.iter().find(|building| building.pos == pos)
+    }
+
+    pub fn town_building_mut_at(&mut self, pos: Vec3<i32>) -> Option<&mut TownBuilding> {
+        self.town_buildings
+            .iter_mut()
+            .find(|building| building.pos == pos)
+    }
+
+    pub fn completed_building(&self, kind: TownBuildingKind) -> Option<&TownBuilding> {
+        self.town_buildings.iter().find(|building| building.kind == kind)
+    }
+
+    pub fn completed_building_count(&self) -> usize { self.town_buildings.len() }
+
+    pub fn school_level(&self) -> u32 {
+        self.completed_building(TownBuildingKind::School)
+            .map(|building| building.level.max(1))
+            .unwrap_or(0)
+    }
+
+    pub fn school_students_total(&self, config: &KingdomConfig) -> u32 {
+        let level = self.school_level();
+        if level == 0 {
+            return 0;
+        }
+        let base = level.saturating_mul(config.school_students_per_level);
+        let library = if level >= 2 {
+            config.library_students_bonus
+        } else {
+            0
+        };
+        base.saturating_add(library)
+    }
+
+    /// Jobs that smarter villagers can take, unlocked by the school.
+    pub fn school_job_unlocks(&self, config: &KingdomConfig) -> Vec<&'static str> {
+        let _ = config;
+        match self.school_level() {
+            0 => Vec::new(),
+            1 => vec!["student"],
+            2 => vec!["student", "scholar"],
+            _ => vec!["student", "scholar", "healer", "mage", "officer"],
+        }
+    }
+
+    pub fn town_build_cost(&self, kind: TownBuildingKind, config: &KingdomConfig) -> (u64, u64) {
+        if kind.is_school() {
+            return (0, 0);
+        }
+        let index = TownBuildingKind::ALL
+            .iter()
+            .position(|other| *other == kind)
+            .unwrap_or(0) as u64;
+        (
+            config
+                .build_base_coins
+                .saturating_add(config.build_coin_step.saturating_mul(index)),
+            config.build_base_goods.saturating_add(
+                config
+                    .build_goods_step
+                    .saturating_mul(index / 5),
+            ),
+        )
+    }
+
+    pub fn town_upgrade_cost(
+        &self,
+        building: &TownBuilding,
+        config: &KingdomConfig,
+    ) -> Option<(u64, u64)> {
+        let level = building.level.max(1);
+        if level >= config.town_building_max_level {
+            return None;
+        }
+        let index = TownBuildingKind::ALL
+            .iter()
+            .position(|other| *other == building.kind)
+            .unwrap_or(0) as u64;
+        let extra = u64::from(level.saturating_sub(1));
+        Some((
+            config
+                .upgrade_base_coins
+                .saturating_add(config.upgrade_coin_step.saturating_mul(extra))
+                .saturating_add(index.saturating_mul(2)),
+            config
+                .upgrade_base_goods
+                .saturating_add(config.upgrade_goods_step.saturating_mul(extra)),
+        ))
+    }
+
+    pub fn next_expansion_target(&self, config: &KingdomConfig) -> Option<i32> {
+        let target = self
+            .claim
+            .half_extent
+            .saturating_add(config.expansion_size_step.max(1))
+            .min(config.max_claim_half_extent);
+        (target > self.claim.half_extent).then_some(target)
+    }
+
+    /// Expansion cost rises with the new claim size.
+    pub fn expansion_cost(&self, target_half_extent: i32, config: &KingdomConfig) -> (u64, u64) {
+        let step = config.expansion_size_step.max(1);
+        let steps = ((target_half_extent - config.claim_half_extent) / step).max(1) as u64;
+        (
+            config
+                .expansion_base_coins
+                .saturating_add(config.expansion_coin_step.saturating_mul(steps)),
+            config
+                .expansion_base_goods
+                .saturating_add(config.expansion_goods_step.saturating_mul(steps)),
+        )
+    }
+
+    pub fn expansion_work(&self, target_half_extent: i32, config: &KingdomConfig) -> u64 {
+        let step = config.expansion_size_step.max(1);
+        let steps = ((target_half_extent - config.claim_half_extent) / step).max(1) as u64;
+        config
+            .expansion_work_base
+            .saturating_add(config.expansion_work_step.saturating_mul(steps))
+    }
+
+    /// Build speed percent rises with happiness and school education.
+    pub fn build_speed_percent(&self, config: &KingdomConfig) -> u32 {
+        let school = self
+            .school_level()
+            .saturating_mul(config.school_build_speed_percent);
+        100u32
+            .saturating_add(self.happiness(config) / 2)
+            .saturating_add(school)
+    }
+
+    /// Daily shop sales units before stock and staff limits.
+    pub fn shop_daily_units(&self, config: &KingdomConfig) -> u32 {
+        let caravan = if self.trade_active {
+            config.shop_caravan_sales_bonus
+        } else {
+            0
+        };
+        config.shop_daily_sales.saturating_add(caravan)
+    }
+
+    pub fn shop_sales_multiplier_percent(&self, config: &KingdomConfig) -> u32 {
+        100u32.saturating_add(
+            self.school_level()
+                .saturating_mul(config.school_sales_percent),
+        )
+    }
+
+    pub fn food_total(&self) -> u64 {
+        self.storehouse
+            .iter()
+            .filter(|(item, _)| item.contains(".food."))
+            .map(|(_, amount)| *amount)
+            .sum()
+    }
+
+    /// Simple requests for the panel, pointing at what to build.
+    pub fn town_needs(&self, config: &KingdomConfig) -> Vec<TownNeedKind> {
+        let mut needs = Vec::new();
+        if self.food_total() < config.food_low_threshold {
+            needs.push(TownNeedKind::FoodLow);
+        }
+        if self.happiness(config) < config.growth_happiness_threshold {
+            needs.push(TownNeedKind::HappinessLow);
+        }
+        let has_defence = self.barracks.is_some()
+            || !self.units.is_empty()
+            || !self.walls.is_empty()
+            || !self.gates.is_empty();
+        if !has_defence {
+            needs.push(TownNeedKind::NoDefence);
+        }
+        let crime_high = self.villagers >= config.crime_villagers_threshold
+            && self.school_level() == 0
+            && self.units.len() as u32 <= 1;
+        if crime_high {
+            needs.push(TownNeedKind::CrimeHigh);
+        }
+        needs
+    }
+
+    pub fn magic_shop_stock_for_week(config: &KingdomConfig, week: u64) -> BTreeMap<String, u64> {
+        let mut stock = BTreeMap::new();
+        let items = &config.magic_shop_stock;
+        if items.is_empty() {
+            return stock;
+        }
+        let start = (week as usize).wrapping_mul(3) % items.len();
+        for offset in 0..3.min(items.len()) {
+            let item = &items[(start + offset) % items.len()];
+            stock.insert(item.clone(), 1);
+        }
+        stock
+    }
+
+    pub fn make_town_building(
+        kind: TownBuildingKind,
+        pos: Vec3<i32>,
+        day: u64,
+        config: &KingdomConfig,
+    ) -> TownBuilding {
+        let week = day / config.magic_shop_week_days.max(1);
+        let stock = if kind == TownBuildingKind::MagicShop {
+            Self::magic_shop_stock_for_week(config, week)
+        } else if kind.is_shop() {
+            let mut stock = BTreeMap::new();
+            stock.insert(
+                kind.stock_item().to_string(),
+                u64::from(config.shop_daily_sales)
+                    .saturating_mul(2)
+                    .saturating_add(2),
+            );
+            stock
+        } else {
+            BTreeMap::new()
+        };
+        TownBuilding {
+            kind,
+            pos,
+            level: 1,
+            price: kind.base_price(),
+            stock,
+            staffed: false,
+            last_magic_week: week,
+            completed_day: day,
         }
     }
 
@@ -1808,6 +2651,12 @@ impl Kingdom {
             return None;
         }
         self.last_yield_day = day;
+        if self.drama_boost_until > 0 && day > self.drama_boost_until {
+            self.drama_boost_until = 0;
+        }
+        if self.festival_boost_until > 0 && day > self.festival_boost_until {
+            self.festival_boost_until = 0;
+        }
 
         let capacity = self.villager_capacity(config);
         let villagers_grown = if self.growth_allowed(config) {
@@ -1820,6 +2669,82 @@ impl Kingdom {
         self.villagers = self.villagers.saturating_add(villagers_grown);
 
         let jobs = self.job_assignment(config);
+        // Villagers walk to active build jobs. More free villagers and higher
+        // happiness (plus school education) finish the work faster.
+        let mut builders = jobs.build;
+        let mut build_work_done = 0u64;
+        let mut jobs_completed = 0u32;
+        if !self.build_jobs.is_empty() {
+            let speed = u64::from(self.build_speed_percent(config).max(1));
+            let total_work = u64::from(builders)
+                .saturating_mul(config.build_work_per_villager)
+                .saturating_mul(speed)
+                / 100;
+            let job_count = self.build_jobs.len() as u64;
+            let per_job = total_work / job_count.max(1);
+            let active = std::mem::take(&mut self.build_jobs);
+            let mut next_jobs = Vec::new();
+            for mut job in active {
+                let before = job.work_done;
+                job.work_done = job
+                    .work_done
+                    .saturating_add(per_job)
+                    .min(job.required_work);
+                build_work_done = build_work_done.saturating_add(job.work_done - before);
+                if job.work_done >= job.required_work {
+                    jobs_completed = jobs_completed.saturating_add(1);
+                    match job.kind {
+                        BuildJobKind::NewBuilding(kind) => {
+                            let building = Self::make_town_building(kind, job.pos, day, config);
+                            self.town_buildings.push(building);
+                            self.push_log(
+                                day,
+                                KingdomLogKind::BuildCompleted,
+                                kind.id().to_string(),
+                            );
+                        }
+                        BuildJobKind::UpgradeBuilding(kind) => {
+                            let mut learned = None;
+                            if let Some(building) = self.town_building_mut_at(job.pos) {
+                                building.level = job.target_level.max(1);
+                                building.price = building
+                                    .kind
+                                    .base_price()
+                                    .saturating_add(
+                                        u64::from(building.level.saturating_sub(1)).saturating_mul(2),
+                                    );
+                                if building.kind.is_school() && building.level >= 3 {
+                                    learned = Some(config.magic_class_spell.clone());
+                                }
+                            }
+                            if let Some(spell) = learned
+                                && !self.learned_spells.contains(&spell)
+                            {
+                                self.learned_spells.push(spell);
+                            }
+                            self.push_log(
+                                day,
+                                KingdomLogKind::BuildingUpgraded,
+                                kind.id().to_string(),
+                            );
+                        }
+                        BuildJobKind::ExpandClaim => {
+                            self.claim.half_extent = job.target_half_extent;
+                            self.push_log(
+                                day,
+                                KingdomLogKind::ClaimExpanded,
+                                job.target_half_extent.to_string(),
+                            );
+                        }
+                    }
+                } else {
+                    next_jobs.push(job);
+                }
+            }
+            self.build_jobs = next_jobs;
+            self.school_students = self.school_students_total(config);
+            builders = jobs.build;
+        }
         let worked_farms = jobs.farm;
         let water_carriers = jobs.water;
         let haulers = jobs.haul;
@@ -1887,6 +2812,81 @@ impl Kingdom {
             &config.quarry_yield_item,
             stone_want,
         );
+        if storehouse_added
+            .saturating_add(mine_gained)
+            .saturating_add(sawmill_gained)
+            .saturating_add(quarry_gained)
+            >= config.big_harvest_threshold
+        {
+            self.last_big_harvest_day = Some(day);
+        }
+
+        // Staffed shops sell stock to villagers and visiting caravans, and pay
+        // tax into the treasury. Magic shops rotate stock each week.
+        let mut shop_sales = 0u64;
+        let mut shop_tax = 0u64;
+        let daily_units = self.shop_daily_units(config);
+        let sales_mult = u64::from(self.shop_sales_multiplier_percent(config));
+        let week = day / config.magic_shop_week_days.max(1);
+        let mut staff_left = jobs.shop;
+        let mut shop_coins = 0u64;
+        for building in &mut self.town_buildings {
+            if !building.kind.is_shop() {
+                building.staffed = false;
+                continue;
+            }
+            if building.kind == TownBuildingKind::MagicShop
+                && building.last_magic_week != week
+            {
+                building.stock = Self::magic_shop_stock_for_week(config, week);
+                building.last_magic_week = week;
+            }
+            let staffed = staff_left > 0;
+            if staffed {
+                staff_left -= 1;
+            }
+            building.staffed = staffed;
+            if staffed {
+                let available: u64 = building.stock.values().sum();
+                let units_sold = u64::from(daily_units).min(available);
+                let mut to_sell = units_sold;
+                for amount in building.stock.values_mut() {
+                    if to_sell == 0 {
+                        break;
+                    }
+                    let take = (*amount).min(to_sell);
+                    *amount -= take;
+                    to_sell -= take;
+                }
+                building.stock.retain(|_, amount| *amount > 0);
+                if units_sold > 0 {
+                    let gross = units_sold
+                        .saturating_mul(building.price)
+                        .saturating_mul(sales_mult)
+                        / 100;
+                    let tax = gross
+                        .saturating_mul(u64::from(config.shop_tax_percent))
+                        / 100;
+                    shop_sales = shop_sales.saturating_add(gross);
+                    shop_tax = shop_tax.saturating_add(tax);
+                    shop_coins = shop_coins.saturating_add(tax);
+                }
+            }
+            if building.kind != TownBuildingKind::MagicShop {
+                let current = building
+                    .stock
+                    .get(building.kind.stock_item())
+                    .copied()
+                    .unwrap_or(0);
+                if current < u64::from(daily_units.max(1)) {
+                    building.stock.insert(
+                        building.kind.stock_item().to_string(),
+                        u64::from(config.shop_restock_amount.max(2)),
+                    );
+                }
+            }
+        }
+        self.treasury = self.treasury.saturating_add(shop_coins);
 
         let mut upkeep_paid = 0u64;
         let mut units_deserted = 0u32;
@@ -1918,6 +2918,11 @@ impl Kingdom {
             || jobs.sawmill > 0
             || jobs.quarry > 0
             || jobs.tavern > 0
+            || jobs.build > 0
+            || jobs.shop > 0
+            || !self.build_jobs.is_empty()
+            || jobs_completed > 0
+            || shop_sales > 0
             || villagers_grown > 0
             || water_carriers > 0
             || haulers > 0
@@ -1950,6 +2955,13 @@ impl Kingdom {
             units_deserted,
             level: self.level,
             leveled_up,
+            builders,
+            build_work_done,
+            jobs_completed,
+            shop_sales,
+            shop_tax,
+            school_students: self.school_students_total(config),
+            festival_settlers: 0,
         })
     }
 }
@@ -2064,6 +3076,42 @@ pub struct BuildingView {
     pub built: bool,
     pub next_cost_coins: u64,
     pub next_cost_goods: u64,
+}
+
+/// Panel view of one active build job.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildJobView {
+    pub id: Uuid,
+    pub kind: BuildJobKind,
+    pub label_key: String,
+    pub name_key: String,
+    pub pos: Vec3<i32>,
+    pub target_level: u32,
+    pub progress_percent: u32,
+    pub work_done: u64,
+    pub required_work: u64,
+    pub scaffold: bool,
+    pub is_expansion: bool,
+    pub target_half_extent: i32,
+    pub refund_coins: u64,
+    pub refund_goods: u64,
+}
+
+/// Panel view of one completed town building.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TownBuildingView {
+    pub kind: TownBuildingKind,
+    pub name_key: String,
+    pub pos: Vec3<i32>,
+    pub level: u32,
+    pub max_level: u32,
+    pub price: u64,
+    pub stock: Vec<(String, u64)>,
+    pub staffed: bool,
+    pub is_shop: bool,
+    pub next_cost_coins: u64,
+    pub next_cost_goods: u64,
+    pub upgrade_work: u64,
 }
 
 /// A client-safe view of one kingdom.
@@ -2202,6 +3250,52 @@ pub struct KingdomView {
     pub is_foreign: bool,
     #[serde(default)]
     pub can_offer_trade: bool,
+    #[serde(default)]
+    pub build_jobs: Vec<BuildJobView>,
+    #[serde(default)]
+    pub builders: u32,
+    #[serde(default)]
+    pub build_speed_percent: u32,
+    #[serde(default)]
+    pub town_buildings: Vec<TownBuildingView>,
+    #[serde(default)]
+    pub school_level: u32,
+    #[serde(default)]
+    pub school_students: u32,
+    #[serde(default)]
+    pub school_job_unlocks: Vec<String>,
+    #[serde(default)]
+    pub learned_spells: Vec<String>,
+    #[serde(default)]
+    pub drama_boost_until: u64,
+    #[serde(default)]
+    pub drama_boost: u32,
+    #[serde(default)]
+    pub drama_event: String,
+    #[serde(default)]
+    pub festival_boost_until: u64,
+    #[serde(default)]
+    pub festival_boost: u32,
+    #[serde(default)]
+    pub festival_cost_coins: u64,
+    #[serde(default)]
+    pub expansion_cost_coins: u64,
+    #[serde(default)]
+    pub expansion_cost_goods: u64,
+    #[serde(default)]
+    pub expansion_target: Option<i32>,
+    #[serde(default)]
+    pub can_expand: bool,
+    #[serde(default)]
+    pub town_needs: Vec<TownNeedKind>,
+    #[serde(default)]
+    pub enchanted_abilities: Vec<String>,
+    #[serde(default)]
+    pub enchant_cost_coins: u64,
+    #[serde(default)]
+    pub enchant_material_item: String,
+    #[serde(default)]
+    pub shop_tax_percent: u32,
 }
 
 impl KingdomView {
@@ -2334,6 +3428,98 @@ impl KingdomView {
             trade_pacts: Vec::new(),
             is_foreign: false,
             can_offer_trade: false,
+            build_jobs: kingdom
+                .build_jobs
+                .iter()
+                .map(|job| {
+                    let name_key = match job.kind {
+                        BuildJobKind::NewBuilding(kind) | BuildJobKind::UpgradeBuilding(kind) => {
+                            kind.name_key().to_string()
+                        }
+                        BuildJobKind::ExpandClaim => "hud-kingdom-job-expand".to_string(),
+                    };
+                    BuildJobView {
+                        id: job.id,
+                        kind: job.kind,
+                        label_key: job.label_key().to_string(),
+                        name_key,
+                        pos: job.pos,
+                        target_level: job.target_level,
+                        progress_percent: job.progress_percent(),
+                        work_done: job.work_done,
+                        required_work: job.required_work,
+                        scaffold: job.scaffold,
+                        is_expansion: matches!(job.kind, BuildJobKind::ExpandClaim),
+                        target_half_extent: job.target_half_extent,
+                        refund_coins: job.paid_coins
+                            * u64::from(config.cancel_refund_percent.min(100))
+                            / 100,
+                        refund_goods: job.paid_goods
+                            * u64::from(config.cancel_refund_percent.min(100))
+                            / 100,
+                    }
+                })
+                .collect(),
+            builders: jobs.build,
+            build_speed_percent: kingdom.build_speed_percent(config),
+            town_buildings: kingdom
+                .town_buildings
+                .iter()
+                .map(|building| {
+                    let cost = kingdom.town_upgrade_cost(building, config);
+                    TownBuildingView {
+                        kind: building.kind,
+                        name_key: building.kind.name_key().to_string(),
+                        pos: building.pos,
+                        level: building.level,
+                        max_level: config.town_building_max_level,
+                        price: building.price,
+                        stock: building
+                            .stock
+                            .iter()
+                            .map(|(item, amount)| (item.clone(), *amount))
+                            .collect(),
+                        staffed: building.staffed,
+                        is_shop: building.kind.is_shop(),
+                        next_cost_coins: cost.map(|cost| cost.0).unwrap_or(0),
+                        next_cost_goods: cost.map(|cost| cost.1).unwrap_or(0),
+                        upgrade_work: config.town_upgrade_work,
+                    }
+                })
+                .collect(),
+            school_level: kingdom.school_level(),
+            school_students: kingdom.school_students_total(config),
+            school_job_unlocks: kingdom
+                .school_job_unlocks(config)
+                .into_iter()
+                .map(str::to_string)
+                .collect(),
+            learned_spells: kingdom.learned_spells.clone(),
+            drama_boost_until: kingdom.drama_boost_until,
+            drama_boost: config.drama_boost,
+            drama_event: kingdom.drama_event.clone(),
+            festival_boost_until: kingdom.festival_boost_until,
+            festival_boost: config.festival_boost,
+            festival_cost_coins: config.festival_cost_coins,
+            expansion_cost_coins: kingdom
+                .next_expansion_target(config)
+                .map(|target| kingdom.expansion_cost(target, config).0)
+                .unwrap_or(0),
+            expansion_cost_goods: kingdom
+                .next_expansion_target(config)
+                .map(|target| kingdom.expansion_cost(target, config).1)
+                .unwrap_or(0),
+            expansion_target: kingdom.next_expansion_target(config),
+            can_expand: kingdom.next_expansion_target(config).is_some()
+                && !kingdom
+                    .build_jobs
+                    .iter()
+                    .any(|job| matches!(job.kind, BuildJobKind::ExpandClaim)),
+            town_needs: kingdom.town_needs(config),
+            enchanted_abilities: kingdom.enchanted_abilities.clone(),
+            enchant_cost_coins: config.enchant_cost_coins,
+            enchant_material_item: config.enchant_material_item.clone(),
+            shop_tax_percent: config.shop_tax_percent,
         }
     }
 }
@@ -2373,6 +3559,18 @@ pub enum KingdomAction {
     FoundKingdom(String),
     /// Upgrade a core kingdom building by one level.
     UpgradeBuilding(BuildingKind),
+    /// Start a villager build job to expand the home claim.
+    StartExpansion,
+    /// Cancel an active build job and refund part of its cost.
+    CancelBuildJob(Uuid),
+    /// Queue a second build job to upgrade a town building on its spot.
+    UpgradeTownBuilding(Vec3<i32>),
+    /// Put on a short play at the drama stage.
+    PutOnPlay,
+    /// Hold a paid festival day at the festival grounds.
+    HoldFestival,
+    /// Use the enchanter on a Rare or better item in the player inventory.
+    EnchantGear,
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -2420,6 +3618,12 @@ pub enum ClaimError {
     BuildingRequired,
     BuildingMaxLevel,
     KingdomFull,
+    BuildJobRequired,
+    NotRareGear,
+    MissingMaterial,
+    FestivalUnavailable,
+    EnchantUnavailable,
+    InvalidUpgrade,
 }
 
 #[cfg(test)]

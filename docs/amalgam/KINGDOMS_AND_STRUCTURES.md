@@ -606,3 +606,9 @@ If Crowns & Charters works, players will tell stories that were never scripted: 
 - New placeable buildings use block items `mine`, `sawmill`, `quarry`, `tavern`, `wall_segment`, and `gate`. Walls and gates are stored per claim, block movement, and are removed when broken during a siege.
 - Villager jobs cover farm, mine, sawmill, quarry, tavern, well, and storehouse; the panel shows worker counts per building and happiness sources (base, tax, tavern, full storehouse).
 - The panel can found a named kingdom for 100 coins and 5 wood: one starter claim with a level 1 town hall and up to 5 invited players.
+
+## Implementation note: Part 7 (2026-12-31)
+
+- `Kingdom` carries `town_buildings`, `build_jobs`, `learned_spells`, `enchanted_abilities`, `school_students`, drama/festival timers, and last war/harvest days. `BuildJob` covers new buildings, upgrades, and claim expansion; villagers assigned to `jobs.build` add daily work, faster with more free villagers, higher happiness, and school levels. Cancel refunds half of the coins and goods. Expansion moves the claim border when complete; costs rise with size.
+- `TownBuildingKind` holds the 21 placeable town buildings, each with a block item in `assets/common/items/blocks/`, a recipe, and a panel entry. Shops staff one villager each, sell daily stock, restock, pay tax, and sell more with an active trade pact; magic shop stock rotates weekly. The enchanter upgrades Rare or better gear for coins and a diamond.
+- The school is free to build; levels 1-3 add students, a library wing, and a magic class that teaches a spell. Smarter villagers build and sell faster and unlock scholar, healer, mage, and officer jobs. Drama plays cover real recent events for a happiness boost; festival grounds give a paid boost with a chance of new settlers. `town_needs` lists requests with build pointers for low food, low happiness, no defence, and high crime.

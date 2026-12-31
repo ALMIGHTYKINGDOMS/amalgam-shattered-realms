@@ -13,11 +13,12 @@ use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     comp::{ChatType, Content, Player},
     kingdom::{
-        ArmyPhase, BuildingKind, BuildingUpgradeReport, ClaimDefense, ClaimError, ContractKind,
-        FarmYieldReport, Kingdom, KingdomConfig, KingdomContract, KingdomLogKind, KingdomRole,
+        ArmyPhase, BuildCancelReport, BuildJob, BuildJobKind, BuildingKind, BuildingUpgradeReport,
+        ClaimDefense, ClaimError, ContractKind, DramaReport, EnchantReport, FarmYieldReport,
+        FestivalReport, Kingdom, KingdomConfig, KingdomContract, KingdomLogKind, KingdomRole,
         KingdomSuccession, KingdomTown, KingdomView, KingdomWar, LandClaim, StructureKind,
-        TradeOffer, TradeOfferView, TradePact, TradePactView, TradeTargetView, UnitKind,
-        UnitTypeConfig, WarTargetView, WarView,
+        TownBuildingKind, TradeOffer, TradeOfferView, TradePact, TradePactView,
+        TradeTargetView, UnitKind, UnitTypeConfig, WarTargetView, WarView,
     },
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
@@ -219,6 +220,8 @@ pub enum VillagerJob {
     Sawmill,
     Quarry,
     Tavern,
+    Build,
+    Shop,
     Water,
     Haul,
 }
@@ -1640,6 +1643,12 @@ impl KingdomManager {
                 .iter()
                 .chain(kingdom.gates.iter())
                 .any(|pos| !candidate.contains(*pos))
+            || kingdom
+                .town_buildings
+                .iter()
+                .map(|building| building.pos)
+                .chain(kingdom.build_jobs.iter().map(|job| job.pos))
+                .any(|pos| !candidate.contains(pos))
         {
             return Err(ClaimError::BuildingsOutsideClaim);
         }
@@ -2223,6 +2232,499 @@ impl KingdomManager {
             .any(|kingdom| kingdom.blocks_movement_at(pos))
     }
 
+    /// Place a building plan in the home claim. The cost is paid from the
+    /// treasury and stored goods; villagers build it over game days.
+    pub fn place_build_plan(
+        &mut self,
+        actor: Uuid,
+        pos: Vec3<i32>,
+        kind: TownBuildingKind,
+        day: u64,
+    ) -> Result<BuildJob, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, job_id, cost_coins, cost_goods) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.claim.contains(pos) {
+                return Err(ClaimError::NoClaim);
+            }
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom.town_buildings.iter().any(|building| building.pos == pos)
+                || kingdom.build_jobs.iter().any(|job| job.pos == pos)
+            {
+                return Err(ClaimError::BuildingLimitReached);
+            }
+            let (cost_coins, cost_goods) = kingdom.town_build_cost(kind, &config);
+            if kingdom.treasury < cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            if kingdom.storehouse_used() < cost_goods {
+                return Err(ClaimError::MissingGoods);
+            }
+            (kingdom.id, Uuid::new_v4(), cost_coins, cost_goods)
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        let job = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            if !kingdom.spend_goods(cost_goods) {
+                *kingdom = old.clone();
+                return Err(ClaimError::MissingGoods);
+            }
+            kingdom.build_serial = kingdom.build_serial.saturating_add(1);
+            let job = BuildJob {
+                id: job_id,
+                kind: BuildJobKind::NewBuilding(kind),
+                pos,
+                target_level: 1,
+                target_half_extent: 0,
+                required_work: config.build_work.max(1),
+                work_done: 0,
+                paid_coins: cost_coins,
+                paid_goods: cost_goods,
+                started_day: day,
+                scaffold: true,
+            };
+            kingdom.build_jobs.push(job.clone());
+            kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, kind.id().to_string());
+            job
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save build plan: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(job)
+    }
+
+    /// Queue a second build job to upgrade a completed town building on its
+    /// spot.
+    pub fn start_town_upgrade(
+        &mut self,
+        actor: Uuid,
+        pos: Vec3<i32>,
+        day: u64,
+    ) -> Result<BuildJob, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, job_id, kind, target_level, cost_coins, cost_goods) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.claim.contains(pos) {
+                return Err(ClaimError::NoClaim);
+            }
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom.build_jobs.iter().any(|job| job.pos == pos) {
+                return Err(ClaimError::BuildingLimitReached);
+            }
+            let building = kingdom
+                .town_building_at(pos)
+                .ok_or(ClaimError::BuildingRequired)?;
+            let (cost_coins, cost_goods) = kingdom
+                .town_upgrade_cost(building, &config)
+                .ok_or(ClaimError::BuildingMaxLevel)?;
+            if kingdom.treasury < cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            if kingdom.storehouse_used() < cost_goods {
+                return Err(ClaimError::MissingGoods);
+            }
+            (
+                kingdom.id,
+                Uuid::new_v4(),
+                building.kind,
+                building.level.saturating_add(1),
+                cost_coins,
+                cost_goods,
+            )
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        let job = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            if !kingdom.spend_goods(cost_goods) {
+                *kingdom = old.clone();
+                return Err(ClaimError::MissingGoods);
+            }
+            let job = BuildJob {
+                id: job_id,
+                kind: BuildJobKind::UpgradeBuilding(kind),
+                pos,
+                target_level,
+                target_half_extent: 0,
+                required_work: config
+                    .town_upgrade_work
+                    .saturating_mul(u64::from(target_level))
+                    .max(1),
+                work_done: 0,
+                paid_coins: cost_coins,
+                paid_goods: cost_goods,
+                started_day: day,
+                scaffold: true,
+            };
+            kingdom.build_jobs.push(job.clone());
+            kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, kind.id().to_string());
+            job
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save building upgrade job: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(job)
+    }
+
+    /// Start an expansion job. Villagers clear the land and the border moves
+    /// out when the job completes. Cost rises with the new claim size.
+    pub fn start_expansion(&mut self, actor: Uuid, day: u64) -> Result<BuildJob, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, job_id, target, cost_coins, cost_goods, center) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom
+                .build_jobs
+                .iter()
+                .any(|job| matches!(job.kind, BuildJobKind::ExpandClaim))
+            {
+                return Err(ClaimError::BuildingLimitReached);
+            }
+            let target = kingdom
+                .next_expansion_target(&config)
+                .ok_or(ClaimError::BuildingLimitReached)?;
+            self.validate_resize(actor, target)?;
+            let (cost_coins, cost_goods) = kingdom.expansion_cost(target, &config);
+            if kingdom.treasury < cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            if kingdom.storehouse_used() < cost_goods {
+                return Err(ClaimError::MissingGoods);
+            }
+            (
+                kingdom.id,
+                Uuid::new_v4(),
+                target,
+                cost_coins,
+                cost_goods,
+                kingdom.claim.center,
+            )
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        let job = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            if !kingdom.spend_goods(cost_goods) {
+                *kingdom = old.clone();
+                return Err(ClaimError::MissingGoods);
+            }
+            let job = BuildJob {
+                id: job_id,
+                kind: BuildJobKind::ExpandClaim,
+                pos: center,
+                target_level: 0,
+                target_half_extent: target,
+                required_work: kingdom.expansion_work(target, &config).max(1),
+                work_done: 0,
+                paid_coins: cost_coins,
+                paid_goods: cost_goods,
+                started_day: day,
+                scaffold: true,
+            };
+            kingdom.build_jobs.push(job.clone());
+            kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, "expand".to_string());
+            job
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save expansion job: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(job)
+    }
+
+    /// Cancel an active build job and refund part of the coins and goods.
+    pub fn cancel_build_job(&mut self, actor: Uuid, job_id: Uuid) -> Result<BuildCancelReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, refund_coins, refund_goods) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            let job = kingdom
+                .build_jobs
+                .iter()
+                .find(|job| job.id == job_id)
+                .ok_or(ClaimError::BuildJobRequired)?;
+            let percent = u64::from(config.cancel_refund_percent.min(100));
+            (
+                kingdom.id,
+                job.paid_coins.saturating_mul(percent) / 100,
+                job.paid_goods.saturating_mul(percent) / 100,
+            )
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.build_jobs.retain(|job| job.id != job_id);
+            kingdom.treasury = kingdom.treasury.saturating_add(refund_coins);
+            if refund_goods > 0 {
+                let entry = kingdom
+                    .storehouse
+                    .entry(config.build_goods_refund_item.clone())
+                    .or_default();
+                *entry = entry.saturating_add(refund_goods);
+            }
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save cancelled build job: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(BuildCancelReport {
+            refund_coins,
+            refund_goods,
+        })
+    }
+
+    /// Put on a short play at the drama stage about a real recent town event.
+    pub fn put_on_play(&mut self, actor: Uuid, day: u64) -> Result<DramaReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, event, boost, until_day) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom
+                .completed_building(TownBuildingKind::DramaStage)
+                .is_none()
+            {
+                return Err(ClaimError::BuildingRequired);
+            }
+            let event = if kingdom
+                .last_war_win_day
+                .is_some_and(|won| day <= won.saturating_add(config.drama_war_days))
+            {
+                "war victory".to_string()
+            } else if kingdom.last_big_harvest_day.is_some() {
+                "big harvest".to_string()
+            } else {
+                "town life".to_string()
+            };
+            let boost = config.drama_boost;
+            let until_day = day.saturating_add(config.drama_days);
+            (kingdom.id, event, boost, until_day)
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.drama_event = event.clone();
+            kingdom.drama_boost_until = until_day;
+            kingdom.push_log(day, KingdomLogKind::DramaPlayed, event.clone());
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save drama play: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(DramaReport {
+            event,
+            boost,
+            until_day,
+        })
+    }
+
+    /// Hold a paid festival day for a bigger happiness boost and a chance of
+    /// new settlers.
+    pub fn hold_festival(&mut self, actor: Uuid, day: u64) -> Result<FestivalReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, cost_coins, boost, until_day) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom
+                .completed_building(TownBuildingKind::FestivalGrounds)
+                .is_none()
+            {
+                return Err(ClaimError::FestivalUnavailable);
+            }
+            if kingdom.treasury < config.festival_cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            (
+                kingdom.id,
+                config.festival_cost_coins,
+                config.festival_boost,
+                day.saturating_add(config.festival_days),
+            )
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        let settlers = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            kingdom.festival_boost_until = until_day;
+            let roll = day
+                .wrapping_mul(37)
+                .wrapping_add((kingdom.id.as_u128() & 0xffff) as u64)
+                % 100;
+            let mut settlers = 0u32;
+            if roll < u64::from(config.festival_settler_percent.min(100))
+                && kingdom.villagers < kingdom.villager_capacity(&config)
+            {
+                kingdom.villagers = kingdom.villagers.saturating_add(1);
+                settlers = 1;
+            }
+            kingdom.push_log(day, KingdomLogKind::FestivalHeld, settlers.to_string());
+            settlers
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save festival: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        if settlers > 0
+            && let Some(kingdom) = self.kingdom_by_id(kingdom_id)
+        {
+            let base = kingdom.capital.unwrap_or(kingdom.claim.center);
+            let spawn = PendingVillagerSpawn {
+                kingdom_id,
+                pos: villager_spawn_pos(base, kingdom.villagers.saturating_sub(1)),
+            };
+            self.pending_villager_spawns.push(spawn);
+        }
+        Ok(FestivalReport {
+            boost,
+            until_day,
+            settlers,
+            cost_coins,
+        })
+    }
+
+    /// Add an ability to Rare or better gear at the enchanter for coins and a
+    /// rare material.
+    pub fn enchant_gear(
+        &mut self,
+        actor: Uuid,
+        item: &str,
+        material_ok: bool,
+        day: u64,
+    ) -> Result<EnchantReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, ability, cost_coins) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom
+                .completed_building(TownBuildingKind::Enchanter)
+                .is_none()
+            {
+                return Err(ClaimError::EnchantUnavailable);
+            }
+            if item.trim().is_empty() {
+                return Err(ClaimError::NotRareGear);
+            }
+            if !material_ok {
+                return Err(ClaimError::MissingMaterial);
+            }
+            if kingdom.treasury < config.enchant_cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            let abilities = ["Fire Ward", "Swift Step", "Mana Surge"];
+            let ability = abilities[kingdom.enchanted_abilities.len() % abilities.len()]
+                .to_string();
+            (kingdom.id, ability, config.enchant_cost_coins)
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            kingdom.enchanted_abilities.push(ability.clone());
+            kingdom.push_log(
+                day,
+                KingdomLogKind::Enchanted,
+                format!("{item} + {ability}"),
+            );
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save enchant: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(EnchantReport {
+            item: item.to_string(),
+            ability,
+            cost_coins,
+        })
+    }
+
+    /// Remove the building or active plan at `pos` during terrain rollback.
+    pub fn remove_build_job_or_building_at(&mut self, pos: Vec3<i32>) -> Option<Uuid> {
+        let index = self.kingdoms.iter().position(|kingdom| {
+            kingdom.town_buildings.iter().any(|building| building.pos == pos)
+                || kingdom.build_jobs.iter().any(|job| job.pos == pos)
+        })?;
+        let config = self.config.clone();
+        let kingdom = &mut self.kingdoms[index];
+        let kingdom_id = kingdom.id;
+        if let Some(job) = kingdom.build_jobs.iter().find(|job| job.pos == pos).cloned() {
+            kingdom.build_jobs.retain(|job| job.pos != pos);
+            kingdom.treasury = kingdom.treasury.saturating_add(job.paid_coins);
+            if job.paid_goods > 0 {
+                let entry = kingdom
+                    .storehouse
+                    .entry(config.build_goods_refund_item.clone())
+                    .or_default();
+                *entry = entry.saturating_add(job.paid_goods);
+            }
+        }
+        kingdom.town_buildings.retain(|building| building.pos != pos);
+        self.save_best_effort();
+        Some(kingdom_id)
+    }
+
     /// Remove the building at `pos` (Town Hall, barracks, storehouse
     /// upgrade, mine, new buildings, wall, or gate). Breaking the Town Hall
     /// clears the capital and recomputes the level. Used both for mining and
@@ -2298,6 +2800,8 @@ impl KingdomManager {
             town.walls.retain(|wall| *wall != pos);
             town.gates.retain(|gate| *gate != pos);
         }
+        kingdom.town_buildings.retain(|building| building.pos != pos);
+        kingdom.build_jobs.retain(|job| job.pos != pos);
         self.save_best_effort();
         Some(kingdom_id)
     }
@@ -2887,6 +3391,7 @@ impl KingdomManager {
         if let Some(town) = captured_town {
             if let Some(attacker) = self.kingdom_by_id_mut(war.attacker_id) {
                 attacker.towns.push(town);
+                attacker.last_war_win_day = Some(day);
                 attacker.push_log(
                     day,
                     KingdomLogKind::ClaimCaptured,
@@ -3051,7 +3556,9 @@ impl KingdomManager {
         let after_sawmill = after_mine.saturating_add(jobs.sawmill);
         let after_quarry = after_sawmill.saturating_add(jobs.quarry);
         let after_tavern = after_quarry.saturating_add(jobs.tavern);
-        let after_water = after_tavern.saturating_add(jobs.water);
+        let after_build = after_tavern.saturating_add(jobs.build);
+        let after_shop = after_build.saturating_add(jobs.shop);
+        let after_water = after_shop.saturating_add(jobs.water);
         let (job, target) = if index < after_farm {
             let farm = kingdom
                 .farms
@@ -3067,6 +3574,25 @@ impl KingdomManager {
             (VillagerJob::Quarry, kingdom.quarry.unwrap_or(center))
         } else if index < after_tavern {
             (VillagerJob::Tavern, kingdom.tavern.unwrap_or(center))
+        } else if index < after_build {
+            let jobs_len = kingdom.build_jobs.len().max(1);
+            let per_job = u32::from(self.config.build_max_workers_per_job.max(1));
+            let job_index = (((index - after_tavern) / per_job) as usize) % jobs_len;
+            let pos = kingdom
+                .build_jobs
+                .get(job_index)
+                .map(|job| job.pos)
+                .unwrap_or(center);
+            (VillagerJob::Build, pos)
+        } else if index < after_shop {
+            let shop_pos = kingdom
+                .town_buildings
+                .iter()
+                .filter(|building| building.kind.is_shop())
+                .nth(((index - after_build) as usize).min(usize::MAX - 1))
+                .map(|building| building.pos)
+                .unwrap_or(center);
+            (VillagerJob::Shop, shop_pos)
         } else if index < after_water {
             // The claim's well stands at the Town Hall (or claim center).
             let well = kingdom.capital.unwrap_or(center);
@@ -3299,7 +3825,13 @@ impl KingdomManager {
         let config = self.config.clone();
         let mut reports = Vec::new();
         let mut successions = Vec::new();
+        let trade_ids: HashSet<Uuid> = self
+            .trade_pacts
+            .iter()
+            .flat_map(|pact| [pact.kingdom_a, pact.kingdom_b])
+            .collect();
         for kingdom in &mut self.kingdoms {
+            kingdom.trade_active = trade_ids.contains(&kingdom.id);
             kingdom.ensure_contract_board(&config);
             if let Some(report) = kingdom.apply_daily_yield(day, &config) {
                 reports.push((kingdom.id, report));
@@ -3413,6 +3945,12 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::BuildingRequired => "command-kingdom-error-building_required",
         ClaimError::BuildingMaxLevel => "command-kingdom-error-building_max_level",
         ClaimError::KingdomFull => "command-kingdom-error-kingdom_full",
+        ClaimError::BuildJobRequired => "command-kingdom-error-build_job_required",
+        ClaimError::NotRareGear => "command-kingdom-error-not_rare_gear",
+        ClaimError::MissingMaterial => "command-kingdom-error-missing_material",
+        ClaimError::FestivalUnavailable => "command-kingdom-error-festival_unavailable",
+        ClaimError::EnchantUnavailable => "command-kingdom-error-enchant_unavailable",
+        ClaimError::InvalidUpgrade => "command-kingdom-error-invalid_upgrade",
     })
 }
 
@@ -5451,6 +5989,286 @@ mod tests {
             Err(ClaimError::KingdomFull)
         );
         assert_eq!(manager.kingdom_by_id(founded.kingdom_id).unwrap().members.len(), 5);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn fund(
+        manager: &mut KingdomManager,
+        owner: Uuid,
+        coins: u64,
+        goods: &[(&str, u64)],
+    ) -> Uuid {
+        let id = manager.kingdom_of(owner).unwrap().id;
+        let kingdom = manager.kingdom_by_id_mut(id).unwrap();
+        kingdom.treasury = coins;
+        kingdom.storehouse.clear();
+        for (item, amount) in goods {
+            kingdom.storehouse.insert((*item).to_string(), *amount);
+        }
+        id
+    }
+
+    fn finish_jobs(manager: &mut KingdomManager, owner: Uuid, start_day: u64) -> u64 {
+        let mut day = start_day;
+        for _ in 0..200 {
+            let done = manager
+                .kingdom_of(owner)
+                .map(|kingdom| kingdom.build_jobs.is_empty())
+                .unwrap_or(true);
+            if done {
+                break;
+            }
+            day += 1;
+            manager.process_day(day);
+        }
+        day
+    }
+
+    #[test]
+    fn town_build_job_costs_goods_takes_time_and_refunds_on_cancel() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Builder".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        fund(&mut manager, owner, 500, &[("log.wood", 100)]);
+        let pos = Vec3::new(2, 0, 64);
+        let config = manager.config().clone();
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        let (cost_coins, cost_goods) =
+            kingdom.town_build_cost(TownBuildingKind::Bakery, &config);
+        assert!(cost_coins > 0 && cost_goods > 0);
+        let job = manager
+            .place_build_plan(owner, pos, TownBuildingKind::Bakery, 0)
+            .unwrap();
+        assert_eq!(job.kind, BuildJobKind::NewBuilding(TownBuildingKind::Bakery));
+        assert!(job.scaffold);
+        assert_eq!(job.required_work, config.build_work);
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        assert_eq!(kingdom.treasury, 500 - cost_coins);
+        assert_eq!(kingdom.storehouse.get("log.wood").copied().unwrap_or(0), 100 - cost_goods);
+        // Cancel refunds part of both coins and goods and removes the plan.
+        let refund = manager.cancel_build_job(owner, job.id).unwrap();
+        assert_eq!(refund.refund_coins, cost_coins * 50 / 100);
+        assert_eq!(refund.refund_goods, cost_goods * 50 / 100);
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        assert!(kingdom.build_jobs.is_empty());
+        assert_eq!(kingdom.treasury, 500 - cost_coins + refund.refund_coins);
+        // With many free villagers the job finishes in one game day.
+        let kingdom = manager.kingdom_by_id_mut(manager.kingdom_of(owner).unwrap().id).unwrap();
+        kingdom.villagers = 8;
+        manager
+            .place_build_plan(owner, pos, TownBuildingKind::Bakery, 0)
+            .unwrap();
+        let (_, reports) = manager.process_day(1);
+        let report = reports.iter().find(|(id, _)| Some(*id) == manager.kingdom_of(owner).map(|k| k.id)).unwrap();
+        assert_eq!(report.1.jobs_completed, 1);
+        assert!(report.1.build_work_done > 0);
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        assert!(kingdom.build_jobs.is_empty());
+        assert!(kingdom.town_building_at(pos).is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn worker_speed_rises_with_more_free_villagers() {
+        let mut works = Vec::new();
+        for villagers in [1u32, 8u32] {
+            let dir = temp_data_dir();
+            let mut manager = manager_at(&dir);
+            let owner = Uuid::new_v4();
+            manager
+                .found_kingdom(owner, "Speed".into(), Vec3::new(0, 0, 64), 24, 0)
+                .unwrap();
+            fund(&mut manager, owner, 500, &[("log.wood", 100)]);
+            let id = manager.kingdom_of(owner).unwrap().id;
+            manager.kingdom_by_id_mut(id).unwrap().villagers = villagers;
+            manager
+                .place_build_plan(owner, Vec3::new(2, 0, 64), TownBuildingKind::Well, 0)
+                .unwrap();
+            let (_, reports) = manager.process_day(1);
+            let report = reports.iter().find(|(kid, _)| *kid == id).unwrap();
+            works.push(report.1.build_work_done);
+            if villagers == 1 {
+                assert!(!manager.kingdom_by_id(id).unwrap().build_jobs.is_empty());
+            } else {
+                assert!(manager.kingdom_by_id(id).unwrap().build_jobs.is_empty());
+            }
+            let _ = fs::remove_dir_all(&dir);
+        }
+        assert!(works[1] > works[0], "more villagers must build faster: {works:?}");
+    }
+
+    #[test]
+    fn claim_expansion_is_a_job_and_cost_rises_with_size() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Expand".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        fund(&mut manager, owner, 5000, &[("log.wood", 500)]);
+        let id = manager.kingdom_of(owner).unwrap().id;
+        manager.kingdom_by_id_mut(id).unwrap().villagers = 8;
+        let first = manager.start_expansion(owner, 0).unwrap();
+        assert_eq!(first.kind, BuildJobKind::ExpandClaim);
+        assert_eq!(first.target_half_extent, 28);
+        assert!(first.required_work > 0 && first.paid_coins > 0 && first.paid_goods > 0);
+        let day = finish_jobs(&mut manager, owner, 0);
+        assert_eq!(manager.kingdom_of(owner).unwrap().claim.half_extent, 28);
+        let second = manager.start_expansion(owner, day).unwrap();
+        assert_eq!(second.target_half_extent, 32);
+        assert!(second.paid_coins > first.paid_coins);
+        assert!(second.paid_goods > first.paid_goods);
+        assert!(second.required_work > first.required_work);
+        finish_jobs(&mut manager, owner, day);
+        assert_eq!(manager.kingdom_of(owner).unwrap().claim.half_extent, 32);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shops_sell_stock_and_pay_tax_with_school_sales_bonus() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Shop".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let config = manager.config().clone();
+        let id = manager.kingdom_of(owner).unwrap().id;
+        let before = manager.kingdom_of(owner).unwrap().treasury;
+        let mut shop = Kingdom::make_town_building(
+            TownBuildingKind::Bakery,
+            Vec3::new(3, 0, 64),
+            0,
+            &config,
+        );
+        shop.price = 6;
+        shop.stock.clear();
+        shop.stock.insert("bread".into(), 10);
+        let kingdom = manager.kingdom_by_id_mut(id).unwrap();
+        kingdom.villagers = 8;
+        kingdom.town_buildings.push(shop);
+        let (_, reports) = manager.process_day(1);
+        let report = reports.iter().find(|(kid, _)| *kid == id).unwrap();
+        let expected_sales = u64::from(config.shop_daily_sales) * 6;
+        assert_eq!(report.1.shop_sales, expected_sales);
+        let expected_tax = expected_sales * u64::from(config.shop_tax_percent) / 100;
+        assert_eq!(report.1.shop_tax, expected_tax);
+        let kingdom = manager.kingdom_by_id(id).unwrap();
+        assert_eq!(kingdom.treasury, before + expected_tax);
+        let building = kingdom.town_building_at(Vec3::new(3, 0, 64)).unwrap();
+        assert!(building.staffed);
+        assert!(building.stock.get("bread").copied().unwrap_or(0) < 10);
+        // Magic shop stock changes each week.
+        let week0 = Kingdom::magic_shop_stock_for_week(&config, 0);
+        let week1 = Kingdom::magic_shop_stock_for_week(&config, 1);
+        assert!(!week0.is_empty());
+        assert_ne!(week0, week1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn school_is_free_adds_students_happiness_and_job_unlocks() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "School".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let pos = Vec3::new(4, 0, 64);
+        let job = manager
+            .place_build_plan(owner, pos, TownBuildingKind::School, 0)
+            .unwrap();
+        assert_eq!(job.paid_coins, 0);
+        assert_eq!(job.paid_goods, 0);
+        assert_eq!(manager.kingdom_of(owner).unwrap().treasury, 0);
+        let id = manager.kingdom_of(owner).unwrap().id;
+        manager.kingdom_by_id_mut(id).unwrap().villagers = 8;
+        let mut day = finish_jobs(&mut manager, owner, 0);
+        let config = manager.config().clone();
+        {
+            let kingdom = manager.kingdom_of(owner).unwrap();
+            assert_eq!(kingdom.school_level(), 1);
+            assert_eq!(kingdom.school_students_total(&config), config.school_students_per_level);
+            assert_eq!(kingdom.school_job_unlocks(&config), vec!["student"]);
+            assert_eq!(kingdom.happiness_breakdown(&config).school, config.school_happiness as i32);
+        }
+        fund(&mut manager, owner, 1000, &[("log.wood", 200)]);
+        manager.start_town_upgrade(owner, pos, day).unwrap();
+        day = finish_jobs(&mut manager, owner, day);
+        {
+            let kingdom = manager.kingdom_of(owner).unwrap();
+            assert_eq!(kingdom.school_level(), 2);
+            assert!(kingdom.school_students_total(&config) > config.school_students_per_level * 2);
+            assert!(kingdom.school_job_unlocks(&config).contains(&"scholar"));
+        }
+        manager.start_town_upgrade(owner, pos, day).unwrap();
+        finish_jobs(&mut manager, owner, day);
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        assert_eq!(kingdom.school_level(), 3);
+        let unlocks = kingdom.school_job_unlocks(&config);
+        for job in ["healer", "mage", "officer"] {
+            assert!(unlocks.contains(&job));
+        }
+        assert!(kingdom.learned_spells.contains(&config.magic_class_spell));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn drama_plays_real_events_and_gives_happiness_boost() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Drama".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let config = manager.config().clone();
+        let id = manager.kingdom_of(owner).unwrap().id;
+        let stage = Kingdom::make_town_building(
+            TownBuildingKind::DramaStage,
+            Vec3::new(5, 0, 64),
+            0,
+            &config,
+        );
+        {
+            let kingdom = manager.kingdom_by_id_mut(id).unwrap();
+            kingdom.town_buildings.push(stage);
+            kingdom.last_war_win_day = Some(5);
+        }
+        let war_play = manager.put_on_play(owner, 6).unwrap();
+        assert!(war_play.event.contains("war"));
+        assert_eq!(
+            manager.kingdom_of(owner).unwrap().happiness_breakdown(&config).drama,
+            config.drama_boost as i32
+        );
+        {
+            let kingdom = manager.kingdom_by_id_mut(id).unwrap();
+            kingdom.last_war_win_day = None;
+            kingdom.last_big_harvest_day = Some(4);
+        }
+        let harvest_play = manager.put_on_play(owner, 7).unwrap();
+        assert!(harvest_play.event.contains("harvest"));
+        let festival = Kingdom::make_town_building(
+            TownBuildingKind::FestivalGrounds,
+            Vec3::new(6, 0, 64),
+            0,
+            &config,
+        );
+        fund(&mut manager, owner, 100, &[]);
+        manager.kingdom_by_id_mut(id).unwrap().town_buildings.push(festival);
+        let held = manager.hold_festival(owner, 7).unwrap();
+        assert_eq!(held.boost, config.festival_boost);
+        assert_eq!(
+            manager.kingdom_of(owner).unwrap().happiness_breakdown(&config).festival,
+            config.festival_boost as i32
+        );
+        // The boost expires after its days pass.
+        manager.process_day(11);
+        let kingdom = manager.kingdom_of(owner).unwrap();
+        assert_eq!(kingdom.happiness_breakdown(&config).drama, 0);
+        assert_eq!(kingdom.happiness_breakdown(&config).festival, 0);
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -525,6 +525,8 @@ impl ServerEvent for MineBlockEvent {
                     Some(kingdom_config.wall_segment_item.as_str())
                 } else if block_before == kingdom_config.gate_block {
                     Some(kingdom_config.gate_item.as_str())
+                } else if let Some(kind) = common::kingdom::TownBuildingKind::from_block(block_before) {
+                    Some(kind.item_id())
                 } else {
                     rule.drop
                 };
@@ -1094,12 +1096,16 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 kingdoms.config().gate_item.as_str(),
             ]
             .contains(&placing_definition.as_deref().unwrap_or(""));
+            let placing_town_building = placing_definition
+                .as_deref()
+                .and_then(common::kingdom::TownBuildingKind::from_item);
             let placing_claim_building = placing_banner
                 || placing_farm
                 || placing_town_hall
                 || placing_barracks
                 || placing_storehouse_upgrade
-                || placing_structure;
+                || placing_structure
+                || placing_town_building.is_some();
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
@@ -1196,6 +1202,8 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 || item_definition == kingdom_config.tavern_item
                 || item_definition == kingdom_config.wall_segment_item
                 || item_definition == kingdom_config.gate_item;
+            let town_building_kind = common::kingdom::TownBuildingKind::from_item(&item_definition);
+            let is_town_building = town_building_kind.is_some();
             let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
             let mut founded_name = None;
             let mut farm_kingdom_name = None;
@@ -1203,6 +1211,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             let mut barracks_kingdom_name = None;
             let mut storehouse_kingdom_name = None;
             let mut structure_kingdom_name = None;
+            let mut town_building_kingdom_name = None;
             if is_banner {
                 let Some(uuid) = player.map(|player| player.uuid()) else {
                     reject!(TerrainEditRejectReason::NoPermission);
@@ -1273,6 +1282,16 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 storehouse_kingdom_name = kingdoms
                     .kingdom_of(uuid)
                     .map(|kingdom| kingdom.name.clone());
+            } else if let Some(kind) = town_building_kind {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.place_build_plan(uuid, ev.pos, kind, day) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                town_building_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
             } else if is_structure {
                 let Some(uuid) = player.map(|player| player.uuid()) else {
                     reject!(TerrainEditRejectReason::NoPermission);
@@ -1324,6 +1343,9 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     }
                     if is_farm {
                         kingdoms.remove_farm_at(ev.pos);
+                    }
+                    if is_town_building {
+                        kingdoms.remove_build_job_or_building_at(ev.pos);
                     }
                     if is_town_hall || is_barracks || is_storehouse_upgrade || is_structure {
                         kingdoms.remove_building_at(ev.pos);
@@ -1428,6 +1450,19 @@ impl ServerEvent for PlaceBlockIntentEvent {
                             ChatType::CommandInfo,
                             Content::localized_with_args(
                                 "command-kingdom-storehouse-upgraded",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_town_building {
+                if let Some(name) = town_building_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-build-plan-placed",
                                 [("kingdom", name)],
                             ),
                         ));

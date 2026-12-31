@@ -11,7 +11,7 @@
     wall_segment_item: "common.items.blocks.wall_segment",
     gate_item: "common.items.blocks.gate",
     banner_block: (kind: Wood, data: (150, 32, 40)),
-    farm_plot_block: (kind: Earth, data: (74, 92, 42)),
+    farm_plot_block: (kind: Earth, data: (120, 76, 48)),
     town_hall_block: (kind: Wood, data: (150, 110, 60)),
     barracks_block: (kind: Wood, data: (110, 70, 50)),
     storehouse_upgrade_block: (kind: Rock, data: (140, 140, 150)),

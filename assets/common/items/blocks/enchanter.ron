@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Enchanter",
+    legacy_description: "An enchanter. It adds an ability to Rare or better gear for coins and a rare material.",
+    kind: Block((
+        block: (kind: Rock, data: (150, 90, 200)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)
