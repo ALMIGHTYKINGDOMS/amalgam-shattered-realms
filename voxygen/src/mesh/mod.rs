@@ -1,4 +1,5 @@
 pub mod greedy;
+pub mod overworld_materials;
 pub mod segment;
 pub mod terrain;
 

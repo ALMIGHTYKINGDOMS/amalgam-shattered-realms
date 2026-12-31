@@ -4,6 +4,7 @@ use crate::{
     mesh::{
         MeshGen,
         greedy::{self, GreedyConfig, GreedyMesh},
+        overworld_materials,
     },
     render::{AltIndices, FluidVertex, Mesh, TerrainAtlasData, TerrainVertex, Vertex},
     scene::terrain::{BlocksOfInterest, DEEP_ALT, SHALLOW_ALT},
@@ -390,7 +391,12 @@ pub fn generate_mesh<'a>(
     let get_glow = |_: &mut (), pos: Vec3<i32>| glow(pos + range.min);
     let get_color =
         |_: &mut (), pos: Vec3<i32>| flat_get(pos).get_color().unwrap_or_else(Rgb::zero);
-    let get_kind = |_: &mut (), pos: Vec3<i32>| flat_get(pos).kind() as u8;
+    // Low byte: block kind (used by other shader logic). High byte: exact
+    // overworld block type id for the texture face table.
+    let get_kind = |_: &mut (), pos: Vec3<i32>| {
+        let block = flat_get(pos);
+        (block.kind() as u16) | ((overworld_materials::block_type(&block) as u16) << 8)
+    };
     let get_opacity = |_: &mut (), pos: Vec3<i32>| !flat_get(pos).is_opaque();
     let should_draw = |_: &mut (), pos: Vec3<i32>, delta: Vec3<i32>, _uv| {
         should_draw_greedy(pos, delta, &flat_get)
@@ -489,7 +495,7 @@ pub fn generate_mesh<'a>(
                 ));
             },
         },
-        make_face_texel: |(col_light, kind): (&mut [u8; 4], &mut u8),
+        make_face_texel: |(col_light, kind): (&mut [u8; 4], &mut u16),
                           data: &mut (),
                           pos,
                           light,
