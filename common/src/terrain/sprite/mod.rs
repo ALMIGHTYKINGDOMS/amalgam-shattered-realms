@@ -1046,7 +1046,13 @@ impl SpriteKind {
         let table = LootSpec::LootTable;
         Some(Some(match self {
             SpriteKind::Apple => item("common.items.food.apple"),
-            SpriteKind::Mushroom => item("common.items.food.mushroom"),
+            SpriteKind::Mushroom
+            | SpriteKind::GlowMushroom
+            | SpriteKind::CaveMushroom
+            | SpriteKind::CeilingMushroom
+            | SpriteKind::LushMushroom
+            | SpriteKind::RockyMushroom
+            | SpriteKind::SewerMushroom => item("common.items.food.mushroom"),
             SpriteKind::Velorite => item("common.items.mineral.ore.velorite"),
             SpriteKind::VeloriteFrag => item("common.items.mineral.ore.veloritefrag"),
             SpriteKind::Lodestone => item("common.items.mineral.ore.lodestone"),

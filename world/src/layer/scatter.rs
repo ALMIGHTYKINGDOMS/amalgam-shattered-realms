@@ -32,6 +32,67 @@ const MUSH_FACT: f32 = 1.0e-4; // To balance things around the mushroom spawning
 const GRASS_FACT: f32 = 1.0e-3; // To balance things around the grass spawning rate
 const TREE_FACT: f32 = 0.15e-3; // To balance things around the wood spawning rate
 const DEPTH_WATER_NORM: f32 = 15.0; // Water depth at which regular underwater sprites start spawning
+/// Every sprite kind the overworld scatter pass can place. Used by the headless
+/// gather-source check so a source cannot name a plant that never spawns.
+pub fn gather_scatter_sprites() -> &'static [SpriteKind] {
+    &[
+        SpriteKind::BlueFlower,
+        SpriteKind::PinkFlower,
+        SpriteKind::PurpleFlower,
+        SpriteKind::RedFlower,
+        SpriteKind::WhiteFlower,
+        SpriteKind::YellowFlower,
+        SpriteKind::Cotton,
+        SpriteKind::Sunflower,
+        SpriteKind::WildFlax,
+        SpriteKind::LingonBerry,
+        SpriteKind::LeafyPlant,
+        SpriteKind::JungleLeafyPlant,
+        SpriteKind::Fern,
+        SpriteKind::JungleFern,
+        SpriteKind::Blueberry,
+        SpriteKind::Pumpkin,
+        SpriteKind::Twigs,
+        SpriteKind::Wood,
+        SpriteKind::Hardwood,
+        SpriteKind::Ironwood,
+        SpriteKind::Frostwood,
+        SpriteKind::Eldwood,
+        SpriteKind::Bamboo,
+        SpriteKind::Stones,
+        SpriteKind::Copper,
+        SpriteKind::Tin,
+        SpriteKind::Mushroom,
+        SpriteKind::ShortGrass,
+        SpriteKind::MediumGrass,
+        SpriteKind::LongGrass,
+        SpriteKind::JungleRedGrass,
+        SpriteKind::TaigaGrass,
+        SpriteKind::Moonbell,
+        SpriteKind::SavannaGrass,
+        SpriteKind::TallSavannaGrass,
+        SpriteKind::RedSavannaGrass,
+        SpriteKind::SavannaBush,
+        SpriteKind::DeadBush,
+        SpriteKind::Pyrebloom,
+        SpriteKind::LargeCactus,
+        SpriteKind::BarrelCactus,
+        SpriteKind::TallCactus,
+        SpriteKind::RoundCactus,
+        SpriteKind::ShortCactus,
+        SpriteKind::MedFlatCactus,
+        SpriteKind::ShortFlatCactus,
+        SpriteKind::Seashells,
+        SpriteKind::ChestBuried,
+        SpriteKind::Mud,
+        SpriteKind::GrassBlue,
+        SpriteKind::Seagrass,
+        SpriteKind::SeaweedTemperate,
+        SpriteKind::LillyPads,
+        SpriteKind::Reed,
+    ]
+}
+
 pub fn apply_scatter_to(canvas: &mut Canvas, _rng: &mut impl Rng, calendar: Option<&Calendar>) {
     enum WaterMode {
         Underwater,
@@ -359,15 +420,35 @@ pub fn apply_scatter_to(canvas: &mut Canvas, _rng: &mut impl Rng, calendar: Opti
                 )
             },
         },
-        // This is just a placeholder for future biomes
-        // Currently Ironwood has been included in the world\src\site\plot\giant_tree.rs
-        // ScatterConfig {
-        //     kind: Ironwood,
-        //     water_mode: Ground,
-        //     permit: |b| matches!(b, BlockKind::Wood | BlockKind::Grass),
-        //     f: |_, col| {
-        //     },
-        // },
+        // Ironwood mainly comes from the giant tree plot; fallen logs also
+        // appear in dense temperate forests.
+        ScatterConfig {
+            kind: Ironwood,
+            water_mode: Ground,
+            permit: |b| matches!(b, BlockKind::Grass),
+            f: |_, col| {
+                (
+                    (col.tree_density * 1.25 - 0.25).powf(0.5).max(0.0) * TREE_FACT * 0.05,
+                    None,
+                )
+            },
+        },
+        // Eldwood logs appear in dark, humid old forests.
+        ScatterConfig {
+            kind: Eldwood,
+            water_mode: Ground,
+            permit: |b| matches!(b, BlockKind::Grass),
+            f: |_, col| {
+                (
+                    close(col.humidity, CONFIG.jungle_hum, 0.4)
+                        .min(close(col.temp, CONFIG.temperate_temp, 0.6))
+                        * (col.tree_density * 1.25 - 0.25).powf(0.5).max(0.0)
+                        * TREE_FACT
+                        * 0.05,
+                    None,
+                )
+            },
+        },
         ScatterConfig {
             kind: Frostwood,
             water_mode: Ground,

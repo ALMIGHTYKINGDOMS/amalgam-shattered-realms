@@ -10,10 +10,10 @@ counted here).
 
 | Requested station | Sprite | Recipes |
 | --- | --- | --- |
-| Crafting Table | `CraftingBench` | 550 |
+| Crafting Table | `CraftingBench` | 551 |
 | Furnace and Smelter | `Forge` | 1066 |
-| Smithing Anvil | `Anvil` | 828 |
-| Cooking Pot | `CookingPot` | 97 |
+| Smithing Anvil | `Anvil` | 827 |
+| Cooking Pot | `CookingPot` | 112 |
 | Tannery | `TanningRack` | 94 |
 | Sawmill | `CarpenterTable` | 9 |
 | Alchemy Table | `Cauldron` | 28 |
@@ -31,13 +31,13 @@ workshops next to the other stations.
 | Tools and instruments | 26 | 26 | 0 | 0 |
 | Weapons | 42 | 24 | 18 | 0 |
 | Armour | 447 | 446 | 0 | 1 |
-| Food | 36 | 13 | 23 | 0 |
+| Food | 68 | 28 | 38 | 2 |
 | Potions and consumables | 12 | 12 | 0 | 0 |
 | Decorations (lanterns, gliders, charms, utility) | 49 | 41 | 8 | 0 |
 | Materials (ingredients, minerals, logs, flowers, grasses) | 121 | 35 | 86 | 0 |
 | Dungeon keys | 12 | 0 | 12 | 0 |
 
-Total item definitions in scope: 963
+Total item definitions in scope: 996
 
 New recipes added in this pass: 303
 
@@ -64,6 +64,8 @@ The machine-readable list of gathered items is
 ## Gaps
 
 * common.items.armor.misc.tabard.admin (Admin's Tabard)
+* common.items.food.egg (Egg)
+* common.items.food.milk (Milk)
 
 Notes:
 

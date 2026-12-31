@@ -176,7 +176,7 @@ def build_new_recipes() -> list[dict]:
     # -- Tools and instruments ---------------------------------------------
     add("ow_pickaxe_velorite", "tool.pickaxe_velorite", 1,
         [("log.hardwood", 1), ("crafting_ing.cloth.lifecloth", 1),
-         ("mineral.ore.veloritefrag", 4), HAMMER], "Arcane", "Anvil")
+         ("mineral.ingot.orichalcum", 2), HAMMER], "Arcane", "Anvil")
     add("ow_glass_flute", "tool.instruments.glass_flute", 1,
         [("log.hardwood", 1), ("mineral.ingot.tin", 1), ("crafting_ing.resin", 1)], "Bronze",
         "CraftingBench")
@@ -221,7 +221,7 @@ def build_new_recipes() -> list[dict]:
         [("log.hardwood", 3), ("flowers.sunflower", 2), ("crafting_ing.resin", 1)], "Bronze",
         "CraftingBench")
     add("ow_shield_shield_1", "weapons.shield.shield_1", 1,
-        [("blocks.wood", 4), ("crafting_ing.leather.leather_strips", 2)], "Bronze", "Anvil")
+        [("blocks.wood", 4), ("crafting_ing.leather.leather_strips", 2)], "Bronze", "CraftingBench")
     add("ow_staff_staff_1", "weapons.staff.staff_1", 1,
         [("crafting_ing.twigs", 3), ("log.wood", 1)], "Stone", "CraftingBench")
     add("ow_sword_frost_0", "weapons.sword.frost-0", 1,
@@ -468,64 +468,132 @@ def write_recipes(recs: list[dict]) -> None:
 # Gathering sources.
 # ---------------------------------------------------------------------------
 
-def collect_sources(recipe_outputs: set[str]) -> dict[str, str]:
-    sources: dict[str, str] = {}
+def collect_sources(recipe_outputs: set[str]) -> dict[str, tuple[str, str]]:
+    """Map each gatherable item to (SourceKind, concrete spawn id).
 
-    def put(iid: str, kind: str) -> None:
+    Spawn ids are checked by the headless tests:
+      cave_ore:<Sprite>  ore/gem sprite placed by cave generation
+      sprite:<Sprite>    plant/log/fruit sprite placed by world generation
+      loot:<table>       loot table asset path (without .ron)
+      trade:<list>       trading list asset path (without .ron)
+      terrain:<kind>     terrain block mining drop
+      seed:<realm>/<crop>, crop:<realm>/<crop>  survival crop data
+      fish:<water>, fish:any                     fishing catch tables
+    """
+    sources: dict[str, tuple[str, str]] = {}
+
+    def put(iid: str, kind: str, spawn: str) -> None:
         if iid in recipe_outputs:
             return
         if iid.startswith(("common.items.realm_blocks.",
                            "common.items.realm_crops.",
                            "common.items.realm.")):
             return
-        sources.setdefault(iid, kind)
+        sources.setdefault(iid, (kind, spawn))
 
-    sprite = strip_comments(read(ROOT / "common/src/terrain/sprite/mod.rs"))
-    for iid in ITEM_RE.findall(sprite):
+    # 1. Sprites with a default loot spec.
+    sprite_src = strip_comments(read(ROOT / "common/src/terrain/sprite/mod.rs"))
+    start = sprite_src.index("pub fn default_loot_spec")
+    end = sprite_src.index("pub fn collectible_info", start)
+    body = sprite_src[start:end]
+    arm_re = re.compile(
+        r"((?:SpriteKind::\w+\s*\|\s*)*SpriteKind::\w+)\s*=>\s*item\(\"([^\"]+)\"\)"
+    )
+    for arm, iid in arm_re.findall(body):
+        sprites = re.findall(r"SpriteKind::(\w+)", arm)
+        if not sprites:
+            continue
+        sprite = sprites[0]
+        # Quest sprites only appear as items from loot tables, not in the world.
+        if sprite in ("GnarlingCarving", "LegoomLeaf"):
+            continue
         if ".mineral.ore." in iid or ".mineral.gem." in iid:
-            put(iid, "OreDeposit")
+            put(iid, "OreDeposit", f"cave_ore:{sprite}")
         elif ".log." in iid:
-            put(iid, "Tree")
+            put(iid, "Tree", f"sprite:{sprite}")
         elif ".flowers." in iid or ".grasses." in iid or ".food." in iid:
-            put(iid, "WildPlant")
+            put(iid, "WildPlant", f"sprite:{sprite}")
         else:
-            put(iid, "Gather")
+            put(iid, "Gather", f"sprite:{sprite}")
 
-    block = strip_comments(read(ROOT / "common/src/terrain/block.rs"))
-    for iid in ITEM_RE.findall(block):
-        put(iid, "Terrain")
-
-    for p in glob.glob(str(ROOT / "assets/common/loot_tables/**/*.ron"), recursive=True):
-        for iid in ITEM_RE.findall(strip_comments(read(Path(p)))):
-            if ".fish_raw" in iid or ".fish_" in iid:
-                put(iid, "Fishing")
+    # 2. Loot tables (all files, sorted for deterministic spawn ids).
+    for p in sorted(glob.glob(str(ROOT / "assets/common/loot_tables/**/*.ron"), recursive=True)):
+        path = Path(p)
+        rel = path.relative_to(ROOT / "assets/common/loot_tables").with_suffix("").as_posix()
+        text = strip_comments(read(path))
+        for iid in ITEM_RE.findall(text):
+            if ".fish_raw" in iid or iid.startswith("common.items.food.fish."):
+                put(iid, "Fishing", "fish:any")
             elif ".animal_misc." in iid or ".hide." in iid:
-                put(iid, "AnimalDrop")
+                put(iid, "AnimalDrop", f"loot:{rel}")
             elif ".food." in iid or ".crafting_ing." in iid:
-                put(iid, "ForageDrop")
+                put(iid, "ForageDrop", f"loot:{rel}")
             else:
-                put(iid, "LootDrop")
+                put(iid, "LootDrop", f"loot:{rel}")
 
-    for d in ("assets/common/trading", "assets/common/economy"):
-        for p in glob.glob(str(ROOT / d / "**/*.ron"), recursive=True):
-            for iid in ITEM_RE.findall(strip_comments(read(Path(p)))):
-                put(iid, "Trade")
+    # 3. Trading lists.
+    for d in ("trading", "economy"):
+        for p in sorted(glob.glob(str(ROOT / "assets/common" / d / "**/*.ron"), recursive=True)):
+            path = Path(p)
+            rel = path.relative_to(ROOT / "assets/common").with_suffix("").as_posix()
+            for iid in ITEM_RE.findall(strip_comments(read(path))):
+                put(iid, "Trade", f"trade:{rel}")
 
-    for p in glob.glob(str(ITEMS / "survival" / "**" / "*.ron"), recursive=True):
-        put(item_id_from_path(Path(p)), "FarmCrop")
+    # 4. Terrain block mining drops.
+    block = strip_comments(read(ROOT / "common/src/terrain/block.rs"))
+    for m in re.finditer(r"BlockKind::(\w+)\s*=>\s*BlockMiningRule\s*\{(.*?)\}", block, re.S):
+        block_kind, rule = m.group(1), m.group(2)
+        drop = re.search(r'drop:\s*Some\("([^"]+)"\)', rule)
+        if drop:
+            put(drop.group(1), "Terrain", f"terrain:{block_kind.lower()}")
+
+    # Terrain spawns use the block kind name; snow drops from Snow and ArtSnow.
+    if "common.items.blocks.ice" in sources:
+        sources["common.items.blocks.ice"] = ("Terrain", "terrain:ice")
+    if "common.items.blocks.snow" in sources:
+        sources["common.items.blocks.snow"] = ("Terrain", "terrain:snow")
+
+    # 5. Survival farm crops and seeds (grown from grass/realm-node seed drops).
+    for p in sorted(glob.glob(str(ITEMS / "survival" / "**" / "*.ron"), recursive=True)):
+        path = Path(p)
+        rel = path.relative_to(ITEMS / "survival").with_suffix("").as_posix()
+        parts = rel.split("/")
+        if len(parts) != 2:
+            continue
+        realm, name = parts
+        crop = name[:-5] if name.endswith("_seed") else name
+        kind = "seed" if name.endswith("_seed") else "crop"
+        put(item_id_from_path(path), "FarmCrop", f"{kind}:{realm}/{crop}")
+
+    # 6. Fish caught by fishing, by water type.
+    fish_file = ROOT / "assets/common/crafting/fishing_fish.ron"
+    if fish_file.exists():
+        fish_text = read(fish_file)
+        for m in re.finditer(
+            r'id:\s*"([^"]+)".*?water:\s*(River|Lake|Sea|CavePool)', fish_text, re.S
+        ):
+            fid, water = m.group(1), m.group(2)
+            water_key = {"River": "river", "Lake": "lake", "Sea": "sea", "CavePool": "cave_pool"}[water]
+            sources[f"common.items.food.fish.{fid}"] = ("Fishing", f"fish:{water_key}")
+    sources["common.items.food.meat.fish_raw"] = ("Fishing", "fish:any")
+
+    # 7. Fruit that comes from tree blocks/species that do not use the sprite
+    # loot table path.
+    put("common.items.food.coconut", "WildPlant", "sprite:Coconut")
 
     return sources
 
 
-def write_sources(sources: dict[str, str]) -> None:
+def write_sources(sources: dict[str, tuple[str, str]]) -> None:
     lines = [
         "// Generated by scripts/generate_overworld_crafting.py. Do not edit by hand.",
         "// Every entry is an overworld item a player can gather, loot or buy",
-        "// without crafting it first. Items that are recipe outputs are omitted.",
+        "// without crafting it first: (item, source kind, concrete spawn id).",
         "[",
     ]
     for iid in sorted(sources):
-        lines.append(f'    ("{iid}", {sources[iid]}),')
+        kind, spawn = sources[iid]
+        lines.append(f'    ("{iid}", {kind}, "{spawn}"),')
     lines.append("]")
     write_lf(SOURCE_FILE, "\n".join(lines) + "\n")
 
@@ -741,6 +809,9 @@ def main() -> None:
     all_recs: dict[str, dict] = {}
     all_recs.update(parse_manifest(base_file))
     all_recs.update(parse_manifest(realm_file))
+    fishing_file = ROOT / "assets/common/fishing_recipes.ron"
+    if fishing_file.exists():
+        all_recs.update(parse_manifest(fishing_file))
     for r in new_recs:
         all_recs[r["key"]] = r
 

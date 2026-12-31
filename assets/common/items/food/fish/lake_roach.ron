@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Lake Roach",
+    legacy_description: "A calm-water fish common in quiet lakes.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.35,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Glow Loach Skewer",
+    legacy_description: "It still glows a little on the plate.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 4.3,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: High,
+    tags: [Food],
+)

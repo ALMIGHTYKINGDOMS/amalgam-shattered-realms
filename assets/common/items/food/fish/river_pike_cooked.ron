@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Stuffed River Pike",
+    legacy_description: "A feast fish for a hungry angler.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 4.4,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: High,
+    tags: [Food],
+)

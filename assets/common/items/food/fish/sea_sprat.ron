@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Sea Sprat",
+    legacy_description: "A small schooling fish from coastal water.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.3,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

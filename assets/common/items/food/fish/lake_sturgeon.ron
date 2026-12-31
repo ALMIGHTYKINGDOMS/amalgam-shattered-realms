@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Lake Sturgeon",
+    legacy_description: "An ancient armoured fish of deep lakes.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.75,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: High,
+    tags: [Food],
+)

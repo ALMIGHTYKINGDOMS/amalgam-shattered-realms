@@ -1,6 +1,8 @@
 pub mod boss;
 pub mod cave;
 pub mod delve;
+pub mod hearthwake;
+pub mod overworld;
 pub mod realm;
 pub mod rock;
 pub mod scatter;
@@ -13,6 +15,26 @@ pub use self::{
     cave::apply_caves_to, rock::apply_rocks_to, scatter::apply_scatter_to, shrub::apply_shrubs_to,
     spot::apply_spots_to, tree::apply_trees_to,
 };
+
+/// Every plant, log, ore and gem sprite that world generation can place and a
+/// player can gather. Extra sprites come from trees (apples, beehives,
+/// coconuts), farm fields (lettuce) and site plots (vials, quest items).
+pub fn gather_spawn_sprites() -> Vec<SpriteKind> {
+    let mut sprites = scatter::gather_scatter_sprites().to_vec();
+    sprites.extend_from_slice(cave::gather_cave_sprites());
+    sprites.extend([
+        SpriteKind::Apple,
+        SpriteKind::Beehive,
+        SpriteKind::Coconut,
+        SpriteKind::Lettuce,
+        SpriteKind::VialEmpty,
+        SpriteKind::Bowl,
+        SpriteKind::PotionMinor,
+    ]);
+    sprites.sort_by_key(|sprite| *sprite as u32);
+    sprites.dedup();
+    sprites
+}
 
 use crate::{
     Canvas, CanvasInfo,

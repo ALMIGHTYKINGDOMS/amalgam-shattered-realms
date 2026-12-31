@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Mirror Bream",
+    legacy_description: "A deep-bodied bream with mirror-bright sides.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.55,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

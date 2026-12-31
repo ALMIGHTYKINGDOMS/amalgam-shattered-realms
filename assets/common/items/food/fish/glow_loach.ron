@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Glow Loach",
+    legacy_description: "A loach that glows faint blue in cave water.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.7,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: High,
+    tags: [Food],
+)

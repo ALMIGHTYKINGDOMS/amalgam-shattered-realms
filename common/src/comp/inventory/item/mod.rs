@@ -15,6 +15,7 @@ use crate::{
     recipe::RecipeInput,
     resources::ProgramTime,
     seamcraft::{SeamState, SeamTrait},
+    smithing::BladeQuality,
     terrain::{Block, sprite::SpriteCfg},
 };
 use common_i18n::Content;
@@ -522,6 +523,9 @@ pub struct Item {
     /// Seamcraft seam on this item instance, if it was fused.
     #[serde(default)]
     seam: Option<SeamState>,
+    /// Forgery finish from the heat and quench steps, if this blade was forged.
+    #[serde(default)]
+    smith_quality: Option<BladeQuality>,
     /// Fractional durability drain left over from seam tradeoffs. Saved with
     /// the item's database properties so a reload keeps the same drain pace.
     #[serde(skip)]
@@ -571,6 +575,7 @@ impl Hash for Item {
         self.item_definition_id().hash(state);
         self.components.iter().for_each(|comp| comp.hash(state));
         self.seam.hash(state);
+        self.smith_quality.hash(state);
     }
 }
 
@@ -880,10 +885,7 @@ impl TryFrom<(&Item, &AbilityMap, &MaterialStatManifest)> for ItemConfig {
                     let key = &AbilitySpec::Tool(tool_kind);
                     ability_map.get_ability_set(key)
                 };
-                let mut tool_stats = tool.stats_with_seam(
-                    item.stats_durability_multiplier(),
-                    item.seam(),
-                );
+                let mut tool_stats = item.tool_stats(tool);
                 if matches!(tool.kind, ToolKind::Pick | ToolKind::Shovel) {
                     tool_stats.speed *= crate::mining::tool_attack_speed(item.quality());
                 }
@@ -999,6 +1001,7 @@ impl PartialEq for Item {
             _ => false,
         }) && self.components() == other.components()
             && self.seam == other.seam
+            && self.smith_quality == other.smith_quality
     }
 }
 
@@ -1086,6 +1089,7 @@ impl Item {
             hash: 0,
             durability_lost: None,
             seam: None,
+            smith_quality: None,
             durability_drain_progress: 0.0,
         };
         item.durability_lost = item.has_durability().then_some(0);
@@ -1205,6 +1209,7 @@ impl Item {
             },
         );
         new_item.seam = self.seam;
+        new_item.smith_quality = self.smith_quality;
         new_item.recompute_hash();
         new_item
     }
@@ -1438,6 +1443,15 @@ impl Item {
     }
 
     pub fn amount(&self) -> u32 { u32::from(self.amount) }
+
+    /// Forge finish on this item instance, if it was heat-treated.
+    pub fn smith_quality(&self) -> Option<BladeQuality> { self.smith_quality }
+
+    /// Attach a forge finish from the heat and quench steps.
+    pub fn set_smith_quality(&mut self, quality: Option<BladeQuality>) {
+        self.smith_quality = quality;
+        self.recompute_hash();
+    }
 
     /// Returns the Seamcraft seam on this item instance, if any.
     pub fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
@@ -1915,9 +1929,14 @@ pub trait ItemDesc {
     /// Seam carried by this item instance, if it was fused.
     fn seam(&self) -> Option<&SeamState> { None }
 
-    /// Combat stats for a tool, including any seam trait bonuses.
+    /// Power multiplier from a forge heat and quench finish.
+    fn smith_power_multiplier(&self) -> f32 { 1.0 }
+
+    /// Combat stats for a tool, including any seam trait and forge bonuses.
     fn tool_stats(&self, tool: &tool::Tool) -> tool::Stats {
-        tool.stats_with_seam(self.stats_durability_multiplier(), self.seam())
+        let mut stats = tool.stats_with_seam(self.stats_durability_multiplier(), self.seam());
+        stats.power *= self.smith_power_multiplier();
+        stats
     }
 
     /// Combat stats for an armor piece, including any seam effects.
@@ -2034,6 +2053,10 @@ impl ItemDesc for Item {
     }
 
     fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
+
+    fn smith_power_multiplier(&self) -> f32 {
+        self.smith_quality.map_or(1.0, BladeQuality::power_multiplier)
+    }
 }
 
 impl ItemDesc for FrontendItem {
@@ -2067,6 +2090,8 @@ impl ItemDesc for FrontendItem {
     }
 
     fn seam(&self) -> Option<&SeamState> { self.0.seam() }
+
+    fn smith_power_multiplier(&self) -> f32 { self.0.smith_power_multiplier() }
 }
 
 impl ItemDesc for ItemDef {

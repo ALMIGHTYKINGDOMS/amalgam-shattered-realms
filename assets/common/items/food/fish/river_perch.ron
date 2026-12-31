@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "River Perch",
+    legacy_description: "A striped perch that hugs the river stones.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.45,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

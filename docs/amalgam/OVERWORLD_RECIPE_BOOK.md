@@ -49,7 +49,7 @@ Stations:
 | Wildskin Drum | 1 | Crafting Table | Bronze | Thick Leather x4, Wood Logs x2, Resin x1 |
 | Steel Pickaxe | 1 | Smithing Anvil | Steel | Hardwood Logs x1, Lifecloth x1, Steel Ingot x3, Craftsman Hammer x0 (tool) |
 | Stone Pickaxe | 1 | Crafting Table | Bronze | Twigs x4, Stones x5 |
-| Velorite Pickaxe | 1 | Smithing Anvil | Arcane | Hardwood Logs x1, Lifecloth x1, Velorite Fragment x4, Craftsman Hammer x0 (tool) |
+| Velorite Pickaxe | 1 | Smithing Anvil | Arcane | Hardwood Logs x1, Lifecloth x1, Orichalcum Ingot x2, Craftsman Hammer x0 (tool) |
 | Broom | 1 | Crafting Table | Stone | Twigs x2, Long Grass x2 |
 | Fishing Rod | 1 | Crafting Table | Stone | Wood Logs x2, Linen x1, Twigs x1 |
 | Golf Club | 1 | Crafting Table | Bronze | Wood Logs x2, Iron Ingot x1 |
@@ -91,7 +91,7 @@ Stations:
 | Amethyst Staff | 1 | Crafting Table | Bronze | Hardwood Logs x2, Amethyst x1, Resin x1, Plant Fiber x2 |
 | Belzeshrub the Broom God | 1 | Crafting Table | Bronze | Hardwood Logs x3, Sunflower x2, Resin x1 |
 | Naturalist Walking Stick | 1 | Alchemy Table | Bronze | Twigs x10, Stones x0 (tool) |
-| A Tattered Targe | 1 | Smithing Anvil | Bronze | Wood Planks x4, Leather Strips x2 |
+| A Tattered Targe | 1 | Crafting Table | Bronze | Wood Planks x4, Leather Strips x2 |
 | Wooden Shield | 1 | Crafting Table | Bronze | Wood Logs x5, Leather Strips x2 |
 | Humble Stick | 1 | Crafting Table | Stone | Twigs x3, Wood Logs x1 |
 | Frost Cleaver | 1 | Smithing Anvil | Bronze | Iron Ingot x3, Glacial Crystal x1 |
@@ -580,7 +580,7 @@ Stations:
 | Wood Planks | 3 | Sawmill | Stone | Ironwood Logs x1 |
 | Wood Planks | 4 | Sawmill | Stone | Wood Logs x1 |
 
-## Food (99)
+## Food (114)
 
 | Item | Qty | Station | Era | Ingredients |
 | --- | --- | --- | --- | --- |
@@ -588,6 +588,21 @@ Stations:
 | Apple Stick | 1 | Cooking Pot | Bronze | Twigs x1, Apple x1 |
 | Cactus Colada | 1 | Alchemy Table | Bronze | Empty Vial x1, Cactus x4 |
 | Cactus Colada | 1 | Alchemy Table | Arcane | Empty Vial x1, Cactus x4 |
+| Abyssal Eel Fillet | 1 | Cooking Pot | Stone | Abyssal Eel x1 |
+| Cavefish Broth Fish | 1 | Cooking Pot | Stone | Blind Cavefish x1 |
+| Grilled Mackerel | 1 | Cooking Pot | Stone | Blue Mackerel x1 |
+| Herb-Baked Grouper | 1 | Cooking Pot | Stone | Coral Grouper x1 |
+| Glow Loach Skewer | 1 | Cooking Pot | Stone | Glow Loach x1 |
+| Honey-Glazed Carp | 1 | Cooking Pot | Stone | Golden Carp x1 |
+| Roasted Lake Roach | 1 | Cooking Pot | Stone | Lake Roach x1 |
+| Smoked Sturgeon | 1 | Cooking Pot | Stone | Lake Sturgeon x1 |
+| Steamed Mirror Bream | 1 | Cooking Pot | Stone | Mirror Bream x1 |
+| Grilled River Minnow | 1 | Cooking Pot | Stone | River Minnow x1 |
+| Pan-Seared Perch | 1 | Cooking Pot | Stone | River Perch x1 |
+| Stuffed River Pike | 1 | Cooking Pot | Stone | River Pike x1 |
+| Salted Sea Sprat | 1 | Cooking Pot | Stone | Sea Sprat x1 |
+| Butter-Baked Trout | 1 | Cooking Pot | Stone | Silver Trout x1 |
+| Storm Marlin Steak | 1 | Cooking Pot | Stone | Storm Marlin x1 |
 | Cooked Meat Slab | 1 | Cooking Pot | Stone | Raw Meat Slab x1 |
 | Cooked Meat Sliver | 1 | Cooking Pot | Stone | Raw Meat Sliver x1 |
 | Cooked Bird Meat | 1 | Cooking Pot | Stone | Raw Bird Meat x1 |

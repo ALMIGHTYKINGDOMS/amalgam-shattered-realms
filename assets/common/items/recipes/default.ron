@@ -203,6 +203,23 @@ ItemDef(
             "survival_emberwaste_caldera_vent_strider_brew",
                 "survival_garden_bed",
             // <<< SURVIVAL_CROPS_FOOD
+            // >>> FISHING
+            "fish_cook_river_minnow",
+            "fish_cook_river_perch",
+            "fish_cook_silver_trout",
+            "fish_cook_river_pike",
+            "fish_cook_lake_roach",
+            "fish_cook_golden_carp",
+            "fish_cook_mirror_bream",
+            "fish_cook_lake_sturgeon",
+            "fish_cook_sea_sprat",
+            "fish_cook_blue_mackerel",
+            "fish_cook_coral_grouper",
+            "fish_cook_storm_marlin",
+            "fish_cook_blind_cavefish",
+            "fish_cook_glow_loach",
+            "fish_cook_abyssal_eel",
+            // <<< FISHING
             // >>> OVERWORLD_CRAFTING
             "ow_block_gate",
             "ow_block_wall_segment",

@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "River Minnow",
+    legacy_description: "A tiny silver fish from fast river water.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.35,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blind Cavefish",
+    legacy_description: "A pale fish with no eyes from a dark cave pool.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.5,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

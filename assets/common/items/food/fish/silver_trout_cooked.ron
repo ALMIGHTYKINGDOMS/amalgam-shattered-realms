@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Butter-Baked Trout",
+    legacy_description: "Rich and tender.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 3.5,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

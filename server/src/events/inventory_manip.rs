@@ -46,6 +46,17 @@ pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
     event_dispatch::<InventoryManipEvent>(builder, &[]);
 }
 
+/// Whether a collected block is one of the thin realm resource nodes.
+fn is_realm_node_block(pos: Vec3<i32>, sprite: SpriteKind) -> bool {
+    common::bosses::REALMS.iter().any(|realm| {
+        realm.node.is_some_and(|node| {
+            node.sprite == sprite
+                && (pos.x - node.node_pos[0]).abs() <= 4
+                && (pos.y - node.node_pos[1]).abs() <= 4
+        })
+    })
+}
+
 pub fn swap_lantern(
     storage: &mut WriteStorage<LightEmitter>,
     entity: EcsEntity,
@@ -111,12 +122,14 @@ pub struct InventoryManipData<'a> {
     bodies: ReadStorage<'a, comp::Body>,
     players: ReadStorage<'a, comp::Player>,
     groups: ReadStorage<'a, comp::Group>,
-    stats: ReadStorage<'a, comp::Stats>,
+    stats: WriteStorage<'a, comp::Stats>,
     clients: ReadStorage<'a, Client>,
     orientations: ReadStorage<'a, comp::Ori>,
     agents: ReadStorage<'a, comp::Agent>,
     pets: ReadStorage<'a, comp::Pet>,
     masses: ReadStorage<'a, comp::Mass>,
+    tech_eras: WriteStorage<'a, comp::TechEra>,
+    races: ReadStorage<'a, comp::Race>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, common::rtsim::ActorId>,
 }
@@ -383,7 +396,12 @@ impl ServerEvent for InventoryManipEvent {
                             if let Some(mut items) =
                                 comp::Item::try_reclaim_from_block(block, sprite_cfg)
                             {
-                                // Grass in a generated realm drops one of its seeds.
+                                use rand::RngExt;
+                                let mut survival_rng = rand::rng();
+                                let world_pos = vek::Vec2::new(
+                                    sprite_pos.x as f32,
+                                    sprite_pos.y as f32,
+                                );
                                 if matches!(
                                     block.get_sprite(),
                                     Some(
@@ -392,18 +410,35 @@ impl ServerEvent for InventoryManipEvent {
                                             | SpriteKind::ShortGrass
                                     )
                                 ) {
-                                    use rand::RngExt;
-                                    let mut realm_rng = rand::rng();
-                                    let roll: f32 = realm_rng.random();
-                                    let world_pos = vek::Vec2::new(
-                                        sprite_pos.x as f32,
-                                        sprite_pos.y as f32,
-                                    );
+                                    // Grass drops a common seed for the realm here.
+                                    items.clear();
+                                    let roll: f32 = survival_rng.random();
                                     if let Some(seed_id) =
                                         common::realm_blocks::common_seed_for_position(world_pos, roll)
+                                            .or_else(|| {
+                                                common::survival::common_seed_for_position(
+                                                    world_pos, roll,
+                                                )
+                                            })
                                         && let Ok(seed) = comp::Item::new_from_asset(&seed_id)
                                     {
-                                        items.clear();
+                                        items.push((1, seed));
+                                    }
+                                } else if block
+                                    .get_sprite()
+                                    .is_some_and(|sprite| is_realm_node_block(sprite_pos, sprite))
+                                {
+                                    // Thin realm nodes also drop a rare realm seed.
+                                    let roll: f32 = survival_rng.random();
+                                    if let Some(seed_id) =
+                                        common::realm_blocks::rare_seed_for_position(world_pos, roll)
+                                            .or_else(|| {
+                                                common::survival::rare_seed_for_position(
+                                                    world_pos, roll,
+                                                )
+                                            })
+                                        && let Ok(seed) = comp::Item::new_from_asset(&seed_id)
+                                    {
                                         items.push((1, seed));
                                     }
                                 }
@@ -585,6 +620,38 @@ impl ServerEvent for InventoryManipEvent {
                                             *uid,
                                         )
                                     }));
+                                }
+                                Some(InventoryUpdateEvent::Used)
+                            } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
+                                && let Some((target, hand, output, target_pos)) = (
+                                    &data.entities,
+                                    &data.bodies,
+                                    &data.positions,
+                                    &data.alignments,
+                                    &data.stats,
+                                )
+                                    .join()
+                                    .filter(|(_, _, p, a, _)| {
+                                        **a == Alignment::Wild
+                                            && p.0.distance_squared(pos) < 4.0f32.powi(2)
+                                    })
+                                    .filter_map(|(e, body, p, _, st)| {
+                                        let held = inventory.get(slot).map_or("", |i| i.id());
+                                        common::animals::produce_offer(body, held).map(|(h, o)| {
+                                            (e, h, o, (p.0.distance_squared(pos) * 100.0) as i32, st.animal_produce_ready)
+                                        })
+                                    })
+                                    .min_by_key(|x| x.3)
+                                    .map(|(e, h, o, _, ready)| (e, h, o, ready))
+                                && data.program_time.0 >= target_pos
+                                && let Ok(new_item) = comp::Item::new_from_asset(output)
+                                && inventory.push(new_item).is_ok()
+                            {
+                                if hand == "common.items.utility.farm_bucket" {
+                                    let _ = inventory.take(slot, &data.ability_map, &data.msm);
+                                }
+                                if let Some(st) = data.stats.get_mut(target) {
+                                    st.animal_produce_ready = data.program_time.0 + 3.0;
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(item) =
@@ -984,6 +1051,15 @@ impl ServerEvent for InventoryManipEvent {
                             .and_then(|block| block.get_sprite())
                     };
 
+                    let current_era = data
+                        .tech_eras
+                        .get(entity)
+                        .map(|era| era.current)
+                        .unwrap_or_default();
+                    let race_id = data
+                        .races
+                        .get(entity)
+                        .and_then(|race| race.race.clone());
                     let crafted_items = match craft_event {
                         CraftEvent::Simple {
                             recipe,
@@ -994,7 +1070,12 @@ impl ServerEvent for InventoryManipEvent {
                                 .get_recipe(&recipe, &data.rbm)
                                 .cloned()
                                 .filter(|r| {
-                                    if let Some(needed_sprite) = r.craft_sprite {
+                                    common::tech_era::can_use_recipe(
+                                        &recipe,
+                                        r.era,
+                                        current_era,
+                                        race_id.as_deref(),
+                                    ) && if let Some(needed_sprite) = r.craft_sprite {
                                         let sprite = get_craft_sprite(craft_sprite);
                                         Some(needed_sprite) == sprite
                                     } else {
@@ -1133,8 +1214,68 @@ impl ServerEvent for InventoryManipEvent {
                             let sprite = get_craft_sprite(craft_sprite);
                             if matches!(sprite, Some(SpriteKind::RepairBench)) {
                                 inventory.repair_item_at_slot(item, &data.ability_map, &data.msm);
+                            } else if matches!(sprite, Some(SpriteKind::Anvil))
+                                && let comp::inventory::slot::Slot::Inventory(inv_slot) = item
+                            {
+                                // Anvil repair costs bars based on durability lost.
+                                let _ = common::smithing::repair_at_anvil(
+                                    &mut inventory,
+                                    inv_slot,
+                                    &data.ability_map,
+                                    &data.msm,
+                                );
                             }
                             None
+                        },
+                        CraftEvent::ResearchEra => {
+                            let sprite = get_craft_sprite(craft_sprite);
+                            if !matches!(sprite, Some(SpriteKind::Seamforge)) {
+                                if let Some(client) = data.clients.get(entity) {
+                                    client.send_fallible(ServerGeneral::server_msg(
+                                        comp::ChatType::CommandError,
+                                        comp::Content::localized(
+                                            "hud-tech_era-research-rejected-no-station",
+                                        ),
+                                    ));
+                                }
+                                None
+                            } else if let Some(mut tech_era) = data.tech_eras.get_mut(entity) {
+                                match research_era_at_seamforge(
+                                    &mut inventory,
+                                    &mut tech_era,
+                                    &data.ability_map,
+                                    &data.msm,
+                                ) {
+                                    Ok(era) => {
+                                        if let Some(buf) =
+                                            data.inventory_update_buffers.get_mut(entity)
+                                        {
+                                            buf.push(InventoryUpdateEvent::Craft);
+                                        }
+                                        if let Some(client) = data.clients.get(entity) {
+                                            client.send_fallible(ServerGeneral::server_msg(
+                                                comp::ChatType::CommandInfo,
+                                                comp::Content::Plain(format!(
+                                                    "Research complete: {}. You can now craft {} recipes.",
+                                                    era.name(),
+                                                    era.name(),
+                                                )),
+                                            ));
+                                        }
+                                    },
+                                    Err(reject) => {
+                                        if let Some(client) = data.clients.get(entity) {
+                                            client.send_fallible(ServerGeneral::server_msg(
+                                                comp::ChatType::CommandError,
+                                                comp::Content::localized(reject.key()),
+                                            ));
+                                        }
+                                    },
+                                }
+                                None
+                            } else {
+                                None
+                            }
                         },
                     };
 
@@ -1256,6 +1397,76 @@ fn seam_fuse_at_station(
         msm,
     )
     .map_err(SeamFuseReject::Fusion)
+}
+
+/// Why the server refused a tech-era research request. The inventory is
+/// unchanged for every rejection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ResearchEraReject {
+    MaxEra,
+    MissingMaterials,
+}
+
+impl ResearchEraReject {
+    fn key(self) -> &'static str {
+        match self {
+            Self::MaxEra => "hud-tech_era-research-rejected-max-era",
+            Self::MissingMaterials => "hud-tech_era-research-rejected-materials",
+        }
+    }
+}
+
+/// Validate and consume the next era's research materials at a Seamforge, then
+/// advance the character's saved tech era.
+fn research_era_at_seamforge(
+    inventory: &mut comp::Inventory,
+    tech_era: &mut common::comp::TechEra,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) -> Result<common::tech_era::EraId, ResearchEraReject> {
+    let Some(next_def) = common::tech_era::next_research(tech_era.current) else {
+        return Err(ResearchEraReject::MaxEra);
+    };
+    let available = |inventory: &comp::Inventory, item_id: &str| -> u32 {
+        inventory
+            .slots_with_id()
+            .filter_map(|(_, slot)| slot.as_ref())
+            .filter(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+            .map(|item| item.amount())
+            .sum()
+    };
+    for cost in &next_def.research_cost {
+        if available(inventory, &cost.item) < cost.amount {
+            return Err(ResearchEraReject::MissingMaterials);
+        }
+    }
+    for cost in &next_def.research_cost {
+        let mut remaining = cost.amount;
+        while remaining > 0 {
+            let slot = inventory.slots_with_id().find_map(|(slot_id, slot)| {
+                let item = slot.as_ref()?;
+                (item.item_definition_id().itemdef_id() == Some(cost.item.as_str()))
+                    .then_some((slot_id, item.amount()))
+            });
+            let Some((slot_id, amount)) = slot else {
+                return Err(ResearchEraReject::MissingMaterials);
+            };
+            let take = remaining.min(amount).max(1);
+            let _ = inventory.take_amount(
+                slot_id,
+                std::num::NonZeroU32::new(take).expect("take is non-zero"),
+                ability_map,
+                msm,
+            );
+            remaining -= take;
+        }
+    }
+    let era = next_def.id;
+    if tech_era.unlock_era(era) {
+        Ok(era)
+    } else {
+        Err(ResearchEraReject::MaxEra)
+    }
 }
 
 /// Localized chat message content for a refused fusion request.

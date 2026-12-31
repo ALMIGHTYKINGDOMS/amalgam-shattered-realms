@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Cavefish Broth Fish",
+    legacy_description: "Soft pale flesh with a clean taste.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 3.4,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

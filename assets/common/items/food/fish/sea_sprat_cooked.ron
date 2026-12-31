@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Salted Sea Sprat",
+    legacy_description: "Salty and crisp.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 2.2,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

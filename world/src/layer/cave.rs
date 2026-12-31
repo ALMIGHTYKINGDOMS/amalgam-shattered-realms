@@ -431,6 +431,54 @@ pub fn tunnel_bounds_at<'a>(
     tunnel_bounds_at_from(wpos2d, info, land, all_tunnels_at(wpos2d, info, land))
 }
 
+/// Every ore, gem and cave plant sprite the cave floor pass can place. Used by
+/// the headless gather-source check so ore and cave mushroom sources are real.
+pub fn gather_cave_sprites() -> &'static [SpriteKind] {
+    &[
+        SpriteKind::GlowMushroom,
+        SpriteKind::Mushroom,
+        SpriteKind::GrassBlueMedium,
+        SpriteKind::GrassBlueLong,
+        SpriteKind::Moonbell,
+        SpriteKind::SporeReed,
+        SpriteKind::Sapphire,
+        SpriteKind::Emerald,
+        SpriteKind::Topaz,
+        SpriteKind::Amethyst,
+        SpriteKind::Lodestone,
+        SpriteKind::Bloodstone,
+        SpriteKind::Gold,
+        SpriteKind::Ruby,
+        SpriteKind::Diamond,
+        SpriteKind::VeloriteFrag,
+        SpriteKind::Velorite,
+        SpriteKind::Copper,
+        SpriteKind::Tin,
+        SpriteKind::Iron,
+        SpriteKind::Coal,
+        SpriteKind::Cobalt,
+        SpriteKind::Silver,
+        SpriteKind::LongGrass,
+        SpriteKind::MediumGrass,
+        SpriteKind::JungleFern,
+        SpriteKind::JungleRedGrass,
+        SpriteKind::Fern,
+        SpriteKind::LeafyPlant,
+        SpriteKind::JungleLeafyPlant,
+        SpriteKind::LanternPlant,
+        SpriteKind::LanternFlower,
+        SpriteKind::LushFlower,
+        SpriteKind::LushMushroom,
+        SpriteKind::Twigs,
+        SpriteKind::Wood,
+        SpriteKind::DeadBush,
+        SpriteKind::DeadPlant,
+        SpriteKind::Stones,
+        SpriteKind::MycelBlue,
+        SpriteKind::Mold,
+    ]
+}
+
 pub fn apply_caves_to(canvas: &mut Canvas, rng: &mut impl Rng) {
     let info = canvas.info();
     let land = info.land();

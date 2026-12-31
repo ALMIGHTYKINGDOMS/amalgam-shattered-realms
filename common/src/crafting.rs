@@ -342,14 +342,35 @@ pub fn entries_for_category(
         .collect()
 }
 
+struct SourceTables {
+    kinds: HashMap<String, GatherSource>,
+    spawns: HashMap<String, String>,
+}
+
+fn source_tables() -> &'static SourceTables {
+    static SOURCES: OnceLock<SourceTables> = OnceLock::new();
+    SOURCES.get_or_init(|| {
+        let entries: Vec<(String, GatherSource, String)> =
+            ron::from_str(SOURCES_RON).expect("valid overworld source table");
+        let mut kinds = HashMap::new();
+        let mut spawns = HashMap::new();
+        for (item, kind, spawn) in entries {
+            kinds.insert(item.clone(), kind);
+            spawns.insert(item, spawn);
+        }
+        SourceTables { kinds, spawns }
+    })
+}
+
 /// Every non-crafted overworld item and where it comes from.
 pub fn overworld_sources() -> &'static HashMap<String, GatherSource> {
-    static SOURCES: OnceLock<HashMap<String, GatherSource>> = OnceLock::new();
-    SOURCES.get_or_init(|| {
-        let entries: Vec<(String, GatherSource)> =
-            ron::from_str(SOURCES_RON).expect("valid overworld source table");
-        entries.into_iter().collect()
-    })
+    &source_tables().kinds
+}
+
+/// Concrete spawn id for each gathered item: an ore/plant sprite in world
+/// generation, a loot table, a trade list, a fish water type or a farm crop.
+pub fn overworld_source_spawns() -> &'static HashMap<String, String> {
+    &source_tables().spawns
 }
 
 /// Source kind for an item, if it is gathered, dropped or traded rather than

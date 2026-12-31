@@ -332,6 +332,8 @@ pub struct DatabaseItemProperties {
     durability_drain_progress: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     seam: Option<common::seamcraft::SeamState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    smith_quality: Option<common::smithing::BladeQuality>,
 }
 
 pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties {
@@ -339,6 +341,7 @@ pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties 
         durability: item.persistence_durability(),
         durability_drain_progress: item.persistence_durability_drain_progress(),
         seam: item.seam().copied(),
+        smith_quality: item.smith_quality(),
     }
 }
 
@@ -347,11 +350,15 @@ pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItem
         durability,
         durability_drain_progress,
         seam,
+        smith_quality,
     } = properties;
     item.persistence_set_durability(*durability);
     item.persistence_set_durability_drain_progress(*durability_drain_progress);
     if let Some(seam) = seam {
         item.set_seam(*seam);
+    }
+    if let Some(smith_quality) = smith_quality {
+        item.set_smith_quality(Some(*smith_quality));
     }
 }
 

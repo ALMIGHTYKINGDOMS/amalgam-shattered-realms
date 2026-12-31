@@ -218,7 +218,7 @@
         inputs: [
             (Item("common.items.log.hardwood"), 1, false),
             (Item("common.items.crafting_ing.cloth.lifecloth"), 1, false),
-            (Item("common.items.mineral.ore.veloritefrag"), 4, false),
+            (Item("common.items.mineral.ingot.orichalcum"), 2, false),
             (Item("common.items.tool.craftsman_hammer"), 0, false),
         ],
         era: Arcane,
@@ -378,7 +378,7 @@
             (Item("common.items.crafting_ing.leather.leather_strips"), 2, false),
         ],
         era: Bronze,
-        craft_sprite: Some(Anvil),
+        craft_sprite: Some(CraftingBench),
     ),
     "ow_staff_staff_1": (
         output: ("common.items.weapons.staff.staff_1", 1),
