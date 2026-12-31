@@ -67,10 +67,11 @@ fn every_entity_id_resolves_to_its_own_model() {
         );
     }
     // Shared-body groups still get one distinct model per entity id.
-    for group in [
-        ["cinder_colossus", "emberheart_titan", "stormcrown_tyrant", "the_unmade", "unmade_avatar"],
-        ["frost_matriarch", "meridian_leviathan", "shattered_king", "starfall_archon"],
-    ] {
+    let groups: [&[&str]; 2] = [
+        &["cinder_colossus", "emberheart_titan", "stormcrown_tyrant", "the_unmade", "unmade_avatar"],
+        &["frost_matriarch", "meridian_leviathan", "shattered_king", "starfall_archon"],
+    ];
+    for group in groups {
         let ids: HashSet<_> = group
             .iter()
             .map(|id| {
