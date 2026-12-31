@@ -48,6 +48,9 @@ impl State {
         let slot = slot as usize;
         let just_pressed = !self.inputs[slot] && state;
         self.inputs[slot] = state;
+        if just_pressed {
+            self.currently_selected_slot = Slot::SLOTS[slot];
+        }
         just_pressed
     }
 

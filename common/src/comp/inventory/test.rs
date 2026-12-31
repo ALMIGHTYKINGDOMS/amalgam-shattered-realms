@@ -523,6 +523,181 @@ fn backpack_crash() {
     );
 }
 
+fn item_count_by_def(inv: &Inventory, def_id: &str) -> u64 {
+    inv.slots()
+        .flatten()
+        .filter(|item| item.item_definition_id().itemdef_id() == Some(def_id))
+        .map(|item| u64::from(item.amount()))
+        .sum()
+}
+
+fn equipped_def_id(inv: &Inventory, equip_slot: EquipSlot) -> Option<String> {
+    inv.equipped(equip_slot)
+        .and_then(|item| item.item_definition_id().itemdef_id().map(str::to_owned))
+}
+
+fn block_mine_succeeds(block: crate::terrain::Block, tool: Option<crate::comp::inventory::item::tool::ToolKind>) -> bool {
+    block.mine_tool().is_some_and(|required| Some(required) == tool)
+        && block
+            .mining_rule()
+            .is_some_and(|rule| Some(rule.tool) == tool)
+}
+
+fn grant_block_drop(block: crate::terrain::Block, inv: &mut Inventory) -> Option<String> {
+    let drop = block.mining_rule()?.drop?;
+    let item = Item::new_from_asset_expect(drop);
+    inv.push(item).ok()?;
+    Some(drop.to_owned())
+}
+
+#[test]
+fn hotbar_pickaxe_becomes_active_mainhand_against_two_handed_bow() {
+    use crate::comp::inventory::slot::EquipSlot;
+
+    let msm = &MaterialStatManifest::load().read();
+    let ability_map = &AbilityMap::load().read();
+    let mut inv = Inventory::with_empty();
+    let bow = Item::new_from_asset_expect("common.items.weapons.bow.starter");
+    inv.replace_loadout_item(
+        EquipSlot::ActiveMainhand,
+        Some(bow.duplicate(ability_map, msm)),
+        Time(0.0),
+    );
+    inv.push(Item::new_from_asset_expect("common.items.tool.pickaxe_stone"))
+        .unwrap();
+
+    let _ = inv.equip(InvSlotId::new(0, 0), Time(0.0), ability_map, msm);
+
+    assert_eq!(
+        equipped_def_id(&inv, EquipSlot::ActiveMainhand).as_deref(),
+        Some("common.items.tool.pickaxe_stone")
+    );
+    assert_eq!(
+        equipped_def_id(&inv, EquipSlot::InactiveMainhand).as_deref(),
+        Some("common.items.weapons.bow.starter")
+    );
+
+}
+
+#[test]
+fn hotbar_pickaxe_becomes_active_mainhand_from_dual_wield() {
+    use crate::comp::inventory::slot::EquipSlot;
+
+    let msm = &MaterialStatManifest::load().read();
+    let ability_map = &AbilityMap::load().read();
+    let mut inv = Inventory::with_empty();
+    let sword = Item::new_from_asset_expect("common.items.weapons.sword_1h.starter");
+    inv.replace_loadout_item(
+        EquipSlot::ActiveMainhand,
+        Some(sword.duplicate(ability_map, msm)),
+        Time(0.0),
+    );
+    inv.replace_loadout_item(
+        EquipSlot::ActiveOffhand,
+        Some(sword.duplicate(ability_map, msm)),
+        Time(0.0),
+    );
+    inv.push(Item::new_from_asset_expect("common.items.tool.pickaxe_stone"))
+        .unwrap();
+
+    let _ = inv.equip(InvSlotId::new(0, 0), Time(0.0), ability_map, msm);
+
+    assert_eq!(
+        equipped_def_id(&inv, EquipSlot::ActiveMainhand).as_deref(),
+        Some("common.items.tool.pickaxe_stone")
+    );
+    assert!(inv.equipped(EquipSlot::ActiveOffhand).is_none());
+    assert!(inv.equipped(EquipSlot::InactiveMainhand).is_some());
+    assert!(inv.equipped(EquipSlot::InactiveOffhand).is_some());
+}
+
+#[test]
+fn normal_block_needs_proper_tool_and_drop_enters_inventory() {
+    use crate::comp::inventory::item::tool::ToolKind;
+    use crate::terrain::{Block, BlockKind};
+    use vek::Rgb;
+
+    let block = Block::new(BlockKind::Rock, Rgb::new(128, 128, 128));
+    assert!(block_mine_succeeds(block, Some(ToolKind::Pick)));
+    assert!(!block_mine_succeeds(block, None));
+    assert!(!block_mine_succeeds(block, Some(ToolKind::Axe)));
+
+    let mut inv = Inventory::with_empty();
+    assert_eq!(
+        grant_block_drop(block, &mut inv).as_deref(),
+        Some("common.items.crafting_ing.stones")
+    );
+    assert_eq!(item_count_by_def(&inv, "common.items.crafting_ing.stones"), 1);
+    assert_ne!(block.into_vacant(), block);
+}
+
+#[test]
+fn realm_blocks_need_pick_empty_hand_fails_and_drop_enters_inventory() {
+    use crate::comp::inventory::item::tool::ToolKind;
+    use crate::realm_blocks;
+
+    let mut dropped = None;
+    for realm in realm_blocks::all_realms() {
+        for def in &realm.blocks.blocks {
+            let block = realm_blocks::block_from_def(def);
+            assert!(block_mine_succeeds(block, Some(ToolKind::Pick)), "{}", def.id);
+            assert!(!block_mine_succeeds(block, None), "{}", def.id);
+            let expected = realm_blocks::block_item_id(realm.id, &def.id);
+            assert_eq!(
+                block.mining_rule().and_then(|rule| rule.drop.map(str::to_owned)),
+                Some(expected)
+            );
+            if dropped.is_none() {
+                dropped = Some(block);
+            }
+        }
+    }
+    let block = dropped.expect("at least one realm block");
+    let drop = block.mining_rule().and_then(|rule| rule.drop).unwrap();
+    let mut inv = Inventory::with_empty();
+    assert_eq!(grant_block_drop(block, &mut inv).as_deref(), Some(drop));
+    assert_eq!(item_count_by_def(&inv, drop), 1);
+}
+
+#[test]
+fn storage_sprites_are_pick_mineable_empty_hand_fails_and_drop_enters_inventory() {
+    use crate::comp::inventory::item::tool::ToolKind;
+    use crate::terrain::{Block, SpriteKind};
+
+    for (sprite, drop) in [
+        (SpriteKind::Seamforge, "common.items.blocks.seamforge"),
+        (SpriteKind::SmallCrate, "common.items.blocks.small_crate"),
+        (SpriteKind::Locker, "common.items.blocks.locker"),
+        (SpriteKind::Vault, "common.items.blocks.vault"),
+    ] {
+        let block = Block::air(sprite);
+        assert!(block_mine_succeeds(block, Some(ToolKind::Pick)), "{sprite:?}");
+        assert!(!block_mine_succeeds(block, None), "{sprite:?}");
+        let mut inv = Inventory::with_empty();
+        assert_eq!(grant_block_drop(block, &mut inv).as_deref(), Some(drop));
+        assert_eq!(item_count_by_def(&inv, drop), 1);
+    }
+}
+
+#[test]
+fn crop_is_collected_with_empty_hand_and_drop_enters_inventory() {
+    use crate::terrain::{Block, SpriteKind};
+
+    let crop = Block::air(SpriteKind::Lettuce);
+    assert!(crop.is_directly_collectible());
+    assert!(crop.mine_tool().is_none());
+    assert!(crop.mining_rule().is_none());
+
+    let mut inv = Inventory::with_empty();
+    let mut items = Item::try_reclaim_from_block(crop, None)
+        .expect("crop must give a collection drop");
+    let (amount, item) = items.pop().expect("crop drop");
+    let drop = item.item_definition_id().itemdef_id().unwrap().to_owned();
+    assert_eq!(drop, "common.items.food.lettuce");
+    inv.push(item).unwrap();
+    assert_eq!(item_count_by_def(&inv, &drop), u64::from(amount));
+}
+
 fn fill_inv_slots(inv: &mut Inventory, items: u16) {
     let msm = &MaterialStatManifest::load().read();
     let ability_map = &AbilityMap::load().read();

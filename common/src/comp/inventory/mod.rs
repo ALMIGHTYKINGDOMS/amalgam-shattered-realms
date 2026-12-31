@@ -884,6 +884,29 @@ impl Inventory {
         let Some(item) = self.get(inv_slot) else {
             return Ok(None);
         };
+        let item_hash = item.item_hash();
+
+        // Using an item that is already equipped must not move it to another
+        // slot. Inactive loadout items are activated with a swap instead.
+        if self
+            .equipped(EquipSlot::ActiveMainhand)
+            .is_some_and(|equipped| equipped.item_hash() == item_hash)
+            || self
+                .equipped(EquipSlot::ActiveOffhand)
+                .is_some_and(|equipped| equipped.item_hash() == item_hash)
+        {
+            return Ok(None);
+        }
+        if self
+            .equipped(EquipSlot::InactiveMainhand)
+            .is_some_and(|equipped| equipped.item_hash() == item_hash)
+            || self
+                .equipped(EquipSlot::InactiveOffhand)
+                .is_some_and(|equipped| equipped.item_hash() == item_hash)
+        {
+            self.swap_equipped_weapons(time);
+            return Ok(None);
+        }
 
         let Some(equip_slot) = self.loadout.get_slot_to_equip_into(item) else {
             return Ok(None);
@@ -893,7 +916,13 @@ impl Inventory {
             .take(inv_slot, ability_map, msm)
             .expect("We got this successfully above");
 
-        if let Some(mut unequipped_item) = self.replace_loadout_item(equip_slot, Some(item), time) {
+        let unequipped_item = self.replace_loadout_item(equip_slot, Some(item), time);
+        // A tool equipped from the hotbar into the inactive mainhand becomes
+        // the active mainhand immediately so mining and wielding use it.
+        if equip_slot == EquipSlot::InactiveMainhand {
+            self.swap_equipped_weapons(time);
+        }
+        if let Some(mut unequipped_item) = unequipped_item {
             let mut unloaded_items: Vec<Item> = unequipped_item.drain().collect();
             if let Err((item, _)) = self.push_prefer_slot(unequipped_item, Some(inv_slot)) {
                 // Insert it at 0 to prioritize the uneqipped item.
