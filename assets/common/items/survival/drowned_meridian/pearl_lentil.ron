@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pearl Lentil",
+    legacy_description: "A small pale lentil from sunken plots.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

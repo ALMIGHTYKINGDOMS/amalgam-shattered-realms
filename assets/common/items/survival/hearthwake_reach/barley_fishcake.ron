@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Barley Fishcake",
+    legacy_description: "A fishcake that steadies you against tides.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

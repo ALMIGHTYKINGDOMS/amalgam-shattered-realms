@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Reef Radish",
+    legacy_description: "A crisp radish with a sea-bright skin.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

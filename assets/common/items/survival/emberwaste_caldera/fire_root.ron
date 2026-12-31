@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Fire Root",
+    legacy_description: "A hot root that grows in warm caldera ash.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

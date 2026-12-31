@@ -3021,4 +3021,792 @@
         ],
         craft_sprite: Some(Anvil),
     ),
+    // >>> SURVIVAL_CROPS_FOOD
+    "survival_hearthwake_reach_coastal_barley_soup": (
+        output: ("common.items.survival.hearthwake_reach.coastal_barley_soup", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.cliff_cabbage"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_sea_oat_porridge": (
+        output: ("common.items.survival.hearthwake_reach.sea_oat_porridge", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.sea_oats"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.barley"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_harbour_cabbage_roll": (
+        output: ("common.items.survival.hearthwake_reach.harbour_cabbage_roll", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.cliff_cabbage"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.sea_oats"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_tide_beet_stew": (
+        output: ("common.items.survival.hearthwake_reach.tide_beet_stew", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.barley"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_seaglass_pea_pot": (
+        output: ("common.items.survival.hearthwake_reach.seaglass_pea_pot", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.glass_pea"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.cliff_cabbage"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_breakwater_berry_tart": (
+        output: ("common.items.survival.hearthwake_reach.breakwater_berry_tart", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.breakwater_berry"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.sea_oats"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_hearth_salt_bread": (
+        output: ("common.items.survival.hearthwake_reach.hearth_salt_bread", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.sea_oats"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_barley_fishcake": (
+        output: ("common.items.survival.hearthwake_reach.barley_fishcake", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_hearth_harvest_platter": (
+        output: ("common.items.survival.hearthwake_reach.hearth_harvest_platter", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.cliff_cabbage"), 2, false),
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_oat_cabbage_pie": (
+        output: ("common.items.survival.hearthwake_reach.oat_cabbage_pie", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.sea_oats"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.cliff_cabbage"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_coastal_chowder": (
+        output: ("common.items.survival.hearthwake_reach.coastal_chowder", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.glass_pea"), 2, false),
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_tide_beet_broth": (
+        output: ("common.items.survival.hearthwake_reach.tide_beet_broth", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.breakwater_berry"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_tide_tonic": (
+        output: ("common.items.survival.hearthwake_reach.tide_tonic", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.tide_beet"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.glass_pea"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_hearthwake_reach_hearthwake_long_ale": (
+        output: ("common.items.survival.hearthwake_reach.hearthwake_long_ale", 1),
+        inputs: [
+            (Item("common.items.survival.hearthwake_reach.barley"), 1, false),
+            (Item("common.items.survival.hearthwake_reach.breakwater_berry"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ash_bread": (
+        output: ("common.items.survival.cinderfall_marches.ash_bread", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.charcoal_rye"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ember_pepper_stew": (
+        output: ("common.items.survival.cinderfall_marches.ember_pepper_stew", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.ember_pepper"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_basalt_bean_mash": (
+        output: ("common.items.survival.cinderfall_marches.basalt_bean_mash", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.cinder_onion"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_cinder_onion_soup": (
+        output: ("common.items.survival.cinderfall_marches.cinder_onion_soup", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.cinder_onion"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_smoke_pumpkin_pie": (
+        output: ("common.items.survival.cinderfall_marches.smoke_pumpkin_pie", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.smoke_pumpkin"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_charcoal_flatbread": (
+        output: ("common.items.survival.cinderfall_marches.charcoal_flatbread", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.charcoal_rye"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ash_wheat_noodles": (
+        output: ("common.items.survival.cinderfall_marches.ash_wheat_noodles", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ember_skillet": (
+        output: ("common.items.survival.cinderfall_marches.ember_skillet", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.ember_pepper"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 2, false),
+            (Item("common.items.survival.cinderfall_marches.cinder_onion"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_smoke_roast": (
+        output: ("common.items.survival.cinderfall_marches.smoke_roast", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.smoke_pumpkin"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.cinder_onion"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_cinder_porridge": (
+        output: ("common.items.survival.cinderfall_marches.cinder_porridge", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.charcoal_rye"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.smoke_pumpkin"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_basalt_bean_cake": (
+        output: ("common.items.survival.cinderfall_marches.basalt_bean_cake", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ash_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ashstorm_ration": (
+        output: ("common.items.survival.cinderfall_marches.ashstorm_ration", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.charcoal_rye"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ember_pepper"), 2, false),
+            (Item("common.items.survival.cinderfall_marches.basalt_bean"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ash_coolant": (
+        output: ("common.items.survival.cinderfall_marches.ash_coolant", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.cinder_onion"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.ember_pepper"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_cinderfall_marches_ember_kick": (
+        output: ("common.items.survival.cinderfall_marches.ember_kick", 1),
+        inputs: [
+            (Item("common.items.survival.cinderfall_marches.ember_pepper"), 1, false),
+            (Item("common.items.survival.cinderfall_marches.charcoal_rye"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_kelp_rice_bowl": (
+        output: ("common.items.survival.drowned_meridian.kelp_rice_bowl", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 1, false),
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_salt_rice_cakes": (
+        output: ("common.items.survival.drowned_meridian.salt_rice_cakes", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 1, false),
+            (Item("common.items.survival.drowned_meridian.coral_cress"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_coral_cress_salad": (
+        output: ("common.items.survival.drowned_meridian.coral_cress_salad", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.coral_cress"), 1, false),
+            (Item("common.items.survival.drowned_meridian.reef_radish"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_pearl_lentil_soup": (
+        output: ("common.items.survival.drowned_meridian.pearl_lentil_soup", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.pearl_lentil"), 1, false),
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_tide_melon_slices": (
+        output: ("common.items.survival.drowned_meridian.tide_melon_slices", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.tide_melon"), 1, false),
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_reef_radish_pickles": (
+        output: ("common.items.survival.drowned_meridian.reef_radish_pickles", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.reef_radish"), 1, false),
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_meridian_fish_rice": (
+        output: ("common.items.survival.drowned_meridian.meridian_fish_rice", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 1, false),
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_pearl_grain_porridge": (
+        output: ("common.items.survival.drowned_meridian.pearl_grain_porridge", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.pearl_lentil"), 1, false),
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_coral_cress_wrap": (
+        output: ("common.items.survival.drowned_meridian.coral_cress_wrap", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.coral_cress"), 1, false),
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_tide_melon_sorbet": (
+        output: ("common.items.survival.drowned_meridian.tide_melon_sorbet", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.tide_melon"), 1, false),
+            (Item("common.items.survival.drowned_meridian.reef_radish"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_salt_rice_pilaf": (
+        output: ("common.items.survival.drowned_meridian.salt_rice_pilaf", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.salt_rice"), 1, false),
+            (Item("common.items.survival.drowned_meridian.pearl_lentil"), 2, false),
+            (Item("common.items.survival.drowned_meridian.coral_cress"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_drowned_meridian_stew": (
+        output: ("common.items.survival.drowned_meridian.drowned_meridian_stew", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 1, false),
+            (Item("common.items.survival.drowned_meridian.tide_melon"), 2, false),
+            (Item("common.items.survival.drowned_meridian.reef_radish"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_tide_ward": (
+        output: ("common.items.survival.drowned_meridian.tide_ward", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.coral_cress"), 1, false),
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_drowned_meridian_deep_current_brew": (
+        output: ("common.items.survival.drowned_meridian.deep_current_brew", 1),
+        inputs: [
+            (Item("common.items.survival.drowned_meridian.kelp_grain"), 1, false),
+            (Item("common.items.survival.drowned_meridian.tide_melon"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_storm_rye_bread": (
+        output: ("common.items.survival.stormfall_crags.storm_rye_bread", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 1, false),
+            (Item("common.items.survival.stormfall_crags.gale_millet"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_thunder_corn_chowder": (
+        output: ("common.items.survival.stormfall_crags.thunder_corn_chowder", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.thunder_corn"), 1, false),
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_cloud_pea_soup": (
+        output: ("common.items.survival.stormfall_crags.cloud_pea_soup", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 1, false),
+            (Item("common.items.survival.stormfall_crags.hail_turnip"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_lightning_leek_stew": (
+        output: ("common.items.survival.stormfall_crags.lightning_leek_stew", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.lightning_leek"), 1, false),
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_hail_turnip_mash": (
+        output: ("common.items.survival.stormfall_crags.hail_turnip_mash", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.hail_turnip"), 1, false),
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_gale_millet_porridge": (
+        output: ("common.items.survival.stormfall_crags.gale_millet_porridge", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.gale_millet"), 1, false),
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_crag_rye_cakes": (
+        output: ("common.items.survival.stormfall_crags.crag_rye_cakes", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 1, false),
+            (Item("common.items.survival.stormfall_crags.thunder_corn"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_thunder_corn_pudding": (
+        output: ("common.items.survival.stormfall_crags.thunder_corn_pudding", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.thunder_corn"), 1, false),
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_cloud_pea_pie": (
+        output: ("common.items.survival.stormfall_crags.cloud_pea_pie", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 1, false),
+            (Item("common.items.survival.stormfall_crags.gale_millet"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_lightning_leek_bake": (
+        output: ("common.items.survival.stormfall_crags.lightning_leek_bake", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.lightning_leek"), 1, false),
+            (Item("common.items.survival.stormfall_crags.hail_turnip"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_storm_ration": (
+        output: ("common.items.survival.stormfall_crags.storm_ration", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 1, false),
+            (Item("common.items.survival.stormfall_crags.thunder_corn"), 2, false),
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_gale_millet_gruel": (
+        output: ("common.items.survival.stormfall_crags.gale_millet_gruel", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.gale_millet"), 1, false),
+            (Item("common.items.survival.stormfall_crags.lightning_leek"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_storm_grounding_tea": (
+        output: ("common.items.survival.stormfall_crags.storm_grounding_tea", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.cloud_pea"), 1, false),
+            (Item("common.items.survival.stormfall_crags.lightning_leek"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_stormfall_crags_crag_runner_tonic": (
+        output: ("common.items.survival.stormfall_crags.crag_runner_tonic", 1),
+        inputs: [
+            (Item("common.items.survival.stormfall_crags.storm_rye"), 1, false),
+            (Item("common.items.survival.stormfall_crags.thunder_corn"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_frost_wheat_porridge": (
+        output: ("common.items.survival.frostmere_expanse.frost_wheat_porridge", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.frost_wheat"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.pale_barley"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_snow_potato_soup": (
+        output: ("common.items.survival.frostmere_expanse.snow_potato_soup", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.rime_cabbage"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_glacier_carrot_stew": (
+        output: ("common.items.survival.frostmere_expanse.glacier_carrot_stew", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.glacier_carrot"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_rime_cabbage_roll": (
+        output: ("common.items.survival.frostmere_expanse.rime_cabbage_roll", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.rime_cabbage"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.frost_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_ice_berry_tart": (
+        output: ("common.items.survival.frostmere_expanse.ice_berry_tart", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.ice_berry"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.pale_barley"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_pale_barley_bread": (
+        output: ("common.items.survival.frostmere_expanse.pale_barley_bread", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.pale_barley"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.frost_wheat"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_frost_wheat_pie": (
+        output: ("common.items.survival.frostmere_expanse.frost_wheat_pie", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.frost_wheat"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_snow_potato_cakes": (
+        output: ("common.items.survival.frostmere_expanse.snow_potato_cakes", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.rime_cabbage"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_glacier_carrot_mash": (
+        output: ("common.items.survival.frostmere_expanse.glacier_carrot_mash", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.glacier_carrot"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.ice_berry"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_rime_cabbage_pot": (
+        output: ("common.items.survival.frostmere_expanse.rime_cabbage_pot", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.rime_cabbage"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.pale_barley"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_ice_berry_compote": (
+        output: ("common.items.survival.frostmere_expanse.ice_berry_compote", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.ice_berry"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.glacier_carrot"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_frostmere_warm_bowl": (
+        output: ("common.items.survival.frostmere_expanse.frostmere_warm_bowl", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.frost_wheat"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 2, false),
+            (Item("common.items.survival.frostmere_expanse.rime_cabbage"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_frostbite_warmth_tonic": (
+        output: ("common.items.survival.frostmere_expanse.frostbite_warmth_tonic", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.glacier_carrot"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.ice_berry"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_frostmere_expanse_long_night_cocoa": (
+        output: ("common.items.survival.frostmere_expanse.long_night_cocoa", 1),
+        inputs: [
+            (Item("common.items.survival.frostmere_expanse.pale_barley"), 1, false),
+            (Item("common.items.survival.frostmere_expanse.snow_potato"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_fire_root_broth": (
+        output: ("common.items.survival.emberwaste_caldera.fire_root_broth", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.fire_root"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_ember_bean_stew": (
+        output: ("common.items.survival.emberwaste_caldera.ember_bean_stew", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.ember_bean"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.magma_corn"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_magma_corn_bread": (
+        output: ("common.items.survival.emberwaste_caldera.magma_corn_bread", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.magma_corn"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.ember_bean"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_scorch_pepper_skillet": (
+        output: ("common.items.survival.emberwaste_caldera.scorch_pepper_skillet", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.scorch_pepper"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.ember_bean"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_caldera_yam_mash": (
+        output: ("common.items.survival.emberwaste_caldera.caldera_yam_mash", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.soot_squash"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_soot_squash_soup": (
+        output: ("common.items.survival.emberwaste_caldera.soot_squash_soup", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.soot_squash"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.fire_root"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_magma_corn_cakes": (
+        output: ("common.items.survival.emberwaste_caldera.magma_corn_cakes", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.magma_corn"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_ember_bean_chili": (
+        output: ("common.items.survival.emberwaste_caldera.ember_bean_chili", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.ember_bean"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.scorch_pepper"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_caldera_yam_pie": (
+        output: ("common.items.survival.emberwaste_caldera.caldera_yam_pie", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.soot_squash"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_fire_root_roast": (
+        output: ("common.items.survival.emberwaste_caldera.fire_root_roast", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.fire_root"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.scorch_pepper"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_soot_squash_roast": (
+        output: ("common.items.survival.emberwaste_caldera.soot_squash_roast", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.soot_squash"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.magma_corn"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_emberwaste_ration": (
+        output: ("common.items.survival.emberwaste_caldera.emberwaste_ration", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.fire_root"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.scorch_pepper"), 2, false),
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_caldera_soothe": (
+        output: ("common.items.survival.emberwaste_caldera.caldera_soothe", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.soot_squash"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.caldera_yam"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_emberwaste_caldera_vent_strider_brew": (
+        output: ("common.items.survival.emberwaste_caldera.vent_strider_brew", 1),
+        inputs: [
+            (Item("common.items.survival.emberwaste_caldera.fire_root"), 1, false),
+            (Item("common.items.survival.emberwaste_caldera.ember_bean"), 1, false),
+            (Item("common.items.crafting_ing.empty_vial"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "survival_garden_bed": (
+        output: ("common.items.survival.garden_bed", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.twigs"), 4, false),
+            (Item("common.items.crafting_ing.stones"), 2, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CraftingBench),
+    ),
+    // <<< SURVIVAL_CROPS_FOOD
 }

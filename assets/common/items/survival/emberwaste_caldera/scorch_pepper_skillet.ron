@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Scorch Pepper Skillet",
+    legacy_description: "A fierce skillet that resists heat.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

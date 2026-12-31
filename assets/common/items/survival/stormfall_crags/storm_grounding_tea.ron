@@ -1,0 +1,28 @@
+ItemDef(
+    legacy_name: "Storm Grounding Tea",
+    legacy_description: "A herbal tea that guards against shocks.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.4,
+                    duration: Some(90.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.25,
+                    duration: Some(90.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

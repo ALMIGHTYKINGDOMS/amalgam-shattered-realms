@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Scorch Pepper",
+    legacy_description: "A fierce pepper from the caldera vents.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

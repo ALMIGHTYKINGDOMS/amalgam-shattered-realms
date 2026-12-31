@@ -7748,4 +7748,317 @@ GnarlingCarving: [(
     ],
     wind_sway: 0.0,
 )],
+// Player storage blocks
+SmallCrate: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.small_crate",
+            offset: (-5.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+Locker: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.locker",
+            offset: (-5.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+Vault: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.vault",
+            offset: (-6.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+// >>> SURVIVAL_CROP_SPRITES
+SurvivalGrainStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.grain_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGrainStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.grain_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGrainStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.grain_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGrainStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.grain_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLeafyStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.leafy_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLeafyStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.leafy_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLeafyStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.leafy_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLeafyStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.leafy_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalRootStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.root_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalRootStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.root_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalRootStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.root_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalRootStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.root_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLegumeStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.legume_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLegumeStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.legume_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLegumeStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.legume_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalLegumeStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.legume_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalBerryStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.berry_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalBerryStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.berry_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalBerryStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.berry_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalBerryStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.berry_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGourdStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.gourd_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGourdStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.gourd_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGourdStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.gourd_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalGourdStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.gourd_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalSpiceStage0: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.spice_stage0",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalSpiceStage1: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.spice_stage1",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalSpiceStage2: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.spice_stage2",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+SurvivalSpiceStage3: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.survival_crops.spice_stage3",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.7),
+        ),
+    ],
+    wind_sway: 0.08,
+)],
+// <<< SURVIVAL_CROP_SPRITES
 }

@@ -1,0 +1,470 @@
+//! Garden bed planting, watering, harvesting, and cooking pot actions.
+
+use std::num::NonZeroU32;
+
+use common::{
+    comp::{
+        self, ChatType, Content, Player,
+        inventory::item::{AbilityMap, MaterialStatManifest},
+    },
+    consts::MAX_INTERACT_RANGE,
+    crops_food,
+    event::{EventBus, SurvivalRequestEvent},
+    outcome::{Outcome, SurvivalSfxKind},
+    survival::{
+        self, PlacedGarden, SurvivalAction, SurvivalStore,
+    },
+    terrain::{Block, SpriteKind, TerrainGrid},
+    vol::ReadVol,
+};
+use common_net::msg::ServerGeneral;
+use common_state::BlockChange;
+use rand::RngExt;
+use specs::{DispatcherBuilder, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
+use vek::Vec3;
+
+use crate::client::Client;
+
+use super::{ServerEvent, event_dispatch};
+
+pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
+    event_dispatch::<SurvivalRequestEvent>(builder, &[]);
+}
+
+fn send_info(client: Option<&Client>, content: Content) {
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::server_msg(ChatType::CommandInfo, content));
+    }
+}
+
+fn in_reach(
+    pos: Vec3<i32>,
+    player_pos: Option<&comp::Pos>,
+    body: Option<&comp::Body>,
+    scale: Option<&comp::Scale>,
+) -> bool {
+    let Some(player_pos) = player_pos else {
+        return false;
+    };
+    let scale = scale.map_or(1.0, |scale| scale.0);
+    let eye = player_pos.0 + Vec3::unit_z() * body.map_or(1.6, |b| b.eye_height(scale));
+    let center = pos.map(|e| e as f32 + 0.5);
+    eye.distance(center) <= MAX_INTERACT_RANGE + 2.0
+}
+
+fn send_snapshot(client: Option<&Client>, store: &SurvivalStore, now: f64) {
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::SurvivalUpdate(store.snapshot(now)));
+    }
+}
+
+fn set_crop_sprite(
+    block_change: &mut BlockChange,
+    terrain: &TerrainGrid,
+    bed_pos: Vec3<i32>,
+    sprite: SpriteKind,
+) {
+    let above = bed_pos + Vec3::unit_z();
+    let can_replace = terrain.get(above).ok().copied().map_or(true, |block| {
+        block.is_air() || block.get_sprite().is_some_and(crops_food::is_survival_crop_sprite)
+    });
+    if can_replace {
+        block_change.set(above, Block::air(sprite));
+    }
+}
+
+fn clear_crop_sprite(block_change: &mut BlockChange, terrain: &TerrainGrid, bed_pos: Vec3<i32>) {
+    let above = bed_pos + Vec3::unit_z();
+    if terrain
+        .get(above)
+        .ok()
+        .and_then(|block| block.get_sprite())
+        .is_some_and(crops_food::is_survival_crop_sprite)
+    {
+        block_change.set(above, Block::air(SpriteKind::Empty));
+    }
+}
+
+fn count_item(inventory: &comp::Inventory, item_id: &str) -> u32 {
+    inventory
+        .slots_with_id()
+        .filter_map(|(_, slot)| slot.as_ref())
+        .filter(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+        .map(|item| item.amount())
+        .sum()
+}
+
+fn make_item(item_id: &str, amount: u32) -> Option<comp::Item> {
+    let mut item = comp::Item::new_from_asset(item_id).ok()?;
+    if amount > 1 {
+        item.set_amount(amount).ok()?;
+    }
+    Some(item)
+}
+
+/// Take `amount` of an item id from any inventory slot. Returns false when the
+/// inventory does not hold enough.
+fn consume_item(
+    inventory: &mut comp::Inventory,
+    item_id: &str,
+    amount: u32,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) -> bool {
+    if count_item(inventory, item_id) < amount {
+        return false;
+    }
+    let mut remaining = amount;
+    let slots: Vec<_> = inventory
+        .slots_with_id()
+        .filter_map(|(slot_id, slot)| {
+            slot.as_ref()
+                .filter(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+                .map(|item| (slot_id, item.amount()))
+        })
+        .collect();
+    for (slot_id, have) in slots {
+        if remaining == 0 {
+            break;
+        }
+        let take = remaining.min(have);
+        if let Some(nonzero) = NonZeroU32::new(take) {
+            let _ = inventory.take_amount(slot_id, nonzero, ability_map, msm);
+            remaining -= take;
+        }
+    }
+    remaining == 0
+}
+
+impl ServerEvent for SurvivalRequestEvent {
+    type SystemData<'a> = (
+        ReadExpect<'a, TerrainGrid>,
+        WriteExpect<'a, SurvivalStore>,
+        ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, comp::Body>,
+        ReadStorage<'a, comp::Scale>,
+        ReadStorage<'a, Player>,
+        ReadStorage<'a, Client>,
+        WriteStorage<'a, comp::Inventory>,
+        WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, MaterialStatManifest>,
+        WriteExpect<'a, BlockChange>,
+        ReadExpect<'a, EventBus<Outcome>>,
+    );
+
+    fn handle(
+        events: impl ExactSizeIterator<Item = Self>,
+        (
+            terrain,
+            mut store,
+            positions,
+            bodies,
+            scales,
+            players,
+            clients,
+            mut inventories,
+            mut inventory_update_buffers,
+            ability_map,
+            msm,
+            mut block_change,
+            outcomes,
+        ): Self::SystemData<'_>,
+    ) {
+        let now = survival::now_unix_secs();
+        let mut rng = rand::rng();
+        let mut outcome_emitter = outcomes.emitter();
+
+        for ev in events {
+            let Some(player) = players.get(ev.entity) else {
+                continue;
+            };
+            let uuid = player.uuid();
+            let owner_name = player.alias.clone();
+            let client = clients.get(ev.entity);
+            let player_pos = positions.get(ev.entity);
+            let body = bodies.get(ev.entity);
+            let scale = scales.get(ev.entity);
+
+            match ev.action {
+                SurvivalAction::PlantSeed { pos, slot } => {
+                    if !in_reach(pos, player_pos, body, scale) {
+                        send_info(client, Content::localized("hud-survival-garden-too-far"));
+                        continue;
+                    }
+                    let is_bed = terrain
+                        .get(pos)
+                        .ok()
+                        .copied()
+                        .is_some_and(survival::is_garden_bed_block);
+                    if !is_bed {
+                        send_info(client, Content::localized("hud-survival-garden-bed-empty"));
+                        continue;
+                    }
+                    if let Some(existing) = store.bed(pos) {
+                        if existing.owner != uuid {
+                            let owner_name = existing.owner_name.clone();
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "hud-survival-garden-not-owner",
+                                    [("owner", owner_name.as_str())],
+                                ),
+                            );
+                        } else {
+                            send_info(client, Content::localized("hud-survival-garden-bed-empty"));
+                        }
+                        continue;
+                    }
+                    let Some(mut inventory) = inventories.get_mut(ev.entity) else {
+                        continue;
+                    };
+                    let seed_item_id = inventory
+                        .slots_with_id()
+                        .find_map(|(slot_id, inv_slot)| {
+                            (slot_id == slot)
+                                .then_some(inv_slot.as_ref())
+                                .flatten()
+                                .filter(|item| {
+                                    item.item_definition_id()
+                                        .itemdef_id()
+                                        .is_some_and(survival::is_seed_item_id)
+                                })
+                                .map(|item| {
+                                    item.item_definition_id()
+                                        .itemdef_id()
+                                        .unwrap_or_default()
+                                        .to_string()
+                                })
+                        });
+                    let Some(seed_item_id) = seed_item_id else {
+                        send_info(client, Content::localized("hud-survival-garden-no-seed"));
+                        continue;
+                    };
+                    let Some((realm_id, crop)) = survival::crop_for_seed_item(&seed_item_id)
+                    else {
+                        send_info(client, Content::localized("hud-survival-garden-no-seed"));
+                        continue;
+                    };
+                    let _ = inventory.take_amount(
+                        slot,
+                        NonZeroU32::new(1).expect("one is nonzero"),
+                        &ability_map,
+                        &msm,
+                    );
+                    let plot = PlacedGarden {
+                        owner: uuid,
+                        owner_name: owner_name.clone(),
+                        realm_id: realm_id.to_string(),
+                        crop_id: crop.id.clone(),
+                        seed_item_id: seed_item_id.clone(),
+                        crop_item_id: crops_food::crop_item_id(realm_id, &crop.id),
+                        planted_at: now,
+                        watered: false,
+                    };
+                    if !store.plant(pos, plot) {
+                        send_info(client, Content::localized("hud-survival-garden-bed-empty"));
+                        continue;
+                    }
+                    if let Some(sprite) = store
+                        .bed(pos)
+                        .and_then(|plot| survival::plot_sprite_for(plot, now))
+                    {
+                        set_crop_sprite(&mut block_change, &terrain, pos, sprite);
+                    }
+                    outcome_emitter.emit(Outcome::SurvivalSfx {
+                        pos: pos.map(|e| e as f32 + 0.5),
+                        kind: SurvivalSfxKind::Plant,
+                    });
+                    if let Some(buf) = inventory_update_buffers.get_mut(ev.entity) {
+                        buf.push(comp::InventoryUpdateEvent::Swapped);
+                    }
+                    send_info(client, Content::localized("hud-survival-garden-planted-ok"));
+                    let _ = store.flush();
+                    send_snapshot(client, &store, now);
+                },
+                SurvivalAction::Water { pos } => {
+                    if !in_reach(pos, player_pos, body, scale) {
+                        send_info(client, Content::localized("hud-survival-garden-too-far"));
+                        continue;
+                    }
+                    let Some(plot) = store.bed(pos) else {
+                        send_info(client, Content::localized("hud-survival-garden-bed-empty"));
+                        continue;
+                    };
+                    if plot.owner != uuid {
+                        let owner_name = plot.owner_name.clone();
+                        send_info(
+                            client,
+                            Content::localized_with_args(
+                                "hud-survival-garden-not-owner",
+                                [("owner", owner_name.as_str())],
+                            ),
+                        );
+                        continue;
+                    }
+                    if store.bed(pos).is_some_and(|plot| plot.ready(now)) {
+                        send_info(client, Content::localized("hud-survival-garden-ready"));
+                        continue;
+                    }
+                    let watered = store.bed_mut(pos).is_some_and(|plot| plot.water(now));
+                    if watered {
+                        if let Some(sprite) = store
+                            .bed(pos)
+                            .and_then(|plot| survival::plot_sprite_for(plot, now))
+                        {
+                            set_crop_sprite(&mut block_change, &terrain, pos, sprite);
+                        }
+                        outcome_emitter.emit(Outcome::SurvivalSfx {
+                            pos: pos.map(|e| e as f32 + 0.5),
+                            kind: SurvivalSfxKind::Water,
+                        });
+                        if let Some(buf) = inventory_update_buffers.get_mut(ev.entity) {
+                            buf.push(comp::InventoryUpdateEvent::Swapped);
+                        }
+                        send_info(client, Content::localized("hud-survival-garden-watered-ok"));
+                        let _ = store.flush();
+                        send_snapshot(client, &store, now);
+                    } else {
+                        send_info(
+                            client,
+                            Content::localized("hud-survival-garden-already-watered"),
+                        );
+                    }
+                },
+                SurvivalAction::Harvest { pos } => {
+                    if !in_reach(pos, player_pos, body, scale) {
+                        send_info(client, Content::localized("hud-survival-garden-too-far"));
+                        continue;
+                    }
+                    let Some(plot) = store.bed(pos) else {
+                        send_info(client, Content::localized("hud-survival-garden-bed-empty"));
+                        continue;
+                    };
+                    if plot.owner != uuid {
+                        let owner_name = plot.owner_name.clone();
+                        send_info(
+                            client,
+                            Content::localized_with_args(
+                                "hud-survival-garden-not-owner",
+                                [("owner", owner_name.as_str())],
+                            ),
+                        );
+                        continue;
+                    }
+                    if !plot.ready(now) {
+                        send_info(client, Content::localized("hud-survival-garden-not-ready"));
+                        continue;
+                    }
+                    let Some(crop) = plot.crop() else {
+                        clear_crop_sprite(&mut block_change, &terrain, pos);
+                        store.remove_plot_at(pos);
+                        let _ = store.flush();
+                        send_snapshot(client, &store, now);
+                        continue;
+                    };
+                    let crop_item_id = plot.crop_item_id.clone();
+                    let seed_item_id = plot.seed_item_id.clone();
+                    let roll: f32 = rng.random();
+                    let (produce, spare_seeds) = survival::harvest_yield(crop, roll);
+                    let Some(mut inventory) = inventories.get_mut(ev.entity) else {
+                        continue;
+                    };
+                    let produce_item = make_item(&crop_item_id, produce);
+                    let seed_item = make_item(&seed_item_id, spare_seeds);
+                    let (Some(produce_item), Some(seed_item)) = (produce_item, seed_item) else {
+                        send_info(client, Content::localized("hud-survival-garden-bag-full"));
+                        continue;
+                    };
+                    if inventory.push(produce_item).is_err() {
+                        send_info(client, Content::localized("hud-survival-garden-bag-full"));
+                        continue;
+                    }
+                    let seeds_added = inventory.push(seed_item).is_ok();
+                    clear_crop_sprite(&mut block_change, &terrain, pos);
+                    outcome_emitter.emit(Outcome::SurvivalSfx {
+                        pos: pos.map(|e| e as f32 + 0.5),
+                        kind: SurvivalSfxKind::Harvest,
+                    });
+                    store.remove_plot_at(pos);
+                    if let Some(buf) = inventory_update_buffers.get_mut(ev.entity) {
+                        buf.push(comp::InventoryUpdateEvent::Swapped);
+                    }
+                    if seeds_added {
+                        send_info(client, Content::localized("hud-survival-garden-harvested-ok"));
+                    } else {
+                        send_info(client, Content::localized("hud-survival-garden-bag-full"));
+                    }
+                    let _ = store.flush();
+                    send_snapshot(client, &store, now);
+                },
+                SurvivalAction::Cook { pos, recipe_key } => {
+                    if !in_reach(pos, player_pos, body, scale) {
+                        send_info(client, Content::localized("hud-survival-cooking-too-far"));
+                        continue;
+                    }
+                    let is_pot = terrain
+                        .get(pos)
+                        .ok()
+                        .and_then(|block| block.get_sprite())
+                        == Some(SpriteKind::CookingPot);
+                    if !is_pot {
+                        send_info(client, Content::localized("hud-survival-cooking-not-pot"));
+                        continue;
+                    }
+                    let Some(recipe) = survival::cooking_recipe(&recipe_key) else {
+                        send_info(
+                            client,
+                            Content::localized("hud-survival-cooking-no-ingredients"),
+                        );
+                        continue;
+                    };
+                    if store.job_at(pos).is_some() {
+                        send_info(client, Content::localized("hud-survival-cooking-busy"));
+                        continue;
+                    }
+                    let Some(mut inventory) = inventories.get_mut(ev.entity) else {
+                        continue;
+                    };
+                    let can_cook = recipe
+                        .inputs
+                        .iter()
+                        .all(|(item_id, amount)| count_item(&inventory, item_id) >= *amount);
+                    if !can_cook {
+                        send_info(
+                            client,
+                            Content::localized("hud-survival-cooking-no-ingredients"),
+                        );
+                        continue;
+                    }
+                    for (item_id, amount) in &recipe.inputs {
+                        if !consume_item(&mut inventory, item_id, *amount, &ability_map, &msm) {
+                            break;
+                        }
+                    }
+                    if !store.start_cooking(
+                        pos,
+                        uuid,
+                        owner_name.clone(),
+                        recipe.key.clone(),
+                        recipe.output_item_id.clone(),
+                        now,
+                    ) {
+                        send_info(client, Content::localized("hud-survival-cooking-busy"));
+                        continue;
+                    }
+                    outcome_emitter.emit(Outcome::SurvivalSfx {
+                        pos: pos.map(|e| e as f32 + 0.5),
+                        kind: SurvivalSfxKind::CookingLoop,
+                    });
+                    if let Some(buf) = inventory_update_buffers.get_mut(ev.entity) {
+                        buf.push(comp::InventoryUpdateEvent::Swapped);
+                    }
+                    send_info(client, Content::localized("hud-survival-cooking-started"));
+                    let _ = store.flush();
+                    send_snapshot(client, &store, now);
+                },
+            }
+        }
+    }
+}

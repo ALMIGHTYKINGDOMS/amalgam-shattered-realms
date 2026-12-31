@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Reef Radish Seeds",
+    legacy_description: "Plant these seeds to grow Reef Radish.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

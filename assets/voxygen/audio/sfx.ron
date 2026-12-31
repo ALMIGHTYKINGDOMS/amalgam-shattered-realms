@@ -2315,4 +2315,39 @@
         threshold: 1.0,
         subtitle: "subtitle-train-chugg",
     ),
+    SurvivalPlant: (
+        files: [
+            "voxygen.audio.sfx.survival.plant",
+        ],
+        threshold: 0.2,
+        subtitle: None,
+    ),
+    SurvivalWater: (
+        files: [
+            "voxygen.audio.sfx.survival.water",
+        ],
+        threshold: 0.3,
+        subtitle: None,
+    ),
+    SurvivalHarvest: (
+        files: [
+            "voxygen.audio.sfx.survival.harvest",
+        ],
+        threshold: 0.2,
+        subtitle: None,
+    ),
+    SurvivalCookingLoop: (
+        files: [
+            "voxygen.audio.sfx.survival.cooking_loop",
+        ],
+        threshold: 1.4,
+        subtitle: None,
+    ),
+    SurvivalCookingFinish: (
+        files: [
+            "voxygen.audio.sfx.survival.cooking_finish",
+        ],
+        threshold: 0.5,
+        subtitle: None,
+    ),
 }

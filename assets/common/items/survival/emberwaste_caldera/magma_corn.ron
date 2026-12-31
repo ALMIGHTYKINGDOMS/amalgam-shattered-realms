@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Magma Corn",
+    legacy_description: "Golden corn with a warm, smoky smell.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

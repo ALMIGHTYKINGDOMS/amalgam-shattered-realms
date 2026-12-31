@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hail Turnip Seeds",
+    legacy_description: "Plant these seeds to grow Hail Turnip.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

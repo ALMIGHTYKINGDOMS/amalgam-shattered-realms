@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Smoke Pumpkin",
+    legacy_description: "A grey pumpkin with sweet orange flesh.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

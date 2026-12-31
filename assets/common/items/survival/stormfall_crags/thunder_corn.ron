@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Thunder Corn",
+    legacy_description: "Sweet corn that crackles in storm air.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

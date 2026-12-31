@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Kelp Grain",
+    legacy_description: "A salty grain that grows in shallow sea water.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

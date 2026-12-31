@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Vent Strider Brew",
+    legacy_description: "A long brew for crossing hot vents.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(180.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

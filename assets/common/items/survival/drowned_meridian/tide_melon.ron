@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Melon",
+    legacy_description: "A juicy melon that swells with the tide.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

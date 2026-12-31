@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ember Pepper",
+    legacy_description: "A hot pepper with a faint red glow.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cliff Cabbage",
+    legacy_description: "A crisp cabbage from the sea-glass cliffs.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

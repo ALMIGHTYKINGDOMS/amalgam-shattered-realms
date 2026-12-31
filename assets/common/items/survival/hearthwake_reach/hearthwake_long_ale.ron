@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Hearthwake Long Ale",
+    legacy_description: "A slow-brewed ale that keeps stamina high.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.5,
+                    duration: Some(180.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

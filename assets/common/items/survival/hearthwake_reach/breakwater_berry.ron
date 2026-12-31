@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Breakwater Berry",
+    legacy_description: "A tart berry that grows on the harbour walls.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

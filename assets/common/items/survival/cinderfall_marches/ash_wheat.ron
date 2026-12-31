@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ash Wheat",
+    legacy_description: "Dark wheat that thrives in warm ash soil.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

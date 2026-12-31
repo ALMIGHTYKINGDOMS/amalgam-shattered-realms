@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pearl Lentil Seeds",
+    legacy_description: "Plant these seeds to grow Pearl Lentil.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

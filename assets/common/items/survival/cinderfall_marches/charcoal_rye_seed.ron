@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Charcoal Rye Seeds",
+    legacy_description: "Plant these seeds to grow Charcoal Rye.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

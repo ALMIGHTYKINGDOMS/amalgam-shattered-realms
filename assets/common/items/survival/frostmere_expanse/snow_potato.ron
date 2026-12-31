@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Snow Potato",
+    legacy_description: "A dense potato from cold glacier soil.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

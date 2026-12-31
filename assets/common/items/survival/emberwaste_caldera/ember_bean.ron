@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ember Bean",
+    legacy_description: "A red bean that ripens near hot rock.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

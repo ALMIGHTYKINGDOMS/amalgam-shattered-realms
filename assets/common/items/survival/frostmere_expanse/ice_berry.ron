@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ice Berry",
+    legacy_description: "A cold berry with a clean, sharp taste.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

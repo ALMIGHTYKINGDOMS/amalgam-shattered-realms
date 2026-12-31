@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Glacier Carrot",
+    legacy_description: "A sweet carrot that stays crisp in ice.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

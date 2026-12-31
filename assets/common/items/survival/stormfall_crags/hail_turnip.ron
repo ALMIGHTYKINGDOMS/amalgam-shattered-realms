@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hail Turnip",
+    legacy_description: "A firm turnip that survives cold hail.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

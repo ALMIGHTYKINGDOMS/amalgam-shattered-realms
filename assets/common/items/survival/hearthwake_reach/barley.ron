@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hearth Barley",
+    legacy_description: "Golden barley that grows along the warm coast.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

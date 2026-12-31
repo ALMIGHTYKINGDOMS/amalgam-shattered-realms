@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cloud Pea",
+    legacy_description: "A light pea that grows on high ledges.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

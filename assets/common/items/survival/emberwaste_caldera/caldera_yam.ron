@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Caldera Yam",
+    legacy_description: "A sweet yam baked by warm stone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

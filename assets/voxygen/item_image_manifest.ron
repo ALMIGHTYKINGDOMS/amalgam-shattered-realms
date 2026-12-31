@@ -5729,4 +5729,806 @@
         "voxel.sprite.quest.gnarling_carving",
         (0.0, 0.0, 0.0), (-130.0, 130.0, -15.0), 0.8,
     ),
+    // Storage block icon: small_crate
+    Simple("common.items.blocks.small_crate"): VoxTrans(
+        "voxel.sprite.storage.small_crate",
+        (0.5, 0.5, 0.0), (-50.0, 30.0, 20.0), 0.8,
+    ),
+    // Storage block icon: locker
+    Simple("common.items.blocks.locker"): VoxTrans(
+        "voxel.sprite.storage.locker",
+        (0.5, 0.5, 0.0), (-50.0, 30.0, 20.0), 0.8,
+    ),
+    // Storage block icon: vault
+    Simple("common.items.blocks.vault"): VoxTrans(
+        "voxel.sprite.storage.vault",
+        (0.5, 0.5, 0.0), (-50.0, 30.0, 20.0), 0.8,
+    ),
+    // Personal garden bed icon (original garden bed model)
+    Simple("common.items.survival.garden_bed"): VoxTrans(
+        "voxel.item.blocks.garden_bed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    // >>> SURVIVAL_CROPS_FOOD
+    // Survival seed icon: Hearth Barley (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.barley_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.barley_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Hearth Barley (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.barley"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.barley",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Sea Oats (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.sea_oats_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.sea_oats_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Sea Oats (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.sea_oats"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.sea_oats",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Cliff Cabbage (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.cliff_cabbage_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.cliff_cabbage_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Cliff Cabbage (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.cliff_cabbage"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.cliff_cabbage",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Tide Beet (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.tide_beet_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.tide_beet_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Tide Beet (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.tide_beet"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.tide_beet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Sea-Glass Pea (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.glass_pea_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.glass_pea_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Sea-Glass Pea (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.glass_pea"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.glass_pea",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Breakwater Berry (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.breakwater_berry_seed"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.breakwater_berry_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Breakwater Berry (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.breakwater_berry"): VoxTrans(
+        "voxel.item.survival.hearthwake_reach.breakwater_berry",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Coastal Barley Soup (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.coastal_barley_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.hearthwake_reach.coastal_barley_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Sea Oat Porridge (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.sea_oat_porridge"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.hearthwake_reach.sea_oat_porridge",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Harbour Cabbage Roll (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.harbour_cabbage_roll"): VoxTrans(
+        "voxel.item.survival.dishes.bread.hearthwake_reach.harbour_cabbage_roll",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Tide Beet Stew (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.tide_beet_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.hearthwake_reach.tide_beet_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Sea-Glass Pea Pot (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.seaglass_pea_pot"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.hearthwake_reach.seaglass_pea_pot",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Breakwater Berry Tart (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.breakwater_berry_tart"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.hearthwake_reach.breakwater_berry_tart",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Hearth Salt Bread (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.hearth_salt_bread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.hearthwake_reach.hearth_salt_bread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Barley Fishcake (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.barley_fishcake"): VoxTrans(
+        "voxel.item.survival.dishes.bread.hearthwake_reach.barley_fishcake",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Hearth Harvest Platter (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.hearth_harvest_platter"): VoxTrans(
+        "voxel.item.survival.dishes.platter.hearthwake_reach.hearth_harvest_platter",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Oat and Cabbage Pie (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.oat_cabbage_pie"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.hearthwake_reach.oat_cabbage_pie",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Coastal Chowder (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.coastal_chowder"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.hearthwake_reach.coastal_chowder",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Tide Beet Broth (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.tide_beet_broth"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.hearthwake_reach.tide_beet_broth",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Tide Tonic (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.tide_tonic"): VoxTrans(
+        "voxel.item.survival.dishes.cure.hearthwake_reach.tide_tonic",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Hearthwake Long Ale (hearthwake_reach)
+    Simple("common.items.survival.hearthwake_reach.hearthwake_long_ale"): VoxTrans(
+        "voxel.item.survival.dishes.drink.hearthwake_reach.hearthwake_long_ale",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Ash Wheat (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ash_wheat_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.ash_wheat_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Ash Wheat (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ash_wheat"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.ash_wheat",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Ember Pepper (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ember_pepper_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.ember_pepper_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Ember Pepper (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ember_pepper"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.ember_pepper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Basalt Bean (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.basalt_bean_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.basalt_bean_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Basalt Bean (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.basalt_bean"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.basalt_bean",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Cinder Onion (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.cinder_onion_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.cinder_onion_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Cinder Onion (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.cinder_onion"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.cinder_onion",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Smoke Pumpkin (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.smoke_pumpkin_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.smoke_pumpkin_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Smoke Pumpkin (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.smoke_pumpkin"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.smoke_pumpkin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Charcoal Rye (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.charcoal_rye_seed"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.charcoal_rye_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Charcoal Rye (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.charcoal_rye"): VoxTrans(
+        "voxel.item.survival.cinderfall_marches.charcoal_rye",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Ash Bread (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ash_bread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.cinderfall_marches.ash_bread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Ember Pepper Stew (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ember_pepper_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.cinderfall_marches.ember_pepper_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Basalt Bean Mash (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.basalt_bean_mash"): VoxTrans(
+        "voxel.item.survival.dishes.platter.cinderfall_marches.basalt_bean_mash",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Cinder Onion Soup (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.cinder_onion_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.cinderfall_marches.cinder_onion_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Smoke Pumpkin Pie (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.smoke_pumpkin_pie"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.cinderfall_marches.smoke_pumpkin_pie",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Charcoal Flatbread (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.charcoal_flatbread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.cinderfall_marches.charcoal_flatbread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Ash Wheat Noodles (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ash_wheat_noodles"): VoxTrans(
+        "voxel.item.survival.dishes.platter.cinderfall_marches.ash_wheat_noodles",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Ember Skillet (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ember_skillet"): VoxTrans(
+        "voxel.item.survival.dishes.platter.cinderfall_marches.ember_skillet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Smoke Roast (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.smoke_roast"): VoxTrans(
+        "voxel.item.survival.dishes.platter.cinderfall_marches.smoke_roast",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Cinder Porridge (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.cinder_porridge"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.cinderfall_marches.cinder_porridge",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Basalt Bean Cake (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.basalt_bean_cake"): VoxTrans(
+        "voxel.item.survival.dishes.bread.cinderfall_marches.basalt_bean_cake",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Ashstorm Ration (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ashstorm_ration"): VoxTrans(
+        "voxel.item.survival.dishes.platter.cinderfall_marches.ashstorm_ration",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Ash Coolant (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ash_coolant"): VoxTrans(
+        "voxel.item.survival.dishes.cure.cinderfall_marches.ash_coolant",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Ember Kick (cinderfall_marches)
+    Simple("common.items.survival.cinderfall_marches.ember_kick"): VoxTrans(
+        "voxel.item.survival.dishes.drink.cinderfall_marches.ember_kick",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Kelp Grain (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.kelp_grain_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.kelp_grain_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Kelp Grain (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.kelp_grain"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.kelp_grain",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Salt Rice (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.salt_rice_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.salt_rice_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Salt Rice (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.salt_rice"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.salt_rice",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Coral Cress (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.coral_cress_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.coral_cress_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Coral Cress (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.coral_cress"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.coral_cress",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Pearl Lentil (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.pearl_lentil_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.pearl_lentil_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Pearl Lentil (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.pearl_lentil"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.pearl_lentil",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Tide Melon (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.tide_melon_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.tide_melon_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Tide Melon (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.tide_melon"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.tide_melon",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Reef Radish (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.reef_radish_seed"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.reef_radish_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Reef Radish (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.reef_radish"): VoxTrans(
+        "voxel.item.survival.drowned_meridian.reef_radish",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Kelp Rice Bowl (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.kelp_rice_bowl"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.drowned_meridian.kelp_rice_bowl",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Salt Rice Cakes (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.salt_rice_cakes"): VoxTrans(
+        "voxel.item.survival.dishes.bread.drowned_meridian.salt_rice_cakes",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Coral Cress Salad (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.coral_cress_salad"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.coral_cress_salad",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Pearl Lentil Soup (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.pearl_lentil_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.drowned_meridian.pearl_lentil_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Tide Melon Slices (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.tide_melon_slices"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.tide_melon_slices",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Reef Radish Pickles (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.reef_radish_pickles"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.reef_radish_pickles",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Meridian Fish Rice (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.meridian_fish_rice"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.meridian_fish_rice",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Pearl Grain Porridge (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.pearl_grain_porridge"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.drowned_meridian.pearl_grain_porridge",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Coral Cress Wrap (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.coral_cress_wrap"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.coral_cress_wrap",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Tide Melon Sorbet (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.tide_melon_sorbet"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.tide_melon_sorbet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Salt Rice Pilaf (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.salt_rice_pilaf"): VoxTrans(
+        "voxel.item.survival.dishes.platter.drowned_meridian.salt_rice_pilaf",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Drowned Meridian Stew (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.drowned_meridian_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.drowned_meridian.drowned_meridian_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Tide Ward (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.tide_ward"): VoxTrans(
+        "voxel.item.survival.dishes.cure.drowned_meridian.tide_ward",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Deep Current Brew (drowned_meridian)
+    Simple("common.items.survival.drowned_meridian.deep_current_brew"): VoxTrans(
+        "voxel.item.survival.dishes.drink.drowned_meridian.deep_current_brew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Storm Rye (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.storm_rye_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.storm_rye_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Storm Rye (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.storm_rye"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.storm_rye",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Thunder Corn (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.thunder_corn_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.thunder_corn_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Thunder Corn (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.thunder_corn"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.thunder_corn",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Cloud Pea (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.cloud_pea_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.cloud_pea_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Cloud Pea (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.cloud_pea"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.cloud_pea",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Lightning Leek (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.lightning_leek_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.lightning_leek_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Lightning Leek (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.lightning_leek"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.lightning_leek",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Hail Turnip (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.hail_turnip_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.hail_turnip_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Hail Turnip (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.hail_turnip"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.hail_turnip",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Gale Millet (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.gale_millet_seed"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.gale_millet_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Gale Millet (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.gale_millet"): VoxTrans(
+        "voxel.item.survival.stormfall_crags.gale_millet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Storm Rye Bread (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.storm_rye_bread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.stormfall_crags.storm_rye_bread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Thunder Corn Chowder (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.thunder_corn_chowder"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.stormfall_crags.thunder_corn_chowder",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Cloud Pea Soup (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.cloud_pea_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.stormfall_crags.cloud_pea_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Lightning Leek Stew (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.lightning_leek_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.stormfall_crags.lightning_leek_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Hail Turnip Mash (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.hail_turnip_mash"): VoxTrans(
+        "voxel.item.survival.dishes.platter.stormfall_crags.hail_turnip_mash",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Gale Millet Porridge (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.gale_millet_porridge"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.stormfall_crags.gale_millet_porridge",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Crag Rye Cakes (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.crag_rye_cakes"): VoxTrans(
+        "voxel.item.survival.dishes.bread.stormfall_crags.crag_rye_cakes",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Thunder Corn Pudding (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.thunder_corn_pudding"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.stormfall_crags.thunder_corn_pudding",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Cloud Pea Pie (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.cloud_pea_pie"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.stormfall_crags.cloud_pea_pie",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Lightning Leek Bake (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.lightning_leek_bake"): VoxTrans(
+        "voxel.item.survival.dishes.bread.stormfall_crags.lightning_leek_bake",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Storm Ration (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.storm_ration"): VoxTrans(
+        "voxel.item.survival.dishes.platter.stormfall_crags.storm_ration",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Gale Millet Gruel (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.gale_millet_gruel"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.stormfall_crags.gale_millet_gruel",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Storm Grounding Tea (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.storm_grounding_tea"): VoxTrans(
+        "voxel.item.survival.dishes.cure.stormfall_crags.storm_grounding_tea",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Crag Runner Tonic (stormfall_crags)
+    Simple("common.items.survival.stormfall_crags.crag_runner_tonic"): VoxTrans(
+        "voxel.item.survival.dishes.drink.stormfall_crags.crag_runner_tonic",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Frost Wheat (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frost_wheat_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.frost_wheat_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Frost Wheat (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frost_wheat"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.frost_wheat",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Snow Potato (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.snow_potato_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.snow_potato_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Snow Potato (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.snow_potato"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.snow_potato",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Glacier Carrot (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.glacier_carrot_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.glacier_carrot_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Glacier Carrot (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.glacier_carrot"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.glacier_carrot",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Rime Cabbage (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.rime_cabbage_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.rime_cabbage_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Rime Cabbage (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.rime_cabbage"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.rime_cabbage",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Ice Berry (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.ice_berry_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.ice_berry_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Ice Berry (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.ice_berry"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.ice_berry",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Pale Barley (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.pale_barley_seed"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.pale_barley_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Pale Barley (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.pale_barley"): VoxTrans(
+        "voxel.item.survival.frostmere_expanse.pale_barley",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [porridge]: Frost Wheat Porridge (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frost_wheat_porridge"): VoxTrans(
+        "voxel.item.survival.dishes.porridge.frostmere_expanse.frost_wheat_porridge",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Snow Potato Soup (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.snow_potato_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.frostmere_expanse.snow_potato_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Glacier Carrot Stew (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.glacier_carrot_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.frostmere_expanse.glacier_carrot_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Rime Cabbage Roll (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.rime_cabbage_roll"): VoxTrans(
+        "voxel.item.survival.dishes.bread.frostmere_expanse.rime_cabbage_roll",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Ice Berry Tart (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.ice_berry_tart"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.frostmere_expanse.ice_berry_tart",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Pale Barley Bread (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.pale_barley_bread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.frostmere_expanse.pale_barley_bread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Frost Wheat Pie (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frost_wheat_pie"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.frostmere_expanse.frost_wheat_pie",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Snow Potato Cakes (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.snow_potato_cakes"): VoxTrans(
+        "voxel.item.survival.dishes.bread.frostmere_expanse.snow_potato_cakes",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Glacier Carrot Mash (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.glacier_carrot_mash"): VoxTrans(
+        "voxel.item.survival.dishes.platter.frostmere_expanse.glacier_carrot_mash",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Rime Cabbage Pot (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.rime_cabbage_pot"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.frostmere_expanse.rime_cabbage_pot",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Ice Berry Compote (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.ice_berry_compote"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.frostmere_expanse.ice_berry_compote",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Frostmere Warm Bowl (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frostmere_warm_bowl"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.frostmere_expanse.frostmere_warm_bowl",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Frostbite Warmth Tonic (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.frostbite_warmth_tonic"): VoxTrans(
+        "voxel.item.survival.dishes.cure.frostmere_expanse.frostbite_warmth_tonic",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Long Night Cocoa (frostmere_expanse)
+    Simple("common.items.survival.frostmere_expanse.long_night_cocoa"): VoxTrans(
+        "voxel.item.survival.dishes.drink.frostmere_expanse.long_night_cocoa",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Fire Root (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.fire_root_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.fire_root_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Fire Root (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.fire_root"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.fire_root",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Ember Bean (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.ember_bean_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.ember_bean_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Ember Bean (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.ember_bean"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.ember_bean",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Magma Corn (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.magma_corn_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.magma_corn_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Magma Corn (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.magma_corn"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.magma_corn",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Scorch Pepper (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.scorch_pepper_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.scorch_pepper_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Scorch Pepper (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.scorch_pepper"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.scorch_pepper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Caldera Yam (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.caldera_yam_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.caldera_yam_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Caldera Yam (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.caldera_yam"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.caldera_yam",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival seed icon: Soot Squash (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.soot_squash_seed"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.soot_squash_seed",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival crop icon: Soot Squash (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.soot_squash"): VoxTrans(
+        "voxel.item.survival.emberwaste_caldera.soot_squash",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Fire Root Broth (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.fire_root_broth"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.emberwaste_caldera.fire_root_broth",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Ember Bean Stew (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.ember_bean_stew"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.emberwaste_caldera.ember_bean_stew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Magma Corn Bread (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.magma_corn_bread"): VoxTrans(
+        "voxel.item.survival.dishes.bread.emberwaste_caldera.magma_corn_bread",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Scorch Pepper Skillet (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.scorch_pepper_skillet"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.scorch_pepper_skillet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Caldera Yam Mash (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.caldera_yam_mash"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.caldera_yam_mash",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [soup_stew]: Soot Squash Soup (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.soot_squash_soup"): VoxTrans(
+        "voxel.item.survival.dishes.soup_stew.emberwaste_caldera.soot_squash_soup",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [bread]: Magma Corn Cakes (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.magma_corn_cakes"): VoxTrans(
+        "voxel.item.survival.dishes.bread.emberwaste_caldera.magma_corn_cakes",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Ember Bean Chili (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.ember_bean_chili"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.ember_bean_chili",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [pastry]: Caldera Yam Pie (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.caldera_yam_pie"): VoxTrans(
+        "voxel.item.survival.dishes.pastry.emberwaste_caldera.caldera_yam_pie",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Fire Root Roast (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.fire_root_roast"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.fire_root_roast",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Soot Squash Roast (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.soot_squash_roast"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.soot_squash_roast",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [platter]: Emberwaste Ration (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.emberwaste_ration"): VoxTrans(
+        "voxel.item.survival.dishes.platter.emberwaste_caldera.emberwaste_ration",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [cure]: Caldera Soothe (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.caldera_soothe"): VoxTrans(
+        "voxel.item.survival.dishes.cure.emberwaste_caldera.caldera_soothe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Survival dish icon [drink]: Vent Strider Brew (emberwaste_caldera)
+    Simple("common.items.survival.emberwaste_caldera.vent_strider_brew"): VoxTrans(
+        "voxel.item.survival.dishes.drink.emberwaste_caldera.vent_strider_brew",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // <<< SURVIVAL_CROPS_FOOD
 }

@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Ember Skillet",
+    legacy_description: "A hot skillet of beans and peppers.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

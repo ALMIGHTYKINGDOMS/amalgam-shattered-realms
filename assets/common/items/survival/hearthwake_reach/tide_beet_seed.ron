@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Beet Seeds",
+    legacy_description: "Plant these seeds to grow Tide Beet.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

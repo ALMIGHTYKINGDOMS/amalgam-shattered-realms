@@ -347,6 +347,9 @@ pub struct Client {
     connected_server_constants: ServerConstants,
     /// Requested but not yet received plugins
     missing_plugins: HashSet<PluginHash>,
+    survival_view: common::survival::SurvivalSnapshot,
+    survival_looked_bed: Option<Vec3<i32>>,
+    survival_looked_pot: Option<Vec3<i32>>,
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1035,6 +1038,9 @@ impl Client {
 
             connected_server_constants: server_constants,
             missing_plugins: missing_plugins_set,
+            survival_view: common::survival::SurvivalSnapshot::default(),
+            survival_looked_bed: None,
+            survival_looked_pot: None,
         })
     }
 
@@ -1144,6 +1150,7 @@ impl Client {
                     | ClientGeneral::BreakBlock(_)
                     | ClientGeneral::PlaceBlock(_, _)
                     | ClientGeneral::PlaceBlockFromInventory { .. }
+                    | ClientGeneral::SurvivalAction(_)
                     | ClientGeneral::ExitInGame
                     | ClientGeneral::PlayerPhysics { .. }
                     | ClientGeneral::UnlockSkill(_)
@@ -2238,6 +2245,23 @@ impl Client {
         self.send_msg(ClientGeneral::BreakBlock(pos));
     }
 
+    pub fn survival_view(&self) -> &common::survival::SurvivalSnapshot { &self.survival_view }
+
+    pub fn survival_looked_bed(&self) -> Option<Vec3<i32>> { self.survival_looked_bed }
+
+    pub fn survival_looked_pot(&self) -> Option<Vec3<i32>> { self.survival_looked_pot }
+
+    pub fn set_survival_looked(&mut self, bed: Option<Vec3<i32>>, pot: Option<Vec3<i32>>) {
+        let changed = self.survival_looked_bed != bed || self.survival_looked_pot != pot;
+        self.survival_looked_bed = bed;
+        self.survival_looked_pot = pot;
+        let _ = changed;
+    }
+
+    pub fn survival_action(&mut self, action: common::survival::SurvivalAction) {
+        self.send_msg(ClientGeneral::SurvivalAction(action));
+    }
+
     pub fn collect_block(&mut self, pos: Vec3<i32>) {
         self.control_action(ControlAction::InventoryAction(InventoryAction::Collect(
             pos,
@@ -3029,6 +3053,9 @@ impl Client {
                 // If the server is correcting client vd selection we assume this is the max
                 // allowed view distance.
                 self.server_view_distance_limit = Some(vd);
+            },
+            ServerGeneral::SurvivalUpdate(snapshot) => {
+                self.survival_view = snapshot;
             },
             ServerGeneral::TerrainEditResult { request_id, result } => match result {
                 Ok(sequence) => {

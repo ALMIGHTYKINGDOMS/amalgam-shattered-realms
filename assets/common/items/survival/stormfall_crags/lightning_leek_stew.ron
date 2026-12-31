@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Lightning Leek Stew",
+    legacy_description: "A sharp stew that grounds the nerves.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.4,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.25,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

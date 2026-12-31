@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ash Wheat Seeds",
+    legacy_description: "Plant these seeds to grow Ash Wheat.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

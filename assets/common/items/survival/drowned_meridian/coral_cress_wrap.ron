@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Coral Cress Wrap",
+    legacy_description: "A fresh wrap for the deck.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(50.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(50.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

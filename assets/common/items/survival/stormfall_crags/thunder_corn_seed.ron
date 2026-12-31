@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Thunder Corn Seeds",
+    legacy_description: "Plant these seeds to grow Thunder Corn.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

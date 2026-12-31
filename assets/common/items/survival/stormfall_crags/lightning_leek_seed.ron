@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Lightning Leek Seeds",
+    legacy_description: "Plant these seeds to grow Lightning Leek.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

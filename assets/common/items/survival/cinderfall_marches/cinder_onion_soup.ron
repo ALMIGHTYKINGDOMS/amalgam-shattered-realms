@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Cinder Onion Soup",
+    legacy_description: "A smoky soup with a warm finish.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

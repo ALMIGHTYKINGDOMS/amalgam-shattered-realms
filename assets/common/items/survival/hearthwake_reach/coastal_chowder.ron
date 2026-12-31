@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Coastal Chowder",
+    legacy_description: "A thick chowder that pushes back the tide.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

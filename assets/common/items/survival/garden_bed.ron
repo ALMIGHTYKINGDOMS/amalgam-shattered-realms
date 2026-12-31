@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Personal Garden Bed",
+    legacy_description: "A tilled bed for planting survival crop seeds. Place it, then use a seed on it.",
+    kind: Block((
+        block: (kind: Earth, data: (120, 76, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

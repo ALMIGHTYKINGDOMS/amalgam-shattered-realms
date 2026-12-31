@@ -39,6 +39,7 @@ mod information;
 mod interaction;
 mod inventory_manip;
 mod kingdom;
+mod survival;
 mod invite;
 mod mounting;
 mod player;
@@ -112,6 +113,7 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     kingdom::register_event_systems(builder);
     group_manip::register_event_systems(builder);
     information::register_event_systems(builder);
+    survival::register_event_systems(builder);
 }
 
 /// Server frontend events.

@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Drowned Meridian Stew",
+    legacy_description: "A deep stew that protects from tides.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(60.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(60.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

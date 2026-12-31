@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Gale Millet Porridge",
+    legacy_description: "A warm porridge that restores stamina.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.5,
+                    duration: Some(35.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

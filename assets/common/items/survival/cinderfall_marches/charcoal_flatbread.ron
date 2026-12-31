@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Charcoal Flatbread",
+    legacy_description: "Flatbread that fuels long marches.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.5,
+                    duration: Some(40.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

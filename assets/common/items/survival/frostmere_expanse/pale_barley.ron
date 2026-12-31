@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pale Barley",
+    legacy_description: "Hardy barley that ripens in low sun.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

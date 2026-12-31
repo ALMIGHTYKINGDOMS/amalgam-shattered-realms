@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Coral Cress Salad",
+    legacy_description: "A peppery salad from the shallows.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(40.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(40.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Ash Coolant",
+    legacy_description: "A minty drink that guards against heat.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(90.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

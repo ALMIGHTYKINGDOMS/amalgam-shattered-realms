@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Smoke Roast",
+    legacy_description: "A slow roast that dulls the heat.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(60.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

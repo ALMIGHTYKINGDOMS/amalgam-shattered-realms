@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Soot Squash Roast",
+    legacy_description: "A hearty roast for long climbs.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.5,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

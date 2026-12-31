@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Caldera Yam Mash",
+    legacy_description: "A sweet mash that heals.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 2.5,
+                    duration: Some(30.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 1.0,
+                    duration: Some(30.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

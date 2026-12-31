@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Frost Wheat",
+    legacy_description: "Pale wheat that grows under thin snow.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

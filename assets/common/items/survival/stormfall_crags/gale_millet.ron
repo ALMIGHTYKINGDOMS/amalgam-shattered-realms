@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Gale Millet",
+    legacy_description: "Tiny millet seeds that ride the strong wind.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

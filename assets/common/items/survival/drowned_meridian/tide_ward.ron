@@ -1,0 +1,28 @@
+ItemDef(
+    legacy_name: "Tide Ward",
+    legacy_description: "A brine tonic that protects against seam tides.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.2,
+                    duration: Some(90.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Fortitude,
+                data: (
+                    strength: 0.3,
+                    duration: Some(90.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

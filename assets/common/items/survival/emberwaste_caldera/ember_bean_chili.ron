@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Ember Bean Chili",
+    legacy_description: "A hot chili that cools the air.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(60.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

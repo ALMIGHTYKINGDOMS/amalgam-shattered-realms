@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hearth Barley Seeds",
+    legacy_description: "Plant these seeds to grow Hearth Barley.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

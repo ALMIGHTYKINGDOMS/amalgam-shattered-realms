@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Rime Cabbage Pot",
+    legacy_description: "A slow pot that restores stamina.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 1.5,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

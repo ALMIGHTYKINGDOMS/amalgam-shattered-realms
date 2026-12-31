@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Salt Rice",
+    legacy_description: "White rice that tolerates tide water.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Emberwaste Ration",
+    legacy_description: "A packed ration for hot winds.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.35,
+                    duration: Some(70.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

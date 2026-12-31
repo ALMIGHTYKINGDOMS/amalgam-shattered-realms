@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sea Oats",
+    legacy_description: "Salty oats that bend in the sea wind.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

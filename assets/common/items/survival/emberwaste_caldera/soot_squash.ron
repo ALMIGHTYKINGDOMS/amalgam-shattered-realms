@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Soot Squash",
+    legacy_description: "A dark squash with rich orange flesh.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

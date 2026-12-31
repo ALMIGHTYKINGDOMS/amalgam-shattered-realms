@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Rime Cabbage Roll",
+    legacy_description: "A hot cabbage roll for freezing air.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 0.6,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: IncreaseMaxHealth,
+                data: (
+                    strength: 5.0,
+                    duration: Some(55.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

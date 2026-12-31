@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Beet",
+    legacy_description: "A sweet red beet that ripens with the tide.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

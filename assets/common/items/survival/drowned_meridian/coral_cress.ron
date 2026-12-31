@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Coral Cress",
+    legacy_description: "Peppery cress with bright coral tips.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pale Barley Seeds",
+    legacy_description: "Plant these seeds to grow Pale Barley.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

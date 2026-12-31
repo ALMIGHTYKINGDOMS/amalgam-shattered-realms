@@ -1,0 +1,28 @@
+ItemDef(
+    legacy_name: "Long Night Cocoa",
+    legacy_description: "A rich drink that keeps you warm for hours.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 0.6,
+                    duration: Some(180.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: IncreaseMaxHealth,
+                data: (
+                    strength: 5.0,
+                    duration: Some(180.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: Common,
+    tags: [Potion],
+)

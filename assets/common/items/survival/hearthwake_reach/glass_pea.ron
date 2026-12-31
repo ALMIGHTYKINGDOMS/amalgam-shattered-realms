@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sea-Glass Pea",
+    legacy_description: "A bright green pea with a sea-glass sheen.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

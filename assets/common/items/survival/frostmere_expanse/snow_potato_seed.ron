@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Snow Potato Seeds",
+    legacy_description: "Plant these seeds to grow Snow Potato.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)
