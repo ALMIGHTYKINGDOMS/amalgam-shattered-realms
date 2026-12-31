@@ -1,6 +1,7 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
+mod inventory_tabs;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -4134,6 +4135,88 @@ impl Hud {
                     bag::BagEvent::SwapEquippedWeapons => {
                         self.events.push(Event::SwapEquippedWeapons)
                     },
+                    bag::BagEvent::HubAction(action) => {
+                        use inventory_tabs::HubAction;
+                        match action {
+                            HubAction::OpenCrafting => {
+                                global_state.profile.tutorial.event_open_crafting();
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                            },
+                            HubAction::OpenRepair => {
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                                self.show.crafting_fields.initialize_repair = true;
+                            },
+                            HubAction::OpenDismantle => {
+                                self.show.open_crafting_tab(CraftingTab::Dismantle, None);
+                            },
+                            HubAction::OpenSeamcraft => {
+                                self.show.open_crafting_tab(CraftingTab::Seamcraft, None);
+                            },
+                            HubAction::OpenSkills => {
+                                self.show.toggle_class_tree();
+                            },
+                            HubAction::OpenDiary => {
+                                global_state.profile.tutorial.event_open_diary();
+                                self.show.toggle_diary();
+                            },
+                            HubAction::OpenKingdoms => {
+                                self.show.open_kingdom_panel();
+                                self.events.push(Event::KingdomAction(
+                                    common::kingdom::KingdomAction::Request,
+                                ));
+                            },
+                            HubAction::OpenMap => {
+                                global_state.profile.tutorial.event_open_map();
+                                self.show.toggle_map();
+                            },
+                            HubAction::OpenMods => {
+                                self.show.toggle_mods();
+                                if self.show.mods {
+                                    self.refresh_mods(&global_state.settings.mods);
+                                }
+                            },
+                            HubAction::OpenSettings => {
+                                self.show.toggle_settings(global_state);
+                            },
+                            HubAction::OpenKeybinds => {
+                                self.show.toggle_settings(global_state);
+                                self.show.settings_tab = SettingsTab::Keybinds;
+                            },
+                        }
+                    },
+                    bag::BagEvent::QuickAction(action) => {
+                        use inventory_tabs::QuickAction;
+                        match action {
+                            QuickAction::Craft => {
+                                global_state.profile.tutorial.event_open_crafting();
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                            },
+                            QuickAction::Repair => {
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                                self.show.crafting_fields.initialize_repair = true;
+                            },
+                            QuickAction::EquipGear => {},
+                            QuickAction::Drop => {
+                                let first_slot = client
+                                    .inventories()
+                                    .get(info.viewpoint_entity)
+                                    .and_then(|inv| {
+                                        inv.slots_with_id().find_map(|(id, slot)| {
+                                            slot.as_ref().map(|_| id)
+                                        })
+                                    });
+                                if let Some(slot) = first_slot {
+                                    self.events.push(Event::DropSlot(
+                                        comp::slot::Slot::Inventory(slot),
+                                    ));
+                                }
+                            },
+                            QuickAction::OpenMap => {
+                                global_state.profile.tutorial.event_open_map();
+                                self.show.toggle_map();
+                            },
+                        }
+                    },
                 }
             }
         }
@@ -4319,6 +4402,10 @@ impl Hud {
                         global_state.unpause();
                         self.show.want_grab = true;
                         self.force_ungrab = false;
+                        // Save keybind changes made in the settings pages.
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
 
                         self.show.settings(false)
                     },

@@ -931,9 +931,23 @@ impl PlayState for SessionState {
                     let client = self.client.borrow();
                     let inventories = client.inventories();
                     let inventory = inventories.get(client.entity());
-                    if self
-                        .hud
-                        .handle_event(event.clone(), global_state, inventory)
+                    // If the inventory key is the same as the interact key, do
+                    // not open the inventory while an interaction is available.
+                    let controls = &global_state.settings.controls;
+                    let suppress_inventory_for_interact = matches!(
+                        event,
+                        Event::InputUpdate(GameInput::Inventory, true)
+                    ) && controls.get_binding(GameInput::Inventory).is_some()
+                        && controls.get_binding(GameInput::Inventory)
+                            == controls.get_binding(GameInput::Interact)
+                        && self
+                            .interactables
+                            .input_map
+                            .contains_key(&GameInput::Interact);
+                    if !suppress_inventory_for_interact
+                        && self
+                            .hud
+                            .handle_event(event.clone(), global_state, inventory)
                     {
                         continue;
                     }

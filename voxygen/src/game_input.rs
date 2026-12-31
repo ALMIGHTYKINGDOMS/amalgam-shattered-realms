@@ -246,6 +246,12 @@ impl GameInput {
 
             GameInput::SpectateViewpoint => &[GameInput::MapSetMarker],
 
+            // The inventory key can share a key with interact so E can open the
+            // inventory while E still interacts with the world.
+            GameInput::Inventory | GameInput::Interact => {
+                &[GameInput::Inventory, GameInput::Interact]
+            },
+
             _ => &[],
         }
     }
