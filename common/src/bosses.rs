@@ -22,11 +22,16 @@ use crate::{
     seamcraft::{SeamKind, SeamState, SeamTrait},
     terrain::SpriteKind,
 };
-use vek::Vec2;
+use vek::{Vec2, Vec3};
 
 /// Time in seconds between a boss attack marker and the damage landing.
 /// The client ground marker uses the same 0.5 second timing.
 pub const BOSS_ATTACK_TELEGRAPH_SECS: f64 = 0.5;
+/// Clear wind-up time for each boss attack type. Damage lands only after the
+/// wind-up, so every close, area and ranged hit can be dodged.
+pub const BOSS_MELEE_WINDUP_SECS: f64 = 0.45;
+pub const BOSS_AREA_WINDUP_SECS: f64 = 1.0;
+pub const BOSS_RANGED_WINDUP_SECS: f64 = 0.8;
 
 /// Boss role. The role sets the health bar colour and the map marker icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,6 +171,60 @@ pub struct BossSecondPhaseDef {
 /// Bosses with a second phase when their health falls below the threshold.
 pub const BOSS_SECOND_PHASES: &[BossSecondPhaseDef] = &[
     BossSecondPhaseDef {
+        boss_id: "ashen_warden",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::StarfallRain],
+        damage_multiplier: 1.2,
+    },
+    BossSecondPhaseDef {
+        boss_id: "cinder_colossus",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
+        damage_multiplier: 1.25,
+    },
+    BossSecondPhaseDef {
+        boss_id: "shattered_king",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova],
+        damage_multiplier: 1.2,
+    },
+    BossSecondPhaseDef {
+        boss_id: "golden_warden",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::StarfallRain],
+        damage_multiplier: 1.2,
+    },
+    BossSecondPhaseDef {
+        boss_id: "meridian_leviathan",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova],
+        damage_multiplier: 1.25,
+    },
+    BossSecondPhaseDef {
+        boss_id: "stormcrown_tyrant",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::StarfallRain],
+        damage_multiplier: 1.25,
+    },
+    BossSecondPhaseDef {
+        boss_id: "frost_matriarch",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
+        damage_multiplier: 1.3,
+    },
+    BossSecondPhaseDef {
+        boss_id: "emberheart_titan",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
+        damage_multiplier: 1.3,
+    },
+    BossSecondPhaseDef {
+        boss_id: "starfall_archon",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
+        damage_multiplier: 1.25,
+    },
+    BossSecondPhaseDef {
         boss_id: "the_unmade",
         health_fraction: 0.5,
         added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
@@ -181,6 +240,71 @@ pub const BOSS_SECOND_PHASES: &[BossSecondPhaseDef] = &[
 
 pub fn second_phase_for(boss_id: &str) -> Option<&'static BossSecondPhaseDef> {
     BOSS_SECOND_PHASES.iter().find(|phase| phase.boss_id == boss_id)
+}
+
+/// Clear wind-up time in seconds for a boss attack.
+pub fn boss_attack_windup_secs(attack: BossAttack) -> f64 {
+    match attack {
+        BossAttack::Melee => BOSS_MELEE_WINDUP_SECS,
+        BossAttack::GroundSlam | BossAttack::VoidNova | BossAttack::StarfallRain => {
+            BOSS_AREA_WINDUP_SECS
+        },
+        BossAttack::Ranged => BOSS_RANGED_WINDUP_SECS,
+    }
+}
+
+/// True when the attack shows a warning mark on the ground before it lands.
+pub fn boss_attack_has_ground_mark(attack: BossAttack) -> bool {
+    matches!(
+        attack,
+        BossAttack::GroundSlam | BossAttack::VoidNova | BossAttack::StarfallRain
+    )
+}
+
+/// Adds stop once the boss falls to 20% health.
+pub const BOSS_ADD_STOP_FRACTION: f32 = 0.2;
+/// Health points where the boss calls a wave of realm mobs.
+pub const BOSS_ADD_WAVE_FRACTIONS: [f32; 2] = [0.75, 0.5];
+
+/// Number of realm mobs in one add wave: 2 to 4.
+pub fn boss_add_wave_count(boss_idx: usize, wave: usize) -> usize {
+    2 + (boss_idx + wave) % 3
+}
+
+/// Next add wave due at this health fraction, with its wave index and count.
+/// No wave is called at or below 20% health.
+pub fn boss_add_wave_due(
+    health_fraction: f32,
+    called: &[bool; 2],
+    boss_idx: usize,
+) -> Option<(usize, usize)> {
+    if health_fraction <= BOSS_ADD_STOP_FRACTION {
+        return None;
+    }
+    for (wave, threshold) in BOSS_ADD_WAVE_FRACTIONS.iter().enumerate() {
+        if !called[wave] && health_fraction <= *threshold {
+            return Some((wave, boss_add_wave_count(boss_idx, wave)));
+        }
+    }
+    None
+}
+
+/// Portal that opens from a given shard.
+pub fn portal_for_shard(shard_item: &str) -> Option<&'static RealmPortalDef> {
+    REALM_PORTALS
+        .iter()
+        .find(|portal| portal.requires_shard == shard_item)
+}
+
+/// Plain shard drop message for a boss death.
+pub fn shard_drop_message(def: &BossDef) -> String {
+    match def.shard_item {
+        Some(shard) => format!(
+            "{} dropped its realm shard ({}). The next realm portal is open.",
+            def.name, shard
+        ),
+        None => format!("{} dropped no realm shard.", def.name),
+    }
 }
 
 /// One rare world boss spawn row. The world boss can appear in any realm.
@@ -344,6 +468,189 @@ impl RealmHazardKind {
         }
     }
 }
+
+/// One realm-themed arena hazard. It hurts both the boss and the player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ArenaHazardKind {
+    FireVent,
+    Icefall,
+    PoisonPool,
+    Lightning,
+    ShiftingSand,
+}
+
+impl ArenaHazardKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            ArenaHazardKind::FireVent => "fire_vent",
+            ArenaHazardKind::Icefall => "icefall",
+            ArenaHazardKind::PoisonPool => "poison_pool",
+            ArenaHazardKind::Lightning => "lightning",
+            ArenaHazardKind::ShiftingSand => "shifting_sand",
+        }
+    }
+}
+
+/// One arena hazard row tied to a realm boss. The hazard pulses inside a
+/// circle around the arena centre and damages every target in it.
+#[derive(Clone, Copy, Debug)]
+pub struct BossArenaHazardDef {
+    pub boss_id: &'static str,
+    pub realm: &'static str,
+    pub kind: ArenaHazardKind,
+    pub name: &'static str,
+    pub warning: &'static str,
+    pub damage_per_tick: f32,
+    pub tick_secs: f64,
+    /// Offset from the arena centre, x and y.
+    pub offset: [f32; 2],
+    pub radius: f32,
+}
+
+/// One arena hazard for each of the ten realm bosses.
+pub const BOSS_ARENA_HAZARDS: &[BossArenaHazardDef] = &[
+    BossArenaHazardDef {
+        boss_id: "ashen_warden",
+        realm: "Hearthwake Reach",
+        kind: ArenaHazardKind::FireVent,
+        name: "Ash Fire Vent",
+        warning: "A fire vent erupts in the arena. It burns the boss too.",
+        damage_per_tick: 10.0,
+        tick_secs: 2.0,
+        offset: [4.0, 0.0],
+        radius: 3.5,
+    },
+    BossArenaHazardDef {
+        boss_id: "cinder_colossus",
+        realm: "Cinderfall Marches",
+        kind: ArenaHazardKind::FireVent,
+        name: "Cinder Fire Vent",
+        warning: "A cinder vent erupts in the arena. It burns the boss too.",
+        damage_per_tick: 12.0,
+        tick_secs: 2.0,
+        offset: [5.0, 1.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "shattered_king",
+        realm: "The Broken Throne",
+        kind: ArenaHazardKind::PoisonPool,
+        name: "Throne Poison Pool",
+        warning: "A poison pool spreads in the arena. It poisons the boss too.",
+        damage_per_tick: 12.0,
+        tick_secs: 2.0,
+        offset: [0.0, 5.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "golden_warden",
+        realm: "The New Dawn",
+        kind: ArenaHazardKind::ShiftingSand,
+        name: "Dawn Shifting Sand",
+        warning: "Shifting sand drags you down. It slows the boss too.",
+        damage_per_tick: 10.0,
+        tick_secs: 2.0,
+        offset: [5.0, 0.0],
+        radius: 4.5,
+    },
+    BossArenaHazardDef {
+        boss_id: "meridian_leviathan",
+        realm: "Drowned Meridian",
+        kind: ArenaHazardKind::Icefall,
+        name: "Meridian Icefall",
+        warning: "Ice falls in the arena. It hurts the boss too.",
+        damage_per_tick: 12.0,
+        tick_secs: 2.0,
+        offset: [0.0, 5.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "stormcrown_tyrant",
+        realm: "Stormfall Crags",
+        kind: ArenaHazardKind::Lightning,
+        name: "Storm Crown Lightning",
+        warning: "Lightning strikes the arena. It shocks the boss too.",
+        damage_per_tick: 14.0,
+        tick_secs: 2.0,
+        offset: [5.0, 0.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "frost_matriarch",
+        realm: "Frostmere Expanse",
+        kind: ArenaHazardKind::Icefall,
+        name: "Frostmere Icefall",
+        warning: "Ice falls in the arena. It hurts the boss too.",
+        damage_per_tick: 14.0,
+        tick_secs: 2.0,
+        offset: [4.0, 0.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "emberheart_titan",
+        realm: "Emberwaste Caldera",
+        kind: ArenaHazardKind::FireVent,
+        name: "Caldera Fire Vent",
+        warning: "A caldera vent erupts in the arena. It burns the boss too.",
+        damage_per_tick: 16.0,
+        tick_secs: 2.0,
+        offset: [5.0, 0.0],
+        radius: 4.5,
+    },
+    BossArenaHazardDef {
+        boss_id: "starfall_archon",
+        realm: "Starfall Steppe",
+        kind: ArenaHazardKind::Lightning,
+        name: "Starfall Lightning",
+        warning: "Starfall lightning strikes the arena. It shocks the boss too.",
+        damage_per_tick: 16.0,
+        tick_secs: 2.0,
+        offset: [0.0, 5.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "the_unmade",
+        realm: "The Unmade",
+        kind: ArenaHazardKind::PoisonPool,
+        name: "Unmade Poison Pool",
+        warning: "An unmade poison pool spreads in the arena. It poisons the boss too.",
+        damage_per_tick: 18.0,
+        tick_secs: 2.0,
+        offset: [5.0, 5.0],
+        radius: 5.0,
+    },
+];
+
+pub fn arena_hazard_for_boss(boss_id: &str) -> Option<&'static BossArenaHazardDef> {
+    BOSS_ARENA_HAZARDS
+        .iter()
+        .find(|hazard| hazard.boss_id == boss_id)
+}
+
+/// Arena hazard centre from the boss arena anchor.
+pub fn arena_hazard_pos(hazard: &BossArenaHazardDef, anchor: Vec3<f32>) -> Vec3<f32> {
+    Vec3::new(
+        anchor.x + hazard.offset[0],
+        anchor.y + hazard.offset[1],
+        anchor.z,
+    )
+}
+
+/// True when a target stands inside the hazard circle.
+/// The hazard hurts both the boss and the player.
+pub fn arena_hazard_inside(
+    hazard: &BossArenaHazardDef,
+    anchor: Vec3<f32>,
+    target_pos: Vec3<f32>,
+) -> bool {
+    let center = arena_hazard_pos(hazard, anchor);
+    let dx = target_pos.x - center.x;
+    let dy = target_pos.y - center.y;
+    dx * dx + dy * dy <= hazard.radius * hazard.radius
+}
+
+/// True when the hazard pulse timer is due.
+pub fn arena_hazard_pulse_due(now: f64, next_pulse: f64) -> bool { now >= next_pulse }
 
 /// One native hazard row. The server damages players inside the realm biome
 /// and the HUD shows the warning line while they stay inside.
@@ -1692,7 +1999,11 @@ pub const BOSSES: &[BossDef] = &[
         level: 12,
         health: 900.0,
         damage: 22.0,
-        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam],
+        attack_patterns: &[
+            BossAttack::Melee,
+            BossAttack::GroundSlam,
+            BossAttack::Ranged,
+        ],
         arena_place: "Warden's Ring",
         arena_pos: [160, 80],
         entity_config: "common.entity.bosses.ashen_warden",
@@ -2000,7 +2311,11 @@ pub const BOSSES: &[BossDef] = &[
         level: 36,
         health: 3400.0,
         damage: 48.0,
-        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam],
+        attack_patterns: &[
+            BossAttack::Melee,
+            BossAttack::GroundSlam,
+            BossAttack::Ranged,
+        ],
         arena_place: "Golden Vault",
         arena_pos: [336, 256],
         entity_config: "common.entity.dungeon.haniwa.general",
@@ -2963,6 +3278,8 @@ pub fn boss_loot_items(def: &BossDef) -> Vec<Item> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
+    use vek::Vec3;
 
     #[test]
     fn boss_table_covers_all_kinds_and_realms() {
@@ -3460,7 +3777,7 @@ mod tests {
             assert!(!def.attack_patterns.contains(attack), "phase attack must be new");
         }
         assert!(second_phase_for("the_unmade").is_some());
-        assert!(second_phase_for("starfall_archon").is_none());
+        assert!(second_phase_for("starfall_archon").is_some());
         let content = phase_change_content(def, 2);
         assert!(
             matches!(&content, Content::WithFallback(_, plain) if matches!(&**plain, Content::Plain(text) if text.contains(def.name) && text.contains('2')))
@@ -3474,6 +3791,140 @@ mod tests {
                 matches!(&key_fallback, Content::WithFallback(_, plain) if matches!(&**plain, Content::Plain(text) if text.contains(expected)))
             );
         }
+    }
+
+    #[test]
+    fn ten_realm_bosses_have_two_phases_and_three_attacks() {
+        let shard_bosses: Vec<_> = BOSSES
+            .iter()
+            .filter(|def| def.shard_item.is_some())
+            .collect();
+        assert_eq!(shard_bosses.len(), 10);
+        for def in shard_bosses {
+            let phase = second_phase_for(def.id)
+                .unwrap_or_else(|| panic!("{} has no second phase", def.id));
+            assert_eq!(phase.health_fraction, 0.5, "{} phase threshold", def.id);
+            assert!(phase.damage_multiplier > 1.0, "{} phase damage", def.id);
+            assert!(!phase.added_attacks.is_empty(), "{} phase attacks", def.id);
+            for attack in phase.added_attacks {
+                assert!(
+                    !def.attack_patterns.contains(attack),
+                    "{} phase attack must be new",
+                    def.id
+                );
+            }
+            for attack in [BossAttack::Melee, BossAttack::GroundSlam, BossAttack::Ranged] {
+                assert!(
+                    def.attack_patterns.contains(&attack),
+                    "{} is missing {attack:?}",
+                    def.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn boss_attack_timings_are_clear() {
+        assert!(BOSS_MELEE_WINDUP_SECS > 0.0);
+        assert!(BOSS_AREA_WINDUP_SECS > 0.0);
+        assert!(BOSS_RANGED_WINDUP_SECS > 0.0);
+        assert_eq!(boss_attack_windup_secs(BossAttack::Melee), BOSS_MELEE_WINDUP_SECS);
+        assert_eq!(
+            boss_attack_windup_secs(BossAttack::GroundSlam),
+            BOSS_AREA_WINDUP_SECS
+        );
+        assert_eq!(
+            boss_attack_windup_secs(BossAttack::Ranged),
+            BOSS_RANGED_WINDUP_SECS
+        );
+        assert!(boss_attack_has_ground_mark(BossAttack::GroundSlam));
+        assert!(boss_attack_has_ground_mark(BossAttack::VoidNova));
+        assert!(boss_attack_has_ground_mark(BossAttack::StarfallRain));
+        assert!(!boss_attack_has_ground_mark(BossAttack::Melee));
+        assert!(!boss_attack_has_ground_mark(BossAttack::Ranged));
+    }
+
+    #[test]
+    fn arena_hazards_tie_to_realm_and_hurt_both() {
+        assert_eq!(BOSS_ARENA_HAZARDS.len(), 10);
+        let mut kinds = HashSet::new();
+        for def in BOSSES.iter().filter(|def| def.shard_item.is_some()) {
+            let hazard = arena_hazard_for_boss(def.id)
+                .unwrap_or_else(|| panic!("{} has no arena hazard", def.id));
+            assert_eq!(hazard.realm, def.realm, "{} hazard realm", def.id);
+            assert!(hazard.damage_per_tick > 0.0 && hazard.tick_secs > 0.0);
+            assert!(hazard.radius > 0.0);
+            kinds.insert(hazard.kind);
+            let anchor = Vec3::new(100.0, 100.0, 5.0);
+            let center = arena_hazard_pos(hazard, anchor);
+            assert!(arena_hazard_inside(hazard, anchor, center));
+            assert!(arena_hazard_inside(hazard, anchor, center + Vec3::unit_x() * 0.5));
+            assert!(!arena_hazard_inside(
+                hazard,
+                anchor,
+                center + Vec3::unit_x() * (hazard.radius + 1.0)
+            ));
+        }
+        for kind in [
+            ArenaHazardKind::FireVent,
+            ArenaHazardKind::Icefall,
+            ArenaHazardKind::PoisonPool,
+            ArenaHazardKind::Lightning,
+            ArenaHazardKind::ShiftingSand,
+        ] {
+            assert!(kinds.contains(&kind), "missing hazard kind {kind:?}");
+        }
+        assert!(!arena_hazard_pulse_due(1.0, 2.0));
+        assert!(arena_hazard_pulse_due(2.0, 2.0));
+    }
+
+    #[test]
+    fn boss_add_waves_call_realm_mobs_until_twenty_percent() {
+        for boss_idx in 0..10 {
+            for wave in 0..2 {
+                let count = boss_add_wave_count(boss_idx, wave);
+                assert!((2..=4).contains(&count), "wave count {count}");
+            }
+        }
+        let mut called = [false; 2];
+        assert_eq!(boss_add_wave_due(0.9, &called, 0), None);
+        let (wave, count) = boss_add_wave_due(0.75, &called, 0).expect("first wave");
+        assert_eq!(wave, 0);
+        assert!((2..=4).contains(&count));
+        called[0] = true;
+        assert_eq!(boss_add_wave_due(0.75, &called, 0), None);
+        let (wave, count) = boss_add_wave_due(0.5, &called, 0).expect("second wave");
+        assert_eq!(wave, 1);
+        assert!((2..=4).contains(&count));
+        called[1] = true;
+        let untouched = [false; 2];
+        assert_eq!(boss_add_wave_due(0.2, &untouched, 0), None);
+        assert_eq!(boss_add_wave_due(0.19, &untouched, 0), None);
+        assert_eq!(boss_add_wave_due(0.1, &called, 0), None);
+    }
+
+    #[test]
+    fn boss_shard_drop_has_item_portal_and_message() {
+        let mut portals = HashSet::new();
+        let mut shards = HashSet::new();
+        for def in BOSSES.iter().filter(|def| def.shard_item.is_some()) {
+            let shard = def.shard_item.expect("shard boss");
+            assert!(shards.insert(shard), "duplicate shard {shard}");
+            assert!(
+                boss_loot_items(def)
+                    .iter()
+                    .any(|item| item.item_definition_id().itemdef_id() == Some(shard)),
+                "{} loot has no shard",
+                def.id
+            );
+            let portal = portal_for_shard(shard)
+                .unwrap_or_else(|| panic!("{} shard has no portal", def.id));
+            assert!(portals.insert(portal.id), "duplicate portal {}", portal.id);
+            let message = shard_drop_message(def);
+            assert!(message.contains(def.name) && message.contains(shard));
+        }
+        assert_eq!(portals.len(), 10);
+        assert!(shard_drop_message(&boss("unmade_avatar").unwrap()).contains("no realm shard"));
     }
 
     #[test]

@@ -5,7 +5,7 @@ use client::Client;
 use common::{
     bosses::{
         BossKind, boss_for_content, boss_for_name, boss_name_content, realm_hazard_at,
-        realm_hazard_warning_content,
+        realm_hazard_warning_content, second_phase_for,
     },
     comp::{Content, Health, Pos, Stats},
     delves::{
@@ -36,9 +36,12 @@ pub struct BossBarSnapshot {
     pub name: String,
     pub level: u16,
     pub fraction: f32,
+    pub phase: u32,
     pub enraged: bool,
     pub kind: BossKind,
     pub scale: f32,
+    /// True when the local player holds this boss's realm shard.
+    pub has_shard: bool,
 }
 
 #[derive(Default)]
@@ -228,6 +231,8 @@ pub(super) fn update(
         let stats = ecs.read_storage::<Stats>();
         let healths = ecs.read_storage::<Health>();
         let positions = ecs.read_storage::<Pos>();
+        let inventories = client.inventories();
+        let local_inventory = inventories.get(client.entity());
         let mut found = Vec::new();
         for (_entity, stats, health, pos) in (&entities, &stats, &healths, &positions).join() {
             if health.is_dead || health.current() <= 0.0 {
@@ -239,6 +244,22 @@ pub(super) fn update(
             let dist2 = pos.0.distance_squared(player_pos);
             if dist2 <= BOSS_ENGAGE_RANGE * BOSS_ENGAGE_RANGE {
                 let fraction = health.fraction().clamp(0.0, 1.0);
+                let phase = if second_phase_for(def.id)
+                    .is_some_and(|phase| fraction <= phase.health_fraction)
+                {
+                    2
+                } else {
+                    1
+                };
+                let has_shard = def.shard_item.is_some_and(|shard| {
+                    local_inventory.is_some_and(|inventory| {
+                        inventory.slots_with_id().any(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id() == Some(shard)
+                            })
+                        })
+                    })
+                });
                 found.push((
                     dist2,
                     BossBarSnapshot {
@@ -246,6 +267,7 @@ pub(super) fn update(
                         name: i18n.get_content(&stats.name),
                         level: def.level,
                         fraction,
+                        phase,
                         enraged: fraction < 0.5,
                         kind: def.kind,
                         scale: state
@@ -253,6 +275,7 @@ pub(super) fn update(
                             .iter()
                             .find(|entry| entry.0 == def.id)
                             .map_or(1.0, |entry| entry.1),
+                        has_shard,
                     },
                 ));
             }
@@ -265,13 +288,14 @@ pub(super) fn update(
 
     for (i, bar) in state.bars.iter().enumerate() {
         let y = 32.0 + i as f64 * BOSS_BAR_STEP;
-        let (bg_id, fill_id, name_id, scale_id, flash_id) = if i == 0 {
+        let (bg_id, fill_id, name_id, scale_id, flash_id, shard_id) = if i == 0 {
             (
                 ids.boss_bar_bg,
                 ids.boss_bar_fill,
                 ids.boss_bar_name,
                 ids.boss_bar_scale,
                 ids.boss_enrage_flash,
+                ids.boss_bar_shard,
             )
         } else {
             (
@@ -280,6 +304,7 @@ pub(super) fn update(
                 ids.boss_bar2_name,
                 ids.boss_bar2_scale,
                 ids.boss_bar2_enrage_flash,
+                ids.boss_bar2_shard,
             )
         };
 
@@ -300,13 +325,20 @@ pub(super) fn update(
             .set(fill_id, ui);
         }
 
-        let title = format!("{}   Level {}", bar.name, bar.level);
+        let title = format!("{}   Level {}   Phase {}/2", bar.name, bar.level, bar.phase);
         Text::new(&title)
             .font_id(fonts.cyri.conrod_id)
             .font_size(fonts.cyri.scale(18))
             .color(bar_text_color(bar.kind, bar.enraged))
             .mid_top_with_margin_on(ui.window, y - 22.0)
             .set(name_id, ui);
+
+        // Gold shard icon inside the bar when the player holds the shard.
+        if bar.has_shard {
+            Rectangle::fill_with([12.0, 12.0], Color::Rgba(0.96, 0.82, 0.32, 0.96))
+                .top_left_with_margins_on(bg_id, 6.0, 6.0)
+                .set(shard_id, ui);
+        }
 
         // Party size multiplier on the right end of the health bar.
         let scale_args = i18n::fluent_args! { "factor" => format!("{:.2}", bar.scale) };
