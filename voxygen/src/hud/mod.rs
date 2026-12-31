@@ -4042,6 +4042,24 @@ impl Hud {
                     kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RallyArmy,
                     )),
+                    kingdom_panel::Event::OfferTradePact(target) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::OfferTradePact(target),
+                    )),
+                    kingdom_panel::Event::AcceptTradePact(offer) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::AcceptTradePact(offer),
+                    )),
+                    kingdom_panel::Event::SetHeir(heir) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetHeir(heir),
+                    )),
+                    kingdom_panel::Event::Abdicate => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::Abdicate,
+                    )),
+                    kingdom_panel::Event::SetTaxRate(rate) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetTaxRate(rate),
+                    )),
+                    kingdom_panel::Event::DeliverContract(contract) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::DeliverContract(contract),
+                    )),
                 }
             }
         }

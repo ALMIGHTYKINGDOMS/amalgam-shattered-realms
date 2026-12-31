@@ -1,6 +1,8 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
-use common::kingdom::{ArmyPhase, KingdomRole, KingdomShortage, KingdomView, UnitKind};
+use common::kingdom::{
+    ArmyPhase, ContractKind, KingdomRole, KingdomShortage, KingdomView, UnitKind,
+};
 use common::uuid::Uuid;
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
@@ -23,6 +25,13 @@ widget_ids! {
         unit_archer_btn,
         unit_knight_btn,
         war_target_btns[],
+        trade_target_btns[],
+        accept_trade_btns[],
+        heir_btns[],
+        abdicate_btn,
+        tax_track,
+        tax_knob,
+        contract_btns[],
         peace_btn,
         rally_btn,
         close_btn,
@@ -66,6 +75,12 @@ pub enum Event {
     DeclareWar(Uuid),
     MakePeace,
     RallyArmy,
+    OfferTradePact(Uuid),
+    AcceptTradePact(Uuid),
+    SetHeir(Uuid),
+    Abdicate,
+    SetTaxRate(u32),
+    DeliverContract(Uuid),
     Close,
 }
 
@@ -104,10 +119,10 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([720.0, 760.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Rectangle::fill_with([880.0, 1000.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
-        Rectangle::outline([720.0, 760.0])
+        Rectangle::outline([880.0, 1000.0])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
@@ -150,6 +165,52 @@ impl Widget for KingdomPanel<'_> {
                         &i18n::fluent_args! {
                             "level" => view.level.to_string(),
                             "treasury" => view.treasury.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-ruler",
+                        &i18n::fluent_args! {
+                            "ruler" => view.ruler_alias.clone(),
+                            "dynasty" => view.dynasty_name.clone(),
+                        },
+                    )
+                    .to_string(),
+            );
+            let heir_name = view
+                .heir
+                .as_ref()
+                .map(|heir| heir.alias.clone())
+                .unwrap_or_else(|| self.i18n.get_msg("hud-kingdom-heir-none").to_string());
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-heir",
+                        &i18n::fluent_args! {
+                            "heir" => heir_name,
+                            "days" => view.heir_absent_days.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
+            let growth_text = if view.growth_allowed {
+                self.i18n.get_msg("hud-kingdom-growth-allowed").to_string()
+            } else {
+                self.i18n.get_msg("hud-kingdom-growth-blocked").to_string()
+            };
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-tax",
+                        &i18n::fluent_args! {
+                            "rate" => view.tax_rate.to_string(),
+                            "max" => view.max_tax_rate.to_string(),
+                            "happiness" => view.happiness.to_string(),
+                            "threshold" => view.growth_happiness_threshold.to_string(),
+                            "growth" => growth_text,
                         },
                     )
                     .to_string(),
@@ -435,6 +496,81 @@ impl Widget for KingdomPanel<'_> {
                     );
                 }
             }
+            if view.trade_pacts.is_empty() && view.outgoing_trade_offers.is_empty() && view.incoming_trade_offers.is_empty() {
+                lines.push(self.i18n.get_msg("hud-kingdom-trade-none").to_string());
+            } else {
+                for pact in view.trade_pacts.iter().take(2) {
+                    lines.push(
+                        self.i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-trade-pact",
+                                &i18n::fluent_args! {
+                                    "partner" => pact.partner_name.clone(),
+                                    "next" => pact.next_caravan_day.to_string(),
+                                    "goods" => pact.goods_item.clone(),
+                                    "amount" => pact.goods_amount.to_string(),
+                                    "coins" => pact.payout_coins.to_string(),
+                                },
+                            )
+                            .to_string(),
+                    );
+                }
+                for offer in view.outgoing_trade_offers.iter().take(1) {
+                    lines.push(
+                        self.i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-trade-outgoing",
+                                &i18n::fluent_args! {
+                                    "name" => offer.name.clone(),
+                                    "day" => offer.day.to_string(),
+                                },
+                            )
+                            .to_string(),
+                    );
+                }
+                for offer in view.incoming_trade_offers.iter().take(2) {
+                    lines.push(
+                        self.i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-trade-incoming",
+                                &i18n::fluent_args! {
+                                    "name" => offer.name.clone(),
+                                },
+                            )
+                            .to_string(),
+                    );
+                }
+            }
+            if view.contracts.is_empty() {
+                lines.push(self.i18n.get_msg("hud-kingdom-contracts-none").to_string());
+            } else {
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-contracts",
+                            &i18n::fluent_args! {
+                                "count" => view.contracts.len().to_string(),
+                            },
+                        )
+                        .to_string(),
+                );
+                for contract in view.contracts.iter().take(3) {
+                    lines.push(
+                        self.i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-contract-row",
+                                &i18n::fluent_args! {
+                                    "kind" => self.i18n.get_msg(contract.kind.label_key()).to_string(),
+                                    "target" => contract.target.clone(),
+                                    "progress" => contract.progress.to_string(),
+                                    "required" => contract.required.to_string(),
+                                    "reward" => contract.reward.to_string(),
+                                },
+                            )
+                            .to_string(),
+                    );
+                }
+            }
             for entry in view.log.iter().rev().take(4).rev() {
                 let detail = if entry.kind == common::kingdom::KingdomLogKind::UnitRecruited {
                     unit_name(self.i18n, &entry.detail)
@@ -470,8 +606,8 @@ impl Widget for KingdomPanel<'_> {
         let hint_index = lines.len().saturating_sub(1);
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
-            let y = 46.0 + i as f64 * 20.5;
-            if y > 600.0 {
+            let y = 46.0 + i as f64 * 17.5;
+            if y > 640.0 {
                 break;
             }
             if status_index == Some(i) {
@@ -486,10 +622,10 @@ impl Widget for KingdomPanel<'_> {
             };
             Text::new(line)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(12))
+                .font_size(self.fonts.cyri.scale(11))
                 .color(color)
                 .top_left_with_margins_on(state.ids.bg, 22.0, y)
-                .w(676.0)
+                .w(836.0)
                 .set(state.ids.texts[i], ui);
         }
 
@@ -659,6 +795,10 @@ impl Widget for KingdomPanel<'_> {
                     .take(6)
                     .enumerate()
                 {
+                    let col = (i % 2) as f64;
+                    let row = (i / 2) as f64;
+                    let x = 14.0 + col * 432.0;
+                    let y = 50.0 + row * 34.0;
                     let label = self
                         .i18n
                         .get_msg_ctx(
@@ -669,25 +809,189 @@ impl Widget for KingdomPanel<'_> {
                             },
                         )
                         .to_string();
-                    let col = (i % 2) as f64;
-                    let row = (i / 2) as f64;
                     if Button::image(self.imgs.pixel)
-                        .w_h(330.0, 28.0)
-                        .bottom_left_with_margins_on(
-                            state.ids.bg,
-                            14.0 + col * 340.0,
-                            50.0 + row * 34.0,
-                        )
+                        .w_h(210.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, x, y)
                         .label(&label)
                         .image_color(UI_HIGHLIGHT_0)
                         .label_color(TEXT_COLOR)
-                        .label_font_size(self.fonts.cyri.scale(13))
+                        .label_font_size(self.fonts.cyri.scale(12))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .set(state.ids.war_target_btns[i], ui)
                         .was_clicked()
                     {
                         events.push(Event::DeclareWar(target.kingdom_id));
                     }
+                    let trade_target = view
+                        .trade_targets
+                        .iter()
+                        .find(|trade| trade.kingdom_id == target.kingdom_id);
+                    if let Some(trade) = trade_target.filter(|trade| !trade.has_pact && !trade.offer_pending) {
+                        let label = self
+                            .i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-trade-offer",
+                                &i18n::fluent_args! {
+                                    "name" => trade.name.clone(),
+                                },
+                            )
+                            .to_string();
+                        if Button::image(self.imgs.pixel)
+                            .w_h(195.0, 28.0)
+                            .bottom_left_with_margins_on(state.ids.bg, x + 215.0, y)
+                            .label(&label)
+                            .image_color(UI_HIGHLIGHT_0)
+                            .label_color(TEXT_COLOR)
+                            .label_font_size(self.fonts.cyri.scale(12))
+                            .label_font_id(self.fonts.cyri.conrod_id)
+                            .set(state.ids.trade_target_btns[i], ui)
+                            .was_clicked()
+                        {
+                            events.push(Event::OfferTradePact(trade.kingdom_id));
+                        }
+                    }
+                }
+            }
+
+            for (i, offer) in view.incoming_trade_offers.iter().take(3).enumerate() {
+                let label = self
+                    .i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-trade-accept",
+                        &i18n::fluent_args! {
+                            "name" => offer.name.clone(),
+                        },
+                    )
+                    .to_string();
+                if Button::image(self.imgs.pixel)
+                    .w_h(270.0, 28.0)
+                    .bottom_left_with_margins_on(
+                        state.ids.bg,
+                        14.0 + i as f64 * 286.0,
+                        152.0,
+                    )
+                    .label(&label)
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(12))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.accept_trade_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::AcceptTradePact(offer.offer_id));
+                }
+            }
+
+            if matches!(view.viewer_role, Some(KingdomRole::Owner)) {
+                for (i, member) in view.members.iter().take(4).enumerate() {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-set-heir",
+                            &i18n::fluent_args! {
+                                "name" => member.alias.clone(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(205.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + i as f64 * 210.0,
+                            186.0,
+                        )
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(12))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.heir_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::SetHeir(member.uuid));
+                    }
+                }
+                if let Some(heir) = &view.heir {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-abdicate-btn",
+                            &i18n::fluent_args! {
+                                "name" => heir.alias.clone(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(220.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 14.0, 220.0)
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(12))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.abdicate_btn, ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::Abdicate);
+                    }
+                }
+            }
+
+            Rectangle::fill_with([400.0, 8.0], Color::Rgba(0.25, 0.27, 0.34, 1.0))
+                .bottom_left_with_margins_on(state.ids.bg, 170.0, 254.0)
+                .set(state.ids.tax_track, ui);
+            let max_tax = view.max_tax_rate.max(1) as f64;
+            let ratio = (view.tax_rate as f64 / max_tax).clamp(0.0, 1.0);
+            Rectangle::fill_with([14.0, 22.0], UI_HIGHLIGHT_0)
+                .bottom_left_with_margins_on(state.ids.bg, 170.0 + ratio * 386.0, 247.0)
+                .set(state.ids.tax_knob, ui);
+            if let Some(rect) = ui.rect_of(state.ids.tax_track) {
+                let mouse = ui.global_input().current.mouse;
+                if rect.is_over(mouse.xy) && mouse.buttons.left().is_down() {
+                    let ratio =
+                        ((mouse.xy[0] - rect.left()) / rect.w().max(1.0)).clamp(0.0, 1.0);
+                    let rate = (ratio * max_tax).round() as u32;
+                    if rate != view.tax_rate {
+                        events.push(Event::SetTaxRate(rate));
+                    }
+                }
+            }
+
+            for (i, contract) in view
+                .contracts
+                .iter()
+                .filter(|contract| contract.kind == ContractKind::DeliverGoods)
+                .take(2)
+                .enumerate()
+            {
+                let label = self
+                    .i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-contract-deliver",
+                        &i18n::fluent_args! {
+                            "target" => contract.target.clone(),
+                            "progress" => contract.progress.to_string(),
+                            "required" => contract.required.to_string(),
+                            "reward" => contract.reward.to_string(),
+                        },
+                    )
+                    .to_string();
+                if Button::image(self.imgs.pixel)
+                    .w_h(420.0, 28.0)
+                    .bottom_left_with_margins_on(
+                        state.ids.bg,
+                        14.0 + i as f64 * 432.0,
+                        288.0,
+                    )
+                    .label(&label)
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(12))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.contract_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::DeliverContract(contract.id));
                 }
             }
         }

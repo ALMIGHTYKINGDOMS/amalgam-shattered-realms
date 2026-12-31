@@ -13,9 +13,10 @@ use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     comp::{ChatType, Content, Player},
     kingdom::{
-        ArmyPhase, ClaimDefense, ClaimError, FarmYieldReport, Kingdom, KingdomConfig,
-        KingdomLogKind, KingdomRole, KingdomTown, KingdomView, KingdomWar, LandClaim, UnitKind,
-        UnitTypeConfig, WarTargetView, WarView,
+        ArmyPhase, ClaimDefense, ClaimError, ContractKind, FarmYieldReport, Kingdom,
+        KingdomConfig, KingdomContract, KingdomLogKind, KingdomRole, KingdomSuccession,
+        KingdomTown, KingdomView, KingdomWar, LandClaim, TradeOffer, TradeOfferView, TradePact,
+        TradePactView, TradeTargetView, UnitKind, UnitTypeConfig, WarTargetView, WarView,
     },
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
@@ -38,6 +39,10 @@ struct PersistedKingdoms {
     kingdoms: Vec<Kingdom>,
     #[serde(default)]
     wars: Vec<KingdomWar>,
+    #[serde(default)]
+    trade_offers: Vec<TradeOffer>,
+    #[serde(default)]
+    trade_pacts: Vec<TradePact>,
 }
 
 impl Default for PersistedKingdoms {
@@ -47,6 +52,8 @@ impl Default for PersistedKingdoms {
             last_processed_day: 0,
             kingdoms: Vec::new(),
             wars: Vec::new(),
+            trade_offers: Vec::new(),
+            trade_pacts: Vec::new(),
         }
     }
 }
@@ -127,6 +134,69 @@ pub struct SiegeOutcome {
     pub new_capital: Option<Vec3<i32>>,
 }
 
+/// A caravan that still needs a spawn event.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingCaravanSpawn {
+    pub caravan_id: Uuid,
+    pub from: Vec3<i32>,
+    pub to: Vec3<i32>,
+    pub goods_item: String,
+    pub goods_amount: u32,
+}
+
+/// Runtime state of a walking trade caravan.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TradeCaravan {
+    pub id: Uuid,
+    pub pact_id: Uuid,
+    pub kingdom_a: Uuid,
+    pub kingdom_b: Uuid,
+    pub from: Vec3<i32>,
+    pub to: Vec3<i32>,
+    pub goods_item: String,
+    pub goods_amount: u32,
+    pub initial_goods: u32,
+    pub payout_coins: u64,
+    pub raided: bool,
+    pub entity_uid: Option<Uid>,
+    pub departed_day: u64,
+}
+
+/// Result of a caravan arriving at its destination.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaravanArrival {
+    pub caravan_id: Uuid,
+    pub pact_id: Uuid,
+    pub kingdom_a: Uuid,
+    pub kingdom_b: Uuid,
+    pub coins_each: u64,
+    pub goods_item: String,
+    pub goods_delivered: u32,
+    pub receiver_id: Uuid,
+    pub entity_uid: Option<Uid>,
+}
+
+/// Result of a successful caravan raid.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaravanRaid {
+    pub caravan_id: Uuid,
+    pub kingdom_a: Uuid,
+    pub kingdom_b: Uuid,
+    pub loot_item: String,
+    pub loot_amount: u32,
+    pub owner_notified: bool,
+}
+
+/// Result of a completed contract.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContractReward {
+    pub kingdom_id: Uuid,
+    pub contract_id: Uuid,
+    pub kind: ContractKind,
+    pub target: String,
+    pub reward: u64,
+}
+
 /// Counts of tracked NPCs removed when they died.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ReconcileReport {
@@ -188,6 +258,14 @@ pub struct KingdomManager {
     villager_attack_marks: HashMap<Uid, (u64, Uuid)>,
     /// Active wars. Persisted with the kingdoms.
     wars: Vec<KingdomWar>,
+    /// Pending trade offers. Persisted with the kingdoms.
+    trade_offers: Vec<TradeOffer>,
+    /// Active trade pacts. Persisted with the kingdoms.
+    trade_pacts: Vec<TradePact>,
+    /// Runtime caravans walking on trade routes.
+    caravans: Vec<TradeCaravan>,
+    /// Caravans awaiting a spawn event.
+    pending_caravan_spawns: Vec<PendingCaravanSpawn>,
     /// Runtime army rally/march orders keyed by kingdom id.
     army_orders: HashMap<Uuid, ArmyOrder>,
     /// War messages waiting to be sent to online members.
@@ -223,6 +301,10 @@ impl KingdomManager {
             pending_defenses: Vec::new(),
             villager_attack_marks: HashMap::new(),
             wars: Vec::new(),
+            trade_offers: Vec::new(),
+            trade_pacts: Vec::new(),
+            caravans: Vec::new(),
+            pending_caravan_spawns: Vec::new(),
             army_orders: HashMap::new(),
             pending_war_notices: Vec::new(),
         };
@@ -240,8 +322,20 @@ impl KingdomManager {
                     } else {
                         manager.kingdoms = state.kingdoms;
                         manager.wars = state.wars;
+                        manager.trade_offers = state.trade_offers;
+                        manager.trade_pacts = state.trade_pacts;
                         manager.last_processed_day = state.last_processed_day;
                         manager.recompute_levels();
+                        let config = manager.config.clone();
+                        let mut contracts_changed = false;
+                        for kingdom in &mut manager.kingdoms {
+                            let before = kingdom.contracts.len();
+                            kingdom.ensure_contract_board(&config);
+                            contracts_changed |= kingdom.contracts.len() != before;
+                        }
+                        if contracts_changed {
+                            manager.save_best_effort();
+                        }
                         info!(
                             "Loaded {} kingdom(s) from {}",
                             manager.kingdoms.len(),
@@ -320,6 +414,8 @@ impl KingdomManager {
             last_processed_day: self.last_processed_day,
             kingdoms: self.kingdoms.clone(),
             wars: self.wars.clone(),
+            trade_offers: self.trade_offers.clone(),
+            trade_pacts: self.trade_pacts.clone(),
         };
         let encoded = ron::ser::to_string_pretty(&state, ron::ser::PrettyConfig::default())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
@@ -426,6 +522,46 @@ impl KingdomManager {
             .collect()
     }
 
+    fn trade_targets_for(&self, kingdom: &Kingdom) -> Vec<TradeTargetView> {
+        let own_claims = kingdom.all_claims();
+        let enemy_id = self
+            .active_war_for(kingdom.id)
+            .map(|war| if war.attacker_id == kingdom.id { war.defender_id } else { war.attacker_id });
+        self.kingdoms
+            .iter()
+            .filter(|other| other.id != kingdom.id)
+            .filter_map(|other| {
+                let other_claims = other.all_claims();
+                let gap = own_claims
+                    .iter()
+                    .flat_map(|own| other_claims.iter().map(move |claim| own.gap_between(claim)))
+                    .min()
+                    .unwrap_or(i32::MAX);
+                if gap > self.config.trade_range {
+                    return None;
+                }
+                let has_pact = self.trade_pacts.iter().any(|pact| {
+                    (pact.kingdom_a == kingdom.id && pact.kingdom_b == other.id)
+                        || (pact.kingdom_a == other.id && pact.kingdom_b == kingdom.id)
+                });
+                let offer_pending = self.trade_offers.iter().any(|offer| {
+                    (offer.from_id == kingdom.id && offer.to_id == other.id)
+                        || (offer.from_id == other.id && offer.to_id == kingdom.id)
+                });
+                Some(TradeTargetView {
+                    kingdom_id: other.id,
+                    name: other.name.clone(),
+                    claim: other.claim,
+                    gap,
+                    at_war: enemy_id == Some(other.id)
+                        || self.war_between(kingdom.id, other.id).is_some(),
+                    has_pact,
+                    offer_pending,
+                })
+            })
+            .collect()
+    }
+
     pub fn view_for(&self, player: Uuid) -> Option<KingdomView> {
         let kingdom = self.kingdom_of(player)?;
         let mut view = KingdomView::from_kingdom(kingdom, &self.config, player);
@@ -433,6 +569,54 @@ impl KingdomManager {
             .active_war_for(kingdom.id)
             .map(|war| self.war_view_for(war, kingdom.id));
         view.war_targets = self.war_targets_for(kingdom);
+        view.trade_targets = self.trade_targets_for(kingdom);
+        view.incoming_trade_offers = self
+            .trade_offers
+            .iter()
+            .filter(|offer| offer.to_id == kingdom.id)
+            .map(|offer| TradeOfferView {
+                offer_id: offer.id,
+                kingdom_id: offer.from_id,
+                name: offer.from_name.clone(),
+                day: offer.day,
+            })
+            .collect();
+        view.outgoing_trade_offers = self
+            .trade_offers
+            .iter()
+            .filter(|offer| offer.from_id == kingdom.id)
+            .map(|offer| TradeOfferView {
+                offer_id: offer.id,
+                kingdom_id: offer.to_id,
+                name: offer.to_name.clone(),
+                day: offer.day,
+            })
+            .collect();
+        view.trade_pacts = self
+            .trade_pacts
+            .iter()
+            .filter(|pact| pact.kingdom_a == kingdom.id || pact.kingdom_b == kingdom.id)
+            .map(|pact| {
+                let is_a = pact.kingdom_a == kingdom.id;
+                TradePactView {
+                    pact_id: pact.id,
+                    partner_id: if is_a {
+                        pact.kingdom_b
+                    } else {
+                        pact.kingdom_a
+                    },
+                    partner_name: if is_a {
+                        pact.kingdom_b_name.clone()
+                    } else {
+                        pact.kingdom_a_name.clone()
+                    },
+                    next_caravan_day: pact.next_caravan_day,
+                    goods_item: self.config.trade_goods_item.clone(),
+                    goods_amount: self.config.trade_goods_amount,
+                    payout_coins: self.config.caravan_payout_coins,
+                }
+            })
+            .collect();
         if let Some(order) = self.army_orders.get(&kingdom.id) {
             view.army_phase = Some(order.phase);
             view.army_target = Some(if order.phase == ArmyPhase::Rally {
@@ -442,6 +626,772 @@ impl KingdomManager {
             });
         }
         Some(view)
+    }
+
+    fn cleanup_trade_for_kingdom(&mut self, kingdom_id: Uuid) {
+        self.trade_offers
+            .retain(|offer| offer.from_id != kingdom_id && offer.to_id != kingdom_id);
+        self.trade_pacts
+            .retain(|pact| pact.kingdom_a != kingdom_id && pact.kingdom_b != kingdom_id);
+        self.caravans
+            .retain(|caravan| caravan.kingdom_a != kingdom_id && caravan.kingdom_b != kingdom_id);
+        let active_ids: HashSet<Uuid> = self.caravans.iter().map(|caravan| caravan.id).collect();
+        self.pending_caravan_spawns
+            .retain(|spawn| active_ids.contains(&spawn.caravan_id));
+    }
+
+    pub fn trade_offers(&self) -> &[TradeOffer] { &self.trade_offers }
+
+    pub fn trade_pacts(&self) -> &[TradePact] { &self.trade_pacts }
+
+    /// Offer a trade pact to another nearby kingdom.
+    pub fn offer_trade_pact(
+        &mut self,
+        actor: Uuid,
+        target_id: Uuid,
+        day: u64,
+    ) -> Result<TradeOffer, ClaimError> {
+        let (from_id, from_name, to_name) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            let target = self
+                .kingdom_by_id(target_id)
+                .ok_or(ClaimError::TradeUnavailable)?;
+            if target.id == kingdom.id || self.war_between(kingdom.id, target.id).is_some() {
+                return Err(ClaimError::TradeUnavailable);
+            }
+            if Self::min_claim_gap(kingdom, target) > self.config.trade_range {
+                return Err(ClaimError::TradeUnavailable);
+            }
+            let already_pact = self.trade_pacts.iter().any(|pact| {
+                (pact.kingdom_a == kingdom.id && pact.kingdom_b == target.id)
+                    || (pact.kingdom_a == target.id && pact.kingdom_b == kingdom.id)
+            });
+            if already_pact {
+                return Err(ClaimError::TradeAlreadyExists);
+            }
+            let already_offer = self.trade_offers.iter().any(|offer| {
+                (offer.from_id == kingdom.id && offer.to_id == target.id)
+                    || (offer.from_id == target.id && offer.to_id == kingdom.id)
+            });
+            if already_offer {
+                return Err(ClaimError::TradeOfferExists);
+            }
+            (kingdom.id, kingdom.name.clone(), target.name.clone())
+        };
+        let offer = TradeOffer {
+            id: Uuid::new_v4(),
+            from_id,
+            from_name: from_name.clone(),
+            to_id: target_id,
+            to_name,
+            day,
+        };
+        self.trade_offers.push(offer.clone());
+        let notice_len = self.pending_war_notices.len();
+        let recipients = self.member_uuids(target_id);
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-trade-offered",
+                [
+                    ("from", from_name.clone()),
+                    ("to", offer.to_name.clone()),
+                ],
+            ),
+        );
+        if let Err(error) = self.save() {
+            warn!("Could not save trade offer: {error}");
+            self.trade_offers.pop();
+            self.pending_war_notices.truncate(notice_len);
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(offer)
+    }
+
+    /// Accept a pending trade offer addressed to the actor's kingdom.
+    pub fn accept_trade_pact(
+        &mut self,
+        actor: Uuid,
+        offer_id: Uuid,
+        day: u64,
+    ) -> Result<TradePact, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let offer_index = self
+            .trade_offers
+            .iter()
+            .position(|offer| offer.id == offer_id && offer.to_id == kingdom_id)
+            .ok_or(ClaimError::TradeOfferUnavailable)?;
+        let offer = self.trade_offers[offer_index].clone();
+        if self.kingdom_by_id(offer.from_id).is_none()
+            || self.war_between(offer.from_id, offer.to_id).is_some()
+        {
+            return Err(ClaimError::TradeOfferUnavailable);
+        }
+        self.trade_offers.remove(offer_index);
+        let pact = TradePact {
+            id: Uuid::new_v4(),
+            kingdom_a: offer.from_id,
+            kingdom_a_name: offer.from_name.clone(),
+            kingdom_b: offer.to_id,
+            kingdom_b_name: offer.to_name.clone(),
+            signed_day: day,
+            next_caravan_day: day.saturating_add(self.config.caravan_interval_days.max(1)),
+        };
+        self.trade_pacts.push(pact.clone());
+        if let Some(kingdom) = self.kingdom_by_id_mut(offer.from_id) {
+            kingdom.push_log(day, KingdomLogKind::TradePactSigned, offer.to_name.clone());
+        }
+        if let Some(kingdom) = self.kingdom_by_id_mut(offer.to_id) {
+            kingdom.push_log(day, KingdomLogKind::TradePactSigned, offer.from_name.clone());
+        }
+        let mut recipients = self.member_uuids(offer.from_id);
+        recipients.extend(self.member_uuids(offer.to_id));
+        recipients.sort_unstable();
+        recipients.dedup();
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-trade-pact-signed",
+                [
+                    ("a", offer.from_name.clone()),
+                    ("b", offer.to_name.clone()),
+                ],
+            ),
+        );
+        if let Err(error) = self.save() {
+            warn!("Could not save trade pact: {error}");
+            self.trade_pacts.pop();
+            self.trade_offers.insert(offer_index, offer);
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(pact)
+    }
+
+    /// Cancel an active trade pact.
+    pub fn cancel_trade_pact(
+        &mut self,
+        actor: Uuid,
+        pact_id: Uuid,
+    ) -> Result<TradePact, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let index = self
+            .trade_pacts
+            .iter()
+            .position(|pact| {
+                pact.id == pact_id && (pact.kingdom_a == kingdom_id || pact.kingdom_b == kingdom_id)
+            })
+            .ok_or(ClaimError::TradeUnavailable)?;
+        let pact = self.trade_pacts.remove(index);
+        let removed_caravans: Vec<Uuid> = self
+            .caravans
+            .iter()
+            .filter(|caravan| caravan.pact_id == pact.id)
+            .map(|caravan| caravan.id)
+            .collect();
+        self.caravans.retain(|caravan| caravan.pact_id != pact.id);
+        self.pending_caravan_spawns
+            .retain(|spawn| !removed_caravans.contains(&spawn.caravan_id));
+        let mut recipients = self.member_uuids(pact.kingdom_a);
+        recipients.extend(self.member_uuids(pact.kingdom_b));
+        recipients.sort_unstable();
+        recipients.dedup();
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-trade-pact-ended",
+                [
+                    ("a", pact.kingdom_a_name.clone()),
+                    ("b", pact.kingdom_b_name.clone()),
+                ],
+            ),
+        );
+        self.save_best_effort();
+        Ok(pact)
+    }
+
+    pub fn set_tax_rate(&mut self, actor: Uuid, rate: u32) -> Result<u32, ClaimError> {
+        let config = self.config.clone();
+        if rate > config.max_tax_rate {
+            return Err(ClaimError::InvalidTaxRate);
+        }
+        let (kingdom_id, old_rate) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            (kingdom.id, kingdom.tax_rate)
+        };
+        {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.tax_rate = rate;
+            kingdom.push_log(
+                kingdom.last_yield_day,
+                KingdomLogKind::TaxChanged,
+                format!("{rate}%"),
+            );
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save tax rate: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.tax_rate = old_rate;
+                kingdom.log.pop();
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(rate)
+    }
+
+    pub fn set_heir(&mut self, actor: Uuid, heir: Uuid, day: u64) -> Result<String, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if kingdom.owner != actor {
+                return Err(ClaimError::OwnerOnly);
+            }
+            kingdom.id
+        };
+        let old_log_len = self
+            .kingdom_by_id(kingdom_id)
+            .map(|kingdom| kingdom.log.len())
+            .unwrap_or(0);
+        let alias = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .assign_heir(heir)
+            .ok_or(ClaimError::HeirUnavailable)?;
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.push_log(day, KingdomLogKind::HeirSet, alias.clone());
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save heir: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.log.truncate(old_log_len);
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(alias)
+    }
+
+    /// Hand the crown to the chosen heir immediately.
+    pub fn abdicate(&mut self, actor: Uuid, day: u64) -> Result<KingdomSuccession, ClaimError> {
+        let (kingdom_id, snapshot, old_notice_len) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if kingdom.owner != actor {
+                return Err(ClaimError::OwnerOnly);
+            }
+            if kingdom.heir.is_none() {
+                return Err(ClaimError::NoHeir);
+            }
+            (
+                kingdom.id,
+                kingdom.clone(),
+                self.pending_war_notices.len(),
+            )
+        };
+        let succession = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .succeed_heir(day)
+            .ok_or(ClaimError::HeirUnavailable)?;
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.push_log(
+                day,
+                KingdomLogKind::Abdicated,
+                succession.new_ruler_alias.clone(),
+            );
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-abdicated",
+                [
+                    ("old", succession.old_ruler_alias.clone()),
+                    ("new", succession.new_ruler_alias.clone()),
+                ],
+            ),
+        );
+        if let Err(error) = self.save() {
+            warn!("Could not save abdication: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = snapshot;
+            }
+            self.pending_war_notices.truncate(old_notice_len);
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(succession)
+    }
+
+    /// Mark rulers of online kingdoms as seen today.
+    pub fn note_rulers_seen(&mut self, online: &HashSet<Uuid>, day: u64) -> bool {
+        let mut changed = false;
+        for kingdom in &mut self.kingdoms {
+            if online.contains(&kingdom.owner) && kingdom.ruler_seen_day < day {
+                kingdom.ruler_seen_day = day;
+                changed = true;
+            }
+        }
+        if changed {
+            self.save_best_effort();
+        }
+        changed
+    }
+
+    pub fn contract_for(&self, actor: Uuid, contract_id: Uuid) -> Option<KingdomContract> {
+        let kingdom = self.kingdom_of(actor)?;
+        kingdom
+            .contracts
+            .iter()
+            .find(|contract| contract.id == contract_id)
+            .cloned()
+    }
+
+    /// Add progress to a contract. Finishing pays the reward and adds a new job.
+    pub fn contract_progress(
+        &mut self,
+        actor: Uuid,
+        contract_id: Uuid,
+        amount: u32,
+        day: u64,
+    ) -> Result<Option<ContractReward>, ClaimError> {
+        let kingdom_id = self.kingdom_of(actor).map(|k| k.id).ok_or(ClaimError::NoKingdom)?;
+        let complete = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            let contract = kingdom
+                .contracts
+                .iter_mut()
+                .find(|contract| contract.id == contract_id)
+                .ok_or(ClaimError::InvalidContract)?;
+            contract.progress = contract.progress.saturating_add(amount);
+            contract.progress >= contract.required
+        };
+        if complete {
+            self.finish_contract(kingdom_id, contract_id, day).map(Some)
+        } else {
+            self.save_best_effort();
+            Ok(None)
+        }
+    }
+
+    /// Deliver stored goods for a DeliverGoods contract and complete it.
+    pub fn deliver_contract(
+        &mut self,
+        actor: Uuid,
+        contract_id: Uuid,
+        day: u64,
+    ) -> Result<ContractReward, ClaimError> {
+        let old_kingdom = self.kingdom_of(actor).cloned().ok_or(ClaimError::NoKingdom)?;
+        let kingdom_id = old_kingdom.id;
+        let contract = old_kingdom
+            .contracts
+            .iter()
+            .find(|contract| contract.id == contract_id)
+            .cloned()
+            .ok_or(ClaimError::InvalidContract)?;
+        if contract.kind != ContractKind::DeliverGoods {
+            return Err(ClaimError::InvalidContract);
+        }
+        let have = old_kingdom
+            .storehouse
+            .get(&contract.target)
+            .copied()
+            .unwrap_or(0);
+        if have < u64::from(contract.required) {
+            return Err(ClaimError::MissingGoods);
+        }
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            let entry = kingdom.storehouse.entry(contract.target.clone()).or_default();
+            *entry = entry.saturating_sub(u64::from(contract.required));
+            if *entry == 0 {
+                kingdom.storehouse.remove(&contract.target);
+            }
+        }
+        match self.contract_progress(actor, contract_id, contract.required, day) {
+            Ok(Some(reward)) => Ok(reward),
+            Ok(None) => {
+                if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                    *kingdom = old_kingdom;
+                }
+                Err(ClaimError::InvalidContract)
+            }
+            Err(error) => {
+                if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                    *kingdom = old_kingdom;
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Record one kill or mined node toward the first matching contract.
+    pub fn record_contract_action(
+        &mut self,
+        actor: Uuid,
+        kind: ContractKind,
+        day: u64,
+    ) -> Option<ContractReward> {
+        let contract_id = self
+            .kingdom_of(actor)?
+            .contracts
+            .iter()
+            .find(|contract| contract.kind == kind && contract.progress < contract.required)
+            .map(|contract| contract.id)?;
+        self.contract_progress(actor, contract_id, 1, day)
+            .ok()
+            .flatten()
+    }
+
+    fn finish_contract(
+        &mut self,
+        kingdom_id: Uuid,
+        contract_id: Uuid,
+        day: u64,
+    ) -> Result<ContractReward, ClaimError> {
+        let config = self.config.clone();
+        let old_kingdom = self
+            .kingdom_by_id(kingdom_id)
+            .cloned()
+            .ok_or(ClaimError::NoKingdom)?;
+        let old_notice_len = self.pending_war_notices.len();
+        let (completed, reward) = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .complete_contract(contract_id, &config)
+            .ok_or(ClaimError::InvalidContract)?;
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.push_log(
+                day,
+                KingdomLogKind::ContractCompleted,
+                format!("{} x{}", completed.target, completed.required),
+            );
+            let _ = kingdom.recompute_level(&config);
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-contract-completed",
+                [
+                    ("target", completed.target.clone()),
+                    ("amount", completed.required.to_string()),
+                    ("reward", reward.to_string()),
+                ],
+            ),
+        );
+        if let Err(error) = self.save() {
+            warn!("Could not save contract completion: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old_kingdom;
+            }
+            self.pending_war_notices.truncate(old_notice_len);
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(ContractReward {
+            kingdom_id,
+            contract_id,
+            kind: completed.kind,
+            target: completed.target,
+            reward,
+        })
+    }
+
+    pub fn active_caravans(&self) -> &[TradeCaravan] { &self.caravans }
+
+    pub fn take_pending_caravan_spawns(&mut self) -> Vec<PendingCaravanSpawn> {
+        std::mem::take(&mut self.pending_caravan_spawns)
+    }
+
+    pub fn push_pending_caravan_spawn(&mut self, spawn: PendingCaravanSpawn) {
+        self.pending_caravan_spawns.push(spawn);
+    }
+
+    pub fn pending_caravan_spawn_count(&self) -> usize {
+        self.pending_caravan_spawns.len()
+    }
+
+    pub fn tracked_caravans(&self) -> Vec<(Uid, Uuid)> {
+        self.caravans
+            .iter()
+            .filter_map(|caravan| caravan.entity_uid.map(|uid| (uid, caravan.id)))
+            .collect()
+    }
+
+    pub fn register_caravan_entity(&mut self, uid: Uid, caravan_id: Uuid) {
+        if let Some(caravan) = self.caravans.iter_mut().find(|c| c.id == caravan_id) {
+            caravan.entity_uid = Some(uid);
+        }
+    }
+
+    pub fn abandon_caravan(&mut self, caravan_id: Uuid) {
+        self.caravans.retain(|caravan| caravan.id != caravan_id);
+        self.pending_caravan_spawns
+            .retain(|spawn| spawn.caravan_id != caravan_id);
+    }
+
+    fn spawn_due_caravans(&mut self, day: u64) {
+        let config = self.config.clone();
+        let mut spawns = Vec::new();
+        for pact in &mut self.trade_pacts {
+            if day < pact.next_caravan_day {
+                continue;
+            }
+            if self.caravans.iter().any(|caravan| caravan.pact_id == pact.id) {
+                continue;
+            }
+            let Some(a) = self.kingdoms.iter().find(|k| k.id == pact.kingdom_a) else {
+                continue;
+            };
+            let Some(b) = self.kingdoms.iter().find(|k| k.id == pact.kingdom_b) else {
+                continue;
+            };
+            let from = a
+                .capital
+                .or_else(|| a.towns.iter().find_map(|town| town.capital))
+                .unwrap_or(a.claim.center);
+            let to = b
+                .capital
+                .or_else(|| b.towns.iter().find_map(|town| town.capital))
+                .unwrap_or(b.claim.center);
+            let caravan_id = Uuid::new_v4();
+            self.caravans.push(TradeCaravan {
+                id: caravan_id,
+                pact_id: pact.id,
+                kingdom_a: pact.kingdom_a,
+                kingdom_b: pact.kingdom_b,
+                from,
+                to,
+                goods_item: config.trade_goods_item.clone(),
+                goods_amount: config.trade_goods_amount,
+                initial_goods: config.trade_goods_amount,
+                payout_coins: config.caravan_payout_coins,
+                raided: false,
+                entity_uid: None,
+                departed_day: day,
+            });
+            spawns.push(PendingCaravanSpawn {
+                caravan_id,
+                from,
+                to,
+                goods_item: config.trade_goods_item.clone(),
+                goods_amount: config.trade_goods_amount,
+            });
+            pact.next_caravan_day = day.saturating_add(config.caravan_interval_days.max(1));
+        }
+        self.pending_caravan_spawns.extend(spawns);
+    }
+
+    /// Arrive a caravan at its destination: pay both treasuries and deliver goods.
+    pub fn complete_caravan_arrival(
+        &mut self,
+        caravan_id: Uuid,
+        day: u64,
+    ) -> Option<CaravanArrival> {
+        let index = self
+            .caravans
+            .iter()
+            .position(|caravan| caravan.id == caravan_id)?;
+        let caravan = self.caravans.remove(index);
+        let config = self.config.clone();
+        let name_a = self
+            .kingdom_by_id(caravan.kingdom_a)
+            .map(|kingdom| kingdom.name.clone())
+            .unwrap_or_default();
+        let name_b = self
+            .kingdom_by_id(caravan.kingdom_b)
+            .map(|kingdom| kingdom.name.clone())
+            .unwrap_or_default();
+        for (id, partner) in [
+            (caravan.kingdom_a, name_b.clone()),
+            (caravan.kingdom_b, name_a.clone()),
+        ] {
+            if let Some(kingdom) = self.kingdom_by_id_mut(id) {
+                kingdom.treasury = kingdom.treasury.saturating_add(caravan.payout_coins);
+                kingdom.push_log(day, KingdomLogKind::CaravanArrived, partner);
+                let _ = kingdom.recompute_level(&config);
+            }
+        }
+        let goods_delivered = if let Some(receiver) = self.kingdom_by_id_mut(caravan.kingdom_b) {
+            let space = receiver.storehouse_space_left(&config);
+            let added = u64::from(caravan.goods_amount)
+                .min(space)
+                .min(u64::from(u32::MAX)) as u32;
+            if added > 0 && !caravan.goods_item.is_empty() {
+                let entry = receiver
+                    .storehouse
+                    .entry(caravan.goods_item.clone())
+                    .or_default();
+                *entry = entry.saturating_add(u64::from(added));
+            }
+            added
+        } else {
+            0
+        };
+        let goods_text = format!("{} x{}", caravan.goods_item, goods_delivered);
+        for (id, partner) in [
+            (caravan.kingdom_a, name_b),
+            (caravan.kingdom_b, name_a),
+        ] {
+            let recipients = self.member_uuids(id);
+            self.push_notice(
+                recipients,
+                Content::localized_with_args(
+                    "command-kingdom-caravan-arrived",
+                    [
+                        ("partner", partner),
+                        ("coins", caravan.payout_coins.to_string()),
+                        ("goods", goods_text.clone()),
+                    ],
+                ),
+            );
+        }
+        self.save_best_effort();
+        Some(CaravanArrival {
+            caravan_id: caravan.id,
+            pact_id: caravan.pact_id,
+            kingdom_a: caravan.kingdom_a,
+            kingdom_b: caravan.kingdom_b,
+            coins_each: caravan.payout_coins,
+            goods_item: caravan.goods_item,
+            goods_delivered,
+            receiver_id: caravan.kingdom_b,
+            entity_uid: caravan.entity_uid,
+        })
+    }
+
+    /// Raid a caravan if the attacker's kingdom is at war with either owner.
+    pub fn raid_caravan(
+        &mut self,
+        caravan_id: Uuid,
+        attacker: Uuid,
+        attacker_alias: &str,
+        day: u64,
+    ) -> Result<CaravanRaid, ClaimError> {
+        let attacker_kingdom_id = self
+            .kingdom_of(attacker)
+            .map(|kingdom| kingdom.id)
+            .ok_or(ClaimError::NoKingdom)?;
+        let index = self
+            .caravans
+            .iter()
+            .position(|caravan| caravan.id == caravan_id)
+            .ok_or(ClaimError::CaravanUnavailable)?;
+        let (kingdom_a, kingdom_b, raided, goods_item, goods_amount) = {
+            let caravan = &self.caravans[index];
+            (
+                caravan.kingdom_a,
+                caravan.kingdom_b,
+                caravan.raided,
+                caravan.goods_item.clone(),
+                caravan.goods_amount,
+            )
+        };
+        if raided {
+            return Err(ClaimError::CaravanUnavailable);
+        }
+        let at_war = self.war_between(attacker_kingdom_id, kingdom_a).is_some()
+            || self.war_between(attacker_kingdom_id, kingdom_b).is_some();
+        if !at_war {
+            return Err(ClaimError::NotAtWar);
+        }
+        let percent = self.config.caravan_raid_percent.clamp(1, 100);
+        let loot_amount = if goods_amount == 0 {
+            0
+        } else {
+            ((u64::from(goods_amount) * u64::from(percent)) / 100)
+                .max(1)
+                .min(u64::from(goods_amount)) as u32
+        };
+        {
+            let caravan = &mut self.caravans[index];
+            caravan.goods_amount = caravan.goods_amount.saturating_sub(loot_amount);
+            caravan.raided = true;
+        }
+        let config = self.config.clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(attacker_kingdom_id) {
+            let space = kingdom.storehouse_space_left(&config);
+            let added = u64::from(loot_amount).min(space).min(u64::from(u32::MAX)) as u32;
+            if added > 0 && !goods_item.is_empty() {
+                let entry = kingdom.storehouse.entry(goods_item.clone()).or_default();
+                *entry = entry.saturating_add(u64::from(added));
+            }
+        }
+        let name_a = self
+            .kingdom_by_id(kingdom_a)
+            .map(|kingdom| kingdom.name.clone())
+            .unwrap_or_default();
+        let name_b = self
+            .kingdom_by_id(kingdom_b)
+            .map(|kingdom| kingdom.name.clone())
+            .unwrap_or_default();
+        let goods_text = format!("{goods_item} x{loot_amount}");
+        let mut owner_notified = false;
+        for (id, partner) in [(kingdom_a, name_b), (kingdom_b, name_a)] {
+            if let Some(kingdom) = self.kingdom_by_id_mut(id) {
+                kingdom.push_log(day, KingdomLogKind::CaravanRaided, attacker_alias.to_string());
+            }
+            let recipients = self.member_uuids(id);
+            if !recipients.is_empty() {
+                owner_notified = true;
+            }
+            self.push_notice(
+                recipients,
+                Content::localized_with_args(
+                    "command-kingdom-caravan-raided",
+                    [
+                        ("attacker", attacker_alias.to_string()),
+                        ("partner", partner),
+                        ("goods", goods_text.clone()),
+                    ],
+                ),
+            );
+        }
+        let raider_recipients = self.member_uuids(attacker_kingdom_id);
+        self.push_notice(
+            raider_recipients,
+            Content::localized_with_args(
+                "command-kingdom-caravan-raid-loot",
+                [("goods", goods_text)],
+            ),
+        );
+        self.save_best_effort();
+        Ok(CaravanRaid {
+            caravan_id,
+            kingdom_a,
+            kingdom_b,
+            loot_item: goods_item,
+            loot_amount,
+            owner_notified,
+        })
     }
 
     /// Validate claim size, one-claim-per-player (or configured limit), and
@@ -521,6 +1471,7 @@ impl KingdomManager {
         self.pending_invites
             .retain(|_, invite| invite.kingdom_id != kingdom.id);
         self.army_orders.remove(&kingdom.id);
+        self.cleanup_trade_for_kingdom(kingdom.id);
         let old_wars = self.wars.clone();
         self.wars.retain(|war| war.attacker_id != kingdom.id && war.defender_id != kingdom.id);
         for war in &old_wars {
@@ -886,6 +1837,7 @@ impl KingdomManager {
             let old_log_len = kingdom.log.len();
             let was_town = kingdom.is_town(&config);
             kingdom.capital = Some(pos);
+            kingdom.ensure_contract_board(&config);
             kingdom.push_log(day, KingdomLogKind::CapitalSet, detail);
             let leveled_up_level = kingdom.recompute_level(&config);
             let now_town = kingdom.is_town(&config);
@@ -1627,6 +2579,7 @@ impl KingdomManager {
         }
         if defender_removed {
             self.kingdoms.retain(|kingdom| kingdom.id != war.defender_id);
+            self.cleanup_trade_for_kingdom(war.defender_id);
         }
         let mut recipients = attacker_members;
         recipients.extend(defender_members.iter().copied());
@@ -1994,11 +2947,38 @@ impl KingdomManager {
         self.last_processed_day = day;
         let config = self.config.clone();
         let mut reports = Vec::new();
+        let mut successions = Vec::new();
         for kingdom in &mut self.kingdoms {
+            kingdom.ensure_contract_board(&config);
             if let Some(report) = kingdom.apply_daily_yield(day, &config) {
                 reports.push((kingdom.id, report));
             }
+            if kingdom.heir.is_some()
+                && day.saturating_sub(kingdom.ruler_seen_day) >= config.heir_absent_days
+                && let Some(succession) = kingdom.succeed_heir(day)
+            {
+                kingdom.push_log(
+                    day,
+                    KingdomLogKind::Succession,
+                    succession.old_ruler_alias.clone(),
+                );
+                successions.push((kingdom.id, succession));
+            }
         }
+        for (kingdom_id, succession) in successions {
+            let recipients = self.member_uuids(kingdom_id);
+            self.push_notice(
+                recipients,
+                Content::localized_with_args(
+                    "command-kingdom-heir-succeeded",
+                    [
+                        ("old", succession.old_ruler_alias),
+                        ("new", succession.new_ruler_alias),
+                    ],
+                ),
+            );
+        }
+        self.spawn_due_caravans(day);
         // Spawn real NPCs for villagers grown at this day boundary.
         let mut new_spawns = Vec::new();
         for (kingdom_id, report) in &reports {
@@ -2067,6 +3047,16 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::NotAtWar => "command-kingdom-error-not_at_war",
         ClaimError::WarTargetUnavailable => "command-kingdom-error-war_target",
         ClaimError::NoUnits => "command-kingdom-error-no_units",
+        ClaimError::TradeUnavailable => "command-kingdom-error-trade_unavailable",
+        ClaimError::TradeOfferUnavailable => "command-kingdom-error-trade_offer_unavailable",
+        ClaimError::TradeAlreadyExists => "command-kingdom-error-trade_exists",
+        ClaimError::TradeOfferExists => "command-kingdom-error-trade_offer_exists",
+        ClaimError::InvalidTaxRate => "command-kingdom-error-tax_rate",
+        ClaimError::HeirUnavailable => "command-kingdom-error-heir_unavailable",
+        ClaimError::NoHeir => "command-kingdom-error-no_heir",
+        ClaimError::InvalidContract => "command-kingdom-error-contract_unavailable",
+        ClaimError::MissingGoods => "command-kingdom-error-missing_goods",
+        ClaimError::CaravanUnavailable => "command-kingdom-error-caravan_unavailable",
     })
 }
 
@@ -3375,6 +4365,320 @@ mod tests {
         let notices = manager.take_war_notices();
         assert!(notices.iter().any(|notice| notice.recipients.contains(&a)
             && notice.recipients.contains(&b)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn trade_pact_opens_caravan_and_pays_both_treasuries() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(100, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().clone();
+        manager.add_town_hall(a, Vec3::new(2, 0, 64), 10).unwrap();
+        manager.add_town_hall(b, Vec3::new(102, 0, 64), 10).unwrap();
+        let offer = manager.offer_trade_pact(a, kb.id, 10).unwrap();
+        assert_eq!(manager.trade_offers().len(), 1);
+        // Only the receiving kingdom can accept the offer.
+        assert!(manager.accept_trade_pact(a, offer.id, 10).is_err());
+        let pact = manager.accept_trade_pact(b, offer.id, 10).unwrap();
+        assert_eq!(pact.next_caravan_day, 12);
+        assert_eq!(manager.trade_pacts().len(), 1);
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.trade_pacts.len(), 1);
+        assert_eq!(view.trade_pacts[0].partner_name, "Bob's Kingdom");
+        assert!(manager.process_day(11).0);
+        assert!(manager.active_caravans().is_empty());
+        manager.process_day(12);
+        assert_eq!(manager.active_caravans().len(), 1);
+        let caravan = manager.active_caravans()[0].clone();
+        assert_eq!(caravan.from, Vec3::new(2, 0, 64));
+        assert_eq!(caravan.to, Vec3::new(102, 0, 64));
+        assert_eq!(caravan.goods_item, "common.items.food.carrot");
+        assert_eq!(caravan.goods_amount, 4);
+        assert_eq!(manager.take_pending_caravan_spawns().len(), 1);
+        let treasury_a = manager.kingdom_by_id(ka.id).unwrap().treasury;
+        let treasury_b = manager.kingdom_by_id(kb.id).unwrap().treasury;
+        let goods_before = manager
+            .kingdom_by_id(kb.id)
+            .unwrap()
+            .storehouse
+            .get("common.items.food.carrot")
+            .copied()
+            .unwrap_or(0);
+        let arrival = manager.complete_caravan_arrival(caravan.id, 12).unwrap();
+        assert_eq!(arrival.coins_each, 30);
+        assert_eq!(arrival.goods_delivered, 4);
+        assert_eq!(manager.kingdom_by_id(ka.id).unwrap().treasury, treasury_a + 30);
+        assert_eq!(manager.kingdom_by_id(kb.id).unwrap().treasury, treasury_b + 30);
+        assert_eq!(
+            manager
+                .kingdom_by_id(kb.id)
+                .unwrap()
+                .storehouse
+                .get("common.items.food.carrot")
+                .copied()
+                .unwrap_or(0),
+            goods_before + 4
+        );
+        assert!(manager.active_caravans().is_empty());
+        assert!(manager
+            .kingdom_by_id(kb.id)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::CaravanArrived));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_player_can_raid_caravan_and_owner_is_told() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let c = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(100, 0, 64), 24, 10)
+            .unwrap();
+        let kc = manager
+            .found_kingdom(c, "Carol".to_string(), Vec3::new(200, 0, 64), 24, 10)
+            .unwrap();
+        let offer = manager.offer_trade_pact(a, kb.id, 10).unwrap();
+        manager.accept_trade_pact(b, offer.id, 10).unwrap();
+        manager.process_day(11);
+        manager.process_day(12);
+        let caravan = manager.active_caravans()[0].clone();
+        // A player not at war with either owner cannot raid the caravan.
+        assert_eq!(
+            manager.raid_caravan(caravan.id, a, "Alice", 12),
+            Err(ClaimError::NotAtWar)
+        );
+        manager.kingdom_by_id_mut(kc.id).unwrap().treasury = 100;
+        manager.declare_war(c, kb.id, 12).unwrap();
+        let raid = manager.raid_caravan(caravan.id, c, "Carol", 12).unwrap();
+        assert_eq!(raid.loot_item, "common.items.food.carrot");
+        assert_eq!(raid.loot_amount, 2);
+        assert!(raid.owner_notified);
+        assert_eq!(manager.active_caravans()[0].goods_amount, 2);
+        assert_eq!(
+            manager
+                .kingdom_by_id(kc.id)
+                .unwrap()
+                .storehouse
+                .get("common.items.food.carrot")
+                .copied(),
+            Some(2)
+        );
+        assert!(manager
+            .kingdom_by_id(kb.id)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::CaravanRaided
+                && entry.detail == "Carol"));
+        let notices = manager.take_war_notices();
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&b)));
+        // A caravan can be raided only once.
+        assert_eq!(
+            manager.raid_caravan(caravan.id, c, "Carol", 12),
+            Err(ClaimError::CaravanUnavailable)
+        );
+        let goods_before = manager
+            .kingdom_by_id(kb.id)
+            .unwrap()
+            .storehouse
+            .get("common.items.food.carrot")
+            .copied()
+            .unwrap_or(0);
+        let arrival = manager.complete_caravan_arrival(caravan.id, 12).unwrap();
+        assert_eq!(arrival.goods_delivered, 2);
+        assert_eq!(
+            manager
+                .kingdom_by_id(kb.id)
+                .unwrap()
+                .storehouse
+                .get("common.items.food.carrot")
+                .copied()
+                .unwrap_or(0),
+            goods_before + 2
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dynasty_set_heir_abdicate_and_absent_ruler_succession() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let heir_a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let heir_b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(100, 0, 64), 24, 10)
+            .unwrap();
+        manager
+            .kingdom_by_id_mut(ka)
+            .unwrap()
+            .add_member(heir_a, "Heir A".to_string());
+        manager
+            .kingdom_by_id_mut(kb.id)
+            .unwrap()
+            .add_member(heir_b, "Heir B".to_string());
+        assert_eq!(manager.set_heir(a, heir_a, 10), Ok("Heir A".to_string()));
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.dynasty_name, "House Alice");
+        assert_eq!(view.ruler_alias, "Alice");
+        assert_eq!(view.heir.as_ref().unwrap().alias, "Heir A");
+        let succession = manager.abdicate(a, 10).unwrap();
+        assert_eq!(succession.new_ruler, heir_a);
+        let ka_record = manager.kingdom_by_id(ka).unwrap();
+        assert_eq!(ka_record.owner, heir_a);
+        assert_eq!(ka_record.owner_alias, "Heir A");
+        assert!(ka_record.heir.is_none());
+        assert_eq!(ka_record.role_of(a), Some(KingdomRole::Member));
+        assert_eq!(manager.view_for(heir_a).unwrap().ruler_alias, "Heir A");
+        assert!(ka_record
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::Abdicated));
+        // Automatic succession after the ruler is absent past the limit.
+        assert_eq!(manager.set_heir(b, heir_b, 10), Ok("Heir B".to_string()));
+        manager.process_day(16);
+        assert_eq!(manager.kingdom_by_id(kb.id).unwrap().owner, b);
+        manager.process_day(17);
+        let kb_record = manager.kingdom_by_id(kb.id).unwrap();
+        assert_eq!(kb_record.owner, heir_b);
+        assert_eq!(kb_record.owner_alias, "Heir B");
+        assert_eq!(kb_record.role_of(b), Some(KingdomRole::Member));
+        assert!(kb_record
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::Succession));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn contract_board_completes_jobs_pays_rewards_and_adds_new_jobs() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        manager.add_town_hall(a, Vec3::new(2, 0, 64), 10).unwrap();
+        let contracts = manager.kingdom_by_id(ka).unwrap().contracts.clone();
+        assert_eq!(contracts.len(), 3);
+        let deliver = contracts
+            .iter()
+            .find(|contract| contract.kind == ContractKind::DeliverGoods)
+            .unwrap()
+            .clone();
+        let mine = contracts
+            .iter()
+            .find(|contract| contract.kind == ContractKind::MineNode)
+            .unwrap()
+            .clone();
+        assert!(contracts.iter().all(|contract| contract.reward == 50));
+        assert_eq!(
+            manager.deliver_contract(a, deliver.id, 11),
+            Err(ClaimError::MissingGoods)
+        );
+        manager
+            .kingdom_by_id_mut(ka)
+            .unwrap()
+            .storehouse
+            .insert("common.items.food.carrot".to_string(), 3);
+        let reward = manager.deliver_contract(a, deliver.id, 11).unwrap();
+        assert_eq!(reward.reward, 50);
+        assert_eq!(manager.kingdom_by_id(ka).unwrap().treasury, 50);
+        let after = manager.kingdom_by_id(ka).unwrap().contracts.clone();
+        assert_eq!(after.len(), 3);
+        assert!(after
+            .iter()
+            .any(|contract| contract.kind == ContractKind::DeliverGoods && contract.id != deliver.id));
+        assert!(after
+            .iter()
+            .any(|contract| contract.kind == ContractKind::KillMob));
+        assert!(after
+            .iter()
+            .any(|contract| contract.kind == ContractKind::MineNode));
+        // Kill contract progresses one kill at a time and pays on completion.
+        assert!(manager.record_contract_action(a, ContractKind::KillMob, 11).is_none());
+        let kill_reward = manager
+            .record_contract_action(a, ContractKind::KillMob, 11)
+            .expect("second kill completes the contract");
+        assert_eq!(kill_reward.reward, 50);
+        assert_eq!(manager.kingdom_by_id(ka).unwrap().treasury, 100);
+        // Mine contract completes after its required nodes.
+        let mut mine_reward = None;
+        for _ in 0..mine.required {
+            mine_reward = manager.record_contract_action(a, ContractKind::MineNode, 11);
+        }
+        assert_eq!(mine_reward.unwrap().reward, 50);
+        assert_eq!(manager.kingdom_by_id(ka).unwrap().treasury, 150);
+        let final_contracts = manager.kingdom_by_id(ka).unwrap().contracts.clone();
+        assert_eq!(final_contracts.len(), 3);
+        for kind in [
+            ContractKind::DeliverGoods,
+            ContractKind::KillMob,
+            ContractKind::MineNode,
+        ] {
+            assert!(final_contracts.iter().any(|contract| contract.kind == kind));
+        }
+        assert!(manager.kingdom_by_id(ka).unwrap().log.iter().any(|entry| {
+            entry.kind == KingdomLogKind::ContractCompleted
+        }));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tax_rate_raises_coins_lowers_happiness_and_blocks_growth() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        manager.add_farm(a, Vec3::new(2, 2, 64)).unwrap();
+        manager.add_town_hall(a, Vec3::new(0, 0, 64), 10).unwrap();
+        let (_, reports) = manager.process_day(11);
+        assert_eq!(reports[0].1.villagers_grown, 1);
+        assert_eq!(reports[0].1.treasury_gained, 10);
+        assert_eq!(manager.kingdom_by_id(ka).unwrap().villagers, 1);
+        assert_eq!(manager.set_tax_rate(a, 50), Ok(50));
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.tax_rate, 50);
+        assert_eq!(view.happiness, 0);
+        assert!(!view.growth_allowed);
+        assert_eq!(manager.set_tax_rate(a, 51), Err(ClaimError::InvalidTaxRate));
+        let treasury_before = manager.kingdom_by_id(ka).unwrap().treasury;
+        let (_, reports) = manager.process_day(12);
+        assert_eq!(reports[0].1.villagers_grown, 0);
+        assert_eq!(reports[0].1.treasury_gained, 15);
+        assert_eq!(manager.kingdom_by_id(ka).unwrap().villagers, 1);
+        assert_eq!(
+            manager.kingdom_by_id(ka).unwrap().treasury,
+            treasury_before + 15
+        );
+        assert!(manager.kingdom_by_id(ka).unwrap().log.iter().any(|entry| {
+            entry.kind == KingdomLogKind::TaxChanged && entry.detail == "50%"
+        }));
         let _ = fs::remove_dir_all(&dir);
     }
 

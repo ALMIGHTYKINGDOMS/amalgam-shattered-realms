@@ -7,7 +7,10 @@ use common::{
         Agent, Health, Player, Pos,
         agent::Target,
     },
-    event::{CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, EventBus},
+    event::{
+        CreateKingdomCaravanEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
+        EventBus,
+    },
     kingdom::ArmyPhase,
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
@@ -36,6 +39,7 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, Time>,
         ReadExpect<'a, EventBus<CreateKingdomVillagerEvent>>,
         ReadExpect<'a, EventBus<CreateKingdomUnitSpawnEvent>>,
+        ReadExpect<'a, EventBus<CreateKingdomCaravanEvent>>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Client>,
         ReadStorage<'a, Uid>,
@@ -57,6 +61,7 @@ impl<'a> System<'a> for Sys {
             time,
             create_villager_events,
             create_unit_events,
+            create_caravan_events,
             players,
             clients,
             uids,
@@ -67,6 +72,9 @@ impl<'a> System<'a> for Sys {
         ): Self::SystemData,
     ) {
         let day = (time_of_day.0 / DAY_SECONDS).floor().max(0.0) as u64;
+        let online_rulers: HashSet<common::uuid::Uuid> =
+            (&players).join().map(|player| player.uuid()).collect();
+        kingdoms.note_rulers_seen(&online_rulers, day);
         let (advanced, _reports) = kingdoms.process_day(day);
         send_war_notices(&mut kingdoms, &players, &clients);
         if advanced {
@@ -145,6 +153,45 @@ impl<'a> System<'a> for Sys {
             }
         }
         if alerted {
+            broadcast_kingdom_views(&kingdoms, &players, &clients);
+        }
+
+        // A player at war with either caravan kingdom may hit the caravan
+        // and take part of its goods. The owners are told via notices.
+        let mut caravan_raided = false;
+        for (caravan_uid, caravan_id) in kingdoms.tracked_caravans() {
+            let Some(entity) = entity_by_uid.get(&caravan_uid).copied() else {
+                continue;
+            };
+            let Some(health) = healths.get(entity) else {
+                continue;
+            };
+            if health.last_change.amount >= 0.0 {
+                continue;
+            }
+            let Some(contributor) = health.last_change.damage_by() else {
+                continue;
+            };
+            let Some(attacker_entity) = entity_by_uid.get(&contributor.uid()).copied() else {
+                continue;
+            };
+            let Some(attacker_player) = players.get(attacker_entity) else {
+                continue;
+            };
+            if kingdoms
+                .raid_caravan(
+                    caravan_id,
+                    attacker_player.uuid(),
+                    &attacker_player.alias,
+                    day,
+                )
+                .is_ok()
+            {
+                caravan_raided = true;
+            }
+        }
+        if caravan_raided {
+            send_war_notices(&mut kingdoms, &players, &clients);
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
@@ -232,6 +279,24 @@ impl<'a> System<'a> for Sys {
         }
         for spawn in deferred_units {
             kingdoms.push_pending_unit_spawn(spawn);
+        }
+        let mut deferred_caravans = Vec::new();
+        for spawn in kingdoms.take_pending_caravan_spawns() {
+            let pos = spawn.from.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+            if near_player(pos) {
+                create_caravan_events.emit_now(CreateKingdomCaravanEvent {
+                    pos: Pos(pos),
+                    ori: common::comp::Ori::default(),
+                    caravan_id: spawn.caravan_id,
+                    goods_item: spawn.goods_item.clone(),
+                    goods_amount: spawn.goods_amount,
+                });
+            } else {
+                deferred_caravans.push(spawn);
+            }
+        }
+        for spawn in deferred_caravans {
+            kingdoms.push_pending_caravan_spawn(spawn);
         }
 
         // Send the nearest units after an attacker.
@@ -362,6 +427,58 @@ impl<'a> System<'a> for Sys {
                 .get(entity)
                 .is_some_and(|health| health.is_dead || health.current() <= 0.0)
             {
+                continue;
+            }
+            if let Some(agent) = agents.get_mut(entity) {
+                if agent.target.is_some() {
+                    continue;
+                }
+                let already_going = matches!(
+                    agent.rtsim_controller.activity,
+                    Some(NpcActivity::Goto(existing, _)) if existing.distance_squared(target) < 0.01
+                );
+                if !already_going {
+                    agent.rtsim_controller.activity = Some(NpcActivity::Goto(target, 0.5));
+                }
+            }
+        }
+
+        // Walk caravans to the partner capital and pay out on arrival.
+        let caravan_targets: HashMap<common::uuid::Uuid, Vec3<i32>> = kingdoms
+            .active_caravans()
+            .iter()
+            .map(|caravan| (caravan.id, caravan.to))
+            .collect();
+        for (caravan_uid, caravan_id) in kingdoms.tracked_caravans() {
+            let Some(entity) = entity_by_uid.get(&caravan_uid).copied() else {
+                kingdoms.abandon_caravan(caravan_id);
+                continue;
+            };
+            if healths
+                .get(entity)
+                .is_some_and(|health| health.is_dead || health.current() <= 0.0)
+            {
+                kingdoms.abandon_caravan(caravan_id);
+                continue;
+            }
+            let Some(to) = caravan_targets.get(&caravan_id).copied() else {
+                kingdoms.abandon_caravan(caravan_id);
+                continue;
+            };
+            let target = to.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+            let arrived = positions
+                .get(entity)
+                .is_some_and(|pos| pos.0.distance_squared(target) <= 16.0);
+            if arrived {
+                if let Some(arrival) = kingdoms.complete_caravan_arrival(caravan_id, day) {
+                    if let Some(uid) = arrival.entity_uid
+                        && let Some(arrival_entity) = entity_by_uid.get(&uid).copied()
+                    {
+                        let _ = entities.delete(arrival_entity);
+                    }
+                    send_war_notices(&mut kingdoms, &players, &clients);
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
                 continue;
             }
             if let Some(agent) = agents.get_mut(entity) {

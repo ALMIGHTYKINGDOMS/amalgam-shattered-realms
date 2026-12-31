@@ -630,7 +630,15 @@ impl ServerEvent for MineBlockEvent {
                 } else if kingdoms.remove_building_at(ev.pos).is_some() {
                     kingdom_changed = true;
                 }
-                if kingdom_changed {
+                let mut contract_changed = false;
+                if let Some(uuid) = player_uuid
+                    && kingdoms
+                        .record_contract_action(uuid, common::kingdom::ContractKind::MineNode, day)
+                        .is_some()
+                {
+                    contract_changed = true;
+                }
+                if kingdom_changed || contract_changed {
                     send_war_notices(&mut kingdoms, &players, &clients);
                     broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
@@ -906,6 +914,15 @@ impl ServerEvent for MineBlockEvent {
                     sound_event_emitter.emit(SoundEvent {
                         sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
                     });
+                    let mut contract_changed = false;
+                    if is_broken
+                        && let Some(uuid) = player_uuid
+                        && kingdoms
+                            .record_contract_action(uuid, common::kingdom::ContractKind::MineNode, day)
+                            .is_some()
+                    {
+                        contract_changed = true;
+                    }
                     if is_broken
                         && sieging
                         && let (Some(uuid), Some(alias)) = (player_uuid, alias)
@@ -913,6 +930,9 @@ impl ServerEvent for MineBlockEvent {
                             .record_siege_block(uuid, alias, ev.pos, day)
                             .is_some()
                     {
+                        contract_changed = true;
+                    }
+                    if contract_changed {
                         send_war_notices(&mut kingdoms, &players, &clients);
                         broadcast_kingdom_views(&kingdoms, &players, &clients);
                     }

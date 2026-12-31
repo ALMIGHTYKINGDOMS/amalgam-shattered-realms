@@ -244,6 +244,14 @@ pub enum KingdomLogKind {
     ClaimCaptured,
     WarEnded,
     CapitalMoved,
+    TradePactSigned,
+    CaravanArrived,
+    CaravanRaided,
+    HeirSet,
+    Abdicated,
+    Succession,
+    ContractCompleted,
+    TaxChanged,
 }
 
 impl KingdomLogKind {
@@ -259,6 +267,14 @@ impl KingdomLogKind {
             KingdomLogKind::ClaimCaptured => "hud-kingdom-log-claim_captured",
             KingdomLogKind::WarEnded => "hud-kingdom-log-war_ended",
             KingdomLogKind::CapitalMoved => "hud-kingdom-log-capital_moved",
+            KingdomLogKind::TradePactSigned => "hud-kingdom-log-trade_pact_signed",
+            KingdomLogKind::CaravanArrived => "hud-kingdom-log-caravan_arrived",
+            KingdomLogKind::CaravanRaided => "hud-kingdom-log-caravan_raided",
+            KingdomLogKind::HeirSet => "hud-kingdom-log-heir_set",
+            KingdomLogKind::Abdicated => "hud-kingdom-log-abdicated",
+            KingdomLogKind::Succession => "hud-kingdom-log-succession",
+            KingdomLogKind::ContractCompleted => "hud-kingdom-log-contract_completed",
+            KingdomLogKind::TaxChanged => "hud-kingdom-log-tax_changed",
         }
     }
 }
@@ -329,7 +345,76 @@ pub struct KingdomConfig {
     pub siege_score_per_block: u32,
     /// Extra mining hits needed on blocks inside a war claim during a siege.
     pub siege_mining_hit_penalty: u8,
+    /// Goods carried by each trade caravan.
+    #[serde(default = "default_trade_goods_item")]
+    pub trade_goods_item: String,
+    #[serde(default = "default_trade_goods_amount")]
+    pub trade_goods_amount: u32,
+    /// Days between caravan departures on a trade route.
+    #[serde(default = "default_caravan_interval_days")]
+    pub caravan_interval_days: u64,
+    /// Coins added to each treasury when a caravan arrives.
+    #[serde(default = "default_caravan_payout_coins")]
+    pub caravan_payout_coins: u64,
+    /// Percent of caravan goods a raider can take.
+    #[serde(default = "default_caravan_raid_percent")]
+    pub caravan_raid_percent: u32,
+    /// Maximum claim gap for offering a trade pact.
+    #[serde(default = "default_trade_range")]
+    pub trade_range: i32,
+    /// Entity config used for the caravan NPC.
+    #[serde(default = "default_caravan_entity_config")]
+    pub caravan_entity_config: String,
+    /// Days without a ruler before the heir takes the throne.
+    #[serde(default = "default_heir_absent_days")]
+    pub heir_absent_days: u64,
+    /// Number of jobs kept on the town-hall contract board.
+    #[serde(default = "default_contract_board_size")]
+    pub contract_board_size: u32,
+    #[serde(default = "default_contract_deliver_amount")]
+    pub contract_deliver_amount: u32,
+    #[serde(default = "default_contract_kill_count")]
+    pub contract_kill_count: u32,
+    #[serde(default = "default_contract_mine_count")]
+    pub contract_mine_count: u32,
+    #[serde(default = "default_contract_reward_coins")]
+    pub contract_reward_coins: u64,
+    #[serde(default = "default_contract_deliver_item")]
+    pub contract_deliver_item: String,
+    #[serde(default = "default_contract_kill_target")]
+    pub contract_kill_target: String,
+    #[serde(default = "default_contract_mine_target")]
+    pub contract_mine_target: String,
+    #[serde(default = "default_max_tax_rate")]
+    pub max_tax_rate: u32,
+    #[serde(default = "default_base_happiness")]
+    pub base_happiness: u32,
+    #[serde(default = "default_tax_happiness_penalty")]
+    pub tax_happiness_penalty: u32,
+    #[serde(default = "default_growth_happiness_threshold")]
+    pub growth_happiness_threshold: u32,
 }
+
+fn default_trade_goods_item() -> String { "common.items.food.carrot".to_string() }
+fn default_trade_goods_amount() -> u32 { 4 }
+fn default_caravan_interval_days() -> u64 { 2 }
+fn default_caravan_payout_coins() -> u64 { 30 }
+fn default_caravan_raid_percent() -> u32 { 50 }
+fn default_trade_range() -> i32 { 128 }
+fn default_caravan_entity_config() -> String { "common.entity.village.merchant".to_string() }
+fn default_heir_absent_days() -> u64 { 7 }
+fn default_contract_board_size() -> u32 { 3 }
+fn default_contract_deliver_amount() -> u32 { 3 }
+fn default_contract_kill_count() -> u32 { 2 }
+fn default_contract_mine_count() -> u32 { 5 }
+fn default_contract_reward_coins() -> u64 { 50 }
+fn default_contract_deliver_item() -> String { "common.items.food.carrot".to_string() }
+fn default_contract_kill_target() -> String { "boar".to_string() }
+fn default_contract_mine_target() -> String { "iron ore".to_string() }
+fn default_max_tax_rate() -> u32 { 50 }
+fn default_base_happiness() -> u32 { 100 }
+fn default_tax_happiness_penalty() -> u32 { 2 }
+fn default_growth_happiness_threshold() -> u32 { 40 }
 
 impl Default for KingdomConfig {
     fn default() -> Self {
@@ -409,6 +494,26 @@ impl Default for KingdomConfig {
             siege_capture_score: 10,
             siege_score_per_block: 1,
             siege_mining_hit_penalty: 2,
+            trade_goods_item: default_trade_goods_item(),
+            trade_goods_amount: default_trade_goods_amount(),
+            caravan_interval_days: default_caravan_interval_days(),
+            caravan_payout_coins: default_caravan_payout_coins(),
+            caravan_raid_percent: default_caravan_raid_percent(),
+            trade_range: default_trade_range(),
+            caravan_entity_config: default_caravan_entity_config(),
+            heir_absent_days: default_heir_absent_days(),
+            contract_board_size: default_contract_board_size(),
+            contract_deliver_amount: default_contract_deliver_amount(),
+            contract_kill_count: default_contract_kill_count(),
+            contract_mine_count: default_contract_mine_count(),
+            contract_reward_coins: default_contract_reward_coins(),
+            contract_deliver_item: default_contract_deliver_item(),
+            contract_kill_target: default_contract_kill_target(),
+            contract_mine_target: default_contract_mine_target(),
+            max_tax_rate: default_max_tax_rate(),
+            base_happiness: default_base_happiness(),
+            tax_happiness_penalty: default_tax_happiness_penalty(),
+            growth_happiness_threshold: default_growth_happiness_threshold(),
         }
     }
 }
@@ -492,6 +597,39 @@ impl KingdomConfig {
             || self.siege_score_per_block == 0
         {
             return Err("kingdom war limits must be at least one".to_string());
+        }
+        if self.trade_goods_item.is_empty()
+            || self.trade_goods_amount == 0
+            || self.caravan_interval_days == 0
+            || self.caravan_payout_coins == 0
+            || self.caravan_raid_percent == 0
+            || self.caravan_raid_percent > 100
+            || self.trade_range <= 0
+            || self.caravan_entity_config.is_empty()
+        {
+            return Err("kingdom trade settings are invalid".to_string());
+        }
+        if self.heir_absent_days == 0 {
+            return Err("heir absence days must be at least one".to_string());
+        }
+        if self.contract_board_size == 0
+            || self.contract_deliver_amount == 0
+            || self.contract_kill_count == 0
+            || self.contract_mine_count == 0
+            || self.contract_reward_coins == 0
+            || self.contract_deliver_item.is_empty()
+            || self.contract_kill_target.is_empty()
+            || self.contract_mine_target.is_empty()
+        {
+            return Err("kingdom contract settings are invalid".to_string());
+        }
+        if self.max_tax_rate == 0
+            || self.max_tax_rate > 100
+            || self.base_happiness == 0
+            || self.tax_happiness_penalty == 0
+            || self.growth_happiness_threshold > self.base_happiness
+        {
+            return Err("kingdom tax settings are invalid".to_string());
         }
         if self.units.len() != UnitKind::ALL.len() {
             return Err("kingdom config must define all three unit types".to_string());
@@ -582,6 +720,75 @@ pub struct KingdomWar {
     pub target_claim: LandClaim,
 }
 
+/// A pending trade pact offer from one kingdom to another.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeOffer {
+    pub id: Uuid,
+    pub from_id: Uuid,
+    pub from_name: String,
+    pub to_id: Uuid,
+    pub to_name: String,
+    pub day: u64,
+}
+
+/// An active trade pact between two kingdoms.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradePact {
+    pub id: Uuid,
+    pub kingdom_a: Uuid,
+    pub kingdom_a_name: String,
+    pub kingdom_b: Uuid,
+    pub kingdom_b_name: String,
+    pub signed_day: u64,
+    pub next_caravan_day: u64,
+}
+
+/// Kind of town-hall contract job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContractKind {
+    DeliverGoods,
+    KillMob,
+    MineNode,
+}
+
+impl ContractKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            ContractKind::DeliverGoods => "deliver_goods",
+            ContractKind::KillMob => "kill_mob",
+            ContractKind::MineNode => "mine_node",
+        }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            ContractKind::DeliverGoods => "hud-kingdom-contract-deliver_goods",
+            ContractKind::KillMob => "hud-kingdom-contract-kill_mob",
+            ContractKind::MineNode => "hud-kingdom-contract-mine_node",
+        }
+    }
+}
+
+/// One job on the town-hall contract board.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KingdomContract {
+    pub id: Uuid,
+    pub kind: ContractKind,
+    pub target: String,
+    pub required: u32,
+    pub progress: u32,
+    pub reward: u64,
+}
+
+/// A crown hand-over from one ruler to the heir.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KingdomSuccession {
+    pub old_ruler: Uuid,
+    pub old_ruler_alias: String,
+    pub new_ruler: Uuid,
+    pub new_ruler_alias: String,
+}
+
 /// The marching phase of a kingdom army.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArmyPhase {
@@ -625,6 +832,26 @@ pub struct Kingdom {
     /// Captured additional towns held by this kingdom.
     #[serde(default)]
     pub towns: Vec<KingdomTown>,
+    /// Name of the ruling dynasty.
+    #[serde(default)]
+    pub dynasty_name: String,
+    /// Chosen heir, who must be a kingdom member.
+    #[serde(default)]
+    pub heir: Option<Uuid>,
+    #[serde(default)]
+    pub heir_alias: String,
+    /// Day the ruler was last seen.
+    #[serde(default)]
+    pub ruler_seen_day: u64,
+    /// Tax rate in percent of farm coin yield added to the treasury.
+    #[serde(default)]
+    pub tax_rate: u32,
+    /// Town-hall contract board jobs.
+    #[serde(default)]
+    pub contracts: Vec<KingdomContract>,
+    /// Serial used to give contract ids a stable order.
+    #[serde(default)]
+    pub contract_serial: u64,
 }
 
 impl Kingdom {
@@ -636,6 +863,7 @@ impl Kingdom {
         claim: LandClaim,
         day: u64,
     ) -> Self {
+        let dynasty_name = format!("House {owner_alias}");
         let mut kingdom = Self {
             id,
             name: name.clone(),
@@ -655,6 +883,13 @@ impl Kingdom {
             units: Vec::new(),
             log: Vec::new(),
             towns: Vec::new(),
+            dynasty_name,
+            heir: None,
+            heir_alias: String::new(),
+            ruler_seen_day: day,
+            tax_rate: 0,
+            contracts: Vec::new(),
+            contract_serial: 0,
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
         kingdom
@@ -770,6 +1005,133 @@ impl Kingdom {
         farms.saturating_add(town).min(config.max_villagers)
     }
 
+    /// Happiness from the current tax rate.
+    pub fn happiness(&self, config: &KingdomConfig) -> u32 {
+        config
+            .base_happiness
+            .saturating_sub(self.tax_rate.saturating_mul(config.tax_happiness_penalty))
+    }
+
+    /// Villager growth is allowed only when happiness meets the gate.
+    pub fn growth_allowed(&self, config: &KingdomConfig) -> bool {
+        self.happiness(config) >= config.growth_happiness_threshold
+    }
+
+    /// Coin bonus added to farm yield by the tax rate.
+    pub fn tax_bonus(&self, base_coins: u64) -> u64 {
+        base_coins
+            .saturating_mul(u64::from(self.tax_rate))
+            / 100
+    }
+
+    /// Give the crown to the heir. Returns the old ruler and new ruler info.
+    pub fn succeed_heir(&mut self, day: u64) -> Option<KingdomSuccession> {
+        let heir = self.heir?;
+        if heir == self.owner {
+            return None;
+        }
+        let index = self.members.iter().position(|member| member.uuid == heir)?;
+        let heir_member = self.members.remove(index);
+        let old_ruler = self.owner;
+        let old_ruler_alias = self.owner_alias.clone();
+        self.owner = heir_member.uuid;
+        self.owner_alias = heir_member.alias.clone();
+        self.heir = None;
+        self.heir_alias.clear();
+        self.ruler_seen_day = day;
+        self.members.push(KingdomMember {
+            uuid: old_ruler,
+            alias: old_ruler_alias.clone(),
+            role: KingdomRole::member(),
+        });
+        Some(KingdomSuccession {
+            old_ruler,
+            old_ruler_alias,
+            new_ruler: heir_member.uuid,
+            new_ruler_alias: heir_member.alias,
+        })
+    }
+
+    /// Set a member as the heir. Returns the heir alias.
+    pub fn assign_heir(&mut self, heir: Uuid) -> Option<String> {
+        if heir == self.owner {
+            return None;
+        }
+        let alias = self
+            .members
+            .iter()
+            .find(|member| member.uuid == heir)?
+            .alias
+            .clone();
+        self.heir = Some(heir);
+        self.heir_alias = alias.clone();
+        Some(alias)
+    }
+
+    /// Fill the contract board to its configured size when a town hall exists.
+    pub fn ensure_contract_board(&mut self, config: &KingdomConfig) {
+        if self.capital.is_none() {
+            return;
+        }
+        let kinds = [
+            ContractKind::DeliverGoods,
+            ContractKind::KillMob,
+            ContractKind::MineNode,
+        ];
+        let mut added = 0u32;
+        while self.contracts.len() < config.contract_board_size as usize {
+            let kind = kinds[(self.contract_serial as usize + added as usize) % kinds.len()];
+            let contract = self.next_contract(config, kind);
+            self.contracts.push(contract);
+            added += 1;
+        }
+    }
+
+    fn next_contract(&mut self, config: &KingdomConfig, kind: ContractKind) -> KingdomContract {
+        let (target, required) = match kind {
+            ContractKind::DeliverGoods => (
+                config.contract_deliver_item.clone(),
+                config.contract_deliver_amount,
+            ),
+            ContractKind::KillMob => (
+                config.contract_kill_target.clone(),
+                config.contract_kill_count,
+            ),
+            ContractKind::MineNode => (
+                config.contract_mine_target.clone(),
+                config.contract_mine_count,
+            ),
+        };
+        self.contract_serial = self.contract_serial.saturating_add(1);
+        KingdomContract {
+            id: Uuid::new_v4(),
+            kind,
+            target,
+            required,
+            progress: 0,
+            reward: config.contract_reward_coins,
+        }
+    }
+
+    /// Complete a contract, pay its reward, and add a replacement job.
+    pub fn complete_contract(
+        &mut self,
+        contract_id: Uuid,
+        config: &KingdomConfig,
+    ) -> Option<(KingdomContract, u64)> {
+        let index = self
+            .contracts
+            .iter()
+            .position(|contract| contract.id == contract_id)?;
+        let completed = self.contracts.remove(index);
+        let reward = completed.reward;
+        self.treasury = self.treasury.saturating_add(reward);
+        let replacement_kind = completed.kind;
+        let replacement = self.next_contract(config, replacement_kind);
+        self.contracts.push(replacement);
+        Some((completed, reward))
+    }
+
     /// Split villagers into farm, water, and storehouse-hauling jobs.
     pub fn job_counts(&self, config: &KingdomConfig) -> (u32, u32, u32) {
         let farm_workers = (self.farms.len().min(u32::MAX as usize) as u32).min(self.villagers);
@@ -867,14 +1229,19 @@ impl Kingdom {
         self.last_yield_day = day;
 
         let capacity = self.villager_capacity(config);
-        let villagers_grown = capacity
-            .saturating_sub(self.villagers)
-            .min(config.villager_growth_per_day);
+        let villagers_grown = if self.growth_allowed(config) {
+            capacity
+                .saturating_sub(self.villagers)
+                .min(config.villager_growth_per_day)
+        } else {
+            0
+        };
         self.villagers = self.villagers.saturating_add(villagers_grown);
 
         let (worked_farms, water_carriers, haulers) = self.job_counts(config);
-        let treasury_gained =
+        let base_treasury =
             u64::from(worked_farms).saturating_mul(config.farm_yield.treasury_coins_per_worker);
+        let treasury_gained = base_treasury.saturating_add(self.tax_bonus(base_treasury));
         let farm_storehouse = u64::from(worked_farms)
             .saturating_mul(u64::from(config.farm_yield.storehouse_amount_per_worker));
         let water_storehouse = u64::from(water_carriers)
@@ -1008,6 +1375,46 @@ pub struct WarTargetView {
     pub at_war: bool,
 }
 
+/// Client-safe heir line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeirView {
+    pub uuid: Uuid,
+    pub alias: String,
+}
+
+/// Another kingdom visible for a trade pact offer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeTargetView {
+    pub kingdom_id: Uuid,
+    pub name: String,
+    pub claim: LandClaim,
+    pub gap: i32,
+    pub at_war: bool,
+    pub has_pact: bool,
+    pub offer_pending: bool,
+}
+
+/// Client-safe pending trade offer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeOfferView {
+    pub offer_id: Uuid,
+    pub kingdom_id: Uuid,
+    pub name: String,
+    pub day: u64,
+}
+
+/// Client-safe active trade pact.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradePactView {
+    pub pact_id: Uuid,
+    pub partner_id: Uuid,
+    pub partner_name: String,
+    pub next_caravan_day: u64,
+    pub goods_item: String,
+    pub goods_amount: u32,
+    pub payout_coins: u64,
+}
+
 /// A client-safe view of one kingdom.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KingdomView {
@@ -1068,6 +1475,34 @@ pub struct KingdomView {
     pub army_target: Option<Vec3<i32>>,
     #[serde(default)]
     pub town_count: usize,
+    #[serde(default)]
+    pub dynasty_name: String,
+    #[serde(default)]
+    pub ruler_alias: String,
+    #[serde(default)]
+    pub heir: Option<HeirView>,
+    #[serde(default)]
+    pub heir_absent_days: u64,
+    #[serde(default)]
+    pub tax_rate: u32,
+    #[serde(default)]
+    pub happiness: u32,
+    #[serde(default)]
+    pub max_tax_rate: u32,
+    #[serde(default)]
+    pub growth_happiness_threshold: u32,
+    #[serde(default)]
+    pub growth_allowed: bool,
+    #[serde(default)]
+    pub contracts: Vec<KingdomContract>,
+    #[serde(default)]
+    pub trade_targets: Vec<TradeTargetView>,
+    #[serde(default)]
+    pub incoming_trade_offers: Vec<TradeOfferView>,
+    #[serde(default)]
+    pub outgoing_trade_offers: Vec<TradeOfferView>,
+    #[serde(default)]
+    pub trade_pacts: Vec<TradePactView>,
 }
 
 impl KingdomView {
@@ -1132,6 +1567,35 @@ impl KingdomView {
             army_phase: None,
             army_target: None,
             town_count: 1 + kingdom.towns.len(),
+            dynasty_name: if kingdom.dynasty_name.is_empty() {
+                format!("House {}", kingdom.owner_alias)
+            } else {
+                kingdom.dynasty_name.clone()
+            },
+            ruler_alias: kingdom.owner_alias.clone(),
+            heir: kingdom.heir.and_then(|uuid| {
+                let alias = if kingdom.heir_alias.is_empty() {
+                    kingdom
+                        .members
+                        .iter()
+                        .find(|member| member.uuid == uuid)
+                        .map(|member| member.alias.clone())?
+                } else {
+                    kingdom.heir_alias.clone()
+                };
+                Some(HeirView { uuid, alias })
+            }),
+            heir_absent_days: config.heir_absent_days,
+            tax_rate: kingdom.tax_rate,
+            happiness: kingdom.happiness(config),
+            max_tax_rate: config.max_tax_rate,
+            growth_happiness_threshold: config.growth_happiness_threshold,
+            growth_allowed: kingdom.growth_allowed(config),
+            contracts: kingdom.contracts.clone(),
+            trade_targets: Vec::new(),
+            incoming_trade_offers: Vec::new(),
+            outgoing_trade_offers: Vec::new(),
+            trade_pacts: Vec::new(),
         }
     }
 }
@@ -1151,6 +1615,20 @@ pub enum KingdomAction {
     MakePeace,
     /// Gather the army at the town hall and march on the war target claim.
     RallyArmy,
+    /// Offer a trade pact to another kingdom.
+    OfferTradePact(Uuid),
+    /// Accept a pending trade pact offer.
+    AcceptTradePact(Uuid),
+    /// Cancel an active trade pact.
+    CancelTradePact(Uuid),
+    /// Set the kingdom heir from its members.
+    SetHeir(Uuid),
+    /// Hand the crown to the heir.
+    Abdicate,
+    /// Set the tax rate in percent.
+    SetTaxRate(u32),
+    /// Deliver goods for a town-hall contract.
+    DeliverContract(Uuid),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -1183,6 +1661,16 @@ pub enum ClaimError {
     NotAtWar,
     WarTargetUnavailable,
     NoUnits,
+    TradeUnavailable,
+    TradeOfferUnavailable,
+    TradeAlreadyExists,
+    TradeOfferExists,
+    InvalidTaxRate,
+    HeirUnavailable,
+    NoHeir,
+    InvalidContract,
+    MissingGoods,
+    CaravanUnavailable,
 }
 
 #[cfg(test)]

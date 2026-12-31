@@ -332,13 +332,45 @@ impl ServerEvent for HealthChangeEvent {
 }
 
 impl ServerEvent for KillEvent {
-    type SystemData<'a> = WriteStorage<'a, comp::Health>;
+    type SystemData<'a> = (
+        WriteStorage<'a, comp::Health>,
+        ReadStorage<'a, Uid>,
+        ReadStorage<'a, Player>,
+        ReadStorage<'a, Client>,
+        Read<'a, common::resources::TimeOfDay>,
+        Entities<'a>,
+        WriteExpect<'a, crate::kingdom::KingdomManager>,
+    );
 
-    fn handle(events: impl ExactSizeIterator<Item = Self>, mut healths: Self::SystemData<'_>) {
+    fn handle(
+        events: impl ExactSizeIterator<Item = Self>,
+        (mut healths, uids, players, clients, time_of_day, entities, mut kingdoms): Self::SystemData<'_>,
+    ) {
+        let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
+        let mut contract_changed = false;
         for ev in events {
             if let Some(mut health) = healths.get_mut(ev.entity) {
+                if players.get(ev.entity).is_none()
+                    && let Some(attacker_uid) = health.last_change.damage_by().map(|c| c.uid())
+                    && let Some((_, _, attacker)) = (&entities, &uids, &players)
+                        .join()
+                        .find(|(_, uid, _)| **uid == attacker_uid)
+                    && kingdoms
+                        .record_contract_action(
+                            attacker.uuid(),
+                            common::kingdom::ContractKind::KillMob,
+                            day,
+                        )
+                        .is_some()
+                {
+                    contract_changed = true;
+                }
                 health.kill();
             }
+        }
+        if contract_changed {
+            crate::kingdom::send_war_notices(&mut kingdoms, &players, &clients);
+            crate::kingdom::broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
     }
 }

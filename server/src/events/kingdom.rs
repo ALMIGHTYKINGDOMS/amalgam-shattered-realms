@@ -7,8 +7,8 @@ use common::{
         inventory::slot::{ArmorSlot, EquipSlot},
     },
     event::{
-        CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
-        CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
+        CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
+        CreateKingdomVillagerEvent, CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
     },
     generation::{EntityConfig, EntityInfo},
     kingdom::{
@@ -204,6 +204,79 @@ impl ServerEvent for KingdomActionEvent {
                     },
                     Err(error) => send_info(client, claim_error_message(error)),
                 },
+                KingdomAction::OfferTradePact(target) => {
+                    match kingdoms.offer_trade_pact(uuid, target, day) {
+                        Ok(_) => {
+                            send_info(
+                                client,
+                                Content::localized("command-kingdom-trade-offer-sent"),
+                            );
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                },
+                KingdomAction::AcceptTradePact(offer) => {
+                    match kingdoms.accept_trade_pact(uuid, offer, day) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                },
+                KingdomAction::CancelTradePact(pact) => {
+                    match kingdoms.cancel_trade_pact(uuid, pact) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                },
+                KingdomAction::SetHeir(heir) => match kingdoms.set_heir(uuid, heir, day) {
+                    Ok(alias) => {
+                        send_info(
+                            client,
+                            Content::localized_with_args(
+                                "command-kingdom-heir-set",
+                                [("heir", alias)],
+                            ),
+                        );
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    }
+                    Err(error) => send_info(client, claim_error_message(error)),
+                },
+                KingdomAction::Abdicate => match kingdoms.abdicate(uuid, day) {
+                    Ok(_) => {
+                        send_war_notices(&mut kingdoms, &players, &clients);
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    }
+                    Err(error) => send_info(client, claim_error_message(error)),
+                },
+                KingdomAction::SetTaxRate(rate) => match kingdoms.set_tax_rate(uuid, rate) {
+                    Ok(rate) => {
+                        send_info(
+                            client,
+                            Content::localized_with_args(
+                                "command-kingdom-tax-set",
+                                [("rate", rate.to_string())],
+                            ),
+                        );
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    }
+                    Err(error) => send_info(client, claim_error_message(error)),
+                },
+                KingdomAction::DeliverContract(contract) => {
+                    match kingdoms.deliver_contract(uuid, contract, day) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
                 KingdomAction::RallyArmy => {
                     let Some(war) = kingdoms
                         .kingdom_of(uuid)
@@ -365,6 +438,51 @@ pub fn handle_create_kingdom_unit_spawn(server: &mut Server, ev: CreateKingdomUn
             .ecs()
             .write_resource::<KingdomManager>()
             .register_unit_entity(uid, ev.kingdom_id, ev.kind, ev.owner);
+    }
+}
+
+/// Spawn a caravan NPC and track its Uid so the kingdom system can walk it
+/// along the trade route and pay out on arrival.
+pub fn handle_create_kingdom_caravan(server: &mut Server, ev: CreateKingdomCaravanEvent) {
+    let config_path = server
+        .state
+        .ecs()
+        .read_resource::<KingdomManager>()
+        .config()
+        .caravan_entity_config
+        .clone();
+    let Some(npc_builder) = npc_builder_from_config(&config_path, Vec3::zero()) else {
+        warn!(
+            %config_path,
+            "Could not spawn kingdom caravan because its entity config is unavailable"
+        );
+        server
+            .state
+            .ecs()
+            .write_resource::<KingdomManager>()
+            .abandon_caravan(ev.caravan_id);
+        return;
+    };
+    let _ = (ev.goods_item, ev.goods_amount);
+    let entity = handle_create_npc(
+        server,
+        CreateNpcEvent {
+            pos: ev.pos,
+            ori: ev.ori,
+            npc: npc_builder,
+        },
+    );
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    let mut kingdoms = server.state.ecs().write_resource::<KingdomManager>();
+    if let Some(uid) = uid {
+        kingdoms.register_caravan_entity(uid, ev.caravan_id);
+    } else {
+        kingdoms.abandon_caravan(ev.caravan_id);
     }
 }
 
