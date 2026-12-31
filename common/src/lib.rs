@@ -35,6 +35,7 @@ pub mod figure;
 pub mod generation;
 pub mod grid;
 pub mod interaction;
+pub mod kingdom;
 pub mod link;
 pub mod lod;
 pub mod lottery;

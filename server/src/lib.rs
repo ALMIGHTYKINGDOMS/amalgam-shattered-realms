@@ -18,6 +18,7 @@ mod data_dir;
 pub mod error;
 pub mod events;
 pub mod input;
+pub mod kingdom;
 pub mod location;
 pub mod lod;
 pub mod login_provider;
@@ -373,6 +374,10 @@ impl Server {
         state
             .ecs_mut()
             .insert(terrain_editing::PlayerEditGuard::default());
+        state.ecs_mut().insert(kingdom::KingdomManager::new(
+            data_dir,
+            common::kingdom::config().clone(),
+        ));
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });

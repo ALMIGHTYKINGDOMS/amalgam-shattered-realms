@@ -16,6 +16,12 @@
             "common.items.blocks.ice",
         ): "common-items-blocks-ice",
         Simple(
+            "common.items.blocks.kingdom_banner",
+        ): "common-items-blocks-kingdom_banner",
+        Simple(
+            "common.items.blocks.farm_plot",
+        ): "common-items-blocks-farm_plot",
+        Simple(
             "common.items.testing.test_bag_18_slot",
         ): "common-items-testing-test_bag_18_slot",
         Simple(

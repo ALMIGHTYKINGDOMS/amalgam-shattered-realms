@@ -1,0 +1,932 @@
+//! Authoritative kingdom state: land claims, membership, farms, daily yield,
+//! and persistence.
+
+use std::{
+    collections::HashMap,
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use atomicwrites::{AtomicFile, OverwriteBehavior};
+use common::{
+    comp::{Content, Player},
+    kingdom::{ClaimError, FarmYieldReport, Kingdom, KingdomConfig, KingdomRole, KingdomView, LandClaim},
+};
+use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
+use serde::{Deserialize, Serialize};
+use specs::{Join, ReadStorage};
+use tracing::{info, warn};
+use common::uuid::Uuid;
+use vek::Vec3;
+
+use crate::client::Client;
+
+const KINGDOM_STATE_FILE: &str = "state.ron";
+const KINGDOM_SCHEMA_VERSION: u32 = 1;
+const MAX_KINGDOM_NAME_LEN: usize = 40;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct PersistedKingdoms {
+    schema_version: u32,
+    last_processed_day: u64,
+    kingdoms: Vec<Kingdom>,
+}
+
+impl Default for PersistedKingdoms {
+    fn default() -> Self {
+        Self {
+            schema_version: KINGDOM_SCHEMA_VERSION,
+            last_processed_day: 0,
+            kingdoms: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct PendingInvite {
+    kingdom_id: Uuid,
+    kingdom_name: String,
+    inviter_alias: String,
+}
+
+/// Server-side kingdom manager. One instance lives in the ECS `World`.
+pub struct KingdomManager {
+    config: KingdomConfig,
+    path: PathBuf,
+    kingdoms: Vec<Kingdom>,
+    last_processed_day: u64,
+    pending_invites: HashMap<Uuid, PendingInvite>,
+}
+
+impl KingdomManager {
+    /// Load persisted kingdom data from `<data_dir>/kingdoms/state.ron`.
+    /// Corrupt state files are kept aside so new state can be written safely.
+    pub fn new(data_dir: &Path, config: KingdomConfig) -> Self {
+        if let Err(error) = config.validate() {
+            warn!("Invalid kingdom config: {error}; using defaults");
+            return Self::new(data_dir, KingdomConfig::default());
+        }
+        let directory = data_dir.join("kingdoms");
+        if let Err(error) = fs::create_dir_all(&directory) {
+            warn!(
+                "Could not create kingdom data directory {}: {error}",
+                directory.display()
+            );
+        }
+        let path = directory.join(KINGDOM_STATE_FILE);
+        let mut manager = Self {
+            config,
+            path: path.clone(),
+            kingdoms: Vec::new(),
+            last_processed_day: 0,
+            pending_invites: HashMap::new(),
+        };
+        if path.exists() {
+            match fs::read_to_string(&path)
+                .map_err(|error| error.to_string())
+                .and_then(|text| ron::from_str::<PersistedKingdoms>(&text).map_err(|error| error.to_string()))
+            {
+                Ok(state) => {
+                    if state.schema_version > KINGDOM_SCHEMA_VERSION {
+                        warn!(
+                            "Kingdom state schema {} is newer than supported {}; keeping file untouched",
+                            state.schema_version, KINGDOM_SCHEMA_VERSION
+                        );
+                    } else {
+                        manager.kingdoms = state.kingdoms;
+                        manager.last_processed_day = state.last_processed_day;
+                        manager.recompute_levels();
+                        info!(
+                            "Loaded {} kingdom(s) from {}",
+                            manager.kingdoms.len(),
+                            path.display()
+                        );
+                    }
+                },
+                Err(error) => {
+                    let millis = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|duration| duration.as_millis())
+                        .unwrap_or(0);
+                    let backup = directory.join(format!("state.ron.corrupt-{millis}"));
+                    warn!(
+                        "Could not parse kingdom state {}: {error}; preserving it as {}",
+                        path.display(),
+                        backup.display()
+                    );
+                    if let Err(move_error) = fs::rename(&path, &backup) {
+                        warn!("Could not move corrupt kingdom state: {move_error}");
+                    }
+                },
+            }
+        }
+        manager
+    }
+
+    pub fn config(&self) -> &KingdomConfig { &self.config }
+
+    pub fn path(&self) -> &Path { &self.path }
+
+    fn recompute_levels(&mut self) {
+        let config = self.config.clone();
+        for kingdom in &mut self.kingdoms {
+            kingdom.recompute_level(&config);
+        }
+    }
+
+    fn save(&self) -> io::Result<()> {
+        let state = PersistedKingdoms {
+            schema_version: KINGDOM_SCHEMA_VERSION,
+            last_processed_day: self.last_processed_day,
+            kingdoms: self.kingdoms.clone(),
+        };
+        let encoded = ron::ser::to_string_pretty(&state, ron::ser::PrettyConfig::default())
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        AtomicFile::new(&self.path, OverwriteBehavior::AllowOverwrite)
+            .write(|file| file.write_all(encoded.as_bytes()))
+            .map_err(|error| match error {
+                atomicwrites::Error::Internal(error) | atomicwrites::Error::User(error) => error,
+            })
+    }
+
+    fn save_best_effort(&self) {
+        if let Err(error) = self.save() {
+            warn!("Could not save kingdom state: {error}");
+        }
+    }
+
+    pub fn kingdoms(&self) -> &[Kingdom] { &self.kingdoms }
+
+    pub fn kingdom_by_id(&self, id: Uuid) -> Option<&Kingdom> {
+        self.kingdoms.iter().find(|kingdom| kingdom.id == id)
+    }
+
+    fn kingdom_by_id_mut(&mut self, id: Uuid) -> Option<&mut Kingdom> {
+        self.kingdoms.iter_mut().find(|kingdom| kingdom.id == id)
+    }
+
+    pub fn kingdom_of(&self, player: Uuid) -> Option<&Kingdom> {
+        self.kingdoms.iter().find(|kingdom| kingdom.is_member(player))
+    }
+
+    pub fn claim_at(&self, pos: Vec3<i32>) -> Option<&Kingdom> {
+        self.kingdoms
+            .iter()
+            .find(|kingdom| kingdom.claim.contains(pos))
+    }
+
+    pub fn view_for(&self, player: Uuid) -> Option<KingdomView> {
+        self.kingdom_of(player)
+            .map(|kingdom| KingdomView::from_kingdom(kingdom, &self.config, player))
+    }
+
+    /// Validate claim size, one-claim-per-player (or configured limit), and
+    /// minimum distance from every other claim.
+    pub fn validate_new_claim(
+        &self,
+        player: Uuid,
+        center: Vec3<i32>,
+        requested_half_extent: i32,
+    ) -> Result<i32, ClaimError> {
+        if self.kingdom_of(player).is_some() {
+            return Err(ClaimError::AlreadyInKingdom);
+        }
+        let owned = self
+            .kingdoms
+            .iter()
+            .filter(|kingdom| kingdom.owner == player)
+            .count() as u32;
+        if owned >= self.config.max_claims_per_player {
+            return Err(ClaimError::ClaimLimitReached);
+        }
+        let half_extent = self.config.clamp_claim_extent(requested_half_extent);
+        let candidate = LandClaim::new(center, half_extent);
+        for other in &self.kingdoms {
+            if candidate.gap_between(&other.claim) < self.config.min_claim_distance {
+                return Err(ClaimError::ClaimTooClose);
+            }
+        }
+        Ok(half_extent)
+    }
+
+    /// Found a kingdom with a claim centered on the banner position.
+    pub fn found_kingdom(
+        &mut self,
+        owner: Uuid,
+        owner_alias: String,
+        center: Vec3<i32>,
+        requested_half_extent: i32,
+        day: u64,
+    ) -> Result<Kingdom, ClaimError> {
+        let half_extent = self.validate_new_claim(owner, center, requested_half_extent)?;
+        let name = format!("{owner_alias}'s Kingdom");
+        let kingdom = Kingdom::new(
+            Uuid::new_v4(),
+            name,
+            owner,
+            owner_alias,
+            LandClaim::new(center, half_extent),
+            day,
+        );
+        self.kingdoms.push(kingdom.clone());
+        if let Err(error) = self.save() {
+            self.kingdoms.pop();
+            warn!("Could not save new kingdom: {error}");
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(kingdom)
+    }
+
+    pub fn find_kingdom_by_banner(&self, pos: Vec3<i32>) -> Option<&Kingdom> {
+        self.kingdoms
+            .iter()
+            .find(|kingdom| kingdom.claim.center == pos)
+    }
+
+    /// Disband the kingdom whose banner is at `pos`.
+    pub fn disband_at_banner(&mut self, pos: Vec3<i32>) -> Option<Kingdom> {
+        let index = self
+            .kingdoms
+            .iter()
+            .position(|kingdom| kingdom.claim.center == pos)?;
+        let kingdom = self.kingdoms.remove(index);
+        self.pending_invites
+            .retain(|_, invite| invite.kingdom_id != kingdom.id);
+        if let Err(error) = self.save() {
+            warn!("Could not save kingdom disband: {error}");
+        }
+        Some(kingdom)
+    }
+
+    /// Validate a claim resize request from the owner.
+    pub fn validate_resize(&self, actor: Uuid, requested_half_extent: i32) -> Result<Uuid, ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner != actor {
+            return Err(ClaimError::NotOwner);
+        }
+        if requested_half_extent < self.config.min_claim_half_extent
+            || requested_half_extent > self.config.max_claim_half_extent
+        {
+            return Err(ClaimError::InvalidClaimSize);
+        }
+        let candidate = LandClaim::new(kingdom.claim.center, requested_half_extent);
+        for other in &self.kingdoms {
+            if other.id != kingdom.id
+                && candidate.gap_between(&other.claim) < self.config.min_claim_distance
+            {
+                return Err(ClaimError::ClaimTooClose);
+            }
+        }
+        Ok(kingdom.id)
+    }
+
+    pub fn resize_claim(&mut self, actor: Uuid, requested_half_extent: i32) -> Result<i32, ClaimError> {
+        let kingdom_id = self.validate_resize(actor, requested_half_extent)?;
+        let kingdom = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?;
+        let old = kingdom.claim.half_extent;
+        kingdom.claim.half_extent = requested_half_extent;
+        if let Err(error) = self.save() {
+            warn!("Could not save claim resize: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.claim.half_extent = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(requested_half_extent)
+    }
+
+    pub fn rename_kingdom(&mut self, actor: Uuid, name: &str) -> Result<String, ClaimError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > MAX_KINGDOM_NAME_LEN {
+            return Err(ClaimError::InvalidName);
+        }
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner != actor {
+            return Err(ClaimError::NotOwner);
+        }
+        let kingdom_id = kingdom.id;
+        let old_name = kingdom.name.clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.name = name.to_string();
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save kingdom rename: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.name = old_name;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(name.to_string())
+    }
+
+    /// Invite an online player to the actor's kingdom. The target accepts the
+    /// invite with `/kingdom accept`.
+    pub fn invite_player(
+        &mut self,
+        actor: Uuid,
+        target: Uuid,
+        _target_alias: String,
+    ) -> Result<String, ClaimError> {
+        if actor == target {
+            return Err(ClaimError::TargetUnavailable);
+        }
+        if self.kingdom_of(target).is_some() {
+            return Err(ClaimError::TargetAlreadyInKingdom);
+        }
+        let (kingdom_id, kingdom_name, inviter_alias) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            (
+                kingdom.id,
+                kingdom.name.clone(),
+                kingdom
+                    .role_of(actor)
+                    .map(|role| match role {
+                        KingdomRole::Owner => kingdom.owner_alias.clone(),
+                        _ => kingdom
+                            .members
+                            .iter()
+                            .find(|member| member.uuid == actor)
+                            .map(|member| member.alias.clone())
+                            .unwrap_or_default(),
+                    })
+                    .unwrap_or_default(),
+            )
+        };
+        self.pending_invites.insert(
+            target,
+            PendingInvite {
+                kingdom_id,
+                kingdom_name: kingdom_name.clone(),
+                inviter_alias,
+            },
+        );
+        Ok(kingdom_name)
+    }
+
+    pub fn pending_invite_for(&self, target: Uuid) -> Option<(String, String)> {
+        self.pending_invites
+            .get(&target)
+            .map(|invite| (invite.kingdom_name.clone(), invite.inviter_alias.clone()))
+    }
+
+    pub fn decline_invite(&mut self, target: Uuid) -> bool {
+        self.pending_invites.remove(&target).is_some()
+    }
+
+    pub fn accept_invite(&mut self, target: Uuid, alias: &str) -> Result<Uuid, ClaimError> {
+        let invite = self
+            .pending_invites
+            .remove(&target)
+            .ok_or(ClaimError::NoKingdom)?;
+        if self.kingdom_of(target).is_some() {
+            return Err(ClaimError::AlreadyInKingdom);
+        }
+        let kingdom = self
+            .kingdom_by_id_mut(invite.kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?;
+        if !kingdom.add_member(target, alias.to_string()) {
+            return Err(ClaimError::TargetAlreadyInKingdom);
+        }
+        let kingdom_id = kingdom.id;
+        if let Err(error) = self.save() {
+            warn!("Could not save kingdom member: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.remove_member(target);
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(kingdom_id)
+    }
+
+    pub fn leave_kingdom(&mut self, actor: Uuid) -> Result<String, ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner == actor {
+            return Err(ClaimError::OwnerCannotLeave);
+        }
+        let kingdom_id = kingdom.id;
+        let name = kingdom.name.clone();
+        self.kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .remove_member(actor);
+        self.save_best_effort();
+        Ok(name)
+    }
+
+    pub fn promote_officer(&mut self, actor: Uuid, target: Uuid) -> Result<(), ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner != actor {
+            return Err(ClaimError::NotOwner);
+        }
+        let kingdom_id = kingdom.id;
+        let changed = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .promote_officer(target);
+        if !changed {
+            return Err(ClaimError::TargetUnavailable);
+        }
+        self.save_best_effort();
+        Ok(())
+    }
+
+    pub fn demote_officer(&mut self, actor: Uuid, target: Uuid) -> Result<(), ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner != actor {
+            return Err(ClaimError::NotOwner);
+        }
+        let kingdom_id = kingdom.id;
+        let changed = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .demote_officer(target);
+        if !changed {
+            return Err(ClaimError::TargetUnavailable);
+        }
+        self.save_best_effort();
+        Ok(())
+    }
+
+    /// Recruit one NPC villager. Returns the spawn position (claim center) and
+    /// the new villager count.
+    pub fn recruit_villager(&mut self, actor: Uuid) -> Result<(Vec3<i32>, u32), ClaimError> {
+        let (kingdom_id, spawn_pos) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            (kingdom.id, kingdom.claim.center)
+        };
+        let cost = self.config.villager_recruit_cost;
+        let max_villagers = self.config.max_villagers;
+        let mut deducted = false;
+        let new_count = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            if kingdom.villagers >= max_villagers {
+                return Err(ClaimError::VillagerLimitReached);
+            }
+            if kingdom.treasury < cost {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            if cost > 0 {
+                kingdom.treasury -= cost;
+                deducted = true;
+            }
+            kingdom.villagers += 1;
+            kingdom.villagers
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save recruited villager: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.villagers = kingdom.villagers.saturating_sub(1);
+                if deducted {
+                    kingdom.treasury = kingdom.treasury.saturating_add(cost);
+                }
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok((spawn_pos, new_count))
+    }
+
+    /// Add a farm plot at `pos`. The plot must be inside the actor's own claim
+    /// and the actor must be its owner or an officer.
+    pub fn add_farm(&mut self, actor: Uuid, pos: Vec3<i32>) -> Result<Uuid, ClaimError> {
+        let (kingdom_id, max_farms) = {
+            let kingdom = self.claim_at(pos).ok_or(ClaimError::NoClaim)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom.contains_farm(pos) {
+                return Err(ClaimError::FarmLimitReached);
+            }
+            (kingdom.id, self.config.max_farms_per_claim)
+        };
+        let kingdom = self
+            .kingdom_by_id_mut(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?;
+        if kingdom.farms.len() as u32 >= max_farms {
+            return Err(ClaimError::FarmLimitReached);
+        }
+        kingdom.farms.push(pos);
+        if let Err(error) = self.save() {
+            warn!("Could not save farm plot: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.farms.retain(|farm| *farm != pos);
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(kingdom_id)
+    }
+
+    pub fn remove_farm_at(&mut self, pos: Vec3<i32>) -> Option<Uuid> {
+        let kingdom = self
+            .kingdoms
+            .iter_mut()
+            .find(|kingdom| kingdom.contains_farm(pos))?;
+        kingdom.farms.retain(|farm| *farm != pos);
+        let kingdom_id = kingdom.id;
+        self.save_best_effort();
+        Some(kingdom_id)
+    }
+
+    /// Process a day boundary once: every kingdom pays farm yield based on its
+    /// farms and villagers. Returns whether the day advanced and the reports.
+    pub fn process_day(&mut self, day: u64) -> (bool, Vec<(Uuid, FarmYieldReport)>) {
+        if day <= self.last_processed_day {
+            return (false, Vec::new());
+        }
+        self.last_processed_day = day;
+        let config = self.config.clone();
+        let mut reports = Vec::new();
+        for kingdom in &mut self.kingdoms {
+            if let Some(report) = kingdom.apply_daily_yield(day, &config) {
+                reports.push((kingdom.id, report));
+            }
+        }
+        self.save_best_effort();
+        (true, reports)
+    }
+
+    /// Check whether a player can edit a block at `pos`. Returns `Some(true)`
+    /// for owner/officers of the claim at `pos`, `Some(false)` for anyone else,
+    /// and `None` when no claim covers `pos`.
+    pub fn claim_build_permission(&self, player: Uuid, pos: Vec3<i32>) -> Option<bool> {
+        self.claim_at(pos).map(|kingdom| kingdom.can_build(player))
+    }
+}
+
+/// Localized chat message for a claim or kingdom action error.
+pub fn claim_error_message(error: ClaimError) -> Content {
+    Content::localized(match error {
+        ClaimError::AlreadyInKingdom => "command-kingdom-error-already_in_kingdom",
+        ClaimError::ClaimLimitReached => "command-kingdom-error-claim_limit",
+        ClaimError::ClaimTooClose => "command-kingdom-error-too_close",
+        ClaimError::InvalidClaimSize => "command-kingdom-error-invalid_size",
+        ClaimError::FarmLimitReached => "command-kingdom-error-farm_limit",
+        ClaimError::VillagerLimitReached => "command-kingdom-error-villager_limit",
+        ClaimError::InsufficientTreasury => "command-kingdom-error-treasury",
+        ClaimError::NoKingdom => "command-kingdom-error-no_kingdom",
+        ClaimError::NoClaim => "command-kingdom-error-no_claim",
+        ClaimError::NotOwner => "command-kingdom-error-not_officer",
+        ClaimError::TargetAlreadyInKingdom => "command-kingdom-error-target_busy",
+        ClaimError::TargetUnavailable => "command-kingdom-error-target_unavailable",
+        ClaimError::InvalidName => "command-kingdom-error-invalid_name",
+        ClaimError::OwnerCannotLeave => "command-kingdom-error-owner_cannot_leave",
+        ClaimError::StorageUnavailable => "command-kingdom-error-storage",
+    })
+}
+
+/// Map a claim error to the client-facing terrain edit refusal reason.
+pub fn claim_error_to_reject_reason(error: ClaimError) -> TerrainEditRejectReason {
+    match error {
+        ClaimError::AlreadyInKingdom => TerrainEditRejectReason::AlreadyInKingdom,
+        ClaimError::ClaimLimitReached => TerrainEditRejectReason::ClaimLimitReached,
+        ClaimError::ClaimTooClose => TerrainEditRejectReason::ClaimTooClose,
+        ClaimError::NoClaim => TerrainEditRejectReason::ClaimRequired,
+        ClaimError::FarmLimitReached => TerrainEditRejectReason::ClaimLimitReached,
+        ClaimError::StorageUnavailable => TerrainEditRejectReason::ClaimLimitReached,
+        _ => TerrainEditRejectReason::ClaimDenied,
+    }
+}
+
+/// Send the current kingdom view (or `None`) to every online player.
+pub fn broadcast_kingdom_views(
+    kingdoms: &KingdomManager,
+    players: &ReadStorage<'_, Player>,
+    clients: &ReadStorage<'_, Client>,
+) {
+    for (player, client) in (players, clients).join() {
+        client.send_fallible(ServerGeneral::KingdomUpdate(
+            kingdoms.view_for(player.uuid()),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{settings::PlayerEditPolicy, terrain_editing::check_edit_permission};
+    use common_state::AreasContainer;
+
+    fn temp_data_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("amalgam-kingdom-test-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn manager_at(dir: &Path) -> KingdomManager {
+        KingdomManager::new(dir, KingdomConfig::default())
+    }
+
+    #[test]
+    fn land_claim_limits_one_per_player_size_and_distance() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner_a = Uuid::new_v4();
+        let owner_b = Uuid::new_v4();
+        let first = manager
+            .found_kingdom(
+                owner_a,
+                "Alice".to_string(),
+                Vec3::new(0, 0, 64),
+                24,
+                10,
+            )
+            .unwrap();
+        assert_eq!(first.claim.half_extent, 24);
+        assert_eq!(
+            manager.found_kingdom(
+                owner_a,
+                "Alice".to_string(),
+                Vec3::new(500, 500, 64),
+                24,
+                10
+            ),
+            Err(ClaimError::AlreadyInKingdom)
+        );
+        // Overlaps first claim (gap 0 < 16).
+        assert_eq!(
+            manager.found_kingdom(
+                owner_b,
+                "Bob".to_string(),
+                Vec3::new(30, 0, 64),
+                24,
+                10
+            ),
+            Err(ClaimError::ClaimTooClose)
+        );
+        // Gap = 65 - 24 - 24 = 17 >= 16.
+        let second = manager
+            .found_kingdom(
+                owner_b,
+                "Bob".to_string(),
+                Vec3::new(65, 0, 64),
+                24,
+                10,
+            )
+            .unwrap();
+        assert_eq!(second.claim.center, Vec3::new(65, 0, 64));
+        // Resize beyond the configured maximum is rejected.
+        assert_eq!(
+            manager.resize_claim(owner_a, 99),
+            Err(ClaimError::InvalidClaimSize)
+        );
+        // Gap = 65 - half_extent - 24: 26 leaves 15 (< 16) and is rejected,
+        // while 25 leaves 16 and is accepted.
+        assert_eq!(
+            manager.resize_claim(owner_a, 26),
+            Err(ClaimError::ClaimTooClose)
+        );
+        assert_eq!(manager.resize_claim(owner_a, 25), Ok(25));
+        // Spawning with an excessive size is clamped to the maximum.
+        let owner_c = Uuid::new_v4();
+        let clamped = manager
+            .found_kingdom(
+                owner_c,
+                "Carol".to_string(),
+                Vec3::new(2000, 2000, 64),
+                1000,
+                10,
+            )
+            .unwrap();
+        assert_eq!(clamped.claim.half_extent, 48);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn permissions_allow_owner_and_officers_only_inside_claim() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        let officer = Uuid::new_v4();
+        let member = Uuid::new_v4();
+        let stranger = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kingdom_id = manager.kingdom_of(owner).unwrap().id;
+        manager
+            .kingdom_by_id_mut(kingdom_id)
+            .unwrap()
+            .add_member(officer, "Officer".to_string());
+        manager
+            .kingdom_by_id_mut(kingdom_id)
+            .unwrap()
+            .add_member(member, "Member".to_string());
+        manager.promote_officer(owner, officer).unwrap();
+        let areas = AreasContainer::default();
+        let inside = Vec3::new(10, -5, 64);
+        let outside = Vec3::new(100, 100, 64);
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(owner),
+                inside
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(officer),
+                inside
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(member),
+                inside
+            ),
+            Err(TerrainEditRejectReason::ClaimDenied)
+        );
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(stranger),
+                inside
+            ),
+            Err(TerrainEditRejectReason::ClaimDenied)
+        );
+        // Outside any claim, the normal edit policy still applies.
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(stranger),
+                outside
+            ),
+            Err(TerrainEditRejectReason::NoPermission)
+        );
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::ServerWide,
+                None,
+                &areas,
+                &manager,
+                Some(stranger),
+                inside
+            ),
+            Err(TerrainEditRejectReason::ClaimDenied)
+        );
+        // Admin CanBuild bypasses claim restrictions.
+        let admin_build = common::comp::CanBuild {
+            enabled: true,
+            build_areas: Default::default(),
+        };
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                Some(&admin_build),
+                &areas,
+                &manager,
+                Some(stranger),
+                inside
+            ),
+            Ok(())
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn farms_yield_once_per_day_based_on_villagers() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let farm_pos = Vec3::new(2, 2, 64);
+        manager.add_farm(owner, farm_pos).unwrap();
+        // No villagers: the day advances, but no yield is paid.
+        let (advanced, reports) = manager.process_day(11);
+        assert!(advanced);
+        assert!(reports.is_empty());
+        assert_eq!(manager.view_for(owner).unwrap().treasury, 0);
+        // Recruit one villager (cost 0), then next day yields for one farm.
+        manager.recruit_villager(owner).unwrap();
+        let (advanced, reports) = manager.process_day(12);
+        assert!(advanced);
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].1.worked_farms, 1);
+        assert_eq!(reports[0].1.treasury_gained, 10);
+        assert_eq!(reports[0].1.storehouse_gained, 2);
+        let view = manager.view_for(owner).unwrap();
+        assert_eq!(view.treasury, 10);
+        assert_eq!(view.villagers, 1);
+        assert_eq!(view.storehouse.values().sum::<u64>(), 2);
+        // Same day cannot yield twice.
+        let (advanced, reports) = manager.process_day(12);
+        assert!(!advanced);
+        assert!(reports.is_empty());
+        assert_eq!(manager.view_for(owner).unwrap().treasury, 10);
+        // Next day yields again.
+        let (advanced, reports) = manager.process_day(13);
+        assert!(advanced);
+        assert_eq!(reports.len(), 1);
+        assert_eq!(manager.view_for(owner).unwrap().treasury, 20);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn claim_membership_and_yield_survive_restart() {
+        let dir = temp_data_dir();
+        let owner = Uuid::new_v4();
+        let member = Uuid::new_v4();
+        {
+            let mut manager = manager_at(&dir);
+            manager
+                .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
+                .unwrap();
+            manager
+                .rename_kingdom(owner, "Amalgam")
+                .unwrap();
+            manager
+                .invite_player(owner, member, "Member".to_string())
+                .unwrap();
+            manager.accept_invite(member, "Member").unwrap();
+            manager.promote_officer(owner, member).unwrap();
+            let farm_pos = Vec3::new(3, 4, 64);
+            manager.add_farm(owner, farm_pos).unwrap();
+            manager.recruit_villager(owner).unwrap();
+            let (advanced, reports) = manager.process_day(11);
+            assert!(advanced);
+            assert_eq!(reports.len(), 1);
+        }
+        // Reload from the same directory.
+        let mut manager = manager_at(&dir);
+        let kingdom = manager.kingdom_of(owner).expect("kingdom persisted");
+        assert_eq!(kingdom.name, "Amalgam");
+        assert_eq!(kingdom.owner, owner);
+        assert_eq!(kingdom.members.len(), 1);
+        assert_eq!(kingdom.members[0].uuid, member);
+        assert_eq!(kingdom.members[0].role, KingdomRole::Officer);
+        assert!(kingdom.can_build(owner));
+        assert!(kingdom.can_build(member));
+        assert_eq!(kingdom.claim, LandClaim::new(Vec3::new(0, 0, 64), 24));
+        assert_eq!(kingdom.farms, vec![Vec3::new(3, 4, 64)]);
+        assert_eq!(kingdom.storehouse.get("common.items.food.carrot").copied(), Some(2));
+        assert_eq!(
+            manager
+                .claim_at(Vec3::new(3, 4, 64))
+                .map(|kingdom| kingdom.id),
+            Some(kingdom.id)
+        );
+        assert_eq!(kingdom.treasury, 10);
+        assert_eq!(kingdom.villagers, 1);
+        // Same day stays processed after restart.
+        let (advanced, reports) = manager.process_day(11);
+        assert!(!advanced);
+        assert!(reports.is_empty());
+        let (advanced, reports) = manager.process_day(12);
+        assert!(advanced);
+        assert_eq!(reports.len(), 1);
+        assert_eq!(manager.kingdom_of(owner).unwrap().treasury, 20);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_state_is_preserved_and_manager_starts_empty() {
+        let dir = temp_data_dir();
+        let root = dir.join("kingdoms");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("state.ron"), "this is not valid ron").unwrap();
+        let manager = manager_at(&dir);
+        assert!(manager.kingdoms().is_empty());
+        let entries: Vec<_> = fs::read_dir(&root).unwrap().flatten().collect();
+        assert!(entries.iter().any(|entry| entry.file_name().to_string_lossy().contains("corrupt")));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

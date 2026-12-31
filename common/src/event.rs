@@ -504,6 +504,12 @@ pub struct PlaceBlockIntentEvent {
     pub request_id: u64,
 }
 
+/// Request from a player to view or act on their kingdom panel.
+pub struct KingdomActionEvent {
+    pub entity: EcsEntity,
+    pub action: crate::kingdom::KingdomAction,
+}
+
 pub struct TeleportToEvent {
     pub entity: EcsEntity,
     pub target: Uid,

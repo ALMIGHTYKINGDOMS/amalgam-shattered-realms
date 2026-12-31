@@ -1,0 +1,21 @@
+(
+    banner_item: "common.items.blocks.kingdom_banner",
+    farm_plot_item: "common.items.blocks.farm_plot",
+    banner_block: (kind: Wood, data: (150, 32, 40)),
+    farm_plot_block: (kind: Earth, data: (74, 92, 42)),
+    claim_half_extent: 24,
+    min_claim_half_extent: 8,
+    max_claim_half_extent: 48,
+    min_claim_distance: 16,
+    max_claims_per_player: 1,
+    max_farms_per_claim: 16,
+    max_villagers: 8,
+    villager_recruit_cost: 0,
+    villager_entity_config: "common.entity.village.farmer",
+    level_treasury_step: 100,
+    farm_yield: (
+        treasury_coins_per_worker: 10,
+        storehouse_item: "common.items.food.carrot",
+        storehouse_amount_per_worker: 2,
+    ),
+)

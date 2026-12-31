@@ -14,6 +14,7 @@ use common::{
     lod,
     outcome::Outcome,
     recipe::{ComponentRecipeBook, RecipeBookManifest},
+    kingdom::KingdomView,
     resources::{BattleMode, Time, TimeOfDay, TimeScale},
     rtsim,
     shared_server_config::ServerConstants,
@@ -196,6 +197,9 @@ pub enum ServerGeneral {
     },
     Outcomes(Vec<Outcome>),
     Knockback(Vec3<f32>),
+    /// The current kingdom view of the receiver, or `None` when the receiver
+    /// does not belong to a kingdom.
+    KingdomUpdate(Option<KingdomView>),
     // Ingame related AND terrain stream
     TerrainChunkUpdate {
         key: Vec2<i32>,
@@ -265,6 +269,17 @@ pub enum TerrainEditRejectReason {
     RateLimited,
     /// The configured stored-edit limit was reached.
     EditLimitReached,
+    /// The cell is inside a kingdom claim and the player is not its owner or
+    /// an officer.
+    ClaimDenied,
+    /// A farm plot was placed outside any kingdom claim.
+    ClaimRequired,
+    /// The kingdom reached its claim or farm limit.
+    ClaimLimitReached,
+    /// The new claim is too close to another kingdom's claim.
+    ClaimTooClose,
+    /// The player already belongs to a kingdom or cannot found another one.
+    AlreadyInKingdom,
 }
 
 impl ServerGeneral {
@@ -410,6 +425,7 @@ impl ServerMsg {
                         | ServerGeneral::FinishedTrade(_)
                         | ServerGeneral::SiteEconomy(_)
                         | ServerGeneral::MapMarker(_)
+                        | ServerGeneral::KingdomUpdate(_)
                         | ServerGeneral::WeatherUpdate(_)
                         | ServerGeneral::LocalWindUpdate(_)
                         | ServerGeneral::SpectatePosition(_)

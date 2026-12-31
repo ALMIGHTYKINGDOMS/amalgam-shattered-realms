@@ -430,6 +430,7 @@ impl SessionState {
                         .location_markers
                         .update(event);
                 },
+                client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
                 client::Event::StartSpectate(spawn_point) => {
                     let server_name = &client.server_info().name;
                     let spawn_point = global_state
@@ -1169,6 +1170,9 @@ impl PlayState for SessionState {
                                                                 .get_sprite()
                                                                 .map(|s| (*volume_pos, s)),
                                                         )
+                                                    },
+                                                    BlockInteraction::Kingdom => {
+                                                        self.hud.open_kingdom_panel();
                                                     },
                                                     BlockInteraction::Mine(_)
                                                     | BlockInteraction::Mount => {},
@@ -2280,6 +2284,9 @@ impl PlayState for SessionState {
                     },
                     HudEvent::SetBattleMode(mode) => {
                         self.client.borrow_mut().set_battle_mode(mode);
+                    },
+                    HudEvent::KingdomAction(action) => {
+                        self.client.borrow_mut().send_kingdom_action(action);
                     },
                 }
             }

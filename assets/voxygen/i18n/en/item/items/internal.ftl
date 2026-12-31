@@ -235,3 +235,9 @@ common-items-blocks-snow = Snow Block
 
 common-items-blocks-ice = Ice Block
     .desc = A solid block of clear blue ice.
+
+common-items-blocks-kingdom_banner = Kingdom Banner
+    .desc = A banner that founds a kingdom and claims the land around it.
+
+common-items-blocks-farm_plot = Farm Plot
+    .desc = A tilled plot of land. Villagers work farms to yield daily goods.

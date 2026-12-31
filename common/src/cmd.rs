@@ -408,6 +408,7 @@ pub enum ServerChatCommand {
     Kick,
     Kill,
     KillNpcs,
+    Kingdom,
     Kit,
     Lantern,
     Light,
@@ -774,6 +775,11 @@ impl ServerChatCommand {
                 vec![Float("radius", 100.0, Optional), Flag("--also-pets")],
                 Content::localized("command-kill_npcs-desc"),
                 Some(Admin),
+            ),
+            ServerChatCommand::Kingdom => cmd(
+                vec![Message(Optional)],
+                Content::localized("command-kingdom-desc"),
+                None,
             ),
             ServerChatCommand::Kit => cmd(
                 vec![Enum("kit_name", KITS.to_vec(), Required)],
@@ -1219,6 +1225,7 @@ impl ServerChatCommand {
             ServerChatCommand::Kick => "kick",
             ServerChatCommand::Kill => "kill",
             ServerChatCommand::KillNpcs => "kill_npcs",
+            ServerChatCommand::Kingdom => "kingdom",
             ServerChatCommand::Kit => "kit",
             ServerChatCommand::Lantern => "lantern",
             ServerChatCommand::Respawn => "respawn",

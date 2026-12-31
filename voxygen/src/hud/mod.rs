@@ -9,6 +9,7 @@ mod diary;
 mod esc_menu;
 mod group;
 mod hotbar;
+mod kingdom_panel;
 mod loot_scroller;
 mod map;
 mod minimap;
@@ -50,6 +51,7 @@ use esc_menu::EscMenu;
 use group::Group;
 use img_ids::Imgs;
 use item_imgs::ItemImgs;
+use kingdom_panel::KingdomPanel;
 use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
@@ -314,6 +316,7 @@ widget_ids! {
         social,
         quest,
         diary,
+        kingdom_panel,
         skillbar,
         buttons,
         buffs,
@@ -755,6 +758,7 @@ pub enum Event {
     MapMarkerEvent(MapMarkerChange),
     Dialogue(EcsEntity, rtsim::Dialogue),
     SetBattleMode(BattleMode),
+    KingdomAction(common::kingdom::KingdomAction),
 }
 
 // TODO: Are these the possible layouts we want?
@@ -930,6 +934,7 @@ pub struct Show {
     trade_details: bool,
     social: bool,
     diary: bool,
+    kingdom: bool,
     group: bool,
     quest: bool,
     group_menu: bool,
@@ -971,6 +976,7 @@ impl Show {
             trade_details: false,
             social: false,
             diary: false,
+            kingdom: false,
             group: false,
             quest: false,
             group_menu: false,
@@ -1139,6 +1145,37 @@ impl Show {
 
     fn toggle_diary(&mut self) { self.diary(!self.diary) }
 
+    pub fn open_kingdom_panel(&mut self) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = true;
+            self.want_grab = false;
+        }
+    }
+
+    fn kingdom(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
+
+
     fn toggle_ui(&mut self) { self.ui = !self.ui; }
 
     fn toggle_settings(&mut self, global_state: &GlobalState) {
@@ -1170,6 +1207,7 @@ impl Show {
             || self.social
             || self.crafting
             || self.diary
+            || self.kingdom
             || self.intro
             || self.quest
             || !matches!(self.open_windows, Windows::None)
@@ -1185,6 +1223,7 @@ impl Show {
             self.social = false;
             self.quest = false;
             self.diary = false;
+            self.kingdom = false;
             self.crafting = false;
             self.open_windows = Windows::None;
             self.want_grab = true;
@@ -1373,6 +1412,7 @@ pub struct Hud {
     clear_chat: bool,
     current_dialogue: Option<(EcsEntity, Instant, rtsim::Dialogue<true>)>,
     extra_markers: Vec<map::ExtraMarker>,
+    kingdom_view: Option<common::kingdom::KingdomView>,
 }
 
 impl Hud {
@@ -1489,6 +1529,7 @@ impl Hud {
             clear_chat: false,
             current_dialogue: None,
             extra_markers: Vec::new(),
+            kingdom_view: None,
         }
     }
 
@@ -1496,6 +1537,18 @@ impl Hud {
 
     pub fn set_prompt_dialog(&mut self, prompt_dialog: PromptDialogSettings) {
         self.show.prompt_dialog = Some(prompt_dialog);
+    }
+
+    pub fn open_kingdom_panel(&mut self) {
+        self.show.open_kingdom_panel();
+        if self.show.kingdom {
+            self.events
+                .push(Event::KingdomAction(common::kingdom::KingdomAction::Request));
+        }
+    }
+
+    pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
+        self.kingdom_view = view;
     }
 
     pub fn update_fonts(&mut self, i18n: &Localization) {
@@ -2260,6 +2313,11 @@ impl Hud {
                             ),
                         }
                     },
+                    BlockInteraction::Kingdom => (
+                        Some(GameInput::Interact),
+                        i18n.get_msg("hud-kingdom-banner-open").to_string(),
+                        overitem::TEXT_COLOR,
+                    ),
                     BlockInteraction::Mount => {
                         let key = match block.get_sprite() {
                             Some(sprite) if sprite.is_controller() => "hud-steer",
@@ -3957,6 +4015,24 @@ impl Hud {
             }
         }
 
+        // Kingdom panel
+        if self.show.kingdom {
+            for event in KingdomPanel::new(
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                self.kingdom_view.as_ref(),
+            )
+            .set(self.ids.kingdom_panel, ui_widgets)
+            {
+                match event {
+                    kingdom_panel::Event::Close => self.show.kingdom(false),
+                    kingdom_panel::Event::RecruitVillager => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::RecruitVillager,
+                    )),
+                }
+            }
+        }
         // Diary
         if self.show.diary {
             let entity = info.viewpoint_entity;
@@ -5132,6 +5208,15 @@ impl Hud {
                     GameInput::Diary if state => {
                         global_state.profile.tutorial.event_open_diary();
                         self.show.toggle_diary();
+                        true
+                    },
+                    GameInput::Kingdom if state => {
+                        self.show.toggle_kingdom();
+                        if self.show.kingdom {
+                            self.events.push(Event::KingdomAction(
+                                common::kingdom::KingdomAction::Request,
+                            ));
+                        }
                         true
                     },
                     GameInput::Settings if state => {

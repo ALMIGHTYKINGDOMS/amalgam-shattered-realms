@@ -2943,6 +2943,24 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_kingdom_banner": (
+        output: ("common.items.blocks.kingdom_banner", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.crafting_ing.cloth.linen_red"), 2, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_farm_plot": (
+        output: ("common.items.blocks.farm_plot", 1),
+        inputs: [
+            (Item("common.items.blocks.earth"), 2, false),
+            (Item("common.items.crafting_ing.twigs"), 2, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
     "firedrop": (
         output: ("common.items.consumable.firedrop", 6),
         inputs: [

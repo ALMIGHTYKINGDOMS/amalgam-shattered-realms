@@ -134,6 +134,7 @@ pub enum Event {
     PluginDataReceived(Vec<u8>),
     Dialogue(Uid, rtsim::Dialogue<true>),
     Gizmos(Vec<Gizmos>),
+    KingdomUpdate(Option<common::kingdom::KingdomView>),
 }
 
 /// A message for the user to be displayed through the UI.
@@ -1152,7 +1153,8 @@ impl Client {
                     | ClientGeneral::UpdateMapMarker(_)
                     | ClientGeneral::SpectatePosition(_)
                     | ClientGeneral::SpectateEntity(_)
-                    | ClientGeneral::SetBattleMode(_) => {
+                    | ClientGeneral::SetBattleMode(_)
+                    | ClientGeneral::KingdomAction(_) => {
                         #[cfg(feature = "tracy")]
                         {
                             ingame = 1.0;
@@ -2185,6 +2187,16 @@ impl Client {
         self.send_msg(ClientGeneral::RequestSiteInfo(id))
     }
 
+    pub fn request_kingdom(&mut self) {
+        self.send_msg(ClientGeneral::KingdomAction(
+            common::kingdom::KingdomAction::Request,
+        ));
+    }
+
+    pub fn send_kingdom_action(&mut self, action: common::kingdom::KingdomAction) {
+        self.send_msg(ClientGeneral::KingdomAction(action));
+    }
+
     pub fn inventories(&self) -> ReadStorage<'_, comp::Inventory> { self.state.read_storage() }
 
     /// Send a chat message to the server.
@@ -3054,6 +3066,9 @@ impl Client {
             },
             ServerGeneral::MapMarker(event) => {
                 frontend_events.push(Event::MapMarker(event));
+            },
+            ServerGeneral::KingdomUpdate(view) => {
+                frontend_events.push(Event::KingdomUpdate(view));
             },
             ServerGeneral::WeatherUpdate(weather) => {
                 self.weather.weather_update(weather);

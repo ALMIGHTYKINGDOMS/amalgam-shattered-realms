@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Kingdom Banner",
+    legacy_description: "A banner that founds a kingdom and claims the land around it.",
+    kind: Block((
+        block: (kind: Wood, data: (150, 32, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

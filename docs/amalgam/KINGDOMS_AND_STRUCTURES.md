@@ -32,6 +32,16 @@ Amalgam already inherits a world that simulates more than the player sees: Velor
 
 **Why so late?** Full player kingdoms, warfare, and persistent structures sit on top of identity, economy, anti-grief, moderation, and server stability. Putting them in 1.0 would break the first-hour discipline that makes the rest possible. NPC Kingdoms v1 gives 1.0 the living-world feeling with a bounded, testable scope.
 
+### Part 1 implementation snapshot (2026-12-31)
+
+A bounded first slice of player kingdoms now exists in the server and shared data layer, ahead of the full Wave 1 plan:
+
+- **Founding and claim:** a player places a Kingdom Banner (`common.items.blocks.kingdom_banner`, crafted at a crafting bench) to found a kingdom and claim a square around it. Claim half-extent defaults to 24 blocks (8-48 allowed), claims need a 16-block gap, and one claim per player is the default. Claim state saves to `<data_dir>/kingdoms/state.ron` and survives restart.
+- **Kingdom record and panel:** name, owner, members and roles (owner, officer, member), treasury, level, storehouse, claim, farms, and villagers. The Kingdom panel opens from the banner or the `K` key; `/kingdom` commands handle info, invite, accept, decline, officer, demote, rename, resize, recruit, and leave.
+- **Permissions:** the existing terrain edit policy now checks claims. Only the owner and officers of the claim can place or break blocks inside it; other players get a clear localized refusal. Admin build mode still bypasses claims. Placing a banner outside claims is allowed even under the default restrictive edit policy.
+- **Farms and daily yield:** Farm Plot items (`common.items.blocks.farm_plot`) can be placed only inside the placer's own claim up to a cap. Villagers are recruited as NPCs. At each day boundary, each farm worked by one villager pays data-driven treasury coins and a storehouse item once per day. Rules and values live in `common/src/kingdom.rs` and `assets/common/kingdom/config.ron`.
+- **Not yet included:** NPC crowns, charters/surveyed plots, editable laws and taxes, diplomacy, warfare, structure blueprints, villager work animations, and full Wave 1 UI/admin tooling.
+
 ---
 
 ## 1. What is a kingdom?

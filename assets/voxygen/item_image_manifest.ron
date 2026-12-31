@@ -4395,6 +4395,22 @@
         "voxel.item.blocks.wood",
         (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
     ),
+    Simple("common.items.blocks.snow"): VoxTrans(
+        "voxel.item.blocks.snow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    Simple("common.items.blocks.ice"): VoxTrans(
+        "voxel.item.blocks.ice",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    Simple("common.items.blocks.kingdom_banner"): VoxTrans(
+        "voxel.item.blocks.kingdom_banner",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
+    Simple("common.items.blocks.farm_plot"): VoxTrans(
+        "voxel.item.blocks.farm_plot",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.9,
+    ),
     Simple("common.items.crafting_ing.abyssal_heart"): VoxTrans(
         "voxel.item.crafting.abyssal_heart",
         (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.8,

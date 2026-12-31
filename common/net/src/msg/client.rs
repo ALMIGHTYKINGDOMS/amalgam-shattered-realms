@@ -4,6 +4,7 @@ use common::{
     character::CharacterId,
     comp::{self, AdminRole, Skill, inventory::slot::InvSlotId},
     event::PluginHash,
+    kingdom::KingdomAction,
     resources::BattleMode,
     terrain::block::Block,
 };
@@ -116,6 +117,7 @@ pub enum ClientGeneral {
     RequestSiteInfo(SiteId),
     UpdateMapMarker(comp::MapMarkerChange),
     SetBattleMode(BattleMode),
+    KingdomAction(KingdomAction),
 
     SpectatePosition(Vec3<f32>),
     SpectateEntity(Option<common::uid::Uid>),
@@ -181,7 +183,8 @@ impl ClientMsg {
                         | ClientGeneral::RequestPlayerPhysics { .. }
                         | ClientGeneral::RequestLossyTerrainCompression { .. }
                         | ClientGeneral::UpdateMapMarker(_)
-                        | ClientGeneral::SetBattleMode(_) => {
+                        | ClientGeneral::SetBattleMode(_)
+                        | ClientGeneral::KingdomAction(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         ClientGeneral::SpectatePosition(_) | ClientGeneral::SpectateEntity(_) => {

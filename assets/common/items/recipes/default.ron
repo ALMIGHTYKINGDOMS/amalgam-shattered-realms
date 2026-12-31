@@ -68,6 +68,8 @@ ItemDef(
             "block_sand",
             "block_wood_planks",
             "block_stone",
+            "block_kingdom_banner",
+            "block_farm_plot",
             // Materials
             "tin_ingot",
             "copper_ingot",

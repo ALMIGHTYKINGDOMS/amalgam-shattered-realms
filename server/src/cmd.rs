@@ -189,6 +189,7 @@ fn do_command(
         ServerChatCommand::Kick => handle_kick,
         ServerChatCommand::Kill => handle_kill,
         ServerChatCommand::KillNpcs => handle_kill_npcs,
+        ServerChatCommand::Kingdom => handle_kingdom,
         ServerChatCommand::Kit => handle_kit,
         ServerChatCommand::Lantern => handle_lantern,
         ServerChatCommand::Light => handle_light,
@@ -4390,6 +4391,247 @@ fn handle_faction(
         Ok(())
     } else {
         Err(Content::localized("command-faction-join"))
+    }
+}
+
+fn send_kingdom_info(server: &Server, entity: EcsEntity, content: Content) {
+    server.notify_client(
+        entity,
+        ServerGeneral::server_msg(ChatType::CommandInfo, content),
+    );
+}
+
+fn broadcast_kingdoms(server: &Server) {
+    let ecs = server.state.ecs();
+    let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+    let players = ecs.read_storage::<comp::Player>();
+    let clients = ecs.read_storage::<Client>();
+    crate::kingdom::broadcast_kingdom_views(&kingdoms, &players, &clients);
+}
+
+fn handle_kingdom(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    no_sudo(client, target)?;
+    can_send_message(target, server)?;
+    let (uuid, alias) = {
+        let players = server.state.ecs().read_storage::<comp::Player>();
+        let player = players
+            .get(target)
+            .ok_or_else(|| Content::localized("command-kingdom-error-no_kingdom"))?;
+        (player.uuid(), player.alias.clone())
+    };
+    let sub = args.first().map(String::as_str).unwrap_or("info");
+    match sub {
+        "info" => {
+            let kingdoms = server.state.ecs().read_resource::<crate::kingdom::KingdomManager>();
+            let view = kingdoms.view_for(uuid).ok_or_else(|| {
+                Content::localized("command-kingdom-error-no_kingdom")
+            })?;
+            let members = 1 + view.members.len();
+            let info = Content::localized_with_args(
+                "command-kingdom-info",
+                [
+                    ("name", view.name.clone()),
+                    ("level", view.level.to_string()),
+                    ("treasury", view.treasury.to_string()),
+                    ("members", members.to_string()),
+                    ("size", view.claim.side_length().to_string()),
+                    ("farms", view.farm_count.to_string()),
+                    ("max_farms", view.max_farms.to_string()),
+                    ("villagers", view.villagers.to_string()),
+                    ("max_villagers", view.max_villagers.to_string()),
+                ],
+            );
+            drop(kingdoms);
+            send_kingdom_info(server, target, info);
+            send_kingdom_info(server, target, Content::localized("command-kingdom-hint"));
+            Ok(())
+        },
+        "invite" => {
+            let target_alias = args
+                .get(1)
+                .ok_or_else(|| Content::localized("command-kingdom-usage-invite"))?;
+            let (target_entity, target_uuid) = find_alias(server.state.ecs(), target_alias, false)?;
+            let target_alias = server
+                .state
+                .ecs()
+                .read_storage::<comp::Player>()
+                .get(target_entity)
+                .map(|player| player.alias.clone())
+                .unwrap_or_else(|| target_alias.clone());
+            let kingdom_name = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                kingdoms
+                    .invite_player(uuid, target_uuid, target_alias.clone())
+                    .map_err(crate::kingdom::claim_error_message)?
+            };
+            send_kingdom_info(
+                server,
+                target_entity,
+                Content::localized_with_args(
+                    "command-kingdom-invite-received",
+                    [
+                        ("kingdom", kingdom_name.clone()),
+                        ("player", alias.clone()),
+                    ],
+                ),
+            );
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    "command-kingdom-invite-sent",
+                    [("player", target_alias), ("kingdom", kingdom_name)],
+                ),
+            );
+            Ok(())
+        },
+        "accept" => {
+            let kingdom_name = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                let kingdom_id = kingdoms
+                    .accept_invite(uuid, &alias)
+                    .map_err(crate::kingdom::claim_error_message)?;
+                kingdoms
+                    .kingdom_by_id(kingdom_id)
+                    .map(|kingdom| kingdom.name.clone())
+                    .unwrap_or_default()
+            };
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    "command-kingdom-accepted",
+                    [("kingdom", kingdom_name)],
+                ),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "decline" => {
+            let kingdom_name = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                let pending = kingdoms.pending_invite_for(uuid);
+                kingdoms.decline_invite(uuid);
+                let Some((name, _)) = pending else {
+                    return Err(Content::localized("command-kingdom-error-no_invite"));
+                };
+                name
+            };
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    "command-kingdom-declined",
+                    [("kingdom", kingdom_name)],
+                ),
+            );
+            Ok(())
+        },
+        "officer" | "demote" => {
+            let target_alias = args
+                .get(1)
+                .ok_or_else(|| Content::localized("command-kingdom-usage-officer"))?;
+            let (_, target_uuid) = find_alias(server.state.ecs(), target_alias, false)?;
+            let promote = sub == "officer";
+            {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                let result = if promote {
+                    kingdoms.promote_officer(uuid, target_uuid)
+                } else {
+                    kingdoms.demote_officer(uuid, target_uuid)
+                };
+                result.map_err(crate::kingdom::claim_error_message)?;
+            }
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    if promote {
+                        "command-kingdom-promoted"
+                    } else {
+                        "command-kingdom-demoted"
+                    },
+                    [("player", target_alias.clone())],
+                ),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "rename" => {
+            let name = args[1..].join(" ");
+            let new_name = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                kingdoms
+                    .rename_kingdom(uuid, &name)
+                    .map_err(crate::kingdom::claim_error_message)?
+            };
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args("command-kingdom-renamed", [("name", new_name)]),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "resize" => {
+            let half: i32 = args
+                .get(1)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| Content::localized("command-kingdom-usage-resize"))?;
+            let half = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                kingdoms
+                    .resize_claim(uuid, half)
+                    .map_err(crate::kingdom::claim_error_message)?
+            };
+            let size = half.saturating_mul(2).saturating_add(1);
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    "command-kingdom-resized",
+                    [("half", half.to_string()), ("size", size.to_string())],
+                ),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "recruit" => {
+            server.state.emit_event_now(common::event::KingdomActionEvent {
+                entity: target,
+                action: common::kingdom::KingdomAction::RecruitVillager,
+            });
+            Ok(())
+        },
+        "leave" => {
+            let name = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                kingdoms
+                    .leave_kingdom(uuid)
+                    .map_err(crate::kingdom::claim_error_message)?
+            };
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args("command-kingdom-left", [("kingdom", name)]),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        _ => Err(Content::localized("command-kingdom-hint")),
     }
 }
 

@@ -37,6 +37,7 @@ mod group_manip;
 mod information;
 mod interaction;
 mod inventory_manip;
+mod kingdom;
 mod invite;
 mod mounting;
 mod player;
@@ -107,6 +108,7 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     entity_manipulation::register_event_systems(builder);
     interaction::register_event_systems(builder);
     invite::register_event_systems(builder);
+    kingdom::register_event_systems(builder);
     group_manip::register_event_systems(builder);
     information::register_event_systems(builder);
 }

@@ -50,6 +50,7 @@ event_emitters! {
         client_disconnect: event::ClientDisconnectEvent,
         set_battle_mode: event::SetBattleModeEvent,
         place_block_intent: event::PlaceBlockIntentEvent,
+        kingdom_action: event::KingdomActionEvent,
     }
 }
 
@@ -342,6 +343,9 @@ impl Sys {
                     entity,
                     battle_mode,
                 });
+            },
+            ClientGeneral::KingdomAction(action) => {
+                emitters.emit(event::KingdomActionEvent { entity, action });
             },
             ClientGeneral::RequestCharacterList
             | ClientGeneral::CreateCharacter { .. }

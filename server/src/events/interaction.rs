@@ -13,7 +13,7 @@ use vek::*;
 use common::{
     assets::{AssetCombined, AssetHandle, Ron},
     comp::{
-        self, InventoryUpdateEvent,
+        self, ChatType, Content, InventoryUpdateEvent,
         agent::{AgentEvent, Sound, SoundKind},
         inventory::slot::EquipSlot,
         item::{MaterialStatManifest, flatten_counted_items},
@@ -31,7 +31,7 @@ use common::{
     link::Is,
     mounting::Mount,
     outcome::Outcome,
-    resources::ProgramTime,
+    resources::{ProgramTime, TimeOfDay},
     terrain::{self, Block, SpriteKind, TerrainGrid},
     uid::Uid,
     util::Dir,
@@ -42,6 +42,7 @@ use crate::{Server, ServerGeneral, Settings, Time, client::Client};
 
 use crate::pet::tame_pet;
 use crate::terrain_editing::{self, PlayerEditGuard};
+use crate::kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_to_reject_reason};
 use hashbrown::{HashMap, HashSet};
 use lazy_static::lazy_static;
 
@@ -309,6 +310,7 @@ impl ServerEvent for MineBlockEvent {
             Read<'a, Settings>,
             ReadExpect<'a, AreasContainer<BuildArea>>,
             Write<'a, PlayerEditGuard>,
+            WriteExpect<'a, KingdomManager>,
         ),
         (TerrainStoreData<'a>, ReadExpect<'a, CachedSpatialGrid>),
         (
@@ -340,7 +342,7 @@ impl ServerEvent for MineBlockEvent {
             time,
             mut skill_sets,
             uids,
-            (settings, build_areas, mut edit_guard),
+            (settings, build_areas, mut edit_guard, mut kingdoms),
             (mut terrain_persistence, spatial_grid),
             (players, presences, can_builds, positions, bodies, scales, clients),
             (mut inventories, mut inventory_update_buffers),
@@ -382,6 +384,8 @@ impl ServerEvent for MineBlockEvent {
                     settings.gameplay.player_edit_policy,
                     can_builds.get(ev.entity),
                     &build_areas,
+                    &kingdoms,
+                    player.map(|player| player.uuid()),
                     ev.pos,
                 ) {
                     terrain_editing::notify_mining_refusal(
@@ -432,8 +436,16 @@ impl ServerEvent for MineBlockEvent {
                     continue;
                 }
                 let new_block = block_before.into_vacant();
-                let drop_item =
+                let kingdom_config = kingdoms.config().clone();
+                let drop_definition = if block_before == kingdom_config.banner_block {
+                    Some(kingdom_config.banner_item.as_str())
+                } else if block_before == kingdom_config.farm_plot_block {
+                    Some(kingdom_config.farm_plot_item.as_str())
+                } else {
                     rule.drop
+                };
+                let drop_item =
+                    drop_definition
                         .and_then(|definition| match comp::Item::new_from_asset(definition) {
                             Ok(item) => Some(item),
                             Err(error) => {
@@ -508,6 +520,27 @@ impl ServerEvent for MineBlockEvent {
                 let _ = (&mut terrain_persistence, &actor, record_character_id);
                 edit_guard.clear_mining(ev.entity, ev.pos);
                 block_change.set(ev.pos, new_block);
+                let mut kingdom_changed = false;
+                if block_before == kingdom_config.banner_block {
+                    if let Some(disbanded) = kingdoms.disband_at_banner(ev.pos) {
+                        kingdom_changed = true;
+                        if let Some(client) = client {
+                            client.send_fallible(ServerGeneral::server_msg(
+                                ChatType::CommandInfo,
+                                Content::localized_with_args("command-kingdom-disbanded", [
+                                    ("name", disbanded.name),
+                                ]),
+                            ));
+                        }
+                    }
+                } else if block_before == kingdom_config.farm_plot_block
+                    && kingdoms.remove_farm_at(ev.pos).is_some()
+                {
+                    kingdom_changed = true;
+                }
+                if kingdom_changed {
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
                 if let Some(item) = drop_item {
                     let mut spill_item = None;
                     if inventory_slot.is_some() {
@@ -811,6 +844,8 @@ impl ServerEvent for PlaceBlockIntentEvent {
             Read<'a, Settings>,
             ReadExpect<'a, AreasContainer<BuildArea>>,
             Write<'a, PlayerEditGuard>,
+            ReadExpect<'a, TimeOfDay>,
+            WriteExpect<'a, KingdomManager>,
         ),
         TerrainStoreData<'a>,
         (
@@ -838,7 +873,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             msm,
             ability_map,
             spatial_grid,
-            (settings, build_areas, mut edit_guard),
+            (settings, build_areas, mut edit_guard, time_of_day, mut kingdoms),
             mut terrain_persistence,
             (
                 positions,
@@ -889,13 +924,38 @@ impl ServerEvent for PlaceBlockIntentEvent {
             if edit_guard.is_duplicate_request(character_id.0, ev.request_id) {
                 reject!(TerrainEditRejectReason::DuplicateRequest);
             }
+            let placing_definition = inventories
+                .get(ev.entity)
+                .and_then(|inventory| inventory.get(ev.slot))
+                .and_then(|item| {
+                    item.item_definition_id()
+                        .itemdef_id()
+                        .map(str::to_owned)
+                });
+            let placing_banner = placing_definition.as_deref()
+                == Some(kingdoms.config().banner_item.as_str());
+            let placing_farm = placing_definition.as_deref()
+                == Some(kingdoms.config().farm_plot_item.as_str());
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
                 &build_areas,
+                &kingdoms,
+                player.map(|player| player.uuid()),
                 ev.pos,
             ) {
-                reject!(reason);
+                // Founding a kingdom is allowed outside claims even when the
+                // server edit policy is restrictive; the claim rules still
+                // reject banners inside another kingdom's land.
+                if !((placing_banner || placing_farm)
+                    && matches!(
+                        reason,
+                        TerrainEditRejectReason::NoPermission
+                            | TerrainEditRejectReason::ProtectedRegion
+                    ))
+                {
+                    reject!(reason);
+                }
             }
             if !edit_guard.allow_rate(
                 character_id.0,
@@ -947,6 +1007,51 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 };
                 (new_block, definition)
             };
+            let kingdom_config = kingdoms.config().clone();
+            let is_banner = item_definition == kingdom_config.banner_item;
+            let is_farm = item_definition == kingdom_config.farm_plot_item;
+            let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
+            let mut founded_name = None;
+            let mut farm_kingdom_name = None;
+            if is_banner {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.validate_new_claim(
+                    uuid,
+                    ev.pos,
+                    kingdom_config.claim_half_extent,
+                ) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                match kingdoms.found_kingdom(
+                    uuid,
+                    alias.unwrap_or("Player").to_string(),
+                    ev.pos,
+                    kingdom_config.claim_half_extent,
+                    day,
+                ) {
+                    Ok(kingdom) => founded_name = Some(kingdom.name),
+                    Err(error) => reject!(claim_error_to_reject_reason(error)),
+                }
+            } else if is_farm {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                let Some(claim_kingdom) = kingdoms.claim_at(ev.pos) else {
+                    reject!(TerrainEditRejectReason::ClaimRequired);
+                };
+                if !claim_kingdom.can_build(uuid) {
+                    reject!(TerrainEditRejectReason::ClaimDenied);
+                }
+                if claim_kingdom.contains_farm(ev.pos)
+                    || claim_kingdom.farms.len() as u32
+                        >= kingdom_config.max_farms_per_claim
+                {
+                    reject!(TerrainEditRejectReason::ClaimLimitReached);
+                }
+                farm_kingdom_name = Some(claim_kingdom.name.clone());
+            }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
                 store.record_count() >= settings.gameplay.player_edit_limits.max_stored_edits
@@ -981,7 +1086,12 @@ impl ServerEvent for PlaceBlockIntentEvent {
             #[cfg(feature = "persistent_world")]
             let sequence = match commit_result {
                 Ok(sequence) => sequence,
-                Err(reason) => reject!(reason),
+                Err(reason) => {
+                    if is_banner {
+                        kingdoms.disband_at_banner(ev.pos);
+                    }
+                    reject!(reason);
+                },
             };
             #[cfg(not(feature = "persistent_world"))]
             let sequence = {
@@ -1007,6 +1117,46 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 None => {
                     error!(?ev.pos, "Inventory item vanished before placement consumption");
                 },
+            }
+            if is_banner {
+                if let Some(name) = founded_name {
+                    let size = kingdom_config
+                        .claim_half_extent
+                        .saturating_mul(2)
+                        .saturating_add(1);
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args("command-kingdom-founded", [
+                                ("name", name),
+                                ("size", size.to_string()),
+                            ]),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_farm {
+                if let Some(uuid) = player.map(|player| player.uuid()) {
+                    match kingdoms.add_farm(uuid, ev.pos) {
+                        Ok(_) => {
+                            if let Some(name) = farm_kingdom_name {
+                                if let Some(client) = client {
+                                    client.send_fallible(ServerGeneral::server_msg(
+                                        ChatType::CommandInfo,
+                                        Content::localized_with_args(
+                                            "command-kingdom-farm-placed",
+                                            [("kingdom", name)],
+                                        ),
+                                    ));
+                                }
+                            }
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => {
+                            warn!(?error, ?ev.pos, "Could not register farm plot after placement");
+                        },
+                    }
+                }
             }
             if let Some(client) = client {
                 client.send_fallible(ServerGeneral::TerrainEditResult {
