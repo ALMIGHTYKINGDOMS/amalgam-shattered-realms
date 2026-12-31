@@ -26,7 +26,7 @@ use common::{
     event::UpdateCharacterMetadata,
     link::Is,
     mounting::{Mount, VolumePos},
-    outcome::Outcome,
+    outcome::{BossEventKind, Outcome},
     recipe::{self, RecipeBookManifest},
     terrain::{Block, BlockKind},
     trade::TradeResult,
@@ -125,6 +125,13 @@ pub struct SessionState {
     lines: PlayerDebugLines,
     tracks: HashMap<Vec2<i32>, Vec<DebugShapeId>>,
     gizmos: Vec<(DebugShapeId, common::resources::Time, bool)>,
+    /// Station position and tick of a seam fusion request, waiting for the
+    /// server's InventoryUpdateEvent::Craft to confirm it.
+    pending_seam_fx: Option<(Vec3<f32>, u64)>,
+    /// Confirmed fusion position, consumed by the next particle update.
+    seamforge_burst: Option<Vec3<f32>>,
+    last_storage_look: Option<Vec3<i32>>,
+    voice: crate::voice::VoiceManager,
 }
 
 /// Represents an active game session (i.e., the one being played).
@@ -204,6 +211,10 @@ impl SessionState {
             tracks: HashMap::new(),
             lines: Default::default(),
             gizmos: Vec::new(),
+            pending_seam_fx: None,
+            seamforge_burst: None,
+            last_storage_look: None,
+            voice: crate::voice::VoiceManager::new(),
         }
     }
 
@@ -346,12 +357,30 @@ impl SessionState {
                 },
                 client::Event::InventoryUpdated(inv_events) => {
                     let sfx_triggers = self.scene.sfx_mgr.triggers.read();
+                    let seam_fx = self
+                        .pending_seam_fx
+                        .filter(|(_, started)| client.get_tick().saturating_sub(*started) <= 60);
+                    let mut seam_completed = None;
 
                     for inv_event in inv_events {
-                        let sfx_trigger_item =
-                            sfx_triggers.0.get_key_value(&SfxEvent::from(&inv_event));
+                        if matches!(inv_event, InventoryUpdateEvent::Craft)
+                            && let Some((pos, _)) = seam_fx
+                        {
+                            let sfx_trigger_item =
+                                sfx_triggers.0.get_key_value(&SfxEvent::SeamForge);
+                            global_state.audio.emit_sfx(
+                                sfx_trigger_item,
+                                pos,
+                                None,
+                                crate::audio::sfx::SfxTag::Interaction,
+                            );
+                            seam_completed = Some(pos);
+                        } else {
+                            let sfx_trigger_item =
+                                sfx_triggers.0.get_key_value(&SfxEvent::from(&inv_event));
 
-                        global_state.audio.emit_ui_sfx(sfx_trigger_item, None, None);
+                            global_state.audio.emit_ui_sfx(sfx_trigger_item, None, None);
+                        }
 
                         match inv_event {
                             InventoryUpdateEvent::BlockCollectFailed { pos, reason } => {
@@ -389,6 +418,10 @@ impl SessionState {
                             _ => {},
                         };
                     }
+                    if let Some(pos) = seam_completed {
+                        self.pending_seam_fx = None;
+                        self.seamforge_burst = Some(pos);
+                    }
                 },
                 client::Event::Dialogue(sender_uid, dialogue) => {
                     if let Some(sender) = client.state().ecs().entity_from_uid(sender_uid) {
@@ -411,6 +444,16 @@ impl SessionState {
                 },
                 client::Event::SetViewDistance(_vd) => {},
                 client::Event::Outcome(outcome) => {
+                    if matches!(
+                        &outcome,
+                        Outcome::BossEvent {
+                            kind: BossEventKind::DelveEntered { .. },
+                            ..
+                        }
+                    ) {
+                        // Fade in after the door sends the player into the delve space.
+                        self.scene.screen_fade = -0.5;
+                    }
                     global_state
                         .profile
                         .tutorial
@@ -431,6 +474,31 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
+                client::Event::VoiceState {
+                    from,
+                    from_name,
+                    channel: _,
+                    talking,
+                } => {
+                    if !global_state.settings.voice.muted.is_muted(&from_name) {
+                        self.hud.on_voice_state(from, from_name, talking);
+                    }
+                },
+                client::Event::VoiceFrame {
+                    from,
+                    from_name,
+                    channel: _,
+                    samples,
+                    gain,
+                } => {
+                    if global_state.settings.voice.voice_active()
+                        && !global_state.settings.voice.muted.is_muted(&from_name)
+                    {
+                        let gain = global_state.settings.voice.output_gain(gain);
+                        self.hud.on_voice_frame(from, from_name, gain);
+                        self.voice.play_frame(&samples, gain);
+                    }
+                },
                 client::Event::StartSpectate(spawn_point) => {
                     let server_name = &client.server_info().name;
                     let spawn_point = global_state
@@ -507,6 +575,19 @@ impl SessionState {
             }
         }
 
+        if !global_state.settings.voice.voice_active() {
+            if self.voice.talking() {
+                self.voice.stop_talking();
+                self.hud.set_local_talking(false);
+            }
+            self.voice.clear_playback();
+        } else if self.voice.talking() {
+            let samples = self.voice.drain_captured();
+            if !samples.is_empty() {
+                client.send_voice_frame(self.voice.channel(), samples);
+            }
+        }
+
         Ok(TickAction::Continue)
     }
 
@@ -533,6 +614,7 @@ impl SessionState {
                 | GameInput::SwimDown
                 | GameInput::SwapLoadout
                 | GameInput::ToggleWield
+                | GameInput::ClassSkill
                 | GameInput::Slot1
                 | GameInput::Slot2
                 | GameInput::Slot3
@@ -712,6 +794,24 @@ impl PlayState for SessionState {
                     active_mine_tool,
                     self.viewpoint_entity().0,
                 );
+            let looked_storage_pos = terrain_target.and_then(|tt| {
+                let pos = tt.position_int();
+                let block = client.state().terrain().get(pos).ok().copied();
+                block
+                    .and_then(common::player_storage::StorageTier::from_block)
+                    .map(|_| pos)
+            });
+            let looked_survival = terrain_target
+                .and_then(|tt| {
+                    let pos = tt.position_int();
+                    let block = client.state().terrain().get(pos).ok().copied()?;
+                    Some((
+                        common::survival::is_garden_bed_block(block).then_some(pos),
+                        (block.get_sprite() == Some(common::terrain::SpriteKind::CookingPot))
+                            .then_some(pos),
+                    ))
+                })
+                .unwrap_or((None, None));
             // Normal placement is limited to interaction reach; admin build mode
             // keeps the long target range.
             let build_target = build_target.filter(|build_target| {
@@ -771,6 +871,19 @@ impl PlayState for SessionState {
             }
 
             drop(client);
+
+            self.client
+                .borrow_mut()
+                .set_survival_looked(looked_survival.0, looked_survival.1);
+            if looked_storage_pos != self.last_storage_look {
+                self.last_storage_look = looked_storage_pos;
+                let pos = looked_storage_pos
+                    .unwrap_or(Vec3::new(i32::MIN, i32::MIN, i32::MIN));
+                self.client.borrow_mut().storage_action(
+                    pos,
+                    common::player_storage::StorageAction::Inspect,
+                );
+            }
 
             self.maybe_auto_zoom_lock(
                 global_state.settings.gameplay.zoom_lock,
@@ -1049,6 +1162,21 @@ impl PlayState for SessionState {
                                     self.target_entity,
                                 );
                             },
+                            GameInput::ClassSkill => {
+                                if state && controlling_char {
+                                    self.client.borrow_mut().cast_class_skill(0);
+                                }
+                            },
+                            GameInput::ClassSkill2 => {
+                                if state && controlling_char {
+                                    self.client.borrow_mut().cast_class_skill(1);
+                                }
+                            },
+                            GameInput::ClassSkill3 => {
+                                if state && controlling_char {
+                                    self.client.borrow_mut().cast_class_skill(2);
+                                }
+                            },
                             GameInput::ToggleWield => {
                                 if state && controlling_char {
                                     let mut client = self.client.borrow_mut();
@@ -1138,8 +1266,60 @@ impl PlayState for SessionState {
                             },
                             GameInput::Interact => {
                                 if state {
+                                    let survival_action = {
+                                        let client = self.client.borrow();
+                                        if let Some(pos) = client.survival_looked_bed() {
+                                        if let Some(bed) = client
+                                            .survival_view()
+                                            .beds
+                                            .iter()
+                                            .find(|bed| bed.pos == pos)
+                                        {
+                                            if bed.ready {
+                                                Some(common::survival::SurvivalAction::Harvest {
+                                                    pos,
+                                                })
+                                            } else if !bed.watered {
+                                                Some(common::survival::SurvivalAction::Water {
+                                                    pos,
+                                                })
+                                            } else {
+                                                None
+                                            }
+                                        } else {
+                                            let player_entity = client.entity();
+                                            let inventories = client.inventories();
+                                            let inventory = inventories.get(player_entity);
+                                            inventory.and_then(|inventory| {
+                                                inventory.slots_with_id().find_map(
+                                                    |(slot, inv_slot)| {
+                                                        inv_slot
+                                                            .as_ref()
+                                                            .filter(|item| {
+                                                                item.item_definition_id()
+                                                                    .itemdef_id()
+                                                                    .is_some_and(
+                                                                        common::survival::is_seed_item_id,
+                                                                    )
+                                                            })
+                                                            .map(|_| {
+                                                                common::survival::SurvivalAction::PlantSeed {
+                                                                    pos,
+                                                                    slot,
+                                                                }
+                                                            })
+                                                    },
+                                                )
+                                            })
+                                        }
+                                        } else {
+                                            None
+                                        }
+                                    };
                                     let mut client = self.client.borrow_mut();
-                                    if let Some((_, interactable)) =
+                                    if let Some(action) = survival_action {
+                                        client.survival_action(action);
+                                    } else if let Some((_, interactable)) =
                                         self.interactables.input_map.get(&GameInput::Interact)
                                     {
                                         match interactable {
@@ -1843,7 +2023,8 @@ impl PlayState for SessionState {
                 match event {
                     HudEvent::SendMessage(msg) => {
                         // TODO: Handle result
-                        self.client.borrow_mut().send_chat(msg);
+                        let channel = self.hud.comm_channel();
+                        self.client.borrow_mut().send_comm_chat(channel, msg);
                     },
                     HudEvent::SendCommand(name, args) => {
                         match run_command(self, global_state, &name, args) {
@@ -1879,6 +2060,24 @@ impl PlayState for SessionState {
                         self.client.borrow_mut().remove_buff(buff_id);
                     },
                     HudEvent::LeaveStance => self.client.borrow_mut().leave_stance(),
+                    HudEvent::RacePick { race_id, color } => {
+                        self.client.borrow_mut().pick_race(race_id, color);
+                    },
+                    HudEvent::ClassPick(path_id) => {
+                        self.client.borrow_mut().pick_class(path_id);
+                    },
+                    HudEvent::OutfitSet { slot, cosmetic_id } => {
+                        self.client.borrow_mut().set_cosmetic(slot, cosmetic_id);
+                    },
+                    HudEvent::OutfitFinish => {
+                        self.client.borrow_mut().finish_outfit();
+                    },
+                    HudEvent::ClassSkillUnlock(skill_id) => {
+                        self.client.borrow_mut().unlock_class_skill(skill_id);
+                    },
+                    HudEvent::ClassSkillAssign(slot, skill_id) => {
+                        self.client.borrow_mut().assign_class_skill(slot, skill_id);
+                    },
                     HudEvent::UnlockSkill(skill) => {
                         self.client.borrow_mut().unlock_skill(skill);
                     },
@@ -2227,7 +2426,10 @@ impl PlayState for SessionState {
                         temper,
                         craft_sprite,
                     } => {
-                        self.client.borrow_mut().seam_fuse_items(
+                        let seam_fx_pos = craft_sprite
+                            .as_ref()
+                            .map(|p| p.pos.as_::<f32>() + Vec3::new(0.5, 0.5, 0.9));
+                        let sent = self.client.borrow_mut().seam_fuse_items(
                             first_slot,
                             first_trait,
                             second_slot,
@@ -2235,6 +2437,13 @@ impl PlayState for SessionState {
                             temper,
                             craft_sprite,
                         );
+                        if sent && let Some(pos) = seam_fx_pos {
+                            self.pending_seam_fx =
+                                Some((pos, self.client.borrow().get_tick()));
+                        }
+                    },
+                    HudEvent::ResearchEra { craft_sprite } => {
+                        self.client.borrow_mut().research_era(craft_sprite);
                     },
                     HudEvent::SalvageItem { slot, salvage_pos } => {
                         self.client.borrow_mut().salvage_item(slot, salvage_pos);
@@ -2288,6 +2497,58 @@ impl PlayState for SessionState {
                     HudEvent::KingdomAction(action) => {
                         self.client.borrow_mut().send_kingdom_action(action);
                     },
+                    HudEvent::StorageAction { pos, action } => {
+                        self.client.borrow_mut().storage_action(pos, action);
+                    },
+                    HudEvent::SurvivalAction(action) => {
+                        self.client.borrow_mut().survival_action(action);
+                    },
+                    HudEvent::VoiceState { channel, talking } => {
+                        if talking {
+                            if !global_state.settings.voice.voice_active() {
+                                self.hud.set_local_talking(false);
+                            } else if !self.voice.start_talking(channel) {
+                                self.hud.set_local_talking(false);
+                                if self.voice.mark_unavailable_once() {
+                                    self.hud.new_message(ChatType::Meta.into_msg(
+                                        Content::localized("hud-comm-voice-unavailable"),
+                                    ));
+                                }
+                            } else {
+                                self.client.borrow_mut().send_voice_state(channel, true);
+                            }
+                        } else {
+                            self.voice.stop_talking();
+                            self.client.borrow_mut().send_voice_state(channel, false);
+                        }
+                    },
+                    HudEvent::Emote(emote) => {
+                        self.client.borrow_mut().send_emote(emote);
+                    },
+                    HudEvent::ModsAction(action) => {
+                        let dir = common::mods::default_mods_dir();
+                        let folders = common::mods::ordered_folder_names(
+                            &dir,
+                            &global_state.settings.mods,
+                        );
+                        match action {
+                            common::mods::ModAction::Toggle(folder) => {
+                                let enable = global_state.settings.mods.is_disabled(&folder);
+                                global_state.settings.mods.set_enabled(&folder, enable);
+                            },
+                            common::mods::ModAction::MoveUp(folder) => {
+                                global_state.settings.mods.move_mod(&folder, -1, &folders);
+                            },
+                            common::mods::ModAction::MoveDown(folder) => {
+                                global_state.settings.mods.move_mod(&folder, 1, &folders);
+                            },
+                            common::mods::ModAction::Reload => {},
+                        }
+                        self.hud.refresh_mods(&global_state.settings.mods);
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
+                    },
                 }
             }
 
@@ -2333,6 +2594,11 @@ impl PlayState for SessionState {
 
                 // Runs if either in a multiplayer server or the singleplayer server is unpaused
                 if !global_state.paused() {
+                    if let Some(pos) = self.seamforge_burst.take() {
+                        self.scene
+                            .particle_mgr_mut()
+                            .spawn_seamforge_fusion(&scene_data, pos);
+                    }
                     self.scene.maintain(
                         global_state.window.renderer_mut(),
                         &mut global_state.audio,

@@ -54,3 +54,5 @@ hud-map-sahagin = Isla Sahagin
 hud-map-myrmidon = Mazmorra Mirmidón
 hud-map-terracotta = Ruinas terracota
 hud-map-vampire_castle = Castillo Vampiro
+
+hud-map-delve = Delve

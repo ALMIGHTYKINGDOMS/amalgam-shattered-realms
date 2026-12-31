@@ -31,3 +31,4 @@ hud-map-zoom_minimap_explanation =
     sokkal részletesebb képet
     fogsz kapni a körülötted
     lévő területről
+hud-map-delve = Delve

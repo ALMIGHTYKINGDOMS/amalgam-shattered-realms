@@ -41,3 +41,5 @@ hud-map-sahagin = 撒哈金島
 hud-map-terracotta = 陶俑遺跡
 hud-map-vampire_castle = 吸血鬼城堡
 hud-map-placed_by = 由 { $name } 放置
+
+hud-map-delve = Delve

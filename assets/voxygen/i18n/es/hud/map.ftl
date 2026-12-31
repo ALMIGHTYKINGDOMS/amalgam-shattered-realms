@@ -54,3 +54,5 @@ hud-map-glider_course = Ruta de Planeador
 hud-map-glider_courses = Rutas de Planeador
 hud-map-myrmidon = Mazmorra Mirmidón
 hud-map-vampire_castle = Castillo Vampiro
+
+hud-map-delve = Delve

@@ -54,3 +54,5 @@ hud-map-sahagin = 萨哈金岛屿
 hud-map-myrmidon = 迈密敦地牢
 hud-map-terracotta = 陶俑遗迹
 hud-map-vampire_castle = 吸血鬼城堡
+
+hud-map-delve = Delve

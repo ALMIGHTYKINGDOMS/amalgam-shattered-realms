@@ -1,15 +1,24 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
+mod boss_feedback;
 mod buffs;
 mod change_notification;
 mod chat;
+mod comm;
+mod mods_panel;
+mod class_choice;
+mod class_icon_map;
+mod class_skills;
+mod class_tree;
 mod crafting;
 mod diary;
 mod esc_menu;
 mod group;
 mod hotbar;
 mod kingdom_panel;
+mod storage;
+mod survival;
 mod loot_scroller;
 mod map;
 mod minimap;
@@ -18,6 +27,8 @@ mod overitem;
 mod popup;
 mod prompt_dialog;
 mod quest;
+mod race_choice;
+mod outfit_choice;
 mod settings_window;
 mod skillbar;
 mod slot_grid;
@@ -41,10 +52,14 @@ pub use settings_window::ScaleChange;
 pub use subtitles::Subtitle;
 
 use bag::BagManager;
+use boss_feedback::BossFeedbackState;
 use buffs::BuffsBar;
 use change_notification::{ChangeNotification, NotificationReason};
 use chat::Chat;
 use chrono::NaiveTime;
+use class_choice::ClassChoice;
+use class_skills::ClassSkillBar;
+use class_tree::ClassTree;
 use crafting::Crafting;
 use diary::{Diary, SelectedSkillTree};
 use esc_menu::EscMenu;
@@ -52,12 +67,18 @@ use group::Group;
 use img_ids::Imgs;
 use item_imgs::ItemImgs;
 use kingdom_panel::KingdomPanel;
+use mods_panel::ModsPanel;
+use comm::{CommHud, EmoteWheel};
+use storage::{StorageLook, StoragePanel};
+use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
 use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
 use popup::Popup;
 use prompt_dialog::PromptDialog;
 use quest::Quest;
+use race_choice::RaceChoice;
+use outfit_choice::OutfitChoice;
 use serde::{Deserialize, Serialize};
 use settings_window::{SettingsTab, SettingsWindow};
 use skillbar::Skillbar;
@@ -82,7 +103,8 @@ use crate::{
     session::{
         interactable::{self, BlockInteraction, EntityInteraction},
         settings_change::{
-            Audio, Chat as ChatChange, Interface as InterfaceChange, Inventory, SettingsChange,
+            Audio, Chat as ChatChange, Graphics, Interface as InterfaceChange, Inventory,
+            SettingsChange,
         },
     },
     settings::chat::ChatFilter,
@@ -116,7 +138,8 @@ use common::{
     consts::{MAX_NPCINTERACT_RANGE, MAX_PICKUP_RANGE},
     link::Is,
     mounting::{Mount, Rider, VolumePos},
-    outcome::Outcome,
+    player_comm::{CommChannel, Emote},
+    outcome::{BossEventKind, Outcome},
     recipe::RecipeBookManifest,
     resources::{BattleMode, Secs, Time},
     rtsim,
@@ -311,12 +334,24 @@ widget_ids! {
         popup,
         minimap,
         prompt_dialog,
+        race_choice,
+        outfit_choice,
+        class_choice,
+        class_tree,
+        class_skill_bar,
         bag,
         trade,
         social,
         quest,
         diary,
         kingdom_panel,
+        mods_panel,
+        storage_panel,
+        storage_look,
+        survival_hover,
+        survival_cooking,
+        comm_hud,
+        emote_wheel,
         skillbar,
         buttons,
         buffs,
@@ -357,6 +392,28 @@ widget_ids! {
         tut_arrow,
         tut_arrow_txt_bg,
         tut_arrow_txt,
+
+        // Boss fight feedback and realm notices
+        boss_bar_bg,
+        boss_bar_fill,
+        boss_bar_name,
+        boss_bar_scale,
+        boss_enrage_flash,
+        boss_bar2_bg,
+        boss_bar2_fill,
+        boss_bar2_name,
+        boss_bar2_scale,
+        boss_bar2_enrage_flash,
+        boss_kill_banner_bg,
+        boss_kill_banner_text,
+        boss_phase_banner_bg,
+        boss_phase_banner_text,
+        boss_delve_notice_bg,
+        boss_delve_notice_text,
+        boss_notice_bg,
+        boss_notice_text,
+        boss_hazard_bg,
+        boss_hazard_text,
     }
 }
 
@@ -735,6 +792,9 @@ pub enum Event {
         temper: common::seamcraft::Temper,
         craft_sprite: Option<VolumePos>,
     },
+    ResearchEra {
+        craft_sprite: Option<VolumePos>,
+    },
     RepairItem {
         item: Slot,
         sprite_pos: VolumePos,
@@ -748,6 +808,12 @@ pub enum Event {
     RemoveBuff(BuffKind),
     LeaveStance,
     UnlockSkill(Skill),
+    RacePick { race_id: String, color: u8 },
+    OutfitSet { slot: u8, cosmetic_id: Option<String> },
+    OutfitFinish,
+    ClassPick(String),
+    ClassSkillUnlock(String),
+    ClassSkillAssign(u8, String),
     SelectExpBar(Option<SkillGroupKind>),
 
     RequestSiteInfo(SiteId),
@@ -759,6 +825,17 @@ pub enum Event {
     Dialogue(EcsEntity, rtsim::Dialogue),
     SetBattleMode(BattleMode),
     KingdomAction(common::kingdom::KingdomAction),
+    StorageAction {
+        pos: Vec3<i32>,
+        action: common::player_storage::StorageAction,
+    },
+    SurvivalAction(common::survival::SurvivalAction),
+    VoiceState {
+        channel: CommChannel,
+        talking: bool,
+    },
+    Emote(Emote),
+    ModsAction(common::mods::ModAction),
 }
 
 // TODO: Are these the possible layouts we want?
@@ -935,6 +1012,14 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
+    storage: bool,
+    survival_cooking: bool,
+    mods: bool,
+    emote_wheel: bool,
+    race_choice: bool,
+    outfit_choice: bool,
+    class_choice: bool,
+    class_tree: bool,
     group: bool,
     quest: bool,
     group_menu: bool,
@@ -977,6 +1062,14 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
+            storage: false,
+            survival_cooking: false,
+            mods: false,
+            emote_wheel: false,
+            race_choice: false,
+            outfit_choice: false,
+            class_choice: false,
+            class_tree: false,
             group: false,
             quest: false,
             group_menu: false,
@@ -1175,6 +1268,36 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
+    fn mods(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.mods = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn toggle_mods(&mut self) { self.mods(!self.mods) }
+
+    fn class_tree(&mut self, open: bool) {
+        self.class_tree = open;
+        if open {
+            self.diary = false;
+            self.show_want_grab();
+        } else {
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn toggle_class_tree(&mut self) { self.class_tree(!self.class_tree); }
+
+    fn show_want_grab(&mut self) { self.want_grab = true; }
 
     fn toggle_ui(&mut self) { self.ui = !self.ui; }
 
@@ -1208,6 +1331,14 @@ impl Show {
             || self.crafting
             || self.diary
             || self.kingdom
+            || self.storage
+            || self.survival_cooking
+            || self.mods
+            || self.emote_wheel
+            || self.race_choice
+            || self.outfit_choice
+            || self.class_choice
+            || self.class_tree
             || self.intro
             || self.quest
             || !matches!(self.open_windows, Windows::None)
@@ -1224,6 +1355,9 @@ impl Show {
             self.quest = false;
             self.diary = false;
             self.kingdom = false;
+            self.storage = false;
+            self.mods = false;
+            self.emote_wheel = false;
             self.crafting = false;
             self.open_windows = Windows::None;
             self.want_grab = true;
@@ -1405,6 +1539,7 @@ pub struct Hud {
     events: Vec<Event>,
     menu_events: Vec<MenuInput>,
     crosshair_opacity: f32,
+    boss_feedback: BossFeedbackState,
     floaters: Floaters,
     voxel_minimap: VoxelMinimap,
     map_drag: Vec2<f64>,
@@ -1412,7 +1547,37 @@ pub struct Hud {
     clear_chat: bool,
     current_dialogue: Option<(EcsEntity, Instant, rtsim::Dialogue<true>)>,
     extra_markers: Vec<map::ExtraMarker>,
+    class_tree_selected: usize,
+    class_choice_selected: usize,
+    race_choice_selected: usize,
+    race_choice_color: usize,
+    outfit_choice_slot: usize,
+    outfit_choice_selected: usize,
+    class_tree_pending: Vec<ClassTreeKey>,
     kingdom_view: Option<common::kingdom::KingdomView>,
+    storage_view: Option<common::player_storage::StorageView>,
+    storage_look: Option<common::player_storage::StorageInfo>,
+    survival_view: common::survival::SurvivalSnapshot,
+    survival_looked_bed: Option<Vec3<i32>>,
+    survival_looked_pot: Option<Vec3<i32>>,
+    survival_counts: HashMap<String, u32>,
+    mods_result: Option<common::mods::ModLoadResult>,
+    comm_channel: CommChannel,
+    local_talking: bool,
+    voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+}
+
+#[derive(Clone, Copy)]
+enum ClassTreeKey {
+    Up,
+    Down,
+    Unlock,
+    Assign(u8),
+    ChoiceUp,
+    ChoiceDown,
+    ChoiceConfirm,
+    ChoicePrev,
+    ChoiceNext,
 }
 
 impl Hud {
@@ -1518,6 +1683,7 @@ impl Hud {
             events: Vec::new(),
             menu_events: Vec::new(),
             crosshair_opacity: 0.0,
+            boss_feedback: BossFeedbackState::default(),
             floaters: Floaters {
                 exp_floaters: Vec::new(),
                 skill_point_displays: Vec::new(),
@@ -1529,11 +1695,53 @@ impl Hud {
             clear_chat: false,
             current_dialogue: None,
             extra_markers: Vec::new(),
+            class_tree_selected: 0,
+            class_choice_selected: 0,
+            race_choice_selected: 0,
+            race_choice_color: 0,
+            outfit_choice_slot: 0,
+            outfit_choice_selected: 0,
+            class_tree_pending: Vec::new(),
             kingdom_view: None,
+            storage_view: None,
+            storage_look: None,
+            survival_view: common::survival::SurvivalSnapshot::default(),
+            survival_looked_bed: None,
+            survival_looked_pot: None,
+            survival_counts: HashMap::new(),
+            mods_result: None,
+            comm_channel: CommChannel::default(),
+            local_talking: false,
+            voice_speakers: HashMap::new(),
         }
     }
 
     pub fn clear_chat(&mut self) { self.clear_chat = true; }
+
+    pub fn comm_channel(&self) -> CommChannel { self.comm_channel }
+
+    pub fn set_local_talking(&mut self, talking: bool) { self.local_talking = talking; }
+
+    pub fn on_voice_state(&mut self, from: Uid, from_name: String, talking: bool) {
+        if talking {
+            self.voice_speakers.insert(
+                from,
+                (from_name, Instant::now() + Duration::from_secs(2), 1.0),
+            );
+        } else {
+            self.voice_speakers.remove(&from);
+        }
+    }
+
+    pub fn on_voice_frame(&mut self, from: Uid, from_name: String, gain: f32) {
+        let until = Instant::now() + Duration::from_millis(700);
+        let entry = self
+            .voice_speakers
+            .entry(from)
+            .or_insert((from_name, until, gain));
+        entry.1 = until;
+        entry.2 = gain;
+    }
 
     pub fn set_prompt_dialog(&mut self, prompt_dialog: PromptDialogSettings) {
         self.show.prompt_dialog = Some(prompt_dialog);
@@ -1549,6 +1757,25 @@ impl Hud {
 
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
+    }
+
+    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+        let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
+        for message in &result.skipped {
+            tracing::warn!("{}", message);
+        }
+        self.mods_result = Some(result);
+    }
+
+    pub fn close_storage(&mut self) {
+        if let Some(view) = self.storage_view.take() {
+            self.events.push(Event::StorageAction {
+                pos: view.info.pos,
+                action: common::player_storage::StorageAction::Close,
+            });
+        }
+        self.show.storage = false;
+        self.show.want_grab = !self.show.any_window_requires_cursor();
     }
 
     pub fn update_fonts(&mut self, i18n: &Localization) {
@@ -1584,6 +1811,166 @@ impl Hud {
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
         let mut events = core::mem::take(&mut self.events);
+        self.survival_view = client.survival_view().clone();
+        self.survival_looked_bed = client.survival_looked_bed();
+        self.survival_looked_pot = client.survival_looked_pot();
+        if self.show.survival_cooking && self.survival_looked_pot.is_none() {
+            self.show.survival_cooking = false;
+            self.show.want_grab = !self.show.any_window_requires_cursor();
+        }
+        self.survival_counts.clear();
+        if let Some(inventory) = client.inventories().get(info.viewpoint_entity) {
+            for item in inventory.slots().flatten() {
+                if let Some(id) = item.item_definition_id().itemdef_id() {
+                    *self.survival_counts.entry(id.to_string()).or_insert(0) += item.amount();
+                }
+            }
+        }
+        if self.show.race_choice && !self.class_tree_pending.is_empty() {
+            let pending = core::mem::take(&mut self.class_tree_pending);
+            let defs = common::race::all_race_defs();
+            let count = defs.len();
+            for action in pending {
+                match action {
+                    ClassTreeKey::ChoiceUp => {
+                        self.race_choice_selected = self.race_choice_selected.saturating_sub(1);
+                        self.race_choice_color = 0;
+                    },
+                    ClassTreeKey::ChoiceDown => {
+                        if count > 0 {
+                            self.race_choice_selected =
+                                (self.race_choice_selected + 1).min(count - 1);
+                        }
+                        self.race_choice_color = 0;
+                    },
+                    ClassTreeKey::ChoicePrev | ClassTreeKey::ChoiceNext => {
+                        if let Some(def) = defs.get(self.race_choice_selected) {
+                            let colors = def.appearance.color_choices.len().max(1);
+                            if matches!(action, ClassTreeKey::ChoiceNext) {
+                                self.race_choice_color = (self.race_choice_color + 1) % colors;
+                            } else {
+                                self.race_choice_color =
+                                    (self.race_choice_color + colors - 1) % colors;
+                            }
+                        }
+                    },
+                    ClassTreeKey::ChoiceConfirm => {
+                        if let Some(def) = defs.get(self.race_choice_selected) {
+                            events.push(Event::RacePick {
+                                race_id: def.id.clone(),
+                                color: self.race_choice_color as u8,
+                            });
+                        }
+                    },
+                    _ => {},
+                }
+            }
+        }
+        if !self.show.race_choice && self.show.class_choice && !self.class_tree_pending.is_empty() {
+            let pending = core::mem::take(&mut self.class_tree_pending);
+            let defs = common::class_path::all_path_defs();
+            let count = defs.len();
+            for action in pending {
+                match action {
+                    ClassTreeKey::ChoiceUp => {
+                        self.class_choice_selected = self.class_choice_selected.saturating_sub(1);
+                    },
+                    ClassTreeKey::ChoiceDown => {
+                        if count > 0 {
+                            self.class_choice_selected =
+                                (self.class_choice_selected + 1).min(count - 1);
+                        }
+                    },
+                    ClassTreeKey::ChoiceConfirm => {
+                        if let Some(def) = defs.get(self.class_choice_selected) {
+                            events.push(Event::ClassPick(def.id.clone()));
+                        }
+                    },
+                    _ => {},
+                }
+            }
+        }
+        if self.show.outfit_choice && !self.class_tree_pending.is_empty() {
+            let pending = core::mem::take(&mut self.class_tree_pending);
+            let slot = common::cosmetic::CosmeticSlot::ALL
+                .get(self.outfit_choice_slot)
+                .copied()
+                .unwrap_or(common::cosmetic::CosmeticSlot::Head);
+            let defs: Vec<_> = common::cosmetic::all_cosmetic_defs()
+                .iter()
+                .filter(|d| d.slot == slot)
+                .collect();
+            for action in pending {
+                match action {
+                    ClassTreeKey::ChoiceUp => {
+                        self.outfit_choice_selected = self.outfit_choice_selected.saturating_sub(1);
+                    },
+                    ClassTreeKey::ChoiceDown => {
+                        self.outfit_choice_selected =
+                            (self.outfit_choice_selected + 1).min(defs.len());
+                    },
+                    ClassTreeKey::ChoicePrev => {
+                        self.outfit_choice_slot = (self.outfit_choice_slot
+                            + common::cosmetic::CosmeticSlot::ALL.len()
+                            - 1)
+                            % common::cosmetic::CosmeticSlot::ALL.len();
+                        self.outfit_choice_selected = 0;
+                    },
+                    ClassTreeKey::ChoiceNext => {
+                        self.outfit_choice_slot = (self.outfit_choice_slot + 1)
+                            % common::cosmetic::CosmeticSlot::ALL.len();
+                        self.outfit_choice_selected = 0;
+                    },
+                    ClassTreeKey::ChoiceConfirm => {
+                        let cosmetic_id = if self.outfit_choice_selected == 0 {
+                            None
+                        } else {
+                            defs.get(self.outfit_choice_selected - 1)
+                                .map(|d| d.id.clone())
+                        };
+                        events.push(Event::OutfitSet {
+                            slot: slot.as_u8(),
+                            cosmetic_id,
+                        });
+                    },
+                    _ => {},
+                }
+            }
+        }
+        if self.show.class_tree && !self.class_tree_pending.is_empty() {
+            let pending = core::mem::take(&mut self.class_tree_pending);
+            let ecs = client.state().ecs();
+            let class_paths = ecs.read_storage::<comp::ClassPath>();
+            if let Some(class_path) = class_paths.get(info.viewpoint_entity)
+                && let Some(def) = class_path.def()
+            {
+                let count = def.skills.len();
+                for action in pending {
+                    match action {
+                        ClassTreeKey::Up => {
+                            self.class_tree_selected = self.class_tree_selected.saturating_sub(1);
+                        },
+                        ClassTreeKey::Down => {
+                            if count > 0 {
+                                self.class_tree_selected =
+                                    (self.class_tree_selected + 1).min(count - 1);
+                            }
+                        },
+                        ClassTreeKey::Unlock => {
+                            if let Some(skill) = def.skills.get(self.class_tree_selected) {
+                                events.push(Event::ClassSkillUnlock(skill.id.clone()));
+                            }
+                        },
+                        ClassTreeKey::Assign(slot) => {
+                            if let Some(skill) = def.skills.get(self.class_tree_selected) {
+                                events.push(Event::ClassSkillAssign(slot, skill.id.clone()));
+                            }
+                        },
+                        _ => {},
+                    }
+                }
+            }
+        }
         if global_state.settings.interface.map_show_voxel_map {
             self.voxel_minimap.maintain(client, &mut self.ui);
         }
@@ -1763,6 +2150,16 @@ impl Hud {
                     .set(self.ids.crosshair_charge, ui_widgets);
                 }
             }
+
+            boss_feedback::update(
+                &mut self.boss_feedback,
+                &mut self.ids,
+                &self.fonts,
+                client,
+                i18n,
+                dt,
+                ui_widgets,
+            );
 
             // Max amount the sct font size increases when "flashing"
             const FLASH_MAX: u32 = 2;
@@ -2562,6 +2959,10 @@ impl Hud {
                             hardcore: hardcore.contains(entity),
                             stance,
                             marked: is_marked,
+                            talking: self
+                                .voice_speakers
+                                .get(uid)
+                                .is_some_and(|(_, until, _)| *until > now),
                         });
                         // Only render bubble if nearby or if its me and setting is on
                         let bubble = if (dist_sqr < SPEECH_BUBBLE_RANGE.powi(2) && !is_me)
@@ -3503,6 +3904,15 @@ impl Hud {
                                 .map(|(pos, _sprite)| pos),
                         });
                     },
+                    crafting::Event::ResearchEra => {
+                        events.push(Event::ResearchEra {
+                            craft_sprite: self
+                                .show
+                                .crafting_fields
+                                .craft_sprite
+                                .map(|(pos, _sprite)| pos),
+                        });
+                    },
                     crafting::Event::Close => {
                         self.show.stats = false;
                         self.show.crafting(false);
@@ -4015,6 +4425,169 @@ impl Hud {
             }
         }
 
+        // Class skill bar and skill tree
+        {
+            let class_paths = ecs.read_storage::<comp::ClassPath>();
+            let races = ecs.read_storage::<comp::Race>();
+            let outfits = ecs.read_storage::<comp::Outfit>();
+            let energies = ecs.read_storage::<comp::Energy>();
+            let time = ecs.read_resource::<Time>().0;
+            self.show.race_choice = races
+                .get(info.viewpoint_entity)
+                .map_or(true, |race| race.race.is_none());
+            if self.show.race_choice {
+                self.show.want_grab = true;
+                self.show.class_choice = false;
+                let defs = common::race::all_race_defs();
+                if let Some(def) = defs.get(self.race_choice_selected) {
+                    let colors = def.appearance.color_choices.len().max(1);
+                    self.race_choice_color %= colors;
+                }
+                for event in RaceChoice::new(
+                    &self.imgs,
+                    &self.fonts,
+                    i18n,
+                    self.race_choice_selected,
+                    self.race_choice_color,
+                )
+                .set(self.ids.race_choice, ui_widgets)
+                {
+                    match event {
+                        race_choice::Event::Select(index) => {
+                            if index != self.race_choice_selected {
+                                self.race_choice_selected = index;
+                                self.race_choice_color = 0;
+                            }
+                        },
+                        race_choice::Event::CycleColor(delta) => {
+                            if let Some(def) = defs.get(self.race_choice_selected) {
+                                let colors = def.appearance.color_choices.len().max(1);
+                                self.race_choice_color = (self.race_choice_color
+                                    + if delta < 0 { colors - 1 } else { 1 })
+                                    % colors;
+                            }
+                        },
+                        race_choice::Event::Choose { race_id, color } => {
+                            events.push(Event::RacePick { race_id, color });
+                        },
+                    }
+                }
+            }
+            if let Some(class_path) = class_paths.get(info.viewpoint_entity) {
+                let energy = energies
+                    .get(info.viewpoint_entity)
+                    .map(|e| e.current())
+                    .unwrap_or(0.0);
+                self.show.class_choice =
+                    !self.show.race_choice && class_path.path.is_none();
+                if !self.show.race_choice
+                    && class_path.path.is_some()
+                    && outfits
+                        .get(info.viewpoint_entity)
+                        .is_some_and(|o| !o.is_prompted())
+                {
+                    self.show.outfit_choice = true;
+                }
+                if self.show.outfit_choice
+                    && let Some(outfit) = outfits.get(info.viewpoint_entity)
+                {
+                    self.show.want_grab = true;
+                    self.show.class_choice = false;
+                    for event in OutfitChoice::new(
+                        &self.imgs,
+                        &self.fonts,
+                        i18n,
+                        outfit,
+                        self.outfit_choice_slot,
+                        self.outfit_choice_selected,
+                    )
+                    .set(self.ids.outfit_choice, ui_widgets)
+                    {
+                        match event {
+                            outfit_choice::Event::SelectSlot(i) => {
+                                self.outfit_choice_slot = i;
+                                self.outfit_choice_selected = 0;
+                            },
+                            outfit_choice::Event::Select(i) => {
+                                self.outfit_choice_selected = i;
+                            },
+                            outfit_choice::Event::Choose(id) => {
+                                let slot = common::cosmetic::CosmeticSlot::ALL
+                                    .get(self.outfit_choice_slot)
+                                    .copied()
+                                    .unwrap_or(common::cosmetic::CosmeticSlot::Head);
+                                events.push(Event::OutfitSet {
+                                    slot: slot.as_u8(),
+                                    cosmetic_id: id,
+                                });
+                            },
+                            outfit_choice::Event::Finish => {
+                                self.show.outfit_choice = false;
+                                events.push(Event::OutfitFinish);
+                            },
+                        }
+                    }
+                }
+                if self.show.class_choice {
+                    self.show.want_grab = true;
+                }
+                if class_path.path.is_some() {
+                    ClassSkillBar::new(
+                        &self.imgs,
+                        &self.fonts,
+                        class_path,
+                        energy,
+                        time,
+                    )
+                    .set(self.ids.class_skill_bar, ui_widgets);
+                }
+                if !self.show.race_choice && self.show.class_choice {
+                    for event in ClassChoice::new(
+                        &self.imgs,
+                        &self.fonts,
+                        self.class_choice_selected,
+                    )
+                    .set(self.ids.class_choice, ui_widgets)
+                    {
+                        match event {
+                            class_choice::Event::Select(index) => {
+                                self.class_choice_selected = index;
+                            },
+                            class_choice::Event::Choose(path_id) => {
+                                events.push(Event::ClassPick(path_id));
+                            },
+                        }
+                    }
+                } else if !self.show.race_choice && self.show.class_tree {
+                    for event in ClassTree::new(
+                        &self.imgs,
+                        &self.fonts,
+                        class_path,
+                        self.class_tree_selected,
+                    )
+                    .set(self.ids.class_tree, ui_widgets)
+                    {
+                        match event {
+                            class_tree::Event::Select(index) => {
+                                self.class_tree_selected = index;
+                            },
+                            class_tree::Event::Unlock(skill_id) => {
+                                events.push(Event::ClassSkillUnlock(skill_id));
+                            },
+                            class_tree::Event::Assign(slot, skill_id) => {
+                                events.push(Event::ClassSkillAssign(slot, skill_id));
+                            },
+                            class_tree::Event::Close => {
+                                self.show.class_tree(false);
+                                self.show.want_grab = true;
+                                self.force_ungrab = false;
+                            },
+                        }
+                    }
+                }
+            }
+        }
+
         // Kingdom panel
         if self.show.kingdom {
             for event in KingdomPanel::new(
@@ -4033,13 +4606,167 @@ impl Hud {
                     kingdom_panel::Event::RecruitUnit(kind) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RecruitUnit(kind),
                     )),
+                    kingdom_panel::Event::DeclareWar(target) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::DeclareWar(target),
+                    )),
+                    kingdom_panel::Event::MakePeace => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::MakePeace,
+                    )),
+                    kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::RallyArmy,
+                    )),
                 }
             }
         }
+        // Mods screen
+        if self.show.mods {
+            for event in ModsPanel::new(
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                self.mods_result.as_ref(),
+            )
+            .set(self.ids.mods_panel, ui_widgets)
+            {
+                match event {
+                    mods_panel::Event::Action(action) => events.push(Event::ModsAction(action)),
+                    mods_panel::Event::Close => {
+                        self.show.mods = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    },
+                }
+            }
+        }
+        // Storage window and nearby storage info
+        let mut storage_events = Vec::new();
+        if self.show.storage {
+            if let Some(view) = self.storage_view.as_ref() {
+                for event in StoragePanel::new(
+                    &self.imgs,
+                    &self.fonts,
+                    i18n,
+                    &self.item_i18n,
+                    view,
+                )
+                .set(self.ids.storage_panel, ui_widgets)
+                {
+                    storage_events.push(event);
+                }
+            }
+        } else {
+            StorageLook::new(&self.fonts, i18n, self.storage_look.as_ref())
+                .set(self.ids.storage_look, ui_widgets);
+        }
+        for event in storage_events {
+            match event {
+                storage::Event::Close => {
+                    if let Some(view) = self.storage_view.take() {
+                        events.push(Event::StorageAction {
+                            pos: view.info.pos,
+                            action: common::player_storage::StorageAction::Close,
+                        });
+                    }
+                    self.show.storage = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
+                },
+                storage::Event::Action(action) => {
+                    let pos = self
+                        .storage_view
+                        .as_ref()
+                        .map(|view| view.info.pos)
+                        .or_else(|| self.storage_look.as_ref().map(|info| info.pos));
+                    if let Some(pos) = pos {
+                        events.push(Event::StorageAction { pos, action });
+                    }
+                },
+            }
+        }
+        // Survival garden hover and cooking pot screen
+        let survival_bed = self
+            .survival_looked_bed
+            .and_then(|pos| self.survival_view.beds.iter().find(|bed| bed.pos == pos));
+        SurvivalHover::new(
+            &self.fonts,
+            i18n,
+            self.survival_looked_bed,
+            survival_bed,
+        )
+        .set(self.ids.survival_hover, ui_widgets);
+        if self.show.survival_cooking
+            && let Some(pot_pos) = self.survival_looked_pot
+        {
+            let job = self
+                .survival_view
+                .cooking
+                .iter()
+                .find(|job| job.pot_pos == pot_pos);
+            let all_recipes = common::survival::all_cooking_recipes();
+            let counts: std::collections::HashMap<String, u32> = self
+                .survival_counts
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect();
+            let cookable = common::survival::filter_cookable_recipes(&all_recipes, &counts);
+            for cooking_event in SurvivalCooking::new(
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                job,
+                &cookable,
+            )
+            .set(self.ids.survival_cooking, ui_widgets)
+            {
+                match cooking_event {
+                    CookingEvent::Close => {
+                        self.show.survival_cooking = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    },
+                    CookingEvent::Cook(recipe_key) => {
+                        events.push(Event::SurvivalAction(
+                            common::survival::SurvivalAction::Cook {
+                                pos: pot_pos,
+                                recipe_key,
+                            },
+                        ));
+                    },
+                }
+            }
+        }
+        // Communication HUD and emote wheel
+        CommHud::new(
+            &self.fonts,
+            i18n,
+            self.comm_channel,
+            self.local_talking,
+            global_state.settings.voice.voice_active(),
+        )
+        .set(self.ids.comm_hud, ui_widgets);
+        if self.show.emote_wheel {
+            for event in EmoteWheel::new(&self.imgs, &self.fonts, i18n)
+                .set(self.ids.emote_wheel, ui_widgets)
+            {
+                match event {
+                    comm::Event::Emote(emote) => {
+                        events.push(Event::Emote(emote));
+                        self.show.emote_wheel = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    },
+                    comm::Event::Close => {
+                        self.show.emote_wheel = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    },
+                }
+            }
+        }
+
         // Diary
         if self.show.diary {
             let entity = info.viewpoint_entity;
             let skill_sets = ecs.read_storage::<comp::SkillSet>();
+            let class_paths = ecs.read_storage::<comp::ClassPath>();
+            let races = ecs.read_storage::<comp::Race>();
+            let outfits = ecs.read_storage::<comp::Outfit>();
+            let tech_eras = ecs.read_storage::<comp::TechEra>();
             if let (
                 Some(skill_set),
                 Some(inventory),
@@ -4086,6 +4813,10 @@ impl Hud {
                     combo,
                     stats.get(entity),
                     buffs.get(entity),
+                    class_paths.get(entity),
+                    races.get(entity),
+                    outfits.get(entity),
+                    tech_eras.get(entity),
                 )
                 .set(self.ids.diary, ui_widgets)
                 {
@@ -4104,6 +4835,12 @@ impl Hud {
                         },
                         diary::Event::SelectExpBar(xp_bar) => {
                             events.push(Event::SelectExpBar(xp_bar))
+                        },
+                        diary::Event::OpenOutfitChoice => {
+                            self.show.outfit_choice = true;
+                            self.outfit_choice_slot = 0;
+                            self.outfit_choice_selected = 0;
+                            self.show.diary(false);
                         },
                     }
                 }
@@ -5135,6 +5872,17 @@ impl Hud {
                 if self.typing() {
                     self.ui.focus_widget(None);
                     self.force_chat = false;
+                } else if self.show.mods {
+                    self.show.mods = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
+                } else if self.show.emote_wheel {
+                    self.show.emote_wheel = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
+                } else if self.show.storage {
+                    self.close_storage();
+                } else if self.show.survival_cooking {
+                    self.show.survival_cooking = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.trade {
                     self.events.push(Event::TradeAction(TradeAction::Decline));
                 } else {
@@ -5203,15 +5951,192 @@ impl Hud {
                         self.show.toggle_social();
                         true
                     },
+                    GameInput::ClassTree
+                        if state && !self.show.class_choice && !self.show.race_choice =>
+                    {
+                        self.show.toggle_class_tree();
+                        true
+                    },
+                    GameInput::ToggleLookMode if state => {
+                        let mode = match global_state.settings.graphics.look_mode {
+                            crate::settings::LookMode::Classic => crate::settings::LookMode::Realistic,
+                            crate::settings::LookMode::Realistic => crate::settings::LookMode::Classic,
+                        };
+                        self.events
+                            .push(Event::SettingsChange(SettingsChange::Graphics(
+                                Graphics::ChangeLookMode(mode),
+                            )));
+                        true
+                    },
+                    GameInput::ClassTreeUp
+                        if state
+                            && (self.show.class_choice
+                                || self.show.race_choice
+                                || self.show.outfit_choice) =>
+                    {
+                        self.class_tree_pending.push(ClassTreeKey::ChoiceUp);
+                        true
+                    },
+                    GameInput::ClassTreeDown
+                        if state
+                            && (self.show.class_choice
+                                || self.show.race_choice
+                                || self.show.outfit_choice) =>
+                    {
+                        self.class_tree_pending.push(ClassTreeKey::ChoiceDown);
+                        true
+                    },
+                    GameInput::ClassTreeUnlock
+                        if state
+                            && (self.show.class_choice
+                                || self.show.race_choice
+                                || self.show.outfit_choice) =>
+                    {
+                        self.class_tree_pending.push(ClassTreeKey::ChoiceConfirm);
+                        true
+                    },
+                    GameInput::ClassTreeLeft
+                        if state && (self.show.race_choice || self.show.outfit_choice) =>
+                    {
+                        self.class_tree_pending.push(ClassTreeKey::ChoicePrev);
+                        true
+                    },
+                    GameInput::ClassTreeRight
+                        if state && (self.show.race_choice || self.show.outfit_choice) =>
+                    {
+                        self.class_tree_pending.push(ClassTreeKey::ChoiceNext);
+                        true
+                    },
+                    GameInput::ClassTreeUp if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Up);
+                        true
+                    },
+                    GameInput::ClassTreeDown if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Down);
+                        true
+                    },
+                    GameInput::ClassTreeUnlock if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Unlock);
+                        true
+                    },
+                    GameInput::ClassSkill if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Assign(0));
+                        true
+                    },
+                    GameInput::ClassSkill2 if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Assign(1));
+                        true
+                    },
+                    GameInput::ClassSkill3 if state && self.show.class_tree => {
+                        self.class_tree_pending.push(ClassTreeKey::Assign(2));
+                        true
+                    },
                     GameInput::Crafting if state => {
-                        global_state.profile.tutorial.event_open_crafting();
-                        self.show.toggle_crafting();
+                        if self.survival_looked_pot.is_some() {
+                            self.show.survival_cooking = !self.show.survival_cooking;
+                            self.show.want_grab = !self.show.any_window_requires_cursor();
+                        } else {
+                            global_state.profile.tutorial.event_open_crafting();
+                            self.show.toggle_crafting();
+                        }
                         true
                     },
                     GameInput::Diary if state => {
                         global_state.profile.tutorial.event_open_diary();
                         self.show.toggle_diary();
                         true
+                    },
+                    GameInput::Mods if state => {
+                        self.show.toggle_mods();
+                        if self.show.mods {
+                            let result = common::mods::load_mods(
+                                &common::mods::default_mods_dir(),
+                                &global_state.settings.mods,
+                            );
+                            for message in &result.skipped {
+                                tracing::warn!("{}", message);
+                            }
+                            self.mods_result = Some(result);
+                        }
+                        true
+                    },
+                    GameInput::SwitchChannel if state => {
+                        self.comm_channel = self.comm_channel.next();
+                        true
+                    },
+                    GameInput::EmoteWheel if state => {
+                        self.show.emote_wheel = !self.show.emote_wheel;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                        true
+                    },
+                    GameInput::PushToTalk => {
+                        self.local_talking = state;
+                        self.events.push(Event::VoiceState {
+                            channel: self.comm_channel,
+                            talking: state,
+                        });
+                        true
+                    },
+                    input @ (GameInput::Slot1
+                    | GameInput::Slot2
+                    | GameInput::Slot3
+                    | GameInput::Slot4
+                    | GameInput::Slot5
+                    | GameInput::Slot6
+                    | GameInput::Slot7
+                    | GameInput::Slot8) if state && self.show.emote_wheel => {
+                        if let Some(index) = emote_index_from_input(input) {
+                            self.events.push(Event::Emote(Emote::from_index(index)));
+                            self.show.emote_wheel = false;
+                            self.show.want_grab = !self.show.any_window_requires_cursor();
+                        }
+                        true
+                    },
+                    GameInput::QuickStack if state => {
+                        let pos = self
+                            .storage_view
+                            .as_ref()
+                            .map(|view| view.info.pos)
+                            .or_else(|| self.storage_look.as_ref().map(|info| info.pos));
+                        if let Some(pos) = pos {
+                            self.events.push(Event::StorageAction {
+                                pos,
+                                action: common::player_storage::StorageAction::QuickStack,
+                            });
+                        }
+                        true
+                    },
+                    GameInput::QuickSort if state => {
+                        let storage_pos = self
+                            .storage_view
+                            .as_ref()
+                            .map(|view| view.info.pos)
+                            .or_else(|| self.storage_look.as_ref().map(|info| info.pos));
+                        if let Some(pos) = storage_pos {
+                            self.events.push(Event::StorageAction {
+                                pos,
+                                action: common::player_storage::StorageAction::QuickSortStorage,
+                            });
+                        } else {
+                            self.events.push(Event::StorageAction {
+                                pos: Vec3::zero(),
+                                action: common::player_storage::StorageAction::QuickSortBag,
+                            });
+                        }
+                        true
+                    },
+                    GameInput::Interact
+                        if state && self.storage_look.is_some() && !self.show.storage =>
+                    {
+                        if let Some(info) = self.storage_look.as_ref() {
+                            self.events.push(Event::StorageAction {
+                                pos: info.pos,
+                                action: common::player_storage::StorageAction::Open,
+                            });
+                            true
+                        } else {
+                            false
+                        }
                     },
                     GameInput::Kingdom if state => {
                         self.show.toggle_kingdom();
@@ -5391,6 +6316,19 @@ impl Hud {
             self.ui
                 .ui
                 .handle_event(conrod_core::event::Input::Text("\t".to_string()));
+        }
+
+        let voice_now = Instant::now();
+        self.voice_speakers.retain(|_, (_, until, _)| *until > voice_now);
+        self.storage_look = client.storage_look().cloned();
+        if let Some(view) = client.storage_view().cloned() {
+            self.storage_view = Some(view);
+            self.show.storage = true;
+            self.show.want_grab = false;
+        } else if self.show.storage && self.storage_view.is_some() {
+            self.storage_view = None;
+            self.show.storage = false;
+            self.show.want_grab = !self.show.any_window_requires_cursor();
         }
 
         // Stop selecting a sprite to perform crafting with when out of range or sprite
@@ -5663,6 +6601,29 @@ impl Hud {
                 }
             },
 
+            Outcome::BossEvent { kind, .. } => {
+                self.boss_feedback.on_boss_event(kind);
+                match kind {
+                    BossEventKind::DelveCleared { delve } => {
+                        if let Some(def) = common::delves::delve(delve) {
+                            let marker = common::delves::delve_marker(def, true);
+                            let recv_pos = marker.wpos;
+                            self.extra_markers.retain(|em| !em.marker.is_same(&marker));
+                            self.extra_markers.push(map::ExtraMarker {
+                                recv_pos,
+                                marker,
+                            });
+                        }
+                    },
+                    BossEventKind::DelveReset { delve } => {
+                        if let Some(def) = common::delves::delve(delve) {
+                            let marker = common::delves::delve_marker(def, true);
+                            self.extra_markers.retain(|em| !em.marker.is_same(&marker));
+                        }
+                    },
+                    _ => {},
+                }
+            },
             _ => {},
         }
     }
@@ -5679,6 +6640,20 @@ pub fn get_quality_col(quality: Quality) -> Color {
         Quality::Artifact => QUALITY_ARTIFACT,
         Quality::Debug => QUALITY_DEBUG,
     }
+}
+
+fn emote_index_from_input(input: GameInput) -> Option<usize> {
+    Some(match input {
+        GameInput::Slot1 => 0,
+        GameInput::Slot2 => 1,
+        GameInput::Slot3 => 2,
+        GameInput::Slot4 => 3,
+        GameInput::Slot5 => 4,
+        GameInput::Slot6 => 5,
+        GameInput::Slot7 => 6,
+        GameInput::Slot8 => 7,
+        _ => return None,
+    })
 }
 
 fn try_hotbar_slot_from_input(input: GameInput) -> Option<hotbar::Slot> {
@@ -5787,6 +6762,7 @@ pub fn get_sprite_desc(
     let i18n_key = match sprite {
         SpriteKind::Empty | SpriteKind::GlassBarrier => return None,
         SpriteKind::Anvil => "hud-crafting-anvil",
+        SpriteKind::Seamforge => "hud-crafting-seamforge",
         SpriteKind::Cauldron => "hud-crafting-cauldron",
         SpriteKind::CookingPot => "hud-crafting-cooking_pot",
         SpriteKind::RepairBench => "hud-crafting-repair_bench",

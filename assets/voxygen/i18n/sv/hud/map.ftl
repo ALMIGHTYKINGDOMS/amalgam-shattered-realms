@@ -54,3 +54,5 @@ hud-map-creature-label = Senaste kända plats för { $body }
 hud-map-escort-label = Eskortera { $name } till { $place }.
 hud-map-workshop = Verkstad
 hud-map-airship_dock = Luftskeppsdock
+
+hud-map-delve = Delve

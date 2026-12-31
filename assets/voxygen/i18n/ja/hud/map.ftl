@@ -18,3 +18,4 @@ hud-map-difficulty_dungeon =
 hud-map-drag = ドラッグ
 hud-map-zoom = ズーム
 hud-map-recenter = 中心に移動
+hud-map-delve = Delve

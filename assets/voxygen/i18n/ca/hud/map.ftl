@@ -32,3 +32,4 @@ hud-map-zoom_minimap_explanation =
     l'àrea al teu voltant amb més detall
 hud-map-gnarling = Fortalesa Gnarling
 hud-map-placed_by = Situat a { $name }
+hud-map-delve = Delve

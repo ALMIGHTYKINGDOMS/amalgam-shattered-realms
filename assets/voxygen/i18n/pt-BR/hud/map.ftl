@@ -38,3 +38,5 @@ hud-map-adlet = Fortaleza Adlet
 hud-map-terracotta = Ruínas de Terracota
 hud-map-df_mine = Mina
 hud-map-haniwa = Catacumba Haniwa
+
+hud-map-delve = Delve

@@ -33,3 +33,5 @@ hud-map-zoom_minimap_explanation =
 hud-map-chapel_site = Itsasoko Kapera
 hud-map-placed_by = { $name }(e)k jarria
 
+
+hud-map-delve = Delve

@@ -19,6 +19,9 @@ pub struct Marker {
     pub kind: MarkerKind,
     pub wpos: Vec2<f32>,
     pub label: Option<Content>,
+    /// Optional localized description shown in the map tooltip.
+    #[serde(default)]
+    pub desc: Option<Content>,
     pub flags: MarkerFlags,
 }
 
@@ -30,6 +33,7 @@ impl Marker {
             kind: MarkerKind::Unknown,
             wpos,
             label: None,
+            desc: None,
             flags: MarkerFlags::empty(),
         }
     }
@@ -50,6 +54,11 @@ impl Marker {
 
     pub fn with_label(mut self, label: impl Into<Option<Content>>) -> Self {
         self.label = label.into();
+        self
+    }
+
+    pub fn with_desc(mut self, desc: impl Into<Option<Content>>) -> Self {
+        self.desc = desc.into();
         self
     }
 
@@ -87,4 +96,8 @@ pub enum MarkerKind {
     Myrmidon,
     Character,
     Unknown,
+    BossMini,
+    BossStory,
+    BossWorld,
+    Delve,
 }

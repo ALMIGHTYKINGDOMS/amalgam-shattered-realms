@@ -772,7 +772,11 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::Cultist => Some(5),
                     MarkerKind::Myrmidon => Some(4),
                     MarkerKind::DwarvenMine => Some(5),
+                    MarkerKind::Delve => Some(2),
                     MarkerKind::VampireCastle => Some(2),
+                    MarkerKind::BossMini => Some(1),
+                    MarkerKind::BossStory => Some(4),
+                    MarkerKind::BossWorld => Some(6),
                     _ => None,
                 };
 
@@ -782,7 +786,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel_bg,
                     MarkerKind::Terracotta => self.imgs.mmap_site_terracotta_bg,
                     MarkerKind::Castle => self.imgs.mmap_site_castle_bg,
-                    MarkerKind::Cave => self.imgs.mmap_site_cave_bg,
+                    MarkerKind::Cave | MarkerKind::Delve => self.imgs.mmap_site_cave_bg,
                     MarkerKind::Tree => self.imgs.mmap_site_tree,
                     MarkerKind::Gnarling => self.imgs.mmap_site_gnarling_bg,
                     MarkerKind::Bridge => self.imgs.mmap_site_bridge_bg,
@@ -795,6 +799,9 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::DwarvenMine => self.imgs.mmap_site_mine_bg,
                     MarkerKind::VampireCastle => self.imgs.mmap_site_vampire_castle_bg,
                     MarkerKind::Character => self.imgs.mmap_character,
+                    MarkerKind::BossMini => self.imgs.mmap_site_dungeon_bg,
+                    MarkerKind::BossStory => self.imgs.mmap_site_myrmidon_bg,
+                    MarkerKind::BossWorld => self.imgs.mmap_site_vampire_castle_bg,
                 })
                 .x_y_position_relative_to(
                     state.ids.map_layers[0],
@@ -808,7 +815,7 @@ impl Widget for MiniMap<'_> {
                     Some(2) => QUALITY_MODERATE,
                     Some(3) => QUALITY_HIGH,
                     Some(4) => QUALITY_EPIC,
-                    Some(5) => QUALITY_DEBUG,
+                    Some(5 | 6) => QUALITY_DEBUG,
                     _ => Color::Rgba(1.0, 1.0, 1.0, 0.0),
                 }))
                 .set(state.ids.mmap_site_icons_bgs[i], ui);
@@ -818,7 +825,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel,
                     MarkerKind::Terracotta => self.imgs.mmap_site_terracotta,
                     MarkerKind::Castle => self.imgs.mmap_site_castle,
-                    MarkerKind::Cave => self.imgs.mmap_site_cave,
+                    MarkerKind::Cave | MarkerKind::Delve => self.imgs.mmap_site_cave,
                     MarkerKind::Tree => self.imgs.mmap_site_tree,
                     MarkerKind::Gnarling => self.imgs.mmap_site_gnarling,
                     MarkerKind::Bridge => self.imgs.mmap_site_bridge,
@@ -831,6 +838,9 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::DwarvenMine => self.imgs.mmap_site_mine,
                     MarkerKind::VampireCastle => self.imgs.mmap_site_vampire_castle,
                     MarkerKind::Character => self.imgs.mmap_character,
+                    MarkerKind::BossMini => self.imgs.mmap_site_dungeon,
+                    MarkerKind::BossStory => self.imgs.mmap_site_myrmidon,
+                    MarkerKind::BossWorld => self.imgs.mmap_site_vampire_castle,
                 })
                 .middle_of(state.ids.mmap_site_icons_bgs[i])
                 .w_h(20.0, 20.0)

@@ -54,3 +54,5 @@ hud-map-cultist = Падзямелле Культыстаў
 hud-map-sahagin = Востраў Сахагінаў
 hud-map-myrmidon = Падзямелле Мірмідонаў
 hud-map-vampire_castle = Замак Вампіраў
+
+hud-map-delve = Delve

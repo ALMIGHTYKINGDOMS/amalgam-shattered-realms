@@ -15,3 +15,4 @@ hud-map-difficulty_dungeon =
 hud-map-mid_click = تعيين إحداثية
 hud-map-marked_location = الموقع المحدد
 hud-map-marked_location_remove = انقر للإزالة
+hud-map-delve = Delve

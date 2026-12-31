@@ -13,3 +13,5 @@ hud-map-tree = Grandega Arbo
 hud-map-town = Urbo
 hud-map-castle = Kastelo
 hud-map-dungeon = Karcero
+
+hud-map-delve = Delve

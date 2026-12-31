@@ -1,6 +1,9 @@
 pub mod agent;
+pub mod boss;
 pub mod chunk_send;
+pub mod delves;
 pub mod chunk_serialize;
+pub mod class_path;
 pub mod entity_sync;
 pub mod invite_timeout;
 pub mod item;
@@ -14,6 +17,8 @@ pub mod pets;
 pub mod sentinel;
 pub mod server_info;
 pub mod subscription;
+pub mod survival;
+pub mod tech_era;
 pub mod teleporter;
 pub mod terrain;
 pub mod terrain_sync;
@@ -34,11 +39,15 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<melee::Sys>(dispatch_builder, &[&projectile::Sys::sys_name()]);
     //Note: server should not depend on interpolation system
     dispatch::<agent::Sys>(dispatch_builder, &[]);
+    dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
+    dispatch::<delves::Sys>(dispatch_builder, &[]);
+    dispatch::<tech_era::Sys>(dispatch_builder, &[]);
     dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);
     dispatch::<waypoint::Sys>(dispatch_builder, &[]);
     dispatch::<teleporter::Sys>(dispatch_builder, &[]);
     dispatch::<invite_timeout::Sys>(dispatch_builder, &[]);
     dispatch::<persistence::Sys>(dispatch_builder, &[]);
+    dispatch::<class_path::Sys>(dispatch_builder, &[]);
     dispatch::<object::Sys>(dispatch_builder, &[]);
     dispatch::<wiring::Sys>(dispatch_builder, &[]);
     // no dependency, as we only work once per sec anyway.
@@ -47,6 +56,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<chunk_send::Sys>(dispatch_builder, &[]);
     dispatch::<item::Sys>(dispatch_builder, &[]);
     dispatch::<kingdom::Sys>(dispatch_builder, &[]);
+    dispatch::<survival::Sys>(dispatch_builder, &[]);
     dispatch::<server_info::Sys>(dispatch_builder, &[]);
 }
 

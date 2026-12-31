@@ -54,3 +54,5 @@ hud-map-myrmidon = Mirmidonska temnica
 hud-map-terracotta = Terakoške ruševine
 hud-map-vampire_castle = Vampirski grad
 hud-map-placed_by = Postavil_a { $name }
+
+hud-map-delve = Delve

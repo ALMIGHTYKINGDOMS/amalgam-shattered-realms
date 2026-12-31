@@ -54,3 +54,5 @@ hud-map-character = Postava
 hud-map-character-label = Poslední známá lokace { $name }
 hud-map-creature-label = Poslední známá lokace { $body }
 hud-map-escort-label = Odveď { $name } do { $place }.
+
+hud-map-delve = Delve

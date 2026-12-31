@@ -16,3 +16,4 @@ hud-map-difficulty_dungeon =
 hud-map-drag = Sürükle
 hud-map-zoom = Büyüt / küçült
 hud-map-recenter = Merkezle
+hud-map-delve = Delve

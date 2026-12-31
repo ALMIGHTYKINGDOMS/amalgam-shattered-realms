@@ -54,3 +54,5 @@ hud-map-character = Personnage
 hud-map-character-label = Dernier emplacement connu de { $name }
 hud-map-creature-label = Dernier emplacement connu de { $body }
 hud-map-escort-label = Escorter { $name } jusqu'à { $place }.
+
+hud-map-delve = Delve

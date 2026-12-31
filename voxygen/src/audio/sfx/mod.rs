@@ -89,14 +89,15 @@ use common::{
     DamageSource,
     assets::{AssetExt, AssetHandle, Ron},
     comp::{
-        Body, CharacterAbilityType, Health, InventoryUpdateEvent, UtteranceKind, beam, biped_large,
+        Body, CharacterAbilityType, Health, InventoryUpdateEvent, Stats, UtteranceKind,
+        beam, biped_large,
         biped_small, bird_large, bird_medium, crustacean, humanoid,
         item::{AbilitySpec, ItemDefinitionId, ItemDesc, ItemKind, ToolKind, item_key::ItemKey},
         object,
         poise::PoiseState,
         quadruped_low, quadruped_medium, quadruped_small,
     },
-    outcome::Outcome,
+    outcome::{BossEventKind, Outcome},
     terrain::{BlockKind, SpriteKind, TerrainChunk},
     uid::Uid,
     vol::ReadVol,
@@ -113,6 +114,7 @@ use vek::*;
 pub enum SfxEvent {
     Campfire,
     Embers,
+    SeamForge,
     Birdcall,
     Owl,
     Cricket1,
@@ -909,9 +911,87 @@ impl SfxMgr {
                 if info.amount < Health::HEALTH_EPSILON
                     && !matches!(info.cause, Some(DamageSource::Buff(_)))
                 {
-                    let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::Damage);
-                    audio.emit_sfx(sfx_trigger_item, *pos, Some(1.5), SfxTag::Combat);
+                    let boss_hit = Self::is_boss_target(client, info.target);
+                    let sfx_trigger_item = if boss_hit {
+                        Self::sfx_trigger(&triggers.0, &[
+                            SfxEvent::GroundSlam,
+                            SfxEvent::Damage,
+                            SfxEvent::Explosion,
+                            SfxEvent::ArrowHit,
+                        ])
+                    } else {
+                        triggers.0.get_key_value(&SfxEvent::Damage)
+                    };
+                    audio.emit_sfx(
+                        sfx_trigger_item,
+                        *pos,
+                        Some(if boss_hit { 2.2 } else { 1.5 }),
+                        SfxTag::Combat,
+                    );
                 }
+            },
+            Outcome::BossEvent { pos, kind } => match kind {
+                BossEventKind::Enraged { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::GigaRoar,
+                        SfxEvent::DeepLaugh,
+                        SfxEvent::Damage,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(2.5), SfxTag::Combat);
+                },
+                BossEventKind::Defeated { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::GigaRoar,
+                        SfxEvent::Death,
+                        SfxEvent::Explosion,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(2.5), SfxTag::Combat);
+                },
+                BossEventKind::PhaseChange { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::GigaRoar,
+                        SfxEvent::Transformation,
+                        SfxEvent::Explosion,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(2.4), SfxTag::Combat);
+                },
+                BossEventKind::Scale { .. } => {},
+                BossEventKind::PortalOpened { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::PortalActivated,
+                        SfxEvent::Transformation,
+                        SfxEvent::Explosion,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(2.0), SfxTag::Interaction);
+                },
+                BossEventKind::PortalSealed { .. } => {
+                    let trigger = Self::sfx_trigger(
+                        &triggers.0,
+                        &[SfxEvent::Klonk, SfxEvent::Bleep, SfxEvent::Damage],
+                    );
+                    audio.emit_sfx(trigger, *pos, Some(1.2), SfxTag::Interaction);
+                },
+                BossEventKind::DelveEntered { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::PortalActivated,
+                        SfxEvent::Transformation,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(1.8), SfxTag::Interaction);
+                },
+                BossEventKind::DelveCleared { .. } => {
+                    let trigger = Self::sfx_trigger(&triggers.0, &[
+                        SfxEvent::PortalActivated,
+                        SfxEvent::Explosion,
+                    ]);
+                    audio.emit_sfx(trigger, *pos, Some(1.8), SfxTag::Interaction);
+                },
+                BossEventKind::DelveLocked { .. } | BossEventKind::DelveReset { .. } => {
+                    let trigger = Self::sfx_trigger(
+                        &triggers.0,
+                        &[SfxEvent::Klonk, SfxEvent::Bleep],
+                    );
+                    audio.emit_sfx(trigger, *pos, Some(1.2), SfxTag::Interaction);
+                },
             },
             Outcome::Death { pos, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::Death);
@@ -1084,6 +1164,46 @@ impl SfxMgr {
             },
             _ => {},
         }
+    }
+
+    fn sfx_clip_exists(asset_id: &str) -> bool {
+        let relative = asset_id
+            .strip_prefix("voxygen.audio.sfx.")
+            .unwrap_or(asset_id);
+        let path = common::assets::ASSETS_PATH
+            .join("voxygen")
+            .join("audio")
+            .join("sfx")
+            .join(format!("{}.ogg", relative.replace('.', "/")));
+        path.is_file()
+    }
+
+    /// Pick the first trigger whose audio clip exists, so a missing clip falls
+    /// back to the next existing sound instead of failing to play.
+    fn sfx_trigger<'a>(
+        triggers: &'a HashMap<SfxEvent, SfxTriggerItem>,
+        candidates: &[SfxEvent],
+    ) -> Option<(&'a SfxEvent, &'a SfxTriggerItem)> {
+        candidates.iter().find_map(|event| {
+            let (key, item) = triggers.get_key_value(event)?;
+            item.files
+                .iter()
+                .any(|file| Self::sfx_clip_exists(file))
+                .then_some((key, item))
+        })
+    }
+
+    fn is_boss_target(client: &Client, uid: Uid) -> bool {
+        let ecs = client.state().ecs();
+        let Some(entity) = ecs
+            .read_resource::<common::uid::IdMaps>()
+            .uid_entity(uid)
+        else {
+            return false;
+        };
+        ecs.read_storage::<Stats>()
+            .get(entity)
+            .is_some_and(|stats| common::bosses::boss_for_content(&stats.name).is_some())
     }
 
     fn load_sfx_items() -> AssetHandle<SfxTriggers> {

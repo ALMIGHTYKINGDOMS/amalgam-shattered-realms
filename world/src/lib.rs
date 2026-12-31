@@ -206,6 +206,69 @@ impl World {
                         layer::cave::surface_entrances(&Land::from_sim(self.sim()), index)
                             .map(|wpos| Marker::at(wpos.as_()).with_kind(MarkerKind::Cave)),
                     )
+                    .chain(common::bosses::BOSSES.iter().map(|boss| {
+                        let kind = match boss.kind {
+                            common::bosses::BossKind::MiniBoss => MarkerKind::BossMini,
+                            common::bosses::BossKind::StoryBoss => MarkerKind::BossStory,
+                            common::bosses::BossKind::WorldBoss => MarkerKind::BossWorld,
+                        };
+                        Marker::at(Vec2::new(boss.arena_pos[0] as f32, boss.arena_pos[1] as f32))
+                            .with_kind(kind)
+                            .with_label(common::bosses::boss_marker_label_content(boss))
+                            .with_desc(common::bosses::boss_desc_content(boss))
+                            .with_quest_flag(true)
+                    }))
+                    .chain(common::bosses::REALM_PORTALS.iter().map(|portal| {
+                        Marker::at(Vec2::new(portal.frame_pos[0] as f32, portal.frame_pos[1] as f32))
+                            .with_kind(MarkerKind::Unknown)
+                            .with_label(Content::Plain(format!(
+                                "Realm portal: {}",
+                                portal.name
+                            )))
+                            .with_quest_flag(true)
+                    }))
+                    .chain(
+                        common::bosses::REALMS
+                            .iter()
+                            .filter_map(|realm| realm.node.map(|node| (realm, node)))
+                            .map(|(realm, node)| {
+                                Marker::at(Vec2::new(
+                                    node.marker_pos[0] as f32,
+                                    node.marker_pos[1] as f32,
+                                ))
+                                .with_kind(MarkerKind::DwarvenMine)
+                                .with_label(common::bosses::realm_node_marker_label_content(&node))
+                                .with_desc(Content::WithFallback(
+                                    Box::new(Content::localized_with_args(
+                                        "hud-realm-node-marker-desc",
+                                        [
+                                            (
+                                                "realm",
+                                                common::comp::LocalizationArg::Content(
+                                                    common::bosses::realm_name_content(realm),
+                                                ),
+                                            ),
+                                            (
+                                                "node",
+                                                common::comp::LocalizationArg::Content(
+                                                    common::bosses::realm_node_desc_content(&node),
+                                                ),
+                                            ),
+                                        ],
+                                    )),
+                                    Box::new(Content::Plain(format!(
+                                        "{}: {}",
+                                        realm.name, node.description
+                                    ))),
+                                ))
+                                .with_quest_flag(true)
+                            }),
+                    )
+                    .chain(
+                        common::delves::DELVES
+                            .iter()
+                            .map(|delve| common::delves::delve_marker(delve, false)),
+                    )
                     .collect(),
                 possible_starting_sites: {
                     const STARTING_SITE_COUNT: usize = 5;
@@ -510,6 +573,27 @@ impl World {
             .sites
             .iter()
             .for_each(|site| index.sites[*site].render(&mut canvas, &mut dynamic_rng));
+
+        // Realm biomes with their mobs and resource nodes, then fixed boss
+        // arenas, realm portal frames and realm gates on top.
+        layer::realm::apply_realm_biomes_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
+        layer::boss::apply_boss_landmarks_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
+        layer::delve::apply_delves_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
 
         let mut rtsim_resource_blocks = std::mem::take(&mut canvas.rtsim_resource_blocks);
         let mut supplement = ChunkSupplement {

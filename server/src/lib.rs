@@ -387,6 +387,19 @@ impl Server {
             .ecs_mut()
             .insert(EventBus::<chunk_serialize::ChunkSendEntry>::default());
         state.ecs_mut().insert(Locations::default());
+        state.ecs_mut().insert(sys::boss::BossManager::default());
+        state
+            .ecs_mut()
+            .insert(sys::boss::RealmPortalState::load_from(data_dir.join("realm_portals.json")));
+        state
+            .ecs_mut()
+            .insert(sys::delves::DelveState::load_from(data_dir.join("delve_lockouts.json")));
+        state.ecs_mut().insert(
+            common::player_storage::StorageStore::load_from(data_dir.join("player_storage.json")),
+        );
+        state.ecs_mut().insert(
+            common::survival::SurvivalStore::load_from(data_dir.join("survival.json")),
+        );
         state.ecs_mut().insert(LoginProvider::new(
             settings.auth_server_address.clone(),
             Arc::clone(&runtime),
@@ -785,6 +798,7 @@ impl Server {
                     hardcore: c.hardcore,
                     inventory: c.inventory,
                     location: name,
+                    outfit: c.outfit,
                 }
             })
             .collect()
@@ -1139,6 +1153,10 @@ impl Server {
                                         pets,
                                         active_abilities,
                                         map_marker,
+                                        class_path,
+                                        race,
+                                        outfit,
+                                        tech_era,
                                     } = character_data;
                                     let character_data = (
                                         body,
@@ -1150,6 +1168,10 @@ impl Server {
                                         pets,
                                         active_abilities,
                                         map_marker,
+                                        class_path,
+                                        race,
+                                        outfit,
+                                        tech_era,
                                     );
                                     // TODO: Does this need to be a server event? E.g. we could
                                     // just handle it here.

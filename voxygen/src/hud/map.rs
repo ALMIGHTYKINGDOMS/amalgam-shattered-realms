@@ -1016,6 +1016,7 @@ impl Widget for Map<'_> {
                     MarkerKind::Town => i18n.get_msg("hud-map-town"),
                     MarkerKind::Castle => i18n.get_msg("hud-map-castle"),
                     MarkerKind::Cave => i18n.get_msg("hud-map-cave"),
+                    MarkerKind::Delve => i18n.get_msg("hud-map-delve"),
                     MarkerKind::Tree => i18n.get_msg("hud-map-tree"),
                     MarkerKind::Gnarling => i18n.get_msg("hud-map-gnarling"),
                     MarkerKind::ChapelSite => i18n.get_msg("hud-map-chapel_site"),
@@ -1030,12 +1031,16 @@ impl Widget for Map<'_> {
                     MarkerKind::DwarvenMine => i18n.get_msg("hud-map-df_mine"),
                     MarkerKind::VampireCastle => i18n.get_msg("hud-map-vampire_castle"),
                     MarkerKind::Character => i18n.get_msg("hud-map-character"),
+                    MarkerKind::BossMini => i18n.get_msg("hud-map-boss_mini"),
+                    MarkerKind::BossStory => i18n.get_msg("hud-map-boss_story"),
+                    MarkerKind::BossWorld => i18n.get_msg("hud-map-boss_world"),
                 });
             let (difficulty, desc) = match &marker.kind {
                 MarkerKind::Unknown => (None, i18n.get_msg("hud-map-unknown")),
                 MarkerKind::Town => (None, i18n.get_msg("hud-map-town")),
                 MarkerKind::Castle => (None, i18n.get_msg("hud-map-castle")),
                 MarkerKind::Cave => (None, i18n.get_msg("hud-map-cave")),
+                MarkerKind::Delve => (Some(2), i18n.get_msg("hud-map-delve")),
                 MarkerKind::Tree => (None, i18n.get_msg("hud-map-tree")),
                 MarkerKind::Gnarling => (Some(0), i18n.get_msg("hud-map-gnarling")),
                 MarkerKind::Terracotta => (Some(5), i18n.get_msg("hud-map-terracotta")),
@@ -1050,6 +1055,14 @@ impl Widget for Map<'_> {
                 MarkerKind::DwarvenMine => (Some(5), i18n.get_msg("hud-map-df_mine")),
                 MarkerKind::VampireCastle => (Some(3), i18n.get_msg("hud-map-vampire_castle")),
                 MarkerKind::Character => (None, i18n.get_msg("hud-map-character")),
+                MarkerKind::BossMini => (Some(1), i18n.get_msg("hud-map-boss_mini")),
+                MarkerKind::BossStory => (Some(4), i18n.get_msg("hud-map-boss_story")),
+                MarkerKind::BossWorld => (Some(6), i18n.get_msg("hud-map-boss_world")),
+            };
+            let desc = if let Some(desc) = &marker.desc {
+                Cow::Owned(i18n.get_content(desc))
+            } else {
+                desc
             };
             let desc = if let Some(site_id) = marker.site
                 && let Some(site) = self.client.sites().get(&site_id)
@@ -1064,7 +1077,7 @@ impl Widget for Map<'_> {
                 MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel,
                 MarkerKind::Terracotta => self.imgs.mmap_site_terracotta,
                 MarkerKind::Castle => self.imgs.mmap_site_castle,
-                MarkerKind::Cave => self.imgs.mmap_site_cave,
+                MarkerKind::Cave | MarkerKind::Delve => self.imgs.mmap_site_cave,
                 MarkerKind::Tree => self.imgs.mmap_site_tree,
                 MarkerKind::Gnarling => self.imgs.mmap_site_gnarling,
                 MarkerKind::Adlet => self.imgs.mmap_site_adlet,
@@ -1078,6 +1091,9 @@ impl Widget for Map<'_> {
                 MarkerKind::Bridge => self.imgs.mmap_site_bridge,
                 MarkerKind::GliderCourse => self.imgs.mmap_site_glider_course,
                 MarkerKind::Character => self.imgs.mmap_character,
+                MarkerKind::BossMini => self.imgs.mmap_site_dungeon,
+                MarkerKind::BossStory => self.imgs.mmap_site_myrmidon,
+                MarkerKind::BossWorld => self.imgs.mmap_site_vampire_castle,
             })
             .x_y_position_relative_to(
                 state.ids.map_layers[0],
@@ -1091,7 +1107,7 @@ impl Widget for Map<'_> {
                 MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel_hover,
                 MarkerKind::Terracotta => self.imgs.mmap_site_terracotta_hover,
                 MarkerKind::Castle => self.imgs.mmap_site_castle_hover,
-                MarkerKind::Cave => self.imgs.mmap_site_cave_hover,
+                MarkerKind::Cave | MarkerKind::Delve => self.imgs.mmap_site_cave_hover,
                 MarkerKind::Tree => self.imgs.mmap_site_tree_hover,
                 MarkerKind::Gnarling => self.imgs.mmap_site_gnarling_hover,
                 MarkerKind::Adlet => self.imgs.mmap_site_adlet_hover,
@@ -1104,6 +1120,9 @@ impl Widget for Map<'_> {
                 MarkerKind::Bridge => self.imgs.mmap_site_bridge_hover,
                 MarkerKind::GliderCourse => self.imgs.mmap_site_glider_course_hover,
                 MarkerKind::Character => self.imgs.mmap_character_hover,
+                MarkerKind::BossMini => self.imgs.mmap_site_dungeon_hover,
+                MarkerKind::BossStory => self.imgs.mmap_site_myrmidon_hover,
+                MarkerKind::BossWorld => self.imgs.mmap_site_vampire_castle_hover,
             });
             let site_btn = if let Some(color) = marker_color(marker, self.pulse) {
                 site_btn.image_color(color.alpha(fade))
@@ -1125,7 +1144,11 @@ impl Widget for Map<'_> {
                     | MarkerKind::Cultist
                     | MarkerKind::Sahagin
                     | MarkerKind::Myrmidon
-                    | MarkerKind::DwarvenMine => match difficulty {
+                    | MarkerKind::DwarvenMine
+                    | MarkerKind::Delve
+                    | MarkerKind::BossMini
+                    | MarkerKind::BossStory
+                    | MarkerKind::BossWorld => match difficulty {
                         Some(0) => QUALITY_LOW,
                         Some(1) => QUALITY_COMMON,
                         Some(2) => QUALITY_MODERATE,
@@ -1159,8 +1182,12 @@ impl Widget for Map<'_> {
                 | MarkerKind::Myrmidon
                 | MarkerKind::Terracotta
                 | MarkerKind::Adlet
-                | MarkerKind::VampireCastle => show_dungeons,
+                | MarkerKind::VampireCastle
+                | MarkerKind::BossMini
+                | MarkerKind::BossStory
+                | MarkerKind::BossWorld => show_dungeons,
                 MarkerKind::Castle => show_castles,
+                MarkerKind::Delve => show_dungeons,
                 MarkerKind::Cave => show_caves,
                 MarkerKind::Tree => show_trees,
                 MarkerKind::Bridge => show_bridges,
@@ -1234,7 +1261,10 @@ impl Widget for Map<'_> {
                     | MarkerKind::Myrmidon
                     | MarkerKind::Terracotta
                     | MarkerKind::Adlet
-                    | MarkerKind::VampireCastle => {
+                    | MarkerKind::VampireCastle
+                    | MarkerKind::BossMini
+                    | MarkerKind::BossStory
+                    | MarkerKind::BossWorld => {
                         if show_dungeons {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
@@ -1246,6 +1276,11 @@ impl Widget for Map<'_> {
                     },
                     MarkerKind::Castle => {
                         if show_castles {
+                            dif_img.set(state.ids.site_difs[i], ui)
+                        }
+                    },
+                    MarkerKind::Delve => {
+                        if show_dungeons {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
@@ -1736,14 +1771,15 @@ impl Widget for Map<'_> {
 }
 
 pub fn marker_color(marker: &Marker, pulse: f32) -> Option<Color> {
-    if marker.flags.contains(MarkerFlags::IS_QUEST) {
-        Some(Color::Rgba(
-            0.3,
-            1.0,
-            0.85,
-            0.75 + (pulse * 4.0).sin() * 0.25,
-        ))
-    } else {
-        None
+    let alpha = 0.75 + (pulse * 4.0).sin() * 0.25;
+    match &marker.kind {
+        MarkerKind::BossMini => Some(Color::Rgba(1.0, 0.78, 0.25, alpha)),
+        MarkerKind::BossStory => Some(Color::Rgba(1.0, 0.35, 0.2, alpha)),
+        MarkerKind::BossWorld => Some(Color::Rgba(0.8, 0.35, 1.0, alpha)),
+        MarkerKind::Delve => Some(Color::Rgba(0.55, 0.95, 0.55, alpha)),
+        _ if marker.flags.contains(MarkerFlags::IS_QUEST) => {
+            Some(Color::Rgba(0.3, 1.0, 0.85, alpha))
+        },
+        _ => None,
     }
 }

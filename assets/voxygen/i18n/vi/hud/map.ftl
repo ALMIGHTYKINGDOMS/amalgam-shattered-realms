@@ -29,3 +29,4 @@ hud-map-toggle_minimap_voxel = Bật tắt Minimap Voxel
 hud-map-zoom_minimap_explanation =
     Phóng to minimap để xem
     khu vực quanh bạn chi tiết hơn
+hud-map-delve = Delve

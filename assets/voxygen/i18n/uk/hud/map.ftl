@@ -42,3 +42,5 @@ hud-map-cultist = Підземелля Культистів
 hud-map-sahagin = Острів Сахаґінів
 hud-map-vampire_castle = Замок Вампірів
 hud-map-unknown = Невідомо
+
+hud-map-delve = Delve

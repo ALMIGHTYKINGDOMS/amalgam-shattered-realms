@@ -38,3 +38,5 @@ hud-map-marked_location_remove = o luka tawa weka
 hud-map-placed_by = pana tan jan { $name }
 hud-map-difficulty = suli ike
 hud-map-unknown = sona ala
+
+hud-map-delve = Delve

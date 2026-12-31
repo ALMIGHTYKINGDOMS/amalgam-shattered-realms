@@ -54,3 +54,5 @@ hud-map-myrmidon = Myrmidon Dungeon
 hud-map-terracotta = Terracotta Ruins
 hud-map-vampire_castle = Vampire Castle
 hud-map-placed_by = Placed by { $name }
+
+hud-map-delve = Delve

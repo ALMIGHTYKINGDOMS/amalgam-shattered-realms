@@ -30,3 +30,5 @@ hud-map-toggle_minimap_voxel = Comută Voxel Harta-Miniatură
 hud-map-zoom_minimap_explanation = Măreste harta pentru a vedea o zonă în detailu
 hud-map-gnarling = Gnarling Fortification
 hud-map-placed_by = Plasat de { $name }
+
+hud-map-delve = Delve

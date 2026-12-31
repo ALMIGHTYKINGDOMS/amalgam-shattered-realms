@@ -30,3 +30,5 @@ hud-map-toggle_minimap_voxel = เปลี่ยนโหมดมินิแ�
 hud-map-zoom_minimap_explanation = ซูมเข้าในมินิแมพเพื่อเพิ่มความคมชัด
 hud-map-gnarling = ฐานทัพของเหล่า Gnarling
 hud-map-placed_by = ปักโดย { $name }
+
+hud-map-delve = Delve

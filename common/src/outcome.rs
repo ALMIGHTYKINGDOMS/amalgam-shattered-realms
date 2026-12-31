@@ -208,6 +208,28 @@ pub enum Outcome {
         pos: Vec3<f32>,
         radius: f32,
     },
+    /// Boss fight feedback and realm portal state notices.
+    BossEvent {
+        pos: Vec3<f32>,
+        kind: BossEventKind,
+    },
+}
+
+/// Boss and realm portal feedback that the HUD and audio layers show.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum BossEventKind {
+    Enraged { name: String },
+    Defeated { name: String },
+    PhaseChange { name: String, phase: u32 },
+    /// Party size multiplier for boss health and damage.
+    Scale { name: String, factor: f32 },
+    PortalSealed { portal: String },
+    PortalOpened { portal: String, realm: String },
+    /// Delve entry, clear, deep-door lock and reset lines and marker state.
+    DelveEntered { delve: String },
+    DelveCleared { delve: String },
+    DelveLocked { delve: String },
+    DelveReset { delve: String },
 }
 
 impl Outcome {
@@ -253,7 +275,8 @@ impl Outcome {
             | Outcome::Glider { pos, .. }
             | Outcome::Splash { pos, .. }
             | Outcome::Transformation { pos }
-            | Outcome::FirePillarIndicator { pos, .. } => Some(*pos),
+            | Outcome::FirePillarIndicator { pos, .. }
+            | Outcome::BossEvent { pos, .. } => Some(*pos),
             Outcome::BreakBlock { pos, .. }
             | Outcome::DamagedBlock { pos, .. }
             | Outcome::SpriteUnlocked { pos }

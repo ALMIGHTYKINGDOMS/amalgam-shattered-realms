@@ -33,3 +33,5 @@ hud-map-zoom_minimap_explanation =
 hud-map-gnarling = Fortyfikacje Gnarlingów
 hud-map-chapel_site = Morska Kaplica
 hud-map-placed_by = Umiejscowione przez { $name }
+
+hud-map-delve = Delve

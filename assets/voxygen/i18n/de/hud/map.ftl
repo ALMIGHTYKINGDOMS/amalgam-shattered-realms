@@ -49,3 +49,5 @@ hud-map-unknown = Unbekannt
 hud-map-plaza = Stadtplatz
 hud-map-workshop = Werkstatt
 hud-map-airship_dock = Luftschiff-Andockstelle
+
+hud-map-delve = Delve

@@ -34,3 +34,4 @@ hud-map-zoom_minimap_explanation =
 hud-map-gnarling = 옹이 투성이 성채
 hud-map-chapel_site = 예배당 보기
 hud-map-placed_by = { $name }이(가) 설치함
+hud-map-delve = Delve

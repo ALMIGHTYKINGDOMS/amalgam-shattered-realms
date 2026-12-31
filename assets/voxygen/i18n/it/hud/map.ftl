@@ -50,3 +50,5 @@ hud-map-character = Personaggio
 hud-map-character-label = Ultima posizione nota di { $name }
 hud-map-creature-label = Ultima posizione nota di { $body }
 hud-map-escort-label = Scorta { $name } fino a { $place }.
+
+hud-map-delve = Delve

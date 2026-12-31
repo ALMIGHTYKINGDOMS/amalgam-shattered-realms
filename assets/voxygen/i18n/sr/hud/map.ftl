@@ -29,3 +29,4 @@ hud-map-toggle_minimap_voxel = Ис/Укључи Воксел Поглед на 
 hud-map-zoom_minimap_explanation =
     Увеличај Мапицу да видиш
     околину у виже детаља
+hud-map-delve = Delve

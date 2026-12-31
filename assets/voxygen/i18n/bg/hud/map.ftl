@@ -12,3 +12,5 @@ hud-map-trees = Гигантски дървета
 hud-map-tree = Гигантско дърво
 hud-map-town = Град
 hud-map-castle = Замък
+
+hud-map-delve = Delve

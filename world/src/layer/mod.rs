@@ -1,4 +1,7 @@
+pub mod boss;
 pub mod cave;
+pub mod delve;
+pub mod realm;
 pub mod rock;
 pub mod scatter;
 pub mod shrub;
