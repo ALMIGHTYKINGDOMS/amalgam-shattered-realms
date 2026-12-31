@@ -1,0 +1,22 @@
+//! Engine-level upgrades that are shared by the client, server and tools.
+//!
+//! Most of this module is pure logic so it can be tested headless. The client
+//! wires the parts it can into settings, audio and the crash handler; the rest
+//! is ready to be called by the renderer and network layer.
+
+pub mod asset_budget;
+pub mod audio;
+pub mod crash;
+pub mod frame_stats;
+pub mod hit;
+pub mod i18n;
+pub mod input;
+pub mod lighting;
+pub mod net;
+pub mod occlusion;
+pub mod parallel;
+pub mod save_version;
+pub mod settings_validate;
+pub mod streaming;
+pub mod ui_scale;
+pub mod world_blend;

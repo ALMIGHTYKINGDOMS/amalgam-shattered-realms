@@ -72,10 +72,32 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
             .as_str(),
         );
 
+        let backtrace = backtrace::Backtrace::new();
+        // Write a crash log file so the player can send it and the error
+        // screen can name it. A failed write never stops the dialog.
+        let report = common::engine::crash::CrashReport::new(
+            common::brand::PRODUCT_NAME,
+            format!("{}", *common::util::DISPLAY_VERSION),
+            reason.to_string(),
+        )
+        .with_location(
+            panic_info
+                .location()
+                .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+                .unwrap_or_default(),
+        )
+        .with_details(format!(
+            "PanicHookInfo: {}\nBacktrace:\n{:?}",
+            panic_info, backtrace
+        ));
+        let (crash_screen, crash_log) = common::engine::crash::record_crash(&logs_dir, &report);
+        if let Some(path) = &crash_log {
+            dialog_message.push_str(&format!("\n\nCrash log file: {}", path.display()));
+        }
+
         error!(
-            "AMALGAM ENGINE HAS PANICKED\n\n{}\n\nBacktrace:\n{:?}",
-            dialog_message,
-            backtrace::Backtrace::new(),
+            "AMALGAM ENGINE HAS PANICKED\n\n{}\n\n{}",
+            dialog_message, crash_screen
         );
 
         #[cfg(feature = "native-dialog")]

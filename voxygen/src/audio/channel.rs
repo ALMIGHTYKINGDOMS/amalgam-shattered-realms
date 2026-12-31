@@ -34,9 +34,16 @@ pub const SFX_DIST_LIMIT: f32 = 256.0;
 pub const SFX_DIST_LIMIT_SQR: f32 = SFX_DIST_LIMIT * SFX_DIST_LIMIT;
 
 pub fn calculate_player_attenuation(player_pos: Vec3<f32>, emitter_pos: Vec3<f32>) -> f32 {
-    1.0 - (player_pos.distance(emitter_pos) * (1.0 / SFX_DIST_LIMIT))
-        .clamp(0.0, 1.0)
-        .powf(1.0 / 2.0)
+    // Distance falloff with a smooth cut-off so a mob far away fades out
+    // instead of dropping off at a hard edge.
+    common::engine::audio::distance_gain(
+        player_pos.distance(emitter_pos),
+        common::engine::audio::SpatialParams {
+            min_distance: 1.0,
+            max_distance: SFX_DIST_LIMIT,
+            rolloff: 1.6,
+        },
+    )
 }
 
 /// Each `MusicChannel` has a `MusicChannelTag` which help us determine when we

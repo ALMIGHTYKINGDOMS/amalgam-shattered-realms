@@ -28,6 +28,16 @@ impl fmt::Display for Fps {
     }
 }
 
+/// Overall visual look. `Classic` keeps the original renderer settings,
+/// `Realistic` switches to the physically based (Ashikhmin) lighting model and
+/// enables the realistic PBR texture pack assets.
+#[derive(Copy, Clone, Serialize, Deserialize, Debug, PartialEq, Eq, Default)]
+pub enum LookMode {
+    #[default]
+    Classic,
+    Realistic,
+}
+
 /// `GraphicsSettings` contains settings related to framerate and in-game
 /// visuals.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,14 +61,18 @@ pub struct GraphicsSettings {
     pub window: WindowSettings,
     pub fullscreen: FullScreenSettings,
     pub lod_detail: u32,
+    pub look_mode: LookMode,
 }
 
 impl Default for GraphicsSettings {
     fn default() -> Self {
         Self {
-            terrain_view_distance: 10,
+            // Longer default view distance: the engine now streams chunks
+            // ahead of the camera and culls hidden chunks, so the same cost
+            // draws further.
+            terrain_view_distance: 12,
             entity_view_distance: client::MAX_SELECTABLE_VIEW_DISTANCE,
-            lod_distance: 200,
+            lod_distance: 260,
             sprite_render_distance: 100,
             particles_enabled: true,
             particles_chance: 1.0,
@@ -73,7 +87,8 @@ impl Default for GraphicsSettings {
             render_mode: RenderMode::default(),
             window: WindowSettings::default(),
             fullscreen: FullScreenSettings::default(),
-            lod_detail: 250,
+            lod_detail: 300,
+            look_mode: LookMode::Classic,
         }
     }
 }
@@ -127,6 +142,36 @@ impl GraphicsSettings {
                 bloom: BloomMode::Off,
                 point_glow: 0.2,
                 upscale_mode: UpscaleMode { factor: 0.65 },
+                ..self.render_mode
+            },
+            ..self
+        }
+    }
+
+    /// Preset for a CPU with integrated graphics (such as a Ryzen 7 5700G).
+    /// It keeps a longer view distance than `into_low`, uses cheap soft
+    /// shadows and lets the LOD system carry the far chunks.
+    pub fn into_integrated(self) -> Self {
+        use crate::render::*;
+        Self {
+            terrain_view_distance: 12,
+            entity_view_distance: 12,
+            lod_distance: 260,
+            sprite_render_distance: 150,
+            figure_lod_render_distance: 220,
+            lod_detail: 200,
+            particles_chance: 0.35,
+            render_mode: RenderMode {
+                aa: AaMode::FxUpscale,
+                cloud: CloudMode::Low,
+                reflection: ReflectionMode::Low,
+                fluid: FluidMode::Low,
+                lighting: LightingMode::BlinnPhong,
+                shadow: ShadowMode::Map(ShadowMapMode { resolution: 0.75 }),
+                rain_occlusion: ShadowMapMode { resolution: 0.25 },
+                bloom: BloomMode::Off,
+                point_glow: 0.2,
+                upscale_mode: UpscaleMode { factor: 0.75 },
                 ..self.render_mode
             },
             ..self
@@ -228,5 +273,66 @@ impl GraphicsSettings {
             terrain: self.terrain_view_distance,
             entity: self.entity_view_distance,
         }
+    }
+
+    /// Check every value and fall back to the default when a value is out of
+    /// range or not a number. Returns the reasons for each fix.
+    pub fn validate(&mut self, report: &mut common::engine::settings_validate::ValidationReport) {
+        use common::engine::settings_validate::{clamp_f32, valid_f32, valid_u32};
+        let d = Self::default();
+        self.terrain_view_distance = valid_u32(
+            "graphics.terrain_view_distance",
+            self.terrain_view_distance,
+            1,
+            32,
+            d.terrain_view_distance,
+            report,
+        );
+        self.entity_view_distance = valid_u32(
+            "graphics.entity_view_distance",
+            self.entity_view_distance,
+            1,
+            32,
+            d.entity_view_distance,
+            report,
+        );
+        self.lod_distance = valid_u32(
+            "graphics.lod_distance",
+            self.lod_distance,
+            0,
+            1000,
+            d.lod_distance,
+            report,
+        );
+        self.sprite_render_distance = valid_u32(
+            "graphics.sprite_render_distance",
+            self.sprite_render_distance,
+            0,
+            2000,
+            d.sprite_render_distance,
+            report,
+        );
+        self.figure_lod_render_distance = valid_u32(
+            "graphics.figure_lod_render_distance",
+            self.figure_lod_render_distance,
+            0,
+            2000,
+            d.figure_lod_render_distance,
+            report,
+        );
+        self.lod_detail = valid_u32("graphics.lod_detail", self.lod_detail, 0, 500, d.lod_detail, report);
+        let fov = valid_u32("graphics.fov", u32::from(self.fov), 30, 120, u32::from(d.fov), report);
+        self.fov = fov as u16;
+        self.gamma = valid_f32("graphics.gamma", self.gamma, 0.5, 2.0, d.gamma, report);
+        self.exposure = valid_f32("graphics.exposure", self.exposure, 0.2, 3.0, d.exposure, report);
+        self.ambiance = clamp_f32("graphics.ambiance", self.ambiance, 0.0, 1.0, d.ambiance, report);
+        self.particles_chance = clamp_f32(
+            "graphics.particles_chance",
+            self.particles_chance,
+            0.0,
+            1.0,
+            d.particles_chance,
+            report,
+        );
     }
 }

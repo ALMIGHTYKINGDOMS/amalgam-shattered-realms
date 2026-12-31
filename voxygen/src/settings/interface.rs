@@ -126,6 +126,105 @@ impl Default for InterfaceSettings {
     }
 }
 
+impl InterfaceSettings {
+    /// Check every value and fall back to the default when a value is out of
+    /// range or not a number. The UI scale is clamped to the safe range.
+    pub fn validate(&mut self, report: &mut common::engine::settings_validate::ValidationReport) {
+        use crate::ui::ScaleMode;
+        use common::engine::settings_validate::clamp_f32;
+        use common::engine::ui_scale::{MAX_UI_SCALE, MIN_UI_SCALE};
+        let d = Self::default();
+        self.crosshair_opacity = clamp_f32(
+            "interface.crosshair_opacity",
+            self.crosshair_opacity,
+            0.0,
+            1.0,
+            d.crosshair_opacity,
+            report,
+        );
+        self.row_background_opacity = clamp_f32(
+            "interface.row_background_opacity",
+            self.row_background_opacity,
+            0.0,
+            1.0,
+            d.row_background_opacity,
+            report,
+        );
+        self.pause_menu_overlay_opacity = clamp_f32(
+            "interface.pause_menu_overlay_opacity",
+            self.pause_menu_overlay_opacity,
+            0.0,
+            1.0,
+            d.pause_menu_overlay_opacity,
+            report,
+        );
+        self.sct_dmg_accum_duration = clamp_f32(
+            "interface.sct_dmg_accum_duration",
+            self.sct_dmg_accum_duration,
+            0.0,
+            5.0,
+            d.sct_dmg_accum_duration,
+            report,
+        );
+        self.sct_inc_dmg_accum_duration = clamp_f32(
+            "interface.sct_inc_dmg_accum_duration",
+            self.sct_inc_dmg_accum_duration,
+            0.0,
+            5.0,
+            d.sct_inc_dmg_accum_duration,
+            report,
+        );
+        self.minimap_zoom = f64::from(clamp_f32(
+            "interface.minimap_zoom",
+            self.minimap_zoom as f32,
+            10.0,
+            500.0,
+            d.minimap_zoom as f32,
+            report,
+        ));
+        self.minimap_scale = f64::from(clamp_f32(
+            "interface.minimap_scale",
+            self.minimap_scale as f32,
+            0.5,
+            5.0,
+            d.minimap_scale as f32,
+            report,
+        ));
+        // UI scale: clamp absolute scale, or reset bad window-relative sizes.
+        match self.ui_scale {
+            ScaleMode::Absolute(v) => {
+                if !v.is_finite() {
+                    report.fixes.push(format!(
+                        "interface.ui_scale: {v} is not valid, using 1.0"
+                    ));
+                    self.ui_scale = ScaleMode::Absolute(1.0);
+                } else {
+                    let clamped = v.clamp(f64::from(MIN_UI_SCALE), f64::from(MAX_UI_SCALE));
+                    if (clamped - v).abs() > f64::EPSILON {
+                        report.fixes.push(format!(
+                            "interface.ui_scale: {v} is out of range, using {clamped}"
+                        ));
+                        self.ui_scale = ScaleMode::Absolute(clamped);
+                    }
+                }
+            },
+            ScaleMode::RelativeToWindow(dims) => {
+                let valid = dims.x.is_finite()
+                    && dims.y.is_finite()
+                    && (320.0..=7680.0).contains(&dims.x)
+                    && (180.0..=4320.0).contains(&dims.y);
+                if !valid {
+                    report.fixes.push(format!(
+                        "interface.ui_scale: {dims:?} is not valid, using the default window size"
+                    ));
+                    self.ui_scale = d.ui_scale;
+                }
+            },
+            ScaleMode::DpiFactor => {},
+        }
+    }
+}
+
 #[cfg(feature = "egui-ui")]
 impl InterfaceSettings {
     pub fn egui_enabled(&self) -> bool { self.toggle_egui_debug }

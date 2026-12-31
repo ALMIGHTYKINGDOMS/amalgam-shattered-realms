@@ -17,18 +17,20 @@ pub mod interface;
 pub mod inventory;
 pub mod language;
 pub mod networking;
+pub mod voice;
 
 pub use audio::{AudioOutput, AudioSettings};
 pub use chat::ChatSettings;
 pub use control::ControlSettings;
 pub use controller::{Button, ControllerSettings};
 pub use gameplay::GameplaySettings;
-pub use graphics::{Fps, GraphicsSettings, get_fps};
+pub use graphics::{Fps, GraphicsSettings, LookMode, get_fps};
 pub use hud_position::HudPositionSettings;
 pub use interface::InterfaceSettings;
 pub use inventory::InventorySettings;
 pub use language::LanguageSettings;
 pub use networking::NetworkingSettings;
+pub use voice::VoiceSettings;
 
 /// `Settings` contains everything that can be configured in the settings.ron
 /// file.
@@ -51,6 +53,8 @@ pub struct Settings {
     pub language: LanguageSettings,
     pub screenshots_path: PathBuf,
     pub inventory: InventorySettings,
+    pub voice: VoiceSettings,
+    pub mods: common::mods::ModPreferences,
 }
 
 impl Default for Settings {
@@ -89,6 +93,8 @@ impl Default for Settings {
             language: LanguageSettings::default(),
             screenshots_path,
             inventory: InventorySettings::default(),
+            voice: VoiceSettings::default(),
+            mods: common::mods::ModPreferences::default(),
         }
     }
 }
@@ -97,10 +103,69 @@ impl Settings {
     pub fn load(config_dir: &Path) -> Self {
         let path = Self::get_path(config_dir);
 
-        let settings = common::util::ron_from_path_recoverable::<Self>(&path);
+        let mut settings = common::util::ron_from_path_recoverable::<Self>(&path);
+        // Check every value. Bad values in a hand-edited file fall back to
+        // the default instead of breaking the game.
+        let mut report = common::engine::settings_validate::ValidationReport::default();
+        settings.validate(&mut report);
+        for fix in &report.fixes {
+            warn!("Settings file value fixed: {fix}");
+        }
         // Save settings to add new fields or create the file if it is not already there
         settings.save_to_file_warn(config_dir);
         settings
+    }
+
+    /// Check every value and fall back to the default when a value is out of
+    /// range or not a number.
+    pub fn validate(&mut self, report: &mut common::engine::settings_validate::ValidationReport) {
+        use common::engine::settings_validate::{clamp_f32, valid_u32};
+        self.graphics.validate(report);
+        let d = Self::default();
+        self.interface.validate(report);
+        for (name, v, def) in [
+            ("audio.master_volume", &mut self.audio.master_volume, d.audio.master_volume),
+            ("audio.music_volume", &mut self.audio.music_volume, d.audio.music_volume),
+            ("audio.sfx_volume", &mut self.audio.sfx_volume, d.audio.sfx_volume),
+            (
+                "audio.instrument_volume",
+                &mut self.audio.instrument_volume,
+                d.audio.instrument_volume,
+            ),
+            (
+                "audio.ambience_volume",
+                &mut self.audio.ambience_volume,
+                d.audio.ambience_volume,
+            ),
+            (
+                "audio.inactive_master_volume",
+                &mut self.audio.inactive_master_volume_perc,
+                d.audio.inactive_master_volume_perc,
+            ),
+        ] {
+            v.volume = clamp_f32(name, v.volume, 0.0, 1.0, def.volume, report);
+        }
+        self.audio.music_spacing =
+            clamp_f32("audio.music_spacing", self.audio.music_spacing, 0.0, 60.0, 1.0, report);
+        // Channel counts must stay in a range the audio backend can handle.
+        let sfx = valid_u32(
+            "audio.num_sfx_channels",
+            self.audio.num_sfx_channels as u32,
+            1,
+            128,
+            d.audio.num_sfx_channels as u32,
+            report,
+        );
+        self.audio.num_sfx_channels = sfx as usize;
+        let ui = valid_u32(
+            "audio.num_ui_channels",
+            self.audio.num_ui_channels as u32,
+            1,
+            64,
+            d.audio.num_ui_channels as u32,
+            report,
+        );
+        self.audio.num_ui_channels = ui as usize;
     }
 
     pub fn save_to_file_warn(&self, config_dir: &Path) {
