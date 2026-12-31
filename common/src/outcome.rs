@@ -263,6 +263,18 @@ pub enum BossEventKind {
     DelveCleared { delve: String },
     DelveLocked { delve: String },
     DelveReset { delve: String },
+    /// HUD floor line for a deep dungeon stack: floor, total, depth tier,
+    /// mini-boss line, boss floor and lift state.
+    DelveFloor {
+        delve: String,
+        floor: u32,
+        total: u32,
+        tier: u32,
+        mini_boss: String,
+        boss_floor: bool,
+        lift_unlocked: bool,
+        way_down: bool,
+    },
 }
 
 impl Outcome {

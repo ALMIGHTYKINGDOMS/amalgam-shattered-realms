@@ -9,7 +9,8 @@ use common::{
     },
     comp::{Content, Health, Pos, Stats},
     delves::{
-        delve, delve_clear_content, delve_entry_content, delve_locked_content,
+        delve, delve_clear_content, delve_entry_content, delve_inside, delve_locked_content,
+        delve_name_content, dungeon_floor_map, dungeon_for_delve,
     },
     outcome::BossEventKind,
 };
@@ -44,6 +45,19 @@ pub struct BossBarSnapshot {
     pub has_shard: bool,
 }
 
+#[derive(Clone)]
+pub struct DungeonFloorNotice {
+    delve_id: String,
+    name: Content,
+    floor: u32,
+    total: u32,
+    tier: u32,
+    mini_boss: String,
+    boss_floor: bool,
+    lift_unlocked: bool,
+    way_down: bool,
+}
+
 #[derive(Default)]
 pub struct BossFeedbackState {
     bars: Vec<BossBarSnapshot>,
@@ -53,6 +67,7 @@ pub struct BossFeedbackState {
     kill_banner: Option<(String, f32)>,
     phase_banner: Option<(String, u32, f32)>,
     delve_notice: Option<(Content, f32)>,
+    dungeon_floor: Option<DungeonFloorNotice>,
     notice: Option<(String, f32)>,
 }
 
@@ -113,7 +128,31 @@ impl BossFeedbackState {
                         4.0,
                     ));
                 }
-            },
+            }
+            BossEventKind::DelveFloor {
+                delve: id,
+                floor,
+                total,
+                tier,
+                mini_boss,
+                boss_floor,
+                lift_unlocked,
+                way_down,
+            } => {
+                if let Some(def) = delve(id) {
+                    self.dungeon_floor = Some(DungeonFloorNotice {
+                        delve_id: id.clone(),
+                        name: delve_name_content(def),
+                        floor: *floor,
+                        total: *total,
+                        tier: *tier,
+                        mini_boss: mini_boss.clone(),
+                        boss_floor: *boss_floor,
+                        lift_unlocked: *lift_unlocked,
+                        way_down: *way_down,
+                    });
+                }
+            }
         }
     }
 
@@ -429,6 +468,65 @@ pub(super) fn update(
             .color(Color::Rgba(0.82, 1.0, 0.76, alpha))
             .mid_top_with_margin_on(ids.boss_delve_notice_bg, 5.0)
             .set(ids.boss_delve_notice_text, ui);
+    }
+
+    // Deep dungeon floor HUD: floor/total, depth tier, mini-boss line, boss
+    // floor, and a small map that always marks the way down.
+    if let Some(notice) = &state.dungeon_floor
+        && let Some(def) = delve(&notice.delve_id)
+        && delve_inside(player_pos.xy()).is_some_and(|d| d.id == def.id)
+    {
+        let name = i18n.get_content(&notice.name);
+        let mut line = format!(
+            "{}   Floor {}/{}   Depth tier {}",
+            name, notice.floor, notice.total, notice.tier
+        );
+        if !notice.mini_boss.is_empty() {
+            line.push_str(&format!("   Mini-boss: {}", notice.mini_boss));
+        }
+        if notice.boss_floor {
+            line.push_str("   BOSS FLOOR");
+        }
+        if notice.lift_unlocked {
+            line.push_str("   Lift open");
+        }
+        if notice.way_down {
+            line.push_str("   Way down marked");
+        } else {
+            line.push_str("   Boss floor marked");
+        }
+        Rectangle::fill_with([660.0, 62.0], Color::Rgba(0.04, 0.05, 0.08, 0.88))
+            .mid_top_with_margin_on(ui.window, 224.0 + extra_y)
+            .set(ids.boss_dungeon_panel_bg, ui);
+        Text::new(&line)
+            .font_id(fonts.cyri.conrod_id)
+            .font_size(fonts.cyri.scale(16))
+            .color(Color::Rgba(0.9, 0.92, 1.0, 1.0))
+            .top_left_with_margins_on(ids.boss_dungeon_panel_bg, 7.0, 10.0)
+            .set(ids.boss_dungeon_panel_text, ui);
+        Rectangle::fill_with([150.0, 34.0], Color::Rgba(0.02, 0.03, 0.05, 0.92))
+            .top_right_with_margins_on(ids.boss_dungeon_panel_bg, 8.0, 8.0)
+            .set(ids.boss_dungeon_map_bg, ui);
+        let map = dungeon_for_delve(def.id)
+            .and_then(|dungeon| dungeon_floor_map(dungeon, notice.floor as usize));
+        let (way_x, way_y) = map.map_or((0.86, 0.8), |map| (map.way_down[0], map.way_down[1]));
+        Rectangle::fill_with([8.0, 8.0], Color::Rgba(1.0, 0.82, 0.25, 1.0))
+            .top_left_with_margins_on(
+                ids.boss_dungeon_map_bg,
+                (way_y * 18.0).clamp(4.0, 22.0),
+                (way_x * 130.0).clamp(4.0, 136.0),
+            )
+            .set(ids.boss_dungeon_map_way, ui);
+        if notice.lift_unlocked {
+            Rectangle::fill_with([8.0, 8.0], Color::Rgba(0.3, 0.75, 1.0, 1.0))
+                .top_left_with_margins_on(ids.boss_dungeon_map_bg, 22.0, 8.0)
+                .set(ids.boss_dungeon_map_lift, ui);
+        }
+        if notice.boss_floor {
+            Rectangle::fill_with([8.0, 8.0], Color::Rgba(1.0, 0.25, 0.2, 1.0))
+                .top_left_with_margins_on(ids.boss_dungeon_map_bg, 22.0, 90.0)
+                .set(ids.boss_dungeon_map_boss, ui);
+        }
     }
 
     if let Some((realm, hazard)) = realm_hazard_at(player_pos.xy()) {

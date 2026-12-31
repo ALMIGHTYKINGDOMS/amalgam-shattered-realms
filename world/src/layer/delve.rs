@@ -12,7 +12,7 @@ use common::{
     comp::misc::PortalData,
     delves::{
         DELVE_BOSS_SPAWN_LOCAL, DELVE_CHEST_LOCAL, DELVE_DEEP_DOOR_LOCAL, DELVE_ENTRY_SPAWN_LOCAL,
-        DELVE_EXIT_DOOR_LOCAL, DELVE_ROOM_LAYOUT, DELVES, DelveDef,
+        DELVE_EXIT_DOOR_LOCAL, DELVE_ROOM_LAYOUT, DELVES, DelveDef, delve_block_set,
         delve_boss_spawn_pos, delve_chest_pos, delve_deep_door_pos, delve_entry_spawn_pos,
         delve_exit_door_pos, delve_interior_max, delve_interior_min,
     },
@@ -55,17 +55,16 @@ struct Palette {
 }
 
 fn palette_for(def: &DelveDef) -> Palette {
-    let palette = realm_def(def.realm).map(|realm| realm.palette);
-    let (floor, stone, dark, accent, glow) = palette.map_or(
-        ([70, 66, 60], [96, 90, 80], [42, 38, 36], [150, 120, 80], [220, 200, 140]),
-        |p| (p.floor, p.stone, p.dark, p.accent, p.glow),
-    );
+    // Use the realm's own block set for dungeon rooms. The realm content chat
+    // can replace the palette behind `delve_block_set` with new realm blocks;
+    // this world builder then picks them up without more changes here.
+    let blocks = delve_block_set(def);
     Palette {
-        floor: Block::new(BlockKind::Rock, rgb(floor)),
-        stone: Block::new(BlockKind::Rock, rgb(stone)),
-        dark: Block::new(BlockKind::Rock, rgb(dark)),
-        accent: Block::new(BlockKind::Rock, rgb(accent)),
-        glow: Block::new(BlockKind::GlowingRock, rgb(glow)),
+        floor: Block::new(BlockKind::Rock, rgb(blocks.floor)),
+        stone: Block::new(BlockKind::Rock, rgb(blocks.stone)),
+        dark: Block::new(BlockKind::Rock, rgb(blocks.dark)),
+        accent: Block::new(BlockKind::Rock, rgb(blocks.accent)),
+        glow: Block::new(BlockKind::GlowingRock, rgb(blocks.glow)),
     }
 }
 

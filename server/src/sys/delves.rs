@@ -8,9 +8,11 @@ use common::{
         loot_owner::{LootOwner, LootOwnerKind, ONWERSHIP_TIMEOUT_SLOW},
     },
     delves::{
-        DELVE_ROOM_COUNT, DELVES, DelveDef, delve, delve_boss_def, delve_boss_for_content,
-        delve_boss_name_content, delve_chest_pos, delve_deep_door_pos, delve_deep_door_unlocked,
-        delve_inside, delve_mob_drops, delve_mobs, delve_room_spawns, roll_delve_chest,
+        DELVE_ROOM_COUNT, DELVES, DelveDef, DungeonLiftProgress, delve, delve_boss_def,
+        delve_boss_for_content, delve_boss_name_content, delve_chest_pos, delve_deep_door_pos,
+        delve_deep_door_unlocked, delve_inside, delve_mob_drops, delve_mobs, delve_room_spawns,
+        dungeon_floor, dungeon_floor_count, dungeon_for_delve, dungeon_lift_unlocked,
+        dungeon_loot_scaling, roll_dungeon_chest,
     },
     event::{
         CreateItemDropEvent, CreateNpcEvent, EventBus, TeleportToPositionEvent,
@@ -34,6 +36,9 @@ use crate::sys::terrain::SpawnEntityData;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct DelveSave {
     cleared_at: HashMap<String, f64>,
+    /// Deepest reached floor for each dungeon type. Used to resume at a lift.
+    #[serde(default)]
+    deepest_floor: HashMap<String, usize>,
 }
 
 struct ActiveDelve {
@@ -94,6 +99,33 @@ impl DelveState {
         self.save.cleared_at.insert(def.id.to_owned(), now);
         self.active.remove(def.id);
         self.write();
+    }
+
+    /// Deepest floor reached in this dungeon type.
+    pub fn deepest_floor(&self, dungeon_id: &str) -> usize {
+        self.save.deepest_floor.get(dungeon_id).copied().unwrap_or(0)
+    }
+
+    /// Record a reached floor for a dungeon type. Returns true when a new
+    /// lift point (every tenth floor) opens.
+    pub fn record_floor(&mut self, dungeon_id: &str, floor: usize) -> bool {
+        let previous = self.deepest_floor(dungeon_id);
+        if floor <= previous {
+            return false;
+        }
+        self.save.deepest_floor.insert(dungeon_id.to_owned(), floor);
+        self.write();
+        dungeon_lift_unlocked(floor)
+    }
+
+    /// Resume floor from the highest unlocked lift. New runs start at 1.
+    pub fn resume_floor(&self, dungeon_id: &str) -> usize {
+        DungeonLiftProgress::from_deepest(self.deepest_floor(dungeon_id)).resume_floor()
+    }
+
+    /// Highest unlocked lift floor, or 0 when no lift is open.
+    pub fn lift_floor(&self, dungeon_id: &str) -> usize {
+        DungeonLiftProgress::from_deepest(self.deepest_floor(dungeon_id)).highest_lift()
     }
 
     fn write(&self) {
@@ -175,7 +207,8 @@ fn drop_chest_reward(
     let chest = delve_chest_pos(def);
     let base = Vec3::new(chest[0] as f32 + 0.5, chest[1] as f32 + 0.5, floor_z + 0.1);
     let mut rng = rand::rng();
-    let reward = roll_delve_chest(def, rng.random::<f32>(), rng.random::<f32>());
+    let floor = dungeon_for_delve(def.id).map_or(1, dungeon_floor_count);
+    let reward = roll_dungeon_chest(def, floor, rng.random::<f32>(), rng.random::<f32>());
     let mut entries: Vec<(&'static str, u32)> = reward.items;
     if let Some(node) = reward.node_item {
         entries.push(node);
@@ -293,6 +326,29 @@ impl<'a> System<'a> for Sys {
                     delve: def.id.to_owned(),
                 },
             });
+            if let Some(dungeon_def) = dungeon_for_delve(def.id) {
+                let total = dungeon_floor_count(dungeon_def);
+                let floor = state.resume_floor(dungeon_def.id).min(total);
+                let floor_def = dungeon_floor(dungeon_def, floor);
+                let tier = dungeon_loot_scaling(dungeon_def, floor).tier;
+                outcome_bus.emit_now(Outcome::BossEvent {
+                    pos,
+                    kind: BossEventKind::DelveFloor {
+                        delve: def.id.to_owned(),
+                        floor: floor as u32,
+                        total: total as u32,
+                        tier,
+                        mini_boss: if floor_def.is_some_and(|f| f.has_mini_boss) {
+                            def.boss_name.to_owned()
+                        } else {
+                            String::new()
+                        },
+                        boss_floor: floor_def.is_some_and(|f| f.is_boss_floor),
+                        lift_unlocked: state.lift_floor(dungeon_def.id) >= floor && floor % 10 == 0,
+                        way_down: floor_def.is_some_and(|f| f.has_stairs_down),
+                    },
+                });
+            }
             if !state.is_locked(def, now) && !state.active.contains_key(def.id) {
                 let mut rng = rand::rng();
                 spawn_room_enemies(def, pos.z, &mut rng, &npc_bus);
@@ -373,6 +429,23 @@ impl<'a> System<'a> for Sys {
                 continue;
             };
             state.mark_cleared(def, now);
+            if let Some(dungeon_def) = dungeon_for_delve(def.id) {
+                let total = dungeon_floor_count(dungeon_def);
+                let unlocked_lift = state.record_floor(dungeon_def.id, total);
+                outcome_bus.emit_now(Outcome::BossEvent {
+                    pos: trigger_pos,
+                    kind: BossEventKind::DelveFloor {
+                        delve: def.id.to_owned(),
+                        floor: total as u32,
+                        total: total as u32,
+                        tier: dungeon_loot_scaling(dungeon_def, total).tier,
+                        mini_boss: def.boss_name.to_owned(),
+                        boss_floor: true,
+                        lift_unlocked: unlocked_lift,
+                        way_down: false,
+                    },
+                });
+            }
             drop_chest_reward(
                 def,
                 trigger_uid,
@@ -395,6 +468,34 @@ impl<'a> System<'a> for Sys {
 mod tests {
     use super::*;
     use common::delves::{DELVE_LOCKOUT_SECS, delve_for_realm, delve_lockout};
+
+    #[test]
+    fn lift_floor_state_unlocks_every_ten_floors_and_survives_reload() {
+        let path = std::env::temp_dir().join(format!(
+            "amalgam_delve_lifts_{}.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut state = DelveState::load_from(path.clone());
+        let dungeon = "hearthwake_first_flame_vault";
+        assert_eq!(state.deepest_floor(dungeon), 0);
+        assert_eq!(state.resume_floor(dungeon), 1);
+        assert!(!state.record_floor(dungeon, 9));
+        assert_eq!(state.lift_floor(dungeon), 0);
+        assert!(state.record_floor(dungeon, 10));
+        assert_eq!(state.deepest_floor(dungeon), 10);
+        assert_eq!(state.lift_floor(dungeon), 10);
+        assert_eq!(state.resume_floor(dungeon), 10);
+        assert!(!state.record_floor(dungeon, 15));
+        assert_eq!(state.resume_floor(dungeon), 10);
+        let reloaded = DelveState::load_from(path.clone());
+        assert_eq!(reloaded.deepest_floor(dungeon), 15);
+        assert_eq!(reloaded.resume_floor(dungeon), 10);
+        let mut resumed = reloaded;
+        assert!(resumed.record_floor(dungeon, 20));
+        assert_eq!(resumed.resume_floor(dungeon), 20);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn lockout_state_locks_and_resets_after_the_timer() {

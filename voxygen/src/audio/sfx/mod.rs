@@ -1027,6 +1027,14 @@ impl SfxMgr {
                     ]);
                     audio.emit_sfx(trigger, *pos, Some(1.8), SfxTag::Interaction);
                 },
+                BossEventKind::DelveFloor { lift_unlocked, .. } => {
+                    let trigger = if *lift_unlocked {
+                        Self::sfx_trigger(&triggers.0, &[SfxEvent::PortalActivated, SfxEvent::Transformation])
+                    } else {
+                        Self::sfx_trigger(&triggers.0, &[SfxEvent::Bleep, SfxEvent::GroundSlam])
+                    };
+                    audio.emit_sfx(trigger, *pos, Some(1.4), SfxTag::Interaction);
+                }
                 BossEventKind::DelveLocked { .. } | BossEventKind::DelveReset { .. } => {
                     let trigger = Self::sfx_trigger(
                         &triggers.0,
