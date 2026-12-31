@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Saddle",
+    legacy_description: "A saddle for riding a tamed horse.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [Utility],
+)

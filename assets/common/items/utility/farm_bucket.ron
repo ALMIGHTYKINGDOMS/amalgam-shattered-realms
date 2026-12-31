@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Bucket",
+    legacy_description: "A metal bucket for milking cows and goats.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [Utility],
+)

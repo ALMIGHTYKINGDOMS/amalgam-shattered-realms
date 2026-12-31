@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Bucket of Milk",
+    legacy_description: "Fresh milk in a bucket.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 2.0,
+                    duration: Some(6.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Common,
+    tags: [Food],
+)

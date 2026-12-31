@@ -11017,4 +11017,8 @@ map: {
 )
         Simple("common.items.food.milk"): "animal-milk",
         Simple("common.items.food.egg"): "animal-egg",
+        Simple("common.items.utility.farm_bucket"): "animal-bucket",
+        Simple("common.items.utility.farm_shears"): "animal-shears",
+        Simple("common.items.utility.farm_saddle"): "animal-saddle",
+        Simple("common.items.utility.milk_bucket"): "animal-milk_bucket",
 

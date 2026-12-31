@@ -11289,4 +11289,24 @@
         (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0,
     ),
 
+    Simple("common.items.utility.milk_bucket"): VoxTrans(
+        "voxel.item.utility.milk_bucket",
+        (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0,
+    ),
+
+    Simple("common.items.utility.farm_saddle"): VoxTrans(
+        "voxel.item.utility.saddle",
+        (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0,
+    ),
+
+    Simple("common.items.utility.farm_shears"): VoxTrans(
+        "voxel.item.utility.shears",
+        (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0,
+    ),
+
+    Simple("common.items.utility.farm_bucket"): VoxTrans(
+        "voxel.item.utility.bucket",
+        (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0,
+    ),
+
 }

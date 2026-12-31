@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Shears",
+    legacy_description: "Shears for taking wool from sheep.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [Utility],
+)

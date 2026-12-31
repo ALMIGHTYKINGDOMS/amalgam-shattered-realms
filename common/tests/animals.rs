@@ -77,3 +77,18 @@ fn peaceful_animals_graze_wander_flee_and_fish_swim() {
     assert_eq!(next_state(AnimalKind::Chicken, false, false, false, false, false), AnimalState::Land);
     assert_eq!(next_state(AnimalKind::Horse, false, true, true, true, false), AnimalState::Hunt);
 }
+
+#[test]
+fn farm_tools_and_milk_bucket_are_real_items_with_icons_and_text() {
+    let images = fs::read_to_string(root().join("assets/voxygen/item_image_manifest.ron")).unwrap();
+    let i18n = fs::read_to_string(root().join("assets/common/item_i18n_manifest.ron")).unwrap();
+    let text = fs::read_to_string(root().join("assets/voxygen/i18n/en/item/items/animals.ftl")).unwrap();
+    for (id, slug) in [("farm_bucket", "bucket"), ("farm_shears", "shears"), ("farm_saddle", "saddle"), ("milk_bucket", "milk_bucket")] {
+        let item = format!("common.items.utility.{id}");
+        assert!(produce_item_exists(&item), "{item}: missing item");
+        assert!(images.contains(&item));
+        assert!(i18n.contains(&format!("animal-{slug}")));
+        assert!(text.contains(&format!("animal-{slug}")));
+        assert!(root().join(format!("assets/voxygen/voxel/item/utility/{slug}.vox")).is_file());
+    }
+}
