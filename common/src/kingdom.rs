@@ -239,6 +239,11 @@ pub enum KingdomLogKind {
     LevelUp,
     UnitRecruited,
     ClaimAttacked,
+    WarDeclared,
+    PeaceMade,
+    ClaimCaptured,
+    WarEnded,
+    CapitalMoved,
 }
 
 impl KingdomLogKind {
@@ -249,6 +254,11 @@ impl KingdomLogKind {
             KingdomLogKind::LevelUp => "hud-kingdom-log-level_up",
             KingdomLogKind::UnitRecruited => "hud-kingdom-log-unit_recruited",
             KingdomLogKind::ClaimAttacked => "hud-kingdom-log-claim_attacked",
+            KingdomLogKind::WarDeclared => "hud-kingdom-log-war_declared",
+            KingdomLogKind::PeaceMade => "hud-kingdom-log-peace_made",
+            KingdomLogKind::ClaimCaptured => "hud-kingdom-log-claim_captured",
+            KingdomLogKind::WarEnded => "hud-kingdom-log-war_ended",
+            KingdomLogKind::CapitalMoved => "hud-kingdom-log-capital_moved",
         }
     }
 }
@@ -305,6 +315,20 @@ pub struct KingdomConfig {
     pub max_defenders_per_attack: u32,
     /// Maximum distance from an attack for a unit to answer it.
     pub claim_defense_radius: i32,
+    /// Coins paid from the treasury to declare war.
+    pub war_declare_cost: u64,
+    /// Days a war lasts before the defender keeps the land.
+    pub war_duration_days: u64,
+    /// Maximum claim gap at which another claim is visible for a war declaration.
+    pub war_declare_range: i32,
+    /// Maximum number of units that answer a rally order.
+    pub army_max_units: u32,
+    /// Breakable blocks needed to capture a war claim.
+    pub siege_capture_score: u32,
+    /// Siege score gained for each breakable block taken.
+    pub siege_score_per_block: u32,
+    /// Extra mining hits needed on blocks inside a war claim during a siege.
+    pub siege_mining_hit_penalty: u8,
 }
 
 impl Default for KingdomConfig {
@@ -335,7 +359,7 @@ impl Default for KingdomConfig {
             max_water_carriers: 2,
             water_storehouse_bonus: 1,
             hauler_storehouse_bonus: 1,
-            max_units: 3,
+            max_units: 8,
             units: vec![
                 UnitTypeConfig {
                     kind: UnitKind::Militia,
@@ -378,6 +402,13 @@ impl Default for KingdomConfig {
             storehouse_upgrade_capacity: 100,
             max_defenders_per_attack: 3,
             claim_defense_radius: 64,
+            war_declare_cost: 50,
+            war_duration_days: 3,
+            war_declare_range: 128,
+            army_max_units: 8,
+            siege_capture_score: 10,
+            siege_score_per_block: 1,
+            siege_mining_hit_penalty: 2,
         }
     }
 }
@@ -454,6 +485,14 @@ impl KingdomConfig {
         {
             return Err("kingdom store and defense limits must be at least one".to_string());
         }
+        if self.war_duration_days == 0
+            || self.war_declare_range <= 0
+            || self.army_max_units == 0
+            || self.siege_capture_score == 0
+            || self.siege_score_per_block == 0
+        {
+            return Err("kingdom war limits must be at least one".to_string());
+        }
         if self.units.len() != UnitKind::ALL.len() {
             return Err("kingdom config must define all three unit types".to_string());
         }
@@ -511,6 +550,45 @@ pub struct ClaimDefense {
     pub defense_power: u32,
 }
 
+/// One additional captured town held by a kingdom. The home town stays in the
+/// primary `Kingdom` fields; captured towns keep their claim and buildings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KingdomTown {
+    pub claim: LandClaim,
+    #[serde(default)]
+    pub farms: Vec<Vec3<i32>>,
+    #[serde(default)]
+    pub villagers: u32,
+    #[serde(default)]
+    pub capital: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub barracks: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub storehouse_upgrade: Option<Vec3<i32>>,
+}
+
+/// One active war between two kingdoms.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KingdomWar {
+    pub id: Uuid,
+    pub attacker_id: Uuid,
+    pub defender_id: Uuid,
+    pub attacker_name: String,
+    pub defender_name: String,
+    pub started_day: u64,
+    pub deadline_day: u64,
+    pub siege_score: u32,
+    pub capture_score: u32,
+    pub target_claim: LandClaim,
+}
+
+/// The marching phase of a kingdom army.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ArmyPhase {
+    Rally,
+    March,
+}
+
 /// A player kingdom and its land claim.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Kingdom {
@@ -544,6 +622,9 @@ pub struct Kingdom {
     /// Recent kingdom history lines.
     #[serde(default)]
     pub log: Vec<KingdomLogEntry>,
+    /// Captured additional towns held by this kingdom.
+    #[serde(default)]
+    pub towns: Vec<KingdomTown>,
 }
 
 impl Kingdom {
@@ -573,6 +654,7 @@ impl Kingdom {
             storehouse_upgrade: None,
             units: Vec::new(),
             log: Vec::new(),
+            towns: Vec::new(),
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
         kingdom
@@ -643,6 +725,28 @@ impl Kingdom {
     }
 
     pub fn contains_farm(&self, pos: Vec3<i32>) -> bool { self.farms.contains(&pos) }
+
+    /// Whether any claim owned by this kingdom covers `pos`.
+    pub fn contains_claim(&self, pos: Vec3<i32>) -> bool {
+        self.claim.contains(pos)
+            || self.towns.iter().any(|town| town.claim.contains(pos))
+    }
+
+    /// All claims owned by this kingdom (home claim first, then captured towns).
+    pub fn all_claims(&self) -> Vec<LandClaim> {
+        let mut claims = Vec::with_capacity(1 + self.towns.len());
+        claims.push(self.claim);
+        claims.extend(self.towns.iter().map(|town| town.claim));
+        claims
+    }
+
+    /// Town Hall positions of this kingdom, including captured towns.
+    pub fn town_halls(&self) -> Vec<Vec3<i32>> {
+        self.capital
+            .into_iter()
+            .chain(self.towns.iter().filter_map(|town| town.capital))
+            .collect()
+    }
 
     pub fn has_town_hall(&self) -> bool { self.capital.is_some() }
 
@@ -881,6 +985,29 @@ impl KingdomShortage {
     }
 }
 
+/// Client-safe view of one war from a kingdom's side.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarView {
+    pub enemy_id: Uuid,
+    pub enemy_name: String,
+    pub is_attacker: bool,
+    pub started_day: u64,
+    pub deadline_day: u64,
+    pub siege_score: u32,
+    pub capture_score: u32,
+    pub target_claim: LandClaim,
+}
+
+/// Another claim visible for a war declaration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarTargetView {
+    pub kingdom_id: Uuid,
+    pub name: String,
+    pub claim: LandClaim,
+    pub gap: i32,
+    pub at_war: bool,
+}
+
 /// A client-safe view of one kingdom.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KingdomView {
@@ -920,6 +1047,27 @@ pub struct KingdomView {
     pub storehouse_upgrade_bonus: u64,
     pub min_unit_cost: u64,
     pub status_shortages: Vec<KingdomShortage>,
+    /// Active war, if any.
+    #[serde(default)]
+    pub war: Option<WarView>,
+    /// Other claims close enough to see and declare war on.
+    #[serde(default)]
+    pub war_targets: Vec<WarTargetView>,
+    #[serde(default)]
+    pub war_declare_cost: u64,
+    #[serde(default)]
+    pub war_duration_days: u64,
+    #[serde(default)]
+    pub siege_capture_score: u32,
+    #[serde(default)]
+    pub army_max_units: u32,
+    /// Current army order phase and destination, if an army is rallying or marching.
+    #[serde(default)]
+    pub army_phase: Option<ArmyPhase>,
+    #[serde(default)]
+    pub army_target: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub town_count: usize,
 }
 
 impl KingdomView {
@@ -975,6 +1123,15 @@ impl KingdomView {
             storehouse_upgrade_bonus: config.storehouse_upgrade_capacity,
             min_unit_cost: kingdom.cheapest_unit_cost(config).unwrap_or(0),
             status_shortages: kingdom.status_shortages(config),
+            war: None,
+            war_targets: Vec::new(),
+            war_declare_cost: config.war_declare_cost,
+            war_duration_days: config.war_duration_days,
+            siege_capture_score: config.siege_capture_score,
+            army_max_units: config.army_max_units,
+            army_phase: None,
+            army_target: None,
+            town_count: 1 + kingdom.towns.len(),
         }
     }
 }
@@ -988,6 +1145,12 @@ pub enum KingdomAction {
     RecruitVillager,
     /// Recruit one army unit at the barracks from the treasury.
     RecruitUnit(UnitKind),
+    /// Declare war on another visible claim.
+    DeclareWar(Uuid),
+    /// Make peace in the kingdom's active war.
+    MakePeace,
+    /// Gather the army at the town hall and march on the war target claim.
+    RallyArmy,
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -1016,6 +1179,10 @@ pub enum ClaimError {
     InvalidName,
     OwnerCannotLeave,
     StorageUnavailable,
+    AlreadyAtWar,
+    NotAtWar,
+    WarTargetUnavailable,
+    NoUnits,
 }
 
 #[cfg(test)]

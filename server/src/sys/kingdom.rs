@@ -8,6 +8,7 @@ use common::{
         agent::Target,
     },
     event::{CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, EventBus},
+    kingdom::ArmyPhase,
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     uid::Uid,
@@ -18,7 +19,7 @@ use vek::Vec3;
 
 use crate::{
     client::Client,
-    kingdom::{KingdomManager, broadcast_kingdom_views},
+    kingdom::{KingdomManager, broadcast_kingdom_views, send_war_notices},
 };
 
 const DAY_SECONDS: f64 = 86_400.0;
@@ -67,6 +68,7 @@ impl<'a> System<'a> for Sys {
     ) {
         let day = (time_of_day.0 / DAY_SECONDS).floor().max(0.0) as u64;
         let (advanced, _reports) = kingdoms.process_day(day);
+        send_war_notices(&mut kingdoms, &players, &clients);
         if advanced {
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
@@ -286,6 +288,51 @@ impl<'a> System<'a> for Sys {
                         agent.awareness.set_maximally_aware();
                         agent.rtsim_controller.activity = None;
                     }
+                }
+            }
+        }
+
+        // Rally at the town hall first, then march as a group on foot to the
+        // enemy war claim. Units keep hostile combat targets from defense.
+        let tracked_units = kingdoms.tracked_units();
+        let mut unit_positions = HashMap::new();
+        for (uid, _, _) in &tracked_units {
+            if let Some(entity) = entity_by_uid.get(uid)
+                && let Some(pos) = positions.get(*entity)
+            {
+                unit_positions.insert(*uid, pos.0);
+            }
+        }
+        kingdoms.advance_army_orders(&unit_positions);
+        for (uid, kingdom_id, _) in &tracked_units {
+            let Some(order) = kingdoms.army_order(*kingdom_id) else {
+                continue;
+            };
+            let Some(entity) = entity_by_uid.get(uid).copied() else {
+                continue;
+            };
+            if healths
+                .get(entity)
+                .is_some_and(|health| health.is_dead || health.current() <= 0.0)
+            {
+                continue;
+            }
+            let destination = if order.phase == ArmyPhase::Rally {
+                order.rally_pos
+            } else {
+                order.target_pos
+            };
+            let target = destination.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+            if let Some(agent) = agents.get_mut(entity) {
+                if agent.target.is_some() {
+                    continue;
+                }
+                let already_going = matches!(
+                    agent.rtsim_controller.activity,
+                    Some(NpcActivity::Goto(existing, _)) if existing.distance_squared(target) < 0.01
+                );
+                if !already_going {
+                    agent.rtsim_controller.activity = Some(NpcActivity::Goto(target, 0.5));
                 }
             }
         }

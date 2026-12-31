@@ -1,6 +1,7 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
-use common::kingdom::{KingdomRole, KingdomShortage, KingdomView, UnitKind};
+use common::kingdom::{ArmyPhase, KingdomRole, KingdomShortage, KingdomView, UnitKind};
+use common::uuid::Uuid;
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Rectangle, Text},
@@ -21,6 +22,9 @@ widget_ids! {
         unit_militia_btn,
         unit_archer_btn,
         unit_knight_btn,
+        war_target_btns[],
+        peace_btn,
+        rally_btn,
         close_btn,
     }
 }
@@ -59,6 +63,9 @@ pub struct State {
 pub enum Event {
     RecruitVillager,
     RecruitUnit(UnitKind),
+    DeclareWar(Uuid),
+    MakePeace,
+    RallyArmy,
     Close,
 }
 
@@ -97,10 +104,10 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([720.0, 560.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Rectangle::fill_with([720.0, 760.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
-        Rectangle::outline([720.0, 560.0])
+        Rectangle::outline([720.0, 760.0])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
@@ -360,6 +367,74 @@ impl Widget for KingdomPanel<'_> {
                         .to_string(),
                 );
             }
+            if let Some(war) = &view.war {
+                let side = self
+                    .i18n
+                    .get_msg(if war.is_attacker {
+                        "hud-kingdom-war-side-attacker"
+                    } else {
+                        "hud-kingdom-war-side-defender"
+                    })
+                    .to_string();
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-war",
+                            &i18n::fluent_args! {
+                                "enemy" => war.enemy_name.clone(),
+                                "side" => side,
+                                "score" => war.siege_score.to_string(),
+                                "capture" => war.capture_score.to_string(),
+                                "deadline" => war.deadline_day.to_string(),
+                            },
+                        )
+                        .to_string(),
+                );
+                let army = match view.army_phase {
+                    Some(ArmyPhase::Rally) => self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-army-rallying",
+                            &i18n::fluent_args! {
+                                "count" => view.units.len().min(view.army_max_units as usize).to_string(),
+                                "max" => view.army_max_units.to_string(),
+                            },
+                        )
+                        .to_string(),
+                    Some(ArmyPhase::March) => self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-army-marching",
+                            &i18n::fluent_args! {
+                                "target" => war.enemy_name.clone(),
+                            },
+                        )
+                        .to_string(),
+                    None => self.i18n.get_msg("hud-kingdom-army-idle").to_string(),
+                };
+                lines.push(army);
+            } else {
+                lines.push(self.i18n.get_msg("hud-kingdom-war-none").to_string());
+            }
+            if view.war_targets.is_empty() {
+                lines.push(self.i18n.get_msg("hud-kingdom-war-targets-none").to_string());
+            } else {
+                for target in view.war_targets.iter().take(2) {
+                    lines.push(
+                        self.i18n
+                            .get_msg_ctx(
+                                "hud-kingdom-war-target",
+                                &i18n::fluent_args! {
+                                    "name" => target.name.clone(),
+                                    "x" => target.claim.center.x.to_string(),
+                                    "y" => target.claim.center.y.to_string(),
+                                    "gap" => target.gap.to_string(),
+                                },
+                            )
+                            .to_string(),
+                    );
+                }
+            }
             for entry in view.log.iter().rev().take(4).rev() {
                 let detail = if entry.kind == common::kingdom::KingdomLogKind::UnitRecruited {
                     unit_name(self.i18n, &entry.detail)
@@ -396,7 +471,7 @@ impl Widget for KingdomPanel<'_> {
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
             let y = 46.0 + i as f64 * 20.5;
-            if y > 506.0 {
+            if y > 600.0 {
                 break;
             }
             if status_index == Some(i) {
@@ -538,6 +613,75 @@ impl Widget for KingdomPanel<'_> {
                     .was_clicked()
                 {
                     events.push(Event::RecruitUnit(UnitKind::Knight));
+                }
+            }
+        }
+
+        if let Some(view) = self.view.filter(|_| can_command) {
+            if view.war.is_some() {
+                if Button::image(self.imgs.pixel)
+                    .w_h(150.0, 28.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 14.0, 50.0)
+                    .label(self.i18n.get_msg("hud-kingdom-make-peace").as_ref())
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(13))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.peace_btn, ui)
+                    .was_clicked()
+                {
+                    events.push(Event::MakePeace);
+                }
+                let label = format!(
+                    "{} ({}/{})",
+                    self.i18n.get_msg("hud-kingdom-rally"),
+                    view.units.len().min(view.army_max_units as usize),
+                    view.army_max_units
+                );
+                if Button::image(self.imgs.pixel)
+                    .w_h(190.0, 28.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 176.0, 50.0)
+                    .label(&label)
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(13))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.rally_btn, ui)
+                    .was_clicked()
+                {
+                    events.push(Event::RallyArmy);
+                }
+            } else {
+                for (i, target) in view
+                    .war_targets
+                    .iter()
+                    .filter(|target| !target.at_war)
+                    .take(3)
+                    .enumerate()
+                {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-war-declare",
+                            &i18n::fluent_args! {
+                                "name" => target.name.clone(),
+                                "cost" => view.war_declare_cost.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(280.0, 28.0)
+                        .bottom_left_with_margins_on(state.ids.bg, 14.0, 50.0 + i as f64 * 34.0)
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(13))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.war_target_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::DeclareWar(target.kingdom_id));
+                    }
                 }
             }
         }

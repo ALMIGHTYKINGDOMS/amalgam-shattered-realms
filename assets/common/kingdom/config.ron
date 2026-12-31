@@ -24,7 +24,7 @@
     max_water_carriers: 2,
     water_storehouse_bonus: 1,
     hauler_storehouse_bonus: 1,
-    max_units: 3,
+    max_units: 8,
     units: [
         (
             kind: Militia,
@@ -67,4 +67,11 @@
     storehouse_upgrade_capacity: 100,
     max_defenders_per_attack: 3,
     claim_defense_radius: 64,
+    war_declare_cost: 50,
+    war_duration_days: 3,
+    war_declare_range: 128,
+    army_max_units: 8,
+    siege_capture_score: 10,
+    siege_score_per_block: 1,
+    siege_mining_hit_penalty: 2,
 )

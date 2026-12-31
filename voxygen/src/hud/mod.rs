@@ -4033,6 +4033,15 @@ impl Hud {
                     kingdom_panel::Event::RecruitUnit(kind) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RecruitUnit(kind),
                     )),
+                    kingdom_panel::Event::DeclareWar(target) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::DeclareWar(target),
+                    )),
+                    kingdom_panel::Event::MakePeace => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::MakePeace,
+                    )),
+                    kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::RallyArmy,
+                    )),
                 }
             }
         }

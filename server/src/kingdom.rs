@@ -11,10 +11,11 @@ use std::{
 
 use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
-    comp::{Content, Player},
+    comp::{ChatType, Content, Player},
     kingdom::{
-        ClaimDefense, ClaimError, FarmYieldReport, Kingdom, KingdomConfig, KingdomLogKind, KingdomRole,
-        KingdomView, LandClaim, UnitKind, UnitTypeConfig,
+        ArmyPhase, ClaimDefense, ClaimError, FarmYieldReport, Kingdom, KingdomConfig,
+        KingdomLogKind, KingdomRole, KingdomTown, KingdomView, KingdomWar, LandClaim, UnitKind,
+        UnitTypeConfig, WarTargetView, WarView,
     },
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
@@ -35,6 +36,8 @@ struct PersistedKingdoms {
     schema_version: u32,
     last_processed_day: u64,
     kingdoms: Vec<Kingdom>,
+    #[serde(default)]
+    wars: Vec<KingdomWar>,
 }
 
 impl Default for PersistedKingdoms {
@@ -43,6 +46,7 @@ impl Default for PersistedKingdoms {
             schema_version: KINGDOM_SCHEMA_VERSION,
             last_processed_day: 0,
             kingdoms: Vec::new(),
+            wars: Vec::new(),
         }
     }
 }
@@ -81,6 +85,46 @@ pub struct PendingDefense {
     pub attacker: Uuid,
     pub pos: Vec3<f32>,
     pub day: u64,
+}
+
+/// Runtime formation order for a kingdom army.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ArmyOrder {
+    pub kingdom_id: Uuid,
+    pub target_kingdom_id: Uuid,
+    pub rally_pos: Vec3<i32>,
+    pub target_pos: Vec3<i32>,
+    pub phase: ArmyPhase,
+}
+
+/// Result of a successful rally action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RallyReport {
+    pub order: ArmyOrder,
+    pub unit_count: u32,
+    pub max_units: u32,
+    pub enemy_name: String,
+}
+
+/// A localized war notice queued for online members of one or both kingdoms.
+#[derive(Clone, Debug)]
+pub struct WarNotice {
+    pub recipients: Vec<Uuid>,
+    pub content: Content,
+}
+
+/// Result of one siege block taken from a war claim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SiegeOutcome {
+    pub kingdom_id: Uuid,
+    pub defender_id: Uuid,
+    pub siege_score: u32,
+    pub capture_score: u32,
+    pub defenders: u32,
+    pub defense_power: u32,
+    pub captured: bool,
+    pub defender_removed: bool,
+    pub new_capital: Option<Vec3<i32>>,
 }
 
 /// Counts of tracked NPCs removed when they died.
@@ -142,6 +186,12 @@ pub struct KingdomManager {
     pending_defenses: Vec<PendingDefense>,
     /// Last damage instance a villager reacted to, to avoid repeat alerts.
     villager_attack_marks: HashMap<Uid, (u64, Uuid)>,
+    /// Active wars. Persisted with the kingdoms.
+    wars: Vec<KingdomWar>,
+    /// Runtime army rally/march orders keyed by kingdom id.
+    army_orders: HashMap<Uuid, ArmyOrder>,
+    /// War messages waiting to be sent to online members.
+    pending_war_notices: Vec<WarNotice>,
 }
 
 impl KingdomManager {
@@ -172,6 +222,9 @@ impl KingdomManager {
             pending_unit_spawns: Vec::new(),
             pending_defenses: Vec::new(),
             villager_attack_marks: HashMap::new(),
+            wars: Vec::new(),
+            army_orders: HashMap::new(),
+            pending_war_notices: Vec::new(),
         };
         if path.exists() {
             match fs::read_to_string(&path)
@@ -186,6 +239,7 @@ impl KingdomManager {
                         );
                     } else {
                         manager.kingdoms = state.kingdoms;
+                        manager.wars = state.wars;
                         manager.last_processed_day = state.last_processed_day;
                         manager.recompute_levels();
                         info!(
@@ -265,6 +319,7 @@ impl KingdomManager {
             schema_version: KINGDOM_SCHEMA_VERSION,
             last_processed_day: self.last_processed_day,
             kingdoms: self.kingdoms.clone(),
+            wars: self.wars.clone(),
         };
         let encoded = ron::ser::to_string_pretty(&state, ron::ser::PrettyConfig::default())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
@@ -301,12 +356,92 @@ impl KingdomManager {
     pub fn claim_at(&self, pos: Vec3<i32>) -> Option<&Kingdom> {
         self.kingdoms
             .iter()
-            .find(|kingdom| kingdom.claim.contains(pos))
+            .find(|kingdom| kingdom.contains_claim(pos))
+    }
+
+    pub fn wars(&self) -> &[KingdomWar] { &self.wars }
+
+    pub fn active_war_for(&self, kingdom_id: Uuid) -> Option<&KingdomWar> {
+        self.wars
+            .iter()
+            .find(|war| war.attacker_id == kingdom_id || war.defender_id == kingdom_id)
+    }
+
+    fn war_between(&self, a: Uuid, b: Uuid) -> Option<(usize, &KingdomWar)> {
+        self.wars.iter().enumerate().find(|(_, war)| {
+            (war.attacker_id == a && war.defender_id == b)
+                || (war.attacker_id == b && war.defender_id == a)
+        })
+    }
+
+    fn war_view_for(&self, war: &KingdomWar, kingdom_id: Uuid) -> WarView {
+        let is_attacker = war.attacker_id == kingdom_id;
+        let (enemy_id, enemy_name, target_claim) = if is_attacker {
+            (war.defender_id, war.defender_name.clone(), war.target_claim)
+        } else {
+            (
+                war.attacker_id,
+                war.attacker_name.clone(),
+                self.kingdom_by_id(war.attacker_id)
+                    .map(|kingdom| kingdom.claim)
+                    .unwrap_or(war.target_claim),
+            )
+        };
+        WarView {
+            enemy_id,
+            enemy_name,
+            is_attacker,
+            started_day: war.started_day,
+            deadline_day: war.deadline_day,
+            siege_score: war.siege_score,
+            capture_score: war.capture_score,
+            target_claim,
+        }
+    }
+
+    fn war_targets_for(&self, kingdom: &Kingdom) -> Vec<WarTargetView> {
+        let own_claims = kingdom.all_claims();
+        let enemy_id = self
+            .active_war_for(kingdom.id)
+            .map(|war| if war.attacker_id == kingdom.id { war.defender_id } else { war.attacker_id });
+        self.kingdoms
+            .iter()
+            .filter(|other| other.id != kingdom.id)
+            .filter_map(|other| {
+                let other_claims = other.all_claims();
+                let gap = own_claims
+                    .iter()
+                    .flat_map(|own| other_claims.iter().map(move |claim| own.gap_between(claim)))
+                    .min()
+                    .unwrap_or(i32::MAX);
+                let at_war = enemy_id == Some(other.id);
+                ((gap <= self.config.war_declare_range) || at_war).then_some(WarTargetView {
+                    kingdom_id: other.id,
+                    name: other.name.clone(),
+                    claim: other.claim,
+                    gap,
+                    at_war,
+                })
+            })
+            .collect()
     }
 
     pub fn view_for(&self, player: Uuid) -> Option<KingdomView> {
-        self.kingdom_of(player)
-            .map(|kingdom| KingdomView::from_kingdom(kingdom, &self.config, player))
+        let kingdom = self.kingdom_of(player)?;
+        let mut view = KingdomView::from_kingdom(kingdom, &self.config, player);
+        view.war = self
+            .active_war_for(kingdom.id)
+            .map(|war| self.war_view_for(war, kingdom.id));
+        view.war_targets = self.war_targets_for(kingdom);
+        if let Some(order) = self.army_orders.get(&kingdom.id) {
+            view.army_phase = Some(order.phase);
+            view.army_target = Some(if order.phase == ArmyPhase::Rally {
+                order.rally_pos
+            } else {
+                order.target_pos
+            });
+        }
+        Some(view)
     }
 
     /// Validate claim size, one-claim-per-player (or configured limit), and
@@ -331,7 +466,11 @@ impl KingdomManager {
         let half_extent = self.config.clamp_claim_extent(requested_half_extent);
         let candidate = LandClaim::new(center, half_extent);
         for other in &self.kingdoms {
-            if candidate.gap_between(&other.claim) < self.config.min_claim_distance {
+            if other
+                .all_claims()
+                .iter()
+                .any(|claim| candidate.gap_between(claim) < self.config.min_claim_distance)
+            {
                 return Err(ClaimError::ClaimTooClose);
             }
         }
@@ -381,6 +520,19 @@ impl KingdomManager {
         let kingdom = self.kingdoms.remove(index);
         self.pending_invites
             .retain(|_, invite| invite.kingdom_id != kingdom.id);
+        self.army_orders.remove(&kingdom.id);
+        let old_wars = self.wars.clone();
+        self.wars.retain(|war| war.attacker_id != kingdom.id && war.defender_id != kingdom.id);
+        for war in &old_wars {
+            if war.attacker_id == kingdom.id || war.defender_id == kingdom.id {
+                let other = if war.attacker_id == kingdom.id {
+                    war.defender_id
+                } else {
+                    war.attacker_id
+                };
+                self.army_orders.remove(&other);
+            }
+        }
         if let Err(error) = self.save() {
             warn!("Could not save kingdom disband: {error}");
         }
@@ -401,7 +553,10 @@ impl KingdomManager {
         let candidate = LandClaim::new(kingdom.claim.center, requested_half_extent);
         for other in &self.kingdoms {
             if other.id != kingdom.id
-                && candidate.gap_between(&other.claim) < self.config.min_claim_distance
+                && other
+                    .all_claims()
+                    .iter()
+                    .any(|claim| candidate.gap_between(claim) < self.config.min_claim_distance)
             {
                 return Err(ClaimError::ClaimTooClose);
             }
@@ -681,11 +836,22 @@ impl KingdomManager {
     }
 
     pub fn remove_farm_at(&mut self, pos: Vec3<i32>) -> Option<Uuid> {
-        let kingdom = self
-            .kingdoms
+        let kingdom = self.kingdoms.iter_mut().find(|kingdom| {
+            kingdom.contains_farm(pos)
+                || kingdom
+                    .towns
+                    .iter()
+                    .any(|town| town.farms.contains(&pos))
+        })?;
+        if kingdom.contains_farm(pos) {
+            kingdom.farms.retain(|farm| *farm != pos);
+        } else if let Some(town) = kingdom
+            .towns
             .iter_mut()
-            .find(|kingdom| kingdom.contains_farm(pos))?;
-        kingdom.farms.retain(|farm| *farm != pos);
+            .find(|town| town.farms.contains(&pos))
+        {
+            town.farms.retain(|farm| *farm != pos);
+        }
         let kingdom_id = kingdom.id;
         self.save_best_effort();
         Some(kingdom_id)
@@ -811,6 +977,11 @@ impl KingdomManager {
             kingdom.capital == Some(pos)
                 || kingdom.barracks == Some(pos)
                 || kingdom.storehouse_upgrade == Some(pos)
+                || kingdom.towns.iter().any(|town| {
+                    town.capital == Some(pos)
+                        || town.barracks == Some(pos)
+                        || town.storehouse_upgrade == Some(pos)
+                })
         })?;
         let kingdom = &mut self.kingdoms[index];
         let kingdom_id = kingdom.id;
@@ -838,6 +1009,17 @@ impl KingdomManager {
         }
         if kingdom.storehouse_upgrade == Some(pos) {
             kingdom.storehouse_upgrade = None;
+        }
+        for town in &mut kingdom.towns {
+            if town.capital == Some(pos) {
+                town.capital = None;
+            }
+            if town.barracks == Some(pos) {
+                town.barracks = None;
+            }
+            if town.storehouse_upgrade == Some(pos) {
+                town.storehouse_upgrade = None;
+            }
         }
         self.save_best_effort();
         Some(kingdom_id)
@@ -910,6 +1092,558 @@ impl KingdomManager {
             cost: unit.cost,
             unit,
         })
+    }
+
+    fn member_uuids(&self, kingdom_id: Uuid) -> Vec<Uuid> {
+        self.kingdom_by_id(kingdom_id)
+            .map(|kingdom| {
+                std::iter::once(kingdom.owner)
+                    .chain(kingdom.members.iter().map(|member| member.uuid))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn push_notice(&mut self, recipients: Vec<Uuid>, content: Content) {
+        if !recipients.is_empty() {
+            self.pending_war_notices.push(WarNotice {
+                recipients,
+                content,
+            });
+        }
+    }
+
+    pub fn take_war_notices(&mut self) -> Vec<WarNotice> {
+        std::mem::take(&mut self.pending_war_notices)
+    }
+
+    fn min_claim_gap(a: &Kingdom, b: &Kingdom) -> i32 {
+        let a_claims = a.all_claims();
+        let b_claims = b.all_claims();
+        a_claims
+            .iter()
+            .flat_map(|own| b_claims.iter().map(move |other| own.gap_between(other)))
+            .min()
+            .unwrap_or(i32::MAX)
+    }
+
+    /// Declare war on another visible claim. Costs coins from the treasury,
+    /// logs the declaration in both kingdoms, and messages both kingdoms.
+    pub fn declare_war(
+        &mut self,
+        actor: Uuid,
+        target_kingdom_id: Uuid,
+        day: u64,
+    ) -> Result<KingdomWar, ClaimError> {
+        let config = self.config.clone();
+        let (attacker_id, attacker_name, target) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            let target = self
+                .kingdom_by_id(target_kingdom_id)
+                .ok_or(ClaimError::WarTargetUnavailable)?;
+            if target.id == kingdom.id {
+                return Err(ClaimError::WarTargetUnavailable);
+            }
+            if self.active_war_for(kingdom.id).is_some()
+                || self.active_war_for(target.id).is_some()
+            {
+                return Err(ClaimError::AlreadyAtWar);
+            }
+            if Self::min_claim_gap(kingdom, target) > config.war_declare_range {
+                return Err(ClaimError::WarTargetUnavailable);
+            }
+            if kingdom.treasury < config.war_declare_cost {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            (
+                kingdom.id,
+                kingdom.name.clone(),
+                (target.id, target.name.clone(), target.claim),
+            )
+        };
+        let (defender_id, defender_name, target_claim) = target;
+        let war = KingdomWar {
+            id: Uuid::new_v4(),
+            attacker_id,
+            defender_id,
+            attacker_name: attacker_name.clone(),
+            defender_name: defender_name.clone(),
+            started_day: day,
+            deadline_day: day.saturating_add(config.war_duration_days),
+            siege_score: 0,
+            capture_score: config.siege_capture_score,
+            target_claim,
+        };
+        let attacker_members = self.member_uuids(attacker_id);
+        let defender_members = self.member_uuids(defender_id);
+        let old_treasury = self
+            .kingdom_by_id(attacker_id)
+            .map(|kingdom| kingdom.treasury)
+            .unwrap_or(0);
+        let attacker_log_len = self
+            .kingdom_by_id(attacker_id)
+            .map(|kingdom| kingdom.log.len())
+            .unwrap_or(0);
+        let defender_log_len = self
+            .kingdom_by_id(defender_id)
+            .map(|kingdom| kingdom.log.len())
+            .unwrap_or(0);
+        if let Some(kingdom) = self.kingdom_by_id_mut(attacker_id) {
+            kingdom.treasury = kingdom.treasury.saturating_sub(config.war_declare_cost);
+            kingdom.push_log(day, KingdomLogKind::WarDeclared, defender_name.clone());
+        }
+        if let Some(kingdom) = self.kingdom_by_id_mut(defender_id) {
+            kingdom.push_log(day, KingdomLogKind::WarDeclared, attacker_name.clone());
+        }
+        self.wars.push(war.clone());
+        let mut recipients = attacker_members;
+        recipients.extend(defender_members);
+        recipients.sort_unstable();
+        recipients.dedup();
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-war-declared",
+                [
+                    ("attacker", attacker_name),
+                    ("defender", defender_name),
+                ],
+            ),
+        );
+        if let Err(error) = self.save() {
+            warn!("Could not save war declaration: {error}");
+            self.wars.pop();
+            self.pending_war_notices.clear();
+            if let Some(kingdom) = self.kingdom_by_id_mut(attacker_id) {
+                kingdom.treasury = old_treasury;
+                kingdom.log.truncate(attacker_log_len);
+            }
+            if let Some(kingdom) = self.kingdom_by_id_mut(defender_id) {
+                kingdom.log.truncate(defender_log_len);
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(war)
+    }
+
+    /// Make peace in the kingdom's active war. Both sides keep their land.
+    pub fn make_peace(&mut self, actor: Uuid, day: u64) -> Result<KingdomWar, ClaimError> {
+        let war = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            self.active_war_for(kingdom.id)
+                .cloned()
+                .ok_or(ClaimError::NotAtWar)?
+        };
+        let Some(index) = self.wars.iter().position(|entry| entry.id == war.id) else {
+            return Err(ClaimError::NotAtWar);
+        };
+        self.wars.remove(index);
+        self.army_orders.remove(&war.attacker_id);
+        self.army_orders.remove(&war.defender_id);
+        if let Some(kingdom) = self.kingdom_by_id_mut(war.attacker_id) {
+            kingdom.push_log(day, KingdomLogKind::PeaceMade, war.defender_name.clone());
+        }
+        if let Some(kingdom) = self.kingdom_by_id_mut(war.defender_id) {
+            kingdom.push_log(day, KingdomLogKind::PeaceMade, war.attacker_name.clone());
+        }
+        let mut recipients = self.member_uuids(war.attacker_id);
+        recipients.extend(self.member_uuids(war.defender_id));
+        recipients.sort_unstable();
+        recipients.dedup();
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-peace-made",
+                [
+                    ("attacker", war.attacker_name.clone()),
+                    ("defender", war.defender_name.clone()),
+                ],
+            ),
+        );
+        self.save_best_effort();
+        Ok(war)
+    }
+
+    /// Sorted tracked unit Uids that answer a rally order, capped by config.
+    pub fn army_unit_uids(&self, kingdom_id: Uuid) -> Vec<Uid> {
+        let mut uids: Vec<Uid> = self
+            .unit_entities
+            .iter()
+            .filter(|(_, tracked)| tracked.kingdom_id == kingdom_id)
+            .map(|(uid, _)| *uid)
+            .collect();
+        uids.sort_by_key(|uid| uid.0);
+        uids.truncate(self.config.army_max_units as usize);
+        uids
+    }
+
+    pub fn army_order(&self, kingdom_id: Uuid) -> Option<ArmyOrder> {
+        self.army_orders.get(&kingdom_id).copied()
+    }
+
+    /// Gather up to the configured limit of units at the town hall, ready to
+    /// march in a group to the enemy war claim.
+    pub fn rally_army(
+        &mut self,
+        actor: Uuid,
+        target_kingdom_id: Uuid,
+        _day: u64,
+    ) -> Result<RallyReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, rally_pos, target_pos, enemy_name, roster_count) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            let (_, war) = self
+                .war_between(kingdom.id, target_kingdom_id)
+                .ok_or(ClaimError::NotAtWar)?;
+            let target = self
+                .kingdom_by_id(target_kingdom_id)
+                .ok_or(ClaimError::WarTargetUnavailable)?;
+            let tracked = self.army_unit_uids(kingdom.id).len() as u32;
+            if kingdom.units.is_empty() && tracked == 0 {
+                return Err(ClaimError::NoUnits);
+            }
+            let target_claim = if war.attacker_id == kingdom.id {
+                war.target_claim
+            } else {
+                target.claim
+            };
+            let rally_base = kingdom
+                .capital
+                .or_else(|| kingdom.towns.iter().find_map(|town| town.capital))
+                .unwrap_or(kingdom.claim.center);
+            (
+                kingdom.id,
+                rally_base,
+                target_claim.center,
+                target.name.clone(),
+                kingdom.units.len() as u32,
+            )
+        };
+        let order = ArmyOrder {
+            kingdom_id,
+            target_kingdom_id,
+            rally_pos,
+            target_pos,
+            phase: ArmyPhase::Rally,
+        };
+        self.army_orders.insert(kingdom_id, order);
+        let tracked = self.army_unit_uids(kingdom_id).len() as u32;
+        let unit_count = if tracked > 0 { tracked } else { roster_count }
+            .min(config.army_max_units);
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-army-rallied",
+                [
+                    ("count", unit_count.to_string()),
+                    ("max", config.army_max_units.to_string()),
+                    ("target", enemy_name.clone()),
+                ],
+            ),
+        );
+        Ok(RallyReport {
+            order,
+            unit_count,
+            max_units: config.army_max_units,
+            enemy_name,
+        })
+    }
+
+    /// Advance Rally orders to March once every assigned unit reached the
+    /// town hall rally point. Called by the kingdom system with live positions.
+    pub fn advance_army_orders(&mut self, unit_positions: &HashMap<Uid, Vec3<f32>>) {
+        let radius_sq = 4.0f32 * 4.0;
+        let mut to_march = Vec::new();
+        for (kingdom_id, order) in &self.army_orders {
+            if order.phase != ArmyPhase::Rally {
+                continue;
+            }
+            let uids = self.army_unit_uids(*kingdom_id);
+            if uids.is_empty() {
+                continue;
+            }
+            let rally = order.rally_pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5);
+            let all_ready = uids.iter().all(|uid| {
+                unit_positions
+                    .get(uid)
+                    .is_some_and(|pos| pos.distance_squared(rally) <= radius_sq)
+            });
+            if all_ready {
+                to_march.push(*kingdom_id);
+            }
+        }
+        for kingdom_id in to_march {
+            if let Some(order) = self.army_orders.get_mut(&kingdom_id) {
+                order.phase = ArmyPhase::March;
+            }
+        }
+    }
+
+    /// End wars that reached their deadline. The defender keeps the land.
+    fn expire_wars(&mut self, day: u64) {
+        let expired: Vec<KingdomWar> = self
+            .wars
+            .iter()
+            .filter(|war| day >= war.deadline_day)
+            .cloned()
+            .collect();
+        if expired.is_empty() {
+            return;
+        }
+        self.wars
+            .retain(|war| day < war.deadline_day);
+        for war in expired {
+            self.army_orders.remove(&war.attacker_id);
+            self.army_orders.remove(&war.defender_id);
+            if let Some(kingdom) = self.kingdom_by_id_mut(war.attacker_id) {
+                kingdom.push_log(day, KingdomLogKind::WarEnded, war.defender_name.clone());
+            }
+            if let Some(kingdom) = self.kingdom_by_id_mut(war.defender_id) {
+                kingdom.push_log(day, KingdomLogKind::WarEnded, war.attacker_name.clone());
+            }
+            let mut recipients = self.member_uuids(war.attacker_id);
+            recipients.extend(self.member_uuids(war.defender_id));
+            recipients.sort_unstable();
+            recipients.dedup();
+            self.push_notice(
+                recipients,
+                Content::localized_with_args(
+                    "command-kingdom-war-ended",
+                    [
+                        ("attacker", war.attacker_name.clone()),
+                        ("defender", war.defender_name.clone()),
+                    ],
+                ),
+            );
+        }
+        self.save_best_effort();
+    }
+
+    /// Whether `actor` may break blocks in the claim at `pos` as a war
+    /// attacker. True only for a member of the attacking kingdom in an active
+    /// war against the claim owner.
+    pub fn is_sieging_claim(&self, actor: Uuid, pos: Vec3<i32>) -> bool {
+        let Some(attacker) = self.kingdom_of(actor) else {
+            return false;
+        };
+        let Some(defender) = self.claim_at(pos) else {
+            return false;
+        };
+        attacker.id != defender.id
+            && self
+                .wars
+                .iter()
+                .any(|war| war.attacker_id == attacker.id && war.defender_id == defender.id)
+    }
+
+    pub fn siege_mining_extra_hits(&self, actor: Uuid, pos: Vec3<i32>) -> u8 {
+        if self.is_sieging_claim(actor, pos) {
+            self.config.siege_mining_hit_penalty
+        } else {
+            0
+        }
+    }
+
+    /// Score one breakable block taken by a war attacker, alert the defending
+    /// units, and capture the claim when the siege score reaches the limit.
+    pub fn record_siege_block(
+        &mut self,
+        actor_uuid: Uuid,
+        alias: &str,
+        pos: Vec3<i32>,
+        day: u64,
+    ) -> Option<SiegeOutcome> {
+        let attacker_id = self.kingdom_of(actor_uuid)?.id;
+        let defender_id = self.claim_at(pos)?.id;
+        if attacker_id == defender_id {
+            return None;
+        }
+        let war_index = self
+            .wars
+            .iter()
+            .position(|war| war.attacker_id == attacker_id && war.defender_id == defender_id)?;
+        let defense = self.record_claim_attack(pos, alias, day)?;
+        self.pending_defenses.push(PendingDefense {
+            kingdom_id: defender_id,
+            attacker: actor_uuid,
+            pos: pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5),
+            day,
+        });
+        let (score, capture_score) = {
+            let war = &mut self.wars[war_index];
+            war.siege_score = war
+                .siege_score
+                .saturating_add(self.config.siege_score_per_block);
+            (war.siege_score, war.capture_score)
+        };
+        if score >= capture_score {
+            let (defender_removed, new_capital) = self.complete_capture(war_index, day);
+            Some(SiegeOutcome {
+                kingdom_id: attacker_id,
+                defender_id,
+                siege_score: score,
+                capture_score,
+                defenders: defense.defenders,
+                defense_power: defense.defense_power,
+                captured: true,
+                defender_removed,
+                new_capital,
+            })
+        } else {
+            self.save_best_effort();
+            Some(SiegeOutcome {
+                kingdom_id: attacker_id,
+                defender_id,
+                siege_score: score,
+                capture_score,
+                defenders: defense.defenders,
+                defense_power: defense.defense_power,
+                captured: false,
+                defender_removed: false,
+                new_capital: None,
+            })
+        }
+    }
+
+    /// Flip a captured claim to the attacker. Buildings remain in the captured
+    /// town. If the defender lost its capital, the next town becomes the home
+    /// town and capital; with no towns left the kingdom falls.
+    fn complete_capture(&mut self, war_index: usize, day: u64) -> (bool, Option<Vec3<i32>>) {
+        let war = self.wars.remove(war_index);
+        self.army_orders.remove(&war.attacker_id);
+        self.army_orders.remove(&war.defender_id);
+        let attacker_members = self.member_uuids(war.attacker_id);
+        let defender_members = self.member_uuids(war.defender_id);
+        let Some(defender_idx) = self.kingdoms.iter().position(|k| k.id == war.defender_id) else {
+            return (false, None);
+        };
+        let captured = {
+            let defender = &mut self.kingdoms[defender_idx];
+            if defender.claim == war.target_claim {
+                let town = KingdomTown {
+                    claim: defender.claim,
+                    farms: std::mem::take(&mut defender.farms),
+                    villagers: defender.villagers,
+                    capital: defender.capital.take(),
+                    barracks: defender.barracks.take(),
+                    storehouse_upgrade: defender.storehouse_upgrade.take(),
+                };
+                let next = defender
+                    .towns
+                    .iter()
+                    .position(|town| town.capital.is_some())
+                    .or_else(|| (!defender.towns.is_empty()).then_some(0));
+                let had_next = next.is_some();
+                if let Some(next_idx) = next {
+                    let next_town = defender.towns.remove(next_idx);
+                    defender.claim = next_town.claim;
+                    defender.farms = next_town.farms;
+                    defender.villagers = next_town.villagers;
+                    defender.capital = next_town.capital;
+                    defender.barracks = next_town.barracks;
+                    defender.storehouse_upgrade = next_town.storehouse_upgrade;
+                } else {
+                    defender.villagers = 0;
+                }
+                (Some(town), true, had_next)
+            } else if let Some(town_idx) = defender
+                .towns
+                .iter()
+                .position(|town| town.claim == war.target_claim)
+            {
+                (Some(defender.towns.remove(town_idx)), false, true)
+            } else {
+                (None, false, true)
+            }
+        };
+        let (captured_town, primary_captured, has_remaining_town) = captured;
+        let new_capital = self
+            .kingdom_by_id(war.defender_id)
+            .and_then(|kingdom| kingdom.capital);
+        let capital_moved = primary_captured && has_remaining_town && new_capital.is_some();
+        let defender_removed = primary_captured && !has_remaining_town;
+        if let Some(town) = captured_town {
+            if let Some(attacker) = self.kingdom_by_id_mut(war.attacker_id) {
+                attacker.towns.push(town);
+                attacker.push_log(day, KingdomLogKind::ClaimCaptured, war.defender_name.clone());
+            }
+        }
+        if !defender_removed {
+            if let Some(defender) = self.kingdom_by_id_mut(war.defender_id) {
+                defender.push_log(day, KingdomLogKind::ClaimCaptured, war.attacker_name.clone());
+                if capital_moved
+                    && let Some(capital) = new_capital
+                {
+                    defender.push_log(
+                        day,
+                        KingdomLogKind::CapitalMoved,
+                        format!("{}, {}, {}", capital.x, capital.y, capital.z),
+                    );
+                }
+            }
+        }
+        if defender_removed {
+            self.kingdoms.retain(|kingdom| kingdom.id != war.defender_id);
+        }
+        let mut recipients = attacker_members;
+        recipients.extend(defender_members.iter().copied());
+        recipients.sort_unstable();
+        recipients.dedup();
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-claim-captured",
+                [
+                    ("attacker", war.attacker_name.clone()),
+                    ("defender", war.defender_name.clone()),
+                ],
+            ),
+        );
+        if capital_moved
+            && let Some(capital) = new_capital
+        {
+            self.push_notice(
+                defender_members.clone(),
+                Content::localized_with_args(
+                    "command-kingdom-capital-moved",
+                    [
+                        ("x", capital.x.to_string()),
+                        ("y", capital.y.to_string()),
+                        ("z", capital.z.to_string()),
+                    ],
+                ),
+            );
+        }
+        if defender_removed {
+            self.push_notice(
+                defender_members,
+                Content::localized_with_args(
+                    "command-kingdom-claim-lost",
+                    [("attacker", war.attacker_name.clone())],
+                ),
+            );
+        }
+        self.save_best_effort();
+        (defender_removed, new_capital)
     }
 
     /// Register a spawned villager NPC so its death can lower the count.
@@ -1202,7 +1936,7 @@ impl KingdomManager {
         day: u64,
     ) -> Option<ClaimDefense> {
         let config = self.config.clone();
-        let index = self.kingdoms.iter().position(|kingdom| kingdom.claim.contains(pos))?;
+        let index = self.kingdoms.iter().position(|kingdom| kingdom.contains_claim(pos))?;
         let kingdom = &mut self.kingdoms[index];
         let defenders = kingdom.units.len().min(u32::MAX as usize) as u32;
         let defense_power = kingdom
@@ -1260,6 +1994,7 @@ impl KingdomManager {
             }
         }
         self.pending_villager_spawns.extend(new_spawns);
+        self.expire_wars(day);
         self.save_best_effort();
         (true, reports)
     }
@@ -1304,6 +2039,10 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::InvalidName => "command-kingdom-error-invalid_name",
         ClaimError::OwnerCannotLeave => "command-kingdom-error-owner_cannot_leave",
         ClaimError::StorageUnavailable => "command-kingdom-error-storage",
+        ClaimError::AlreadyAtWar => "command-kingdom-error-already_at_war",
+        ClaimError::NotAtWar => "command-kingdom-error-not_at_war",
+        ClaimError::WarTargetUnavailable => "command-kingdom-error-war_target",
+        ClaimError::NoUnits => "command-kingdom-error-no_units",
     })
 }
 
@@ -1317,6 +2056,25 @@ pub fn claim_error_to_reject_reason(error: ClaimError) -> TerrainEditRejectReaso
         ClaimError::FarmLimitReached => TerrainEditRejectReason::ClaimLimitReached,
         ClaimError::StorageUnavailable => TerrainEditRejectReason::StorageUnavailable,
         _ => TerrainEditRejectReason::ClaimDenied,
+    }
+}
+
+/// Send queued war notices to online players in the listed recipient sets.
+pub fn send_war_notices(
+    kingdoms: &mut KingdomManager,
+    players: &ReadStorage<'_, Player>,
+    clients: &ReadStorage<'_, Client>,
+) {
+    let notices = kingdoms.take_war_notices();
+    for notice in notices {
+        for (player, client) in (players, clients).join() {
+            if notice.recipients.contains(&player.uuid()) {
+                client.send_fallible(ServerGeneral::server_msg(
+                    ChatType::CommandInfo,
+                    notice.content.clone(),
+                ));
+            }
+        }
     }
 }
 
@@ -1720,7 +2478,11 @@ mod tests {
         assert_eq!(view.treasury, 900);
         assert_eq!(view.units, vec![UnitKind::Militia, UnitKind::Archer, UnitKind::Knight]);
         assert_eq!(view.upkeep, 8);
-        assert_eq!(view.max_units, 3);
+        assert_eq!(view.max_units, 8);
+        // Five more militia fill the squad to the new cap of eight.
+        for _ in 0..5 {
+            manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
+        }
         assert_eq!(
             manager.recruit_unit(owner, UnitKind::Militia, 14),
             Err(ClaimError::UnitLimitReached)
@@ -1733,8 +2495,8 @@ mod tests {
                 .iter()
                 .any(|entry| entry.kind == KingdomLogKind::UnitRecruited && entry.detail == "militia")
         );
-        // Low treasury with no farm income: the militia is paid and the other
-        // two units desert when upkeep cannot be covered.
+        // Low treasury with no farm income: one militia is paid and the other
+        // seven units desert when upkeep cannot be covered.
         {
             let kingdom = manager.kingdom_by_id_mut(view.id).unwrap();
             kingdom.treasury = 3;
@@ -1743,7 +2505,7 @@ mod tests {
         let (_, reports) = manager.process_day(15);
         assert_eq!(reports.len(), 1);
         assert_eq!(reports[0].1.upkeep_paid, 2);
-        assert_eq!(reports[0].1.units_deserted, 2);
+        assert_eq!(reports[0].1.units_deserted, 7);
         let view = manager.view_for(owner).unwrap();
         assert_eq!(view.treasury, 1);
         assert_eq!(view.units, vec![UnitKind::Militia]);
@@ -2063,6 +2825,450 @@ mod tests {
         assert!(manager
             .note_villager_attack(uid(401), owner, "Owner", 15, 78, villager_pos)
             .is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_declare_peace_cost_logs_messages_and_one_war_limit() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let c = Uuid::new_v4();
+        let member = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let kc = manager
+            .found_kingdom(c, "Carol".to_string(), Vec3::new(200, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        // Alice sees Bob's nearby claim; Carol is too far away.
+        let view = manager.view_for(a).unwrap();
+        assert!(view.war.is_none());
+        assert_eq!(view.war_targets.len(), 1);
+        assert_eq!(view.war_targets[0].kingdom_id, kb.id);
+        assert_eq!(view.war_targets[0].gap, 17);
+        assert_eq!(view.war_declare_cost, 50);
+        // No coins (and out-of-range target checks).
+        assert_eq!(
+            manager.declare_war(a, kb.id, 10),
+            Err(ClaimError::InsufficientTreasury)
+        );
+        manager.kingdom_by_id_mut(ka_id).unwrap().treasury = 200;
+        assert_eq!(
+            manager.declare_war(a, kc.id, 10),
+            Err(ClaimError::WarTargetUnavailable)
+        );
+        let war = manager.declare_war(a, kb.id, 10).unwrap();
+        assert_eq!(war.attacker_id, ka_id);
+        assert_eq!(war.defender_id, kb.id);
+        assert_eq!(war.capture_score, 10);
+        assert_eq!(war.started_day, 10);
+        assert_eq!(war.deadline_day, 13);
+        assert_eq!(manager.kingdom_of(a).unwrap().treasury, 150);
+        assert!(manager
+            .kingdom_of(a)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::WarDeclared
+                && entry.detail == "Bob's Kingdom"));
+        assert!(manager
+            .kingdom_of(b)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::WarDeclared
+                && entry.detail == "Alice's Kingdom"));
+        let notices = manager.take_war_notices();
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&a)
+            && notice.recipients.contains(&b)));
+        let view = manager.view_for(a).unwrap();
+        let war_view = view.war.unwrap();
+        assert!(war_view.is_attacker);
+        assert_eq!(war_view.enemy_id, kb.id);
+        assert_eq!(war_view.siege_score, 0);
+        assert_eq!(war_view.capture_score, 10);
+        let bview = manager.view_for(b).unwrap();
+        let bwar = bview.war.unwrap();
+        assert!(!bwar.is_attacker);
+        assert_eq!(bwar.enemy_id, ka_id);
+        assert_eq!(bwar.target_claim, manager.kingdom_of(a).unwrap().claim);
+        // A kingdom cannot be at war with more than one kingdom at a time.
+        assert_eq!(manager.declare_war(a, kc.id, 10), Err(ClaimError::AlreadyAtWar));
+        assert_eq!(manager.declare_war(b, kc.id, 10), Err(ClaimError::AlreadyAtWar));
+        assert_eq!(manager.declare_war(c, kb.id, 10), Err(ClaimError::AlreadyAtWar));
+        // Peace can be made from the other side's panel.
+        let peace = manager.make_peace(b, 11).unwrap();
+        assert_eq!(peace.id, war.id);
+        assert!(manager.wars().is_empty());
+        assert!(manager.view_for(a).unwrap().war.is_none());
+        assert!(manager
+            .kingdom_of(a)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::PeaceMade
+                && entry.detail == "Bob's Kingdom"));
+        assert!(manager
+            .kingdom_of(b)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::PeaceMade
+                && entry.detail == "Alice's Kingdom"));
+        let notices = manager.take_war_notices();
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&a)
+            && notice.recipients.contains(&b)));
+        assert_eq!(manager.make_peace(b, 11), Err(ClaimError::NotAtWar));
+        // Members cannot declare war; only the owner or an officer.
+        manager
+            .kingdom_by_id_mut(ka_id)
+            .unwrap()
+            .add_member(member, "Member".to_string());
+        assert_eq!(
+            manager.declare_war(member, kb.id, 12),
+            Err(ClaimError::NotOwner)
+        );
+        // After peace Alice can declare war again (same panel action).
+        let second = manager.declare_war(a, kb.id, 12).unwrap();
+        assert_eq!(second.attacker_id, ka_id);
+        assert_eq!(manager.kingdom_of(a).unwrap().treasury, 100);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_rally_gathers_up_to_eight_units_and_marches() {
+        use common::uid::Uid;
+        use std::num::NonZeroU64;
+        let uid = |n: u64| Uid(NonZeroU64::new(n).unwrap());
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        manager.kingdom_by_id_mut(ka_id).unwrap().treasury = 100;
+        manager.declare_war(a, kb.id, 10).unwrap();
+        // No units means no rally.
+        assert_eq!(
+            manager.rally_army(a, kb.id, 10),
+            Err(ClaimError::NoUnits)
+        );
+        // Ten roster units and nine tracked units: only eight answer.
+        manager.kingdom_by_id_mut(ka_id).unwrap().units = vec![UnitKind::Militia; 10];
+        for n in 1..=9 {
+            manager.register_unit_entity(uid(n), ka_id, UnitKind::Militia, a);
+        }
+        let report = manager.rally_army(a, kb.id, 10).unwrap();
+        assert_eq!(report.unit_count, 8);
+        assert_eq!(report.max_units, 8);
+        assert_eq!(report.order.phase, ArmyPhase::Rally);
+        assert_eq!(report.order.kingdom_id, ka_id);
+        assert_eq!(report.order.target_kingdom_id, kb.id);
+        assert_eq!(report.order.rally_pos, Vec3::new(0, 0, 64));
+        assert_eq!(report.order.target_pos, kb.claim.center);
+        assert_eq!(manager.army_unit_uids(ka_id).len(), 8);
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.army_phase, Some(ArmyPhase::Rally));
+        assert_eq!(view.army_target, Some(report.order.rally_pos));
+        assert!(manager
+            .take_war_notices()
+            .iter()
+            .any(|notice| notice.recipients.contains(&a)));
+        // Units far from the town hall keep the army in the rally phase.
+        let mut positions = HashMap::new();
+        let rally = report.order.rally_pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5);
+        for n in 1..=9 {
+            positions.insert(uid(n), rally + Vec3::new(50.0, 0.0, 0.0));
+        }
+        manager.advance_army_orders(&positions);
+        assert_eq!(manager.army_order(ka_id).unwrap().phase, ArmyPhase::Rally);
+        // Once the eight assigned units reach the rally point, they march.
+        for n in 1..=8 {
+            positions.insert(uid(n), rally);
+        }
+        manager.advance_army_orders(&positions);
+        let order = manager.army_order(ka_id).unwrap();
+        assert_eq!(order.phase, ArmyPhase::March);
+        assert_eq!(order.target_pos, kb.claim.center);
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.army_phase, Some(ArmyPhase::March));
+        assert_eq!(view.army_target, Some(kb.claim.center));
+        // Peace cancels the march order.
+        manager.make_peace(a, 11).unwrap();
+        assert!(manager.army_order(ka_id).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_siege_block_scores_slower_mining_and_defenders_fight() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        manager.kingdom_by_id_mut(ka_id).unwrap().treasury = 100;
+        manager.kingdom_by_id_mut(kb.id).unwrap().units =
+            vec![UnitKind::Militia, UnitKind::Archer];
+        manager.declare_war(a, kb.id, 10).unwrap();
+        let pos = Vec3::new(70, 0, 64);
+        // Only the war attacker may siege the enemy claim; defenders cannot.
+        assert!(manager.is_sieging_claim(a, pos));
+        assert_eq!(manager.siege_mining_extra_hits(a, pos), 2);
+        assert!(!manager.is_sieging_claim(b, pos));
+        assert_eq!(manager.siege_mining_extra_hits(b, pos), 0);
+        // The normal edit check still denies the claim; the interaction
+        // handler allows this rejection only for a war attacker.
+        let areas = AreasContainer::default();
+        assert_eq!(
+            check_edit_permission(
+                PlayerEditPolicy::Disabled,
+                None,
+                &areas,
+                &manager,
+                Some(a),
+                pos,
+            ),
+            Err(TerrainEditRejectReason::ClaimDenied)
+        );
+        let config = manager.config.clone();
+        let expected_power = config.unit_config(UnitKind::Militia).unwrap().defense
+            + config.unit_config(UnitKind::Archer).unwrap().defense;
+        let first = manager.record_siege_block(a, "Alice", pos, 10).unwrap();
+        assert_eq!(first.kingdom_id, ka_id);
+        assert_eq!(first.defender_id, kb.id);
+        assert_eq!(first.siege_score, 1);
+        assert_eq!(first.capture_score, 10);
+        assert!(!first.captured);
+        assert_eq!(first.defenders, 2);
+        assert_eq!(first.defense_power, expected_power);
+        // Breaking a war block alerts the defence units to fight the attacker.
+        assert_eq!(manager.pending_defense_count(), 1);
+        let pending = manager.take_pending_defenses();
+        assert_eq!(pending[0].kingdom_id, kb.id);
+        assert_eq!(pending[0].attacker, a);
+        assert!(manager
+            .kingdom_of(b)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::ClaimAttacked
+                && entry.detail == "Alice"));
+        // Every breakable block taken adds to the siege score.
+        for score in 2..10 {
+            let outcome = manager.record_siege_block(a, "Alice", pos, 10).unwrap();
+            assert_eq!(outcome.siege_score, score);
+            assert!(!outcome.captured);
+        }
+        assert_eq!(manager.wars()[0].siege_score, 9);
+        assert_eq!(manager.wars().len(), 1);
+        // Non-war edits do not score.
+        assert!(manager.record_siege_block(b, "Bob", pos, 10).is_none());
+        let last = manager.record_siege_block(a, "Alice", pos, 10).unwrap();
+        assert_eq!(last.siege_score, 10);
+        assert!(last.captured);
+        assert!(manager.wars().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_capture_flips_claim_keeps_buildings_and_moves_capital() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        manager.kingdom_by_id_mut(ka_id).unwrap().treasury = 100;
+        {
+            let defender = manager.kingdom_by_id_mut(kb.id).unwrap();
+            defender.capital = Some(Vec3::new(66, 0, 64));
+            defender.barracks = Some(Vec3::new(67, 0, 64));
+            defender.storehouse_upgrade = Some(Vec3::new(68, 0, 64));
+            defender.farms = vec![Vec3::new(69, 0, 64)];
+            defender.villagers = 4;
+            defender.level = 2;
+            defender.towns = vec![KingdomTown {
+                claim: LandClaim::new(Vec3::new(200, 0, 64), 24),
+                farms: vec![Vec3::new(201, 0, 64)],
+                villagers: 2,
+                capital: Some(Vec3::new(202, 0, 64)),
+                barracks: None,
+                storehouse_upgrade: None,
+            }];
+        }
+        let war = manager.declare_war(a, kb.id, 10).unwrap();
+        assert_eq!(war.target_claim, LandClaim::new(Vec3::new(65, 0, 64), 24));
+        let pos = Vec3::new(70, 0, 64);
+        for _ in 0..9 {
+            assert!(!manager.record_siege_block(a, "Alice", pos, 10).unwrap().captured);
+        }
+        let outcome = manager.record_siege_block(a, "Alice", pos, 10).unwrap();
+        assert!(outcome.captured);
+        assert!(!outcome.defender_removed);
+        assert_eq!(outcome.new_capital, Some(Vec3::new(202, 0, 64)));
+        // Claim and its buildings, farms, and villagers now belong to Alice.
+        let attacker = manager.kingdom_of(a).unwrap();
+        assert_eq!(attacker.towns.len(), 1);
+        let town = &attacker.towns[0];
+        assert_eq!(town.claim, LandClaim::new(Vec3::new(65, 0, 64), 24));
+        assert_eq!(town.capital, Some(Vec3::new(66, 0, 64)));
+        assert_eq!(town.barracks, Some(Vec3::new(67, 0, 64)));
+        assert_eq!(town.storehouse_upgrade, Some(Vec3::new(68, 0, 64)));
+        assert_eq!(town.farms, vec![Vec3::new(69, 0, 64)]);
+        assert_eq!(town.villagers, 4);
+        assert!(attacker
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::ClaimCaptured
+                && entry.detail == "Bob's Kingdom"));
+        assert_eq!(
+            manager.claim_at(pos).map(|kingdom| kingdom.id),
+            Some(ka_id)
+        );
+        // The lost capital moves to Bob's next town, with its town hall.
+        let defender = manager.kingdom_of(b).unwrap();
+        assert_eq!(defender.claim, LandClaim::new(Vec3::new(200, 0, 64), 24));
+        assert_eq!(defender.capital, Some(Vec3::new(202, 0, 64)));
+        assert_eq!(defender.farms, vec![Vec3::new(201, 0, 64)]);
+        assert_eq!(defender.villagers, 2);
+        assert!(defender.towns.is_empty());
+        assert!(defender
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::ClaimCaptured
+                && entry.detail == "Alice's Kingdom"));
+        assert!(defender
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::CapitalMoved
+                && entry.detail == "202, 0, 64"));
+        assert!(manager.wars().is_empty());
+        // Notices go to both kingdoms, including the old owner, and include
+        // the capital-move notice for the defender.
+        let notices = manager.take_war_notices();
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&a)
+            && notice.recipients.contains(&b)));
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&b)
+            && !notice.recipients.contains(&a)));
+        // Breaking a building in the captured town finds it through the town.
+        assert_eq!(manager.remove_building_at(Vec3::new(66, 0, 64)), Some(ka_id));
+        assert_eq!(manager.kingdom_of(a).unwrap().towns[0].capital, None);
+
+        // Defender with no next town falls and the old owner is told.
+        let dir2 = temp_data_dir();
+        let mut manager = manager_at(&dir2);
+        let d = Uuid::new_v4();
+        let e = Uuid::new_v4();
+        manager
+            .found_kingdom(d, "Dana".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ke = manager
+            .found_kingdom(e, "Eli".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let kd_id = manager.kingdom_of(d).unwrap().id;
+        manager.kingdom_by_id_mut(kd_id).unwrap().treasury = 100;
+        manager.declare_war(d, ke.id, 10).unwrap();
+        for _ in 0..9 {
+            manager.record_siege_block(d, "Dana", Vec3::new(70, 0, 64), 10);
+        }
+        let outcome = manager.record_siege_block(d, "Dana", Vec3::new(70, 0, 64), 10).unwrap();
+        assert!(outcome.captured);
+        assert!(outcome.defender_removed);
+        assert_eq!(outcome.new_capital, None);
+        assert!(manager.kingdom_of(e).is_none());
+        assert_eq!(
+            manager.claim_at(Vec3::new(70, 0, 64)).map(|kingdom| kingdom.id),
+            Some(kd_id)
+        );
+        assert!(manager
+            .take_war_notices()
+            .iter()
+            .any(|notice| notice.recipients.contains(&e)));
+        let _ = fs::remove_dir_all(&dir2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_time_limit_ends_with_defender_keeping_land() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        {
+            let attacker = manager.kingdom_by_id_mut(ka_id).unwrap();
+            attacker.treasury = 100;
+            attacker.units = vec![UnitKind::Militia];
+        }
+        let war = manager.declare_war(a, kb.id, 10).unwrap();
+        assert_eq!(war.deadline_day, 13);
+        manager.rally_army(a, kb.id, 10).unwrap();
+        assert!(manager.army_order(ka_id).is_some());
+        // Partial siege score does not capture before the deadline.
+        manager
+            .record_siege_block(a, "Alice", Vec3::new(70, 0, 64), 11)
+            .unwrap();
+        manager.process_day(12);
+        assert_eq!(manager.wars().len(), 1);
+        assert_eq!(manager.wars()[0].siege_score, 1);
+        // At the war deadline the war ends and the defender keeps the land.
+        manager.process_day(13);
+        assert!(manager.wars().is_empty());
+        assert!(manager.army_order(ka_id).is_none());
+        assert_eq!(
+            manager.claim_at(Vec3::new(70, 0, 64)).map(|kingdom| kingdom.id),
+            Some(kb.id)
+        );
+        assert_eq!(
+            manager.claim_at(kb.claim.center).map(|kingdom| kingdom.id),
+            Some(kb.id)
+        );
+        assert!(manager.kingdom_of(a).unwrap().towns.is_empty());
+        assert!(manager
+            .kingdom_of(a)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::WarEnded
+                && entry.detail == "Bob's Kingdom"));
+        assert!(manager
+            .kingdom_of(b)
+            .unwrap()
+            .log
+            .iter()
+            .any(|entry| entry.kind == KingdomLogKind::WarEnded
+                && entry.detail == "Alice's Kingdom"));
+        let notices = manager.take_war_notices();
+        assert!(notices.iter().any(|notice| notice.recipients.contains(&a)
+            && notice.recipients.contains(&b)));
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -43,7 +43,9 @@ use crate::{Server, ServerGeneral, Settings, Time, client::Client};
 
 use crate::pet::tame_pet;
 use crate::terrain_editing::{self, PlayerEditGuard};
-use crate::kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_to_reject_reason};
+use crate::kingdom::{
+    KingdomManager, broadcast_kingdom_views, claim_error_to_reject_reason, send_war_notices,
+};
 use hashbrown::{HashMap, HashSet};
 use lazy_static::lazy_static;
 
@@ -411,11 +413,17 @@ impl ServerEvent for MineBlockEvent {
                 continue;
             }
             let now = Instant::now();
+            let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
             let player = players.get(ev.entity);
             let presence = presences.get(ev.entity);
             let character_id = presence.and_then(|presence| presence.kind.character_id());
             let alias = player.map(|player| player.alias.as_str());
+            let player_uuid = player.map(|player| player.uuid());
             let client = clients.get(ev.entity);
+            let sieging = player_uuid.is_some_and(|uuid| kingdoms.is_sieging_claim(uuid, ev.pos));
+            let siege_extra_hits = player_uuid
+                .map(|uuid| kingdoms.siege_mining_extra_hits(uuid, ev.pos))
+                .unwrap_or(0);
             if presence.is_some() {
                 let Some(character_id) = character_id else {
                     continue;
@@ -425,31 +433,36 @@ impl ServerEvent for MineBlockEvent {
                     can_builds.get(ev.entity),
                     &build_areas,
                     &kingdoms,
-                    player.map(|player| player.uuid()),
+                    player_uuid,
                     ev.pos,
                 ) {
-                    let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
-                    log_claim_attack(
-                        &mut kingdoms,
-                        &players,
-                        &clients,
-                        client,
-                        ev.pos,
-                        alias,
-                        player.map(|player| player.uuid()),
-                        reason,
-                        day,
-                    );
-                    terrain_editing::notify_mining_refusal(
-                        client,
-                        character_id.0,
-                        ev.pos,
-                        alias,
-                        reason,
-                        &mut edit_guard,
-                        now,
-                    );
-                    continue;
+                    // War attackers may break blocks in the enemy war claim;
+                    // they cannot place blocks there.
+                    if !(sieging
+                        && reason == TerrainEditRejectReason::ClaimDenied)
+                    {
+                        log_claim_attack(
+                            &mut kingdoms,
+                            &players,
+                            &clients,
+                            client,
+                            ev.pos,
+                            alias,
+                            player_uuid,
+                            reason,
+                            day,
+                        );
+                        terrain_editing::notify_mining_refusal(
+                            client,
+                            character_id.0,
+                            ev.pos,
+                            alias,
+                            reason,
+                            &mut edit_guard,
+                            now,
+                        );
+                        continue;
+                    }
                 }
                 if !edit_guard.allow_rate(
                     character_id.0,
@@ -476,7 +489,8 @@ impl ServerEvent for MineBlockEvent {
                     continue;
                 }
                 let damage = edit_guard.mining_hit(ev.entity, ev.pos, block_before, time.0);
-                if damage < rule.required_hits {
+                let required_hits = rule.required_hits.saturating_add(siege_extra_hits);
+                if damage < required_hits {
                     outcome_emitter.emit(Outcome::DamagedBlock {
                         pos: ev.pos,
                         stage_changed: true,
@@ -579,7 +593,25 @@ impl ServerEvent for MineBlockEvent {
                 edit_guard.clear_mining(ev.entity, ev.pos);
                 block_change.set(ev.pos, new_block);
                 let mut kingdom_changed = false;
-                if block_before == kingdom_config.banner_block {
+                if sieging {
+                    if let (Some(uuid), Some(alias)) = (player_uuid, alias)
+                        && kingdoms
+                            .record_siege_block(uuid, alias, ev.pos, day)
+                            .is_some()
+                    {
+                        kingdom_changed = true;
+                    }
+                    if block_before == kingdom_config.banner_block {
+                        // A war claim is captured by siege score, not by
+                        // breaking the founding banner.
+                    } else if block_before == kingdom_config.farm_plot_block
+                        && kingdoms.remove_farm_at(ev.pos).is_some()
+                    {
+                        kingdom_changed = true;
+                    } else if kingdoms.remove_building_at(ev.pos).is_some() {
+                        kingdom_changed = true;
+                    }
+                } else if block_before == kingdom_config.banner_block {
                     if let Some(disbanded) = kingdoms.disband_at_banner(ev.pos) {
                         kingdom_changed = true;
                         if let Some(client) = client {
@@ -599,6 +631,7 @@ impl ServerEvent for MineBlockEvent {
                     kingdom_changed = true;
                 }
                 if kingdom_changed {
+                    send_war_notices(&mut kingdoms, &players, &clients);
                     broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
                 if let Some(item) = drop_item {

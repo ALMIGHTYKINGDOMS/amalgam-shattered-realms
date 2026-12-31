@@ -28,7 +28,7 @@ use crate::{
     Server,
     client::Client,
     events::entity_creation::handle_create_npc,
-    kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_message},
+    kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_message, send_war_notices},
     pet::tame_pet,
     sys::terrain::SpawnEntityData,
 };
@@ -190,6 +190,43 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 },
+                KingdomAction::DeclareWar(target) => match kingdoms.declare_war(uuid, target, day) {
+                    Ok(_) => {
+                        send_war_notices(&mut kingdoms, &players, &clients);
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    },
+                    Err(error) => send_info(client, claim_error_message(error)),
+                },
+                KingdomAction::MakePeace => match kingdoms.make_peace(uuid, day) {
+                    Ok(_) => {
+                        send_war_notices(&mut kingdoms, &players, &clients);
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    },
+                    Err(error) => send_info(client, claim_error_message(error)),
+                },
+                KingdomAction::RallyArmy => {
+                    let Some(war) = kingdoms
+                        .kingdom_of(uuid)
+                        .and_then(|kingdom| kingdoms.active_war_for(kingdom.id))
+                        .cloned()
+                    else {
+                        send_info(client, claim_error_message(common::kingdom::ClaimError::NotAtWar));
+                        continue;
+                    };
+                    let kingdom_id = kingdoms.kingdom_of(uuid).map(|kingdom| kingdom.id);
+                    let target = if Some(war.attacker_id) == kingdom_id {
+                        war.defender_id
+                    } else {
+                        war.attacker_id
+                    };
+                    match kingdoms.rally_army(uuid, target, day) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
                 KingdomAction::RecruitUnit(kind) => {
                     let Some(unit_config) = kingdoms.config().unit_config(kind).cloned() else {
                         send_info(
