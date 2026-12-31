@@ -73,6 +73,12 @@ ItemDef(
             "block_town_hall",
             "block_barracks",
             "block_storehouse_upgrade",
+            "block_mine",
+            "block_sawmill",
+            "block_quarry",
+            "block_tavern",
+            "block_wall_segment",
+            "block_gate",
             // Materials
             "tin_ingot",
             "copper_ingot",

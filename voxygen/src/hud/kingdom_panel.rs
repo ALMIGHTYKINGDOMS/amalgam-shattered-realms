@@ -1,12 +1,13 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
 use common::kingdom::{
-    ArmyPhase, ContractKind, KingdomRole, KingdomShortage, KingdomView, UnitKind,
+    ArmyPhase, BuildingKind, ContractKind, KingdomRole, KingdomShortage, KingdomView, UnitKind,
 };
+use std::cell::RefCell;
 use common::uuid::Uuid;
 use conrod_core::{
-    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
-    widget::{self, Button, Rectangle, Text},
+    Borderable, Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
+    widget::{self, Button, Rectangle, Text, TextBox},
     widget_ids,
 };
 use i18n::Localization;
@@ -33,6 +34,9 @@ widget_ids! {
         tax_knob,
         contract_btns[],
         foreign_trade_btn,
+        upgrade_btns[],
+        found_name_input,
+        found_btn,
         peace_btn,
         rally_btn,
         close_btn,
@@ -68,6 +72,7 @@ impl<'a> KingdomPanel<'a> {
 
 pub struct State {
     ids: Ids,
+    found_name: RefCell<String>,
 }
 
 pub enum Event {
@@ -82,6 +87,8 @@ pub enum Event {
     Abdicate,
     SetTaxRate(u32),
     DeliverContract(Uuid),
+    FoundKingdom(String),
+    UpgradeBuilding(BuildingKind),
     Close,
 }
 
@@ -111,6 +118,7 @@ impl Widget for KingdomPanel<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
+            found_name: RefCell::new(String::new()),
         }
     }
 
@@ -120,10 +128,10 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([880.0, 1000.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Rectangle::fill_with([880.0, 1040.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
-        Rectangle::outline([880.0, 1000.0])
+        Rectangle::outline([880.0, 1040.0])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
@@ -219,6 +227,19 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-happiness-sources",
+                        &i18n::fluent_args! {
+                            "base" => view.base_happiness.to_string(),
+                            "tax" => view.tax_happiness.to_string(),
+                            "tavern" => view.tavern_happiness.to_string(),
+                            "full" => view.full_storehouse_happiness.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
             status_index = Some(lines.len());
             if view.status_shortages.is_empty() {
                 lines.push(self.i18n.get_msg("hud-kingdom-status-ok").to_string());
@@ -295,6 +316,45 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
+            let level_by_kind = |kind: BuildingKind| {
+                view.building_levels
+                    .iter()
+                    .find(|building| building.kind == kind)
+                    .map(|building| building.level.to_string())
+                    .unwrap_or_else(|| "1".to_string())
+            };
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-building-levels",
+                        &i18n::fluent_args! {
+                            "farm" => level_by_kind(BuildingKind::Farm),
+                            "mine" => level_by_kind(BuildingKind::Mine),
+                            "storehouse" => level_by_kind(BuildingKind::Storehouse),
+                            "barracks" => level_by_kind(BuildingKind::Barracks),
+                            "town_hall" => level_by_kind(BuildingKind::TownHall),
+                            "job_time" => view.job_time_percent.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
+                        "hud-kingdom-new-buildings",
+                        &i18n::fluent_args! {
+                            "mine" => if view.mine.is_some() { built.clone() } else { not_built.clone() },
+                            "sawmill" => if view.sawmill.is_some() { built.clone() } else { not_built.clone() },
+                            "quarry" => if view.quarry.is_some() { built.clone() } else { not_built.clone() },
+                            "tavern" => if view.tavern.is_some() { built.clone() } else { not_built.clone() },
+                            "walls" => view.wall_count.to_string(),
+                            "max_walls" => view.max_walls.to_string(),
+                            "gates" => view.gate_count.to_string(),
+                            "max_gates" => view.max_gates.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
             lines.push(
                 self.i18n
                     .get_msg_ctx(
@@ -324,9 +384,13 @@ impl Widget for KingdomPanel<'_> {
             lines.push(
                 self.i18n
                     .get_msg_ctx(
-                        "hud-kingdom-jobs",
+                        "hud-kingdom-worker-jobs",
                         &i18n::fluent_args! {
-                            "farms" => view.farm_workers.to_string(),
+                            "farm" => view.farm_workers.to_string(),
+                            "mine" => view.mine_workers.to_string(),
+                            "sawmill" => view.sawmill_workers.to_string(),
+                            "quarry" => view.quarry_workers.to_string(),
+                            "tavern" => view.tavern_workers.to_string(),
                             "water" => view.water_carriers.to_string(),
                             "haulers" => view.haulers.to_string(),
                         },
@@ -597,6 +661,7 @@ impl Widget for KingdomPanel<'_> {
         } else {
             lines.push(self.i18n.get_msg("hud-kingdom-no-kingdom").to_string());
             lines.push(self.i18n.get_msg("hud-kingdom-banner-hint").to_string());
+            lines.push(self.i18n.get_msg("hud-kingdom-found-hint").to_string());
         }
         lines.push(self.i18n.get_msg("hud-kingdom-hint").to_string());
 
@@ -611,7 +676,7 @@ impl Widget for KingdomPanel<'_> {
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
             let y = 46.0 + i as f64 * 16.5;
-            if y > 680.0 {
+            if y > 670.0 {
                 break;
             }
             if status_index == Some(i) {
@@ -1035,6 +1100,93 @@ impl Widget for KingdomPanel<'_> {
                 {
                     events.push(Event::DeliverContract(contract.id));
                 }
+            }
+            if !view.is_foreign {
+                for (i, building) in view
+                    .building_levels
+                    .iter()
+                    .filter(|building| {
+                        building.built
+                            && building.level < building.max_level
+                            && building.next_cost_coins > 0
+                    })
+                    .take(5)
+                    .enumerate()
+                {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-upgrade-btn",
+                            &i18n::fluent_args! {
+                                "building" => self.i18n.get_msg(building.kind.name_key()).to_string(),
+                                "level" => building.level.to_string(),
+                                "next" => (building.level + 1).to_string(),
+                                "coins" => building.next_cost_coins.to_string(),
+                                "goods" => building.next_cost_goods.to_string(),
+                            },
+                        )
+                        .to_string();
+                    if Button::image(self.imgs.pixel)
+                        .w_h(168.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + i as f64 * 172.0,
+                            322.0,
+                        )
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(10))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.upgrade_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::UpgradeBuilding(building.kind));
+                    }
+                }
+            }
+        }
+
+        if self.view.is_none() {
+            let draft = state.found_name.borrow().clone();
+            let text_events = TextBox::new(&draft)
+                .w_h(360.0, 28.0)
+                .bottom_left_with_margins_on(state.ids.bg, 14.0, 50.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(13))
+                .text_color(TEXT_COLOR)
+                .color(Color::Rgba(0.12, 0.12, 0.16, 1.0))
+                .border_color(UI_HIGHLIGHT_0)
+                .pad_text(5.0)
+                .set(state.ids.found_name_input, ui);
+            for text_event in text_events {
+                if let widget::text_box::Event::Update(text) = text_event {
+                    *state.found_name.borrow_mut() = text;
+                }
+            }
+            let config = common::kingdom::config();
+            let label = self
+                .i18n
+                .get_msg_ctx(
+                    "hud-kingdom-found-btn",
+                    &i18n::fluent_args! {
+                        "coins" => config.founding_cost_coins.to_string(),
+                        "goods" => config.founding_cost_goods.to_string(),
+                    },
+                )
+                .to_string();
+            if Button::image(self.imgs.pixel)
+                .w_h(280.0, 28.0)
+                .bottom_left_with_margins_on(state.ids.bg, 14.0, 14.0)
+                .label(&label)
+                .image_color(UI_HIGHLIGHT_0)
+                .label_color(TEXT_COLOR)
+                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .set(state.ids.found_btn, ui)
+                .was_clicked()
+            {
+                events.push(Event::FoundKingdom(state.found_name.borrow().clone()));
             }
         }
 

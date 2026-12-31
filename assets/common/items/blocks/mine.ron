@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Mine",
+    legacy_description: "A mine building. A villager assigned here digs ore each day.",
+    kind: Block((
+        block: (kind: Rock, data: (100, 85, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

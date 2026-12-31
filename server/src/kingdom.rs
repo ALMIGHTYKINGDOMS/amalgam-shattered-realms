@@ -13,10 +13,11 @@ use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     comp::{ChatType, Content, Player},
     kingdom::{
-        ArmyPhase, ClaimDefense, ClaimError, ContractKind, FarmYieldReport, Kingdom,
-        KingdomConfig, KingdomContract, KingdomLogKind, KingdomRole, KingdomSuccession,
-        KingdomTown, KingdomView, KingdomWar, LandClaim, TradeOffer, TradeOfferView, TradePact,
-        TradePactView, TradeTargetView, UnitKind, UnitTypeConfig, WarTargetView, WarView,
+        ArmyPhase, BuildingKind, BuildingUpgradeReport, ClaimDefense, ClaimError, ContractKind,
+        FarmYieldReport, Kingdom, KingdomConfig, KingdomContract, KingdomLogKind, KingdomRole,
+        KingdomSuccession, KingdomTown, KingdomView, KingdomWar, LandClaim, StructureKind,
+        TradeOffer, TradeOfferView, TradePact, TradePactView, TradeTargetView, UnitKind,
+        UnitTypeConfig, WarTargetView, WarView,
     },
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
@@ -214,8 +215,22 @@ impl ReconcileReport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VillagerJob {
     Farm,
+    Mine,
+    Sawmill,
+    Quarry,
+    Tavern,
     Water,
     Haul,
+}
+
+/// Result of a successful panel founding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundedFromPanel {
+    pub kingdom_id: Uuid,
+    pub name: String,
+    pub capital: Vec3<i32>,
+    pub cost_coins: u64,
+    pub cost_goods: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1494,6 +1509,56 @@ impl KingdomManager {
         Ok(kingdom)
     }
 
+    /// Found a named kingdom from the panel. The player pays coins and goods;
+    /// the new claim gets a Town Hall at its center.
+    pub fn found_kingdom_from_panel(
+        &mut self,
+        owner: Uuid,
+        owner_alias: String,
+        name: &str,
+        center: Vec3<i32>,
+        day: u64,
+        available_coins: u64,
+        available_goods: u64,
+    ) -> Result<FoundedFromPanel, ClaimError> {
+        let config = self.config.clone();
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > MAX_KINGDOM_NAME_LEN {
+            return Err(ClaimError::InvalidName);
+        }
+        if available_coins < config.founding_cost_coins
+            || available_goods < config.founding_cost_goods
+        {
+            return Err(ClaimError::InsufficientResources);
+        }
+        let half_extent = self.validate_new_claim(owner, center, config.claim_half_extent)?;
+        let mut kingdom = Kingdom::new(
+            Uuid::new_v4(),
+            name.to_string(),
+            owner,
+            owner_alias,
+            LandClaim::new(center, half_extent),
+            day,
+        );
+        kingdom.capital = Some(center);
+        kingdom.ensure_contract_board(&config);
+        let _ = kingdom.recompute_level(&config);
+        let kingdom_id = kingdom.id;
+        self.kingdoms.push(kingdom);
+        if let Err(error) = self.save() {
+            self.kingdoms.pop();
+            warn!("Could not save panel-founded kingdom: {error}");
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(FoundedFromPanel {
+            kingdom_id,
+            name: name.to_string(),
+            capital: center,
+            cost_coins: config.founding_cost_coins,
+            cost_goods: config.founding_cost_goods,
+        })
+    }
+
     pub fn find_kingdom_by_banner(&self, pos: Vec3<i32>) -> Option<&Kingdom> {
         self.kingdoms
             .iter()
@@ -1562,10 +1627,19 @@ impl KingdomManager {
             kingdom.capital,
             kingdom.barracks,
             kingdom.storehouse_upgrade,
+            kingdom.mine,
+            kingdom.sawmill,
+            kingdom.quarry,
+            kingdom.tavern,
         ]
         .into_iter()
         .flatten()
         .any(|building| !candidate.contains(building))
+            || kingdom
+                .walls
+                .iter()
+                .chain(kingdom.gates.iter())
+                .any(|pos| !candidate.contains(*pos))
         {
             return Err(ClaimError::BuildingsOutsideClaim);
         }
@@ -1635,6 +1709,9 @@ impl KingdomManager {
             ) {
                 return Err(ClaimError::NotOwner);
             }
+            if kingdom.members.len() >= self.config.max_invited_members as usize {
+                return Err(ClaimError::KingdomFull);
+            }
             (
                 kingdom.id,
                 kingdom.name.clone(),
@@ -1681,9 +1758,13 @@ impl KingdomManager {
         if self.kingdom_of(target).is_some() {
             return Err(ClaimError::AlreadyInKingdom);
         }
+        let max_members = self.config.max_invited_members as usize;
         let kingdom = self
             .kingdom_by_id_mut(invite.kingdom_id)
             .ok_or(ClaimError::NoKingdom)?;
+        if kingdom.members.len() >= max_members {
+            return Err(ClaimError::KingdomFull);
+        }
         if !kingdom.add_member(target, alias.to_string()) {
             return Err(ClaimError::TargetAlreadyInKingdom);
         }
@@ -1959,20 +2040,197 @@ impl KingdomManager {
         Ok(kingdom_id)
     }
 
-    /// Remove the building at `pos` (Town Hall, barracks, or storehouse
-    /// upgrade). Breaking the Town Hall clears the capital and recomputes the
-    /// level. Used both for mining and for terrain-commit rollback.
+    /// Upgrade a placed core building by one level. Each level costs coins
+    /// and goods from the kingdom and gives its configured gain.
+    pub fn upgrade_building(
+        &mut self,
+        actor: Uuid,
+        kind: BuildingKind,
+    ) -> Result<BuildingUpgradeReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, cost_coins, cost_goods) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if !kingdom.has_building(kind) {
+                return Err(ClaimError::BuildingRequired);
+            }
+            let level = kingdom.building_level(kind);
+            if level >= config.max_building_level {
+                return Err(ClaimError::BuildingMaxLevel);
+            }
+            let (cost_coins, cost_goods) = kingdom
+                .next_upgrade_cost(kind, &config)
+                .ok_or(ClaimError::BuildingMaxLevel)?;
+            if kingdom.treasury < cost_coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            if kingdom.storehouse_used() < cost_goods {
+                return Err(ClaimError::MissingGoods);
+            }
+            (kingdom.id, cost_coins, cost_goods)
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        let new_level = {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(cost_coins);
+            if !kingdom.spend_goods(cost_goods) {
+                *kingdom = old.clone();
+                return Err(ClaimError::MissingGoods);
+            }
+            let new_level = kingdom.building_level(kind).saturating_add(1);
+            kingdom.set_building_level(kind, new_level);
+            new_level
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save building upgrade: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(BuildingUpgradeReport {
+            kind,
+            new_level,
+            cost_coins,
+            cost_goods,
+        })
+    }
+
+    /// Place a new claim building inside the actor's claim.
+    pub fn add_claim_structure(
+        &mut self,
+        actor: Uuid,
+        pos: Vec3<i32>,
+        item_definition: &str,
+    ) -> Result<StructureKind, ClaimError> {
+        let kind = self
+            .config
+            .structure_kind_for_item(item_definition)
+            .ok_or(ClaimError::InvalidBuilding)?;
+        let config = self.config.clone();
+        let (kingdom_id, town_index) = {
+            let kingdom = self.claim_at(pos).ok_or(ClaimError::NoClaim)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom.contains_structure_at(pos) {
+                return Err(ClaimError::BuildingLimitReached);
+            }
+            let town_index = if kingdom.claim.contains(pos) {
+                None
+            } else {
+                Some(
+                    kingdom
+                        .towns
+                        .iter()
+                        .position(|town| town.claim.contains(pos))
+                        .ok_or(ClaimError::NoClaim)?,
+                )
+            };
+            let (mine_built, sawmill_built, quarry_built, tavern_built, wall_count, gate_count) =
+                if let Some(index) = town_index {
+                    let town = &kingdom.towns[index];
+                    (
+                        town.mine.is_some(),
+                        town.sawmill.is_some(),
+                        town.quarry.is_some(),
+                        town.tavern.is_some(),
+                        town.walls.len(),
+                        town.gates.len(),
+                    )
+                } else {
+                    (
+                        kingdom.mine.is_some(),
+                        kingdom.sawmill.is_some(),
+                        kingdom.quarry.is_some(),
+                        kingdom.tavern.is_some(),
+                        kingdom.walls.len(),
+                        kingdom.gates.len(),
+                    )
+                };
+            match kind {
+                StructureKind::Mine if mine_built => {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                StructureKind::Sawmill if sawmill_built => {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                StructureKind::Quarry if quarry_built => {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                StructureKind::Tavern if tavern_built => {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                StructureKind::WallSegment
+                    if wall_count >= config.max_walls_per_claim as usize =>
+                {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                StructureKind::Gate if gate_count >= config.max_gates_per_claim as usize => {
+                    return Err(ClaimError::BuildingLimitReached);
+                }
+                _ => {}
+            }
+            (kingdom.id, town_index)
+        };
+        let old = self
+            .kingdom_by_id(kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?
+            .clone();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            if let Some(index) = town_index {
+                let town = &mut kingdom.towns[index];
+                match kind {
+                    StructureKind::Mine => town.mine = Some(pos),
+                    StructureKind::Sawmill => town.sawmill = Some(pos),
+                    StructureKind::Quarry => town.quarry = Some(pos),
+                    StructureKind::Tavern => town.tavern = Some(pos),
+                    StructureKind::WallSegment => town.walls.push(pos),
+                    StructureKind::Gate => town.gates.push(pos),
+                }
+            } else {
+                match kind {
+                    StructureKind::Mine => kingdom.mine = Some(pos),
+                    StructureKind::Sawmill => kingdom.sawmill = Some(pos),
+                    StructureKind::Quarry => kingdom.quarry = Some(pos),
+                    StructureKind::Tavern => kingdom.tavern = Some(pos),
+                    StructureKind::WallSegment => kingdom.walls.push(pos),
+                    StructureKind::Gate => kingdom.gates.push(pos),
+                }
+            }
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save claim structure: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(kind)
+    }
+
+    /// Whether any kingdom wall or gate blocks movement at `pos`.
+    pub fn blocks_movement_at(&self, pos: Vec3<i32>) -> bool {
+        self.kingdoms
+            .iter()
+            .any(|kingdom| kingdom.blocks_movement_at(pos))
+    }
+
+    /// Remove the building at `pos` (Town Hall, barracks, storehouse
+    /// upgrade, mine, new buildings, wall, or gate). Breaking the Town Hall
+    /// clears the capital and recomputes the level. Used both for mining and
+    /// for terrain-commit rollback.
     pub fn remove_building_at(&mut self, pos: Vec3<i32>) -> Option<Uuid> {
         let config = self.config.clone();
         let index = self.kingdoms.iter().position(|kingdom| {
-            kingdom.capital == Some(pos)
-                || kingdom.barracks == Some(pos)
-                || kingdom.storehouse_upgrade == Some(pos)
-                || kingdom.towns.iter().any(|town| {
-                    town.capital == Some(pos)
-                        || town.barracks == Some(pos)
-                        || town.storehouse_upgrade == Some(pos)
-                })
+            kingdom.contains_structure_at(pos)
         })?;
         let kingdom = &mut self.kingdoms[index];
         let kingdom_id = kingdom.id;
@@ -2001,6 +2259,20 @@ impl KingdomManager {
         if kingdom.storehouse_upgrade == Some(pos) {
             kingdom.storehouse_upgrade = None;
         }
+        if kingdom.mine == Some(pos) {
+            kingdom.mine = None;
+        }
+        if kingdom.sawmill == Some(pos) {
+            kingdom.sawmill = None;
+        }
+        if kingdom.quarry == Some(pos) {
+            kingdom.quarry = None;
+        }
+        if kingdom.tavern == Some(pos) {
+            kingdom.tavern = None;
+        }
+        kingdom.walls.retain(|wall| *wall != pos);
+        kingdom.gates.retain(|gate| *gate != pos);
         for town in &mut kingdom.towns {
             if town.capital == Some(pos) {
                 town.capital = None;
@@ -2011,6 +2283,20 @@ impl KingdomManager {
             if town.storehouse_upgrade == Some(pos) {
                 town.storehouse_upgrade = None;
             }
+            if town.mine == Some(pos) {
+                town.mine = None;
+            }
+            if town.sawmill == Some(pos) {
+                town.sawmill = None;
+            }
+            if town.quarry == Some(pos) {
+                town.quarry = None;
+            }
+            if town.tavern == Some(pos) {
+                town.tavern = None;
+            }
+            town.walls.retain(|wall| *wall != pos);
+            town.gates.retain(|gate| *gate != pos);
         }
         self.save_best_effort();
         Some(kingdom_id)
@@ -2026,7 +2312,7 @@ impl KingdomManager {
     ) -> Result<RecruitedUnit, ClaimError> {
         let config = self.config.clone();
         let unit = config.unit_config(kind).cloned().ok_or(ClaimError::UnknownUnit)?;
-        let (kingdom_id, spawn_pos) = {
+        let (kingdom_id, spawn_pos, max_units) = {
             let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
             if !kingdom.can_build(actor) {
                 return Err(ClaimError::NotOwner);
@@ -2034,13 +2320,11 @@ impl KingdomManager {
             let Some(barracks) = kingdom.barracks else {
                 return Err(ClaimError::BarracksRequired);
             };
-            if kingdom.units.len() as u32 >= config.max_units {
+            let max_units = kingdom.max_units(&config);
+            if kingdom.units.len() as u32 >= max_units {
                 return Err(ClaimError::UnitLimitReached);
             }
-            (
-                kingdom.id,
-                barracks,
-            )
+            (kingdom.id, barracks, max_units)
         };
         let old_treasury;
         let old_level;
@@ -2079,7 +2363,7 @@ impl KingdomManager {
             kingdom_id,
             spawn_pos,
             unit_count,
-            max_units: config.max_units,
+            max_units,
             cost: unit.cost,
             unit,
         })
@@ -2553,6 +2837,12 @@ impl KingdomManager {
                     capital: defender.capital.take(),
                     barracks: defender.barracks.take(),
                     storehouse_upgrade: defender.storehouse_upgrade.take(),
+                    mine: defender.mine.take(),
+                    sawmill: defender.sawmill.take(),
+                    quarry: defender.quarry.take(),
+                    tavern: defender.tavern.take(),
+                    walls: std::mem::take(&mut defender.walls),
+                    gates: std::mem::take(&mut defender.gates),
                 };
                 let next = defender
                     .towns
@@ -2568,6 +2858,12 @@ impl KingdomManager {
                     defender.capital = next_town.capital;
                     defender.barracks = next_town.barracks;
                     defender.storehouse_upgrade = next_town.storehouse_upgrade;
+                    defender.mine = next_town.mine;
+                    defender.sawmill = next_town.sawmill;
+                    defender.quarry = next_town.quarry;
+                    defender.tavern = next_town.tavern;
+                    defender.walls = next_town.walls;
+                    defender.gates = next_town.gates;
                 } else {
                     defender.villagers = 0;
                 }
@@ -2748,25 +3044,41 @@ impl KingdomManager {
             .collect();
         uids.sort_by_key(|uid| uid.0);
         let index = uids.iter().position(|other| *other == uid)? as u32;
-        let (farm_workers, water_carriers, _) = kingdom.job_counts(&self.config);
-        let (job, target) = if index < farm_workers {
+        let jobs = kingdom.job_assignment(&self.config);
+        let center = kingdom.claim.center;
+        let after_farm = jobs.farm;
+        let after_mine = after_farm.saturating_add(jobs.mine);
+        let after_sawmill = after_mine.saturating_add(jobs.sawmill);
+        let after_quarry = after_sawmill.saturating_add(jobs.quarry);
+        let after_tavern = after_quarry.saturating_add(jobs.tavern);
+        let after_water = after_tavern.saturating_add(jobs.water);
+        let (job, target) = if index < after_farm {
             let farm = kingdom
                 .farms
                 .get(index as usize)
                 .copied()
-                .unwrap_or(kingdom.claim.center);
-            (VillagerJob::Farm, Vec3::new(farm.x, farm.y, farm.z))
-        } else if index < farm_workers.saturating_add(water_carriers) {
+                .unwrap_or(center);
+            (VillagerJob::Farm, farm)
+        } else if index < after_mine {
+            (VillagerJob::Mine, kingdom.mine.unwrap_or(center))
+        } else if index < after_sawmill {
+            (VillagerJob::Sawmill, kingdom.sawmill.unwrap_or(center))
+        } else if index < after_quarry {
+            (VillagerJob::Quarry, kingdom.quarry.unwrap_or(center))
+        } else if index < after_tavern {
+            (VillagerJob::Tavern, kingdom.tavern.unwrap_or(center))
+        } else if index < after_water {
             // The claim's well stands at the Town Hall (or claim center).
-            let well = kingdom.capital.unwrap_or(kingdom.claim.center);
-            (VillagerJob::Water, Vec3::new(well.x, well.y, well.z))
+            let well = kingdom.capital.unwrap_or(center);
+            (VillagerJob::Water, well)
         } else {
             let storehouse = kingdom
                 .storehouse_upgrade
                 .or(kingdom.capital)
-                .unwrap_or(kingdom.claim.center);
-            (VillagerJob::Haul, Vec3::new(storehouse.x, storehouse.y, storehouse.z))
+                .unwrap_or(center);
+            (VillagerJob::Haul, storehouse)
         };
+        let target = Vec3::new(target.x, target.y, target.z);
         Some((
             job,
             target.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0),
@@ -3096,6 +3408,11 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::InvalidContract => "command-kingdom-error-contract_unavailable",
         ClaimError::MissingGoods => "command-kingdom-error-missing_goods",
         ClaimError::CaravanUnavailable => "command-kingdom-error-caravan_unavailable",
+        ClaimError::InsufficientResources => "command-kingdom-error-insufficient_resources",
+        ClaimError::InvalidBuilding => "command-kingdom-error-invalid_building",
+        ClaimError::BuildingRequired => "command-kingdom-error-building_required",
+        ClaimError::BuildingMaxLevel => "command-kingdom-error-building_max_level",
+        ClaimError::KingdomFull => "command-kingdom-error-kingdom_full",
     })
 }
 
@@ -4169,6 +4486,12 @@ mod tests {
                 capital: Some(Vec3::new(202, 0, 64)),
                 barracks: None,
                 storehouse_upgrade: None,
+                mine: None,
+                sawmill: None,
+                quarry: None,
+                tavern: None,
+                walls: Vec::new(),
+                gates: Vec::new(),
             }];
         }
         let war = manager.declare_war(a, kb.id, 10).unwrap();
@@ -4320,6 +4643,12 @@ mod tests {
                 capital: Some(Vec3::new(202, 0, 64)),
                 barracks: None,
                 storehouse_upgrade: None,
+                mine: None,
+                sawmill: None,
+                quarry: None,
+                tavern: None,
+                walls: Vec::new(),
+                gates: Vec::new(),
             }];
         }
         manager.declare_war(d, ke.id, 10).unwrap();
@@ -4749,6 +5078,379 @@ mod tests {
         assert!(manager.kingdom_by_id(ka).unwrap().log.iter().any(|entry| {
             entry.kind == KingdomLogKind::TaxChanged && entry.detail == "50%"
         }));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn building_upgrades_cost_coins_and_goods_and_give_real_gains() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        manager.add_farm(a, Vec3::new(4, 0, 64)).unwrap();
+        manager.add_town_hall(a, Vec3::new(0, 0, 64), 10).unwrap();
+        let config = manager.config().clone();
+        manager
+            .add_claim_structure(a, Vec3::new(3, 0, 64), &config.mine_item)
+            .unwrap();
+        {
+            let kingdom = manager.kingdom_by_id_mut(ka).unwrap();
+            kingdom.barracks = Some(Vec3::new(8, 0, 64));
+            kingdom.storehouse_upgrade = Some(Vec3::new(9, 0, 64));
+            kingdom.storehouse.clear();
+            kingdom.storehouse.insert("common.items.log.wood".to_string(), 100);
+            kingdom.treasury = 1000;
+        }
+        let cap_l1 = manager
+            .kingdom_by_id(ka)
+            .unwrap()
+            .storehouse_capacity(&config);
+        let max_units_l1 = manager.kingdom_by_id(ka).unwrap().max_units(&config);
+        let job_time_l1 = manager
+            .kingdom_by_id(ka)
+            .unwrap()
+            .job_time_percent(&config);
+        assert_eq!(
+            cap_l1,
+            config.base_store_capacity + config.storehouse_upgrade_capacity
+        );
+        assert_eq!(max_units_l1, config.max_units);
+        assert_eq!(job_time_l1, 100);
+        for kind in [
+            BuildingKind::Farm,
+            BuildingKind::Mine,
+            BuildingKind::Storehouse,
+            BuildingKind::Barracks,
+            BuildingKind::TownHall,
+        ] {
+            let report = manager.upgrade_building(a, kind).unwrap();
+            assert_eq!(report.kind, kind);
+            assert_eq!(report.new_level, 2);
+            assert_eq!((report.cost_coins, report.cost_goods), (60, 8));
+            assert_eq!(manager.kingdom_by_id(ka).unwrap().treasury, 940);
+            assert_eq!(manager.kingdom_by_id(ka).unwrap().storehouse_used(), 92);
+            let report = manager.upgrade_building(a, kind).unwrap();
+            assert_eq!(report.new_level, 3);
+            assert_eq!((report.cost_coins, report.cost_goods), (100, 12));
+            assert_eq!(manager.kingdom_by_id(ka).unwrap().treasury, 840);
+            assert_eq!(manager.kingdom_by_id(ka).unwrap().storehouse_used(), 80);
+            assert_eq!(
+                manager.upgrade_building(a, kind),
+                Err(ClaimError::BuildingMaxLevel)
+            );
+            manager.kingdom_by_id_mut(ka).unwrap().treasury = 1000;
+            manager
+                .kingdom_by_id_mut(ka)
+                .unwrap()
+                .storehouse
+                .insert("common.items.log.wood".to_string(), 100);
+        }
+        let kingdom = manager.kingdom_by_id(ka).unwrap();
+        assert!(kingdom.storehouse_capacity(&config) > cap_l1);
+        assert_eq!(kingdom.max_units(&config), 12);
+        assert_eq!(kingdom.job_time_percent(&config), 40);
+        assert_eq!(
+            kingdom
+                .contracts
+                .iter()
+                .find(|contract| contract.kind == ContractKind::KillMob)
+                .map(|contract| contract.required),
+            Some(2)
+        );
+        // Farm and mine work at level 3: one worker each. High tax blocks
+        // growth so the assignment stays at two workers.
+        manager.set_tax_rate(a, 50).unwrap();
+        {
+            let kingdom = manager.kingdom_by_id_mut(ka).unwrap();
+            kingdom.villagers = 2;
+            kingdom.last_yield_day = 10;
+            kingdom.treasury = 0;
+            kingdom.storehouse.clear();
+        }
+        let (_, reports) = manager.process_day(11);
+        let report = &reports[0].1;
+        assert_eq!(report.villagers_grown, 0);
+        assert_eq!(report.worked_farms, 1);
+        assert_eq!(report.treasury_gained, 45);
+        assert_eq!(report.storehouse_gained, 6);
+        assert_eq!(report.mine_workers, 1);
+        assert_eq!(report.mine_gained, 6);
+        // Barracks level 3 raises the unit cap and recruit uses it.
+        {
+            let kingdom = manager.kingdom_by_id_mut(ka).unwrap();
+            kingdom.treasury = 10000;
+            kingdom.storehouse.clear();
+        }
+        let recruited = manager
+            .recruit_unit(a, UnitKind::Militia, 12)
+            .unwrap();
+        assert_eq!(recruited.max_units, 12);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn walls_and_gates_block_movement_and_break_in_a_siege() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        let config = manager.config().clone();
+        let wall = Vec3::new(2, 0, 64);
+        let gate = Vec3::new(3, 0, 64);
+        assert!(!manager.blocks_movement_at(wall));
+        assert_eq!(
+            manager.add_claim_structure(a, wall, &config.wall_segment_item),
+            Ok(StructureKind::WallSegment)
+        );
+        assert_eq!(
+            manager.add_claim_structure(a, gate, &config.gate_item),
+            Ok(StructureKind::Gate)
+        );
+        assert!(manager.blocks_movement_at(wall));
+        assert!(manager.blocks_movement_at(gate));
+        assert!(!manager.blocks_movement_at(Vec3::new(4, 0, 64)));
+        assert_eq!(
+            manager.add_claim_structure(a, wall, &config.wall_segment_item),
+            Err(ClaimError::BuildingLimitReached)
+        );
+        let view = manager.view_for(a).unwrap();
+        assert_eq!((view.wall_count, view.gate_count), (1, 1));
+        assert_eq!(view.max_walls, config.max_walls_per_claim);
+        assert_eq!(view.max_gates, config.max_gates_per_claim);
+        // Bob declares war and breaks the wall and gate during the siege.
+        manager.kingdom_by_id_mut(kb.id).unwrap().treasury = 300;
+        let war = manager.declare_war(b, ka, 10).unwrap();
+        assert_eq!(war.capture_score, config.siege_capture_score);
+        let first = manager.record_siege_block(b, "Bob", wall, 10).unwrap();
+        assert!(manager.kingdom_by_id(ka).unwrap().walls.contains(&wall));
+        assert_eq!(first.siege_score, config.siege_score_per_block);
+        assert_eq!(manager.remove_building_at(wall), Some(ka));
+        assert!(!manager.blocks_movement_at(wall));
+        assert!(manager.blocks_movement_at(gate));
+        let second = manager.record_siege_block(b, "Bob", gate, 10).unwrap();
+        assert_eq!(
+            second.siege_score,
+            config.siege_score_per_block.saturating_mul(2)
+        );
+        assert_eq!(manager.remove_building_at(gate), Some(ka));
+        assert!(!manager.blocks_movement_at(gate));
+        assert_eq!(manager.view_for(a).unwrap().wall_count, 0);
+        assert_eq!(manager.view_for(a).unwrap().gate_count, 0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn villager_jobs_at_farm_mine_and_sawmill_produce_goods() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        manager.add_town_hall(a, Vec3::new(0, 0, 64), 10).unwrap();
+        manager.add_farm(a, Vec3::new(4, 0, 64)).unwrap();
+        let config = manager.config().clone();
+        manager
+            .add_claim_structure(a, Vec3::new(3, 0, 64), &config.mine_item)
+            .unwrap();
+        manager
+            .add_claim_structure(a, Vec3::new(5, 0, 64), &config.sawmill_item)
+            .unwrap();
+        manager
+            .add_claim_structure(a, Vec3::new(6, 0, 64), &config.quarry_item)
+            .unwrap();
+        manager
+            .add_claim_structure(a, Vec3::new(7, 0, 64), &config.tavern_item)
+            .unwrap();
+        manager.set_tax_rate(a, 50).unwrap();
+        manager.kingdom_by_id_mut(ka).unwrap().villagers = 5;
+        manager.kingdom_by_id_mut(ka).unwrap().last_yield_day = 10;
+        let (_, reports) = manager.process_day(11);
+        let report = &reports[0].1;
+        assert_eq!(report.villagers_grown, 0);
+        assert_eq!(report.worked_farms, 1);
+        assert_eq!(report.mine_workers, 1);
+        assert_eq!(report.sawmill_workers, 1);
+        assert_eq!(report.quarry_workers, 1);
+        assert_eq!(report.tavern_workers, 1);
+        assert_eq!(report.water_carriers, 0);
+        assert_eq!(report.haulers, 0);
+        assert_eq!(report.storehouse_gained, 2);
+        assert_eq!(report.mine_gained, 2);
+        assert_eq!(report.sawmill_gained, 2);
+        assert_eq!(report.quarry_gained, 2);
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.farm_workers, 1);
+        assert_eq!(view.mine_workers, 1);
+        assert_eq!(view.sawmill_workers, 1);
+        assert_eq!(view.quarry_workers, 1);
+        assert_eq!(view.tavern_workers, 1);
+        let kingdom = manager.kingdom_by_id(ka).unwrap();
+        assert_eq!(kingdom.storehouse.get(&config.mine_yield_item), Some(&2));
+        assert_eq!(
+            kingdom.storehouse.get(&config.sawmill_yield_item),
+            Some(&2)
+        );
+        assert_eq!(
+            kingdom.storehouse.get(&config.quarry_yield_item),
+            Some(&2)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn happiness_sources_show_tavern_up_and_full_storehouse_down() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().id;
+        manager.add_town_hall(a, Vec3::new(0, 0, 64), 10).unwrap();
+        let config = manager.config().clone();
+        let base = manager.view_for(a).unwrap();
+        assert_eq!(base.base_happiness, config.base_happiness);
+        assert_eq!(base.tavern_happiness, 0);
+        assert_eq!(base.full_storehouse_happiness, 0);
+        assert_eq!(base.happiness, config.base_happiness);
+        manager
+            .add_claim_structure(a, Vec3::new(5, 0, 64), &config.tavern_item)
+            .unwrap();
+        let with_tavern = manager.view_for(a).unwrap();
+        assert_eq!(with_tavern.tavern_happiness, config.tavern_happiness as i32);
+        assert_eq!(
+            with_tavern.happiness,
+            config.base_happiness + config.tavern_happiness
+        );
+        assert_eq!(with_tavern.tavern_happiness, 15);
+        // Tax reduces happiness and is shown as a source.
+        manager.set_tax_rate(a, 20).unwrap();
+        let taxed = manager.view_for(a).unwrap();
+        assert_eq!(taxed.tax_happiness, -40);
+        assert_eq!(
+            taxed.happiness,
+            (config.base_happiness as i32 + config.tavern_happiness as i32 - 40).max(0) as u32
+        );
+        // Fill the storehouse to capacity: this lowers happiness.
+        let capacity = manager
+            .kingdom_by_id(ka)
+            .unwrap()
+            .storehouse_capacity(&config);
+        manager
+            .kingdom_by_id_mut(ka)
+            .unwrap()
+            .storehouse
+            .insert("common.items.log.wood".to_string(), capacity);
+        let full = manager.view_for(a).unwrap();
+        assert_eq!(full.full_storehouse_happiness, -10);
+        assert_eq!(
+            full.happiness,
+            (config.base_happiness as i32 + config.tavern_happiness as i32 - 40 - 10).max(0) as u32
+        );
+        assert_eq!(full.full_storehouse_happiness, -(config.full_storehouse_happiness_penalty as i32));
+        let breakdown = manager.kingdom_by_id(ka).unwrap().happiness_breakdown(&config);
+        assert_eq!(breakdown.base, config.base_happiness as i32);
+        assert_eq!(breakdown.tax, -40);
+        assert_eq!(breakdown.tavern, config.tavern_happiness as i32);
+        assert_eq!(breakdown.full_storehouse, -10);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn panel_founding_costs_resources_names_kingdom_adds_town_hall_and_limits_invites() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let center = Vec3::new(0, 0, 64);
+        assert_eq!(
+            manager.found_kingdom_from_panel(a, "Alice".to_string(), "Realm", center, 10, 99, 5),
+            Err(ClaimError::InsufficientResources)
+        );
+        assert_eq!(
+            manager.found_kingdom_from_panel(a, "Alice".to_string(), "Realm", center, 10, 100, 4),
+            Err(ClaimError::InsufficientResources)
+        );
+        assert_eq!(
+            manager.found_kingdom_from_panel(a, "Alice".to_string(), "   ", center, 10, 100, 5),
+            Err(ClaimError::InvalidName)
+        );
+        let founded = manager
+            .found_kingdom_from_panel(
+                a,
+                "Alice".to_string(),
+                "  New Realm  ",
+                center,
+                10,
+                100,
+                5,
+            )
+            .unwrap();
+        assert_eq!(founded.name, "New Realm");
+        assert_eq!((founded.cost_coins, founded.cost_goods), (100, 5));
+        assert_eq!(founded.capital, center);
+        let kingdom = manager.kingdom_by_id(founded.kingdom_id).unwrap();
+        assert_eq!(kingdom.name, "New Realm");
+        assert_eq!(kingdom.owner, a);
+        assert_eq!(kingdom.capital, Some(center));
+        assert!(kingdom.claim.contains(center));
+        assert_eq!(kingdom.town_hall_level, 1);
+        assert_eq!(kingdom.contracts.len(), 3);
+        let view = manager.view_for(a).unwrap();
+        assert_eq!(view.name, "New Realm");
+        let town_hall = view
+            .building_levels
+            .iter()
+            .find(|building| building.kind == BuildingKind::TownHall)
+            .unwrap();
+        assert!(town_hall.built);
+        assert_eq!(town_hall.level, 1);
+        // Invite five players: the sixth invite and accept fail.
+        let max = manager.config().max_invited_members as usize;
+        assert_eq!(max, 5);
+        let mut players = Vec::new();
+        for i in 0..(max + 2) {
+            players.push(Uuid::new_v4());
+            let _ = i;
+        }
+        for target in players.iter().take(max - 1) {
+            manager
+                .invite_player(a, *target, "Guest".to_string())
+                .unwrap();
+            manager.accept_invite(*target, &format!("Guest{target}")).unwrap();
+        }
+        assert_eq!(manager.kingdom_by_id(founded.kingdom_id).unwrap().members.len(), 4);
+        let fifth = players[4];
+        let sixth = players[5];
+        let seventh = players[6];
+        manager
+            .invite_player(a, fifth, "Guest".to_string())
+            .unwrap();
+        manager
+            .invite_player(a, sixth, "Guest".to_string())
+            .unwrap();
+        manager.accept_invite(fifth, "GuestFive").unwrap();
+        assert_eq!(manager.kingdom_by_id(founded.kingdom_id).unwrap().members.len(), 5);
+        assert_eq!(
+            manager.accept_invite(sixth, "GuestSix"),
+            Err(ClaimError::KingdomFull)
+        );
+        assert_eq!(
+            manager.invite_player(a, seventh, "Guest".to_string()),
+            Err(ClaimError::KingdomFull)
+        );
+        assert_eq!(manager.kingdom_by_id(founded.kingdom_id).unwrap().members.len(), 5);
         let _ = fs::remove_dir_all(&dir);
     }
 

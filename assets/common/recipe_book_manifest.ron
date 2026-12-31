@@ -2988,6 +2988,59 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_mine": (
+        output: ("common.items.blocks.mine", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 6, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_sawmill": (
+        output: ("common.items.blocks.sawmill", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 8, false),
+            (Item("common.items.crafting_ing.twigs"), 2, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_quarry": (
+        output: ("common.items.blocks.quarry", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 6, false),
+            (Item("common.items.crafting_ing.stones"), 6, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_tavern": (
+        output: ("common.items.blocks.tavern", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 6, false),
+            (Item("common.items.blocks.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_wall_segment": (
+        output: ("common.items.blocks.wall_segment", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
+    "block_gate": (
+        output: ("common.items.blocks.gate", 1),
+        inputs: [
+            (Item("common.items.log.wood"), 6, false),
+            (Item("common.items.blocks.wood"), 2, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CraftingBench),
+    ),
     "firedrop": (
         output: ("common.items.consumable.firedrop", 6),
         inputs: [

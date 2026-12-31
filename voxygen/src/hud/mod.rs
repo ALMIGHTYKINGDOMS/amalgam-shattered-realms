@@ -4069,6 +4069,12 @@ impl Hud {
                     kingdom_panel::Event::DeliverContract(contract) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::DeliverContract(contract),
                     )),
+                    kingdom_panel::Event::FoundKingdom(name) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::FoundKingdom(name),
+                    )),
+                    kingdom_panel::Event::UpgradeBuilding(kind) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeBuilding(kind),
+                    )),
                 }
             }
         }

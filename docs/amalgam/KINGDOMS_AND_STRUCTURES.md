@@ -599,3 +599,10 @@ Cross-server diplomacy, federated chronicles, shared wonder projects, server-mes
 A kingdom is not a bigger inventory. It is a promise that other people can walk into the thing you built, see who you are, and find a reason to stay.
 
 If Crowns & Charters works, players will tell stories that were never scripted: the guild that rebuilt a frozen harbor, the ruler who lost an election and kept the library open, the small charter that held a border objective while its ally's capital was buried in a blizzard. That is the living world Amalgam is for.
+
+## Implementation note: Part 6 (2026-12-31)
+
+- Core buildings (farm, mine, storehouse, barracks, town hall) have levels 1-3 in `Kingdom`. Upgrades spend treasury coins and total storehouse goods; each level raises output, capacity, unit cap, or cuts contract time.
+- New placeable buildings use block items `mine`, `sawmill`, `quarry`, `tavern`, `wall_segment`, and `gate`. Walls and gates are stored per claim, block movement, and are removed when broken during a siege.
+- Villager jobs cover farm, mine, sawmill, quarry, tavern, well, and storehouse; the panel shows worker counts per building and happiness sources (base, tax, tavern, full storehouse).
+- The panel can found a named kingdom for 100 coins and 5 wood: one starter claim with a level 1 town hall and up to 5 invited players.

@@ -218,6 +218,92 @@ impl UnitKind {
     }
 }
 
+/// The five core buildings that upgrade from level 1 to the maximum level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildingKind {
+    Farm,
+    Mine,
+    Storehouse,
+    Barracks,
+    TownHall,
+}
+
+impl BuildingKind {
+    pub const ALL: [BuildingKind; 5] = [
+        BuildingKind::Farm,
+        BuildingKind::Mine,
+        BuildingKind::Storehouse,
+        BuildingKind::Barracks,
+        BuildingKind::TownHall,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            BuildingKind::Farm => "farm",
+            BuildingKind::Mine => "mine",
+            BuildingKind::Storehouse => "storehouse",
+            BuildingKind::Barracks => "barracks",
+            BuildingKind::TownHall => "town_hall",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id.trim().to_ascii_lowercase().as_str() {
+            "farm" => Some(BuildingKind::Farm),
+            "mine" => Some(BuildingKind::Mine),
+            "storehouse" => Some(BuildingKind::Storehouse),
+            "barracks" => Some(BuildingKind::Barracks),
+            "town_hall" => Some(BuildingKind::TownHall),
+            _ => None,
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            BuildingKind::Farm => "hud-kingdom-building-farm",
+            BuildingKind::Mine => "hud-kingdom-building-mine",
+            BuildingKind::Storehouse => "hud-kingdom-building-storehouse",
+            BuildingKind::Barracks => "hud-kingdom-building-barracks",
+            BuildingKind::TownHall => "hud-kingdom-building-town_hall",
+        }
+    }
+}
+
+/// Placeable claim buildings that are not part of the five upgrade lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StructureKind {
+    Mine,
+    Sawmill,
+    Quarry,
+    Tavern,
+    WallSegment,
+    Gate,
+}
+
+impl StructureKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            StructureKind::Mine => "mine",
+            StructureKind::Sawmill => "sawmill",
+            StructureKind::Quarry => "quarry",
+            StructureKind::Tavern => "tavern",
+            StructureKind::WallSegment => "wall_segment",
+            StructureKind::Gate => "gate",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            StructureKind::Mine => "common-items-blocks-mine",
+            StructureKind::Sawmill => "common-items-blocks-sawmill",
+            StructureKind::Quarry => "common-items-blocks-quarry",
+            StructureKind::Tavern => "common-items-blocks-tavern",
+            StructureKind::WallSegment => "common-items-blocks-wall_segment",
+            StructureKind::Gate => "common-items-blocks-gate",
+        }
+    }
+}
+
 /// Data-driven stats, cost, and upkeep for one unit type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitTypeConfig {
@@ -296,11 +382,35 @@ pub struct KingdomConfig {
     pub town_hall_item: String,
     pub barracks_item: String,
     pub storehouse_upgrade_item: String,
+    #[serde(default = "default_mine_item")]
+    pub mine_item: String,
+    #[serde(default = "default_sawmill_item")]
+    pub sawmill_item: String,
+    #[serde(default = "default_quarry_item")]
+    pub quarry_item: String,
+    #[serde(default = "default_tavern_item")]
+    pub tavern_item: String,
+    #[serde(default = "default_wall_segment_item")]
+    pub wall_segment_item: String,
+    #[serde(default = "default_gate_item")]
+    pub gate_item: String,
     pub banner_block: Block,
     pub farm_plot_block: Block,
     pub town_hall_block: Block,
     pub barracks_block: Block,
     pub storehouse_upgrade_block: Block,
+    #[serde(default = "default_mine_block")]
+    pub mine_block: Block,
+    #[serde(default = "default_sawmill_block")]
+    pub sawmill_block: Block,
+    #[serde(default = "default_quarry_block")]
+    pub quarry_block: Block,
+    #[serde(default = "default_tavern_block")]
+    pub tavern_block: Block,
+    #[serde(default = "default_wall_segment_block")]
+    pub wall_segment_block: Block,
+    #[serde(default = "default_gate_block")]
+    pub gate_block: Block,
     pub claim_half_extent: i32,
     pub min_claim_half_extent: i32,
     pub max_claim_half_extent: i32,
@@ -393,6 +503,58 @@ pub struct KingdomConfig {
     pub tax_happiness_penalty: u32,
     #[serde(default = "default_growth_happiness_threshold")]
     pub growth_happiness_threshold: u32,
+    /// Highest level for the five core buildings.
+    #[serde(default = "default_max_building_level")]
+    pub max_building_level: u32,
+    /// Coins for the first building upgrade (to level 2).
+    #[serde(default = "default_upgrade_base_coins")]
+    pub upgrade_base_coins: u64,
+    /// Extra coins for each later upgrade step.
+    #[serde(default = "default_upgrade_coin_step")]
+    pub upgrade_coin_step: u64,
+    /// Goods for the first building upgrade (to level 2).
+    #[serde(default = "default_upgrade_base_goods")]
+    pub upgrade_base_goods: u64,
+    /// Extra goods for each later upgrade step.
+    #[serde(default = "default_upgrade_goods_step")]
+    pub upgrade_goods_step: u64,
+    /// Extra unit capacity from each Barracks level above 1.
+    #[serde(default = "default_barracks_unit_bonus")]
+    pub barracks_unit_bonus_per_level: u32,
+    /// Percent taken off contract job work per Town Hall level above 1.
+    #[serde(default = "default_town_hall_job_time_step")]
+    pub town_hall_job_time_percent_per_level: u32,
+    /// Lowest contract job work percent a Town Hall can reach.
+    #[serde(default = "default_town_hall_min_job_time")]
+    pub town_hall_min_job_time_percent: u32,
+    #[serde(default = "default_mine_yield_item")]
+    pub mine_yield_item: String,
+    #[serde(default = "default_mine_yield_amount")]
+    pub mine_yield_amount_per_worker: u32,
+    #[serde(default = "default_sawmill_yield_item")]
+    pub sawmill_yield_item: String,
+    #[serde(default = "default_sawmill_yield_amount")]
+    pub sawmill_yield_amount_per_worker: u32,
+    #[serde(default = "default_quarry_yield_item")]
+    pub quarry_yield_item: String,
+    #[serde(default = "default_quarry_yield_amount")]
+    pub quarry_yield_amount_per_worker: u32,
+    #[serde(default = "default_tavern_happiness")]
+    pub tavern_happiness: u32,
+    #[serde(default = "default_full_storehouse_happiness_penalty")]
+    pub full_storehouse_happiness_penalty: u32,
+    #[serde(default = "default_max_walls_per_claim")]
+    pub max_walls_per_claim: u32,
+    #[serde(default = "default_max_gates_per_claim")]
+    pub max_gates_per_claim: u32,
+    #[serde(default = "default_founding_cost_coins")]
+    pub founding_cost_coins: u64,
+    #[serde(default = "default_founding_cost_goods")]
+    pub founding_cost_goods: u64,
+    #[serde(default = "default_founding_goods_item")]
+    pub founding_goods_item: String,
+    #[serde(default = "default_max_invited_members")]
+    pub max_invited_members: u32,
 }
 
 fn default_trade_goods_item() -> String { "common.items.food.carrot".to_string() }
@@ -415,6 +577,41 @@ fn default_max_tax_rate() -> u32 { 50 }
 fn default_base_happiness() -> u32 { 100 }
 fn default_tax_happiness_penalty() -> u32 { 2 }
 fn default_growth_happiness_threshold() -> u32 { 40 }
+fn default_building_level() -> u32 { 1 }
+fn default_mine_item() -> String { "common.items.blocks.mine".to_string() }
+fn default_sawmill_item() -> String { "common.items.blocks.sawmill".to_string() }
+fn default_quarry_item() -> String { "common.items.blocks.quarry".to_string() }
+fn default_tavern_item() -> String { "common.items.blocks.tavern".to_string() }
+fn default_wall_segment_item() -> String { "common.items.blocks.wall_segment".to_string() }
+fn default_gate_item() -> String { "common.items.blocks.gate".to_string() }
+fn default_mine_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(100, 85, 70)) }
+fn default_sawmill_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(175, 135, 75)) }
+fn default_quarry_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(105, 110, 125)) }
+fn default_tavern_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(165, 85, 95)) }
+fn default_wall_segment_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(85, 85, 95)) }
+fn default_gate_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(95, 60, 45)) }
+fn default_max_building_level() -> u32 { 3 }
+fn default_upgrade_base_coins() -> u64 { 60 }
+fn default_upgrade_coin_step() -> u64 { 40 }
+fn default_upgrade_base_goods() -> u64 { 8 }
+fn default_upgrade_goods_step() -> u64 { 4 }
+fn default_barracks_unit_bonus() -> u32 { 2 }
+fn default_town_hall_job_time_step() -> u32 { 30 }
+fn default_town_hall_min_job_time() -> u32 { 40 }
+fn default_mine_yield_item() -> String { "common.items.mineral.ore.iron".to_string() }
+fn default_mine_yield_amount() -> u32 { 2 }
+fn default_sawmill_yield_item() -> String { "common.items.log.wood".to_string() }
+fn default_sawmill_yield_amount() -> u32 { 2 }
+fn default_quarry_yield_item() -> String { "common.items.blocks.stone".to_string() }
+fn default_quarry_yield_amount() -> u32 { 2 }
+fn default_tavern_happiness() -> u32 { 15 }
+fn default_full_storehouse_happiness_penalty() -> u32 { 10 }
+fn default_max_walls_per_claim() -> u32 { 32 }
+fn default_max_gates_per_claim() -> u32 { 4 }
+fn default_founding_cost_coins() -> u64 { 100 }
+fn default_founding_cost_goods() -> u64 { 5 }
+fn default_founding_goods_item() -> String { "common.items.log.wood".to_string() }
+fn default_max_invited_members() -> u32 { 5 }
 
 impl Default for KingdomConfig {
     fn default() -> Self {
@@ -424,11 +621,23 @@ impl Default for KingdomConfig {
             town_hall_item: "common.items.blocks.town_hall".to_string(),
             barracks_item: "common.items.blocks.barracks".to_string(),
             storehouse_upgrade_item: "common.items.blocks.storehouse_upgrade".to_string(),
+            mine_item: default_mine_item(),
+            sawmill_item: default_sawmill_item(),
+            quarry_item: default_quarry_item(),
+            tavern_item: default_tavern_item(),
+            wall_segment_item: default_wall_segment_item(),
+            gate_item: default_gate_item(),
             banner_block: Block::new(BlockKind::Wood, Rgb::new(150, 32, 40)),
             farm_plot_block: Block::new(BlockKind::Earth, Rgb::new(74, 92, 42)),
             town_hall_block: Block::new(BlockKind::Wood, Rgb::new(150, 110, 60)),
             barracks_block: Block::new(BlockKind::Wood, Rgb::new(110, 70, 50)),
             storehouse_upgrade_block: Block::new(BlockKind::Rock, Rgb::new(140, 140, 150)),
+            mine_block: default_mine_block(),
+            sawmill_block: default_sawmill_block(),
+            quarry_block: default_quarry_block(),
+            tavern_block: default_tavern_block(),
+            wall_segment_block: default_wall_segment_block(),
+            gate_block: default_gate_block(),
             claim_half_extent: 24,
             min_claim_half_extent: 8,
             max_claim_half_extent: 48,
@@ -514,6 +723,28 @@ impl Default for KingdomConfig {
             base_happiness: default_base_happiness(),
             tax_happiness_penalty: default_tax_happiness_penalty(),
             growth_happiness_threshold: default_growth_happiness_threshold(),
+            max_building_level: default_max_building_level(),
+            upgrade_base_coins: default_upgrade_base_coins(),
+            upgrade_coin_step: default_upgrade_coin_step(),
+            upgrade_base_goods: default_upgrade_base_goods(),
+            upgrade_goods_step: default_upgrade_goods_step(),
+            barracks_unit_bonus_per_level: default_barracks_unit_bonus(),
+            town_hall_job_time_percent_per_level: default_town_hall_job_time_step(),
+            town_hall_min_job_time_percent: default_town_hall_min_job_time(),
+            mine_yield_item: default_mine_yield_item(),
+            mine_yield_amount_per_worker: default_mine_yield_amount(),
+            sawmill_yield_item: default_sawmill_yield_item(),
+            sawmill_yield_amount_per_worker: default_sawmill_yield_amount(),
+            quarry_yield_item: default_quarry_yield_item(),
+            quarry_yield_amount_per_worker: default_quarry_yield_amount(),
+            tavern_happiness: default_tavern_happiness(),
+            full_storehouse_happiness_penalty: default_full_storehouse_happiness_penalty(),
+            max_walls_per_claim: default_max_walls_per_claim(),
+            max_gates_per_claim: default_max_gates_per_claim(),
+            founding_cost_coins: default_founding_cost_coins(),
+            founding_cost_goods: default_founding_cost_goods(),
+            founding_goods_item: default_founding_goods_item(),
+            max_invited_members: default_max_invited_members(),
         }
     }
 }
@@ -535,6 +766,25 @@ impl KingdomConfig {
         self.units.iter().find(|unit| unit.kind == kind)
     }
 
+    /// Map a placeable building item id to its structure kind.
+    pub fn structure_kind_for_item(&self, item: &str) -> Option<StructureKind> {
+        if item == self.mine_item {
+            Some(StructureKind::Mine)
+        } else if item == self.sawmill_item {
+            Some(StructureKind::Sawmill)
+        } else if item == self.quarry_item {
+            Some(StructureKind::Quarry)
+        } else if item == self.tavern_item {
+            Some(StructureKind::Tavern)
+        } else if item == self.wall_segment_item {
+            Some(StructureKind::WallSegment)
+        } else if item == self.gate_item {
+            Some(StructureKind::Gate)
+        } else {
+            None
+        }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         let items = [
             &self.banner_item,
@@ -542,6 +792,12 @@ impl KingdomConfig {
             &self.town_hall_item,
             &self.barracks_item,
             &self.storehouse_upgrade_item,
+            &self.mine_item,
+            &self.sawmill_item,
+            &self.quarry_item,
+            &self.tavern_item,
+            &self.wall_segment_item,
+            &self.gate_item,
         ];
         for (i, a) in items.iter().enumerate() {
             for b in items.iter().skip(i + 1) {
@@ -556,6 +812,12 @@ impl KingdomConfig {
             self.town_hall_block,
             self.barracks_block,
             self.storehouse_upgrade_block,
+            self.mine_block,
+            self.sawmill_block,
+            self.quarry_block,
+            self.tavern_block,
+            self.wall_segment_block,
+            self.gate_block,
         ];
         for (i, a) in blocks.iter().enumerate() {
             for b in blocks.iter().skip(i + 1) {
@@ -631,6 +893,27 @@ impl KingdomConfig {
         {
             return Err("kingdom tax settings are invalid".to_string());
         }
+        if self.max_building_level < 2
+            || self.upgrade_base_coins == 0
+            || self.upgrade_base_goods == 0
+            || self.barracks_unit_bonus_per_level == 0
+            || self.town_hall_job_time_percent_per_level == 0
+            || self.town_hall_min_job_time_percent == 0
+            || self.town_hall_min_job_time_percent > 100
+            || self.mine_yield_item.is_empty()
+            || self.mine_yield_amount_per_worker == 0
+            || self.sawmill_yield_item.is_empty()
+            || self.sawmill_yield_amount_per_worker == 0
+            || self.quarry_yield_item.is_empty()
+            || self.quarry_yield_amount_per_worker == 0
+            || self.max_walls_per_claim == 0
+            || self.max_gates_per_claim == 0
+            || self.founding_cost_coins == 0
+            || self.founding_goods_item.is_empty()
+            || self.max_invited_members == 0
+        {
+            return Err("kingdom building and founding settings are invalid".to_string());
+        }
         if self.units.len() != UnitKind::ALL.len() {
             return Err("kingdom config must define all three unit types".to_string());
         }
@@ -673,11 +956,64 @@ pub struct FarmYieldReport {
     pub storehouse_gained: u64,
     pub water_carriers: u32,
     pub haulers: u32,
+    pub mine_workers: u32,
+    pub sawmill_workers: u32,
+    pub quarry_workers: u32,
+    pub tavern_workers: u32,
+    pub mine_item: String,
+    pub mine_gained: u64,
+    pub sawmill_item: String,
+    pub sawmill_gained: u64,
+    pub quarry_item: String,
+    pub quarry_gained: u64,
     pub villagers_grown: u32,
     pub upkeep_paid: u64,
     pub units_deserted: u32,
     pub level: u32,
     pub leveled_up: bool,
+}
+
+/// How one kingdom's happiness adds up from its sources.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HappinessBreakdown {
+    pub base: i32,
+    pub tax: i32,
+    pub tavern: i32,
+    pub full_storehouse: i32,
+    pub total: u32,
+}
+
+/// Worker counts for every job in one kingdom.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VillagerJobs {
+    pub farm: u32,
+    pub mine: u32,
+    pub sawmill: u32,
+    pub quarry: u32,
+    pub tavern: u32,
+    pub water: u32,
+    pub haul: u32,
+}
+
+impl VillagerJobs {
+    pub fn total(self) -> u32 {
+        self.farm
+            .saturating_add(self.mine)
+            .saturating_add(self.sawmill)
+            .saturating_add(self.quarry)
+            .saturating_add(self.tavern)
+            .saturating_add(self.water)
+            .saturating_add(self.haul)
+    }
+}
+
+/// Result of a successful building upgrade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BuildingUpgradeReport {
+    pub kind: BuildingKind,
+    pub new_level: u32,
+    pub cost_coins: u64,
+    pub cost_goods: u64,
 }
 
 /// What defended a claim when it was attacked.
@@ -703,6 +1039,18 @@ pub struct KingdomTown {
     pub barracks: Option<Vec3<i32>>,
     #[serde(default)]
     pub storehouse_upgrade: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub mine: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub sawmill: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub quarry: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub tavern: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub walls: Vec<Vec3<i32>>,
+    #[serde(default)]
+    pub gates: Vec<Vec3<i32>>,
 }
 
 /// One active war between two kingdoms.
@@ -823,6 +1171,35 @@ pub struct Kingdom {
     /// Position of the single storehouse upgrade, unlocked at town level.
     #[serde(default)]
     pub storehouse_upgrade: Option<Vec3<i32>>,
+    /// Position of the single mine building.
+    #[serde(default)]
+    pub mine: Option<Vec3<i32>>,
+    /// Position of the single sawmill building.
+    #[serde(default)]
+    pub sawmill: Option<Vec3<i32>>,
+    /// Position of the single quarry building.
+    #[serde(default)]
+    pub quarry: Option<Vec3<i32>>,
+    /// Position of the single tavern building.
+    #[serde(default)]
+    pub tavern: Option<Vec3<i32>>,
+    /// Wall segment positions inside the claim.
+    #[serde(default)]
+    pub walls: Vec<Vec3<i32>>,
+    /// Gate positions inside the claim.
+    #[serde(default)]
+    pub gates: Vec<Vec3<i32>>,
+    /// Levels of the five core buildings, from 1 to the config maximum.
+    #[serde(default = "default_building_level")]
+    pub farm_level: u32,
+    #[serde(default = "default_building_level")]
+    pub mine_level: u32,
+    #[serde(default = "default_building_level")]
+    pub storehouse_level: u32,
+    #[serde(default = "default_building_level")]
+    pub barracks_level: u32,
+    #[serde(default = "default_building_level")]
+    pub town_hall_level: u32,
     /// Recruited squad units.
     #[serde(default)]
     pub units: Vec<UnitKind>,
@@ -880,6 +1257,17 @@ impl Kingdom {
             capital: None,
             barracks: None,
             storehouse_upgrade: None,
+            mine: None,
+            sawmill: None,
+            quarry: None,
+            tavern: None,
+            walls: Vec::new(),
+            gates: Vec::new(),
+            farm_level: 1,
+            mine_level: 1,
+            storehouse_level: 1,
+            barracks_level: 1,
+            town_hall_level: 1,
             units: Vec::new(),
             log: Vec::new(),
             towns: Vec::new(),
@@ -989,6 +1377,147 @@ impl Kingdom {
 
     pub fn has_town_hall(&self) -> bool { self.capital.is_some() }
 
+    /// Whether the core building exists in the home claim.
+    pub fn has_building(&self, kind: BuildingKind) -> bool {
+        match kind {
+            BuildingKind::Farm => !self.farms.is_empty(),
+            BuildingKind::Mine => self.mine.is_some(),
+            BuildingKind::Storehouse => self.storehouse_upgrade.is_some(),
+            BuildingKind::Barracks => self.barracks.is_some(),
+            BuildingKind::TownHall => self.capital.is_some(),
+        }
+    }
+
+    pub fn building_level(&self, kind: BuildingKind) -> u32 {
+        match kind {
+            BuildingKind::Farm => self.farm_level,
+            BuildingKind::Mine => self.mine_level,
+            BuildingKind::Storehouse => self.storehouse_level,
+            BuildingKind::Barracks => self.barracks_level,
+            BuildingKind::TownHall => self.town_hall_level,
+        }
+        .max(1)
+    }
+
+    pub fn set_building_level(&mut self, kind: BuildingKind, level: u32) {
+        let level = level.max(1);
+        match kind {
+            BuildingKind::Farm => self.farm_level = level,
+            BuildingKind::Mine => self.mine_level = level,
+            BuildingKind::Storehouse => self.storehouse_level = level,
+            BuildingKind::Barracks => self.barracks_level = level,
+            BuildingKind::TownHall => self.town_hall_level = level,
+        }
+    }
+
+    /// Next-level cost for a placed core building, or `None` at max level
+    /// or when the building is not placed yet.
+    pub fn next_upgrade_cost(
+        &self,
+        kind: BuildingKind,
+        config: &KingdomConfig,
+    ) -> Option<(u64, u64)> {
+        if !self.has_building(kind) {
+            return None;
+        }
+        let level = self.building_level(kind);
+        if level >= config.max_building_level {
+            return None;
+        }
+        let next = level.saturating_add(1);
+        let step = next.saturating_sub(2) as u64;
+        let coins = config
+            .upgrade_base_coins
+            .saturating_add(config.upgrade_coin_step.saturating_mul(step));
+        let goods = config
+            .upgrade_base_goods
+            .saturating_add(config.upgrade_goods_step.saturating_mul(step));
+        Some((coins, goods))
+    }
+
+    /// Remove up to `amount` total goods from the storehouse.
+    pub fn spend_goods(&mut self, amount: u64) -> bool {
+        if self.storehouse_used() < amount {
+            return false;
+        }
+        let mut left = amount;
+        let keys: Vec<String> = self.storehouse.keys().cloned().collect();
+        for key in keys {
+            if left == 0 {
+                break;
+            }
+            let Some(entry) = self.storehouse.get_mut(&key) else {
+                continue;
+            };
+            let taken = (*entry).min(left);
+            *entry = entry.saturating_sub(taken);
+            left -= taken;
+        }
+        self.storehouse.retain(|_, amount| *amount > 0);
+        true
+    }
+
+    /// Effective army unit cap from the Barracks level.
+    pub fn max_units(&self, config: &KingdomConfig) -> u32 {
+        let level = self.barracks_level.max(1);
+        config.max_units.saturating_add(
+            level
+                .saturating_sub(1)
+                .saturating_mul(config.barracks_unit_bonus_per_level),
+        )
+    }
+
+    /// Contract work time percent after Town Hall upgrades.
+    pub fn job_time_percent(&self, config: &KingdomConfig) -> u32 {
+        let level = self.town_hall_level.max(1);
+        let reduction = level
+            .saturating_sub(1)
+            .saturating_mul(config.town_hall_job_time_percent_per_level);
+        100u32
+            .saturating_sub(reduction)
+            .max(config.town_hall_min_job_time_percent)
+    }
+
+    /// Contract work needed after the Town Hall job-time gain.
+    pub fn contract_required(&self, config: &KingdomConfig, base: u32) -> u32 {
+        let percent = u64::from(self.job_time_percent(config).min(100));
+        let work = u64::from(base).saturating_mul(percent);
+        ((work.saturating_add(99)) / 100).max(1) as u32
+    }
+
+    pub fn contains_structure_at(&self, pos: Vec3<i32>) -> bool {
+        self.capital == Some(pos)
+            || self.barracks == Some(pos)
+            || self.storehouse_upgrade == Some(pos)
+            || self.mine == Some(pos)
+            || self.sawmill == Some(pos)
+            || self.quarry == Some(pos)
+            || self.tavern == Some(pos)
+            || self.walls.contains(&pos)
+            || self.gates.contains(&pos)
+            || self.towns.iter().any(|town| {
+                town.capital == Some(pos)
+                    || town.barracks == Some(pos)
+                    || town.storehouse_upgrade == Some(pos)
+                    || town.mine == Some(pos)
+                    || town.sawmill == Some(pos)
+                    || town.quarry == Some(pos)
+                    || town.tavern == Some(pos)
+                    || town.walls.contains(&pos)
+                    || town.gates.contains(&pos)
+            })
+    }
+
+    /// Walls and gates block movement.
+    pub fn blocks_movement_at(&self, pos: Vec3<i32>) -> bool {
+        self.walls.contains(&pos)
+            || self.gates.contains(&pos)
+            || self
+                .towns
+                .iter()
+                .any(|town| town.walls.contains(&pos) || town.gates.contains(&pos))
+    }
+
     /// A Town Hall, at least the configured number of villagers, and level 2
     /// make the settlement a town.
     pub fn is_town(&self, config: &KingdomConfig) -> bool {
@@ -1009,11 +1538,33 @@ impl Kingdom {
         farms.saturating_add(town).min(config.max_villagers)
     }
 
-    /// Happiness from the current tax rate.
+    /// Happiness with its sources: base, tax, tavern, and a full storehouse.
+    pub fn happiness_breakdown(&self, config: &KingdomConfig) -> HappinessBreakdown {
+        let base = config.base_happiness as i32;
+        let tax = -(self.tax_rate as i32 * config.tax_happiness_penalty as i32);
+        let tavern = if self.tavern.is_some() {
+            config.tavern_happiness as i32
+        } else {
+            0
+        };
+        let full_storehouse = if self.storehouse_used() >= self.storehouse_capacity(config) {
+            -(config.full_storehouse_happiness_penalty as i32)
+        } else {
+            0
+        };
+        let total = (base + tax + tavern + full_storehouse).max(0) as u32;
+        HappinessBreakdown {
+            base,
+            tax,
+            tavern,
+            full_storehouse,
+            total,
+        }
+    }
+
+    /// Happiness from all current sources.
     pub fn happiness(&self, config: &KingdomConfig) -> u32 {
-        config
-            .base_happiness
-            .saturating_sub(self.tax_rate.saturating_mul(config.tax_happiness_penalty))
+        self.happiness_breakdown(config).total
     }
 
     /// Villager growth is allowed only when happiness meets the gate.
@@ -1092,7 +1643,7 @@ impl Kingdom {
     }
 
     fn next_contract(&mut self, config: &KingdomConfig, kind: ContractKind) -> KingdomContract {
-        let (target, required) = match kind {
+        let (target, base_required) = match kind {
             ContractKind::DeliverGoods => (
                 config.contract_deliver_item.clone(),
                 config.contract_deliver_amount,
@@ -1106,6 +1657,7 @@ impl Kingdom {
                 config.contract_mine_count,
             ),
         };
+        let required = self.contract_required(config, base_required);
         self.contract_serial = self.contract_serial.saturating_add(1);
         KingdomContract {
             id: Uuid::new_v4(),
@@ -1136,13 +1688,36 @@ impl Kingdom {
         Some((completed, reward))
     }
 
-    /// Split villagers into farm, water, and storehouse-hauling jobs.
+    /// Each villager takes one job. Building jobs fill first, then water
+    /// carriers, then storehouse haulers.
+    pub fn job_assignment(&self, config: &KingdomConfig) -> VillagerJobs {
+        let mut remaining = self.villagers;
+        let take = |remaining: &mut u32, cap: u32| {
+            let amount = cap.min(*remaining);
+            *remaining = remaining.saturating_sub(amount);
+            amount
+        };
+        let farm = take(&mut remaining, self.farms.len().min(u32::MAX as usize) as u32);
+        let mine = take(&mut remaining, u32::from(self.mine.is_some()));
+        let sawmill = take(&mut remaining, u32::from(self.sawmill.is_some()));
+        let quarry = take(&mut remaining, u32::from(self.quarry.is_some()));
+        let tavern = take(&mut remaining, u32::from(self.tavern.is_some()));
+        let water = take(&mut remaining, config.max_water_carriers);
+        VillagerJobs {
+            farm,
+            mine,
+            sawmill,
+            quarry,
+            tavern,
+            water,
+            haul: remaining,
+        }
+    }
+
+    /// Legacy farm, water, and hauling split.
     pub fn job_counts(&self, config: &KingdomConfig) -> (u32, u32, u32) {
-        let farm_workers = (self.farms.len().min(u32::MAX as usize) as u32).min(self.villagers);
-        let remaining = self.villagers.saturating_sub(farm_workers);
-        let water_carriers = remaining.min(config.max_water_carriers);
-        let haulers = remaining.saturating_sub(water_carriers);
-        (farm_workers, water_carriers, haulers)
+        let jobs = self.job_assignment(config);
+        (jobs.farm, jobs.water, jobs.haul)
     }
 
     /// Total items currently held in the kingdom storehouse.
@@ -1152,11 +1727,13 @@ impl Kingdom {
             .fold(0u64, |total, amount| total.saturating_add(*amount))
     }
 
-    /// Total storage capacity. The Storehouse Upgrade raises it by the
-    /// configured bonus.
+    /// Total storage capacity. Each Storehouse level adds its configured
+    /// capacity bonus.
     pub fn storehouse_capacity(&self, config: &KingdomConfig) -> u64 {
         let bonus = if self.storehouse_upgrade.is_some() {
-            config.storehouse_upgrade_capacity
+            config
+                .storehouse_upgrade_capacity
+                .saturating_mul(self.storehouse_level.max(1) as u64)
         } else {
             0
         };
@@ -1242,29 +1819,74 @@ impl Kingdom {
         };
         self.villagers = self.villagers.saturating_add(villagers_grown);
 
-        let (worked_farms, water_carriers, haulers) = self.job_counts(config);
-        let base_treasury =
-            u64::from(worked_farms).saturating_mul(config.farm_yield.treasury_coins_per_worker);
+        let jobs = self.job_assignment(config);
+        let worked_farms = jobs.farm;
+        let water_carriers = jobs.water;
+        let haulers = jobs.haul;
+        let farm_level = u64::from(self.farm_level.max(1));
+        let mine_level = u64::from(self.mine_level.max(1));
+        let base_treasury = u64::from(worked_farms)
+            .saturating_mul(config.farm_yield.treasury_coins_per_worker)
+            .saturating_mul(farm_level);
         let treasury_gained = base_treasury.saturating_add(self.tax_bonus(base_treasury));
         let farm_storehouse = u64::from(worked_farms)
-            .saturating_mul(u64::from(config.farm_yield.storehouse_amount_per_worker));
+            .saturating_mul(u64::from(config.farm_yield.storehouse_amount_per_worker))
+            .saturating_mul(farm_level);
         let water_storehouse = u64::from(water_carriers)
             .saturating_mul(u64::from(config.water_storehouse_bonus));
         let hauled_storehouse = u64::from(haulers)
             .saturating_mul(u64::from(config.hauler_storehouse_bonus));
-        let storehouse_gained = farm_storehouse
+        let crop_want = farm_storehouse
             .saturating_add(water_storehouse)
             .saturating_add(hauled_storehouse);
+        let ore_want = u64::from(jobs.mine)
+            .saturating_mul(u64::from(config.mine_yield_amount_per_worker))
+            .saturating_mul(mine_level);
+        let wood_want = u64::from(jobs.sawmill)
+            .saturating_mul(u64::from(config.sawmill_yield_amount_per_worker));
+        let stone_want = u64::from(jobs.quarry)
+            .saturating_mul(u64::from(config.quarry_yield_amount_per_worker));
         self.treasury = self.treasury.saturating_add(treasury_gained);
-        let storehouse_space = self.storehouse_space_left(config);
-        let storehouse_added = storehouse_gained.min(storehouse_space);
-        if storehouse_added > 0 && !config.farm_yield.storehouse_item.is_empty() {
-            let entry = self
-                .storehouse
-                .entry(config.farm_yield.storehouse_item.clone())
-                .or_default();
-            *entry = entry.saturating_add(storehouse_added);
-        }
+        let mut free = self.storehouse_space_left(config);
+        let add_goods = |storehouse: &mut BTreeMap<String, u64>,
+                         free: &mut u64,
+                         item: &str,
+                         want: u64| {
+            if item.is_empty() || want == 0 {
+                return 0;
+            }
+            let added = want.min(*free);
+            *free = free.saturating_sub(added);
+            if added > 0 {
+                let entry = storehouse.entry(item.to_string()).or_default();
+                *entry = entry.saturating_add(added);
+            }
+            added
+        };
+        let storehouse_added = add_goods(
+            &mut self.storehouse,
+            &mut free,
+            &config.farm_yield.storehouse_item,
+            crop_want,
+        );
+        let mine_gained = add_goods(
+            &mut self.storehouse,
+            &mut free,
+            &config.mine_yield_item,
+            ore_want,
+        );
+        let sawmill_gained = add_goods(
+            &mut self.storehouse,
+            &mut free,
+            &config.sawmill_yield_item,
+            wood_want,
+        );
+        let quarry_gained = add_goods(
+            &mut self.storehouse,
+            &mut free,
+            &config.quarry_yield_item,
+            stone_want,
+        );
 
         let mut upkeep_paid = 0u64;
         let mut units_deserted = 0u32;
@@ -1292,6 +1914,10 @@ impl Kingdom {
         }
 
         let had_activity = worked_farms > 0
+            || jobs.mine > 0
+            || jobs.sawmill > 0
+            || jobs.quarry > 0
+            || jobs.tavern > 0
             || villagers_grown > 0
             || water_carriers > 0
             || haulers > 0
@@ -1309,6 +1935,16 @@ impl Kingdom {
             storehouse_gained: storehouse_added,
             water_carriers,
             haulers,
+            mine_workers: jobs.mine,
+            sawmill_workers: jobs.sawmill,
+            quarry_workers: jobs.quarry,
+            tavern_workers: jobs.tavern,
+            mine_item: config.mine_yield_item.clone(),
+            mine_gained,
+            sawmill_item: config.sawmill_yield_item.clone(),
+            sawmill_gained,
+            quarry_item: config.quarry_yield_item.clone(),
+            quarry_gained,
             villagers_grown,
             upkeep_paid,
             units_deserted,
@@ -1419,6 +2055,17 @@ pub struct TradePactView {
     pub payout_coins: u64,
 }
 
+/// One core building line in the kingdom panel.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildingView {
+    pub kind: BuildingKind,
+    pub level: u32,
+    pub max_level: u32,
+    pub built: bool,
+    pub next_cost_coins: u64,
+    pub next_cost_goods: u64,
+}
+
 /// A client-safe view of one kingdom.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KingdomView {
@@ -1456,6 +2103,50 @@ pub struct KingdomView {
     pub storehouse_used: u64,
     pub storehouse_capacity: u64,
     pub storehouse_upgrade_bonus: u64,
+    #[serde(default)]
+    pub mine_workers: u32,
+    #[serde(default)]
+    pub sawmill_workers: u32,
+    #[serde(default)]
+    pub quarry_workers: u32,
+    #[serde(default)]
+    pub tavern_workers: u32,
+    #[serde(default)]
+    pub mine: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub sawmill: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub quarry: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub tavern: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub wall_count: usize,
+    #[serde(default)]
+    pub gate_count: usize,
+    #[serde(default)]
+    pub max_walls: u32,
+    #[serde(default)]
+    pub max_gates: u32,
+    #[serde(default)]
+    pub building_levels: Vec<BuildingView>,
+    #[serde(default)]
+    pub base_happiness: u32,
+    #[serde(default)]
+    pub tax_happiness: i32,
+    #[serde(default)]
+    pub tavern_happiness: i32,
+    #[serde(default)]
+    pub full_storehouse_happiness: i32,
+    #[serde(default)]
+    pub job_time_percent: u32,
+    #[serde(default)]
+    pub founding_cost_coins: u64,
+    #[serde(default)]
+    pub founding_cost_goods: u64,
+    #[serde(default)]
+    pub founding_goods_item: String,
+    #[serde(default)]
+    pub max_invited_members: u32,
     pub min_unit_cost: u64,
     pub status_shortages: Vec<KingdomShortage>,
     /// Active war, if any.
@@ -1516,7 +2207,22 @@ pub struct KingdomView {
 impl KingdomView {
     pub fn from_kingdom(kingdom: &Kingdom, config: &KingdomConfig, viewer: Uuid) -> Self {
         let capacity = kingdom.villager_capacity(config);
-        let (farm_workers, water_carriers, haulers) = kingdom.job_counts(config);
+        let jobs = kingdom.job_assignment(config);
+        let happiness = kingdom.happiness_breakdown(config);
+        let building_levels = BuildingKind::ALL
+            .iter()
+            .map(|kind| {
+                let cost = kingdom.next_upgrade_cost(*kind, config);
+                BuildingView {
+                    kind: *kind,
+                    level: kingdom.building_level(*kind),
+                    max_level: config.max_building_level,
+                    built: kingdom.has_building(*kind),
+                    next_cost_coins: cost.map(|cost| cost.0).unwrap_or(0),
+                    next_cost_goods: cost.map(|cost| cost.1).unwrap_or(0),
+                }
+            })
+            .collect();
         Self {
             id: kingdom.id,
             name: kingdom.name.clone(),
@@ -1533,14 +2239,36 @@ impl KingdomView {
             max_villagers: config.max_villagers,
             villager_capacity: capacity,
             town_villagers: config.town_villagers,
-            farm_workers,
-            water_carriers,
-            haulers,
+            farm_workers: jobs.farm,
+            water_carriers: jobs.water,
+            haulers: jobs.haul,
+            mine_workers: jobs.mine,
+            sawmill_workers: jobs.sawmill,
+            quarry_workers: jobs.quarry,
+            tavern_workers: jobs.tavern,
+            mine: kingdom.mine,
+            sawmill: kingdom.sawmill,
+            quarry: kingdom.quarry,
+            tavern: kingdom.tavern,
+            wall_count: kingdom.walls.len(),
+            gate_count: kingdom.gates.len(),
+            max_walls: config.max_walls_per_claim,
+            max_gates: config.max_gates_per_claim,
+            building_levels,
+            base_happiness: happiness.base.max(0) as u32,
+            tax_happiness: happiness.tax,
+            tavern_happiness: happiness.tavern,
+            full_storehouse_happiness: happiness.full_storehouse,
+            job_time_percent: kingdom.job_time_percent(config),
+            founding_cost_coins: config.founding_cost_coins,
+            founding_cost_goods: config.founding_cost_goods,
+            founding_goods_item: config.founding_goods_item.clone(),
+            max_invited_members: config.max_invited_members,
             capital: kingdom.capital,
             barracks: kingdom.barracks,
             storehouse_upgrade: kingdom.storehouse_upgrade,
             units: kingdom.units.clone(),
-            max_units: config.max_units,
+            max_units: kingdom.max_units(config),
             unit_options: config
                 .units
                 .iter()
@@ -1595,7 +2323,7 @@ impl KingdomView {
             }),
             heir_absent_days: config.heir_absent_days,
             tax_rate: kingdom.tax_rate,
-            happiness: kingdom.happiness(config),
+            happiness: happiness.total,
             max_tax_rate: config.max_tax_rate,
             growth_happiness_threshold: config.growth_happiness_threshold,
             growth_allowed: kingdom.growth_allowed(config),
@@ -1641,6 +2369,10 @@ pub enum KingdomAction {
     SetTaxRate(u32),
     /// Deliver goods for a town-hall contract.
     DeliverContract(Uuid),
+    /// Found a kingdom from the panel with a chosen name.
+    FoundKingdom(String),
+    /// Upgrade a core kingdom building by one level.
+    UpgradeBuilding(BuildingKind),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -1683,6 +2415,11 @@ pub enum ClaimError {
     InvalidContract,
     MissingGoods,
     CaravanUnavailable,
+    InsufficientResources,
+    InvalidBuilding,
+    BuildingRequired,
+    BuildingMaxLevel,
+    KingdomFull,
 }
 
 #[cfg(test)]

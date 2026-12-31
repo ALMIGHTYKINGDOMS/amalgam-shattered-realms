@@ -513,6 +513,18 @@ impl ServerEvent for MineBlockEvent {
                     Some(kingdom_config.barracks_item.as_str())
                 } else if block_before == kingdom_config.storehouse_upgrade_block {
                     Some(kingdom_config.storehouse_upgrade_item.as_str())
+                } else if block_before == kingdom_config.mine_block {
+                    Some(kingdom_config.mine_item.as_str())
+                } else if block_before == kingdom_config.sawmill_block {
+                    Some(kingdom_config.sawmill_item.as_str())
+                } else if block_before == kingdom_config.quarry_block {
+                    Some(kingdom_config.quarry_item.as_str())
+                } else if block_before == kingdom_config.tavern_block {
+                    Some(kingdom_config.tavern_item.as_str())
+                } else if block_before == kingdom_config.wall_segment_block {
+                    Some(kingdom_config.wall_segment_item.as_str())
+                } else if block_before == kingdom_config.gate_block {
+                    Some(kingdom_config.gate_item.as_str())
                 } else {
                     rule.drop
                 };
@@ -1073,11 +1085,21 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 == Some(kingdoms.config().barracks_item.as_str());
             let placing_storehouse_upgrade = placing_definition.as_deref()
                 == Some(kingdoms.config().storehouse_upgrade_item.as_str());
+            let placing_structure = [
+                kingdoms.config().mine_item.as_str(),
+                kingdoms.config().sawmill_item.as_str(),
+                kingdoms.config().quarry_item.as_str(),
+                kingdoms.config().tavern_item.as_str(),
+                kingdoms.config().wall_segment_item.as_str(),
+                kingdoms.config().gate_item.as_str(),
+            ]
+            .contains(&placing_definition.as_deref().unwrap_or(""));
             let placing_claim_building = placing_banner
                 || placing_farm
                 || placing_town_hall
                 || placing_barracks
-                || placing_storehouse_upgrade;
+                || placing_storehouse_upgrade
+                || placing_structure;
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
@@ -1168,12 +1190,19 @@ impl ServerEvent for PlaceBlockIntentEvent {
             let is_barracks = item_definition == kingdom_config.barracks_item;
             let is_storehouse_upgrade =
                 item_definition == kingdom_config.storehouse_upgrade_item;
+            let is_structure = item_definition == kingdom_config.mine_item
+                || item_definition == kingdom_config.sawmill_item
+                || item_definition == kingdom_config.quarry_item
+                || item_definition == kingdom_config.tavern_item
+                || item_definition == kingdom_config.wall_segment_item
+                || item_definition == kingdom_config.gate_item;
             let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
             let mut founded_name = None;
             let mut farm_kingdom_name = None;
             let mut town_hall_info = None;
             let mut barracks_kingdom_name = None;
             let mut storehouse_kingdom_name = None;
+            let mut structure_kingdom_name = None;
             if is_banner {
                 let Some(uuid) = player.map(|player| player.uuid()) else {
                     reject!(TerrainEditRejectReason::NoPermission);
@@ -1244,6 +1273,16 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 storehouse_kingdom_name = kingdoms
                     .kingdom_of(uuid)
                     .map(|kingdom| kingdom.name.clone());
+            } else if is_structure {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.add_claim_structure(uuid, ev.pos, &item_definition) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                structure_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
             }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
@@ -1286,7 +1325,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     if is_farm {
                         kingdoms.remove_farm_at(ev.pos);
                     }
-                    if is_town_hall || is_barracks || is_storehouse_upgrade {
+                    if is_town_hall || is_barracks || is_storehouse_upgrade || is_structure {
                         kingdoms.remove_building_at(ev.pos);
                     }
                     reject!(reason);
@@ -1389,6 +1428,19 @@ impl ServerEvent for PlaceBlockIntentEvent {
                             ChatType::CommandInfo,
                             Content::localized_with_args(
                                 "command-kingdom-storehouse-upgraded",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_structure {
+                if let Some(name) = structure_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-structure-built",
                                 [("kingdom", name)],
                             ),
                         ));

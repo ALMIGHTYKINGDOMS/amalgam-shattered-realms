@@ -101,3 +101,39 @@ command-kingdom-error-no_heir = Set an heir before you abdicate.
 command-kingdom-error-contract_unavailable = That contract is not available.
 command-kingdom-error-missing_goods = The storehouse does not have enough goods for that contract.
 command-kingdom-error-caravan_unavailable = That caravan cannot be raided.
+hud-kingdom-building-farm = Farm
+hud-kingdom-building-mine = Mine
+hud-kingdom-building-storehouse = Storehouse
+hud-kingdom-building-barracks = Barracks
+hud-kingdom-building-town_hall = Town Hall
+hud-kingdom-happiness-sources = Happiness sources: base { $base } | tax { $tax } | tavern { $tavern } | full storehouse { $full }
+hud-kingdom-building-levels = Building levels: Farm L{ $farm } | Mine L{ $mine } | Storehouse L{ $storehouse } | Barracks L{ $barracks } | Town Hall L{ $town_hall } | Job time { $job_time }%
+hud-kingdom-new-buildings = Buildings: Mine { $mine } | Sawmill { $sawmill } | Quarry { $quarry } | Tavern { $tavern } | Walls { $walls }/{ $max_walls } | Gates { $gates }/{ $max_gates }
+hud-kingdom-worker-jobs = Workers: farm { $farm }, mine { $mine }, sawmill { $sawmill }, quarry { $quarry }, tavern { $tavern }, water { $water }, storehouse { $haulers }
+hud-kingdom-upgrade-btn = { $building } L{ $level }->{ $next } ({ $coins }c, { $goods }g)
+hud-kingdom-found-btn = Found Kingdom ({ $coins } coins, { $goods } goods)
+hud-kingdom-found-hint = Enter a name for your kingdom, then press Found Kingdom.
+command-kingdom-upgrade-done = Upgraded { $building } to level { $level } for { $coins } coins and { $goods } goods.
+command-kingdom-structure-built = Structure built in { $kingdom }.
+command-kingdom-error-insufficient_resources = You do not have enough coins and goods to found a kingdom.
+command-kingdom-error-invalid_building = That building item is not valid.
+command-kingdom-error-building_required = Place that building in your claim before you upgrade it.
+command-kingdom-error-building_max_level = That building is already at the maximum level.
+command-kingdom-error-kingdom_full = The kingdom already has 5 invited players.
+common-items-blocks-mine = Mine
+    .desc = A mine building. A villager assigned here digs ore each day.
+
+common-items-blocks-sawmill = Sawmill
+    .desc = A sawmill building. A villager assigned here cuts wood each day.
+
+common-items-blocks-quarry = Quarry
+    .desc = A quarry building. A villager assigned here cuts stone each day.
+
+common-items-blocks-tavern = Tavern
+    .desc = A tavern building. A tavern raises kingdom happiness.
+
+common-items-blocks-wall_segment = Wall Segment
+    .desc = A defensive wall segment inside a claim. It blocks movement and can be broken in a siege.
+
+common-items-blocks-gate = Gate
+    .desc = A defensive gate inside a claim. It blocks movement and can be broken in a siege.

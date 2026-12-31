@@ -4,7 +4,9 @@ use common::{
     assets::{AssetExt, Ron},
     comp::{
         self, ChatType, Content, Player,
-        inventory::slot::{ArmorSlot, EquipSlot},
+        inventory::slot::{ArmorSlot, EquipSlot, InvSlotId},
+        item::MaterialStatManifest,
+        tool::AbilityMap,
     },
     event::{
         CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
@@ -20,7 +22,8 @@ use common::{
 };
 use common_net::msg::ServerGeneral;
 use rand::rng;
-use specs::{DispatcherBuilder, Join, ReadExpect, ReadStorage, WorldExt, WriteExpect};
+use specs::{DispatcherBuilder, Join, ReadExpect, ReadStorage, WorldExt, WriteExpect, WriteStorage};
+use std::num::NonZeroU32;
 use tracing::warn;
 use vek::Vec3;
 
@@ -42,6 +45,45 @@ pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
 fn send_info(client: Option<&Client>, content: Content) {
     if let Some(client) = client {
         client.send_fallible(ServerGeneral::server_msg(ChatType::CommandInfo, content));
+    }
+}
+
+fn count_inventory_item(inventory: &comp::Inventory, item_id: &str) -> u64 {
+    inventory
+        .slots()
+        .flatten()
+        .filter(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+        .map(|item| u64::from(item.amount()))
+        .sum()
+}
+
+fn take_inventory_item(
+    inventory: &mut comp::Inventory,
+    item_id: &str,
+    mut amount: u32,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) {
+    if amount == 0 {
+        return;
+    }
+    let slots: Vec<(InvSlotId, u32)> = inventory
+        .slots_with_id()
+        .filter_map(|(slot, item)| {
+            let item = item.as_ref()?;
+            (item.item_definition_id().itemdef_id() == Some(item_id))
+                .then_some((slot, item.amount()))
+        })
+        .collect();
+    for (slot, have) in slots {
+        if amount == 0 {
+            break;
+        }
+        let take = amount.min(have);
+        if let Some(take) = NonZeroU32::new(take) {
+            let _ = inventory.take_amount(slot, take, ability_map, msm);
+            amount = amount.saturating_sub(take.get());
+        }
     }
 }
 
@@ -134,6 +176,10 @@ impl ServerEvent for KingdomActionEvent {
         ReadExpect<'a, EventBus<CreateKingdomVillagerEvent>>,
         ReadExpect<'a, EventBus<CreateKingdomUnitEvent>>,
         ReadExpect<'a, TimeOfDay>,
+        ReadStorage<'a, comp::Pos>,
+        WriteStorage<'a, comp::Inventory>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, MaterialStatManifest>,
     );
 
     fn handle(
@@ -145,6 +191,10 @@ impl ServerEvent for KingdomActionEvent {
             create_villager_events,
             create_unit_events,
             time_of_day,
+            positions,
+            mut inventories,
+            ability_map,
+            msm,
         ): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
@@ -280,6 +330,92 @@ impl ServerEvent for KingdomActionEvent {
                     match kingdoms.deliver_contract(uuid, contract, day) {
                         Ok(_) => {
                             send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::UpgradeBuilding(kind) => {
+                    match kingdoms.upgrade_building(uuid, kind) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-upgrade-done",
+                                    [
+                                        ("building", kind.id().to_string()),
+                                        ("level", report.new_level.to_string()),
+                                        ("coins", report.cost_coins.to_string()),
+                                        ("goods", report.cost_goods.to_string()),
+                                    ],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::FoundKingdom(name) => {
+                    let Some(center) = positions.get(event.entity).map(|pos| {
+                        pos.0.map(|value| value.floor() as i32)
+                    }) else {
+                        send_info(
+                            client,
+                            Content::localized("command-kingdom-error-no_claim"),
+                        );
+                        continue;
+                    };
+                    let goods_item = kingdoms.config().founding_goods_item.clone();
+                    let (available_coins, available_goods) = inventories
+                        .get(event.entity)
+                        .map(|inventory| {
+                            (
+                                count_inventory_item(inventory, "common.items.utility.coins"),
+                                count_inventory_item(inventory, &goods_item),
+                            )
+                        })
+                        .unwrap_or((0, 0));
+                    match kingdoms.found_kingdom_from_panel(
+                        uuid,
+                        player.alias.clone(),
+                        &name,
+                        center,
+                        day,
+                        available_coins,
+                        available_goods,
+                    ) {
+                        Ok(founded) => {
+                            if let Some(mut inventory) = inventories.get_mut(event.entity) {
+                                take_inventory_item(
+                                    &mut inventory,
+                                    "common.items.utility.coins",
+                                    founded.cost_coins.min(u64::from(u32::MAX)) as u32,
+                                    &ability_map,
+                                    &msm,
+                                );
+                                take_inventory_item(
+                                    &mut inventory,
+                                    &goods_item,
+                                    founded.cost_goods.min(u64::from(u32::MAX)) as u32,
+                                    &ability_map,
+                                    &msm,
+                                );
+                            }
+                            let size = kingdoms
+                                .config()
+                                .claim_half_extent
+                                .saturating_mul(2)
+                                .saturating_add(1);
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-founded",
+                                    [
+                                        ("name", founded.name),
+                                        ("size", size.to_string()),
+                                    ],
+                                ),
+                            );
                             broadcast_kingdom_views(&kingdoms, &players, &clients);
                         }
                         Err(error) => send_info(client, claim_error_message(error)),

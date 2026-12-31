@@ -31,6 +31,24 @@
             "common.items.blocks.storehouse_upgrade",
         ): "common-items-blocks-storehouse_upgrade",
         Simple(
+            "common.items.blocks.mine",
+        ): "common-items-blocks-mine",
+        Simple(
+            "common.items.blocks.sawmill",
+        ): "common-items-blocks-sawmill",
+        Simple(
+            "common.items.blocks.quarry",
+        ): "common-items-blocks-quarry",
+        Simple(
+            "common.items.blocks.tavern",
+        ): "common-items-blocks-tavern",
+        Simple(
+            "common.items.blocks.wall_segment",
+        ): "common-items-blocks-wall_segment",
+        Simple(
+            "common.items.blocks.gate",
+        ): "common-items-blocks-gate",
+        Simple(
             "common.items.testing.test_bag_18_slot",
         ): "common-items-testing-test_bag_18_slot",
         Simple(
