@@ -349,6 +349,19 @@ impl ModDelta {
 }
 
 impl ModTables {
+    /// All hooks that listen to `event`, in load order (key is
+    /// `<mod folder>/<hook id>`).
+    pub fn hooks_for(&self, event: HookPoint) -> Vec<(&str, &ModHook)> {
+        let mut found: Vec<(&str, &ModHook)> = self
+            .hooks
+            .iter()
+            .filter(|(_, hook)| hook.event == event)
+            .map(|(key, hook)| (key.as_str(), hook))
+            .collect();
+        found.sort_by_key(|(key, _)| *key);
+        found
+    }
+
     fn merge(&mut self, source: &str, delta: ModDelta) {
         for (id, block) in delta.blocks {
             self.sources.blocks.insert(id.clone(), source.to_string());
@@ -1087,6 +1100,32 @@ mod tests {
             other => panic!("expected broken, got {other:?}"),
         }
         assert!(result.tables.ui.is_empty());
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn hooks_are_found_by_event_in_load_order() {
+        let root = test_root("hook_events");
+        write_mod(&root, "mod_a", "block_a", "SmallCrate");
+        write_mod(&root, "mod_b", "block_b", "SmallCrate");
+        for (folder, event) in [("mod_a", "on_mob_spawn"), ("mod_b", "on_mob_spawn")] {
+            let dir = root.join(folder);
+            fs::write(
+                dir.join("mod.ron"),
+                format!(
+                    "( name: \"{}\", version: \"1.0\", author: \"Tester\", content: ( blocks: [\"content/block.ron\"] ), hooks: [ (id: \"spawn\", event: {}) ] )",
+                    folder, event
+                ),
+            )
+            .unwrap();
+        }
+        let result = load_mods(&root, &ModPreferences::default());
+        assert!(result.skipped.is_empty(), "skipped: {:?}", result.skipped);
+        let spawn_hooks = result.tables.hooks_for(HookPoint::OnMobSpawn);
+        assert_eq!(spawn_hooks.len(), 2);
+        assert_eq!(spawn_hooks[0].0, "mod_a/spawn");
+        assert_eq!(spawn_hooks[1].0, "mod_b/spawn");
+        assert!(result.tables.hooks_for(HookPoint::OnTick).is_empty());
         fs::remove_dir_all(root).ok();
     }
 

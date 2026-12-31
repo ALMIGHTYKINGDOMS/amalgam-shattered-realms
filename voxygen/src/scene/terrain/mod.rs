@@ -419,6 +419,9 @@ pub struct Terrain<V: RectRasterableVol = TerrainChunk> {
     mesh_todo: HashMap<Vec2<i32>, ChunkMeshState>,
     mesh_todos_active: Arc<AtomicU64>,
     mesh_recv_overflow: f32,
+    /// Per-frame budget for new chunk mesh jobs so a burst of chunks never
+    /// stalls one frame.
+    mesh_budget: common::engine::asset_budget::AssetLoadBudget,
 
     // GPU data
     // Maps sprite kind + variant to data detailing how to render it
@@ -677,6 +680,12 @@ impl<V: RectRasterableVol> Terrain<V> {
             mesh_recv: recv,
             mesh_todo: HashMap::default(),
             mesh_todos_active: Arc::new(AtomicU64::new(0)),
+            mesh_budget: common::engine::asset_budget::AssetLoadBudget::new(
+                common::engine::asset_budget::AssetBudgetConfig {
+                    max_assets_per_frame: 4,
+                    max_bytes_per_frame: 2 * 1024 * 1024,
+                },
+            ),
             mesh_recv_overflow: 0.0,
             sprite_render_state: sprite_render_context.state,
             sprite_globals: renderer.bind_sprite_globals(
@@ -1045,6 +1054,8 @@ impl<V: RectRasterableVol> Terrain<V> {
         };
 
         span!(guard, "Queue meshing from todo list");
+        // Spend this frame's meshing budget on the nearest queued chunks.
+        self.mesh_budget.begin_frame();
         let mesh_focus_pos = focus_pos.map(|e| e.trunc()).xy().as_::<i64>();
         //TODO: this is actually no loop, it just runs for a single entry because of
         // the `min_by_key`. Evaluate actually looping here
@@ -1081,6 +1092,11 @@ impl<V: RectRasterableVol> Terrain<V> {
             })
         {
             if self.mesh_todos_active.load(Ordering::Relaxed) > meshing_cores {
+                break;
+            }
+            // Asset load budget: start at most a few mesh jobs per frame and
+            // at most 2 MiB of estimated mesh work per frame.
+            if !self.mesh_budget.try_start(256 * 1024) {
                 break;
             }
 

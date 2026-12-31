@@ -89,6 +89,13 @@ fn main() {
     let now = Utc::now();
     let log_filename = format!("{}_amalgam.log", now.format("%Y-%m-%d"));
     let _guards = common_frontend::init_stdout(Some((&logs_dir, &log_filename)));
+    info!(
+        "{} {} ({} {})",
+        common::brand::PRODUCT_NAME,
+        *common::util::DISPLAY_VERSION,
+        common::brand::engine_version_line(),
+        common::brand::ENGINE_VERSION,
+    );
 
     // Re-run userdata selection so any warnings will be logged
     common_base::userdata_dir();
@@ -252,6 +259,7 @@ fn main() {
         #[cfg(feature = "discord")]
         discord,
         args: args.clone(),
+        frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
     };
 
     run::run(global_state, event_loop).unwrap();

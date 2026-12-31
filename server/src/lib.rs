@@ -723,6 +723,11 @@ impl Server {
         debug!(?settings, "created veloren server with");
 
         info!("Server version: {}", *common::util::DISPLAY_VERSION);
+        info!(
+            "{} (engine {})",
+            common::brand::PRODUCT_NAME,
+            common::brand::ENGINE_VERSION
+        );
 
         Ok(this)
     }

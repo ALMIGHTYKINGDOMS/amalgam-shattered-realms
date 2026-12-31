@@ -309,9 +309,10 @@ impl Controls {
         server: Option<String>,
     ) -> Self {
         let version = format!(
-            "{} {}",
+            "{} {}  |  {}",
             common::brand::PRODUCT_SHORT_NAME,
-            *common::util::DISPLAY_VERSION
+            *common::util::DISPLAY_VERSION,
+            common::brand::engine_version_line(),
         );
 
         let credits = Ron::<Credits>::load_expect_cloned("credits").into_inner();

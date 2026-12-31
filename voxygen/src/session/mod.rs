@@ -1941,6 +1941,8 @@ impl PlayState for SessionState {
                     tps: global_state.clock.stats().average_tps,
                     frame_time: global_state.clock.stats().average_busy_dt,
                     frame_variance: global_state.clock.stats().average_variance,
+                    frame_p99_ms: global_state.frame_stats.p99_ms(),
+                    frame_worst_ms: global_state.frame_stats.max_ms(),
                     ping_ms: self.client.borrow().get_ping_ms_rolling_avg(),
                     coordinates,
                     velocity,

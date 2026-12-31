@@ -341,6 +341,8 @@ pub struct Client {
     loaded_distance: f32,
 
     pending_chunks: HashMap<Vec2<i32>, Instant>,
+    /// Per-frame asset budget for chunk requests while walking.
+    chunk_load_budget: common::engine::asset_budget::AssetLoadBudget,
     target_time_of_day: Option<TimeOfDay>,
     dt_adjustment: f64,
 
@@ -1033,6 +1035,12 @@ impl Client {
             loaded_distance: 0.0,
 
             pending_chunks: HashMap::new(),
+            chunk_load_budget: common::engine::asset_budget::AssetLoadBudget::new(
+                common::engine::asset_budget::AssetBudgetConfig {
+                    max_assets_per_frame: 2,
+                    max_bytes_per_frame: 2,
+                },
+            ),
             target_time_of_day: None,
             dt_adjustment: 1.0,
 
@@ -2554,7 +2562,8 @@ impl Client {
                 self.state.remove_chunk(key);
             }
 
-            let mut current_tick_send_chunk_requests = 0;
+            // Asset load budget: only start this many chunk requests per frame.
+            self.chunk_load_budget.begin_frame();
             // Request chunks from the server.
             self.loaded_distance = ((view_distance * TerrainChunkSize::RECT_SIZE.x) as f32).powi(2);
             // +1 so we can find a chunk that's outside the vd for better fog
@@ -2602,14 +2611,16 @@ impl Client {
                             if !skip_mode && !self.pending_chunks.contains_key(key) {
                                 const TOTAL_PENDING_CHUNKS_LIMIT: usize = 12;
                                 const CURRENT_TICK_PENDING_CHUNKS_LIMIT: usize = 2;
-                                if self.pending_chunks.len() < TOTAL_PENDING_CHUNKS_LIMIT
-                                    && current_tick_send_chunk_requests
-                                        < CURRENT_TICK_PENDING_CHUNKS_LIMIT
-                                {
+                                let budget_fits = self
+                                    .pending_chunks
+                                    .len()
+                                    < TOTAL_PENDING_CHUNKS_LIMIT
+                                    && self.chunk_load_budget.try_start(1);
+                                let _ = CURRENT_TICK_PENDING_CHUNKS_LIMIT;
+                                if budget_fits {
                                     self.send_msg_err(ClientGeneral::TerrainChunkRequest {
                                         key: *key,
                                     })?;
-                                    current_tick_send_chunk_requests += 1;
                                     self.pending_chunks.insert(*key, Instant::now());
                                 } else {
                                     skip_mode = true;

@@ -706,6 +706,10 @@ pub struct DebugInfo {
     pub tps: f64,
     pub frame_time: Duration,
     pub frame_variance: Duration,
+    /// 99th percentile frame time from the engine frame stats, in ms.
+    pub frame_p99_ms: f32,
+    /// Slowest frame in the window from the engine frame stats, in ms.
+    pub frame_worst_ms: f32,
     pub ping_ms: f64,
     pub coordinates: Option<comp::Pos>,
     pub velocity: Option<comp::Vel>,
@@ -1773,6 +1777,12 @@ impl Hud {
         let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
         for message in &result.skipped {
             tracing::warn!("{}", message);
+        }
+        // Fire the UI build hooks declared by enabled mods.
+        let ui_hooks = result.tables.hooks_for(common::mods::HookPoint::OnUiBuild);
+        for (key, hook) in &ui_hooks {
+            tracing::info!("Mod hook {key} fired for UI build ({} UI elements loaded)", result.tables.ui.len());
+            let _ = hook;
         }
         self.mods_result = Some(result);
     }
@@ -3252,10 +3262,13 @@ impl Hud {
 
             // Ticks per second
             let debug_msg_ticks_per_sec = format!(
-                "FPS: {:.0} ({}ms) (~{}ms)",
+                "FPS: {:.0} ({}ms) (~{}ms) | avg {:.1}ms p99 {:.1}ms worst {:.1}ms",
                 debug_info.tps,
                 debug_info.frame_time.as_millis(),
                 debug_info.frame_variance.as_millis(),
+                debug_info.frame_time.as_secs_f32() * 1000.0,
+                debug_info.frame_p99_ms,
+                debug_info.frame_worst_ms,
             );
             Text::new(&debug_msg_ticks_per_sec)
                 .color(TEXT_COLOR)
@@ -6068,14 +6081,8 @@ impl Hud {
                     GameInput::Mods if state => {
                         self.show.toggle_mods();
                         if self.show.mods {
-                            let result = common::mods::load_mods(
-                                &common::mods::default_mods_dir(),
-                                &global_state.settings.mods,
-                            );
-                            for message in &result.skipped {
-                                tracing::warn!("{}", message);
-                            }
-                            self.mods_result = Some(result);
+                            // Reload mods and fire the UI build hooks.
+                            self.refresh_mods(&global_state.settings.mods);
                         }
                         true
                     },

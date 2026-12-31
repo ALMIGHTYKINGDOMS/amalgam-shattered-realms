@@ -2,6 +2,26 @@
 
 Date: 2026-12-31. Engine, render, world, audio and net scope only.
 
+Engine version: 0.1.0 (see `docs/amalgam/ENGINE_RELEASE_NOTES_0.1.0.md`).
+
+## Round 2 wiring (engine 0.1.0)
+
+| Area | Where it is wired | Status |
+|---|---|---|
+| Engine version | `common/src/brand.rs`, `voxygen/src/menu/main/ui/mod.rs`, `voxygen/src/main.rs`, `server/src/lib.rs` | Done. Title screen and client and server logs show 0.1.0. |
+| Frame time overlay and debug screen | `voxygen/src/lib.rs` (`GlobalState::frame_stats`), `voxygen/src/main.rs`, `voxygen/src/session/mod.rs`, `voxygen/src/hud/mod.rs` | Done. Frame time is recorded every frame and the F3 debug line shows average, p99 and worst frame. |
+| Chunk request budget (streaming) | `client/src/lib.rs` (`chunk_load_budget` in the chunk request loop) | Done. Runs each tick while walking and on world join. |
+| Mesh job budget | `voxygen/src/scene/terrain/mod.rs` (`mesh_budget` in `Terrain::maintain`) | Done. Starts at most 4 mesh jobs and 2 MiB per frame. |
+| Mod hooks | `common/src/mods.rs` (`hooks_for`), `voxygen/src/hud/mod.rs` (`refresh_mods`, Mods key) | Partly done. UI build hooks fire when the Mods screen reloads. Block, mob and server hooks are data only. |
+| Save versioning and migration | `server/src/terrain_persistence.rs` (`MANIFEST_VERSION`, old manifest upgrade) | Done for the terrain manifest. Test loads an old manifest without a version and keeps the placed block and the pending inventory delta. |
+| Settings validation, graphics preset, audio falloff, crash log | same files as round 1 | Done in round 1 and still wired. |
+| Lighting and shadows in the renderer | `voxygen/src/render` and `assets/voxygen/shaders` | Not wired. The renderer still uses its own shaders; the new lighting quality values are not passed to it. |
+| Occlusion culling in the renderer | `voxygen/src/scene/terrain/mod.rs` (`Terrain::render`) | Not wired. Chunks still draw by frustum and distance only. |
+| Reconnect in the join flow | `client/src/lib.rs`, `voxygen/src/session/mod.rs`, `voxygen/src/menu/char_selection/mod.rs` | Not wired. Needs a client reconnect call and the join parameters kept by the session. |
+| Server block, mob and UI hooks | `server/src/lib.rs`, `common/src/terrain`, `common/src/comp` | Not wired. Server does not load mods yet, so a sample mod block is listed but not placeable in the world. |
+| Benchmark on the real render path | voxygen renderer | Not done. The renderer needs a GPU and a window, so the headless benchmark measures the engine frame workload only. |
+
+
 Most logic lives in `common/src/engine/` (pure, tested headless). The client
 wires in what can be wired without a GPU run: settings validation, the
 integrated-graphics preset, the new audio falloff and the crash log file.

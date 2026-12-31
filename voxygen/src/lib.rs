@@ -80,6 +80,8 @@ pub struct GlobalState {
     /// A channel that sends Discord activity updates to a background task
     #[cfg(feature = "discord")]
     pub discord: crate::discord::Discord,
+    /// Rolling frame time statistics for the debug screen overlay.
+    pub frame_stats: common::engine::frame_stats::FrameTimeStats,
 }
 
 impl GlobalState {
@@ -92,6 +94,9 @@ impl GlobalState {
 
     pub fn maintain(&mut self) {
         span!(_guard, "maintain", "GlobalState::maintain");
+        // Record the real frame time for the overlay and debug screen.
+        let frame_dt = self.clock.real_dt();
+        self.frame_stats.record(frame_dt);
         self.audio.maintain();
         self.window.renderer().maintain()
     }

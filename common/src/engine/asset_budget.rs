@@ -62,6 +62,21 @@ impl AssetLoadBudget {
         self.bytes_this_frame = 0;
     }
 
+    /// Try to start one piece of work of the given size this frame.
+    /// Returns false when the frame's asset or byte budget is used up.
+    pub fn try_start(&mut self, bytes: usize) -> bool {
+        if self.started_this_frame >= self.cfg.max_assets_per_frame {
+            return false;
+        }
+        let first = self.started_this_frame == 0;
+        if !first && self.bytes_this_frame + bytes > self.cfg.max_bytes_per_frame {
+            return false;
+        }
+        self.started_this_frame += 1;
+        self.bytes_this_frame += bytes;
+        true
+    }
+
     /// Pop requests that fit in this frame's budget.
     pub fn next_batch(&mut self) -> Vec<AssetRequest> {
         let mut out = Vec::new();
@@ -131,6 +146,26 @@ mod tests {
         assert_eq!(batch[0].name, "huge");
         budget.begin_frame();
         assert_eq!(budget.next_batch()[0].name, "small");
+    }
+
+    #[test]
+    fn try_start_stops_at_the_frame_budget() {
+        let mut budget = AssetLoadBudget::new(AssetBudgetConfig {
+            max_assets_per_frame: 2,
+            max_bytes_per_frame: 100,
+        });
+        budget.begin_frame();
+        assert!(budget.try_start(40));
+        assert!(budget.try_start(40));
+        assert!(!budget.try_start(1));
+        budget.begin_frame();
+        assert!(budget.try_start(40));
+        // Over the byte limit on a busy frame: refused.
+        assert!(!budget.try_start(200));
+        budget.begin_frame();
+        // One oversized item can still start on a fresh frame.
+        assert!(budget.try_start(500));
+        assert!(!budget.try_start(1));
     }
 
     #[test]

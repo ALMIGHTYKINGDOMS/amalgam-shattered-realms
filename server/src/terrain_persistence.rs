@@ -27,6 +27,9 @@ const JOURNAL_VERSION: u16 = 1;
 const JOURNAL_HEADER_SIZE: usize = 14;
 const MAX_JOURNAL_RECORD_SIZE: usize = 16 * 1024 * 1024;
 const TERRAIN_SCHEMA_VERSION: u32 = 1;
+/// Current version of the world manifest file (`world.ron`). Version 1 files
+/// did not always carry the field, so a missing field means version 1.
+const MANIFEST_VERSION: u32 = 2;
 
 #[derive(Clone, Serialize, Deserialize)]
 struct ChunkSnapshot {
@@ -49,10 +52,13 @@ fn checksum(bytes: &[u8]) -> u32 {
 /// Stable identity and schema information for one persisted world.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct TerrainManifest {
+    #[serde(default = "legacy_manifest_version")]
     schema_version: u32,
     world_id: common::uuid::Uuid,
     legacy_import_complete: bool,
 }
+
+fn legacy_manifest_version() -> u32 { 1 }
 
 /// An inventory change coupled to a terrain edit.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -225,7 +231,7 @@ impl TerrainPersistence {
                 .expect("Terrain manifest is invalid; refusing to create a different world")
         } else {
             let manifest = TerrainManifest {
-                schema_version: TERRAIN_SCHEMA_VERSION,
+                schema_version: MANIFEST_VERSION,
                 world_id: common::uuid::Uuid::new_v4(),
                 legacy_import_complete: false,
             };
@@ -233,8 +239,21 @@ impl TerrainPersistence {
                 .expect("Failed to create terrain manifest");
             manifest
         };
-        if manifest.schema_version > TERRAIN_SCHEMA_VERSION {
+        if manifest.schema_version > MANIFEST_VERSION {
             panic!("Terrain data was written by a newer schema version");
+        }
+        // Safe migration: an old manifest keeps its world id and import flag.
+        // Missing version numbers are read as version 1 and upgraded in place.
+        let mut manifest = manifest;
+        if manifest.schema_version < MANIFEST_VERSION {
+            let from = manifest.schema_version;
+            manifest.schema_version = MANIFEST_VERSION;
+            Self::write_manifest(&manifest_path, &manifest)
+                .expect("Failed to migrate terrain manifest");
+            info!(
+                "Migrated terrain manifest from version {} to {}",
+                from, MANIFEST_VERSION
+            );
         }
 
         let path = root.join(manifest.world_id.to_string());
@@ -1727,6 +1746,58 @@ mod tests {
         let chunk = store.load_chunk_from_disk(Vec2::new(0, 0));
         assert!(chunk.chunk.blocks.is_empty());
         drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn old_save_without_manifest_version_keeps_world_and_inventory() {
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let now = TerrainPersistence::now_millis();
+        let placed = block(7, 8, 9);
+        let pos = Vec3::new(5, 5, 5);
+        let mut edit = record("player:u1:Alice", now, pos, Block::empty(), placed);
+        edit.character_id = Some(7);
+        edit.inventory_delta = Some(InventoryDelta {
+            slot: 3,
+            item_definition: "common.items.crafting_ing.leather".to_owned(),
+            amount: -2,
+        });
+        store.commit(edit).unwrap();
+        let world_id = store.world_id;
+        drop(store);
+
+        // Turn the manifest into an old version 1 file with no version field.
+        let manifest_path = data_dir.join("terrain").join("world.ron");
+        let text = fs::read_to_string(&manifest_path).unwrap();
+        assert!(text.contains("schema_version"), "manifest: {text}");
+        let old_text: String = text
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("schema_version"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        fs::write(&manifest_path, old_text).unwrap();
+
+        // Loading the old save migrates the manifest and keeps the world block
+        // and the pending inventory change for the character.
+        let reopened = TerrainPersistence::new(data_dir.clone(), test_limits());
+        assert_eq!(reopened.world_id, world_id);
+        let mut reopened = reopened;
+        let loaded = reopened.load_chunk_from_disk(Vec2::new(0, 0));
+        assert_eq!(loaded.chunk.blocks.get(&pos), Some(&placed));
+        let deltas = reopened.pending_inventory_deltas(7, 0);
+        assert_eq!(deltas.len(), 1);
+        let delta = deltas[0].inventory_delta.as_ref().expect("inventory delta kept");
+        assert_eq!(delta.slot, 3);
+        assert_eq!(delta.item_definition, "common.items.crafting_ing.leather");
+        assert_eq!(delta.amount, -2);
+        drop(reopened);
+
+        let migrated = fs::read_to_string(&manifest_path).unwrap();
+        assert!(
+            migrated.contains(&format!("schema_version: {MANIFEST_VERSION}")),
+            "manifest was not migrated: {migrated}"
+        );
         let _ = fs::remove_dir_all(&data_dir);
     }
 

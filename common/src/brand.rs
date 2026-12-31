@@ -7,6 +7,14 @@
 
 /// Full product title used in titles, dialogs, and formal contexts.
 pub const PRODUCT_NAME: &str = "Amalgam: The Shattered Realms";
+/// Version of the Amalgam engine (graphics, streaming, world, audio, net and
+/// mods layer). Shown on the title screen and written to the log at start.
+pub const ENGINE_VERSION: &str = "0.1.0";
+
+/// Short line for the title screen and log: `Amalgam engine 0.1.0`.
+pub fn engine_version_line() -> String {
+    format!("{} engine {}", PRODUCT_SHORT_NAME, ENGINE_VERSION)
+}
 /// Short product name used in version labels and compact lockups.
 pub const PRODUCT_SHORT_NAME: &str = "Amalgam";
 /// Subtitle that disambiguates the short product name.
@@ -47,6 +55,12 @@ mod tests {
     fn display_name_parts_recompose_the_product_name() {
         assert_eq!(format!("{PRODUCT_SHORT_NAME}: {TAGLINE}"), PRODUCT_NAME);
         assert_eq!(WINDOW_TITLE, PRODUCT_NAME);
+    }
+
+    #[test]
+    fn engine_version_is_zero_one_zero() {
+        assert_eq!(ENGINE_VERSION, "0.1.0");
+        assert_eq!(engine_version_line(), "Amalgam engine 0.1.0");
     }
 
     #[test]
