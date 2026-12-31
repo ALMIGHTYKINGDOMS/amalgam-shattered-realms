@@ -66,7 +66,7 @@ float vmin(vec2 v) {
     return min(v.x, v.y);
 }
 
-// Returns the PBR atlas tile index for 4x2 atlas.
+// Returns the PBR atlas tile index for the old 4x2 fallback atlas.
 int pbr_family(uint kind, vec3 n, float world_z) {
     if (kind == BLOCK_SNOW || kind == BLOCK_ART_SNOW) return 4;
     if (kind == BLOCK_ICE) return 7;
@@ -78,6 +78,152 @@ int pbr_family(uint kind, vec3 n, float world_z) {
     if (h == 1) return 5; // wood
     if (h == 2) return 6; // leaves
     return 0; // grass
+}
+
+// Overworld material layer indices for the 8x8 atlas. Keep in sync with
+// MATERIALS in scripts/generate_overworld_textures.py.
+#define OW_GRASS_TOP 0
+#define OW_GRASS_SIDE 1
+#define OW_DIRT 2
+#define OW_COARSE_DIRT 3
+#define OW_MUD 4
+#define OW_CLAY 5
+#define OW_SAND 6
+#define OW_SAND_DESERT 7
+#define OW_GRAVEL 8
+#define OW_WATER_EDGE 9
+#define OW_MOSS 10
+#define OW_STONE 11
+#define OW_STONE_DARK 12
+#define OW_STONE_COLD 13
+#define OW_STONE_WARM 14
+#define OW_STONE_DEEP 15
+#define OW_WEAK_ROCK 16
+#define OW_GLOWING_ROCK 17
+#define OW_GRANITE 18
+#define OW_OBSIDIAN 19
+#define OW_COBBLE 20
+#define OW_STONE_MOSSY 21
+#define OW_STONE_BRICKS 22
+#define OW_BRICKS 23
+#define OW_PLASTER 24
+#define OW_ROOF_TILES 25
+#define OW_THATCH 26
+#define OW_STRAW 27
+#define OW_HAY 28
+#define OW_WATTLE 29
+#define OW_SNOW 30
+#define OW_SNOW_PACKED 31
+#define OW_ICE 32
+#define OW_LOG_OAK 33
+#define OW_LOG_PINE 34
+#define OW_LOG_BIRCH 35
+#define OW_LOG_PALM 36
+#define OW_LOG_ACACIA 37
+#define OW_LOG_REDWOOD 38
+#define OW_LOG_FROSTPINE 39
+#define OW_LOG_DEAD 40
+#define OW_PLANKS_OAK 41
+#define OW_PLANKS_DARK 42
+#define OW_PLANKS_LIGHT 43
+#define OW_LEAVES_OAK 44
+#define OW_LEAVES_PINE 45
+#define OW_LEAVES_PALM 46
+#define OW_LEAVES_CHERRY 47
+#define OW_LEAVES_AUTUMN 48
+#define OW_LEAVES_FROSTPINE 49
+#define OW_LEAVES_MANGROVE 50
+#define OW_GLOWING_MUSHROOM 51
+#define OW_ORE_COAL 52
+#define OW_ORE_COPPER 53
+#define OW_ORE_IRON 54
+#define OW_ORE_TIN 55
+#define OW_ORE_SILVER 56
+#define OW_ORE_GOLD 57
+#define OW_ORE_COBALT 58
+#define OW_ORE_VELORITE 59
+#define OW_ORE_LODESTONE 60
+#define OW_ORE_BLOODSTONE 61
+#define OW_GEM_AMETHYST 62
+#define OW_GEM_RUBY 63
+
+// Pick a stable extra variant from the block colour.
+int overworld_pick(uint kind, vec3 raw_col, int first, int count) {
+    float h = fract(sin(dot(raw_col, vec3(127.1, 311.7, 74.7)) + float(kind) * 0.37) * 43758.5453);
+    int idx = int(h * float(count));
+    if (idx < 0) idx = 0;
+    if (idx >= count) idx = count - 1;
+    return first + idx;
+}
+
+// Pick the overworld material layer for a terrain block from its kind, face
+// normal and raw block colour. Realm block kinds are not changed here.
+int overworld_layer(uint kind, vec3 n, vec3 raw_col, float world_z) {
+    vec3 c = pow(max(raw_col, vec3(0.0001)), vec3(1.0 / 2.2));
+    float luma = dot(c, vec3(0.299, 0.587, 0.114));
+    bool top = n.z > 0.5;
+    if (kind == 0x20u) { // Grass
+        if (n.z < -0.5) return OW_DIRT;
+        return top ? OW_GRASS_TOP : OW_GRASS_SIDE;
+    }
+    if (kind == 0x30u) { // Earth
+        if (world_z < 1.5) return OW_MUD;
+        if (c.r > c.b * 1.75 && luma > 0.52) return OW_CLAY;
+        return overworld_pick(kind, raw_col, OW_DIRT, 2) == OW_DIRT ? OW_DIRT : OW_COARSE_DIRT;
+    }
+    if (kind == 0x31u) { // Sand
+        if (world_z < 2.5) return OW_WATER_EDGE;
+        if (c.r - c.b > 0.27 && c.r > 0.5) return OW_SAND_DESERT;
+        return OW_SAND;
+    }
+    if (kind == BLOCK_SNOW) return OW_SNOW;
+    if (kind == BLOCK_ART_SNOW) return OW_SNOW_PACKED;
+    if (kind == BLOCK_ICE) return OW_ICE;
+    if (kind == 0x42u) return OW_GLOWING_MUSHROOM;
+    if (kind == 0x13u || kind == 0x14u) return OW_GLOWING_ROCK;
+    if (kind == 0x11u) return OW_WEAK_ROCK;
+    if (kind == 0x10u) { // Rock
+        if (luma < 0.30) return OW_STONE_DARK;
+        if (c.b > c.r * 1.07) return OW_STONE_COLD;
+        if (c.r > c.b * 1.16) return OW_STONE_WARM;
+        if (world_z < 10.0) return OW_STONE_DEEP;
+        return luma > 0.60 ? OW_GRANITE : OW_STONE;
+    }
+    if (kind == 0x40u) { // Wood: logs and planks
+        if (luma > 0.62) return OW_LOG_BIRCH;
+        if (c.r > 0.36 && c.r > c.b * 1.7 && c.g < c.r * 0.62) {
+            if (luma < 0.28) return OW_LOG_OAK;
+            return c.b < 0.14 && c.r > 0.42 ? OW_LOG_REDWOOD : OW_LOG_PINE;
+        }
+        if (luma < 0.30) return OW_LOG_OAK;
+        if (c.b > 0.22) return OW_LOG_FROSTPINE;
+        if (luma > 0.5) return OW_PLANKS_LIGHT;
+        if (luma > 0.33) return OW_PLANKS_OAK;
+        return OW_PLANKS_DARK;
+    }
+    if (kind == 0x41u || kind == 0x44u) { // Leaves
+        if (c.r > c.g * 1.02 && c.r > c.b * 1.1) return luma > 0.5 ? OW_LEAVES_CHERRY : OW_LEAVES_AUTUMN;
+        if (c.b > c.g * 0.95) return OW_LEAVES_FROSTPINE;
+        if (c.g > c.r * 1.35) {
+            if (luma > 0.42) return OW_LEAVES_PALM;
+            if (c.b > 0.28) return OW_LEAVES_PINE;
+            return OW_LEAVES_OAK;
+        }
+        if (c.b > c.r && c.g > c.r) return OW_LEAVES_PINE;
+        return luma > 0.36 ? OW_LEAVES_MANGROVE : OW_LEAVES_OAK;
+    }
+    if (kind == 0x50u || kind == 0x51u) return OW_STONE_DARK; // realm kinds kept neutral here
+    if (kind == 0xFEu) { // Misc structure blocks: bricks, plaster, roof, wattle
+        if (luma > 0.66) return OW_PLASTER;
+        if (c.r > c.b * 1.25 && c.r > c.g * 1.08) return OW_BRICKS;
+        if (c.b > c.r * 1.15) return OW_ROOF_TILES;
+        int h = overworld_pick(kind, raw_col, 0, 4);
+        if (h == 0) return OW_STONE_BRICKS;
+        if (h == 1) return OW_COBBLE;
+        if (h == 2) return OW_ROOF_TILES;
+        return OW_WATTLE;
+    }
+    return OW_STONE;
 }
 
 void main() {
@@ -101,10 +247,27 @@ void main() {
 
 #ifdef LOOK_MODE_REALISTIC
     vec3 pbr_world = f_pos + focus_off.xyz;
-    int pbr_layer = pbr_family(f_kind, f_norm, pbr_world.z);
-    vec2 pbr_tile = fract(pbr_world.xz * 0.125);
-    if (abs(f_norm.x) > 0.5) pbr_tile = fract(pbr_world.yz * 0.125);
-    vec2 pbr_uv = (vec2(float(pbr_layer % 4), float(pbr_layer / 4)) + pbr_tile) * vec2(0.25, 0.5);
+    ivec2 pbr_size = textureSize(sampler2D(t_pbr_albedo, s_pbr_albedo), 0);
+    int pbr_layer;
+    vec2 pbr_uv;
+    if (pbr_size.x < 512) {
+        // Old 8-family fallback pack (4x2 atlas, 64px tiles).
+        pbr_layer = pbr_family(f_kind, f_norm, pbr_world.z);
+        vec2 pbr_tile = fract(pbr_world.xz * 0.125);
+        if (abs(f_norm.x) > 0.5) pbr_tile = fract(pbr_world.yz * 0.125);
+        pbr_uv = (vec2(float(pbr_layer % 4), float(pbr_layer / 4)) + pbr_tile) * vec2(0.25, 0.5);
+    } else {
+        // Overworld pack: 8x8 atlas of 512px tiles with 4px wrapped padding.
+        pbr_layer = overworld_layer(f_kind, f_norm, f_col, pbr_world.z);
+        vec2 pbr_tile = fract(pbr_world.xz);
+        if (abs(f_norm.x) > 0.5) pbr_tile = fract(pbr_world.yz);
+        else if (abs(f_norm.y) > 0.5) pbr_tile = fract(pbr_world.xz);
+        else pbr_tile = fract(pbr_world.xy);
+        float slot_px = float(pbr_size.x) / 8.0;
+        float pad = 4.0 / slot_px;
+        vec2 cell = vec2(float(pbr_layer % 8), float(pbr_layer / 8));
+        pbr_uv = (cell + pad + pbr_tile * (1.0 - 2.0 * pad)) / 8.0;
+    }
     vec3 pbr_albedo = texture(sampler2D(t_pbr_albedo, s_pbr_albedo), pbr_uv).rgb;
     vec3 pbr_normal_sample = texture(sampler2D(t_pbr_normal, s_pbr_normal), pbr_uv).rgb * 2.0 - 1.0;
     pbr_roughness = texture(sampler2D(t_pbr_roughness, s_pbr_roughness), pbr_uv).r;

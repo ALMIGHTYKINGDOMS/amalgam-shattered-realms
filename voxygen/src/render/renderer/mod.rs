@@ -549,14 +549,9 @@ impl Renderer {
             Some(AddressMode::Repeat),
         )?;
 
-        let pbr_images = {
-            let pack = crate::texture_pack::PbrTexturePack::load()
-                .map_err(RenderError::CustomError)?;
-            pack.validate().map_err(RenderError::CustomError)?;
-            crate::texture_pack::build_pbr_atlas_images(&pack)
-                .map_err(RenderError::CustomError)?
-                .0
-        };
+        let pbr_images = crate::texture_pack::build_terrain_atlas()
+            .map_err(RenderError::CustomError)?
+            .images;
         let pbr_textures = [
             Texture::new(
                 &device,
