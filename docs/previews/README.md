@@ -1,3 +1,4 @@
 - `realm_mobs_sheet.png`: all 200 realm mobs in a named grid on a dark backdrop; `realm_items_sheet.png`: all 460 realm item icons in a named grid on a dark backdrop; `realm_art_closeup.png`: selected realm mobs and items shown large on a simple scene background.
-- `overworld_textures_preview.png`: the 64 overworld block textures on a 3D block grid with game-style sun, sky and normal-map lighting.
-- `overworld_scene_preview.png`: an eye-height scene with grass, dirt, stone, sand and an oak trunk using the new overworld textures.
+- `overworld_textures_preview.png`: the 75 overworld block types on a 3D block grid, exact per-face top/bottom/side mapping, 8 position-picked variants per layer (2 textures x rotation/mirror), game-style sun, sky, normal and roughness lighting.
+- `overworld_scene_preview.png`: an eye-height scene with grass, dirt, stone, path, crops, an oak trunk, leaf clusters and crossed plant models.
+- `overworld_closeup_preview.png`: a grass block, stone block, dirt, planks, stone bricks and a leaf cluster shown at one block distance so the normal-map bumps are visible.

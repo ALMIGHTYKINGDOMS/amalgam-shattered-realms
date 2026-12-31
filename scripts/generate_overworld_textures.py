@@ -1,16 +1,21 @@
-"""Generate unique realistic overworld block textures for Amalgam.
+"""Generate the Amalgam overworld block texture pack.
 
-Every base overworld block type gets its own 512x512 albedo map and its own
-512x512 normal map. The normal map alpha channel stores the roughness value,
-so each material uses two PNG files.
+Every block type has an exact face table: its own top, bottom and side layer.
+Each layer is generated in 2 texture variants (seeded), and the terrain shader
+adds position-picked rotation/mirror variants on top. Sources are 512x512 JPG
+maps: albedo, tangent-space normal and a separate roughness map.
 
-Textures are seeded from the material id, so a rerun gives the same result.
-Output:
-  assets/voxygen/texture/overworld/<id>_albedo.png
-  assets/voxygen/texture/overworld/<id>_normal.png
+Generated files:
+  assets/voxygen/texture/overworld/<layer>_v<n>_albedo.jpg
+  assets/voxygen/texture/overworld/<layer>_v<n>_normal.jpg
+  assets/voxygen/texture/overworld/<layer>_v<n>_roughness.jpg
   assets/voxygen/texture/overworld/manifest.ron
+  assets/voxygen/texture/overworld/CREDITS.md
+  voxygen/src/mesh/overworld_materials.rs  (exact block type lookup)
+  assets/voxygen/shaders/terrain-frag.glsl (generated face table block)
   docs/previews/overworld_textures_preview.png
   docs/previews/overworld_scene_preview.png
+  docs/previews/overworld_closeup_preview.png
 
 Run from the repository root:
     python scripts/generate_overworld_textures.py
@@ -23,6 +28,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -31,162 +37,269 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "voxygen" / "texture" / "overworld"
 PREVIEWS = ROOT / "docs" / "previews"
+RUST_OUT = ROOT / "voxygen" / "src" / "mesh" / "overworld_materials.rs"
+SHADER = ROOT / "assets" / "voxygen" / "shaders" / "terrain-frag.glsl"
 SIZE = 512
-ATLAS_COLS = 8
-ATLAS_ROWS = 8
-MAX_MATERIALS = ATLAS_COLS * ATLAS_ROWS
+ATLAS_COLS = 16
+ATLAS_ROWS = 16
+ATLAS_TILE = 256
+ATLAS_PAD = 2
+VARIANTS = 2
+MAX_LAYERS = ATLAS_COLS * ATLAS_ROWS
+
+
+def L(layer_id, style, base, **kw):
+    spec = {"id": layer_id, "style": style, "base": base, "rough": 0.8}
+    spec.update(kw)
+    return spec
+
 
 # ---------------------------------------------------------------------------
-# Material catalog. Order defines the atlas layer index used by the terrain
-# shader (assets/voxygen/shaders/terrain-frag.glsl).
-# name, style, palette, extra parameters
+# Layer catalog. Each layer becomes VARIANTS atlas tiles.
 # ---------------------------------------------------------------------------
-MATERIALS: list[dict] = [
-    # --- Ground -----------------------------------------------------------
-    {"id": "grass_top", "name": "Grass Top", "cat": "Ground", "style": "grass_top",
-     "base": (92, 132, 58), "accent": (128, 164, 76), "normal_strength": 2.2},
-    {"id": "grass_side", "name": "Grass Side", "cat": "Ground", "style": "grass_side",
-     "base": (108, 82, 56), "accent": (88, 128, 54), "normal_strength": 2.6},
-    {"id": "dirt", "name": "Dirt", "cat": "Ground", "style": "soil",
-     "base": (112, 82, 56), "pebbles": 26, "detail": 0.55, "rough": 0.92},
-    {"id": "coarse_dirt", "name": "Coarse Dirt", "cat": "Ground", "style": "soil",
-     "base": (98, 72, 50), "pebbles": 60, "detail": 0.85, "rough": 0.94},
-    {"id": "mud", "name": "Mud", "cat": "Ground", "style": "mud",
-     "base": (72, 58, 44), "rough": 0.55},
-    {"id": "clay", "name": "Clay", "cat": "Ground", "style": "clay",
-     "base": (156, 134, 116), "rough": 0.72},
-    {"id": "sand", "name": "Sand", "cat": "Ground", "style": "sand",
-     "base": (208, 190, 142), "rough": 0.86},
-    {"id": "sand_desert", "name": "Desert Sand", "cat": "Ground", "style": "sand",
-     "base": (190, 144, 96), "rough": 0.86},
-    {"id": "gravel", "name": "Gravel", "cat": "Ground", "style": "gravel",
-     "base": (132, 128, 122), "rough": 0.88},
-    {"id": "water_edge", "name": "Wet Shore", "cat": "Ground", "style": "water_edge",
-     "base": (150, 140, 112), "rough": 0.42},
-    {"id": "moss", "name": "Moss", "cat": "Ground", "style": "moss",
-     "base": (72, 108, 48), "rough": 0.9},
+LAYERS: list[dict] = [
+    # Ground
+    L("grass_top", "grass_top", (92, 132, 58), accent=(128, 164, 76), normal_strength=2.2, rough=0.86),
+    L("grass_side", "grass_side", (108, 82, 56), accent=(88, 128, 54), normal_strength=2.6, rough=0.88),
+    L("grass_bottom", "soil", (100, 74, 50), pebbles=30, detail=0.5, rough=0.9),
+    L("dirt_top", "soil", (112, 82, 56), pebbles=34, detail=0.5, rough=0.92),
+    L("dirt_side", "soil", (108, 80, 54), pebbles=20, detail=0.55, rough=0.92),
+    L("dirt_bottom", "soil", (96, 72, 50), pebbles=22, detail=0.7, rough=0.94),
+    L("coarse_dirt", "soil", (98, 72, 50), pebbles=64, detail=0.9, rough=0.94),
+    L("mud", "mud", (72, 58, 44), rough=0.42),
+    L("clay", "clay", (156, 134, 116), rough=0.7),
+    L("sand_top", "sand", (208, 190, 142), rough=0.86),
+    L("sand_side", "sand", (196, 176, 130), rough=0.88),
+    L("sand_desert", "sand", (190, 144, 96), rough=0.86),
+    L("gravel", "gravel", (132, 128, 122), rough=0.88),
+    L("water_edge", "water_edge", (150, 140, 112), rough=0.35, wet=True),
+    L("moss", "moss", (72, 108, 48), rough=0.9),
+    L("path_top", "path", (150, 130, 104), rough=0.86),
+    L("path_side", "path_side", (118, 92, 66), rough=0.9),
+    L("farmland_top", "farmland", (78, 56, 38), rough=0.74),
+    L("farmland_side", "farmland_side", (104, 78, 54), rough=0.9),
+    L("crop_soil", "crop_soil", (70, 50, 34), rough=0.78),
+    L("snow_top", "snow", (232, 238, 246), rough=0.5),
+    L("snow_side", "snow_side", (112, 86, 60), accent=(226, 234, 244), rough=0.6),
+    L("snow_bottom", "snow", (214, 224, 236), rough=0.6, packed=True),
+    L("snow_packed", "snow", (214, 224, 236), rough=0.58, packed=True),
+    L("ice", "ice", (150, 192, 222), rough=0.14),
 
-    # --- Stone ------------------------------------------------------------
-    {"id": "stone", "name": "Stone", "cat": "Stone", "style": "stone",
-     "base": (128, 130, 134), "rough": 0.74, "pits": 0.6},
-    {"id": "stone_dark", "name": "Dark Basalt", "cat": "Stone", "style": "stone",
-     "base": (72, 72, 78), "rough": 0.62, "pits": 0.45, "cracks": 0.5},
-    {"id": "stone_cold", "name": "Cold Stone", "cat": "Stone", "style": "stone",
-     "base": (118, 138, 160), "rough": 0.68, "pits": 0.55, "strata": 0.35},
-    {"id": "stone_warm", "name": "Warm Sandstone", "cat": "Stone", "style": "stone",
-     "base": (170, 140, 106), "rough": 0.8, "pits": 0.4, "strata": 0.7},
-    {"id": "stone_deep", "name": "Deep Slate", "cat": "Stone", "style": "stone",
-     "base": (90, 94, 110), "rough": 0.66, "pits": 0.5, "cracks": 0.4, "strata": 0.5},
-    {"id": "weak_rock", "name": "Cracked Rock", "cat": "Stone", "style": "stone",
-     "base": (136, 126, 110), "rough": 0.82, "pits": 0.7, "cracks": 1.0},
-    {"id": "glowing_rock", "name": "Glowing Rock", "cat": "Stone", "style": "glowing_rock",
-     "base": (58, 56, 62), "accent": (255, 138, 46), "rough": 0.6},
-    {"id": "granite", "name": "Granite", "cat": "Stone", "style": "granite",
-     "base": (150, 142, 132), "rough": 0.7},
-    {"id": "obsidian", "name": "Obsidian", "cat": "Stone", "style": "obsidian",
-     "base": (30, 26, 40), "rough": 0.32},
-    {"id": "cobble", "name": "Cobblestone", "cat": "Stone", "style": "cobble",
-     "base": (124, 120, 112), "rough": 0.84},
-    {"id": "stone_mossy", "name": "Mossy Stone", "cat": "Stone", "style": "stone_mossy",
-     "base": (122, 124, 122), "accent": (74, 108, 48), "rough": 0.8},
-    {"id": "stone_bricks", "name": "Stone Bricks", "cat": "Stone", "style": "stone_bricks",
-     "base": (138, 136, 132), "rough": 0.82},
-    {"id": "bricks", "name": "Chipped Bricks", "cat": "Stone", "style": "bricks",
-     "base": (152, 82, 62), "rough": 0.84},
-    {"id": "plaster", "name": "Plaster", "cat": "Stone", "style": "plaster",
-     "base": (210, 200, 180), "rough": 0.78},
-    {"id": "roof_tiles", "name": "Roof Tiles", "cat": "Stone", "style": "roof_tiles",
-     "base": (138, 76, 62), "rough": 0.7},
-    {"id": "thatch", "name": "Thatch", "cat": "Stone", "style": "thatch",
-     "base": (176, 146, 86), "rough": 0.9},
-    {"id": "straw", "name": "Straw", "cat": "Stone", "style": "straw",
-     "base": (206, 178, 102), "rough": 0.9},
-    {"id": "hay", "name": "Hay", "cat": "Stone", "style": "hay",
-     "base": (192, 164, 88), "rough": 0.92},
-    {"id": "wattle", "name": "Woven Wattle", "cat": "Stone", "style": "wattle",
-     "base": (146, 112, 68), "rough": 0.88},
+    # Stone
+    L("stone_top", "stone", (128, 130, 134), pits=0.6, cracks=0.15, rough=0.72),
+    L("stone_side", "stone", (126, 128, 132), pits=0.45, cracks=0.35, strata=0.25, rough=0.74),
+    L("stone_bottom", "stone", (116, 118, 122), pits=0.7, cracks=0.2, rough=0.78),
+    L("stone_dark_top", "stone", (72, 72, 78), pits=0.45, cracks=0.5, rough=0.62),
+    L("stone_dark_side", "stone", (68, 68, 74), pits=0.35, cracks=0.7, strata=0.3, rough=0.64),
+    L("stone_cold_top", "stone", (118, 138, 160), pits=0.55, strata=0.35, rough=0.68),
+    L("stone_cold_side", "stone", (112, 132, 154), pits=0.4, strata=0.6, cracks=0.2, rough=0.7),
+    L("stone_warm_top", "stone", (170, 140, 106), pits=0.4, strata=0.7, rough=0.8),
+    L("stone_warm_side", "stone", (164, 134, 100), pits=0.3, strata=0.9, rough=0.82),
+    L("stone_deep_top", "stone", (90, 94, 110), pits=0.5, cracks=0.4, strata=0.5, rough=0.66),
+    L("stone_deep_side", "stone", (84, 88, 104), pits=0.35, cracks=0.3, strata=0.7, rough=0.68),
+    L("weak_rock", "stone", (136, 126, 110), pits=0.7, cracks=1.0, rough=0.82),
+    L("glowing_rock", "glowing_rock", (58, 56, 62), accent=(255, 138, 46), rough=0.6),
+    L("granite", "granite", (150, 142, 132), rough=0.7),
+    L("obsidian", "obsidian", (30, 26, 40), rough=0.28),
+    L("cobble", "cobble", (124, 120, 112), rough=0.84),
+    L("stone_mossy", "stone_mossy", (122, 124, 122), accent=(74, 108, 48), rough=0.8),
+    L("stone_bricks_top", "stone_bricks", (138, 136, 132), rough=0.82),
+    L("stone_bricks_side", "stone_bricks", (134, 132, 128), rough=0.84),
+    L("stone_bricks_bottom", "stone_bricks", (122, 120, 116), rough=0.86),
+    L("bricks_top", "bricks", (152, 82, 62), rough=0.84),
+    L("bricks_side", "bricks", (148, 80, 60), rough=0.84),
+    L("bricks_bottom", "bricks", (132, 72, 56), rough=0.86),
+    L("plaster", "plaster", (210, 200, 180), rough=0.78),
+    L("roof_tiles_top", "roof_tiles", (138, 76, 62), rough=0.7),
+    L("roof_tiles_side", "roof_tiles", (128, 70, 58), rough=0.72),
+    L("thatch_top", "thatch", (176, 146, 86), rough=0.9),
+    L("thatch_side", "thatch", (166, 138, 82), rough=0.9),
+    L("straw", "straw", (206, 178, 102), rough=0.9),
+    L("hay", "hay", (192, 164, 88), rough=0.92),
+    L("wattle", "wattle", (146, 112, 68), rough=0.88),
 
-    # --- Snow, ice --------------------------------------------------------
-    {"id": "snow", "name": "Snow", "cat": "Cold", "style": "snow",
-     "base": (232, 238, 246), "rough": 0.55},
-    {"id": "snow_packed", "name": "Packed Snow", "cat": "Cold", "style": "snow",
-     "base": (214, 224, 236), "rough": 0.62, "packed": True},
-    {"id": "ice", "name": "Ice", "cat": "Cold", "style": "ice",
-     "base": (150, 192, 222), "rough": 0.2},
+    # Logs: bark side + ring end for each species
+    L("log_oak", "bark", (96, 68, 42), pattern="furrow", rough=0.9),
+    L("log_oak_end", "log_ring", (96, 68, 42), rough=0.86),
+    L("log_pine", "bark", (86, 58, 40), pattern="plates", rough=0.88),
+    L("log_pine_end", "log_ring", (86, 58, 40), rough=0.84),
+    L("log_birch", "bark", (216, 206, 190), pattern="birch", rough=0.7),
+    L("log_birch_end", "log_ring", (216, 206, 190), rough=0.76),
+    L("log_palm", "bark", (140, 112, 74), pattern="rings", rough=0.86),
+    L("log_palm_end", "log_ring", (140, 112, 74), rough=0.84),
+    L("log_acacia", "bark", (122, 98, 72), pattern="plates", rough=0.84),
+    L("log_acacia_end", "log_ring", (122, 98, 72), rough=0.82),
+    L("log_redwood", "bark", (118, 62, 42), pattern="fibre", rough=0.88),
+    L("log_redwood_end", "log_ring", (118, 62, 42), rough=0.84),
+    L("log_frostpine", "bark", (104, 118, 132), pattern="furrow", rough=0.8),
+    L("log_frostpine_end", "log_ring", (104, 118, 132), rough=0.8),
+    L("log_dead", "bark", (128, 120, 108), pattern="cracked", rough=0.92),
+    L("log_dead_end", "log_ring", (128, 120, 108), rough=0.9),
 
-    # --- Logs (bark) ------------------------------------------------------
-    {"id": "log_oak", "name": "Oak Log", "cat": "Wood", "style": "bark",
-     "base": (96, 68, 42), "pattern": "furrow", "rough": 0.9},
-    {"id": "log_pine", "name": "Pine Log", "cat": "Wood", "style": "bark",
-     "base": (86, 58, 40), "pattern": "plates", "rough": 0.88},
-    {"id": "log_birch", "name": "Birch Log", "cat": "Wood", "style": "bark",
-     "base": (216, 206, 190), "pattern": "birch", "rough": 0.7},
-    {"id": "log_palm", "name": "Palm Log", "cat": "Wood", "style": "bark",
-     "base": (140, 112, 74), "pattern": "rings", "rough": 0.86},
-    {"id": "log_acacia", "name": "Acacia Log", "cat": "Wood", "style": "bark",
-     "base": (122, 98, 72), "pattern": "plates", "rough": 0.84},
-    {"id": "log_redwood", "name": "Redwood Log", "cat": "Wood", "style": "bark",
-     "base": (118, 62, 42), "pattern": "fibre", "rough": 0.88},
-    {"id": "log_frostpine", "name": "Frostpine Log", "cat": "Wood", "style": "bark",
-     "base": (104, 118, 132), "pattern": "furrow", "rough": 0.8},
-    {"id": "log_dead", "name": "Dead Log", "cat": "Wood", "style": "bark",
-     "base": (128, 120, 108), "pattern": "cracked", "rough": 0.92},
+    # Planks (side + rotated variant)
+    L("planks_oak", "planks", (158, 118, 70), boards=6, rough=0.72),
+    L("planks_oak_rot", "planks_rot", (158, 118, 70), boards=6, rough=0.72),
+    L("planks_dark", "planks", (96, 64, 44), boards=7, rough=0.76),
+    L("planks_dark_rot", "planks_rot", (96, 64, 44), boards=7, rough=0.76),
+    L("planks_light", "planks", (196, 166, 122), boards=5, rough=0.7),
+    L("planks_light_rot", "planks_rot", (196, 166, 122), boards=5, rough=0.7),
 
-    # --- Planks -----------------------------------------------------------
-    {"id": "planks_oak", "name": "Oak Planks", "cat": "Wood", "style": "planks",
-     "base": (158, 118, 70), "boards": 6, "rough": 0.72},
-    {"id": "planks_dark", "name": "Dark Planks", "cat": "Wood", "style": "planks",
-     "base": (96, 64, 44), "boards": 7, "rough": 0.76},
-    {"id": "planks_light", "name": "Light Planks", "cat": "Wood", "style": "planks",
-     "base": (196, 166, 122), "boards": 5, "rough": 0.7},
+    # Leaf clusters (albedo alpha = leaf mask, used as cutout)
+    L("leaves_oak", "leaf_cluster", (58, 108, 44), accent=(94, 146, 62), rough=0.8),
+    L("leaves_pine", "leaf_cluster", (34, 82, 62), accent=(64, 112, 76), rough=0.82),
+    L("leaves_palm", "leaf_cluster", (70, 136, 52), accent=(110, 164, 68), rough=0.78),
+    L("leaves_cherry", "leaf_cluster", (188, 112, 124), accent=(224, 150, 158), rough=0.78),
+    L("leaves_autumn", "leaf_cluster", (156, 92, 36), accent=(206, 126, 46), rough=0.8),
+    L("leaves_frostpine", "leaf_cluster", (74, 104, 132), accent=(128, 160, 190), rough=0.74),
+    L("leaves_mangrove", "leaf_cluster", (60, 92, 38), accent=(92, 122, 54), rough=0.82),
+    L("glowing_mushroom", "mushroom", (44, 54, 62), accent=(88, 222, 210), rough=0.6),
 
-    # --- Leaves -----------------------------------------------------------
-    {"id": "leaves_oak", "name": "Oak Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (58, 108, 44), "accent": (94, 146, 62), "rough": 0.8},
-    {"id": "leaves_pine", "name": "Pine Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (34, 82, 62), "accent": (64, 112, 76), "rough": 0.82},
-    {"id": "leaves_palm", "name": "Palm Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (70, 136, 52), "accent": (110, 164, 68), "rough": 0.78},
-    {"id": "leaves_cherry", "name": "Cherry Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (188, 112, 124), "accent": (224, 150, 158), "rough": 0.78},
-    {"id": "leaves_autumn", "name": "Autumn Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (156, 92, 36), "accent": (206, 126, 46), "rough": 0.8},
-    {"id": "leaves_frostpine", "name": "Frostpine Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (74, 104, 132), "accent": (128, 160, 190), "rough": 0.74},
-    {"id": "leaves_mangrove", "name": "Mangrove Leaves", "cat": "Leaves", "style": "leaves",
-     "base": (60, 92, 38), "accent": (92, 122, 54), "rough": 0.82},
-    {"id": "glowing_mushroom", "name": "Glowing Mushroom", "cat": "Leaves", "style": "mushroom",
-     "base": (44, 54, 62), "accent": (88, 222, 210), "rough": 0.6},
+    # Ores as block faces
+    L("ore_coal", "ore", (122, 122, 126), mineral=(20, 20, 24), glow=0.0, rough=0.78),
+    L("ore_copper", "ore", (122, 122, 126), mineral=(198, 112, 62), glow=0.0, rough=0.55),
+    L("ore_iron", "ore", (122, 122, 126), mineral=(180, 158, 140), glow=0.0, rough=0.62),
+    L("ore_tin", "ore", (122, 122, 126), mineral=(176, 184, 192), glow=0.0, rough=0.54),
+    L("ore_silver", "ore", (122, 122, 126), mineral=(224, 228, 236), glow=0.0, rough=0.38),
+    L("ore_gold", "ore", (122, 122, 126), mineral=(236, 194, 66), glow=0.0, rough=0.32),
+    L("ore_cobalt", "ore", (122, 122, 126), mineral=(58, 102, 208), glow=0.0, rough=0.5),
+    L("ore_velorite", "ore", (118, 118, 124), mineral=(182, 92, 236), glow=0.75, rough=0.44),
+    L("ore_lodestone", "ore", (122, 122, 126), mineral=(120, 92, 78), glow=0.0, rough=0.8),
+    L("ore_bloodstone", "ore", (122, 122, 126), mineral=(156, 28, 40), glow=0.25, rough=0.48),
+    L("gem_amethyst", "gem", (114, 114, 120), mineral=(156, 92, 206), rough=0.3),
+    L("gem_ruby", "gem", (114, 114, 120), mineral=(198, 34, 52), rough=0.28),
 
-    # --- Ores -------------------------------------------------------------
-    {"id": "ore_coal", "name": "Coal Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (22, 22, 26), "glow": 0.0, "rough": 0.78},
-    {"id": "ore_copper", "name": "Copper Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (198, 112, 62), "glow": 0.0, "rough": 0.6},
-    {"id": "ore_iron", "name": "Iron Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (180, 158, 140), "glow": 0.0, "rough": 0.66},
-    {"id": "ore_tin", "name": "Tin Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (176, 184, 192), "glow": 0.0, "rough": 0.58},
-    {"id": "ore_silver", "name": "Silver Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (224, 228, 236), "glow": 0.0, "rough": 0.44},
-    {"id": "ore_gold", "name": "Gold Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (236, 194, 66), "glow": 0.0, "rough": 0.4},
-    {"id": "ore_cobalt", "name": "Cobalt Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (58, 102, 208), "glow": 0.0, "rough": 0.52},
-    {"id": "ore_velorite", "name": "Velorite Ore", "cat": "Ore", "style": "ore",
-     "base": (118, 118, 124), "mineral": (182, 92, 236), "glow": 0.75, "rough": 0.46},
-    {"id": "ore_lodestone", "name": "Lodestone Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (120, 92, 78), "glow": 0.0, "rough": 0.8},
-    {"id": "ore_bloodstone", "name": "Bloodstone Ore", "cat": "Ore", "style": "ore",
-     "base": (122, 122, 126), "mineral": (156, 28, 40), "glow": 0.25, "rough": 0.5},
-    {"id": "gem_amethyst", "name": "Amethyst Ore", "cat": "Ore", "style": "gem",
-     "base": (114, 114, 120), "mineral": (156, 92, 206), "rough": 0.34},
-    {"id": "gem_ruby", "name": "Ruby Ore", "cat": "Ore", "style": "gem",
-     "base": (114, 114, 120), "mineral": (198, 34, 52), "rough": 0.32},
+    # Building: metal, glass, wool, cloth
+    L("metal_iron", "metal", (196, 196, 200), rough=0.3),
+    L("metal_gold", "metal", (232, 192, 72), rough=0.22),
+    L("metal_copper", "metal", (196, 118, 66), rough=0.28),
+    L("metal_steel", "metal", (150, 154, 160), rough=0.26),
+    L("glass", "glass", (186, 214, 228), rough=0.08),
+    L("wool_white", "wool", (220, 214, 200), rough=0.94),
+    L("wool_red", "wool", (150, 44, 40), rough=0.94),
+    L("wool_blue", "wool", (48, 70, 130), rough=0.94),
+    L("cloth", "cloth", (176, 154, 120), rough=0.9),
 ]
 
-assert len(MATERIALS) <= MAX_MATERIALS, len(MATERIALS)
-assert len({m["id"] for m in MATERIALS}) == len(MATERIALS)
+assert len(LAYERS) * VARIANTS <= MAX_LAYERS, (len(LAYERS), MAX_LAYERS)
+LAYER_INDEX = {layer["id"]: i for i, layer in enumerate(LAYERS)}
+assert len(LAYER_INDEX) == len(LAYERS)
+
+# ---------------------------------------------------------------------------
+# Block type table: each block type names its own top, bottom, side layer and
+# an optional rotated side layer. No colour rule is used by the shader.
+# `match` lists exact block identities for the Rust lookup (kind, rgb) or
+# sprite names. Kinds are BlockKind byte values:
+#   0x10 Rock, 0x11 WeakRock, 0x13 GlowingRock, 0x14 GlowingWeakRock,
+#   0x20 Grass, 0x21 Snow, 0x22 ArtSnow, 0x30 Earth, 0x31 Sand,
+#   0x40 Wood, 0x41 Leaves, 0x42 GlowingMushroom, 0x43 Ice,
+#   0x44 ArtLeaves, 0xFE Misc.
+# ---------------------------------------------------------------------------
+BLOCK_TYPES: list[dict] = [
+    {"id": "grass", "name": "Grass Block", "top": "grass_top", "bottom": "grass_bottom", "side": "grass_side",
+     "exact": [(0x20, (65, 105, 53))]},
+    {"id": "dirt", "name": "Dirt", "top": "dirt_top", "bottom": "dirt_bottom", "side": "dirt_side",
+     "exact": [(0x30, (91, 63, 43))]},
+    {"id": "coarse_dirt", "name": "Coarse Dirt", "top": "coarse_dirt", "bottom": "coarse_dirt", "side": "coarse_dirt"},
+    {"id": "mud", "name": "Mud", "top": "mud", "bottom": "mud", "side": "mud"},
+    {"id": "clay", "name": "Clay", "top": "clay", "bottom": "clay", "side": "clay"},
+    {"id": "sand", "name": "Sand", "top": "sand_top", "bottom": "sand_top", "side": "sand_side",
+     "exact": [(0x31, (192, 164, 105))]},
+    {"id": "sand_desert", "name": "Desert Sand", "top": "sand_desert", "bottom": "sand_desert", "side": "sand_desert"},
+    {"id": "gravel", "name": "Gravel", "top": "gravel", "bottom": "gravel", "side": "gravel"},
+    {"id": "water_edge", "name": "Wet Shore", "top": "water_edge", "bottom": "water_edge", "side": "water_edge"},
+    {"id": "moss", "name": "Moss", "top": "moss", "bottom": "moss", "side": "moss"},
+    {"id": "path", "name": "Dirt Path", "top": "path_top", "bottom": "dirt_bottom", "side": "path_side"},
+    {"id": "farmland", "name": "Farmland", "top": "farmland_top", "bottom": "dirt_bottom", "side": "farmland_side",
+     "exact": [(0x30, (120, 76, 48))]},
+    {"id": "crop_soil", "name": "Crop Soil", "top": "crop_soil", "bottom": "crop_soil", "side": "crop_soil"},
+
+    {"id": "snow", "name": "Snow Block", "top": "snow_top", "bottom": "snow_bottom", "side": "snow_side",
+     "exact": [(0x21, (238, 242, 248))]},
+    {"id": "snow_packed", "name": "Packed Snow", "top": "snow_packed", "bottom": "snow_packed", "side": "snow_packed"},
+    {"id": "ice", "name": "Ice", "top": "ice", "bottom": "ice", "side": "ice",
+     "exact": [(0x43, (154, 205, 226))]},
+
+    {"id": "stone", "name": "Stone", "top": "stone_top", "bottom": "stone_bottom", "side": "stone_side",
+     "rotated": True, "exact": [(0x10, (105, 109, 116))]},
+    {"id": "stone_dark", "name": "Dark Basalt", "top": "stone_dark_top", "bottom": "stone_dark_side", "side": "stone_dark_side", "rotated": True},
+    {"id": "stone_cold", "name": "Cold Stone", "top": "stone_cold_top", "bottom": "stone_cold_side", "side": "stone_cold_side", "rotated": True},
+    {"id": "stone_warm", "name": "Warm Sandstone", "top": "stone_warm_top", "bottom": "stone_warm_side", "side": "stone_warm_side", "rotated": True},
+    {"id": "stone_deep", "name": "Deep Slate", "top": "stone_deep_top", "bottom": "stone_deep_side", "side": "stone_deep_side", "rotated": True},
+    {"id": "weak_rock", "name": "Cracked Rock", "top": "weak_rock", "bottom": "weak_rock", "side": "weak_rock", "rotated": True},
+    {"id": "glowing_rock", "name": "Glowing Rock", "top": "glowing_rock", "bottom": "glowing_rock", "side": "glowing_rock"},
+    {"id": "granite", "name": "Granite", "top": "granite", "bottom": "granite", "side": "granite", "rotated": True},
+    {"id": "obsidian", "name": "Obsidian", "top": "obsidian", "bottom": "obsidian", "side": "obsidian", "rotated": True},
+    {"id": "cobble", "name": "Cobblestone", "top": "cobble", "bottom": "cobble", "side": "cobble", "rotated": True},
+    {"id": "stone_mossy", "name": "Mossy Stone", "top": "stone_mossy", "bottom": "stone_mossy", "side": "stone_mossy", "rotated": True},
+    {"id": "stone_bricks", "name": "Stone Bricks", "top": "stone_bricks_top", "bottom": "stone_bricks_bottom", "side": "stone_bricks_side", "rotated": True},
+    {"id": "bricks", "name": "Bricks", "top": "bricks_top", "bottom": "bricks_bottom", "side": "bricks_side", "rotated": True},
+    {"id": "plaster", "name": "Plaster", "top": "plaster", "bottom": "plaster", "side": "plaster"},
+    {"id": "roof_tiles", "name": "Roof Tiles", "top": "roof_tiles_top", "bottom": "roof_tiles_top", "side": "roof_tiles_side", "rotated": True},
+    {"id": "thatch", "name": "Thatch", "top": "thatch_top", "bottom": "thatch_side", "side": "thatch_side"},
+    {"id": "straw", "name": "Straw", "top": "straw", "bottom": "straw", "side": "straw"},
+    {"id": "hay", "name": "Hay", "top": "hay", "bottom": "hay", "side": "hay"},
+    {"id": "wattle", "name": "Woven Wattle", "top": "wattle", "bottom": "wattle", "side": "wattle"},
+
+    {"id": "log_oak", "name": "Oak Log", "top": "log_oak_end", "bottom": "log_oak_end", "side": "log_oak",
+     "exact": [(0x40, (60, 30, 0))]},
+    {"id": "log_pine", "name": "Pine Log", "top": "log_pine_end", "bottom": "log_pine_end", "side": "log_pine"},
+    {"id": "log_birch", "name": "Birch Log", "top": "log_birch_end", "bottom": "log_birch_end", "side": "log_birch",
+     "exact": [(0x40, (220, 170, 160))]},
+    {"id": "log_palm", "name": "Palm Log", "top": "log_palm_end", "bottom": "log_palm_end", "side": "log_palm"},
+    {"id": "log_acacia", "name": "Acacia Log", "top": "log_acacia_end", "bottom": "log_acacia_end", "side": "log_acacia",
+     "exact": [(0x40, (110, 55, 10))]},
+    {"id": "log_redwood", "name": "Redwood Log", "top": "log_redwood_end", "bottom": "log_redwood_end", "side": "log_redwood",
+     "exact": [(0x40, (80, 40, 10))]},
+    {"id": "log_frostpine", "name": "Frostpine Log", "top": "log_frostpine_end", "bottom": "log_frostpine_end", "side": "log_frostpine"},
+    {"id": "log_dead", "name": "Dead Log", "top": "log_dead_end", "bottom": "log_dead_end", "side": "log_dead"},
+
+    {"id": "planks_oak", "name": "Oak Planks", "top": "planks_oak", "bottom": "planks_oak", "side": "planks_oak",
+     "rotated_layer": "planks_oak_rot", "exact": [(0x40, (126, 84, 52)), (0x40, (150, 110, 60)), (0x40, (110, 70, 50))]},
+    {"id": "planks_dark", "name": "Dark Planks", "top": "planks_dark", "bottom": "planks_dark", "side": "planks_dark",
+     "rotated_layer": "planks_dark_rot", "exact": [(0x40, (95, 60, 45)), (0x40, (100, 75, 50))]},
+    {"id": "planks_light", "name": "Light Planks", "top": "planks_light", "bottom": "planks_light", "side": "planks_light",
+     "rotated_layer": "planks_light_rot", "exact": [(0x40, (175, 135, 75))]},
+
+    {"id": "leaves_oak", "name": "Oak Leaves", "top": "leaves_oak", "bottom": "leaves_oak", "side": "leaves_oak", "cutout": True, "rotated": True},
+    {"id": "leaves_pine", "name": "Pine Leaves", "top": "leaves_pine", "bottom": "leaves_pine", "side": "leaves_pine", "cutout": True, "rotated": True},
+    {"id": "leaves_palm", "name": "Palm Leaves", "top": "leaves_palm", "bottom": "leaves_palm", "side": "leaves_palm", "cutout": True, "rotated": True},
+    {"id": "leaves_cherry", "name": "Cherry Leaves", "top": "leaves_cherry", "bottom": "leaves_cherry", "side": "leaves_cherry", "cutout": True, "rotated": True},
+    {"id": "leaves_autumn", "name": "Autumn Leaves", "top": "leaves_autumn", "bottom": "leaves_autumn", "side": "leaves_autumn", "cutout": True, "rotated": True},
+    {"id": "leaves_frostpine", "name": "Frostpine Leaves", "top": "leaves_frostpine", "bottom": "leaves_frostpine", "side": "leaves_frostpine", "cutout": True, "rotated": True},
+    {"id": "leaves_mangrove", "name": "Mangrove Leaves", "top": "leaves_mangrove", "bottom": "leaves_mangrove", "side": "leaves_mangrove", "cutout": True, "rotated": True},
+    {"id": "glowing_mushroom", "name": "Glowing Mushroom", "top": "glowing_mushroom", "bottom": "glowing_mushroom", "side": "glowing_mushroom"},
+
+    {"id": "ore_coal", "name": "Coal Ore", "top": "ore_coal", "bottom": "ore_coal", "side": "ore_coal", "rotated": True, "sprite": "Coal"},
+    {"id": "ore_copper", "name": "Copper Ore", "top": "ore_copper", "bottom": "ore_copper", "side": "ore_copper", "rotated": True, "sprite": "Copper"},
+    {"id": "ore_iron", "name": "Iron Ore", "top": "ore_iron", "bottom": "ore_iron", "side": "ore_iron", "rotated": True, "sprite": "Iron"},
+    {"id": "ore_tin", "name": "Tin Ore", "top": "ore_tin", "bottom": "ore_tin", "side": "ore_tin", "rotated": True, "sprite": "Tin"},
+    {"id": "ore_silver", "name": "Silver Ore", "top": "ore_silver", "bottom": "ore_silver", "side": "ore_silver", "rotated": True, "sprite": "Silver"},
+    {"id": "ore_gold", "name": "Gold Ore", "top": "ore_gold", "bottom": "ore_gold", "side": "ore_gold", "rotated": True, "sprite": "Gold"},
+    {"id": "ore_cobalt", "name": "Cobalt Ore", "top": "ore_cobalt", "bottom": "ore_cobalt", "side": "ore_cobalt", "rotated": True, "sprite": "Cobalt"},
+    {"id": "ore_velorite", "name": "Velorite Ore", "top": "ore_velorite", "bottom": "ore_velorite", "side": "ore_velorite", "rotated": True, "sprite": "Velorite"},
+    {"id": "ore_lodestone", "name": "Lodestone Ore", "top": "ore_lodestone", "bottom": "ore_lodestone", "side": "ore_lodestone", "rotated": True, "sprite": "Lodestone"},
+    {"id": "ore_bloodstone", "name": "Bloodstone Ore", "top": "ore_bloodstone", "bottom": "ore_bloodstone", "side": "ore_bloodstone", "rotated": True, "sprite": "Bloodstone"},
+    {"id": "gem_amethyst", "name": "Amethyst Ore", "top": "gem_amethyst", "bottom": "gem_amethyst", "side": "gem_amethyst", "rotated": True, "sprite": "Amethyst"},
+    {"id": "gem_ruby", "name": "Ruby Ore", "top": "gem_ruby", "bottom": "gem_ruby", "side": "gem_ruby", "rotated": True, "sprite": "Ruby"},
+
+    {"id": "metal_iron", "name": "Iron Block", "top": "metal_iron", "bottom": "metal_iron", "side": "metal_iron", "rotated": True},
+    {"id": "metal_gold", "name": "Gold Block", "top": "metal_gold", "bottom": "metal_gold", "side": "metal_gold", "rotated": True},
+    {"id": "metal_copper", "name": "Copper Block", "top": "metal_copper", "bottom": "metal_copper", "side": "metal_copper", "rotated": True},
+    {"id": "metal_steel", "name": "Steel Block", "top": "metal_steel", "bottom": "metal_steel", "side": "metal_steel", "rotated": True},
+    {"id": "glass", "name": "Glass", "top": "glass", "bottom": "glass", "side": "glass"},
+    {"id": "wool_white", "name": "White Wool", "top": "wool_white", "bottom": "wool_white", "side": "wool_white", "rotated": True},
+    {"id": "wool_red", "name": "Red Wool", "top": "wool_red", "bottom": "wool_red", "side": "wool_red", "rotated": True},
+    {"id": "wool_blue", "name": "Blue Wool", "top": "wool_blue", "bottom": "wool_blue", "side": "wool_blue", "rotated": True},
+    {"id": "cloth", "name": "Cloth", "top": "cloth", "bottom": "cloth", "side": "cloth", "rotated": True},
+]
+
+assert len(BLOCK_TYPES) < 255
+BLOCK_INDEX = {b["id"]: i for i, b in enumerate(BLOCK_TYPES)}
+for b in BLOCK_TYPES:
+    for face in ("top", "bottom", "side"):
+        assert b[face] in LAYER_INDEX, (b["id"], face, b[face])
+    if "rotated_layer" in b:
+        assert b["rotated_layer"] in LAYER_INDEX
 
 
 # ---------------------------------------------------------------------------
@@ -983,8 +1096,224 @@ STYLES = {
 }
 
 
+
+
+def clamp_noise(a):
+    return np.clip(a, 0.0, 1.0)
+
+
+def make_path(m, seed):
+    base = rgb(m["base"])
+    h = norm01(fbm(seed, 7, 4) * 0.6 + fbm(seed + 3, 40, 2) * 0.4)
+    cell = worley(seed + 5, 16, 0.9)
+    peb = smoothstep(0.3, 0.12, cell) * (fbm(seed + 6, 10, 2) > 0.55)
+    h = np.clip(h * (1 - 0.25 * peb) + 0.25 * peb * smoothstep(0.5, 0.1, worley(seed + 8, 16)), 0.0, 1.0)
+    albedo = base[None, None, :] * (0.82 + 0.32 * h)[..., None]
+    worn = smoothstep(0.55, 0.8, fbm(seed + 9, 5, 2))
+    albedo = mix(albedo, (0.72, 0.66, 0.56), worn * 0.3)
+    albedo = mix(albedo, (0.46, 0.44, 0.40), peb * 0.8)
+    albedo *= (0.92 + 0.16 * fbm(seed + 12, 90, 1))[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.05 * (h - 0.5), 0, 1)
+
+
+def make_path_side(m, seed):
+    h, albedo, rough = make_soil({"base": m["base"], "pebbles": 22, "detail": 0.5, "rough": m["rough"]}, seed)
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    cap = smoothstep(0.2, 0.12, yy + (fbm(seed + 4, 12, 2) - 0.5) * 0.08)
+    albedo = mix(albedo, np.array([0.58, 0.53, 0.44], np.float32) * (0.8 + 0.35 * h)[..., None], cap * 0.85)
+    return h, np.clip(albedo, 0, 1), rough
+
+
+def make_farmland(m, seed):
+    base = rgb(m["base"])
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xx = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    furrow = 0.5 + 0.5 * np.sin((yy * 7 + (fbm(seed, 5, 2) - 0.5) * 0.25) * math.tau)
+    clods = fbm(seed + 3, 20, 3)
+    h = np.clip(0.2 + 0.55 * furrow + 0.35 * clods, 0, 1)
+    albedo = base[None, None, :] * (0.62 + 0.55 * h)[..., None]
+    albedo *= (0.88 + 0.24 * fbm(seed + 6, 8, 2))[..., None]
+    wet = smoothstep(0.45, 0.75, furrow)
+    albedo *= (1 - 0.18 * wet)[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] - 0.16 * wet, 0, 1)
+
+
+def make_farmland_side(m, seed):
+    h, albedo, rough = make_soil({"base": m["base"], "pebbles": 16, "detail": 0.5, "rough": m["rough"]}, seed)
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    cap = smoothstep(0.28, 0.18, yy + (fbm(seed + 4, 10, 2) - 0.5) * 0.12)
+    albedo = mix(albedo, np.array([0.24, 0.17, 0.11], np.float32) * (0.7 + 0.5 * fbm(seed + 7, 24, 2))[..., None], cap * 0.85)
+    return h, np.clip(albedo, 0, 1), rough
+
+
+def make_crop_soil(m, seed):
+    base = rgb(m["base"])
+    clods = fbm(seed, 14, 4)
+    cell = worley(seed + 3, 20, 0.9)
+    h = np.clip(0.5 * clods + 0.5 * smoothstep(0.55, 0.1, cell), 0, 1)
+    albedo = base[None, None, :] * (0.62 + 0.55 * h)[..., None]
+    albedo *= (0.88 + 0.24 * fbm(seed + 5, 50, 2))[..., None]
+    damp = smoothstep(0.5, 0.8, fbm(seed + 9, 6, 2))
+    albedo *= (1 - 0.2 * damp)[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] - 0.15 * damp, 0, 1)
+
+
+def make_snow_side(m, seed):
+    h, albedo, rough = make_soil({"base": m["base"], "pebbles": 18, "detail": 0.5, "rough": m["rough"]}, seed)
+    snow = rgb(m.get("accent", (226, 234, 244)))
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    edge = 0.24 + 0.1 * fbm(seed + 5, 14, 3)
+    mask = smoothstep(edge + 0.05, edge - 0.05, yy)
+    cap = snow[None, None, :] * (0.86 + 0.18 * fbm(seed + 7, 24, 2))[..., None]
+    albedo = mix(albedo, cap, mask)
+    h = np.clip(h * (1 - mask) + (0.72 + 0.25 * fbm(seed + 9, 12, 2)) * mask, 0, 1)
+    rough = rough * (1 - mask) + 0.52 * mask
+    return h, np.clip(albedo, 0, 1), np.clip(rough, 0, 1)
+
+
+def make_log_ring(m, seed):
+    bark = rgb(m["base"])
+    # Wood colour derived from the bark: lighter and warmer.
+    wood = np.clip(bark * np.array([1.35, 1.45, 1.55], np.float32) + np.array([0.08, 0.05, 0.01], np.float32), 0, 1)
+    ys = (np.linspace(-1, 1, SIZE, dtype=np.float32)[:, None])
+    xs = (np.linspace(-1, 1, SIZE, dtype=np.float32)[None, :])
+    # Slight offset centre to avoid a perfect target.
+    r = np.sqrt((xs * 1.02 + 0.02) ** 2 + (ys * 1.02 - 0.02) ** 2)
+    wobble = (fbm(seed, 5, 3) - 0.5) * 0.08
+    rr = r + wobble
+    rings = 0.5 + 0.5 * np.sin(rr * 26 + fbm(seed + 3, 7, 2) * 2.5)
+    # Bark rim on the outer 18%.
+    rim = smoothstep(0.78, 0.88, r)
+    crack_ridge = abs(fbm(seed + 7, 11, 2) - 0.5) * 2
+    radial = smoothstep(0.045, 0.0, crack_ridge) * smoothstep(0.15, 0.4, r) * (1 - rim)
+    h = np.clip(0.35 + 0.4 * rings + 0.15 * fbm(seed + 9, 30, 2), 0, 1)
+    h = h * (1 - rim) + 0.85 * rim
+    h = np.clip(h - 0.4 * radial, 0, 1)
+    albedo = wood[None, None, :] * (0.68 + 0.45 * rings)[..., None]
+    albedo *= (0.9 + 0.2 * fbm(seed + 11, 22, 2))[..., None]
+    albedo = albedo * (1 - rim[..., None]) + bark[None, None, :] * (0.72 + 0.45 * fbm(seed + 13, 30, 2))[..., None] * rim[..., None]
+    albedo = mix(albedo, (0.09, 0.06, 0.04), radial * 0.85)
+    albedo *= (0.86 + 0.22 * h)[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.05 * (h - 0.5), 0, 1)
+
+
+def make_planks_rot(m, seed):
+    h, albedo, rough = make_planks(m, seed)
+    return h.T.copy(), np.transpose(albedo, (1, 0, 2)).copy(), rough.T.copy()
+
+
+def make_leaf_cluster(m, seed):
+    base = rgb(m["base"])
+    accent = rgb(m["accent"])
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xx = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    # Several generations of leaf clusters with real gaps (alpha).
+    c1 = worley(seed, 6, 0.95)
+    c2 = worley(seed + 2, 10, 0.9)
+    c3 = worley(seed + 4, 17, 0.95)
+    field = c1 * 0.5 + c2 * 0.3 + c3 * 0.2
+    alpha = smoothstep(0.47, 0.36, field)
+    # Leaf veins / midribs inside each clump.
+    vein = abs(2 * value_noise(seed + 6, 70, 70) - 1)
+    leaf_mask = smoothstep(0.6, 0.25, field)
+    h = np.clip(leaf_mask * 0.85 + 0.25 * (1 - vein) + 0.1 * fbm(seed + 8, 50, 2), 0, 1)
+    tone = fbm(seed + 10, 6, 3)
+    albedo = mix(base[None, None, :] * np.ones((SIZE, SIZE, 1), np.float32), accent, tone)
+    albedo *= (0.58 + 0.6 * leaf_mask)[..., None]
+    albedo *= (0.86 + 0.3 * (1 - vein))[..., None]
+    # Darken edges of clumps to read as thickness.
+    edge = smoothstep(0.47, 0.4, field) * smoothstep(0.3, 0.4, field)
+    albedo *= (1 - 0.35 * edge)[..., None]
+    rough = np.full((SIZE, SIZE), m["rough"], np.float32) + 0.06 * (h - 0.5)
+    return h, np.clip(albedo, 0, 1), np.clip(rough, 0, 1), np.clip(alpha, 0, 1)
+
+
+def make_metal(m, seed):
+    base = rgb(m["base"])
+    h = norm01(fbm(seed, 6, 4) * 0.5 + fbm(seed + 3, 60, 2) * 0.5)
+    # Plate seams in a 2x2 panel + rivets in each corner.
+    ys = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xs = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    seam = np.maximum(smoothstep(0.018, 0.0, np.abs(((xs * 2) % 1) - 0.5) * 0.0 + np.minimum((xs * 2) % 1, 1 - (xs * 2) % 1)),
+                      smoothstep(0.018, 0.0, np.minimum((ys * 2) % 1, 1 - (ys * 2) % 1)))
+    riv = np.zeros((SIZE, SIZE), np.float32)
+    for cx, cy in ((0.08, 0.08), (0.42, 0.08), (0.92, 0.08), (0.58, 0.08),
+                   (0.08, 0.42), (0.42, 0.42), (0.92, 0.42), (0.58, 0.42),
+                   (0.08, 0.92), (0.42, 0.92), (0.92, 0.92), (0.58, 0.92),
+                   (0.08, 0.58), (0.42, 0.58), (0.92, 0.58), (0.58, 0.58)):
+        d = np.sqrt((xs - cx) ** 2 + (ys - cy) ** 2)
+        riv = np.maximum(riv, smoothstep(0.028, 0.018, d))
+    h = np.clip(h * 0.7 + 0.3 * riv - 0.4 * seam, 0, 1)
+    # Brushed streaks along x.
+    brush = fbm(seed + 7, 6, 2, cells_y=90)
+    albedo = base[None, None, :] * (0.72 + 0.42 * (0.5 + 0.5 * brush))[..., None]
+    albedo *= (0.9 + 0.2 * h)[..., None]
+    albedo = mix(albedo, base[None, None, :] * 0.35, seam * 0.7)
+    albedo = mix(albedo, np.clip(base * 1.25, 0, 1), riv * 0.5)
+    rough = np.clip(m["rough"] + 0.12 * (0.5 - brush) + 0.2 * seam, 0, 1)
+    return h, np.clip(albedo, 0, 1), rough
+
+
+def make_glass(m, seed):
+    base = rgb(m["base"])
+    ys = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xs = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    streaks = 0.5 + 0.5 * np.sin((xs * 2 + ys * 3 + fbm(seed, 5, 2)) * math.tau)
+    h = np.clip(0.35 + 0.15 * streaks + 0.15 * fbm(seed + 3, 30, 2), 0, 1)
+    # Light frame around the tile edge.
+    d = np.minimum(np.minimum(xs, 1 - xs), np.minimum(ys, 1 - ys))
+    frame = smoothstep(0.035, 0.02, d)
+    h = np.clip(h + 0.35 * frame, 0, 1)
+    albedo = base[None, None, :] * (0.78 + 0.3 * streaks)[..., None]
+    albedo = mix(albedo, (0.86, 0.92, 0.96), smoothstep(0.65, 0.95, streaks) * 0.55)
+    albedo = mix(albedo, (0.62, 0.68, 0.72), frame * 0.8)
+    rough = np.clip(m["rough"] + 0.05 + 0.3 * frame, 0, 1)
+    return h, np.clip(albedo, 0, 1), rough
+
+
+def make_wool(m, seed):
+    base = rgb(m["base"])
+    curls = fbm(seed, 26, 3)
+    loops = abs(2 * value_noise(seed + 3, 70, 70) - 1)
+    h = np.clip(0.5 * curls + 0.5 * (1 - loops), 0, 1)
+    albedo = base[None, None, :] * (0.72 + 0.48 * h)[..., None]
+    albedo *= (0.93 + 0.14 * fbm(seed + 5, 90, 1))[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.03 * (h - 0.5), 0, 1)
+
+
+def make_cloth(m, seed):
+    base = rgb(m["base"])
+    ys = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xs = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    warp = 0.5 + 0.5 * np.sin(xs * math.tau * 26)
+    weft = 0.5 + 0.5 * np.sin(ys * math.tau * 26)
+    check = np.where(((np.floor(xs * 26) + np.floor(ys * 26)) % 2) == 0, warp, weft)
+    h = np.clip(0.35 + 0.45 * check + 0.2 * fbm(seed, 30, 2), 0, 1)
+    albedo = base[None, None, :] * (0.72 + 0.45 * check)[..., None]
+    albedo *= (0.9 + 0.2 * fbm(seed + 5, 8, 2))[..., None]
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.04 * (h - 0.5), 0, 1)
+
+
+STYLES.update({
+    "path": make_path,
+    "path_side": make_path_side,
+    "farmland": make_farmland,
+    "farmland_side": make_farmland_side,
+    "crop_soil": make_crop_soil,
+    "snow_side": make_snow_side,
+    "log_ring": make_log_ring,
+    "planks_rot": make_planks_rot,
+    "leaf_cluster": make_leaf_cluster,
+    "metal": make_metal,
+    "glass": make_glass,
+    "wool": make_wool,
+    "cloth": make_cloth,
+})
+
+CUTOUT_STYLES = {"leaf_cluster"}
+
+
 def height_to_normal(h: np.ndarray, strength: float = 4.0) -> np.ndarray:
-    # Sobel with wrap-around for seamless tiling.
     hx = (
         np.roll(h, -1, axis=1) * 2 + np.roll(np.roll(h, -1, axis=1), -1, axis=0)
         + np.roll(np.roll(h, -1, axis=1), 1, axis=0)
@@ -997,7 +1326,6 @@ def height_to_normal(h: np.ndarray, strength: float = 4.0) -> np.ndarray:
         - np.roll(h, 1, axis=0) * 2 - np.roll(np.roll(h, 1, axis=0), -1, axis=1)
         - np.roll(np.roll(h, 1, axis=0), 1, axis=1)
     ) / 8.0
-    # Multiply by SIZE/8 so the slope is independent of resolution.
     k = strength * SIZE / 8.0 * 0.25
     nx = -hx * k
     ny = -hy * k
@@ -1009,31 +1337,53 @@ def height_to_normal(h: np.ndarray, strength: float = 4.0) -> np.ndarray:
     return np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5], axis=-1)
 
 
+def layer_file(layer_id: str, v: int) -> str:
+    return f"{layer_id}_v{v}"
+
+
 def generate_textures() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for index, m in enumerate(MATERIALS):
-        seed = seed_for(m["id"])
-        style = STYLES[m["style"]]
-        h, albedo, rough = style(m, seed)
-        h = np.clip(h.astype(np.float32), 0, 1)
-        albedo = np.clip(albedo.astype(np.float32), 0, 1)
-        rough = np.clip(rough.astype(np.float32), 0, 1)
+    # Remove old generated maps so stale files do not linger.
+    for old in list(OUT.glob("*.png")) + list(OUT.glob("*.jpg")):
+        old.unlink()
+    for index, layer in enumerate(LAYERS):
+        style = STYLES[layer["style"]]
+        for v in range(VARIANTS):
+            seed = seed_for(f"{layer['id']}:v{v}")
+            result = style(layer, seed)
+            alpha = None
+            if len(result) == 4:
+                h, albedo, rough, alpha = result
+            else:
+                h, albedo, rough = result
+            h = np.clip(h.astype(np.float32), 0, 1)
+            albedo = np.clip(albedo.astype(np.float32), 0, 1)
+            rough = np.clip(rough.astype(np.float32), 0, 1)
+            albedo = np.clip(albedo * (0.9 + 0.2 * h)[..., None], 0, 1)
+            name = layer_file(layer["id"], v)
 
-        # Gentle albedo shading from the height map so detail reads at distance.
-        albedo = np.clip(albedo * (0.9 + 0.2 * h)[..., None], 0, 1)
+            if alpha is not None:
+                rgba = np.empty((SIZE, SIZE, 4), dtype=np.uint8)
+                rgba[..., :3] = (albedo * 255.0 + 0.5).astype(np.uint8)
+                rgba[..., 3] = (alpha * 255.0 + 0.5).astype(np.uint8)
+                Image.fromarray(rgba, "RGBA").save(OUT / f"{name}_albedo.png", optimize=True)
+            else:
+                a8 = (albedo * 255.0 + 0.5).astype(np.uint8)
+                Image.fromarray(a8, "RGB").save(OUT / f"{name}_albedo.jpg", quality=92)
 
-        a8 = (albedo * 255.0 + 0.5).astype(np.uint8)
-        Image.fromarray(a8, "RGB").save(OUT / f"{m['id']}_albedo.png", optimize=True)
+            n = height_to_normal(h, layer.get("normal_strength", 4.0))
+            n8 = (np.clip(n, 0, 1) * 255.0 + 0.5).astype(np.uint8)
+            Image.fromarray(n8, "RGB").save(OUT / f"{name}_normal.jpg", quality=95)
 
-        n = height_to_normal(h, m.get("normal_strength", 4.0))
-        rgba = np.empty((SIZE, SIZE, 4), dtype=np.uint8)
-        rgba[..., :3] = (np.clip(n, 0, 1) * 255.0 + 0.5).astype(np.uint8)
-        rgba[..., 3] = (rough * 255.0 + 0.5).astype(np.uint8)
-        Image.fromarray(rgba, "RGBA").save(OUT / f"{m['id']}_normal.png", optimize=True)
-        print(f"[{index + 1:2d}/{len(MATERIALS)}] {m['id']}")
+            r8 = (rough * 255.0 + 0.5).astype(np.uint8)
+            r_rgb = np.stack([r8, r8, r8], axis=-1)
+            Image.fromarray(r_rgb, "RGB").save(OUT / f"{name}_roughness.jpg", quality=92)
+        print(f"[{index + 1:3d}/{len(LAYERS)}] {layer['id']}")
 
     write_manifest()
     write_credits()
+    write_rust_module()
+    write_shader_table()
 
 
 def write_manifest() -> None:
@@ -1041,19 +1391,39 @@ def write_manifest() -> None:
         "OverworldTexturePack(",
         '    name: "Amalgam Overworld Realistic Block Textures",',
         f"    tile_size: {SIZE},",
+        f"    atlas_tile_size: {ATLAS_TILE},",
         f"    columns: {ATLAS_COLS},",
         f"    rows: {ATLAS_ROWS},",
-        "    padding: 4,",
-        "    materials: [",
+        f"    padding: {ATLAS_PAD},",
+        f"    variants: {VARIANTS},",
+        "    layers: [",
     ]
-    for m in MATERIALS:
+    for layer in LAYERS:
+        for v in range(VARIANTS):
+            name = layer_file(layer["id"], v)
+            albedo_ext = "png" if layer["style"] in CUTOUT_STYLES else "jpg"
+            lines.append(
+                "        OverworldLayer("
+                f'id: "{name}", '
+                f'albedo: "voxygen.texture.overworld.{name}_albedo", '
+                f'normal: "voxygen.texture.overworld.{name}_normal", '
+                f'roughness: "voxygen.texture.overworld.{name}_roughness"'
+                "),"
+            )
+            _ = albedo_ext
+    lines.append("    ],")
+    lines.append("    block_types: [")
+    for b in BLOCK_TYPES:
+        top = LAYER_INDEX[b["top"]] * VARIANTS
+        bottom = LAYER_INDEX[b["bottom"]] * VARIANTS
+        side = LAYER_INDEX[b["side"]] * VARIANTS
+        rot = LAYER_INDEX[b["rotated_layer"]] * VARIANTS if "rotated_layer" in b else -1
+        flags = (1 if b.get("rotated") else 0) | (2 if b.get("cutout") else 0)
         lines.append(
-            "        OverworldMaterial("
-            f'id: "{m["id"]}", '
-            f'name: "{m["name"]}", '
-            f'category: "{m["cat"]}", '
-            f'albedo: "voxygen.texture.overworld.{m["id"]}_albedo", '
-            f'normal: "voxygen.texture.overworld.{m["id"]}_normal"'
+            "        OverworldBlockType("
+            f'id: "{b["id"]}", '
+            f'name: "{b["name"]}", '
+            f"top: {top}, bottom: {bottom}, side: {side}, rotated: {rot}, flags: {flags}"
             "),"
         )
     lines.append("    ],")
@@ -1063,8 +1433,12 @@ def write_manifest() -> None:
 
 def write_credits() -> None:
     rows = "\n".join(
-        f"| {i} | `{m['id']}` | {m['name']} | {m['cat']} | `{m['style']}` |"
-        for i, m in enumerate(MATERIALS)
+        f"| {i} | `{b['id']}` | {b['name']} | `{b['top']}` | `{b['bottom']}` | `{b['side']}` |"
+        + (f" `{b['rotated_layer']}` |" if "rotated_layer" in b else " - |")
+        for i, b in enumerate(BLOCK_TYPES)
+    )
+    layer_rows = "\n".join(
+        f"| {i} | `{layer['id']}` | {layer['style']} | {VARIANTS} |" for i, layer in enumerate(LAYERS)
     )
     text = f"""# Overworld texture credits
 
@@ -1073,52 +1447,247 @@ procedural art made for Amalgam: The Shattered Realms. No third-party images
 are used.
 
 - Generator: `scripts/generate_overworld_textures.py`
-- Resolution: {SIZE} x {SIZE} pixels per map
-- Files per material: `<id>_albedo.png` (RGB) and `<id>_normal.png`
-  (RGB tangent-space normal, alpha = roughness)
-- Seed: the SHA-256 hash of the material id, so every material has its own
-  pattern and a rerun gives the same result
-- Atlas layout: {ATLAS_COLS} columns x {ATLAS_ROWS} rows, 4 px wrapped padding
-  per tile, loaded by `voxygen/src/texture_pack.rs`
-- Materials: {len(MATERIALS)} of {MAX_MATERIALS} slots
-- Old Veloren-style 8-family pack in `assets/voxygen/texture/pbr/` is kept
-  only as a fallback when the overworld pack is missing or invalid
-- Realm block textures in `assets/voxygen/texture/realms/` are not changed by
-  this pass
+- Source resolution: {SIZE} x {SIZE} pixels per map
+- In-game atlas tile: {ATLAS_TILE} x {ATLAS_TILE} (downsampled from the 512 sources)
+- Atlas: {ATLAS_COLS} columns x {ATLAS_ROWS} rows, {ATLAS_PAD} px wrapped padding
+- Variants: {VARIANTS} seeded texture variants per layer; the terrain shader
+  adds position-picked rotation and mirror variants (8 combinations per layer)
+- Files per layer variant: albedo JPG (PNG RGBA for leaf cutouts), normal JPG,
+  separate roughness JPG
+- {len(LAYERS)} layers, {len(LAYERS) * VARIANTS} atlas tiles, {len(BLOCK_TYPES)} block types
+- Exact per-face mapping: each block type names its own top, bottom and side
+  layer in `manifest.ron` and in the generated shader table. The shader does
+  not pick layers from block colour.
+- Rust block lookup: `voxygen/src/mesh/overworld_materials.rs`
+- Old 8-family pack in `assets/voxygen/texture/pbr/` is fallback only
+- Realm block textures in `assets/voxygen/texture/realms/` are not changed
 
-## Material list (atlas layer index)
+## Block types
 
-| Layer | Id | Name | Category | Style |
-|---|---|---|---|---|
+| Type | Id | Name | Top | Bottom | Side | Rotated side |
+|---|---|---|---|---|---|---|
 {rows}
+
+## Layers
+
+| Index | Id | Style | Variants |
+|---|---|---|---|
+{layer_rows}
 """
     (OUT / "CREDITS.md").write_text(text, encoding="utf-8")
 
 
+def write_rust_module() -> None:
+    lines = [
+        "// @generated by scripts/generate_overworld_textures.py",
+        "// Exact block type lookup for the overworld terrain shader. Do not edit by hand.",
+        "",
+        "use common::terrain::{Block, SpriteKind};",
+        "",
+        f"pub const TYPE_COUNT: u8 = {len(BLOCK_TYPES)};",
+        "pub const NO_TYPE: u8 = 255;",
+        "",
+        "pub fn block_type(block: &Block) -> u8 {",
+        "    if let Some(sprite) = block.get_sprite() {",
+        "        match sprite {",
+    ]
+    for i, b in enumerate(BLOCK_TYPES):
+        if "sprite" in b:
+            lines.append(f"            SpriteKind::{b['sprite']} => return {i},")
+    lines += [
+        "            _ => {}",
+        "        }",
+        "    }",
+        "    let kind = block.kind() as u8;",
+        "    if let Some(color) = block.get_color() {",
+        "        let (r, g, b) = (color.r, color.g, color.b);",
+        "        match (kind, r, g, b) {",
+    ]
+    for i, b in enumerate(BLOCK_TYPES):
+        for kind, (r, g, b) in b.get("exact", []):
+            lines.append(f"            (0x{kind:02X}, {r}, {g}, {b}) => return {i},")
+    lines += [
+        "            _ => {}",
+        "        }",
+        "    }",
+        "    // Exact kind fallback for blocks that carry no type colour or item entry.",
+        "    match kind {",
+        f"        0x20 => {BLOCK_INDEX['grass']},",
+        f"        0x30 => {BLOCK_INDEX['dirt']},",
+        f"        0x31 => {BLOCK_INDEX['sand']},",
+        f"        0x10 => {BLOCK_INDEX['stone']},",
+        f"        0x11 => {BLOCK_INDEX['weak_rock']},",
+        f"        0x13 | 0x14 => {BLOCK_INDEX['glowing_rock']},",
+        f"        0x21 => {BLOCK_INDEX['snow']},",
+        f"        0x22 => {BLOCK_INDEX['snow_packed']},",
+        f"        0x43 => {BLOCK_INDEX['ice']},",
+        f"        0x40 => {BLOCK_INDEX['log_oak']},",
+        f"        0x41 | 0x44 => {BLOCK_INDEX['leaves_oak']},",
+        f"        0x42 => {BLOCK_INDEX['glowing_mushroom']},",
+        f"        0xFE => {BLOCK_INDEX['stone_bricks']},",
+        "        _ => NO_TYPE,",
+        "    }",
+        "}",
+        "",
+    ]
+    RUST_OUT.write_text("\n".join(lines), encoding="utf-8")
+
+
+def write_shader_table() -> None:
+    top = ", ".join(str(LAYER_INDEX[b["top"]] * VARIANTS) for b in BLOCK_TYPES)
+    bottom = ", ".join(str(LAYER_INDEX[b["bottom"]] * VARIANTS) for b in BLOCK_TYPES)
+    side = ", ".join(str(LAYER_INDEX[b["side"]] * VARIANTS) for b in BLOCK_TYPES)
+    rot = ", ".join(
+        str(LAYER_INDEX[b["rotated_layer"]] * VARIANTS) if "rotated_layer" in b else "-1"
+        for b in BLOCK_TYPES
+    )
+    flags = ", ".join(
+        str((1 if b.get("rotated") else 0) | (2 if b.get("cutout") else 0)) for b in BLOCK_TYPES
+    )
+    block = "\n".join([
+        "// BEGIN OVERWORLD TABLE",
+        f"#define OW_TYPE_COUNT {len(BLOCK_TYPES)}",
+        f"#define OW_VARIANTS {VARIANTS}",
+        f"#define OW_DEFAULT_TYPE {[b['id'] for b in BLOCK_TYPES].index('stone')}",
+        f"const int OW_TOP[{len(BLOCK_TYPES)}] = int[]({top});",
+        f"const int OW_BOTTOM[{len(BLOCK_TYPES)}] = int[]({bottom});",
+        f"const int OW_SIDE[{len(BLOCK_TYPES)}] = int[]({side});",
+        f"const int OW_ROT[{len(BLOCK_TYPES)}] = int[]({rot});",
+        f"const int OW_FLAGS[{len(BLOCK_TYPES)}] = int[]({flags});",
+        "// END OVERWORLD TABLE",
+    ])
+    text = SHADER.read_text(encoding="utf-8")
+    start_marker = "// BEGIN OVERWORLD TABLE"
+    end_marker = "// END OVERWORLD TABLE"
+    if start_marker in text and end_marker in text:
+        pre = text[: text.index(start_marker)]
+        post = text[text.index(end_marker) + len(end_marker):]
+        text = pre + block + post
+    else:
+        raise SystemExit("terrain-frag.glsl is missing the OVERWORLD TABLE markers")
+    SHADER.write_text(text, encoding="utf-8")
+
+
 # ---------------------------------------------------------------------------
-# Previews: small numpy voxel raycaster with albedo + normal maps, a sun and
-# sky ambient light to match the game's realistic look mode.
+# Previews: numpy voxel raycaster with exact face layers, variants, normal
+# maps, roughness and crossed plant models.
 # ---------------------------------------------------------------------------
-MAT_INDEX = {m["id"]: i for i, m in enumerate(MATERIALS)}
-ALBEDO_TEX: list[np.ndarray] = []
-NORMAL_TEX: list[np.ndarray] = []
-ROUGH_TEX: list[np.ndarray] = []
+LAYER_TEX = {}
+BLOCK_SPEC = {i: b for i, b in enumerate(BLOCK_TYPES)}
+
+
+def plant_dir() -> Path:
+    return OUT / "plants"
+
+
+def make_plant_texture(kind: str) -> np.ndarray:
+    """Return a 256x256 RGBA crossed-plant texture with real blade shapes."""
+    S = 256
+    img = np.zeros((S, S, 4), dtype=np.float32)
+    rng = np.random.default_rng(seed_for("plant:" + kind))
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    u = xx / (S - 1)
+    v = 1.0 - yy / (S - 1)  # v=0 bottom, 1 top
+
+    def blade(x0, x1, width, base_col, tip_col, seed_rng):
+        # A tapered curved blade from bottom to top.
+        t = v
+        center = x0 + (x1 - x0) * (t ** 1.4)
+        half_w = width * (1.0 - 0.85 * t) * (0.35 + 0.65 * np.clip(t * 6.0, 0, 1))
+        d = np.abs(u - center)
+        cov = np.clip((half_w - d) / 0.004 + 0.5, 0, 1) * (v > 0.0)
+        col = base_col[None, None, :] * (1 - t[..., None] * 0.3) + tip_col[None, None, :] * (t[..., None] * 0.3)
+        col = col * (0.82 + 0.3 * seed_rng.random((S, S, 1)).astype(np.float32) * 0.15)
+        img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col * cov[..., None]
+        img[..., 3] = np.maximum(img[..., 3], cov)
+        # midrib shadow
+        rib = np.clip((half_w * 0.18 - d) / 0.003 + 0.5, 0, 1) * cov
+        img[..., :3] *= (1 - 0.25 * rib[..., None])
+
+    def ellipse(cx, cy, rx, ry, col):
+        d = ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2
+        cov = np.clip((1.0 - d) * 6.0 + 0.5, 0, 1)
+        img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col[None, None, :] * cov[..., None]
+        img[..., 3] = np.maximum(img[..., 3], cov)
+
+    def stem(xc, width, col, top=1.0):
+        d = np.abs(u - (xc + 0.02 * np.sin(v * 5)))
+        cov = np.clip((width - d) / 0.004 + 0.5, 0, 1) * (v < top)
+        img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col[None, None, :] * cov[..., None]
+        img[..., 3] = np.maximum(img[..., 3], cov)
+
+    if kind == "grass":
+        for i in range(11):
+            x0 = rng.uniform(0.16, 0.84)
+            x1 = x0 + rng.uniform(-0.22, 0.22)
+            w = rng.uniform(0.014, 0.03)
+            base = np.array([rng.uniform(0.16, 0.32), rng.uniform(0.38, 0.56), rng.uniform(0.08, 0.2)], np.float32)
+            tip = base * np.array([1.35, 1.25, 1.05], np.float32)
+            blade(x0, x1, w, base, tip, rng)
+    elif kind == "flower":
+        for i in range(6):
+            x0 = rng.uniform(0.2, 0.8)
+            x1 = x0 + rng.uniform(-0.18, 0.18)
+            base = np.array([0.14, 0.36, 0.1], np.float32)
+            tip = np.array([0.34, 0.56, 0.16], np.float32)
+            blade(x0, x1, rng.uniform(0.015, 0.028), base, tip, rng)
+        for fx in (0.3, 0.52, 0.72):
+            stem(fx, 0.011, np.array([0.2, 0.42, 0.14], np.float32), top=0.82)
+            col = np.array([0.92, 0.82, 0.3], np.float32) if fx == 0.52 else np.array([0.86, 0.36, 0.42], np.float32)
+            for k in range(5):
+                a = k * math.tau / 5
+                ellipse(fx + math.cos(a) * 0.042, 0.84 + math.sin(a) * 0.042, 0.032, 0.032, col)
+            ellipse(fx, 0.84, 0.018, 0.018, np.array([0.5, 0.34, 0.08], np.float32))
+            ellipse(fx - 0.03, 0.55, 0.045, 0.018, np.array([0.2, 0.44, 0.14], np.float32))
+            ellipse(fx + 0.03, 0.47, 0.045, 0.018, np.array([0.2, 0.44, 0.14], np.float32))
+    elif kind == "reed":
+        for i in range(6):
+            x = rng.uniform(0.25, 0.75)
+            top = rng.uniform(0.78, 0.98)
+            stem(x, rng.uniform(0.012, 0.02), np.array([0.34, 0.42, 0.16], np.float32), top=top)
+            ellipse(x, top - 0.08, 0.026, 0.075, np.array([0.36, 0.24, 0.12], np.float32))
+        for i in range(4):
+            blade(rng.uniform(0.2, 0.8), rng.uniform(0.2, 0.8), 0.02,
+                  np.array([0.2, 0.36, 0.12], np.float32), np.array([0.42, 0.52, 0.2], np.float32), rng)
+    else:  # crop (wheat)
+        for i in range(9):
+            x = 0.2 + i * 0.075 + rng.uniform(-0.015, 0.015)
+            top = rng.uniform(0.86, 0.97)
+            stem(x, 0.014, np.array([0.6, 0.52, 0.22], np.float32), top=top - 0.12)
+            st = np.array([0.8, 0.68, 0.3], np.float32)
+            for k in range(7):
+                cy = top - 0.03 - k * 0.04
+                ellipse(x - 0.02, cy, 0.024, 0.026, st)
+                ellipse(x + 0.02, cy - 0.015, 0.024, 0.026, st * 0.9)
+        for i in range(4):
+            blade(rng.uniform(0.2, 0.8), rng.uniform(0.25, 0.75), 0.016,
+                  np.array([0.3, 0.4, 0.14], np.float32), np.array([0.6, 0.58, 0.26], np.float32), rng)
+
+    out = (np.clip(img, 0, 1) * 255.0 + 0.5).astype(np.uint8)
+    return out
+
+
+def write_plant_textures() -> None:
+    pdir = plant_dir()
+    pdir.mkdir(parents=True, exist_ok=True)
+    for kind in ("grass", "flower", "reed", "crop"):
+        tex = make_plant_texture(kind)
+        Image.fromarray(tex, "RGBA").save(pdir / f"{kind}.png", optimize=True)
+        print("wrote", pdir / f"{kind}.png")
 
 
 def load_textures_for_preview() -> None:
-    ALBEDO_TEX.clear()
-    NORMAL_TEX.clear()
-    ROUGH_TEX.clear()
-    for m in MATERIALS:
-        a = np.asarray(Image.open(OUT / f"{m['id']}_albedo.png").convert("RGB"), dtype=np.float32) / 255.0
-        n = np.asarray(Image.open(OUT / f"{m['id']}_normal.png").convert("RGBA"), dtype=np.float32) / 255.0
-        ALBEDO_TEX.append(a)
-        NORMAL_TEX.append(n[..., :2] * 2.0 - 1.0)
-        ROUGH_TEX.append(n[..., 3])
-
-
-def update_normal_tex() -> None:
-    pass
+    LAYER_TEX.clear()
+    for layer in LAYERS:
+        for v in range(VARIANTS):
+            name = layer_file(layer["id"], v)
+            ab = Image.open(OUT / f"{name}_albedo.{'png' if layer['style'] in CUTOUT_STYLES else 'jpg'}")
+            if ab.mode != "RGBA":
+                ab = ab.convert("RGBA")
+            albedo = np.asarray(ab, dtype=np.uint8)
+            nrm = np.asarray(Image.open(OUT / f"{name}_normal.jpg").convert("RGB"), dtype=np.uint8)
+            rgh = np.asarray(Image.open(OUT / f"{name}_roughness.jpg").convert("L"), dtype=np.uint8)
+            LAYER_TEX[(layer["id"], v)] = (albedo, nrm, rgh)
 
 
 def look_at(eye, target):
@@ -1135,48 +1704,49 @@ def look_at(eye, target):
     return eye, f, r, u
 
 
+def cell_hash(cell, type_id):
+    v = np.sin(
+        cell[:, 0].astype(np.float64) * 12.9898
+        + cell[:, 1].astype(np.float64) * 78.233
+        + cell[:, 2].astype(np.float64) * 37.719
+        + type_id.astype(np.float64) * 1.37
+    ) * 43758.5453
+    return (v - np.floor(v)).astype(np.float32)
+
+
 def render_voxels(
-    voxels: np.ndarray,
-    mats: np.ndarray,
+    types: np.ndarray,
     eye,
     target,
     width: int,
     height: int,
     fov_deg: float,
-    ortho_scale: float | None = None,
     sun=(0.35, -0.55, 0.76),
     sky_top=(0.38, 0.56, 0.86),
     sky_horizon=(0.78, 0.85, 0.92),
     fog_density: float = 0.006,
     ambient: float = 0.46,
+    plants=None,
 ) -> np.ndarray:
-    """Raycast a voxel grid. voxels: bool [nx, ny, nz]; mats: int [nx, ny, nz]."""
+    """Raycast a voxel grid. types: int [nx,ny,nz] with -1 for air, else block type id."""
     eye, f, r, u = look_at(eye, target)
     xs = (np.arange(width, dtype=np.float32) + 0.5) / width * 2 - 1
     ys = (np.arange(height, dtype=np.float32) + 0.5) / height * 2 - 1
     aspect = width / height
-    if ortho_scale is None:
-        tan_half = math.tan(math.radians(fov_deg) * 0.5)
-        dirs = (
-            f[None, None, :]
-            + r[None, None, :] * (xs[None, :, None] * aspect * tan_half)
-            - u[None, None, :] * (ys[:, None, None] * tan_half)
-        )
-        origins = np.broadcast_to(eye[None, None, :], dirs.shape).copy()
-    else:
-        dirs = np.broadcast_to(f[None, None, :], (height, width, 3)).astype(np.float32).copy()
-        origins = (
-            eye[None, None, :]
-            + r[None, None, :] * (xs[None, :, None] * aspect * ortho_scale * 0.5)
-            - u[None, None, :] * (ys[:, None, None] * ortho_scale * 0.5)
-        ).astype(np.float32)
+    tan_half = math.tan(math.radians(fov_deg) * 0.5)
+    dirs = (
+        f[None, None, :]
+        + r[None, None, :] * (xs[None, :, None] * aspect * tan_half)
+        - u[None, None, :] * (ys[:, None, None] * tan_half)
+    )
+    origins = np.broadcast_to(eye[None, None, :], dirs.shape).copy()
     dirs = dirs.reshape(-1, 3)
     origins = origins.reshape(-1, 3)
-    if ortho_scale is None:
-        dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
 
     n_pix = width * height
-    nx, ny, nz = voxels.shape
+    nx, ny, nz = types.shape
+    solid = types >= 0
     sun = np.asarray(sun, dtype=np.float32)
     sun /= np.linalg.norm(sun)
     eps = 1e-5
@@ -1187,12 +1757,12 @@ def render_voxels(
         + np.asarray(sky_top, dtype=np.float32)[None, :] * horiz[:, None]
     )
 
-    # Ray-box intersection to find the starting point.
     inv = 1.0 / np.where(np.abs(dirs) < eps, eps, dirs)
     t0 = (np.zeros(3, np.float32)[None, :] - origins) * inv
     t1 = (np.array([nx, ny, nz], np.float32)[None, :] - origins) * inv
     tmin = np.maximum.reduce(np.minimum(t0, t1), axis=1)
     tmax = np.minimum.reduce(np.maximum(t0, t1), axis=1)
+    enter_axis = np.argmax(np.minimum(t0, t1), axis=1)
     enter = (tmax > np.maximum(tmin, 0)) & np.isfinite(tmin)
 
     active = np.where(enter)[0]
@@ -1202,21 +1772,25 @@ def render_voxels(
     pos = o + d * t_start[:, None]
     cell = np.clip(np.floor(pos).astype(np.int32), 0, np.array([nx - 1, ny - 1, nz - 1]))
     step = np.where(d >= 0, 1, -1).astype(np.int32)
-    inv_abs = 1.0 / np.maximum(np.abs(d), eps)
+    d_safe = np.where(np.abs(d) < eps, eps, d)
+    inv_signed = 1.0 / d_safe
+    inv_abs = np.abs(inv_signed)
     t_delta = inv_abs
     next_bound = cell + (d >= 0)
-    t_max = (next_bound - pos) * inv_abs
+    t_max = (next_bound - pos) * inv_signed
 
     hit = np.zeros(len(active), dtype=bool)
     face_axis = np.full(len(active), -1, dtype=np.int32)
     hit_pos = np.zeros((len(active), 3), dtype=np.float32)
+    hit_t = np.full(len(active), 1e9, dtype=np.float32)
 
-    # Starting cells.
-    start_solid = voxels[cell[:, 0], cell[:, 1], cell[:, 2]]
+    # Starting cells (rays that enter the grid already inside a solid block).
+    start_solid = solid[cell[:, 0], cell[:, 1], cell[:, 2]]
     if np.any(start_solid):
         hit |= start_solid
-        face_axis[start_solid] = 2
+        face_axis[start_solid] = enter_axis[active][start_solid]
         hit_pos[start_solid] = pos[start_solid]
+        hit_t[start_solid] = t_start[start_solid]
 
     pending = np.where(~hit)[0]
     max_steps = int((nx + ny + nz) * 1.6) + 8
@@ -1237,154 +1811,308 @@ def render_voxels(
             & (c[:, 1] >= 0) & (c[:, 1] < ny)
             & (c[:, 2] >= 0) & (c[:, 2] < nz)
         )
-        solid = np.zeros(len(pending), dtype=bool)
-        solid[inside] = voxels[c[inside, 0], c[inside, 1], c[inside, 2]]
-        if np.any(solid):
-            hit_idx = pending[solid]
-            ax = axis[solid]
+        sol = np.zeros(len(pending), dtype=bool)
+        sol[inside] = solid[c[inside, 0], c[inside, 1], c[inside, 2]]
+        if np.any(sol):
+            hit_idx = pending[sol]
+            ax = axis[sol]
             hit[hit_idx] = True
             face_axis[hit_idx] = ax
-            t_hit = tm[solid, ax] - t_delta[hit_idx, ax]
+            t_hit = tm[sol, ax] - t_delta[hit_idx, ax]
+            hit_t[hit_idx] = t_hit
             hit_pos[hit_idx] = o[hit_idx] + d[hit_idx] * t_hit[:, None]
-        keep = inside & ~solid
+        keep = inside & ~sol
         pending = pending[keep]
 
     out = bg.copy()
+    pix_t = np.full(n_pix, 1e9, dtype=np.float32)
     local = np.where(hit)[0]
-    if len(local) == 0:
-        return (out.reshape(height, width, 3) * 255).astype(np.uint8)
+    if len(local) > 0:
+        pix_t[active[local]] = hit_t[local]
+    if len(local) > 0:
+        cells = cell[local]
+        ax = face_axis[local]
+        rows = np.arange(len(local))
+        normals = np.zeros((len(local), 3), dtype=np.float32)
+        normals[rows, ax] = -step[local, ax]
+        pos_h = hit_pos[local]
+        type_ids = types[cells[:, 0], cells[:, 1], cells[:, 2]]
 
-    cells = cell[local]
-    ax = face_axis[local]
-    normals = np.zeros((len(local), 3), dtype=np.float32)
-    rows = np.arange(len(local))
-    normals[rows, ax] = -step[local, ax]
-    pos_h = hit_pos[local]
-    mat_ids = mats[cells[:, 0], cells[:, 1], cells[:, 2]]
+        uu = np.where(ax == 0, pos_h[:, 1], pos_h[:, 0])
+        vv = np.where(ax == 2, pos_h[:, 1], pos_h[:, 2])
+        uu = uu - np.floor(uu)
+        vv = vv - np.floor(vv)
+        # Face-layer lookup and variant/rotation selection, same logic as the shader.
+        albedo = np.zeros((len(local), 4), dtype=np.float32)
+        nrm = np.zeros((len(local), 3), dtype=np.float32)
+        rough = np.full(len(local), 0.8, dtype=np.float32)
+        cutout = np.zeros(len(local), dtype=bool)
+        hsh = cell_hash(cells, type_ids)
+        var = (hsh * 8.0).astype(np.int32) % VARIANTS
+        hbits = (hsh * 64.0).astype(np.int32)
+        topf = normals[:, 2] > 0.5
+        botf = normals[:, 2] < -0.5
+        for t_id in np.unique(type_ids):
+            b = BLOCK_SPEC[int(t_id)]
+            sel_t = type_ids == t_id
+            sel_top = sel_t & topf
+            sel_bot = sel_t & botf
+            sel_side = sel_t & ~topf & ~botf
+            flags = (1 if b.get("rotated") else 0) | (2 if b.get("cutout") else 0)
+            if flags & 2:
+                cutout[sel_t] = True
+            for sel, layer_id in ((sel_top, b["top"]), (sel_bot, b["bottom"]), (sel_side, b["side"])):
+                if not np.any(sel):
+                    continue
+                idxs = np.where(sel)[0]
+                layer_variants = []
+                for v in range(VARIANTS):
+                    tex = LAYER_TEX[(layer_id, v)]
+                    layer_variants.append(tex)
+                if sel is sel_side and "rotated_layer" in b:
+                    use_rot = (hbits[idxs] & 2) != 0
+                    for v in range(VARIANTS):
+                        rottex = LAYER_TEX[(b["rotated_layer"], v)]
+                        for j, ii in enumerate(idxs):
+                            if use_rot[j] and var[ii] == v:
+                                layer_variants[v] = rottex
+                for j, ii in enumerate(idxs):
+                    a_img, n_img, r_img = layer_variants[var[ii]]
+                    uu_i = uu[ii]
+                    vv_i = vv[ii]
+                    hb = hbits[ii]
+                    # Rotate/mirror the tile coordinates.
+                    if topf[ii] or botf[ii]:
+                        rot = int(hb & 3)
+                        if rot == 1:
+                            uu_i, vv_i = vv_i, 1.0 - uu_i
+                        elif rot == 2:
+                            uu_i, vv_i = 1.0 - uu_i, 1.0 - vv_i
+                        elif rot == 3:
+                            uu_i, vv_i = 1.0 - vv_i, uu_i
+                        if (int(hb) & 4) != 0:
+                            uu_i = 1.0 - uu_i
+                    else:
+                        if flags & 1:
+                            if (int(hb) & 2) != 0:
+                                uu_i, vv_i = 1.0 - uu_i, 1.0 - vv_i
+                            if (int(hb) & 4) != 0:
+                                uu_i = 1.0 - uu_i
+                        else:
+                            if (int(hb) & 1) != 0:
+                                uu_i = 1.0 - uu_i
+                    tx = int(np.clip(uu_i * SIZE, 0, SIZE - 1))
+                    ty = int(np.clip((1.0 - vv_i) * SIZE, 0, SIZE - 1))
+                    px = a_img[ty, tx].astype(np.float32) / 255.0
+                    albedo[ii, :3] = px[:3]
+                    albedo[ii, 3] = px[3]
+                    nt = n_img[ty, tx].astype(np.float32) / 255.0 * 2.0 - 1.0
+                    rough[ii] = r_img[ty, tx].astype(np.float32) / 255.0
+                    nn = normals[ii]
+                    ax_i = ax[ii]
+                    t1 = np.zeros(3, dtype=np.float32)
+                    if ax_i == 0:
+                        t1[1] = 1.0
+                    elif ax_i == 1:
+                        t1[0] = 1.0
+                    else:
+                        t1[0] = 1.0
+                    t2 = np.cross(nn, t1)
+                    n3 = nn + t1 * nt[0] * 0.85 + t2 * (-nt[1]) * 0.85
+                    n3 /= max(float(np.linalg.norm(n3)), 1e-5)
+                    nrm[ii] = n3
 
-    # Face UVs in world units.
-    uu = np.where(ax == 0, pos_h[:, 1], pos_h[:, 0])
-    vv = np.where(ax == 2, pos_h[:, 1], pos_h[:, 2])
-    uu = uu - np.floor(uu)
-    vv = vv - np.floor(vv)
-    tx = np.clip((uu * SIZE).astype(np.int32), 0, SIZE - 1)
-    ty = np.clip(((1.0 - vv) * SIZE).astype(np.int32), 0, SIZE - 1)
+        ndl = np.clip(nrm @ sun, 0, 1)
+        sun_col = np.array([1.0, 0.96, 0.86], dtype=np.float32)
+        sky_col = np.array([0.55, 0.68, 0.86], dtype=np.float32)
 
-    albedo = np.empty((len(local), 3), dtype=np.float32)
-    nrm = np.empty((len(local), 3), dtype=np.float32)
-    rough = np.empty(len(local), dtype=np.float32)
-    for m_id in np.unique(mat_ids):
-        sel = mat_ids == m_id
-        im = int(m_id)
-        albedo[sel] = ALBEDO_TEX[im][ty[sel], tx[sel]]
-        ntx = NORMAL_TEX[im][ty[sel], tx[sel]]
-        nn = normals[sel]
-        ax_s = ax[sel]
-        t1 = np.zeros_like(nn)
-        t1[ax_s == 0, 1] = 1.0
-        t1[ax_s == 1, 0] = 1.0
-        t1[ax_s == 2, 0] = 1.0
-        t2 = np.cross(nn, t1)
-        n3 = nn + t1 * ntx[:, 0:1] * 0.85 + t2 * (-ntx[:, 1:2]) * 0.85
-        n3 /= np.maximum(np.linalg.norm(n3, axis=1, keepdims=True), 1e-5)
-        nrm[sel] = n3
-        rough[sel] = ROUGH_TEX[im][ty[sel], tx[sel]]
+        ao = np.ones(len(local), dtype=np.float32)
+        for off in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+            cc = cells + np.asarray(off, dtype=np.int32)
+            inside = (
+                (cc[:, 0] >= 0) & (cc[:, 0] < nx) & (cc[:, 1] >= 0) & (cc[:, 1] < ny)
+                & (cc[:, 2] >= 0) & (cc[:, 2] < nz)
+            )
+            occ = np.zeros(len(local), dtype=bool)
+            occ[inside] = solid[cc[inside, 0], cc[inside, 1], cc[inside, 2]]
+            ao -= 0.09 * occ.astype(np.float32)
+        ao = np.clip(ao, 0.42, 1.0)
 
-    ndl = np.clip(nrm @ sun, 0, 1)
-    sun_col = np.array([1.0, 0.96, 0.86], dtype=np.float32)
-    sky_col = np.array([0.55, 0.68, 0.86], dtype=np.float32)
+        shadow = np.ones(len(local), dtype=np.float32)
+        origin_s = pos_h + normals * 0.02
+        for k in range(1, 22):
+            p = origin_s + sun[None, :] * (k * 0.42)
+            ci = np.floor(p).astype(np.int32)
+            inside = (
+                (ci[:, 0] >= 0) & (ci[:, 0] < nx) & (ci[:, 1] >= 0) & (ci[:, 1] < ny)
+                & (ci[:, 2] >= 0) & (ci[:, 2] < nz)
+            )
+            occ = np.zeros(len(local), dtype=bool)
+            occ[inside] = solid[ci[inside, 0], ci[inside, 1], ci[inside, 2]]
+            shadow = np.where(occ, np.minimum(shadow, 0.58), shadow)
 
-    ao = np.ones(len(local), dtype=np.float32)
-    for off in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
-        cc = cells + np.asarray(off, dtype=np.int32)
-        inside = (
-            (cc[:, 0] >= 0) & (cc[:, 0] < nx) & (cc[:, 1] >= 0) & (cc[:, 1] < ny)
-            & (cc[:, 2] >= 0) & (cc[:, 2] < nz)
-        )
-        occ = np.zeros(len(local), dtype=bool)
-        occ[inside] = voxels[cc[inside, 0], cc[inside, 1], cc[inside, 2]]
-        ao -= 0.09 * occ.astype(np.float32)
-    ao = np.clip(ao, 0.42, 1.0)
+        # Roughness: glossy wet surfaces get a sun highlight, rough ones do not.
+        view = eye[None, :] - pos_h
+        view /= np.maximum(np.linalg.norm(view, axis=1, keepdims=True), 1e-5)
+        half = sun[None, :] + view
+        half /= np.maximum(np.linalg.norm(half, axis=1, keepdims=True), 1e-5)
+        ndh = np.clip(np.sum(nrm * half, axis=1), 0, 1)
+        gloss = np.power(ndh, 4.0 + (1.0 - rough) * 90.0) * (1.0 - rough) * (1.0 - rough) * shadow
+        spec = gloss[:, None] * sun_col[None, :] * 1.6
 
-    shadow = np.ones(len(local), dtype=np.float32)
-    origin_s = pos_h + normals * 0.02
-    for k in range(1, 18):
-        p = origin_s + sun[None, :] * (k * 0.42)
-        ci = np.floor(p).astype(np.int32)
-        inside = (
-            (ci[:, 0] >= 0) & (ci[:, 0] < nx) & (ci[:, 1] >= 0) & (ci[:, 1] < ny)
-            & (ci[:, 2] >= 0) & (ci[:, 2] < nz)
-        )
-        occ = np.zeros(len(local), dtype=bool)
-        occ[inside] = voxels[ci[inside, 0], ci[inside, 1], ci[inside, 2]]
-        shadow = np.where(occ, np.minimum(shadow, 0.62), shadow)
+        light = ambient * sky_col[None, :] * (0.6 + 0.4 * (1.0 - 0.4 * rough))[:, None] * ao[:, None] \
+            + sun_col[None, :] * (ndl * shadow * (0.68 + 0.32 * (1.0 - rough)))[:, None] * 0.95
+        lit = albedo[:, :3] * light + spec
 
-    light = ambient * sky_col[None, :] * ao[:, None] + sun_col[None, :] * (ndl * shadow)[:, None] * 0.95
-    lit = albedo * light
-    dist = np.linalg.norm(pos_h - o[local], axis=1)
-    fog = 1 - np.exp(-dist * fog_density)
-    lit = lit * (1 - fog[:, None]) + np.asarray(sky_horizon, dtype=np.float32)[None, :] * fog[:, None]
-    out[active[local]] = np.clip(lit, 0, 1)
-    return (out.reshape(height, width, 3) * 255 + 0.5).astype(np.uint8)
+        dist = np.linalg.norm(pos_h - o[local], axis=1)
+        fog = 1 - np.exp(-dist * fog_density)
+        lit = lit * (1 - fog[:, None]) + np.asarray(sky_horizon, dtype=np.float32)[None, :] * fog[:, None]
+        hit_pixels = active[local]
+        out[hit_pixels] = np.clip(lit, 0, 1)
+        # Leaf cutout: transparent texels show the sky.
+        transparent = cutout & (albedo[:, 3] < 0.45)
+        if np.any(transparent):
+            out[hit_pixels[transparent]] = bg[hit_pixels[transparent]]
+            pix_t[hit_pixels[transparent]] = 1e9
+
+    # Crossed plant models (two crossed quads per plant cell).
+    if plants:
+        plant_tex = {}
+        for kind in ("grass", "flower", "reed", "crop"):
+            tex = np.asarray(Image.open(plant_dir() / f"{kind}.png").convert("RGBA"), dtype=np.uint8)
+            plant_tex[kind] = tex
+        tan_half = math.tan(math.radians(fov_deg) * 0.5)
+        aspect = width / height
+
+        def project(p):
+            d = p - eye
+            zc = float(np.dot(d, f))
+            if zc <= 0.05:
+                return None
+            xs = float(np.dot(d, r)) / (zc * aspect * tan_half)
+            ys = -float(np.dot(d, u)) / (zc * tan_half)
+            return (int((xs + 1.0) * 0.5 * width), int((ys + 1.0) * 0.5 * height))
+
+        for (bx, by, bz, kind) in plants:
+            center = np.array([bx + 0.5, by + 0.5, bz + 0.5], dtype=np.float32)
+            tex = plant_tex[kind]
+            th, tw = tex.shape[:2]
+            for normal, horiz_axis, qwidth in (
+                (np.array([1.0, -1.0, 0.0], np.float32) / math.sqrt(2), np.array([1.0, 1.0, 0.0], np.float32) / math.sqrt(2), 0.92),
+                (np.array([1.0, 1.0, 0.0], np.float32) / math.sqrt(2), np.array([1.0, -1.0, 0.0], np.float32) / math.sqrt(2), 0.92),
+            ):
+                half = horiz_axis * (qwidth * 0.5)
+                corners = [
+                    center - half + np.array([0, 0, -0.5], np.float32),
+                    center + half + np.array([0, 0, -0.5], np.float32),
+                    center - half + np.array([0, 0, 0.5], np.float32),
+                    center + half + np.array([0, 0, 0.5], np.float32),
+                ]
+                proj = [project(c) for c in corners]
+                if any(q is None for q in proj):
+                    continue
+                x0 = max(0, min(q[0] for q in proj) - 2)
+                x1 = min(width - 1, max(q[0] for q in proj) + 2)
+                y0 = max(0, min(q[1] for q in proj) - 2)
+                y1 = min(height - 1, max(q[1] for q in proj) + 2)
+                if x1 < x0 or y1 < y0:
+                    continue
+                yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+                sub = (yy * width + xx).reshape(-1)
+                dsub = dirs[sub]
+                osub = origins[sub]
+                denom = dsub @ normal
+                valid_ray = np.abs(denom) > 1e-5
+                t = ((center[None, :] - osub) @ normal) / np.where(valid_ray, denom, 1.0)
+                good = valid_ray & (t > 1e-3) & (t < pix_t[sub])
+                if not np.any(good):
+                    continue
+                idx = sub[good]
+                p = origins[idx] + dirs[idx] * t[good, None]
+                uu = ((p - center[None, :]) @ horiz_axis) / qwidth + 0.5
+                vv = p[:, 2] - bz
+                inside = (uu >= 0) & (uu <= 1) & (vv >= 0) & (vv <= 1)
+                if not np.any(inside):
+                    continue
+                idx = idx[inside]
+                t_cur = t[good][inside]
+                uu = uu[inside]
+                vv = vv[inside]
+                tx = np.clip((uu * (tw - 1)).astype(np.int32), 0, tw - 1)
+                ty = np.clip(((1.0 - vv) * (th - 1)).astype(np.int32), 0, th - 1)
+                sample = tex[ty, tx].astype(np.float32) / 255.0
+                opaque = sample[:, 3] >= 0.45
+                if not np.any(opaque):
+                    continue
+                idx = idx[opaque]
+                sample = sample[opaque]
+                t_cur = t_cur[opaque]
+                p = origins[idx] + dirs[idx] * t_cur[:, None]
+                dist = np.linalg.norm(p - eye[None, :], axis=1)
+                fog = 1 - np.exp(-dist * fog_density)
+                lit = sample[:, :3] * (
+                    ambient * 0.9 * np.array([0.7, 0.82, 0.95], np.float32)[None, :]
+                    + sun_col[None, :] * 0.7
+                )
+                lit = lit * (1 - fog[:, None]) + np.asarray(sky_horizon, np.float32)[None, :] * fog[:, None]
+                out[idx] = np.clip(lit, 0, 1)
+                pix_t[idx] = t_cur
+
+    return (np.clip(out.reshape(height, width, 3), 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
-
-
-def make_preview_textures() -> None:
-    load_textures_for_preview()
-
-
-def render_block_grid() -> None:
-    """Preview 1: 8x8 block grid with one block of each material."""
-    load_textures_for_preview()
-    nx, ny = 8, 8
-    nz = 2
-    voxels = np.zeros((nx, ny, nz), dtype=bool)
-    mats = np.zeros((nx, ny, nz), dtype=np.int32)
-    # One flat block of each material, so every tile is readable.
-    order = list(range(len(MATERIALS)))
-    for i, m_id in enumerate(order):
-        x = i % nx
-        y = 7 - (i // nx)
-        voxels[x, y, 0] = True
-        mats[x, y, 0] = m_id
-    img = render_voxels(
-        voxels, mats,
-        eye=(nx * 0.5 - 0.5, -6.5, 11.5),
-        target=(nx * 0.5 - 0.5, ny * 0.5 - 0.5, 0.0),
-        width=1600, height=1000,
-        fov_deg=38,
-        sun=(0.42, -0.5, 0.76),
-        fog_density=0.0,
-        ambient=0.62,
-    )
-    out = Image.fromarray(img, "RGB")
+def _title(img_arr, text):
+    out = Image.fromarray(img_arr, "RGB")
     draw = ImageDraw.Draw(out)
     try:
         font = ImageFont.truetype("arial.ttf", 17)
     except Exception:
         font = ImageFont.load_default()
-    draw.rectangle([0, 0, 1600, 40], fill=(18, 20, 26))
-    draw.text((16, 9), f"Amalgam overworld textures - {len(MATERIALS)} unique materials, 512x512 albedo + normal, game-style sun and sky light", fill=(236, 232, 222), font=font)
+    draw.rectangle([0, 0, out.width, 40], fill=(18, 20, 26))
+    draw.text((16, 9), text, fill=(236, 232, 222), font=font)
+    return out
+
+
+def render_block_grid() -> None:
+    """Preview 1: 8x8 block grid with one block of each block type."""
+    load_textures_for_preview()
+    nx, ny, nz = 8, 10, 1
+    types = np.full((nx, ny, nz), -1, dtype=np.int32)
+    count = len(BLOCK_TYPES)
+    for i in range(count):
+        x = i % nx
+        y = ny - 1 - (i // nx)
+        types[x, y, 0] = i
+    img = render_voxels(
+        types,
+        eye=(nx * 0.5 - 0.5, -8.0, 13.0),
+        target=(nx * 0.5 - 0.5, ny * 0.5 - 0.6, 0.0),
+        width=1600, height=1000,
+        fov_deg=40,
+        sun=(0.42, -0.5, 0.76),
+        fog_density=0.0,
+        ambient=0.6,
+    )
+    out = _title(img, f"Amalgam overworld block textures - {len(LAYERS)} face layers x {VARIANTS} variants, {count} block types, exact top/bottom/side mapping, 8 position-picked variants")
     out.save(PREVIEWS / "overworld_textures_preview.png", optimize=True)
     print("wrote", PREVIEWS / "overworld_textures_preview.png")
 
 
 def render_scene() -> None:
-    """Preview 2: eye-height view of grass, dirt, stone and a tree trunk."""
+    """Preview 2: eye-height view of grass, dirt, stone, path, crops and an oak trunk."""
     load_textures_for_preview()
     nx, ny, nz = 44, 44, 28
-    voxels = np.zeros((nx, ny, nz), dtype=bool)
-    mats = np.zeros((nx, ny, nz), dtype=np.int32)
-    grass = MAT_INDEX["grass_top"]
-    grass_side = MAT_INDEX["grass_side"]
-    dirt = MAT_INDEX["dirt"]
-    stone = MAT_INDEX["stone"]
-    log = MAT_INDEX["log_oak"]
-    leaves = MAT_INDEX["leaves_oak"]
-    sand = MAT_INDEX["sand"]
+    types = np.full((nx, ny, nz), -1, dtype=np.int32)
+    grass = BLOCK_INDEX["grass"]
+    dirt = BLOCK_INDEX["dirt"]
+    stone = BLOCK_INDEX["stone"]
+    log = BLOCK_INDEX["log_oak"]
+    leaves = BLOCK_INDEX["leaves_oak"]
+    sand = BLOCK_INDEX["sand"]
+    path = BLOCK_INDEX["path"]
+    farmland = BLOCK_INDEX["farmland"]
+    crop_soil = BLOCK_INDEX["crop_soil"]
 
-    rng = np.random.default_rng(7)
     def h_at(x, y):
         base = 5 + 1.4 * math.sin(x * 0.28) * math.cos(y * 0.24) + 0.8 * math.sin((x + y) * 0.17)
         return int(round(3 + base))
@@ -1393,81 +2121,124 @@ def render_scene() -> None:
         for y in range(ny):
             h = h_at(x, y)
             for z in range(0, min(h, nz)):
-                voxels[x, y, z] = True
-                if z == h - 1:
-                    mats[x, y, z] = grass
-                elif z >= h - 3:
-                    mats[x, y, z] = dirt
-                elif z >= h - 6:
-                    mats[x, y, z] = dirt if (x * 3 + y * 5) % 7 < 3 else stone
-                else:
-                    mats[x, y, z] = stone
+                types[x, y, z] = grass if z == h - 1 else (dirt if z >= h - 3 else stone)
+
     # Stone outcrop on the right.
     for x in range(28, 36):
         for y in range(16, 28):
-            for z in range(0, 12):
-                d = ((x - 32) / 4.5) ** 2 + ((y - 22) / 5.5) ** 2 + ((z - 4) / 7.0) ** 2
+            for z in range(0, 13):
+                d = ((x - 32) / 4.5) ** 2 + ((y - 22) / 5.5) ** 2 + ((z - 4) / 7.2) ** 2
                 if d < 1.0:
-                    voxels[x, y, z] = True
-                    mats[x, y, z] = stone if z > 3 else dirt
-    # Tree trunk and canopy.
-    tx, ty = 19, 16
-    base_h = h_at(tx, ty)
-    for z in range(base_h, base_h + 9):
-        voxels[tx, ty, z] = True
-        mats[tx, ty, z] = log
-        voxels[tx + 1, ty, z] = True
-        mats[tx + 1, ty, z] = log
-        voxels[tx, ty + 1, z] = True
-        mats[tx + 1, ty + 1, z] = log
-    for x in range(tx - 4, tx + 6):
-        for y in range(ty - 4, ty + 6):
-            for z in range(base_h + 7, base_h + 13):
-                d = ((x - tx - 0.5) / 4.2) ** 2 + ((y - ty - 0.5) / 4.2) ** 2 + ((z - base_h - 9.5) / 3.2) ** 2
-                if d < 1.0 and (x * 7 + y * 13 + z * 5) % 11 != 0:
-                    voxels[x, y, z] = True
-                    mats[x, y, z] = leaves
-    # Small sand patch on the left near the camera.
-    for x in range(8, 16):
-        for y in range(6, 13):
-            h = h_at(x, y)
-            voxels[x, y, h - 1] = True
-            mats[x, y, h - 1] = sand
-    # Raised dirt bank in the middle ground so the dirt side is visible.
+                    types[x, y, z] = stone if z > 3 else dirt
+    # Raised dirt bank in the middle ground.
     for x in range(25, 35):
         for y in range(11, 14):
             h = h_at(x, y)
-            for z in range(h, h + 2):
-                voxels[x, y, z] = True
-                mats[x, y, z] = grass if z == h + 1 else dirt
-    # Cut a little edge of dirt/stone wall to show layers.
-    for y in range(28, 33):
-        for x in range(6, 14):
-            for z in range(0, h_at(x, y)):
-                voxels[x, y, z] = False
+            types[x, y, h] = dirt
+            types[x, y, h + 1] = grass
+    # Oak tree: trunk and canopy.
+    tx, ty = 19, 16
+    base_h = h_at(tx, ty)
+    for z in range(base_h, base_h + 10):
+        for dx in (0, 1):
+            for dy in (0, 1):
+                types[tx + dx, ty + dy, z] = log
+    for x in range(tx - 4, tx + 6):
+        for y in range(ty - 4, ty + 6):
+            for z in range(base_h + 8, base_h + 14):
+                d = ((x - tx - 0.5) / 4.2) ** 2 + ((y - ty - 0.5) / 4.2) ** 2 + ((z - base_h - 10.5) / 3.2) ** 2
+                if d < 1.0 and (x * 7 + y * 13 + z * 5) % 9 != 0:
+                    types[x, y, z] = leaves
+    # Sand patch left, path strip to the bank, crop plot right-front.
+    for x in range(8, 16):
+        for y in range(6, 13):
+            types[x, y, h_at(x, y) - 1] = sand
+    for y in range(6, 15):
+        for x in range(20, 23):
+            types[x, y, h_at(x, y) - 1] = path
+    for x in range(8, 15):
+        for y in range(14, 19):
+            h = h_at(x, y)
+            types[x, y, h - 1] = farmland
+            types[x, y, h] = crop_soil
+
+    # Crossed plant models: grass tufts, flowers, reeds and crops.
+    plants = []
+    rng = np.random.default_rng(11)
+    for x in range(4, 40):
+        for y in range(4, 40):
+            if (x, y) in ((tx, ty), (tx + 1, ty), (tx, ty + 1), (tx + 1, ty + 1)):
+                continue
+            top = types[x, y, :].max() if np.any(types[x, y, :] >= 0) else -1
+            hz = int(np.argmax(types[x, y, :][::-1] == -1)) if False else None
+            # find top solid z
+            solid_z = np.where(types[x, y, :] >= 0)[0]
+            if len(solid_z) == 0 or solid_z.max() + 1 >= nz:
+                continue
+            zt = int(solid_z.max())
+            surf = int(types[x, y, zt])
+            if surf == farmland:
+                if 8 <= x < 14 and 14 <= y < 18:
+                    plants.append((x, y, zt + 1, "crop"))
+                continue
+            if surf != grass:
+                continue
+            r = rng.random()
+            if r < 0.14:
+                plants.append((x, y, zt + 1, "grass"))
+            elif r < 0.19:
+                plants.append((x, y, zt + 1, "flower"))
+            elif r < 0.22 and 2 <= x <= 6 and 12 <= y <= 22:
+                plants.append((x, y, zt + 1, "reed"))
+            elif r < 0.24:
+                plants.append((x, y, zt + 1, "grass"))
 
     cam_z = h_at(22, 6) + 1.75
     img = render_voxels(
-        voxels, mats,
+        types,
         eye=(22.0, 6.0, cam_z),
-        target=(24.0, 20.0, cam_z - 1.2),
+        target=(23.0, 20.0, cam_z - 1.4),
         width=1600, height=1000,
         fov_deg=62,
         sun=(0.42, -0.48, 0.76),
         sky_top=(0.30, 0.50, 0.86),
         sky_horizon=(0.74, 0.84, 0.94),
         fog_density=0.012,
+        plants=plants,
     )
-    out = Image.fromarray(img, "RGB")
-    draw = ImageDraw.Draw(out)
-    try:
-        font = ImageFont.truetype("arial.ttf", 17)
-    except Exception:
-        font = ImageFont.load_default()
-    draw.rectangle([0, 0, 1600, 40], fill=(18, 20, 26))
-    draw.text((16, 9), "Amalgam overworld textures - player eye-height scene: grass, dirt, stone and an oak trunk", fill=(236, 232, 222), font=font)
+    out = _title(img, "Amalgam overworld block textures - eye-height scene: grass, dirt, stone, path, crops, oak trunk and crossed plant models")
     out.save(PREVIEWS / "overworld_scene_preview.png", optimize=True)
     print("wrote", PREVIEWS / "overworld_scene_preview.png")
+
+
+def render_closeup() -> None:
+    """Preview 3: grass block and stone block at one block distance."""
+    load_textures_for_preview()
+    nx, ny, nz = 3, 2, 1
+    types = np.full((nx, ny, nz), -1, dtype=np.int32)
+    types[0, 0, 0] = BLOCK_INDEX["grass"]
+    types[1, 0, 0] = BLOCK_INDEX["stone"]
+    types[2, 0, 0] = BLOCK_INDEX["planks_oak"]
+    types[0, 1, 0] = BLOCK_INDEX["dirt"]
+    types[1, 1, 0] = BLOCK_INDEX["stone_bricks"]
+    types[2, 1, 0] = BLOCK_INDEX["leaves_oak"]
+    plants = [(0, 0, 1, "grass"), (0, 1, 1, "flower")]
+    img = render_voxels(
+        types,
+        eye=(1.05, -2.75, 1.62),
+        target=(1.05, 0.35, 0.42),
+        width=1400, height=1000,
+        fov_deg=46,
+        sun=(0.55, -0.62, 0.56),
+        sky_top=(0.32, 0.52, 0.86),
+        sky_horizon=(0.74, 0.84, 0.94),
+        fog_density=0.0,
+        ambient=0.5,
+        plants=plants,
+    )
+    out = _title(img, "Amalgam overworld block textures - close up at one block distance: grass block, stone block, dirt, planks, bricks and leaf cluster")
+    out.save(PREVIEWS / "overworld_closeup_preview.png", optimize=True)
+    print("wrote", PREVIEWS / "overworld_closeup_preview.png")
 
 
 def main() -> None:
@@ -1477,10 +2248,12 @@ def main() -> None:
     args = parser.parse_args()
     if not args.previews:
         generate_textures()
+        write_plant_textures()
     if not args.textures:
         PREVIEWS.mkdir(parents=True, exist_ok=True)
         render_block_grid()
         render_scene()
+        render_closeup()
 
 
 if __name__ == "__main__":
