@@ -1142,6 +1142,7 @@ impl Client {
                     | ClientGeneral::SetViewDistance(_)
                     | ClientGeneral::BreakBlock(_)
                     | ClientGeneral::PlaceBlock(_, _)
+                    | ClientGeneral::PlaceBlockFromInventory { .. }
                     | ClientGeneral::ExitInGame
                     | ClientGeneral::PlayerPhysics { .. }
                     | ClientGeneral::UnlockSkill(_)
@@ -2209,6 +2210,21 @@ impl Client {
     pub fn remove_block(&mut self, pos: Vec3<i32>) {
         self.send_msg(ClientGeneral::BreakBlock(pos));
     }
+    /// Ask the server to place the block item in an inventory slot at `pos`.
+    /// The server resolves the block, consumes one item, and persists the edit.
+    pub fn place_block_from_inventory(
+        &mut self,
+        pos: Vec3<i32>,
+        slot: InvSlotId,
+        request_id: u64,
+    ) {
+        self.send_msg(ClientGeneral::PlaceBlockFromInventory {
+            pos,
+            slot,
+            request_id,
+        });
+    }
+
 
     pub fn collect_block(&mut self, pos: Vec3<i32>) {
         self.control_action(ControlAction::InventoryAction(InventoryAction::Collect(
@@ -3004,6 +3020,14 @@ impl Client {
             },
             ServerGeneral::Outcomes(outcomes) => {
                 frontend_events.extend(outcomes.into_iter().map(Event::Outcome))
+            },
+            ServerGeneral::TerrainEditResult { request_id, result } => match result {
+                Ok(sequence) => {
+                    tracing::trace!(request_id, sequence, "Terrain edit accepted");
+                },
+                Err(reason) => {
+                    tracing::trace!(request_id, ?reason, "Terrain edit refused");
+                },
             },
             ServerGeneral::Knockback(impulse) => {
                 self.state

@@ -10,7 +10,7 @@
 
 **Spec:** [docs/superpowers/specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md](../specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md)
 
-**Progress (2026-12-31):** Tasks 1-3 are in the working tree and pass `cargo check --offline -p veloren-server-cli -p veloren-voxygen`. They were not run or tested in a game. Task 4 (player placement intent), Task 5 (natural terrain mining), Task 6 policy enforcement in the edit handler, Task 7 rollback, and Task 8 roadmap alignment are open; Task 6's settings fields exist.
+**Progress (2026-12-31):** Tasks 1-7 are implemented in the working tree. `cargo check --offline -p veloren-server-cli -p veloren-voxygen`, the FTL syntax test, and the repo checks pass. Nothing was run or tested in a game. Still open: recipes for packed earth, turf, and sand blocks, snow and ice drops, journal compaction and pruning, and Task 8 (roadmap alignment).
 
 ## Global Constraints
 
@@ -61,7 +61,7 @@
 - [x] Add a versioned, length-framed journal record with a checksum and a monotonically increasing sequence.
 - [x] Store a stable world UUID and terrain schema version in a manifest under the selected terrain root.
 - [x] Replay complete records at startup, report and ignore only a truncated final record, and preserve corrupt snapshots under a distinct backup name.
-- [ ] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history. (Partly done 2026-12-31: unload snapshots keep three valid backups; the configurable rollback window waits for Task 7.)
+- [ ] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history. (Partly done 2026-12-31: unload snapshots keep three valid backups; rollback reads actor-attributed journal history. Journal compaction and pruning are still open.)
 - [x] Import existing `chunk_<x>_<y>.dat` files once, and mark migration complete only after the imported data can be reopened.
 - [x] Remove the experimental-only startup warning and make persistence initialize through the standard server startup path.
 - [x] Keep `VELOREN_TERRAIN` as the explicit terrain storage root and place each world under its UUID.
@@ -109,7 +109,7 @@
 - [x] Define the serializable block item payload and reject invalid combinations such as a filled kind paired with sprite-only placement data.
 - [x] Update item category, durability, tags, tooltip, and match behavior for `ItemKind::Block`.
 - [x] Add placeable definitions for the initial soil, sand, stone, and wood construction materials using existing Amalgam identifiers and colors.
-- [ ] Add recipes that convert the existing gatherable materials into those block items. (Partly done 2026-12-31: wood planks come from logs and stone blocks from stones. Packed earth, turf, and sand blocks have no source material until Task 5 adds natural-block drops.)
+- [ ] Add recipes that convert the existing gatherable materials into those block items. (Partly done 2026-12-31: wood planks come from logs and stone blocks from stones. Natural-block mining now drops packed earth, turf, and sand blocks, so those three blocks have a source; recipes for them, and snow and ice drops, remain open.)
 - [x] Add item images and item manifest entries so blocks display as inventory stacks in the current HUD.
 
 ### Task 4: Route Player Placement Through a Server-Validated Intent
@@ -128,13 +128,13 @@
 - Define `TerrainEditRejectReason::{InsufficientItems, InvalidItem, InvalidTarget, OutOfReach, ProtectedRegion, NoPermission, DuplicateRequest, StorageUnavailable}` in `common/net/src/msg/server.rs`; do not expose the server-internal `TerrainEditError` over the network.
 - Change `Client::place_block` to accept a position and inventory slot, not a raw `Block`.
 
-- [ ] Update protocol verification so the new intent is accepted only from an in-game game client.
-- [ ] Resolve the selected item from the server inventory and reject missing items, non-block items, invalid slots, and duplicate request IDs.
-- [ ] Check character control, alive state, target reach, world bounds, entity occupancy, replaceable target, protected region, and build permission.
-- [ ] Build the journal record from the server-resolved item block, old terrain block, character ID, and one-item consumption delta.
-- [ ] Commit the record before changing `BlockChange` or inventory, then return the sequence and authoritative inventory update.
-- [ ] Update `voxygen/src/session/mod.rs` to place the selected block item from the hotbar while leaving admin block copying and raw-block placement in admin mode.
-- [ ] Convert internal store errors into `TerrainEditRejectReason` and return localized messages for insufficient items, invalid target, out of range, protected region, missing permission, and storage failure.
+- [x] Update protocol verification so the new intent is accepted only from an in-game game client.
+- [x] Resolve the selected item from the server inventory and reject missing items, non-block items, invalid slots, and duplicate request IDs.
+- [x] Check character control, alive state, target reach, world bounds, entity occupancy, replaceable target, protected region, and build permission.
+- [x] Build the journal record from the server-resolved item block, old terrain block, character ID, and one-item consumption delta.
+- [x] Commit the record before changing `BlockChange` or inventory, then return the sequence and authoritative inventory update.
+- [x] Update `voxygen/src/session/mod.rs` to place the selected block item from the hotbar while leaving admin block copying and raw-block placement in admin mode.
+- [x] Convert internal store errors into `TerrainEditRejectReason` and return localized messages for insufficient items, invalid target, out of range, protected region, missing permission, and storage failure.
 
 ### Task 5: Extend Existing Mining to Natural Terrain and Persist Player Edits
 
@@ -151,13 +151,13 @@
 - Keep `MineBlockEvent` as the server-side entry point and make it commit the final before/after block mutation through `TerrainEditStore`.
 - Keep existing `Item::try_reclaim_from_block` and sprite mining skill progression for already-supported ore and gem sprites.
 
-- [ ] Add mining rules for ordinary earth, sand, grass, wood, snow, ice, and rock blocks, assigning shovel, axe, or pick tools by material.
-- [ ] Add deterministic material drops for those ordinary blocks and retain existing sprite ore and gem drop rules.
-- [ ] Track transient mining damage for filled terrain without using the block’s RGB bytes as damage storage.
-- [ ] Validate the player’s equipped tool and target reach on the server before each mining hit.
-- [ ] Commit the final mined block mutation and actor attribution through `TerrainEditStore` before broadcasting `Outcome::BreakBlock`.
-- [ ] Preserve the current collectible item entity behavior when an inventory is full.
-- [ ] Keep mining progress transient; after restart, a mined block stays removed and an incomplete mining action has no terrain effect.
+- [x] Add mining rules for ordinary earth, sand, grass, wood, snow, ice, and rock blocks, assigning shovel, axe, or pick tools by material.
+- [ ] Add deterministic material drops for those ordinary blocks and retain existing sprite ore and gem drop rules. (Partly done 2026-12-31: earth, grass, sand, rock, and weak rock drop existing items; wood drops wood logs; snow and ice are mineable with the right tool but drop no item yet because no suitable existing item exists and the shared item manifests belong to the Seamcraft work.)
+- [x] Track transient mining damage for filled terrain without using the block’s RGB bytes as damage storage.
+- [x] Validate the player’s equipped tool and target reach on the server before each mining hit.
+- [x] Commit the final mined block mutation and actor attribution through `TerrainEditStore` before broadcasting `Outcome::BreakBlock`.
+- [x] Preserve the current collectible item entity behavior when an inventory is full.
+- [x] Keep mining progress transient; after restart, a mined block stays removed and an incomplete mining action has no terrain effect.
 
 ### Task 6: Add Player Editing Policy and Bounded Server Limits
 
@@ -173,11 +173,11 @@
 - Singleplayer settings choose `ServerWide`; multiplayer defaults to `Disabled`.
 - Existing `CanBuild` area grants authorize both mining and placement under `BuildAreas`.
 
-- [ ] Add serde-compatible policy and limit fields to `GameplaySettings` and its default implementation.
-- [ ] Set the singleplayer server’s settings to `ServerWide` without relying on client-provided mode claims.
-- [ ] Enforce policy, area membership, edit-rate limit, and storage quota in the authoritative server handler.
-- [ ] Preserve existing `/permit_build` and revoke commands, and add a documented admin setting for server-wide building.
-- [ ] Log refused operations with player, position, and rejection reason without recording terrain changes.
+- [x] Add serde-compatible policy and limit fields to `GameplaySettings` and its default implementation.
+- [x] Set the singleplayer server’s settings to `ServerWide` without relying on client-provided mode claims.
+- [x] Enforce policy, area membership, edit-rate limit, and storage quota in the authoritative server handler.
+- [x] Preserve existing `/permit_build` and revoke commands, and add a documented admin setting for server-wide building.
+- [x] Log refused operations with player, position, and rejection reason without recording terrain changes.
 
 ### Task 7: Add Actor-Aware Rollback and Admin Editing Audit
 
@@ -192,11 +192,11 @@
 - Add store operation `apply_rollback(preview) -> Result<RollbackResult, TerrainEditError>`.
 - Rollback reverts a cell only when its current block equals the recorded after-state.
 
-- [ ] Preserve actor, timestamp, area, position, and before/after block data in every player and admin record.
-- [ ] Add an admin command that accepts a player name, bounded `BuildArea`, and time window.
-- [ ] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback.
-- [ ] Commit rollback mutations through the same store, preserving a new audit record for the rollback itself.
-- [ ] Add localized help, preview, success, conflict, and unavailable-history messages.
+- [x] Preserve actor, timestamp, area, position, and before/after block data in every player and admin record. (Records store actor, timestamp, character ID, position, and before/after blocks; area membership is derived from the position against build areas.)
+- [x] Add an admin command that accepts a player name, bounded `BuildArea`, and time window.
+- [x] Print preview counts for matched cells, later-edit conflicts, and unavailable history before applying rollback.
+- [x] Commit rollback mutations through the same store, preserving a new audit record for the rollback itself.
+- [x] Add localized help, preview, success, conflict, and unavailable-history messages.
 
 ### Task 8: Align the Roadmap and Record the Sandbox Exit Gate
 

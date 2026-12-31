@@ -114,3 +114,14 @@ hud-init-stage-client-requesting-plugins = [{ -client }]: Requesting Plugins...
 hud-init-stage-render-pipeline = Creating render pipeline ({ $done }/{ $total })
 
 hud-tutorial-disable = Permanently disable tutorial hints
+
+hud-edit-refused-no_permission = You do not have permission to edit terrain here.
+hud-edit-refused-protected_region = This area is protected. You can only edit inside your build areas.
+hud-edit-refused-insufficient_items = You do not have the item needed to place that block.
+hud-edit-refused-invalid_item = The selected item is not a placeable block.
+hud-edit-refused-invalid_target = That block cannot be placed or mined there.
+hud-edit-refused-out_of_reach = That block is too far away.
+hud-edit-refused-duplicate_request = That edit request was already handled.
+hud-edit-refused-storage_unavailable = Terrain storage is unavailable. The edit was not saved.
+hud-edit-refused-rate_limited = You are editing too quickly. Wait a moment.
+hud-edit-refused-edit_limit = The stored edit limit was reached. An admin must clear old edits.

@@ -8,8 +8,9 @@ pub use common::event::{
     ExitIngameEvent, ExplosionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
     InitializeCharacterEvent, InitializeSpectatorEvent, InitiateInviteEvent, InventoryManipEvent,
     InviteResponseEvent, KillEvent, KnockbackEvent, LandOnGroundEvent, MakeAdminEvent,
-    MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PoiseChangeEvent, PossessEvent,
-    ProcessTradeActionEvent, RegrowHeadEvent, RemoveLightEmitterEvent, RequestSiteInfoEvent,
+    MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PlaceBlockIntentEvent,
+    PoiseChangeEvent, PossessEvent, ProcessTradeActionEvent, RegrowHeadEvent,
+    RemoveLightEmitterEvent, RequestSiteInfoEvent,
     RespawnEvent, SetBattleModeEvent, SetLanternEvent, SetPetStayEvent, ShockwaveEvent, ShootEvent,
     SoundEvent, StartInteractionEvent, StartTeleportingEvent, SummonBeamPillarsEvent, TamePetEvent,
     TeleportToEvent, TeleportToPositionEvent, ThrowEvent, ToggleSpriteLightEvent, TransformEvent,
@@ -73,6 +74,7 @@ macro_rules! server_events {
             MineBlockEvent
             TeleportToEvent
             SoundEvent
+            PlaceBlockIntentEvent
             CreateSpriteEvent
             TamePetEvent
             EntityAttackedHookEvent

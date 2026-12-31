@@ -193,6 +193,7 @@ impl Client {
                     | ServerGeneral::GroupInventoryUpdate(_, _)
                     | ServerGeneral::Dialogue(_, _)
                     | ServerGeneral::SetViewDistance(_)
+                    | ServerGeneral::TerrainEditResult { .. }
                     | ServerGeneral::Outcomes(_)
                     | ServerGeneral::Knockback(_)
                     | ServerGeneral::SiteEconomy(_)

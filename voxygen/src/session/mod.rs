@@ -18,11 +18,11 @@ use common::{
     comp::{
         self, CharacterActivity, CharacterState, ChatType, Content, Fluid, InputKind,
         InventoryUpdateEvent, Pos, PresenceKind, Stats, UtteranceKind, Vel,
-        inventory::slot::{EquipSlot, Slot},
+        inventory::slot::{EquipSlot, InvSlotId, Slot},
         invite::InviteKind,
         item::{ItemDesc, tool::ToolKind},
     },
-    consts::MAX_MOUNT_RANGE,
+    consts::{MAX_INTERACT_RANGE, MAX_MOUNT_RANGE},
     event::UpdateCharacterMetadata,
     link::Is,
     mounting::{Mount, VolumePos},
@@ -105,6 +105,7 @@ pub struct SessionState {
     inputs: comp::ControllerInputs,
     inputs_state: HashSet<GameInput>,
     selected_block: Block,
+    next_edit_request_id: u64,
     walk_forward_dir: Vec2<f32>,
     walk_right_dir: Vec2<f32>,
     free_look: bool,
@@ -185,6 +186,9 @@ impl SessionState {
             free_look: false,
             freecam_pos: Vec3::zero(),
             auto_walk: false,
+            next_edit_request_id: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |elapsed| elapsed.as_nanos() as u64),
             walking_speed: false,
             camera_clamp: false,
             zoom_lock: false,
@@ -675,7 +679,12 @@ impl PlayState for SessionState {
                     .get(player_entity)
                     .and_then(|inv| inv.equipped(EquipSlot::ActiveMainhand))
                     .and_then(|item| item.tool_info())
-                    .filter(|tool_kind| matches!(tool_kind, ToolKind::Pick | ToolKind::Shovel))
+                    .filter(|tool_kind| {
+                        matches!(
+                            tool_kind,
+                            ToolKind::Pick | ToolKind::Shovel | ToolKind::Axe
+                        )
+                    })
             } else {
                 None
             };
@@ -686,7 +695,7 @@ impl PlayState for SessionState {
                     &client,
                     cam_pos,
                     cam_dir,
-                    can_build,
+                    can_build || selected_block_slot.is_some(),
                     active_mine_tool,
                     self.viewpoint_entity().0,
                 );
@@ -710,6 +719,18 @@ impl PlayState for SessionState {
                                 Some(*entity)
                             } else {
                                 None
+            // The selected hotbar item enables placement when it is a block item.
+            let selected_block_slot: Option<InvSlotId> = {
+                let inventories = client.inventories();
+                self.hud.selected_hotbar_inventory_item().and_then(|hash| {
+                    let inventory = inventories.get(player_entity)?;
+                    let slot = inventory.get_slot_from_hash(hash)?;
+                    inventory
+                        .get(slot)
+                        .and_then(|item| item.block_placement().map(|_| slot))
+                })
+            };
+
                             }
                         })
                         .collect::<HashSet<_>>();
@@ -720,6 +741,30 @@ impl PlayState for SessionState {
                 },
                 Err(error) => {
                     tracing::trace!(?error, "Getting interactables failed");
+            // Normal placement is limited to interaction reach; admin build mode
+            // keeps the long target range.
+            let build_target = build_target.filter(|build_target| {
+                can_build || {
+                    client
+                        .state()
+                        .read_storage::<comp::Pos>()
+                        .get(player_entity)
+                        .is_some_and(|pos| {
+                            let scale = client
+                                .state()
+                                .read_storage::<comp::Scale>()
+                                .get(player_entity)
+                                .map_or(1.0, |scale| scale.0);
+                            let eye_height = client
+                                .state()
+                                .read_storage::<comp::Body>()
+                                .get(player_entity)
+                                .map_or(1.6, |body| body.eye_height(scale));
+                            let eye = pos.0 + Vec3::unit_z() * eye_height;
+                            eye.distance(build_target.kind.0) <= MAX_INTERACT_RANGE + 0.5
+                        })
+                }
+            });
                     self.interactables = Default::default()
                 },
             }
@@ -809,12 +854,30 @@ impl PlayState for SessionState {
                             GameInput::Secondary => {
                                 self.walking_speed = false;
                                 let mut client = self.client.borrow_mut();
-                                if let Some(build_target) = build_target.filter(|_| state) {
-                                    let selected_pos = build_target.kind.0;
-                                    client.place_block(
-                                        selected_pos.map(|p| p.floor() as i32),
-                                        self.selected_block,
-                                    );
+                                if let Some(build_target) =
+                                    build_target.filter(|_| state && can_build)
+                                {
+                                    let selected_pos =
+                                        build_target.kind.0.map(|p| p.floor() as i32);
+                                    if can_build {
+                                        client.place_block(selected_pos, self.selected_block);
+                                    } else if let Some(slot) = selected_block_slot {
+                                        let request_id = self.next_edit_request_id;
+                                        self.next_edit_request_id =
+                                            self.next_edit_request_id.wrapping_add(1);
+                                        client.place_block_from_inventory(
+                                            selected_pos,
+                                            slot,
+                                            request_id,
+                                        );
+                                    } else {
+                                        client.handle_input(
+                                            InputKind::Secondary,
+                                            state,
+                                            default_select_pos,
+                                            self.target_entity,
+                                        );
+                                    }
                                 } else {
                                     client.handle_input(
                                         InputKind::Secondary,

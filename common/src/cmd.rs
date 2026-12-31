@@ -378,6 +378,7 @@ pub enum ServerChatCommand {
     Buff,
     Build,
     Campfire,
+    Class,
     ClearPersistedTerrain,
     CreateLocation,
     DeathEffect,
@@ -433,6 +434,7 @@ pub enum ServerChatCommand {
     Respawn,
     RevokeBuild,
     RevokeBuildAll,
+    RollbackEdits,
     RtsimChunk,
     RtsimInfo,
     RtsimNpc,
@@ -907,6 +909,15 @@ impl ServerChatCommand {
                 vec![Message(Optional)],
                 Content::localized("command-say-desc"),
                 None,
+            ServerChatCommand::RollbackEdits => cmd(
+                vec![
+                    PlayerName(Required),
+                    Any("area", Required),
+                    Integer("minutes", 60, Required),
+                ],
+                Content::localized("command-rollback_edits-desc"),
+                Some(Admin),
+            ),
             ),
             ServerChatCommand::ServerPhysics => cmd(
                 vec![
@@ -1244,6 +1255,7 @@ impl ServerChatCommand {
             ServerChatCommand::Tell => "tell",
             ServerChatCommand::Time => "time",
             ServerChatCommand::TimeScale => "time_scale",
+            ServerChatCommand::RollbackEdits => "rollback_edits",
             ServerChatCommand::Tp => "tp",
             ServerChatCommand::RtsimTp => "rtsim_tp",
             ServerChatCommand::RtsimInfo => "rtsim_info",

@@ -1376,6 +1376,14 @@ pub struct Hud {
 }
 
 impl Hud {
+    /// Item hash linked in the currently selected hotbar slot, if any.
+    pub fn selected_hotbar_inventory_item(&self) -> Option<u64> {
+        match self.hotbar.get(self.hotbar.currently_selected_slot) {
+            Some(hotbar::SlotContents::Inventory(hash, _)) => Some(hash),
+            _ => None,
+        }
+    }
+
     pub fn new(
         global_state: &mut GlobalState,
         persisted_state: Rc<RefCell<PersistedHudState>>,

@@ -77,6 +77,7 @@ impl Sys {
         maybe_admin: &Option<&Admin>,
         time_for_vd_changes: Instant,
         msg: ClientGeneral,
+        player: Option<&Player>,
         player_physics: &mut Option<(Pos, Vel, Ori)>,
     ) -> Result<(), crate::error::Error> {
         let presence = match maybe_presence.as_deref_mut() {
@@ -158,6 +159,18 @@ impl Sys {
             },
             ClientGeneral::BreakBlock(pos) => {
                 if let Some(comp_can_build) = can_build.get(entity)
+            ClientGeneral::PlaceBlockFromInventory {
+                pos,
+                slot,
+                request_id,
+            } => {
+                emitters.emit(event::PlaceBlockIntentEvent {
+                    entity,
+                    pos,
+                    slot,
+                    request_id,
+                });
+            },
                     && comp_can_build.enabled
                 {
                     for area in comp_can_build.build_areas.iter() {
@@ -179,8 +192,13 @@ impl Sys {
                                             .commit(crate::terrain_persistence::TerrainEditRecord {
                                                 world_id: common::uuid::Uuid::nil(),
                                                 sequence: 0,
-                                                actor: format!("entity:{entity:?}"),
-                                                character_id: None,
+                                                actor: crate::terrain_editing::actor_for(
+                                                    player, entity,
+                                                ),
+                                                character_id: presence
+                                                    .kind
+                                                    .character_id()
+                                                    .map(|character_id| character_id.0),
                                                 timestamp_millis: 0,
                                                 blocks: vec![
                                                     crate::terrain_persistence::BlockMutation {
@@ -237,8 +255,13 @@ impl Sys {
                                             .commit(crate::terrain_persistence::TerrainEditRecord {
                                                 world_id: common::uuid::Uuid::nil(),
                                                 sequence: 0,
-                                                actor: format!("entity:{entity:?}"),
-                                                character_id: None,
+                                                actor: crate::terrain_editing::actor_for(
+                                                    player, entity,
+                                                ),
+                                                character_id: presence
+                                                    .kind
+                                                    .character_id()
+                                                    .map(|character_id| character_id.0),
                                                 timestamp_millis: 0,
                                                 blocks: vec![
                                                     crate::terrain_persistence::BlockMutation {
@@ -503,6 +526,7 @@ impl<'a> System<'a> for Sys {
                             &mut player_physics,
                         )
                     });
+                            maybe_player,
 
                     if let Some((new_pos, new_vel, new_ori)) = player_physics
                         && let Some(old_pos) = pos.as_deref_mut()

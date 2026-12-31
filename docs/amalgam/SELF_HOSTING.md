@@ -154,6 +154,8 @@ and restart the server. The fields that matter most:
 | `query_address` | UDP 14006 | Server query port; optional |
 | `moderation.automod` | `false` | Enable chat filtering |
 | `moderation.banned_words_files` | `[]` | Word lists in `server_config` |
+| `gameplay.player_edit_policy` | `Disabled` | Ordinary player terrain edits: `Disabled`, `ServerWide`, or `BuildAreas` (uses `/permit_build` areas). Singleplayer uses `ServerWide`; admins in `/build` mode can still edit. |
+| `gameplay.player_edit_limits` | `max_edits_per_second: 8`, `max_stored_edits: 100000` | Per-player edit rate limit and stored edit limit for player edits. `/rollback_edits <player> <area> <minutes>` previews and applies a safe rollback. |
 
 Other files in `server_config`: `description.ron`, `admins.ron`,
 `whitelist.ron`, `banlist.ron`.

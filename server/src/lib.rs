@@ -31,6 +31,7 @@ pub mod state_ext;
 pub mod sys;
 #[cfg(feature = "persistent_world")]
 pub mod terrain_persistence;
+mod terrain_editing;
 #[cfg(not(feature = "worldgen"))] mod test_world;
 
 #[cfg(feature = "worldgen")] mod weather;
@@ -369,6 +370,9 @@ impl Server {
         state.ecs_mut().insert(RecentClientIPs::default());
         state.ecs_mut().insert(settings.clone());
         state.ecs_mut().insert(editable_settings);
+        state
+            .ecs_mut()
+            .insert(terrain_editing::PlayerEditGuard::default());
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });

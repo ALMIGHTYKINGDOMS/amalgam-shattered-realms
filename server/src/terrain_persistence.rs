@@ -83,6 +83,36 @@ pub struct TerrainEditRecord {
     pub inventory_delta: Option<InventoryDelta>,
 }
 
+/// Plan for an actor-aware rollback of stored terrain edits.
+#[derive(Clone, Debug)]
+pub struct RollbackPreview {
+    /// Cells that can be restored, in rollback order.
+    pub mutations: Vec<BlockMutation>,
+    /// Matching edits whose cell no longer matches the recorded after-state.
+    pub conflicts: usize,
+    /// Matching edits that cannot be reverted because history is missing.
+    pub unavailable: usize,
+    /// Actor filter used to build this preview.
+    pub actor: Option<String>,
+    /// Region filter used to build this preview.
+    pub region: Option<Aabb<i32>>,
+    /// Only edits at or after this Unix timestamp in milliseconds are included.
+    pub since_millis: u64,
+}
+
+/// Result of committing a rollback.
+#[derive(Clone, Debug, Default)]
+pub struct RollbackResult {
+    /// Sequence number of the rollback audit record.
+    pub sequence: u64,
+    /// Number of cells restored.
+    pub reverted: usize,
+    /// Matching edits skipped because of later edits.
+    pub conflicts: usize,
+    /// Restored cells to apply to live terrain.
+    pub mutations: Vec<BlockMutation>,
+}
+
 /// Failures that prevent a terrain edit from being acknowledged.
 #[derive(Debug)]
 pub enum TerrainEditError {
@@ -411,6 +441,111 @@ impl TerrainPersistence {
     pub fn world_id(&self) -> common::uuid::Uuid { self.world_id }
 
     pub fn latest_sequence(&self) -> u64 { self.next_sequence.saturating_sub(1) }
+
+    /// Number of records currently stored in the world journal.
+    pub fn record_count(&self) -> u64 { self.records.len() as u64 }
+
+    fn plan_rollback(
+        &self,
+        actor: Option<&str>,
+        region: Option<Aabb<i32>>,
+        since_millis: u64,
+    ) -> RollbackPreview {
+        // Current block for every cell touched by the journal.
+        let mut simulated: HashMap<Vec3<i32>, Block> = HashMap::default();
+        for record in &self.records {
+            for mutation in &record.blocks {
+                simulated.insert(mutation.pos, mutation.after);
+            }
+        }
+
+        let mut mutations = Vec::new();
+        let mut conflicts = 0_usize;
+        for record in self.records.iter().rev() {
+            if actor.is_some_and(|actor| record.actor != actor) {
+                continue;
+            }
+            if record.timestamp_millis < since_millis {
+                continue;
+            }
+            for mutation in record.blocks.iter().rev() {
+                if region.is_some_and(|region| !region.contains_point(mutation.pos)) {
+                    continue;
+                }
+                let current = simulated.get(&mutation.pos).copied();
+                if current == Some(mutation.after) {
+                    simulated.insert(mutation.pos, mutation.before);
+                    mutations.push(BlockMutation {
+                        pos: mutation.pos,
+                        before: mutation.after,
+                        after: mutation.before,
+                    });
+                } else {
+                    conflicts += 1;
+                }
+            }
+        }
+
+        RollbackPreview {
+            mutations,
+            conflicts,
+            unavailable: 0,
+            actor: actor.map(str::to_owned),
+            region,
+            since_millis,
+        }
+    }
+
+    /// Plan an actor-aware rollback without changing the store.
+    ///
+    /// A cell is reverted only when its current block still equals the
+    /// recorded after-state of the matching edit. Later edits to the same cell
+    /// are reported as conflicts and stay untouched.
+    pub fn preview_rollback(
+        &self,
+        actor: Option<&str>,
+        region: Option<Aabb<i32>>,
+        since_millis: u64,
+    ) -> RollbackPreview { self.plan_rollback(actor, region, since_millis) }
+
+    /// Revalidate a rollback preview against the journal, commit the restored
+    /// blocks as a new audit record for the administrator, and return the
+    /// mutations to apply to live terrain.
+    pub fn apply_rollback(
+        &mut self,
+        preview: &RollbackPreview,
+        admin_actor: &str,
+    ) -> Result<RollbackResult, TerrainEditError> {
+        let plan = self.plan_rollback(
+            preview.actor.as_deref(),
+            preview.region,
+            preview.since_millis,
+        );
+        if plan.mutations.is_empty() {
+            return Ok(RollbackResult {
+                sequence: self.latest_sequence(),
+                reverted: 0,
+                conflicts: plan.conflicts,
+                mutations: Vec::new(),
+            });
+        }
+        let reverted = plan.mutations.len();
+        let sequence = self.commit(TerrainEditRecord {
+            world_id: common::uuid::Uuid::nil(),
+            sequence: 0,
+            actor: admin_actor.to_owned(),
+            character_id: None,
+            timestamp_millis: 0,
+            blocks: plan.mutations.clone(),
+            inventory_delta: None,
+        })?;
+        Ok(RollbackResult {
+            sequence,
+            reverted,
+            conflicts: plan.conflicts,
+            mutations: plan.mutations,
+        })
+    }
 
     pub fn pending_inventory_deltas(
         &self,

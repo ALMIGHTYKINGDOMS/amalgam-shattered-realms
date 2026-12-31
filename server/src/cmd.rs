@@ -210,6 +210,7 @@ fn do_command(
         ServerChatCommand::RevokeBuild => handle_revoke_build,
         ServerChatCommand::RevokeBuildAll => handle_revoke_build_all,
         ServerChatCommand::Safezone => handle_safezone,
+        ServerChatCommand::RollbackEdits => handle_rollback_edits,
         ServerChatCommand::Say => handle_say,
         ServerChatCommand::ServerPhysics => handle_server_physics,
         ServerChatCommand::SetBodyType => handle_set_body_type,
@@ -1035,6 +1036,22 @@ fn persist_admin_block_edit(
     #[cfg(feature = "persistent_world")]
     {
         let mut terrain_persistence = server
+        let (actor_name, character_id) = {
+            let ecs = server.state.ecs();
+            let actor_name = ecs
+                .read_storage::<comp::Player>()
+                .get(actor)
+                .map_or_else(
+                    || format!("entity:{actor:?}"),
+                    |player| format!("player:{}", player.uuid()),
+                );
+            let character_id = ecs
+                .read_storage::<comp::Presence>()
+                .get(actor)
+                .and_then(|presence| presence.kind.character_id())
+                .map(|character_id| character_id.0);
+            (actor_name, character_id)
+        };
             .state
             .ecs()
             .try_fetch_mut::<crate::TerrainPersistence>();
@@ -1045,8 +1062,8 @@ fn persist_admin_block_edit(
             .commit(crate::terrain_persistence::TerrainEditRecord {
                 world_id: common::uuid::Uuid::nil(),
                 sequence: 0,
-                actor: format!("entity:{actor:?}"),
-                character_id: None,
+                actor: actor_name,
+                character_id,
                 timestamp_millis: 0,
                 blocks: vec![crate::terrain_persistence::BlockMutation { pos, before, after }],
                 inventory_delta: None,
@@ -2698,6 +2715,129 @@ fn handle_clear_persisted_terrain(
 }
 
 fn handle_safezone(
+#[cfg(feature = "persistent_world")]
+fn handle_rollback_edits(
+    server: &mut Server,
+    client: EcsEntity,
+    _target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let (Some(player_name), Some(area_name), Some(minutes)) =
+        parse_cmd_args!(args, String, String, u32)
+    else {
+        return Err(action.help_content());
+    };
+    if minutes == 0 {
+        return Err(action.help_content());
+    }
+    let (_target_entity, target_uuid) = find_alias(server.state.ecs(), &player_name, true)?;
+    let bb_id = area(server, &area_name, "build")?;
+    let region = {
+        let build_areas = server
+            .state
+            .ecs()
+            .read_resource::<AreasContainer<BuildArea>>();
+        *build_areas.areas().get(bb_id).ok_or_else(|| {
+            Content::localized_with_args("command-area-not-found", [("area", area_name.clone())])
+        })?
+    };
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let since_ms = now_ms.saturating_sub(u64::from(minutes).saturating_mul(60_000));
+    let actor = format!("player:{target_uuid}");
+    let admin_actor = format!(
+        "admin:{}",
+        uuid(server, client, "client")
+            .map_or_else(|_| "console".to_owned(), |uuid| uuid.to_string())
+    );
+    let (preview, result) = {
+        let mut terrain_persistence = server
+            .state
+            .ecs()
+            .try_fetch_mut::<crate::terrain_persistence::TerrainPersistence>();
+        let Some(terrain_persistence) = terrain_persistence.as_mut() else {
+            return Err(Content::localized(
+                "command-experimental-terrain-persistence-disabled",
+            ));
+        };
+        let preview = terrain_persistence.preview_rollback(Some(&actor), Some(region), since_ms);
+        let result = terrain_persistence
+            .apply_rollback(&preview, &admin_actor)
+            .map_err(|error| {
+                Content::localized_with_args(
+                    "command-rollback-edits-failed",
+                    [("error", error.to_string())],
+                )
+            })?;
+        (preview, result)
+    };
+    let matched = (preview.mutations.len() + preview.conflicts) as u64;
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::localized_with_args(
+                "command-rollback-edits-preview",
+                [
+                    ("matched", matched),
+                    ("conflicts", preview.conflicts as u64),
+                    ("unavailable", preview.unavailable as u64),
+                ],
+            ),
+        ),
+    );
+    if result.reverted == 0 {
+        server.notify_client(
+            client,
+            ServerGeneral::server_msg(
+                ChatType::CommandInfo,
+                Content::localized_with_args(
+                    "command-rollback-edits-none",
+                    [("player", player_name), ("area", area_name)],
+                ),
+            ),
+        );
+    } else {
+        for mutation in &result.mutations {
+            server.state.set_block(mutation.pos, mutation.after);
+        }
+        server.notify_client(
+            client,
+            ServerGeneral::server_msg(
+                ChatType::CommandInfo,
+                Content::localized_with_args(
+                    "command-rollback-edits-applied",
+                    [
+                        (
+                            "reverted",
+                            LocalizationArg::from(result.reverted as u64),
+                        ),
+                        ("player", LocalizationArg::from(player_name)),
+                        ("area", LocalizationArg::from(area_name)),
+                    ],
+                ),
+            ),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "persistent_world"))]
+fn handle_rollback_edits(
+    _server: &mut Server,
+    _client: EcsEntity,
+    _target: EcsEntity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    Err(Content::localized(
+        "command-server-no-experimental-terrain-persistence",
+    ))
+}
+
     server: &mut Server,
     client: EcsEntity,
     target: EcsEntity,

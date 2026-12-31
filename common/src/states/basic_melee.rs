@@ -111,7 +111,10 @@ impl CharacterBehavior for Data {
                                         )
                                     })
                                     .filter(|(_, tool)| {
-                                        matches!(tool, Some(ToolKind::Pick | ToolKind::Shovel))
+                                        matches!(
+                                            tool,
+                                            Some(ToolKind::Pick | ToolKind::Shovel | ToolKind::Axe)
+                                        )
                                     }),
                             ),
                     );

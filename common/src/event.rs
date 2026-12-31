@@ -502,6 +502,14 @@ pub struct TeleportToEvent {
     pub max_range: Option<f32>,
 }
 
+/// Request from a player to place the block item in an inventory slot.
+pub struct PlaceBlockIntentEvent {
+    pub entity: EcsEntity,
+    pub pos: Vec3<i32>,
+    pub slot: comp::inventory::slot::InvSlotId,
+    pub request_id: u64,
+}
+
 pub struct SoundEvent {
     pub sound: Sound,
 }

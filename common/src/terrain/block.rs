@@ -118,6 +118,17 @@ impl BlockKind {
     }
 }
 
+/// Mining rule for an ordinary natural terrain block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockMiningRule {
+    /// The tool required to mine the block.
+    pub tool: ToolKind,
+    /// Number of accepted hits needed to break the block.
+    pub required_hits: u8,
+    /// Item definition granted when the block breaks, if any.
+    pub drop: Option<&'static str>,
+}
+
 /// # Format
 ///
 /// ```ignore
@@ -665,14 +676,73 @@ impl Block {
     #[inline]
     pub fn mine_tool(&self) -> Option<ToolKind> {
         match self.kind() {
-            BlockKind::WeakRock | BlockKind::Ice | BlockKind::GlowingWeakRock => {
-                Some(ToolKind::Pick)
-            },
+            BlockKind::Earth
+            | BlockKind::Grass
+            | BlockKind::Sand
+            | BlockKind::Snow
+            | BlockKind::ArtSnow => Some(ToolKind::Shovel),
+            BlockKind::Wood => Some(ToolKind::Axe),
+            BlockKind::Rock
+            | BlockKind::WeakRock
+            | BlockKind::Ice
+            | BlockKind::GlowingWeakRock => Some(ToolKind::Pick),
             _ => self.get_sprite().and_then(|s| s.mine_tool()),
         }
     }
 
     #[inline]
+    /// The mining rule for an ordinary natural terrain block.
+    ///
+    /// Sprite blocks and other filled kinds that have no natural mining rule
+    /// return `None`; sprites keep their existing `SpriteKind` mining rules.
+    #[inline]
+    pub fn mining_rule(&self) -> Option<BlockMiningRule> {
+        let rule = match self.kind() {
+            BlockKind::Earth => BlockMiningRule {
+                tool: ToolKind::Shovel,
+                required_hits: 2,
+                drop: Some("common.items.blocks.earth"),
+            },
+            BlockKind::Grass => BlockMiningRule {
+                tool: ToolKind::Shovel,
+                required_hits: 2,
+                drop: Some("common.items.blocks.grass"),
+            },
+            BlockKind::Sand => BlockMiningRule {
+                tool: ToolKind::Shovel,
+                required_hits: 2,
+                drop: Some("common.items.blocks.sand"),
+            },
+            BlockKind::Snow | BlockKind::ArtSnow => BlockMiningRule {
+                tool: ToolKind::Shovel,
+                required_hits: 1,
+                drop: None,
+            },
+            BlockKind::Wood => BlockMiningRule {
+                tool: ToolKind::Axe,
+                required_hits: 4,
+                drop: Some("common.items.log.wood"),
+            },
+            BlockKind::Rock => BlockMiningRule {
+                tool: ToolKind::Pick,
+                required_hits: 4,
+                drop: Some("common.items.crafting_ing.stones"),
+            },
+            BlockKind::WeakRock | BlockKind::GlowingWeakRock => BlockMiningRule {
+                tool: ToolKind::Pick,
+                required_hits: 2,
+                drop: Some("common.items.crafting_ing.stones"),
+            },
+            BlockKind::Ice => BlockMiningRule {
+                tool: ToolKind::Pick,
+                required_hits: 3,
+                drop: None,
+            },
+            _ => return None,
+        };
+        Some(rule)
+    }
+
     pub fn is_opaque(&self) -> bool {
         match self.get_sprite() {
             Some(

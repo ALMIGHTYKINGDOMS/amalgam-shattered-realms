@@ -188,6 +188,12 @@ pub enum ServerGeneral {
     /// modified). So we just need to send the terrain VD back to the client
     /// if corrections are made.
     SetViewDistance(u32),
+    /// Authoritative result of a player terrain edit request. `Ok` carries the
+    /// committed edit sequence number.
+    TerrainEditResult {
+        request_id: u64,
+        result: Result<u64, TerrainEditRejectReason>,
+    },
     Outcomes(Vec<Outcome>),
     Knockback(Vec3<f32>),
     // Ingame related AND terrain stream
@@ -232,6 +238,33 @@ pub enum ServerGeneral {
     UpdateRecipes,
     SetPlayerRole(Option<AdminRole>),
     Gizmos(Vec<Gizmos>),
+}
+
+/// Reason a player terrain edit request was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TerrainEditRejectReason {
+    /// The inventory slot has no item or fewer items than needed.
+    InsufficientItems,
+    /// The selected item is not a placeable block, or the slot is invalid.
+    InvalidItem,
+    /// The target cell cannot be edited (occupied, not replaceable, or out of
+    /// the world).
+    InvalidTarget,
+    /// The target cell is too far from the player.
+    OutOfReach,
+    /// The policy allows edits only in build areas and this cell is outside
+    /// them.
+    ProtectedRegion,
+    /// Ordinary player edits are disabled or the entity cannot edit.
+    NoPermission,
+    /// The request ID was already handled.
+    DuplicateRequest,
+    /// The edit store is unavailable or failed to persist the edit.
+    StorageUnavailable,
+    /// The player made edit requests too quickly.
+    RateLimited,
+    /// The configured stored-edit limit was reached.
+    EditLimitReached,
 }
 
 impl ServerGeneral {
@@ -370,6 +403,7 @@ impl ServerMsg {
                         | ServerGeneral::TerrainChunkUpdate { .. }
                         | ServerGeneral::TerrainBlockUpdates(_)
                         | ServerGeneral::SetViewDistance(_)
+                        | ServerGeneral::TerrainEditResult { .. }
                         | ServerGeneral::Outcomes(_)
                         | ServerGeneral::Knockback(_)
                         | ServerGeneral::UpdatePendingTrade(_, _, _)

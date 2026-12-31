@@ -1,9 +1,13 @@
-use std::{f32::consts::PI, ops::Mul};
+use std::{f32::consts::PI, num::NonZeroU32, ops::Mul, time::Instant};
 
-use common::{comp::loot_owner::ONWERSHIP_TIMEOUT_FAST, rtsim::DialogueKind};
+use common::{CachedSpatialGrid, comp::loot_owner::ONWERSHIP_TIMEOUT_FAST, rtsim::DialogueKind};
 use common_state::{BlockChange, ScheduledBlockChange};
-use specs::{DispatcherBuilder, Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
-use tracing::error;
+use common_state::{AreasContainer, BuildArea};
+use common_net::msg::server::TerrainEditRejectReason;
+use specs::{
+    DispatcherBuilder, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect, WriteStorage,
+};
+use tracing::{error, warn};
 use vek::*;
 
 use common::{
@@ -16,11 +20,13 @@ use common::{
         loot_owner::LootOwnerKind,
         tool::AbilityMap,
     },
-    consts::{MAX_INTERACT_RANGE, MAX_NPCINTERACT_RANGE, SOUND_TRAVEL_DIST_PER_VOLUME},
+    consts::{
+        MAX_INTERACT_RANGE, MAX_NPCINTERACT_RANGE, MAX_PICKUP_RANGE, SOUND_TRAVEL_DIST_PER_VOLUME,
+    },
     event::{
         CreateItemDropEvent, CreateSpriteEvent, DialogueEvent, EventBus, MineBlockEvent,
-        NpcInteractEvent, SetLanternEvent, SetPetStayEvent, SoundEvent, TamePetEvent,
-        ToggleSpriteLightEvent,
+        NpcInteractEvent, PlaceBlockIntentEvent, SetLanternEvent, SetPetStayEvent, SoundEvent,
+        TamePetEvent, ToggleSpriteLightEvent,
     },
     link::Is,
     mounting::Mount,
@@ -32,11 +38,17 @@ use common::{
     vol::ReadVol,
 };
 
-use crate::{Server, ServerGeneral, Time, client::Client};
+use crate::{Server, ServerGeneral, Settings, Time, client::Client};
 
 use crate::pet::tame_pet;
+use crate::terrain_editing::{self, PlayerEditGuard};
 use hashbrown::{HashMap, HashSet};
 use lazy_static::lazy_static;
+
+#[cfg(feature = "persistent_world")]
+type TerrainStoreData<'a> = Option<Write<'a, crate::TerrainPersistence>>;
+#[cfg(not(feature = "persistent_world"))]
+type TerrainStoreData<'a> = core::marker::PhantomData<&'a mut ()>;
 
 use super::{ServerEvent, event_dispatch, mounting::within_mounting_range};
 
@@ -46,6 +58,7 @@ pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
     event_dispatch::<DialogueEvent>(builder, &[]);
     event_dispatch::<SetPetStayEvent>(builder, &[]);
     event_dispatch::<MineBlockEvent>(builder, &[]);
+    event_dispatch::<PlaceBlockIntentEvent>(builder, &[]);
     event_dispatch::<SoundEvent>(builder, &[]);
     event_dispatch::<CreateSpriteEvent>(builder, &[]);
     event_dispatch::<ToggleSpriteLightEvent>(builder, &[]);
@@ -292,6 +305,25 @@ impl ServerEvent for MineBlockEvent {
         ReadExpect<'a, Time>,
         WriteStorage<'a, comp::SkillSet>,
         ReadStorage<'a, Uid>,
+        (
+            Read<'a, Settings>,
+            ReadExpect<'a, AreasContainer<BuildArea>>,
+            Write<'a, PlayerEditGuard>,
+        ),
+        (TerrainStoreData<'a>, ReadExpect<'a, CachedSpatialGrid>),
+        (
+            ReadStorage<'a, comp::Player>,
+            ReadStorage<'a, comp::Presence>,
+            ReadStorage<'a, comp::CanBuild>,
+            ReadStorage<'a, comp::Pos>,
+            ReadStorage<'a, comp::Body>,
+            ReadStorage<'a, comp::Scale>,
+            ReadStorage<'a, Client>,
+        ),
+        (
+            WriteStorage<'a, comp::Inventory>,
+            WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ),
     );
 
     fn handle(
@@ -308,20 +340,230 @@ impl ServerEvent for MineBlockEvent {
             time,
             mut skill_sets,
             uids,
+            (settings, build_areas, mut edit_guard),
+            (mut terrain_persistence, spatial_grid),
+            (players, presences, can_builds, positions, bodies, scales, clients),
+            (mut inventories, mut inventory_update_buffers),
         ): Self::SystemData<'_>,
     ) {
+        let _ = &spatial_grid;
         use rand::RngExt;
         let mut rng = rand::rng();
         let mut create_item_drop_emitter = create_item_drop_events.emitter();
         let mut sound_event_emitter = sound_events.emitter();
         let mut outcome_emitter = outcomes.emitter();
         for ev in events {
-            if block_change.can_set_block(ev.pos) {
-                let block = terrain.get(ev.pos).ok().copied();
-                if let Some(mut block) =
-                    block.filter(|b| b.mine_tool().is_some_and(|t| Some(t) == ev.tool))
-                {
-                    // Attempt to increase the resource's damage
+            if !block_change.can_set_block(ev.pos) {
+                continue;
+            }
+            let Some(block_before) = terrain.get(ev.pos).ok().copied() else {
+                continue;
+            };
+            if !block_before
+                .mine_tool()
+                .is_some_and(|tool| Some(tool) == ev.tool)
+            {
+                continue;
+            }
+            if !can_reach_block(ev.entity, ev.pos, &positions, &bodies, &scales) {
+                continue;
+            }
+            let now = Instant::now();
+            let player = players.get(ev.entity);
+            let presence = presences.get(ev.entity);
+            let character_id = presence.and_then(|presence| presence.kind.character_id());
+            let alias = player.map(|player| player.alias.as_str());
+            let client = clients.get(ev.entity);
+            if presence.is_some() {
+                let Some(character_id) = character_id else {
+                    continue;
+                };
+                if let Err(reason) = terrain_editing::check_edit_permission(
+                    settings.gameplay.player_edit_policy,
+                    can_builds.get(ev.entity),
+                    &build_areas,
+                    ev.pos,
+                ) {
+                    terrain_editing::notify_mining_refusal(
+                        client,
+                        character_id.0,
+                        ev.pos,
+                        alias,
+                        reason,
+                        &mut edit_guard,
+                        now,
+                    );
+                    continue;
+                }
+                if !edit_guard.allow_rate(
+                    character_id.0,
+                    settings.gameplay.player_edit_limits.max_edits_per_second,
+                    now,
+                ) {
+                    terrain_editing::notify_mining_refusal(
+                        client,
+                        character_id.0,
+                        ev.pos,
+                        alias,
+                        TerrainEditRejectReason::RateLimited,
+                        &mut edit_guard,
+                        now,
+                    );
+                    continue;
+                }
+            }
+            let actor = terrain_editing::actor_for(player, ev.entity);
+            let record_character_id = character_id.map(|character_id| character_id.0);
+
+            if let Some(rule) = block_before.mining_rule() {
+                if ev.tool != Some(rule.tool) {
+                    continue;
+                }
+                let damage = edit_guard.mining_hit(ev.pos, block_before, time.0);
+                if damage < rule.required_hits {
+                    outcome_emitter.emit(Outcome::DamagedBlock {
+                        pos: ev.pos,
+                        stage_changed: true,
+                        tool: ev.tool,
+                    });
+                    sound_event_emitter.emit(SoundEvent {
+                        sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
+                    });
+                    continue;
+                }
+                let new_block = block_before.into_vacant();
+                let drop_item =
+                    rule.drop
+                        .and_then(|definition| match comp::Item::new_from_asset(definition) {
+                            Ok(item) => Some(item),
+                            Err(error) => {
+                                error!(?error, definition, "Mining drop item is invalid");
+                                None
+                            },
+                        });
+                let inventory_slot = drop_item.as_ref().and_then(|item| {
+                    let inventory = inventories.get(ev.entity)?;
+                    let slot = terrain_editing::find_inventory_push_slot(inventory, item)?;
+                    let definition = item.item_definition_id().itemdef_id()?.to_owned();
+                    Some((slot, definition))
+                });
+                #[cfg(feature = "persistent_world")]
+                let commit_result = {
+                    let inventory_delta = inventory_slot.as_ref().map(|(slot, definition)| {
+                        crate::terrain_persistence::InventoryDelta {
+                            slot: slot.idx(),
+                            item_definition: definition.clone(),
+                            amount: 1,
+                        }
+                    });
+                    if presence.is_some()
+                        && terrain_persistence.as_ref().is_some_and(|store| {
+                            store.record_count()
+                                >= settings.gameplay.player_edit_limits.max_stored_edits
+                        })
+                    {
+                        Err(TerrainEditRejectReason::EditLimitReached)
+                    } else if let Some(store) = terrain_persistence.as_mut() {
+                        store
+                            .commit(crate::terrain_persistence::TerrainEditRecord {
+                                world_id: common::uuid::Uuid::nil(),
+                                sequence: 0,
+                                actor,
+                                character_id: record_character_id,
+                                timestamp_millis: 0,
+                                blocks: vec![crate::terrain_persistence::BlockMutation {
+                                    pos: ev.pos,
+                                    before: block_before,
+                                    after: new_block,
+                                }],
+                                inventory_delta,
+                            })
+                            .map(|_| ())
+                            .map_err(|error| {
+                                warn!(?error, ?ev.pos, "Could not persist terrain mining edit");
+                                TerrainEditRejectReason::StorageUnavailable
+                            })
+                    } else {
+                        Err(TerrainEditRejectReason::StorageUnavailable)
+                    }
+                };
+                #[cfg(feature = "persistent_world")]
+                if let Err(reason) = commit_result {
+                    if let Some(character_id) = character_id {
+                        terrain_editing::notify_mining_refusal(
+                            client,
+                            character_id.0,
+                            ev.pos,
+                            alias,
+                            reason,
+                            &mut edit_guard,
+                            now,
+                        );
+                    } else {
+                        warn!(?reason, ?ev.pos, "Refused terrain mining edit");
+                    }
+                    continue;
+                }
+                #[cfg(not(feature = "persistent_world"))]
+                let _ = (&mut terrain_persistence, &actor, record_character_id);
+                edit_guard.clear_mining(ev.pos);
+                block_change.set(ev.pos, new_block);
+                if let Some(item) = drop_item {
+                    let mut spill_item = None;
+                    if inventory_slot.is_some() {
+                        let frontend = item.frontend_item(&ability_map, &msm);
+                        if let Some(mut inventory) = inventories.get_mut(ev.entity) {
+                            match inventory.push(item) {
+                                Ok(()) => {
+                                    if let Some(buffer) =
+                                        inventory_update_buffers.get_mut(ev.entity)
+                                    {
+                                        buffer.push(InventoryUpdateEvent::Collected(frontend));
+                                    }
+                                },
+                                Err((leftover, _)) => spill_item = Some(leftover),
+                            }
+                        } else {
+                            spill_item = Some(item);
+                        }
+                    } else {
+                        spill_item = Some(item);
+                    }
+                    if let Some(spill) = spill_item {
+                        let loot_owner = uids
+                            .get(ev.entity)
+                            .copied()
+                            .map(LootOwnerKind::Player)
+                            .map(|owner| {
+                                comp::LootOwner::new(owner, false, ONWERSHIP_TIMEOUT_FAST)
+                            });
+                        create_item_drop_emitter.emit(CreateItemDropEvent {
+                            pos: comp::Pos(ev.pos.map(|e| e as f32) + Vec3::broadcast(0.5)),
+                            vel: comp::Vel(
+                                Vec2::unit_x()
+                                    .rotated_z(rng.random::<f32>() * PI * 2.0)
+                                    .mul(4.0)
+                                    .with_z(rng.random_range(5.0..10.0)),
+                            ),
+                            ori: comp::Ori::from(Dir::random_2d(&mut rng)),
+                            item: comp::PickupItem::new(spill, *program_time, false),
+                            loot_owner,
+                        });
+                    }
+                }
+                outcome_emitter.emit(Outcome::BreakBlock {
+                    pos: ev.pos,
+                    tool: ev.tool,
+                    color: block_before.get_color(),
+                });
+                sound_event_emitter.emit(SoundEvent {
+                    sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
+                });
+                continue;
+            }
+
+            let mut block = block_before;
+            // Attempt to increase the resource's damage
                     let damage = if let Ok(damage) = block.get_attr::<terrain::sprite::Damage>() {
                         let updated_damage = damage.0.saturating_add(1);
                         block
@@ -349,6 +591,65 @@ impl ServerEvent for MineBlockEvent {
                     let stage_changed = damage
                         .and_then(|damage| Some((sprite?.mine_drop_interval(), damage)))
                         .is_some_and(|(interval, damage)| damage % interval == 0);
+
+                    // Persist a completed sprite break before granting drops or
+                    // broadcasting the outcome.
+                    if is_broken {
+                        #[cfg(feature = "persistent_world")]
+                        let commit_result = if presence.is_some()
+                            && terrain_persistence.as_ref().is_some_and(|store| {
+                                store.record_count()
+                                    >= settings.gameplay.player_edit_limits.max_stored_edits
+                            })
+                        {
+                            Err(TerrainEditRejectReason::EditLimitReached)
+                        } else if let Some(store) = terrain_persistence.as_mut() {
+                            store
+                                .commit(crate::terrain_persistence::TerrainEditRecord {
+                                    world_id: common::uuid::Uuid::nil(),
+                                    sequence: 0,
+                                    actor,
+                                    character_id: record_character_id,
+                                    timestamp_millis: 0,
+                                    blocks: vec![crate::terrain_persistence::BlockMutation {
+                                        pos: ev.pos,
+                                        before: block_before,
+                                        after: block.into_vacant(),
+                                    }],
+                                    inventory_delta: None,
+                                })
+                                .map(|_| ())
+                                .map_err(|error| {
+                                    warn!(
+                                        ?error,
+                                        ?ev.pos,
+                                        "Could not persist terrain mining edit"
+                                    );
+                                    TerrainEditRejectReason::StorageUnavailable
+                                })
+                        } else {
+                            Err(TerrainEditRejectReason::StorageUnavailable)
+                        };
+                        #[cfg(feature = "persistent_world")]
+                        if let Err(reason) = commit_result {
+                            if let Some(character_id) = character_id {
+                                terrain_editing::notify_mining_refusal(
+                                    client,
+                                    character_id.0,
+                                    ev.pos,
+                                    alias,
+                                    reason,
+                                    &mut edit_guard,
+                                    now,
+                                );
+                            } else {
+                                warn!(?reason, ?ev.pos, "Refused terrain mining edit");
+                            }
+                            continue;
+                        }
+                        #[cfg(not(feature = "persistent_world"))]
+                        let _ = (&mut terrain_persistence, &actor, record_character_id);
+                    }
 
                     let sprite_cfg = terrain.sprite_cfg_at(ev.pos);
                     if (stage_changed || is_broken)
@@ -477,7 +778,240 @@ impl ServerEvent for MineBlockEvent {
                     sound_event_emitter.emit(SoundEvent {
                         sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
                     });
-                }
+        }
+    }
+}
+
+/// Returns `true` when the entity's eye is within mining reach of the cell.
+fn can_reach_block(
+    entity: specs::Entity,
+    pos: Vec3<i32>,
+    positions: &ReadStorage<'_, comp::Pos>,
+    bodies: &ReadStorage<'_, comp::Body>,
+    scales: &ReadStorage<'_, comp::Scale>,
+) -> bool {
+    let Some(position) = positions.get(entity) else {
+        return true;
+    };
+    let scale = scales.get(entity).map_or(1.0, |scale| scale.0);
+    let eye_height = bodies.get(entity).map_or(1.6, |body| body.eye_height(scale));
+    let eye = position.0 + Vec3::unit_z() * eye_height;
+    let center = pos.map(|e| e as f32 + 0.5);
+    eye.distance_squared(center) <= MAX_PICKUP_RANGE.powi(2) + f32::EPSILON
+}
+
+impl ServerEvent for PlaceBlockIntentEvent {
+    type SystemData<'a> = (
+        WriteExpect<'a, BlockChange>,
+        ReadExpect<'a, TerrainGrid>,
+        ReadExpect<'a, MaterialStatManifest>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, CachedSpatialGrid>,
+        (
+            Read<'a, Settings>,
+            ReadExpect<'a, AreasContainer<BuildArea>>,
+            Write<'a, PlayerEditGuard>,
+        ),
+        TerrainStoreData<'a>,
+        (
+            ReadStorage<'a, comp::Pos>,
+            ReadStorage<'a, comp::Body>,
+            ReadStorage<'a, comp::Scale>,
+            ReadStorage<'a, comp::Health>,
+            ReadStorage<'a, comp::CanBuild>,
+            ReadStorage<'a, comp::PickupItem>,
+            ReadStorage<'a, comp::Player>,
+            ReadStorage<'a, comp::Presence>,
+            ReadStorage<'a, Client>,
+        ),
+        (
+            WriteStorage<'a, comp::Inventory>,
+            WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ),
+    );
+
+    fn handle(
+        events: impl ExactSizeIterator<Item = Self>,
+        (
+            mut block_change,
+            terrain,
+            msm,
+            ability_map,
+            spatial_grid,
+            (settings, build_areas, mut edit_guard),
+            mut terrain_persistence,
+            (
+                positions,
+                bodies,
+                scales,
+                healths,
+                can_builds,
+                pickups,
+                players,
+                presences,
+                clients,
+            ),
+            (mut inventories, mut inventory_update_buffers),
+        ): Self::SystemData<'_>,
+    ) {
+        for ev in events {
+            let now = Instant::now();
+            let player = players.get(ev.entity);
+            let presence = presences.get(ev.entity);
+            let character_id = presence.and_then(|presence| presence.kind.character_id());
+            let alias = player.map(|player| player.alias.as_str());
+            let client = clients.get(ev.entity);
+            let reject_character_id = character_id.map(|character_id| character_id.0);
+            macro_rules! reject {
+                ($reason:expr) => {{
+                    terrain_editing::send_edit_rejection(
+                        client,
+                        ev.request_id,
+                        ev.pos,
+                        $reason,
+                        reject_character_id,
+                        alias,
+                        &mut edit_guard,
+                        now,
+                    );
+                    continue;
+                }};
+            }
+            if !block_change.can_set_block(ev.pos) {
+                reject!(TerrainEditRejectReason::InvalidTarget);
+            }
+            let Some(character_id) = character_id else {
+                reject!(TerrainEditRejectReason::NoPermission);
+            };
+            if healths.get(ev.entity).is_some_and(|health| health.is_dead) {
+                reject!(TerrainEditRejectReason::NoPermission);
+            }
+            if edit_guard.is_duplicate_request(character_id.0, ev.request_id) {
+                reject!(TerrainEditRejectReason::DuplicateRequest);
+            }
+            if let Err(reason) = terrain_editing::check_edit_permission(
+                settings.gameplay.player_edit_policy,
+                can_builds.get(ev.entity),
+                &build_areas,
+                ev.pos,
+            ) {
+                reject!(reason);
+            }
+            if !edit_guard.allow_rate(
+                character_id.0,
+                settings.gameplay.player_edit_limits.max_edits_per_second,
+                now,
+            ) {
+                reject!(TerrainEditRejectReason::RateLimited);
+            }
+            let Some(old_block) = terrain.get(ev.pos).ok().copied() else {
+                reject!(TerrainEditRejectReason::InvalidTarget);
+            };
+            // Only air and plain liquids without sprites can be replaced.
+            if old_block.into_vacant() != old_block {
+                reject!(TerrainEditRejectReason::InvalidTarget);
+            }
+            if terrain_editing::cell_occupied(
+                ev.pos,
+                &positions,
+                &bodies,
+                &scales,
+                &pickups,
+                &spatial_grid,
+            ) {
+                reject!(TerrainEditRejectReason::InvalidTarget);
+            }
+            let (Some(player_pos), Some(body)) = (positions.get(ev.entity), bodies.get(ev.entity))
+            else {
+                reject!(TerrainEditRejectReason::NoPermission);
+            };
+            let scale = scales.get(ev.entity).map_or(1.0, |scale| scale.0);
+            let eye = player_pos.0 + Vec3::unit_z() * body.eye_height(scale);
+            let target_center = ev.pos.map(|e| e as f32 + 0.5);
+            if eye.distance(target_center) > MAX_INTERACT_RANGE {
+                reject!(TerrainEditRejectReason::OutOfReach);
+            }
+            let (new_block, item_definition) = {
+                let Some(inventory) = inventories.get(ev.entity) else {
+                    reject!(TerrainEditRejectReason::InsufficientItems);
+                };
+                let Some(item) = inventory.get(ev.slot) else {
+                    reject!(TerrainEditRejectReason::InsufficientItems);
+                };
+                let Some(new_block) = item.block_placement() else {
+                    reject!(TerrainEditRejectReason::InvalidItem);
+                };
+                let Some(definition) = item.item_definition_id().itemdef_id().map(str::to_owned)
+                else {
+                    reject!(TerrainEditRejectReason::InvalidItem);
+                };
+                (new_block, definition)
+            };
+            #[cfg(feature = "persistent_world")]
+            let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
+                store.record_count() >= settings.gameplay.player_edit_limits.max_stored_edits
+            }) {
+                Err(TerrainEditRejectReason::EditLimitReached)
+            } else if let Some(store) = terrain_persistence.as_mut() {
+                store
+                    .commit(crate::terrain_persistence::TerrainEditRecord {
+                        world_id: common::uuid::Uuid::nil(),
+                        sequence: 0,
+                        actor: terrain_editing::actor_for(player, ev.entity),
+                        character_id: Some(character_id.0),
+                        timestamp_millis: 0,
+                        blocks: vec![crate::terrain_persistence::BlockMutation {
+                            pos: ev.pos,
+                            before: old_block,
+                            after: new_block,
+                        }],
+                        inventory_delta: Some(crate::terrain_persistence::InventoryDelta {
+                            slot: ev.slot.idx(),
+                            item_definition,
+                            amount: -1,
+                        }),
+                    })
+                    .map_err(|error| {
+                        warn!(?error, ?ev.pos, "Could not persist terrain placement edit");
+                        TerrainEditRejectReason::StorageUnavailable
+                    })
+            } else {
+                Err(TerrainEditRejectReason::StorageUnavailable)
+            };
+            #[cfg(feature = "persistent_world")]
+            let sequence = match commit_result {
+                Ok(sequence) => sequence,
+                Err(reason) => reject!(reason),
+            };
+            #[cfg(not(feature = "persistent_world"))]
+            let sequence = {
+                let _ = (&mut terrain_persistence, item_definition);
+                0_u64
+            };
+            block_change.set(ev.pos, new_block);
+            let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
+                inventory.take_amount(
+                    ev.slot,
+                    NonZeroU32::new(1).expect("1 is non-zero"),
+                    &ability_map,
+                    &msm,
+                )
+            });
+            match consumed {
+                Some(item) => {
+                    if let Some(buffer) = inventory_update_buffers.get_mut(ev.entity) {
+                        buffer.push(InventoryUpdateEvent::Consumed((&item).into()));
+                    }
+                },
+                None => {
+                    error!(?ev.pos, "Inventory item vanished before placement consumption");
+                },
+            }
+            if let Some(client) = client {
+                client.send_fallible(ServerGeneral::TerrainEditResult {
+                    request_id: ev.request_id,
+                    result: Ok(sequence),
+                });
             }
         }
     }

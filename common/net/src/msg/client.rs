@@ -2,7 +2,7 @@ use super::{PingMsg, world_msg::SiteId};
 use common::{
     ViewDistances,
     character::CharacterId,
-    comp::{self, AdminRole, Skill},
+    comp::{self, AdminRole, Skill, inventory::slot::InvSlotId},
     event::PluginHash,
     resources::BattleMode,
     terrain::block::Block,
@@ -98,6 +98,13 @@ pub enum ClientGeneral {
     SetViewDistance(ViewDistances),
     BreakBlock(Vec3<i32>),
     PlaceBlock(Vec3<i32>, Block),
+    /// Place the block item in the given inventory slot; the server resolves
+    /// the block, consumes one item, and persists the edit.
+    PlaceBlockFromInventory {
+        pos: Vec3<i32>,
+        slot: InvSlotId,
+        request_id: u64,
+    },
     ExitInGame,
     PlayerPhysics {
         pos: comp::Pos,
@@ -166,6 +173,7 @@ impl ClientMsg {
                         | ClientGeneral::BreakBlock(_)
                         | ClientGeneral::PlaceBlock(_, _)
                         | ClientGeneral::ExitInGame
+                        | ClientGeneral::PlaceBlockFromInventory { .. }
                         | ClientGeneral::PlayerPhysics { .. }
                         | ClientGeneral::TerrainChunkRequest { .. }
                         | ClientGeneral::UnlockSkill(_)
