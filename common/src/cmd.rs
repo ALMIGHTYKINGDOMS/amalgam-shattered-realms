@@ -378,7 +378,6 @@ pub enum ServerChatCommand {
     Buff,
     Build,
     Campfire,
-    Class,
     ClearPersistedTerrain,
     CreateLocation,
     DeathEffect,
@@ -895,6 +894,15 @@ impl ServerChatCommand {
                 Content::localized("command-revoke_build_all-desc"),
                 Some(Admin),
             ),
+            ServerChatCommand::RollbackEdits => cmd(
+                vec![
+                    PlayerName(Required),
+                    Any("area", Required),
+                    Integer("minutes", 60, Required),
+                ],
+                Content::localized("command-rollback_edits-desc"),
+                Some(Admin),
+            ),
             ServerChatCommand::Region => cmd(
                 vec![Message(Optional)],
                 Content::localized("command-region-desc"),
@@ -909,15 +917,6 @@ impl ServerChatCommand {
                 vec![Message(Optional)],
                 Content::localized("command-say-desc"),
                 None,
-            ServerChatCommand::RollbackEdits => cmd(
-                vec![
-                    PlayerName(Required),
-                    Any("area", Required),
-                    Integer("minutes", 60, Required),
-                ],
-                Content::localized("command-rollback_edits-desc"),
-                Some(Admin),
-            ),
             ),
             ServerChatCommand::ServerPhysics => cmd(
                 vec![
@@ -1240,6 +1239,7 @@ impl ServerChatCommand {
             ServerChatCommand::RemoveLights => "remove_lights",
             ServerChatCommand::RevokeBuild => "revoke_build",
             ServerChatCommand::RevokeBuildAll => "revoke_build_all",
+            ServerChatCommand::RollbackEdits => "rollback_edits",
             ServerChatCommand::Safezone => "safezone",
             ServerChatCommand::Say => "say",
             ServerChatCommand::ServerPhysics => "server_physics",
@@ -1255,7 +1255,6 @@ impl ServerChatCommand {
             ServerChatCommand::Tell => "tell",
             ServerChatCommand::Time => "time",
             ServerChatCommand::TimeScale => "time_scale",
-            ServerChatCommand::RollbackEdits => "rollback_edits",
             ServerChatCommand::Tp => "tp",
             ServerChatCommand::RtsimTp => "rtsim_tp",
             ServerChatCommand::RtsimInfo => "rtsim_info",

@@ -172,8 +172,8 @@ impl ClientMsg {
                         | ClientGeneral::SetViewDistance(_)
                         | ClientGeneral::BreakBlock(_)
                         | ClientGeneral::PlaceBlock(_, _)
-                        | ClientGeneral::ExitInGame
                         | ClientGeneral::PlaceBlockFromInventory { .. }
+                        | ClientGeneral::ExitInGame
                         | ClientGeneral::PlayerPhysics { .. }
                         | ClientGeneral::TerrainChunkRequest { .. }
                         | ClientGeneral::UnlockSkill(_)

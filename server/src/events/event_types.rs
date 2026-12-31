@@ -72,9 +72,9 @@ macro_rules! server_events {
             ParryHookEvent
             RequestSiteInfoEvent
             MineBlockEvent
+            PlaceBlockIntentEvent
             TeleportToEvent
             SoundEvent
-            PlaceBlockIntentEvent
             CreateSpriteEvent
             TamePetEvent
             EntityAttackedHookEvent

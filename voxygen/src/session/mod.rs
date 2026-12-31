@@ -181,14 +181,14 @@ impl SessionState {
             inputs_state: HashSet::new(),
             hud,
             selected_block: Block::new(BlockKind::Misc, Rgb::broadcast(255)),
+            next_edit_request_id: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |elapsed| elapsed.as_nanos() as u64),
             walk_forward_dir,
             walk_right_dir,
             free_look: false,
             freecam_pos: Vec3::zero(),
             auto_walk: false,
-            next_edit_request_id: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(1, |elapsed| elapsed.as_nanos() as u64),
             walking_speed: false,
             camera_clamp: false,
             zoom_lock: false,
@@ -689,36 +689,6 @@ impl PlayState for SessionState {
                 None
             };
 
-            // Check to see whether we're aiming at anything
-            let (build_target, collect_target, entity_target, mine_target, terrain_target) =
-                targets_under_cursor(
-                    &client,
-                    cam_pos,
-                    cam_dir,
-                    can_build || selected_block_slot.is_some(),
-                    active_mine_tool,
-                    self.viewpoint_entity().0,
-                );
-
-            match get_interactables(
-                &client,
-                collect_target,
-                entity_target,
-                mine_target,
-                &self.scene,
-            ) {
-                Ok(input_map) => {
-                    for (_, inter) in input_map.values() {
-                        global_state.profile.tutorial.event_find_interactable(inter);
-                    }
-
-                    let entities = input_map
-                        .values()
-                        .filter_map(|(_, interactable)| {
-                            if let Interactable::Entity { entity, .. } = interactable {
-                                Some(*entity)
-                            } else {
-                                None
             // The selected hotbar item enables placement when it is a block item.
             let selected_block_slot: Option<InvSlotId> = {
                 let inventories = client.inventories();
@@ -731,16 +701,16 @@ impl PlayState for SessionState {
                 })
             };
 
-                            }
-                        })
-                        .collect::<HashSet<_>>();
-                    self.interactables = interactable::Interactables {
-                        input_map,
-                        entities,
-                    };
-                },
-                Err(error) => {
-                    tracing::trace!(?error, "Getting interactables failed");
+            // Check to see whether we're aiming at anything
+            let (build_target, collect_target, entity_target, mine_target, terrain_target) =
+                targets_under_cursor(
+                    &client,
+                    cam_pos,
+                    cam_dir,
+                    can_build || selected_block_slot.is_some(),
+                    active_mine_tool,
+                    self.viewpoint_entity().0,
+                );
             // Normal placement is limited to interaction reach; admin build mode
             // keeps the long target range.
             let build_target = build_target.filter(|build_target| {
@@ -765,6 +735,36 @@ impl PlayState for SessionState {
                         })
                 }
             });
+
+            match get_interactables(
+                &client,
+                collect_target,
+                entity_target,
+                mine_target,
+                &self.scene,
+            ) {
+                Ok(input_map) => {
+                    for (_, inter) in input_map.values() {
+                        global_state.profile.tutorial.event_find_interactable(inter);
+                    }
+
+                    let entities = input_map
+                        .values()
+                        .filter_map(|(_, interactable)| {
+                            if let Interactable::Entity { entity, .. } = interactable {
+                                Some(*entity)
+                            } else {
+                                None
+                            }
+                        })
+                        .collect::<HashSet<_>>();
+                    self.interactables = interactable::Interactables {
+                        input_map,
+                        entities,
+                    };
+                },
+                Err(error) => {
+                    tracing::trace!(?error, "Getting interactables failed");
                     self.interactables = Default::default()
                 },
             }
@@ -840,7 +840,9 @@ impl PlayState for SessionState {
                                 let mut client = self.client.borrow_mut();
                                 // Building inputs take precedence... but only if there's an active
                                 // building target.
-                                if let Some(build_target) = build_target.filter(|_| state) {
+                                if let Some(build_target) =
+                                    build_target.filter(|_| state && can_build)
+                                {
                                     client.remove_block(build_target.position_int());
                                 } else {
                                     client.handle_input(
@@ -854,9 +856,7 @@ impl PlayState for SessionState {
                             GameInput::Secondary => {
                                 self.walking_speed = false;
                                 let mut client = self.client.borrow_mut();
-                                if let Some(build_target) =
-                                    build_target.filter(|_| state && can_build)
-                                {
+                                if let Some(build_target) = build_target.filter(|_| state) {
                                     let selected_pos =
                                         build_target.kind.0.map(|p| p.floor() as i32);
                                     if can_build {

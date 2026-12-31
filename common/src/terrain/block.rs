@@ -690,7 +690,6 @@ impl Block {
         }
     }
 
-    #[inline]
     /// The mining rule for an ordinary natural terrain block.
     ///
     /// Sprite blocks and other filled kinds that have no natural mining rule
@@ -743,6 +742,7 @@ impl Block {
         Some(rule)
     }
 
+    #[inline]
     pub fn is_opaque(&self) -> bool {
         match self.get_sprite() {
             Some(

@@ -49,6 +49,7 @@ event_emitters! {
         update_map_marker: event::UpdateMapMarkerEvent,
         client_disconnect: event::ClientDisconnectEvent,
         set_battle_mode: event::SetBattleModeEvent,
+        place_block_intent: event::PlaceBlockIntentEvent,
     }
 }
 
@@ -75,9 +76,9 @@ impl Sys {
         player_physics_setting: Option<&mut PlayerPhysicsSetting>,
         server_physics_forced: bool,
         maybe_admin: &Option<&Admin>,
+        player: Option<&Player>,
         time_for_vd_changes: Instant,
         msg: ClientGeneral,
-        player: Option<&Player>,
         player_physics: &mut Option<(Pos, Vel, Ori)>,
     ) -> Result<(), crate::error::Error> {
         let presence = match maybe_presence.as_deref_mut() {
@@ -157,8 +158,6 @@ impl Sys {
                     *player_physics = Some((pos, vel, ori));
                 }
             },
-            ClientGeneral::BreakBlock(pos) => {
-                if let Some(comp_can_build) = can_build.get(entity)
             ClientGeneral::PlaceBlockFromInventory {
                 pos,
                 slot,
@@ -171,6 +170,8 @@ impl Sys {
                     request_id,
                 });
             },
+            ClientGeneral::BreakBlock(pos) => {
+                if let Some(comp_can_build) = can_build.get(entity)
                     && comp_can_build.enabled
                 {
                     for area in comp_can_build.build_areas.iter() {
@@ -521,12 +522,12 @@ impl<'a> System<'a> for Sys {
                             new_player_physics_setting.as_mut(),
                             is_server_physics_forced,
                             &maybe_admin,
+                            maybe_player,
                             time_for_vd_changes,
                             msg,
                             &mut player_physics,
                         )
                     });
-                            maybe_player,
 
                     if let Some((new_pos, new_vel, new_ori)) = player_physics
                         && let Some(old_pos) = pos.as_deref_mut()

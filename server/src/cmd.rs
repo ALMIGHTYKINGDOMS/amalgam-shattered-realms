@@ -209,8 +209,8 @@ fn do_command(
         ServerChatCommand::Respawn => handle_respawn,
         ServerChatCommand::RevokeBuild => handle_revoke_build,
         ServerChatCommand::RevokeBuildAll => handle_revoke_build_all,
-        ServerChatCommand::Safezone => handle_safezone,
         ServerChatCommand::RollbackEdits => handle_rollback_edits,
+        ServerChatCommand::Safezone => handle_safezone,
         ServerChatCommand::Say => handle_say,
         ServerChatCommand::ServerPhysics => handle_server_physics,
         ServerChatCommand::SetBodyType => handle_set_body_type,
@@ -1035,7 +1035,6 @@ fn persist_admin_block_edit(
 ) -> CmdResult<()> {
     #[cfg(feature = "persistent_world")]
     {
-        let mut terrain_persistence = server
         let (actor_name, character_id) = {
             let ecs = server.state.ecs();
             let actor_name = ecs
@@ -1052,6 +1051,7 @@ fn persist_admin_block_edit(
                 .map(|character_id| character_id.0);
             (actor_name, character_id)
         };
+        let mut terrain_persistence = server
             .state
             .ecs()
             .try_fetch_mut::<crate::TerrainPersistence>();
@@ -2714,7 +2714,6 @@ fn handle_clear_persisted_terrain(
     ))
 }
 
-fn handle_safezone(
 #[cfg(feature = "persistent_world")]
 fn handle_rollback_edits(
     server: &mut Server,
@@ -2838,6 +2837,7 @@ fn handle_rollback_edits(
     ))
 }
 
+fn handle_safezone(
     server: &mut Server,
     client: EcsEntity,
     target: EcsEntity,
