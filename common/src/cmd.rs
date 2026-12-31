@@ -378,6 +378,8 @@ pub enum ServerChatCommand {
     Buff,
     Build,
     Campfire,
+    Class,
+    ClassPoint,
     ClearPersistedTerrain,
     CreateLocation,
     DeathEffect,
@@ -408,7 +410,6 @@ pub enum ServerChatCommand {
     Kick,
     Kill,
     KillNpcs,
-    Kingdom,
     Kit,
     Lantern,
     Light,
@@ -583,6 +584,20 @@ impl ServerChatCommand {
                 Some(Admin),
             ),
             ServerChatCommand::Build => cmd(vec![], Content::localized("command-build-desc"), None),
+            ServerChatCommand::Class => cmd(
+                vec![Enum(
+                    "path",
+                    vec![
+                        "warrior".to_string(),
+                        "ranger".to_string(),
+                        "mage".to_string(),
+                        "rogue".to_string(),
+                    ],
+                    Required,
+                )],
+                Content::Plain("Pick a class path (or change it at a class shrine)".to_string()),
+                None,
+            ),
             ServerChatCommand::AreaAdd => cmd(
                 vec![
                     Any("name", Required),
@@ -613,6 +628,11 @@ impl ServerChatCommand {
             ServerChatCommand::Campfire => cmd(
                 vec![],
                 Content::localized("command-campfire-desc"),
+                Some(Admin),
+            ),
+            ServerChatCommand::ClassPoint => cmd(
+                vec![Integer("amount", 1, Optional)],
+                Content::Plain("Give yourself class points to unlock class skills".to_string()),
                 Some(Admin),
             ),
             ServerChatCommand::ClearPersistedTerrain => cmd(
@@ -775,11 +795,6 @@ impl ServerChatCommand {
                 vec![Float("radius", 100.0, Optional), Flag("--also-pets")],
                 Content::localized("command-kill_npcs-desc"),
                 Some(Admin),
-            ),
-            ServerChatCommand::Kingdom => cmd(
-                vec![Message(Optional)],
-                Content::localized("command-kingdom-desc"),
-                None,
             ),
             ServerChatCommand::Kit => cmd(
                 vec![Enum("kit_name", KITS.to_vec(), Required)],
@@ -1225,7 +1240,6 @@ impl ServerChatCommand {
             ServerChatCommand::Kick => "kick",
             ServerChatCommand::Kill => "kill",
             ServerChatCommand::KillNpcs => "kill_npcs",
-            ServerChatCommand::Kingdom => "kingdom",
             ServerChatCommand::Kit => "kit",
             ServerChatCommand::Lantern => "lantern",
             ServerChatCommand::Respawn => "respawn",
@@ -1243,6 +1257,8 @@ impl ServerChatCommand {
             ServerChatCommand::ResetRecipes => "reset_recipes",
             ServerChatCommand::Region => "region",
             ServerChatCommand::ReloadChunks => "reload_chunks",
+            ServerChatCommand::Class => "class",
+            ServerChatCommand::ClassPoint => "class_point",
             ServerChatCommand::RemoveLights => "remove_lights",
             ServerChatCommand::RevokeBuild => "revoke_build",
             ServerChatCommand::RevokeBuildAll => "revoke_build_all",

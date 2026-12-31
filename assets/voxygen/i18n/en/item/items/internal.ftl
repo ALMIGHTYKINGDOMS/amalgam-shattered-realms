@@ -235,22 +235,3 @@ common-items-blocks-snow = Snow Block
 
 common-items-blocks-ice = Ice Block
     .desc = A solid block of clear blue ice.
-
-common-items-blocks-kingdom_banner = Kingdom Banner
-    .desc = A banner that founds a kingdom and claims the land around it.
-
-common-items-blocks-farm_plot = Farm Plot
-    .desc = A tilled plot of land. Villagers work farms to yield daily goods.
-
-common-items-blocks-town_hall = Town Hall
-    .desc = The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.
-
-common-items-blocks-barracks = Barracks
-    .desc = A town building where kingdom units are recruited from the treasury.
-
-common-items-blocks-storehouse_upgrade = Storehouse Upgrade
-    .desc = A town building that marks a claim's upgraded storehouse.
-
-kingdom-unit-militia = Militia
-kingdom-unit-archer = Archer
-kingdom-unit-knight = Knight

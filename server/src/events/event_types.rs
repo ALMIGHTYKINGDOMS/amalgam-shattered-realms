@@ -1,15 +1,14 @@
 pub use common::event::{
-    ArcingEvent, AuraEvent, BonkEvent, BuffEvent, ChangeAbilityEvent, ChangeBodyEvent,
+    ArcingEvent, AssignClassSkillEvent, AuraEvent, BonkEvent, BuffEvent, CastClassSkillEvent,
+    ChangeAbilityEvent, ChangeBodyEvent, PickClassEvent, PickRaceEvent, UnlockClassSkillEvent,
     ChangeStanceEvent, ChatEvent, ClientDisconnectEvent, ClientDisconnectWithoutPersistenceEvent,
-    ComboChangeEvent, CommandEvent, CreateAuraEntityEvent, CreateItemDropEvent,
-    CreateKingdomUnitEvent, CreateNpcEvent,
+    ComboChangeEvent, CommandEvent, CreateAuraEntityEvent, CreateItemDropEvent, CreateNpcEvent,
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
     DialogueEvent, DownedEvent, EnergyChangeEvent, EntityAttackedHookEvent, EventBus,
     ExitIngameEvent, ExplosionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
     InitializeCharacterEvent, InitializeSpectatorEvent, InitiateInviteEvent, InventoryManipEvent,
-    InviteResponseEvent, KillEvent, KingdomActionEvent, KnockbackEvent, LandOnGroundEvent,
-    MakeAdminEvent,
+    InviteResponseEvent, KillEvent, KnockbackEvent, LandOnGroundEvent, MakeAdminEvent,
     MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PlaceBlockIntentEvent,
     PoiseChangeEvent, PossessEvent, ProcessTradeActionEvent, RegrowHeadEvent,
     RemoveLightEmitterEvent, RequestSiteInfoEvent,
@@ -31,9 +30,13 @@ macro_rules! server_events {
             ClientDisconnectWithoutPersistenceEvent
             ChatEvent
             CommandEvent
+            CastClassSkillEvent
+            PickRaceEvent
+            PickClassEvent
+            UnlockClassSkillEvent
+            AssignClassSkillEvent
             CreateSpecialEntityEvent
             CreateNpcEvent
-            CreateKingdomUnitEvent
             CreateNpcGroupEvent
             CreateShipEvent
             CreateItemDropEvent
@@ -99,7 +102,6 @@ macro_rules! server_events {
             SummonBeamPillarsEvent
             ArcingEvent
             CreatePoolEvent
-            KingdomActionEvent
         }
 
         #[cfg(feature = "plugins")]

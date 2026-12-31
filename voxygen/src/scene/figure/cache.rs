@@ -17,6 +17,7 @@ use crate::{
     },
 };
 use anim::Skeleton;
+use common::comp::Outfit;
 use common::{
     assets::ReloadWatcher,
     comp::{
@@ -223,6 +224,7 @@ impl CharacterCacheKey {
         cs: Option<&CharacterState>,
         camera_mode: CameraMode,
         inventory: &Inventory,
+        outfit: Option<&Outfit>,
     ) -> Self {
         let is_first_person = match camera_mode {
             CameraMode::FirstPerson => true,
@@ -264,11 +266,20 @@ impl CharacterCacheKey {
                 None
             } else {
                 Some(CharacterThirdPersonKey {
-                    head: key_from_slot(EquipSlot::Armor(ArmorSlot::Head)),
+                    head: outfit
+                        .and_then(|o| o.look_id(common::cosmetic::CosmeticSlot::Head))
+                        .map(String::from)
+                        .or_else(|| key_from_slot(EquipSlot::Armor(ArmorSlot::Head))),
                     shoulder: key_from_slot(EquipSlot::Armor(ArmorSlot::Shoulders)),
-                    chest: key_from_slot(EquipSlot::Armor(ArmorSlot::Chest)),
+                    chest: outfit
+                        .and_then(|o| o.look_id(common::cosmetic::CosmeticSlot::Chest))
+                        .map(String::from)
+                        .or_else(|| key_from_slot(EquipSlot::Armor(ArmorSlot::Chest))),
                     belt: key_from_slot(EquipSlot::Armor(ArmorSlot::Belt)),
-                    back: key_from_slot(EquipSlot::Armor(ArmorSlot::Back)),
+                    back: outfit
+                        .and_then(|o| o.look_id(common::cosmetic::CosmeticSlot::Back))
+                        .map(String::from)
+                        .or_else(|| key_from_slot(EquipSlot::Armor(ArmorSlot::Back))),
                     pants: key_from_slot(EquipSlot::Armor(ArmorSlot::Legs)),
                 })
             },
@@ -276,7 +287,14 @@ impl CharacterCacheKey {
                 Some(CharacterToolKey {
                     active: inventory
                         .equipped(EquipSlot::ActiveMainhand)
-                        .map(ToolKey::from),
+                        .map(|item| {
+                            outfit
+                                .and_then(|o| {
+                                    o.look_id(common::cosmetic::CosmeticSlot::WeaponSkin)
+                                })
+                                .map(|id| ToolKey::Tool(String::from(id)))
+                                .unwrap_or_else(|| ToolKey::from(item))
+                        }),
                     second: inventory
                         .equipped(EquipSlot::ActiveOffhand)
                         .map(ToolKey::from),
@@ -342,6 +360,33 @@ where
     /// the model, we don't return skeleton data.
     pub(crate) fn get_model<'b>(
         &'b self,
+        atlas: &super::FigureAtlas,
+        body: Skel::Body,
+        inventory: Option<&Inventory>,
+        tick: u64,
+        camera_mode: CameraMode,
+        character_state: Option<&CharacterState>,
+        item_key: Option<ItemKey>,
+    ) -> Option<
+        &'b <<Skel::Body as BodySpec>::ModelEntryFuture<LOD_COUNT> as ModelEntryFuture<
+            LOD_COUNT,
+        >>::ModelEntry,
+    > {
+        self.get_model_with_outfit(
+            atlas,
+            body,
+            inventory,
+            tick,
+            camera_mode,
+            character_state,
+            item_key,
+            None,
+        )
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    pub(crate) fn get_model_with_outfit<'b>(
+        &'b self,
         // TODO: If we ever convert to using an atlas here, use this.
         _atlas: &super::FigureAtlas,
         body: Skel::Body,
@@ -351,6 +396,7 @@ where
         camera_mode: CameraMode,
         character_state: Option<&CharacterState>,
         item_key: Option<ItemKey>,
+        outfit: Option<&Outfit>,
     ) -> Option<
         &'b <<Skel::Body as BodySpec>::ModelEntryFuture<LOD_COUNT> as ModelEntryFuture<
             LOD_COUNT,
@@ -365,6 +411,7 @@ where
                     character_state,
                     camera_mode,
                     inventory,
+                    outfit,
                 ))
             }),
         };
@@ -424,6 +471,42 @@ where
         Skel::Body: Clone + Send + Sync + 'static,
         <Skel::Body as BodySpec>::Spec: Send + Sync + 'static,
     {
+        self.get_or_create_model_with_outfit(
+            renderer,
+            atlas,
+            body,
+            inventory,
+            extra,
+            tick,
+            camera_mode,
+            character_state,
+            slow_jobs,
+            item_key,
+            None,
+        )
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    pub fn get_or_create_model_with_outfit<'c, 'd>(
+        &'c mut self,
+        renderer: &mut Renderer,
+        atlas: &mut super::FigureAtlas,
+        body: Skel::Body,
+        inventory: Option<&Inventory>,
+        extra: <Skel::Body as BodySpec>::Extra,
+        tick: u64,
+        camera_mode: CameraMode,
+        character_state: Option<&CharacterState>,
+        slow_jobs: impl Into<Option<&'d SlowJobPool>>,
+        item_key: Option<ItemKey>,
+        outfit: Option<&Outfit>,
+    ) -> (FigureModelEntryLod<'c>, &'c Skel::Attr)
+    where
+        Skel::Attr: 'c,
+        Skel::Attr: for<'a> From<&'a Skel::Body>,
+        Skel::Body: Clone + Send + Sync + 'static,
+        <Skel::Body as BodySpec>::Spec: Send + Sync + 'static,
+    {
         let skeleton_attr = (&body).into();
         let key = FigureKey {
             body,
@@ -433,6 +516,7 @@ where
                     character_state,
                     camera_mode,
                     inventory,
+                    outfit,
                 ))
             }),
         };

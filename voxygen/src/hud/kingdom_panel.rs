@@ -1,6 +1,6 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
-use common::kingdom::{KingdomRole, KingdomView, UnitKind};
+use common::kingdom::{KingdomRole, KingdomView};
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Rectangle, Text},
@@ -15,9 +15,6 @@ widget_ids! {
         title,
         texts[],
         recruit_btn,
-        unit_militia_btn,
-        unit_archer_btn,
-        unit_knight_btn,
         close_btn,
     }
 }
@@ -55,7 +52,6 @@ pub struct State {
 
 pub enum Event {
     RecruitVillager,
-    RecruitUnit(UnitKind),
     Close,
 }
 
@@ -67,14 +63,6 @@ fn role_label(i18n: &Localization, role: Option<KingdomRole>) -> String {
         None => "hud-kingdom-role-none",
     })
     .to_string()
-}
-
-fn unit_name(i18n: &Localization, id: &str) -> String {
-    let key = match UnitKind::from_id(id) {
-        Some(kind) => kind.name_key(),
-        None => return id.to_string(),
-    };
-    i18n.get_msg(key).to_string()
 }
 
 impl Widget for KingdomPanel<'_> {
@@ -94,10 +82,10 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([720.0, 560.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Rectangle::fill_with([560.0, 470.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
-        Rectangle::outline([720.0, 560.0])
+        Rectangle::outline([560.0, 470.0])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
@@ -142,24 +130,6 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
-            let capital = view
-                .capital
-                .map(|pos| format!("{}, {}, {}", pos.x, pos.y, pos.z))
-                .unwrap_or_else(|| "-".to_string());
-            let built = self.i18n.get_msg("hud-kingdom-built").to_string();
-            let not_built = self.i18n.get_msg("hud-kingdom-not-built").to_string();
-            lines.push(
-                self.i18n
-                    .get_msg_ctx(
-                        "hud-kingdom-buildings",
-                        &i18n::fluent_args! {
-                            "capital" => capital,
-                            "barracks" => if view.barracks.is_some() { built.clone() } else { not_built.clone() },
-                            "storehouse" => if view.storehouse_upgrade.is_some() { built.clone() } else { not_built.clone() },
-                        },
-                    )
-                    .to_string(),
-            );
             lines.push(
                 self.i18n
                     .get_msg_ctx(
@@ -180,52 +150,11 @@ impl Widget for KingdomPanel<'_> {
                             "farms" => view.farm_count.to_string(),
                             "max_farms" => view.max_farms.to_string(),
                             "villagers" => view.villagers.to_string(),
-                            "capacity" => view.villager_capacity.to_string(),
                             "max_villagers" => view.max_villagers.to_string(),
                         },
                     )
                     .to_string(),
             );
-            lines.push(
-                self.i18n
-                    .get_msg_ctx(
-                        "hud-kingdom-jobs",
-                        &i18n::fluent_args! {
-                            "farms" => view.farm_workers.to_string(),
-                            "water" => view.water_carriers.to_string(),
-                            "haulers" => view.haulers.to_string(),
-                        },
-                    )
-                    .to_string(),
-            );
-            lines.push(
-                self.i18n
-                    .get_msg_ctx(
-                        "hud-kingdom-units",
-                        &i18n::fluent_args! {
-                            "count" => view.units.len().to_string(),
-                            "max" => view.max_units.to_string(),
-                            "upkeep" => view.upkeep.to_string(),
-                            "town" => view.town_villagers.to_string(),
-                        },
-                    )
-                    .to_string(),
-            );
-            let members = std::iter::once(format!(
-                "{} ({})",
-                view.owner_alias,
-                role_label(self.i18n, Some(KingdomRole::Owner))
-            ))
-            .chain(view.members.iter().map(|member| {
-                format!(
-                    "{} ({})",
-                    member.alias,
-                    role_label(self.i18n, Some(member.role))
-                )
-            }))
-            .take(5)
-            .collect::<Vec<_>>()
-            .join(", ");
             lines.push(
                 self.i18n
                     .get_msg_ctx(
@@ -236,7 +165,14 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
-            lines.push(format!("- {members}"));
+            lines.push(format!("- {} ({})", view.owner_alias, role_label(self.i18n, Some(KingdomRole::Owner))));
+            for member in &view.members {
+                lines.push(format!(
+                    "- {} ({})",
+                    member.alias,
+                    role_label(self.i18n, Some(member.role))
+                ));
+            }
             let storehouse = if view.storehouse.is_empty() {
                 self.i18n.get_msg("hud-kingdom-storehouse-empty").to_string()
             } else {
@@ -268,42 +204,6 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
-            for unit in &view.unit_options {
-                lines.push(
-                    self.i18n
-                        .get_msg_ctx(
-                            "hud-kingdom-unit-stats",
-                            &i18n::fluent_args! {
-                                "name" => self.i18n.get_msg(&unit.name_key).to_string(),
-                                "cost" => unit.cost.to_string(),
-                                "upkeep" => unit.upkeep.to_string(),
-                                "attack" => unit.attack.to_string(),
-                                "defense" => unit.defense.to_string(),
-                                "health" => unit.health.to_string(),
-                            },
-                        )
-                        .to_string(),
-                );
-            }
-            for entry in view.log.iter().rev().take(4).rev() {
-                let detail = if entry.kind == common::kingdom::KingdomLogKind::UnitRecruited {
-                    unit_name(self.i18n, &entry.detail)
-                } else {
-                    entry.detail.clone()
-                };
-                lines.push(
-                    self.i18n
-                        .get_msg_ctx(
-                            entry.kind.key(),
-                            &i18n::fluent_args! {
-                                "day" => entry.day.to_string(),
-                                "detail" => detail.clone(),
-                                "unit" => detail,
-                            },
-                        )
-                        .to_string(),
-                );
-            }
         } else {
             lines.push(self.i18n.get_msg("hud-kingdom-no-kingdom").to_string());
             lines.push(self.i18n.get_msg("hud-kingdom-banner-hint").to_string());
@@ -317,40 +217,35 @@ impl Widget for KingdomPanel<'_> {
             .top_left_with_margins_on(state.ids.bg, 20.0, 14.0)
             .set(state.ids.title, ui);
 
-        let hint_index = lines.len().saturating_sub(1);
         for (i, line) in lines.iter().enumerate() {
             let y = 54.0 + i as f64 * 23.0;
-            if y > 502.0 {
+            if y > 400.0 {
                 break;
             }
-            let color = if i == hint_index {
+            let color = if i == lines.len() - 1 {
                 Color::Rgba(0.75, 0.78, 0.85, 1.0)
             } else {
                 TEXT_COLOR
             };
             Text::new(line)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(13))
+                .font_size(self.fonts.cyri.scale(14))
                 .color(color)
                 .top_left_with_margins_on(state.ids.bg, 22.0, y)
-                .w(676.0)
+                .w(516.0)
                 .set(state.ids.texts[i], ui);
         }
 
-        let can_command = self.view.is_some_and(|view| {
-            matches!(
-                view.viewer_role,
-                Some(KingdomRole::Owner | KingdomRole::Officer)
-            )
-        });
-        if can_command
+        if self
+            .view
+            .is_some_and(|view| matches!(view.viewer_role, Some(KingdomRole::Owner | KingdomRole::Officer)))
             && Button::image(self.imgs.pixel)
-                .w_h(150.0, 28.0)
+                .w_h(190.0, 28.0)
                 .bottom_left_with_margins_on(state.ids.bg, 14.0, 14.0)
                 .label(self.i18n.get_msg("hud-kingdom-recruit").as_ref())
                 .image_color(UI_HIGHLIGHT_0)
                 .label_color(TEXT_COLOR)
-                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_size(self.fonts.cyri.scale(14))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .set(state.ids.recruit_btn, ui)
                 .was_clicked()
@@ -358,89 +253,13 @@ impl Widget for KingdomPanel<'_> {
             events.push(Event::RecruitVillager);
         }
 
-        let show_units = can_command && self.view.is_some_and(|view| view.barracks.is_some());
-        if let Some(view) = self.view.filter(|_| show_units) {
-            if let Some(unit) = view
-                .unit_options
-                .iter()
-                .find(|unit| unit.kind == UnitKind::Militia)
-            {
-                let label = format!(
-                    "{} ({})",
-                    self.i18n.get_msg(&unit.name_key),
-                    unit.cost
-                );
-                if Button::image(self.imgs.pixel)
-                    .w_h(142.0, 28.0)
-                    .bottom_left_with_margins_on(state.ids.bg, 170.0, 14.0)
-                    .label(&label)
-                    .image_color(UI_HIGHLIGHT_0)
-                    .label_color(TEXT_COLOR)
-                    .label_font_size(self.fonts.cyri.scale(13))
-                    .label_font_id(self.fonts.cyri.conrod_id)
-                    .set(state.ids.unit_militia_btn, ui)
-                    .was_clicked()
-                {
-                    events.push(Event::RecruitUnit(UnitKind::Militia));
-                }
-            }
-            if let Some(unit) = view
-                .unit_options
-                .iter()
-                .find(|unit| unit.kind == UnitKind::Archer)
-            {
-                let label = format!(
-                    "{} ({})",
-                    self.i18n.get_msg(&unit.name_key),
-                    unit.cost
-                );
-                if Button::image(self.imgs.pixel)
-                    .w_h(142.0, 28.0)
-                    .bottom_left_with_margins_on(state.ids.bg, 316.0, 14.0)
-                    .label(&label)
-                    .image_color(UI_HIGHLIGHT_0)
-                    .label_color(TEXT_COLOR)
-                    .label_font_size(self.fonts.cyri.scale(13))
-                    .label_font_id(self.fonts.cyri.conrod_id)
-                    .set(state.ids.unit_archer_btn, ui)
-                    .was_clicked()
-                {
-                    events.push(Event::RecruitUnit(UnitKind::Archer));
-                }
-            }
-            if let Some(unit) = view
-                .unit_options
-                .iter()
-                .find(|unit| unit.kind == UnitKind::Knight)
-            {
-                let label = format!(
-                    "{} ({})",
-                    self.i18n.get_msg(&unit.name_key),
-                    unit.cost
-                );
-                if Button::image(self.imgs.pixel)
-                    .w_h(142.0, 28.0)
-                    .bottom_left_with_margins_on(state.ids.bg, 462.0, 14.0)
-                    .label(&label)
-                    .image_color(UI_HIGHLIGHT_0)
-                    .label_color(TEXT_COLOR)
-                    .label_font_size(self.fonts.cyri.scale(13))
-                    .label_font_id(self.fonts.cyri.conrod_id)
-                    .set(state.ids.unit_knight_btn, ui)
-                    .was_clicked()
-                {
-                    events.push(Event::RecruitUnit(UnitKind::Knight));
-                }
-            }
-        }
-
         if Button::image(self.imgs.pixel)
-            .w_h(80.0, 28.0)
+            .w_h(90.0, 28.0)
             .bottom_right_with_margins_on(state.ids.bg, 14.0, 14.0)
             .label(self.i18n.get_msg("hud-kingdom-close").as_ref())
             .image_color(UI_HIGHLIGHT_0)
             .label_color(TEXT_COLOR)
-            .label_font_size(self.fonts.cyri.scale(13))
+            .label_font_size(self.fonts.cyri.scale(14))
             .label_font_id(self.fonts.cyri.conrod_id)
             .set(state.ids.close_btn, ui)
             .was_clicked()

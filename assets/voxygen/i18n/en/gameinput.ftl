@@ -99,5 +99,3 @@ gamepad-dpad_down = Down
 gamepad-dpad_left = Left
 gamepad-dpad_right = Right
 gamepad-unknown = Unknown
-
-gameinput-kingdom = Kingdom

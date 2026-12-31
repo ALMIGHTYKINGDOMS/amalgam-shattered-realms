@@ -17,7 +17,6 @@ pub enum Interaction {
     Mount,
     Read,
     LightToggle(bool),
-    Kingdom,
 }
 
 #[derive(Copy, Clone)]
@@ -109,12 +108,8 @@ impl BlocksOfInterest {
         let mut train_smokes = Vec::new();
 
         let mut rng = ChaCha8Rng::from_seed(rand::rng().random());
-        let banner_block = common::kingdom::config().banner_block;
 
         blocks.for_each(|(pos, block)| {
-            if block == banner_block {
-                interactables.push((pos, Interaction::Kingdom));
-            }
             match block.kind() {
                 BlockKind::Leaves
                     if rng.random_range(0..16) == 0

@@ -27,6 +27,7 @@ pub mod astar;
 pub mod bosses;
 pub mod delves;
 pub mod realm_content;
+pub mod realm_hearthwake;
 pub mod realm_combat;
 #[cfg(test)]
 mod realm_content_tests;

@@ -27,3 +27,35 @@ char_selection-hardcore_tooltip =
 
     其余难度不变。
 char_selection-editing_character = 正在保存角色...
+
+char_selection-race-human-name = Human
+char_selection-race-human-desc = Balanced and adaptable. Humans gain a little of every stat and make good leaders.
+char_selection-race-orc-name = Orc
+char_selection-race-orc-desc = Strong and tough. Orcs hit hard and take hits well, but have less energy.
+char_selection-race-dwarf-name = Dwarf
+char_selection-race-dwarf-desc = Sturdy and stubborn. Dwarves have more health and defence, but move slower.
+char_selection-race-elf-name = Elf
+char_selection-race-elf-desc = Quick and attuned to magic. Elves have more energy and speed, but less health.
+char_selection-race-draugr-name = Draugr
+char_selection-race-draugr-desc = Undead and hard to kill. Draugr have strong defence, but move a little slower.
+char_selection-race-danari-name = Danari
+char_selection-race-danari-desc = Small, fast and clever. Danari run faster and have more energy, but are frail.
+
+char_selection-cosmetic-free-head-red_bandana-name = Rustic Red Bandana
+char_selection-cosmetic-free-head-green_bandana-name = Forest Green Bandana
+char_selection-cosmetic-free-head-blue_bandana-name = Ocean Blue Bandana
+char_selection-cosmetic-free-back-red_pack-name = Crimson Traveller Pack
+char_selection-cosmetic-free-back-green_pack-name = Moss Traveller Pack
+char_selection-cosmetic-free-back-blue_pack-name = Sky Traveller Pack
+char_selection-cosmetic-free-chest-red_tunic-name = Crimson Tunic
+char_selection-cosmetic-free-chest-green_tunic-name = Moss Tunic
+char_selection-cosmetic-free-chest-blue_tunic-name = Sky Tunic
+char_selection-cosmetic-free-weapon-steel_sword-name = Worn Steel Sword
+char_selection-cosmetic-free-weapon-oak_staff-name = Oak Staff
+char_selection-cosmetic-free-weapon-hunter_bow-name = Hunter Bow
+char_selection-cosmetic-supporter-head-gilded_crown-name = Gilded Crown
+char_selection-cosmetic-supporter-head-amethyst_crown-name = Amethyst Crown
+char_selection-cosmetic-supporter-back-gilded_pack-name = Gilded Backpack
+char_selection-cosmetic-supporter-chest-gilded_tunic-name = Gilded Tunic
+char_selection-cosmetic-supporter-chest-amethyst_tunic-name = Amethyst Tunic
+char_selection-cosmetic-supporter-weapon-gilded_blade-name = Gilded Blade

@@ -3,8 +3,9 @@ use crate::{persistence::character_updater, sys::SysScheduler};
 use crate::terrain_persistence::TerrainPersistence;
 use common::{
     comp::{
-        ActiveAbilities, Alignment, Body, Inventory, MapMarker, Presence, PresenceKind, SkillSet,
-        Stats, Waypoint,
+        ActiveAbilities, Alignment, Body, ClassPath, Inventory, MapMarker, Outfit, Presence,
+        PresenceKind, Race,
+        SkillSet, Stats, Waypoint,
         pet::{Pet, is_tameable},
     },
     uid::Uid,
@@ -34,6 +35,9 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Pet>,
         ReadStorage<'a, Stats>,
         ReadStorage<'a, ActiveAbilities>,
+        ReadStorage<'a, ClassPath>,
+        ReadStorage<'a, Race>,
+        ReadStorage<'a, Outfit>,
         TerrainPersistenceData<'a>,
         WriteExpect<'a, character_updater::CharacterUpdater>,
         Write<'a, SysScheduler<Self>>,
@@ -57,6 +61,9 @@ impl<'a> System<'a> for Sys {
             pets,
             stats,
             active_abilities,
+            class_paths,
+            races,
+            outfits,
             terrain_persistence,
             mut updater,
             mut scheduler,
@@ -72,6 +79,9 @@ impl<'a> System<'a> for Sys {
                     player_waypoints.maybe(),
                     &active_abilities,
                     map_markers.maybe(),
+                    &class_paths,
+                    &races,
+                    &outfits,
                 )
                     .join()
                     .filter_map(
@@ -83,6 +93,9 @@ impl<'a> System<'a> for Sys {
                             waypoint,
                             active_abilities,
                             map_marker,
+                            class_path,
+                            race,
+                            outfit,
                         )| match presence.kind {
                             PresenceKind::LoadingCharacter(_char_id) => {
                                 error!(
@@ -125,6 +138,9 @@ impl<'a> System<'a> for Sys {
                                     waypoint.cloned(),
                                     active_abilities.clone(),
                                     map_marker.cloned(),
+                                    class_path.clone(),
+                                    race.clone(),
+                                    outfit.clone(),
                                     world_id,
                                     edit_cursor,
                                 ))

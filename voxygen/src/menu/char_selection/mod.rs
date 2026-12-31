@@ -59,16 +59,18 @@ impl CharSelectionState {
     ) -> (
         Option<comp::humanoid::Body>,
         Option<&'a comp::inventory::Inventory>,
+        Option<&'a comp::Outfit>,
     ) {
         char_selection_ui
             .display_body_inventory(&client.character_list().characters)
-            .map(|(body, inventory)| {
+            .map(|(body, inventory, outfit)| {
                 (
                     match body {
                         comp::Body::Humanoid(body) => Some(body),
                         _ => None,
                     },
                     Some(inventory),
+                    outfit,
                 )
             })
             .unwrap_or_default()
@@ -221,7 +223,7 @@ impl PlayState for CharSelectionState {
             // Maintain the scene.
             {
                 let client = self.client.borrow();
-                let (humanoid_body, loadout) =
+                let (humanoid_body, loadout, outfit) =
                     Self::get_humanoid_body_inventory(&self.char_selection_ui, &client);
 
                 // Maintain the scene.
@@ -231,6 +233,7 @@ impl PlayState for CharSelectionState {
                     tick: client.get_tick(),
                     slow_job_pool: &client.state().slow_job_pool(),
                     body: humanoid_body,
+                    outfit,
                     gamma: global_state.settings.graphics.gamma,
                     exposure: global_state.settings.graphics.exposure,
                     ambiance: global_state.settings.graphics.ambiance,
@@ -353,12 +356,17 @@ impl PlayState for CharSelectionState {
 
     fn render(&self, drawer: &mut Drawer<'_>, _: &Settings) {
         let client = self.client.borrow();
-        let (humanoid_body, loadout) =
+        let (humanoid_body, loadout, outfit) =
             Self::get_humanoid_body_inventory(&self.char_selection_ui, &client);
 
         if let Some(mut first_pass) = drawer.first_pass() {
-            self.scene
-                .render(&mut first_pass, client.get_tick(), humanoid_body, loadout);
+            self.scene.render(
+                &mut first_pass,
+                client.get_tick(),
+                humanoid_body,
+                loadout,
+                outfit,
+            );
         }
 
         if let Some(mut volumetric_pass) = drawer.volumetric_pass() {

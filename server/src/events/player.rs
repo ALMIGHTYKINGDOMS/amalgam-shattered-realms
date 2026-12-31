@@ -353,6 +353,24 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         .read_storage::<comp::MapMarker>()
                         .get(entity)
                         .cloned();
+                    let class_path = state
+                        .ecs()
+                        .read_storage::<comp::ClassPath>()
+                        .get(entity)
+                        .cloned()
+                        .unwrap_or_default();
+                    let race = state
+                        .ecs()
+                        .read_storage::<comp::Race>()
+                        .get(entity)
+                        .cloned()
+                        .unwrap_or_default();
+                    let outfit = state
+                        .ecs()
+                        .read_storage::<comp::Outfit>()
+                        .get(entity)
+                        .cloned()
+                        .unwrap_or_default();
                     // Store last battle mode change
                     if let Some(change) = player_info.last_battlemode_change {
                         let mode = player_info.battle_mode;
@@ -402,6 +420,9 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         waypoint,
                         active_abilities.clone(),
                         map_marker,
+                        class_path,
+                        race,
+                        outfit,
                         terrain_world_id,
                         terrain_edit_cursor,
                     ));

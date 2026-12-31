@@ -1,0 +1,9 @@
+(
+    id: "free.back.blue_pack",
+    name: "Sky Traveller Pack",
+    description: "A sky blue backpack made from the grey backpack voxel part. Looks only.",
+    slot: Back,
+    supporter_only: false,
+    look_id: "cosmetic_free_back_blue_pack",
+    reused_parts: "armor.misc.back.backpack-grey (recoloured sky blue)",
+)

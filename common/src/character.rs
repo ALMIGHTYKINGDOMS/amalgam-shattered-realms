@@ -32,4 +32,6 @@ pub struct CharacterItem<Location> {
     pub hardcore: bool,
     pub inventory: Inventory,
     pub location: Option<Location>,
+    #[serde(default)]
+    pub outfit: comp::Outfit,
 }

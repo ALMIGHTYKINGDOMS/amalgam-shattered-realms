@@ -12,10 +12,7 @@ use std::{
 use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     comp::{Content, Player},
-    kingdom::{
-        ClaimDefense, ClaimError, FarmYieldReport, Kingdom, KingdomConfig, KingdomLogKind, KingdomRole,
-        KingdomView, LandClaim, UnitKind, UnitTypeConfig,
-    },
+    kingdom::{ClaimError, FarmYieldReport, Kingdom, KingdomConfig, KingdomRole, KingdomView, LandClaim},
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
 use serde::{Deserialize, Serialize};
@@ -45,17 +42,6 @@ impl Default for PersistedKingdoms {
             kingdoms: Vec::new(),
         }
     }
-}
-
-/// Result of a successful barracks recruitment.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecruitedUnit {
-    pub kingdom_id: Uuid,
-    pub spawn_pos: Vec3<i32>,
-    pub unit_count: u32,
-    pub max_units: u32,
-    pub cost: u64,
-    pub unit: UnitTypeConfig,
 }
 
 #[derive(Clone, Debug)]
@@ -146,7 +132,7 @@ impl KingdomManager {
     fn recompute_levels(&mut self) {
         let config = self.config.clone();
         for kingdom in &mut self.kingdoms {
-            let _ = kingdom.recompute_level(&config);
+            kingdom.recompute_level(&config);
         }
     }
 
@@ -302,17 +288,6 @@ impl KingdomManager {
             .any(|farm| !candidate.contains(*farm))
         {
             return Err(ClaimError::FarmsOutsideClaim);
-        }
-        if [
-            kingdom.capital,
-            kingdom.barracks,
-            kingdom.storehouse_upgrade,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|building| !candidate.contains(building))
-        {
-            return Err(ClaimError::BuildingsOutsideClaim);
         }
         Ok(kingdom.id)
     }
@@ -494,7 +469,7 @@ impl KingdomManager {
     /// Recruit one NPC villager. Returns the spawn position (claim center) and
     /// the new villager count.
     pub fn recruit_villager(&mut self, actor: Uuid) -> Result<(Vec3<i32>, u32), ClaimError> {
-        let (kingdom_id, spawn_pos, capacity) = {
+        let (kingdom_id, spawn_pos) = {
             let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
             if !matches!(
                 kingdom.role_of(actor),
@@ -502,19 +477,16 @@ impl KingdomManager {
             ) {
                 return Err(ClaimError::NotOwner);
             }
-            (
-                kingdom.id,
-                kingdom.claim.center,
-                kingdom.villager_capacity(&self.config),
-            )
+            (kingdom.id, kingdom.claim.center)
         };
         let cost = self.config.villager_recruit_cost;
+        let max_villagers = self.config.max_villagers;
         let mut deducted = false;
         let new_count = {
             let kingdom = self
                 .kingdom_by_id_mut(kingdom_id)
                 .ok_or(ClaimError::NoKingdom)?;
-            if kingdom.villagers >= capacity {
+            if kingdom.villagers >= max_villagers {
                 return Err(ClaimError::VillagerLimitReached);
             }
             if kingdom.treasury < cost {
@@ -581,262 +553,6 @@ impl KingdomManager {
         Some(kingdom_id)
     }
 
-    /// Place the kingdom's single Town Hall inside its claim. Only the owner
-    /// may place it. It sets the kingdom capital and can raise the level to 2.
-    /// Returns `(kingdom_id, leveled_up, level)`.
-    pub fn add_town_hall(
-        &mut self,
-        actor: Uuid,
-        pos: Vec3<i32>,
-        day: u64,
-    ) -> Result<(Uuid, bool, u32), ClaimError> {
-        let config = self.config.clone();
-        let kingdom_id = {
-            let kingdom = self.claim_at(pos).ok_or(ClaimError::NoClaim)?;
-            if kingdom.owner != actor {
-                return Err(ClaimError::OwnerOnly);
-            }
-            if kingdom.capital.is_some() {
-                return Err(ClaimError::BuildingLimitReached);
-            }
-            kingdom.id
-        };
-        let detail = format!("{}, {}, {}", pos.x, pos.y, pos.z);
-        let (old_level, old_log_len, leveled_up, level) = {
-            let kingdom = self
-                .kingdom_by_id_mut(kingdom_id)
-                .ok_or(ClaimError::NoKingdom)?;
-            let old_level = kingdom.level;
-            let old_log_len = kingdom.log.len();
-            let was_town = kingdom.is_town(&config);
-            kingdom.capital = Some(pos);
-            kingdom.push_log(day, KingdomLogKind::CapitalSet, detail);
-            let leveled_up_level = kingdom.recompute_level(&config);
-            let now_town = kingdom.is_town(&config);
-            let leveled_up = leveled_up_level || (now_town && !was_town);
-            if leveled_up {
-                let level_text = kingdom.level.to_string();
-                kingdom.push_log(day, KingdomLogKind::LevelUp, level_text);
-            }
-            (old_level, old_log_len, leveled_up, kingdom.level)
-        };
-        if let Err(error) = self.save() {
-            warn!("Could not save town hall: {error}");
-            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
-                kingdom.capital = None;
-                kingdom.level = old_level;
-                kingdom.log.truncate(old_log_len);
-            }
-            return Err(ClaimError::StorageUnavailable);
-        }
-        Ok((kingdom_id, leveled_up, level))
-    }
-
-    /// Place the single barracks, unlocked once the claim is a town.
-    pub fn add_barracks(&mut self, actor: Uuid, pos: Vec3<i32>) -> Result<Uuid, ClaimError> {
-        let kingdom_id = {
-            let kingdom = self.claim_at(pos).ok_or(ClaimError::NoClaim)?;
-            if !kingdom.can_build(actor) {
-                return Err(ClaimError::NotOwner);
-            }
-            if !kingdom.is_town(&self.config) {
-                return Err(ClaimError::LevelTooLow);
-            }
-            if kingdom.barracks.is_some() {
-                return Err(ClaimError::BuildingLimitReached);
-            }
-            kingdom.id
-        };
-        self.kingdom_by_id_mut(kingdom_id)
-            .ok_or(ClaimError::NoKingdom)?
-            .barracks = Some(pos);
-        if let Err(error) = self.save() {
-            warn!("Could not save barracks: {error}");
-            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
-                kingdom.barracks = None;
-            }
-            return Err(ClaimError::StorageUnavailable);
-        }
-        Ok(kingdom_id)
-    }
-
-    /// Place the single storehouse upgrade, unlocked once the claim is a town.
-    pub fn add_storehouse_upgrade(
-        &mut self,
-        actor: Uuid,
-        pos: Vec3<i32>,
-    ) -> Result<Uuid, ClaimError> {
-        let kingdom_id = {
-            let kingdom = self.claim_at(pos).ok_or(ClaimError::NoClaim)?;
-            if !kingdom.can_build(actor) {
-                return Err(ClaimError::NotOwner);
-            }
-            if !kingdom.is_town(&self.config) {
-                return Err(ClaimError::LevelTooLow);
-            }
-            if kingdom.storehouse_upgrade.is_some() {
-                return Err(ClaimError::BuildingLimitReached);
-            }
-            kingdom.id
-        };
-        self.kingdom_by_id_mut(kingdom_id)
-            .ok_or(ClaimError::NoKingdom)?
-            .storehouse_upgrade = Some(pos);
-        if let Err(error) = self.save() {
-            warn!("Could not save storehouse upgrade: {error}");
-            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
-                kingdom.storehouse_upgrade = None;
-            }
-            return Err(ClaimError::StorageUnavailable);
-        }
-        Ok(kingdom_id)
-    }
-
-    /// Remove the building at `pos` (Town Hall, barracks, or storehouse
-    /// upgrade). Breaking the Town Hall clears the capital and recomputes the
-    /// level. Used both for mining and for terrain-commit rollback.
-    pub fn remove_building_at(&mut self, pos: Vec3<i32>) -> Option<Uuid> {
-        let config = self.config.clone();
-        let index = self.kingdoms.iter().position(|kingdom| {
-            kingdom.capital == Some(pos)
-                || kingdom.barracks == Some(pos)
-                || kingdom.storehouse_upgrade == Some(pos)
-        })?;
-        let kingdom = &mut self.kingdoms[index];
-        let kingdom_id = kingdom.id;
-        if kingdom.capital == Some(pos) {
-            kingdom.capital = None;
-            let detail = format!("{}, {}, {}", pos.x, pos.y, pos.z);
-            let rollback = kingdom.log.last().is_some_and(|entry| {
-                entry.kind == KingdomLogKind::CapitalSet && entry.detail == detail
-            }) || (kingdom.log.len() >= 2
-                && kingdom.log[kingdom.log.len() - 1].kind == KingdomLogKind::LevelUp
-                && kingdom.log[kingdom.log.len() - 2].kind == KingdomLogKind::CapitalSet
-                && kingdom.log[kingdom.log.len() - 2].detail == detail);
-            if rollback {
-                if kingdom.log.last().is_some_and(|entry| entry.kind == KingdomLogKind::LevelUp) {
-                    kingdom.log.pop();
-                }
-                if kingdom.log.last().is_some_and(|entry| entry.kind == KingdomLogKind::CapitalSet) {
-                    kingdom.log.pop();
-                }
-            }
-            let _ = kingdom.recompute_level(&config);
-        }
-        if kingdom.barracks == Some(pos) {
-            kingdom.barracks = None;
-        }
-        if kingdom.storehouse_upgrade == Some(pos) {
-            kingdom.storehouse_upgrade = None;
-        }
-        self.save_best_effort();
-        Some(kingdom_id)
-    }
-
-    /// Recruit one army unit at the barracks from the treasury. The unit costs
-    /// coins up front and adds daily upkeep until it deserts.
-    pub fn recruit_unit(
-        &mut self,
-        actor: Uuid,
-        kind: UnitKind,
-        day: u64,
-    ) -> Result<RecruitedUnit, ClaimError> {
-        let config = self.config.clone();
-        let unit = config.unit_config(kind).cloned().ok_or(ClaimError::UnknownUnit)?;
-        let (kingdom_id, spawn_pos) = {
-            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
-            if !kingdom.can_build(actor) {
-                return Err(ClaimError::NotOwner);
-            }
-            let Some(barracks) = kingdom.barracks else {
-                return Err(ClaimError::BarracksRequired);
-            };
-            if kingdom.units.len() as u32 >= config.max_units {
-                return Err(ClaimError::UnitLimitReached);
-            }
-            (
-                kingdom.id,
-                barracks,
-            )
-        };
-        let old_treasury;
-        let old_level;
-        let old_log_len;
-        {
-            let kingdom = self
-                .kingdom_by_id_mut(kingdom_id)
-                .ok_or(ClaimError::NoKingdom)?;
-            if kingdom.treasury < unit.cost {
-                return Err(ClaimError::InsufficientTreasury);
-            }
-            old_treasury = kingdom.treasury;
-            old_level = kingdom.level;
-            old_log_len = kingdom.log.len();
-            kingdom.treasury -= unit.cost;
-            kingdom.units.push(kind);
-            kingdom.push_log(day, KingdomLogKind::UnitRecruited, kind.id().to_string());
-            let _ = kingdom.recompute_level(&config);
-        }
-        let unit_count = self
-            .kingdom_by_id(kingdom_id)
-            .ok_or(ClaimError::NoKingdom)?
-            .units
-            .len() as u32;
-        if let Err(error) = self.save() {
-            warn!("Could not save recruited unit: {error}");
-            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
-                kingdom.treasury = old_treasury;
-                kingdom.level = old_level;
-                kingdom.log.truncate(old_log_len);
-                kingdom.units.pop();
-            }
-            return Err(ClaimError::StorageUnavailable);
-        }
-        Ok(RecruitedUnit {
-            kingdom_id,
-            spawn_pos,
-            unit_count,
-            max_units: config.max_units,
-            cost: unit.cost,
-            unit,
-        })
-    }
-
-    /// Record an unauthorized edit inside a claim as a claim attack and report
-    /// the defenders (units and summed defense stat). Repeated attempts by the
-    /// same attacker on the same day share one log line.
-    pub fn record_claim_attack(
-        &mut self,
-        pos: Vec3<i32>,
-        attacker: &str,
-        day: u64,
-    ) -> Option<ClaimDefense> {
-        let config = self.config.clone();
-        let index = self.kingdoms.iter().position(|kingdom| kingdom.claim.contains(pos))?;
-        let kingdom = &mut self.kingdoms[index];
-        let defenders = kingdom.units.len().min(u32::MAX as usize) as u32;
-        let defense_power = kingdom
-            .units
-            .iter()
-            .filter_map(|kind| config.unit_config(*kind))
-            .fold(0u32, |total, unit| total.saturating_add(unit.defense));
-        let already_logged = kingdom.log.last().is_some_and(|entry| {
-            entry.day == day
-                && entry.kind == KingdomLogKind::ClaimAttacked
-                && entry.detail == attacker
-        });
-        if !already_logged {
-            kingdom.push_log(day, KingdomLogKind::ClaimAttacked, attacker.to_string());
-        }
-        let defense = ClaimDefense {
-            kingdom_id: kingdom.id,
-            defenders,
-            defense_power,
-        };
-        self.save_best_effort();
-        Some(defense)
-    }
-
     /// Process a day boundary once: every kingdom pays farm yield based on its
     /// farms and villagers. Returns whether the day advanced and the reports.
     pub fn process_day(&mut self, day: u64) -> (bool, Vec<(Uuid, FarmYieldReport)>) {
@@ -871,19 +587,12 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::ClaimTooClose => "command-kingdom-error-too_close",
         ClaimError::InvalidClaimSize => "command-kingdom-error-invalid_size",
         ClaimError::FarmsOutsideClaim => "command-kingdom-error-farms_outside",
-        ClaimError::BuildingsOutsideClaim => "command-kingdom-error-buildings_outside",
         ClaimError::FarmLimitReached => "command-kingdom-error-farm_limit",
         ClaimError::VillagerLimitReached => "command-kingdom-error-villager_limit",
         ClaimError::InsufficientTreasury => "command-kingdom-error-treasury",
         ClaimError::NoKingdom => "command-kingdom-error-no_kingdom",
         ClaimError::NoClaim => "command-kingdom-error-no_claim",
         ClaimError::NotOwner => "command-kingdom-error-not_officer",
-        ClaimError::OwnerOnly => "command-kingdom-error-owner_only",
-        ClaimError::LevelTooLow => "command-kingdom-error-level",
-        ClaimError::BuildingLimitReached => "command-kingdom-error-building_limit",
-        ClaimError::BarracksRequired => "command-kingdom-error-barracks",
-        ClaimError::UnitLimitReached => "command-kingdom-error-unit_limit",
-        ClaimError::UnknownUnit => "command-kingdom-error-unknown_unit",
         ClaimError::TargetAlreadyInKingdom => "command-kingdom-error-target_busy",
         ClaimError::TargetUnavailable => "command-kingdom-error-target_unavailable",
         ClaimError::InvalidName => "command-kingdom-error-invalid_name",
@@ -1135,252 +844,33 @@ mod tests {
             .unwrap();
         let farm_pos = Vec3::new(2, 2, 64);
         manager.add_farm(owner, farm_pos).unwrap();
-        // One farm grows one villager on the first day, who then works it.
+        // No villagers: the day advances, but no yield is paid.
         let (advanced, reports) = manager.process_day(11);
         assert!(advanced);
+        assert!(reports.is_empty());
+        assert_eq!(manager.view_for(owner).unwrap().treasury, 0);
+        // Recruit one villager (cost 0), then next day yields for one farm.
+        manager.recruit_villager(owner).unwrap();
+        let (advanced, reports) = manager.process_day(12);
+        assert!(advanced);
         assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].1.villagers_grown, 1);
         assert_eq!(reports[0].1.worked_farms, 1);
         assert_eq!(reports[0].1.treasury_gained, 10);
         assert_eq!(reports[0].1.storehouse_gained, 2);
         let view = manager.view_for(owner).unwrap();
         assert_eq!(view.treasury, 10);
         assert_eq!(view.villagers, 1);
-        assert_eq!(view.villager_capacity, 1);
         assert_eq!(view.storehouse.values().sum::<u64>(), 2);
         // Same day cannot yield twice.
-        let (advanced, reports) = manager.process_day(11);
+        let (advanced, reports) = manager.process_day(12);
         assert!(!advanced);
         assert!(reports.is_empty());
         assert_eq!(manager.view_for(owner).unwrap().treasury, 10);
-        // Next day yields again without extra growth past capacity.
-        let (advanced, reports) = manager.process_day(12);
+        // Next day yields again.
+        let (advanced, reports) = manager.process_day(13);
         assert!(advanced);
         assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].1.villagers_grown, 0);
         assert_eq!(manager.view_for(owner).unwrap().treasury, 20);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn town_hall_owner_only_levels_up_and_unlocks_town_buildings() {
-        let dir = temp_data_dir();
-        let mut manager = manager_at(&dir);
-        let owner = Uuid::new_v4();
-        let officer = Uuid::new_v4();
-        manager
-            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
-            .unwrap();
-        let kingdom_id = manager.kingdom_of(owner).unwrap().id;
-        manager
-            .kingdom_by_id_mut(kingdom_id)
-            .unwrap()
-            .add_member(officer, "Officer".to_string());
-        manager.promote_officer(owner, officer).unwrap();
-        // Only the owner can place a Town Hall, and only inside a claim.
-        assert_eq!(
-            manager.add_town_hall(officer, Vec3::new(1, 1, 64), 10),
-            Err(ClaimError::OwnerOnly)
-        );
-        assert_eq!(
-            manager.add_town_hall(owner, Vec3::new(300, 300, 64), 10),
-            Err(ClaimError::NoClaim)
-        );
-        // Barracks and storehouse upgrade stay locked at hamlet level.
-        assert_eq!(
-            manager.add_barracks(owner, Vec3::new(2, 2, 64)),
-            Err(ClaimError::LevelTooLow)
-        );
-        assert_eq!(
-            manager.add_storehouse_upgrade(owner, Vec3::new(3, 3, 64)),
-            Err(ClaimError::LevelTooLow)
-        );
-        let (_, leveled_up, level) = manager
-            .add_town_hall(owner, Vec3::new(1, 1, 64), 10)
-            .unwrap();
-        assert!(!leveled_up);
-        assert_eq!(level, 1);
-        assert_eq!(manager.kingdom_of(owner).unwrap().capital, Some(Vec3::new(1, 1, 64)));
-        assert!(manager.kingdom_of(owner).unwrap().has_town_hall());
-        assert!(
-            manager
-                .kingdom_of(owner)
-                .unwrap()
-                .log
-                .iter()
-                .any(|entry| entry.kind == KingdomLogKind::CapitalSet)
-        );
-        // A second Town Hall is refused.
-        assert_eq!(
-            manager.add_town_hall(owner, Vec3::new(4, 4, 64), 10),
-            Err(ClaimError::BuildingLimitReached)
-        );
-        // Two farms plus the Town Hall hold four villagers; daily growth
-        // raises the level to 2, which writes a level-up log line.
-        manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
-        manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
-        let view = manager.view_for(owner).unwrap();
-        assert_eq!(view.villager_capacity, 4);
-        for day in 11..=13 {
-            let (_, reports) = manager.process_day(day);
-            assert!(reports.iter().all(|(_, report)| !report.leveled_up));
-            assert_eq!(manager.view_for(owner).unwrap().level, 1);
-        }
-        let (_, reports) = manager.process_day(14);
-        assert_eq!(reports.len(), 1);
-        assert!(reports[0].1.leveled_up);
-        let view = manager.view_for(owner).unwrap();
-        assert_eq!(view.level, 2);
-        assert_eq!(view.villagers, 4);
-        assert!(
-            manager
-                .kingdom_of(owner)
-                .unwrap()
-                .log
-                .iter()
-                .any(|entry| entry.kind == KingdomLogKind::LevelUp && entry.detail == "2")
-        );
-        // Town level unlocks the two town buildings, one each.
-        assert_eq!(manager.add_barracks(owner, Vec3::new(2, 2, 64)), Ok(kingdom_id));
-        assert_eq!(
-            manager.add_barracks(owner, Vec3::new(5, 5, 64)),
-            Err(ClaimError::BuildingLimitReached)
-        );
-        assert_eq!(
-            manager.add_storehouse_upgrade(owner, Vec3::new(3, 2, 64)),
-            Ok(kingdom_id)
-        );
-        assert_eq!(
-            manager.add_storehouse_upgrade(owner, Vec3::new(6, 6, 64)),
-            Err(ClaimError::BuildingLimitReached)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn barracks_units_cost_upkeep_cap_and_claim_attack_log() {
-        let dir = temp_data_dir();
-        let mut manager = manager_at(&dir);
-        let owner = Uuid::new_v4();
-        manager
-            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
-            .unwrap();
-        // Without a barracks, unit recruitment is refused.
-        assert_eq!(
-            manager.recruit_unit(owner, UnitKind::Militia, 10),
-            Err(ClaimError::BarracksRequired)
-        );
-        manager
-            .add_town_hall(owner, Vec3::new(1, 1, 64), 10)
-            .unwrap();
-        manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
-        manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
-        for day in 11..=14 {
-            manager.process_day(day);
-        }
-        assert_eq!(manager.view_for(owner).unwrap().level, 2);
-        assert_eq!(manager.add_barracks(owner, Vec3::new(2, 2, 64)), Ok(manager.kingdom_of(owner).unwrap().id));
-        // Treasury has 70 coins from four days of farm yield.
-        assert_eq!(manager.view_for(owner).unwrap().treasury, 70);
-        // Knight costs 50: with only 40 coins in the treasury it is refused.
-        manager
-            .kingdom_by_id_mut(manager.kingdom_of(owner).unwrap().id)
-            .unwrap()
-            .treasury = 40;
-        assert_eq!(
-            manager.recruit_unit(owner, UnitKind::Knight, 14),
-            Err(ClaimError::InsufficientTreasury)
-        );
-        // Give the test treasury enough to recruit all three unit types.
-        manager.kingdom_by_id_mut(manager.kingdom_of(owner).unwrap().id).unwrap().treasury = 1000;
-        let militia = manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
-        assert_eq!(militia.cost, 20);
-        assert_eq!(militia.unit.kind, UnitKind::Militia);
-        assert_eq!(militia.unit_count, 1);
-        let archer = manager.recruit_unit(owner, UnitKind::Archer, 14).unwrap();
-        assert_eq!(archer.cost, 30);
-        let knight = manager.recruit_unit(owner, UnitKind::Knight, 14).unwrap();
-        assert_eq!(knight.cost, 50);
-        let view = manager.view_for(owner).unwrap();
-        assert_eq!(view.treasury, 900);
-        assert_eq!(view.units, vec![UnitKind::Militia, UnitKind::Archer, UnitKind::Knight]);
-        assert_eq!(view.upkeep, 8);
-        assert_eq!(view.max_units, 3);
-        assert_eq!(
-            manager.recruit_unit(owner, UnitKind::Militia, 14),
-            Err(ClaimError::UnitLimitReached)
-        );
-        assert!(
-            manager
-                .kingdom_of(owner)
-                .unwrap()
-                .log
-                .iter()
-                .any(|entry| entry.kind == KingdomLogKind::UnitRecruited && entry.detail == "militia")
-        );
-        // Low treasury with no farm income: the militia is paid and the other
-        // two units desert when upkeep cannot be covered.
-        {
-            let kingdom = manager.kingdom_by_id_mut(view.id).unwrap();
-            kingdom.treasury = 3;
-            kingdom.farms.clear();
-        }
-        let (_, reports) = manager.process_day(15);
-        assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].1.upkeep_paid, 2);
-        assert_eq!(reports[0].1.units_deserted, 2);
-        let view = manager.view_for(owner).unwrap();
-        assert_eq!(view.treasury, 1);
-        assert_eq!(view.units, vec![UnitKind::Militia]);
-        // An unauthorized claim edit records a claim-attack log line and
-        // reports the remaining defender and its defense power.
-        let defense = manager
-            .record_claim_attack(Vec3::new(4, 4, 64), "Raider", 16)
-            .unwrap();
-        assert_eq!(defense.defenders, 1);
-        assert_eq!(defense.defense_power, militia.unit.defense);
-        let log_count = manager
-            .kingdom_of(owner)
-            .unwrap()
-            .log
-            .iter()
-            .filter(|entry| entry.kind == KingdomLogKind::ClaimAttacked)
-            .count();
-        assert_eq!(log_count, 1);
-        assert_eq!(manager.kingdom_of(owner).unwrap().log.last().unwrap().detail, "Raider");
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn town_hall_units_and_log_survive_restart() {
-        let dir = temp_data_dir();
-        let owner = Uuid::new_v4();
-        let capital = Vec3::new(1, 1, 64);
-        let barracks = Vec3::new(2, 2, 64);
-        {
-            let mut manager = manager_at(&dir);
-            manager
-                .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
-                .unwrap();
-            manager.add_town_hall(owner, capital, 10).unwrap();
-            manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
-            manager.add_farm(owner, Vec3::new(4, 2, 64)).unwrap();
-            for day in 11..=14 {
-                manager.process_day(day);
-            }
-            manager.add_barracks(owner, barracks).unwrap();
-            manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
-        }
-        let manager = manager_at(&dir);
-        let kingdom = manager.kingdom_of(owner).expect("kingdom persisted");
-        assert_eq!(kingdom.capital, Some(capital));
-        assert_eq!(kingdom.barracks, Some(barracks));
-        assert_eq!(kingdom.level, 2);
-        assert_eq!(kingdom.units, vec![UnitKind::Militia]);
-        assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::Founded));
-        assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::CapitalSet));
-        assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::LevelUp));
-        assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::UnitRecruited));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1438,42 +928,6 @@ mod tests {
         assert!(advanced);
         assert_eq!(reports.len(), 1);
         assert_eq!(manager.kingdom_of(owner).unwrap().treasury, 20);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn claim_resize_cannot_strand_kingdom_buildings_outside() {
-        let dir = temp_data_dir();
-        let mut manager = manager_at(&dir);
-        let owner = Uuid::new_v4();
-        manager
-            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
-            .unwrap();
-        manager
-            .add_town_hall(owner, Vec3::new(1, 1, 64), 10)
-            .unwrap();
-        manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
-        manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
-        for day in 11..=14 {
-            manager.process_day(day);
-        }
-        assert_eq!(manager.view_for(owner).unwrap().level, 2);
-        manager.add_barracks(owner, Vec3::new(20, 0, 64)).unwrap();
-        manager
-            .add_storehouse_upgrade(owner, Vec3::new(-20, 0, 64))
-            .unwrap();
-        assert_eq!(
-            manager.resize_claim(owner, 8),
-            Err(ClaimError::BuildingsOutsideClaim)
-        );
-        // Once the outer buildings are removed the same resize is allowed.
-        manager.remove_building_at(Vec3::new(20, 0, 64));
-        assert_eq!(
-            manager.resize_claim(owner, 8),
-            Err(ClaimError::BuildingsOutsideClaim)
-        );
-        manager.remove_building_at(Vec3::new(-20, 0, 64));
-        assert_eq!(manager.resize_claim(owner, 8), Ok(8));
         let _ = fs::remove_dir_all(&dir);
     }
 

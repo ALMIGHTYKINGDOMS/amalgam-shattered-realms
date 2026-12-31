@@ -206,6 +206,59 @@ pub fn load_character_data(
         .unwrap_or(0)
         .max(0) as u64;
 
+    let race = connection
+        .query_row(
+            "SELECT race, color FROM character_race WHERE character_id = ?1",
+            [char_id.0],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                ))
+            },
+        )
+        .optional()?
+        .map(|(race, color)| {
+            let mut race = comp::Race::new(race, color.clamp(0, 255) as u8);
+            if let Some(def) = race.def() {
+                let max = def.appearance.color_choices.len().saturating_sub(1) as u8;
+                race.color = race.color.min(max);
+            }
+            race
+        })
+        .unwrap_or_default();
+
+    let class_path = connection
+        .query_row(
+            "SELECT path, unlocked, points, spent_points, claimed_points, slots \
+             FROM character_class_path WHERE character_id = ?1",
+            [char_id.0],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, String>(5)?,
+                ))
+            },
+        )
+        .optional()?
+        .map(
+            |(path, unlocked, points, spent_points, claimed_points, slots)| {
+                let mut class_path = comp::ClassPath::new(path);
+                class_path.unlocked = serde_json::from_str(&unlocked).unwrap_or_default();
+                class_path.points = points.max(0) as u32;
+                class_path.spent_points = spent_points.max(0) as u32;
+                class_path.claimed_points = claimed_points.max(0) as u32;
+                class_path.slots = serde_json::from_str(&slots).unwrap_or([None, None, None]);
+                class_path.normalize();
+                class_path
+            },
+        )
+        .unwrap_or_default();
+
     let mut stmt = connection.prepare_cached(
         "
         SELECT  skill_group_kind,
@@ -299,6 +352,16 @@ pub fn load_character_data(
         })
     })?;
 
+    let outfit: comp::Outfit = connection
+        .query_row(
+            "SELECT data FROM character_outfit WHERE character_id = ?1",
+            [char_id.0],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|data| serde_json::from_str(&data).ok())
+        .unwrap_or_default();
+
     let (skill_set, skill_set_persistence_load_error) =
         convert_skill_set_from_database(&skill_group_data);
     let body = convert_body_from_database(&body_data.variant, &body_data.body_data)?;
@@ -323,6 +386,9 @@ pub fn load_character_data(
             pets,
             active_abilities: convert_active_abilities_from_database(&ability_set_data),
             map_marker: char_map_marker,
+            class_path,
+            race,
+            outfit,
         },
         UpdateCharacterMetadata {
             skill_set_persistence_load_error,
@@ -417,6 +483,16 @@ pub fn load_character_list(player_uuid_: &str, connection: &Connection) -> Chara
             );
             let location = char_waypoint.map(|w| w.get_pos());
 
+            let outfit: comp::Outfit = connection
+                .query_row(
+                    "SELECT data FROM character_outfit WHERE character_id = ?1",
+                    [char.id.map(|c| c.0)],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?
+                .and_then(|data| serde_json::from_str(&data).ok())
+                .unwrap_or_default();
+
             Ok(CharacterItem {
                 character: char,
                 body: char_body,
@@ -424,6 +500,7 @@ pub fn load_character_list(player_uuid_: &str, connection: &Connection) -> Chara
                 inventory: Inventory::with_loadout(loadout, char_body)
                     .with_recipe_book(recipe_book),
                 location,
+                outfit,
             })
         })
         .collect()
@@ -447,6 +524,9 @@ pub fn create_character(
         pets: _,
         active_abilities,
         map_marker,
+        class_path,
+        race,
+        outfit,
     } = persisted_components;
 
     // Fetch new entity IDs for character, inventory, loadout, overflow items, and
@@ -560,6 +640,48 @@ pub fn create_character(
         &convert_hardcore_to_database(hardcore),
     ])?;
     drop(stmt);
+
+    if let Some(path) = class_path.path_id() {
+        let unlocked = serde_json::to_string(&class_path.unlocked).unwrap_or_default();
+        let slots = serde_json::to_string(&class_path.slots).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "
+            INSERT INTO character_class_path
+                (character_id, path, unlocked, points, spent_points, claimed_points, slots)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )?;
+        stmt.execute([
+            &character_id as &dyn ToSql,
+            &path,
+            &unlocked,
+            &(class_path.points as i64),
+            &(class_path.spent_points as i64),
+            &(class_path.claimed_points as i64),
+            &slots,
+        ])?;
+    }
+
+    if let Some(race_id) = race.race_id() {
+        let mut stmt = transaction.prepare_cached(
+            "
+            INSERT INTO character_race
+                (character_id, race, color)
+            VALUES (?1, ?2, ?3)",
+        )?;
+        stmt.execute([
+            &character_id as &dyn ToSql,
+            &race_id,
+            &(race.color as i64),
+        ])?;
+    }
+
+    {
+        let outfit_json = serde_json::to_string(&outfit).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_outfit (character_id, data) VALUES (?1, ?2)",
+        )?;
+        stmt.execute([&character_id as &dyn ToSql, &outfit_json])?;
+    }
 
     let db_skill_groups =
         convert_skill_groups_to_database(CharacterId(character_id), skill_set.skill_groups());
@@ -729,6 +851,18 @@ pub fn delete_character(
 
     let mut stmt = transaction.prepare_cached(
         "DELETE FROM terrain_edit_cursor WHERE character_id = ?1",
+    )?;
+    stmt.execute([&char_id.0])?;
+    drop(stmt);
+
+    let mut stmt = transaction.prepare_cached(
+        "DELETE FROM character_race WHERE character_id = ?1",
+    )?;
+    stmt.execute([&char_id.0])?;
+    drop(stmt);
+
+    let mut stmt = transaction.prepare_cached(
+        "DELETE FROM character_outfit WHERE character_id = ?1",
     )?;
     stmt.execute([&char_id.0])?;
     drop(stmt);
@@ -1097,6 +1231,9 @@ pub fn update(
     char_waypoint: Option<comp::Waypoint>,
     active_abilities: comp::ability::ActiveAbilities,
     map_marker: Option<comp::MapMarker>,
+    class_path: comp::ClassPath,
+    race: comp::Race,
+    outfit: comp::Outfit,
     world_id: common::uuid::Uuid,
     terrain_edit_cursor: u64,
     transaction: &mut Transaction,
@@ -1286,6 +1423,72 @@ pub fn update(
         &world_id.to_string(),
         &(terrain_edit_cursor.min(i64::MAX as u64) as i64),
     ))?;
+
+    if let Some(path) = class_path.path_id() {
+        let unlocked = serde_json::to_string(&class_path.unlocked).unwrap_or_default();
+        let slots = serde_json::to_string(&class_path.slots).unwrap_or_default();
+        let points = class_path.points as i64;
+        let spent_points = class_path.spent_points as i64;
+        let claimed_points = class_path.claimed_points as i64;
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_class_path
+                (character_id, path, unlocked, points, spent_points, claimed_points, slots)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (character_id) DO UPDATE SET
+                path = excluded.path,
+                unlocked = excluded.unlocked,
+                points = excluded.points,
+                spent_points = excluded.spent_points,
+                claimed_points = excluded.claimed_points,
+                slots = excluded.slots",
+        )?;
+        stmt.execute((
+            &char_id.0,
+            &path,
+            &unlocked,
+            &points,
+            &spent_points,
+            &claimed_points,
+            &slots,
+        ))?;
+    } else {
+        let mut stmt = transaction.prepare_cached(
+            "DELETE FROM character_class_path WHERE character_id = ?1",
+        )?;
+        stmt.execute([&char_id.0])?;
+    }
+
+    if let Some(race_id) = race.race_id() {
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_race
+                (character_id, race, color)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT (character_id) DO UPDATE SET
+                race = excluded.race,
+                color = excluded.color",
+        )?;
+        stmt.execute((
+            &char_id.0,
+            &race_id,
+            &(race.color as i64),
+        ))?;
+    } else {
+        let mut stmt = transaction.prepare_cached(
+            "DELETE FROM character_race WHERE character_id = ?1",
+        )?;
+        stmt.execute([&char_id.0])?;
+    }
+
+    {
+        let outfit_json = serde_json::to_string(&outfit).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_outfit (character_id, data)
+             VALUES (?1, ?2)
+             ON CONFLICT (character_id) DO UPDATE SET
+                data = excluded.data",
+        )?;
+        stmt.execute((&char_id.0, &outfit_json))?;
+    }
 
     Ok(())
 }

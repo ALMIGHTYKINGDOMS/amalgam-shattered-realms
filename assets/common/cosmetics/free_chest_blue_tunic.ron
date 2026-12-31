@@ -1,0 +1,9 @@
+(
+    id: "free.chest.blue_tunic",
+    name: "Sky Tunic",
+    description: "A sky blue tunic made from the grayscale chest voxel part. Looks only.",
+    slot: Chest,
+    supporter_only: false,
+    look_id: "cosmetic_free_chest_blue_tunic",
+    reused_parts: "armor.misc.chest.grayscale (recoloured sky blue)",
+)

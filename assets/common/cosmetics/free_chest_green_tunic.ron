@@ -1,0 +1,9 @@
+(
+    id: "free.chest.green_tunic",
+    name: "Moss Tunic",
+    description: "A moss green tunic made from the grayscale chest voxel part. Looks only.",
+    slot: Chest,
+    supporter_only: false,
+    look_id: "cosmetic_free_chest_green_tunic",
+    reused_parts: "armor.misc.chest.grayscale (recoloured moss green)",
+)

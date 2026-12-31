@@ -184,5 +184,21 @@
             vox_spec: ("armor.adventurer.adventurer", (-4.0, -1.5, -8.0), 1),
             color: None
         ),
+        "cosmetic_free_back_red_pack": (
+            vox_spec: ("armor.misc.back.backpack-grey", (-7.0, -5.5, -10.0)),
+            color: Some((160, 42, 42)),
+        ),
+        "cosmetic_free_back_green_pack": (
+            vox_spec: ("armor.misc.back.backpack-grey", (-7.0, -5.5, -10.0)),
+            color: Some((52, 124, 66)),
+        ),
+        "cosmetic_free_back_blue_pack": (
+            vox_spec: ("armor.misc.back.backpack-grey", (-7.0, -5.5, -10.0)),
+            color: Some((49, 92, 168)),
+        ),
+        "cosmetic_supporter_back_gilded_pack": (
+            vox_spec: ("armor.misc.back.backpack-grey", (-7.0, -5.5, -10.0)),
+            color: Some((212, 166, 54)),
+        ),
     },
 ))

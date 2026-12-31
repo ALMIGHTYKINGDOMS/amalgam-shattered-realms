@@ -223,6 +223,7 @@ fn load_npc_bones(
         Some(&state),
         CameraMode::ThirdPerson,
         &inventory,
+        None,
     )));
 
     let bone_segments = match info.body {

@@ -309,6 +309,7 @@ pub struct GlobalsLayouts {
     pub globals: wgpu::BindGroupLayout,
     pub figure_sprite_atlas_layout: VoxelAtlasLayout<FigureSpriteAtlasData>,
     pub terrain_atlas_layout: VoxelAtlasLayout<TerrainAtlasData>,
+    pub pbr_terrain_layout: wgpu::BindGroupLayout,
     pub shadow_textures: wgpu::BindGroupLayout,
 }
 
@@ -627,12 +628,74 @@ impl GlobalsLayouts {
             ],
         });
 
+        let mut pbr_entries = Vec::new();
+        for i in 0..3u32 {
+            pbr_entries.push(wgpu::BindGroupLayoutEntry {
+                binding: i * 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            });
+            pbr_entries.push(wgpu::BindGroupLayoutEntry {
+                binding: i * 2 + 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            });
+        }
+        let pbr_terrain_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("PBR terrain layout"),
+            entries: &pbr_entries,
+        });
+
         Self {
             globals,
             figure_sprite_atlas_layout: VoxelAtlasLayout::new(device),
             terrain_atlas_layout: VoxelAtlasLayout::new(device),
+            pbr_terrain_layout,
             shadow_textures,
         }
+    }
+
+    pub fn bind_pbr_terrain(
+        &self,
+        device: &wgpu::Device,
+        textures: &[Texture; 3],
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("PBR terrain bind group"),
+            layout: &self.pbr_terrain_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&textures[0].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&textures[0].sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&textures[1].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&textures[1].sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&textures[2].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(&textures[2].sampler),
+                },
+            ],
+        })
     }
 
     // Note: this allocation serves the purpose of not having to duplicate code

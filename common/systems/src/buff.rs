@@ -70,6 +70,8 @@ pub struct ReadData<'a> {
     alignments: ReadStorage<'a, Alignment>,
     players: ReadStorage<'a, Player>,
     masses: ReadStorage<'a, Mass>,
+    class_paths: ReadStorage<'a, common::comp::ClassPath>,
+    races: ReadStorage<'a, common::comp::Race>,
 }
 
 #[derive(Default)]
@@ -452,6 +454,48 @@ impl<'a> System<'a> for Sys {
 
             // Call to reset stats to base values
             stat.reset_temp_modifiers();
+
+            // Apply Seamcraft tradeoffs from equipped items on top of base stats
+            if let Some(inventory) = read_data.inventories.get(entity) {
+                let seam = common::comp::inventory::seam::equipped_seam_character_modifiers(
+                    inventory,
+                );
+                stat.poise_damage_modifier *= seam.poise_damage;
+                stat.charge_move_speed_modifier *= seam.charge_move_speed;
+                stat.max_energy_modifiers.mult_mod *= seam.max_energy;
+                stat.energy_reward_modifier *= seam.energy_reward;
+                stat.attack_speed_modifier *= seam.attack_speed;
+                stat.max_health_modifiers.mult_mod *= seam.max_health;
+                stat.move_speed_modifier *= seam.move_speed;
+                stat.jump_modifier *= seam.jump;
+                stat.energy_efficiency_modifier *= seam.energy_efficiency;
+                stat.recovery_speed_modifier *= seam.recovery_speed;
+            }
+
+            // Apply class path passive bonuses (also evaluated on the client so the
+            // displayed stats match the server).
+            if let Some(class_path) = read_data.class_paths.get(entity) {
+                let mods = class_path.passive_modifiers();
+                if !mods.is_empty() {
+                    stat.attack_damage_modifier += mods.attack_damage;
+                    stat.move_speed_modifier += mods.move_speed;
+                    stat.damage_reduction.pos_mod += mods.damage_reduction;
+                    stat.max_health_modifiers.mult_mod *= 1.0 + mods.max_health;
+                    stat.max_energy_modifiers.mult_mod *= 1.0 + mods.max_energy;
+                }
+            }
+
+            // Apply race stat modifiers and the racial passive on top of class bonuses.
+            if let Some(race) = read_data.races.get(entity) {
+                let mods = race.stat_modifiers();
+                if !mods.is_empty() {
+                    stat.attack_damage_modifier += mods.attack_damage;
+                    stat.move_speed_modifier += mods.move_speed;
+                    stat.damage_reduction.pos_mod += mods.damage_reduction;
+                    stat.max_health_modifiers.mult_mod *= 1.0 + mods.max_health;
+                    stat.max_energy_modifiers.mult_mod *= 1.0 + mods.max_energy;
+                }
+            }
 
             let mut body_override = None;
 

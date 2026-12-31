@@ -35,6 +35,19 @@ uniform utexture2D t_kind;
 layout(set = 2, binding = 3)
 uniform sampler s_kind;
 
+layout(set = 4, binding = 0)
+uniform texture2D t_pbr_albedo;
+layout(set = 4, binding = 1)
+uniform sampler s_pbr_albedo;
+layout(set = 4, binding = 2)
+uniform texture2D t_pbr_normal;
+layout(set = 4, binding = 3)
+uniform sampler s_pbr_normal;
+layout(set = 4, binding = 4)
+uniform texture2D t_pbr_roughness;
+layout(set = 4, binding = 5)
+uniform sampler s_pbr_roughness;
+
 layout (std140, set = 3, binding = 0)
 uniform u_locals {
     mat4 model_mat;
@@ -51,6 +64,20 @@ layout(location = 1) out uvec4 tgt_mat;
 
 float vmin(vec2 v) {
     return min(v.x, v.y);
+}
+
+// Returns the PBR atlas tile index for 4x2 atlas.
+int pbr_family(uint kind, vec3 n, float world_z) {
+    if (kind == BLOCK_SNOW || kind == BLOCK_ART_SNOW) return 4;
+    if (kind == BLOCK_ICE) return 7;
+    if (abs(n.z) < 0.55) return 2; // rock on slopes
+    if (world_z < 2.0) return 3; // sand near water
+    if (world_z > 180.0) return 4; // snow on peaks
+    int h = int(fract(sin(float(kind & 0xFFu) * 12.9898) * 43758.5453) * 3.0);
+    if (h == 0) return 1; // earth
+    if (h == 1) return 5; // wood
+    if (h == 2) return 6; // leaves
+    return 0; // grass
 }
 
 void main() {
@@ -70,6 +97,24 @@ void main() {
 
     vec3 face_norm = normals[(f_pos_norm >> 29) & 0x7u];
     vec3 f_norm = face_norm;
+    float pbr_roughness = 0.7;
+
+#ifdef LOOK_MODE_REALISTIC
+    vec3 pbr_world = f_pos + focus_off.xyz;
+    int pbr_layer = pbr_family(f_kind, f_norm, pbr_world.z);
+    vec2 pbr_tile = fract(pbr_world.xz * 0.125);
+    if (abs(f_norm.x) > 0.5) pbr_tile = fract(pbr_world.yz * 0.125);
+    vec2 pbr_uv = (vec2(float(pbr_layer % 4), float(pbr_layer / 4)) + pbr_tile) * vec2(0.25, 0.5);
+    vec3 pbr_albedo = texture(sampler2D(t_pbr_albedo, s_pbr_albedo), pbr_uv).rgb;
+    vec3 pbr_normal_sample = texture(sampler2D(t_pbr_normal, s_pbr_normal), pbr_uv).rgb * 2.0 - 1.0;
+    pbr_roughness = texture(sampler2D(t_pbr_roughness, s_pbr_roughness), pbr_uv).r;
+    f_col = mix(f_col, pbr_albedo * (0.5 + 0.5 * sqrt(max(f_col, vec3(0.0)))), 0.8);
+    if (abs(f_norm.z) > 0.5) {
+        f_norm = normalize(f_norm + vec3(pbr_normal_sample.xy * 0.55, 0.0));
+    } else {
+        f_norm = normalize(f_norm + vec3(0.0, pbr_normal_sample.xy * 0.55));
+    }
+#endif
 
     #ifdef EXPERIMENTAL_BRICKLOREN
         vec3 pos = f_pos + focus_off.xyz;
@@ -107,6 +152,9 @@ void main() {
     vec3 k_a = vec3(1.0);
     vec3 k_d = vec3(1.0);
     vec3 k_s = vec3(R_s);
+#ifdef LOOK_MODE_REALISTIC
+    k_s *= mix(1.0, 1.0 - pbr_roughness, 0.65);
+#endif
 
     float f_alpha = 1.0;
     #ifdef RAIN_ENABLED

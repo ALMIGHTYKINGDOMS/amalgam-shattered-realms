@@ -2890,5 +2890,245 @@
             vox_spec: ("armor.adventurer.adventurer", (-3.0, -6.0, -2.0), 0),
             color: None
         ),
+        (Danari, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_m", (4.0, 2.0, 7.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Danari, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_f", (4.0, 2.0, 7.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Dwarf, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_m", (2.0, 3.0, 6.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Dwarf, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_f", (2.0, 3.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Human, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_m", (2.0, 2.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Human, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_f", (2.0, 3.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Orc, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_m", (4.0, 3.0, 7.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Orc, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_f", (3.0, 1.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Draugr, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_m", (0.0, 2.0, 7.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Draugr, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_f", (0.0, 2.0, 6.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Elf, Male, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_m", (3.0, 2.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Elf, Female, "cosmetic_free_head_red_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_f", (3.0, 2.0, 5.0)),
+            color: Some((160, 42, 42)),
+        ),
+        (Danari, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_m", (4.0, 2.0, 7.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Danari, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_f", (4.0, 2.0, 7.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Dwarf, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_m", (2.0, 3.0, 6.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Dwarf, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_f", (2.0, 3.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Human, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_m", (2.0, 2.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Human, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_f", (2.0, 3.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Orc, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_m", (4.0, 3.0, 7.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Orc, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_f", (3.0, 1.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Draugr, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_m", (0.0, 2.0, 7.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Draugr, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_f", (0.0, 2.0, 6.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Elf, Male, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_m", (3.0, 2.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Elf, Female, "cosmetic_free_head_green_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_f", (3.0, 2.0, 5.0)),
+            color: Some((52, 124, 66)),
+        ),
+        (Danari, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_m", (4.0, 2.0, 7.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Danari, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.danari_f", (4.0, 2.0, 7.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Dwarf, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_m", (2.0, 3.0, 6.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Dwarf, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.dwarf_f", (2.0, 3.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Human, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_m", (2.0, 2.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Human, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.human_f", (2.0, 3.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Orc, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_m", (4.0, 3.0, 7.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Orc, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.orc_f", (3.0, 1.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Draugr, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_m", (0.0, 2.0, 7.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Draugr, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.draugr_f", (0.0, 2.0, 6.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Elf, Male, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_m", (3.0, 2.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Elf, Female, "cosmetic_free_head_blue_bandana"): (
+            vox_spec: ("armor.misc.head.headband.elf_f", (3.0, 2.0, 5.0)),
+            color: Some((49, 92, 168)),
+        ),
+        (Danari, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-2.0, -5.0, 7.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Danari, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-2.0, -5.0, 7.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Dwarf, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-5.0, -4.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Dwarf, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-5.0, -4.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Human, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-4.0, -5.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Human, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-4.0, -5.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Orc, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -3.0, 8.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Orc, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -6.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Draugr, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-6.0, -5.0, 7.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Draugr, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-6.0, -5.0, 6.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Elf, Male, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -5.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Elf, Female, "cosmetic_supporter_head_gilded_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -6.0, 5.0)),
+            color: Some((212, 166, 54)),
+        ),
+        (Danari, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-2.0, -5.0, 7.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Danari, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-2.0, -5.0, 7.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Dwarf, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-5.0, -4.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Dwarf, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-5.0, -4.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Human, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-4.0, -5.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Human, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-4.0, -5.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Orc, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -3.0, 8.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Orc, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -6.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Draugr, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-6.0, -5.0, 7.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Draugr, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-6.0, -5.0, 6.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Elf, Male, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -5.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
+        (Elf, Female, "cosmetic_supporter_head_amethyst_crown"): (
+            vox_spec: ("armor.misc.head.crown", (-3.0, -6.0, 5.0)),
+            color: Some((126, 64, 178)),
+        ),
     }
 ))

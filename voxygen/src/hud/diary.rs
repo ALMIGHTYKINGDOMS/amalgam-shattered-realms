@@ -25,7 +25,10 @@ use common::{
         self, Body, Buffs, CharacterState, Combo, Energy, Health, Inventory, Poise, Stance, Stats,
         ability::{Ability, ActiveAbilities, AuxiliaryAbility, BASE_ABILITY_LIMIT},
         inventory::{
-            item::{ItemI18n, ItemKind, MaterialStatManifest, item_key::ItemKey, tool::ToolKind},
+            item::{
+                ItemDesc, ItemI18n, ItemKind, MaterialStatManifest, item_key::ItemKey,
+                tool::ToolKind,
+            },
             slot::EquipSlot,
         },
         skills::{
@@ -173,6 +176,10 @@ widget_ids! {
         // Stats
         stat_names[],
         stat_values[],
+        class_passives,
+        race_passives,
+        outfit_text,
+        outfit_change_btn,
         // Recipes
         recipe_groups[],
     }
@@ -206,6 +213,9 @@ pub struct Diary<'a> {
     combo: Option<&'a Combo>,
     stats: Option<&'a Stats>,
     buffs: Option<&'a Buffs>,
+    class_path: Option<&'a comp::ClassPath>,
+    race: Option<&'a comp::Race>,
+    outfit: Option<&'a comp::Outfit>,
 
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
@@ -258,6 +268,9 @@ impl<'a> Diary<'a> {
         combo: Option<&'a Combo>,
         stats: Option<&'a Stats>,
         buffs: Option<&'a Buffs>,
+        class_path: Option<&'a comp::ClassPath>,
+        race: Option<&'a comp::Race>,
+        outfit: Option<&'a comp::Outfit>,
     ) -> Self {
         Self {
             show,
@@ -286,6 +299,9 @@ impl<'a> Diary<'a> {
             combo,
             stats,
             buffs,
+            class_path,
+            race,
+            outfit,
             common: widget::CommonBuilder::default(),
             created_btns_top_l: 0,
             created_btns_top_r: 0,
@@ -303,6 +319,7 @@ pub enum Event {
     UnlockSkill(Skill),
     ChangeSection(DiarySection),
     SelectExpBar(Option<SkillGroupKind>),
+    OpenOutfitChoice,
 }
 
 // Possible future sections: Bestiary ("Pokedex" of fought enemies), Weapon and
@@ -1172,6 +1189,163 @@ impl Widget for Diary<'_> {
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
+                // Race, stat modifiers and racial passive, so the player can see
+                // exactly what the race adds to their stats.
+                {
+                    let mut text = String::new();
+                    if let Some(race) = self.race {
+                        if let Some(def) = race.def() {
+                            let color = def
+                                .color_choice(race.color)
+                                .map(|c| c.name.as_str())
+                                .unwrap_or("default");
+                            text.push_str(&format!(
+                                "Race: {} ({})\n{}\n",
+                                def.name, color, def.description
+                            ));
+                            for (label, value) in [
+                                ("Max Health", def.modifiers.health),
+                                ("Max Energy", def.modifiers.energy),
+                                ("Attack Damage", def.modifiers.damage),
+                                ("Move Speed", def.modifiers.speed),
+                                ("Damage Reduction", def.modifiers.defence),
+                            ] {
+                                text.push_str(&format!("\n{label}: {:+.0}%", value * 100.0));
+                            }
+                            text.push_str(&format!(
+                                "\nPassive {}: {:+.0}% {} - {}\nFavours: {}",
+                                def.passive.name,
+                                def.passive.amount * 100.0,
+                                def.passive.stat.label(),
+                                def.passive.description,
+                                def.favoured_paths
+                                    .iter()
+                                    .map(|p| common::class_path::path_def(p)
+                                        .map(|d| d.name.clone())
+                                        .unwrap_or_else(|| p.clone()))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ));
+                        } else {
+                            text.push_str("No race chosen yet.");
+                        }
+                    } else {
+                        text.push_str("No race chosen yet.");
+                    }
+                    Text::new(&text)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(15))
+                        .color(BLACK)
+                        .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 26.0)
+                        .w(550.0)
+                        .set(state.ids.race_passives, ui);
+                }
+
+                // Class and its three passive bonuses, so the player can see
+                // exactly what the class path adds to their stats.
+                {
+                    let mut text = String::new();
+                    if let Some(class_path) = self.class_path {
+                        if let Some(def) = class_path.def() {
+                            text.push_str(&format!("Class: {}\n{}\n", def.name, def.description));
+                            for skill in def.passive_skills() {
+                                let rank = class_path.rank(&skill.id);
+                                let (stat_name, bonus) = match &skill.effect {
+                                    common::class_path::SkillEffect::Damage { amount, .. } => {
+                                        ("Attack Damage", *amount * rank as f32 * 100.0)
+                                    },
+                                    common::class_path::SkillEffect::Speed { amount, .. } => {
+                                        ("Move Speed", *amount * rank as f32 * 100.0)
+                                    },
+                                    common::class_path::SkillEffect::Defence { amount, .. } => {
+                                        ("Damage Reduction", *amount * rank as f32 * 100.0)
+                                    },
+                                    common::class_path::SkillEffect::Healing { amount } => {
+                                        ("Max Health", *amount * rank as f32 * 100.0)
+                                    },
+                                    common::class_path::SkillEffect::Spell { amount, .. } => {
+                                        ("Max Energy", *amount * rank as f32 * 100.0)
+                                    },
+                                };
+                                let value = if rank > 0 {
+                                    format!("+{bonus:.0}% {stat_name}")
+                                } else {
+                                    format!("locked ({stat_name} {bonus:.0}% at rank {}/{})", rank, skill.ranks)
+                                };
+                                text.push_str(&format!(
+                                    "\n{} {}/{}: {}\n  {}",
+                                    skill.name, rank, skill.ranks, value, skill.description
+                                ));
+                            }
+                        } else {
+                            text.push_str("No class path chosen yet.");
+                        }
+                    } else {
+                        text.push_str("No class path chosen yet.");
+                    }
+                    Text::new(&text)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(15))
+                        .color(BLACK)
+                        .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 245.0)
+                        .w(550.0)
+                        .set(state.ids.class_passives, ui);
+                }
+
+                // Outfit slots and locked supporter looks.
+                {
+                    let mut text = String::from("Outfit (looks only, no stat change)\n");
+                    if let Some(outfit) = self.outfit {
+                        for slot in common::cosmetic::CosmeticSlot::ALL {
+                            let current = outfit
+                                .def_in_slot(slot)
+                                .map(|d| {
+                                    self.localized_strings
+                                        .try_msg(&d.name_key())
+                                        .map(|s| s.into_owned())
+                                        .unwrap_or_else(|| d.name.clone())
+                                })
+                                .unwrap_or_else(|| "None".to_string());
+                            text.push_str(&format!("{}: {}\n", slot.label(), current));
+                            for def in common::cosmetic::all_cosmetic_defs()
+                                .iter()
+                                .filter(|d| d.slot == slot && !outfit.is_unlocked(d))
+                            {
+                                let name = self
+                                    .localized_strings
+                                    .try_msg(&def.name_key())
+                                    .map(|s| s.into_owned())
+                                    .unwrap_or_else(|| def.name.clone());
+                                text.push_str(&format!(
+                                    "  LOCKED - Supporter pack: {name} (looks only)\n"
+                                ));
+                            }
+                        }
+                    } else {
+                        text.push_str("No outfit loaded yet.\n");
+                    }
+                    Text::new(&text)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(14))
+                        .color(BLACK)
+                        .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 420.0)
+                        .w(550.0)
+                        .set(state.ids.outfit_text, ui);
+
+                    if conrod_core::widget::Button::image(self.imgs.pixel)
+                        .w_h(180.0, 30.0)
+                        .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 675.0)
+                        .label("Change outfit")
+                        .label_color(conrod_core::Color::Rgba(1.0, 1.0, 1.0, 1.0))
+                        .label_font_size(self.fonts.cyri.scale(15))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.outfit_change_btn, ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::OpenOutfitChoice);
+                    }
+                }
+
                 if state.ids.stat_names.len() < STAT_COUNT {
                     state.update(|s| {
                         s.ids
@@ -1202,9 +1376,7 @@ impl Widget for Diary<'_> {
                         .inventory
                         .equipped(EquipSlot::ActiveMainhand)
                         .and_then(|item| match &*item.kind() {
-                            ItemKind::Tool(tool) => {
-                                Some(tool.stats(item.stats_durability_multiplier()))
-                            },
+                            ItemKind::Tool(tool) => Some(item.tool_stats(tool)),
                             _ => None,
                         });
 
@@ -1212,9 +1384,7 @@ impl Widget for Diary<'_> {
                         .inventory
                         .equipped(EquipSlot::ActiveOffhand)
                         .and_then(|item| match &*item.kind() {
-                            ItemKind::Tool(tool) => {
-                                Some(tool.stats(item.stats_durability_multiplier()))
-                            },
+                            ItemKind::Tool(tool) => Some(item.tool_stats(tool)),
                             _ => None,
                         });
 

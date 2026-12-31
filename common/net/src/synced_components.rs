@@ -70,6 +70,9 @@ macro_rules! synced_components {
             // Synced to the client only for its own entity
 
             admin: Admin,
+            class_path: ClassPath,
+            race: Race,
+            outfit: Outfit,
             combo: Combo,
             active_abilities: ActiveAbilities,
             can_build: CanBuild,
@@ -129,6 +132,10 @@ impl NetSync for Body {
 }
 
 impl NetSync for Hardcore {
+    const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
+}
+
+impl NetSync for Outfit {
     const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
 }
 
@@ -293,6 +300,14 @@ impl NetSync for Arcing {
 // These are synced only from the client's own entity.
 
 impl NetSync for Admin {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for ClassPath {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for Race {
     const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
 }
 

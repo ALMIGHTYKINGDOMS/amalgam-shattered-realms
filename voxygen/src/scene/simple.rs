@@ -20,7 +20,7 @@ use anim::{Animation, character::CharacterSkeleton, ship::ShipSkeleton};
 use client::Client;
 use common::{
     comp::{
-        humanoid,
+        Outfit, humanoid,
         inventory::{Inventory, slot::EquipSlot},
         item::ItemKind,
         ship,
@@ -81,6 +81,7 @@ pub struct SceneData<'a> {
     pub tick: u64,
     pub slow_job_pool: &'a SlowJobPool,
     pub body: Option<humanoid::Body>,
+    pub outfit: Option<&'a Outfit>,
     pub gamma: f32,
     pub exposure: f32,
     pub ambiance: f32,
@@ -416,20 +417,23 @@ impl Scene {
             };
             let dt_lerp = (scene_data.delta_time * 15.0).min(1.0);
             char_state.skeleton = Lerp::lerp(&char_state.skeleton, &tgt_skeleton, dt_lerp);
-            let (model, _) = self.char_model_cache.get_or_create_model(
-                renderer,
-                &mut self.figure_atlas,
-                body,
-                inventory,
-                (),
-                scene_data.tick,
-                CameraMode::default(),
-                None,
-                // Don't perform meshing work on a job pool since we need the model to update
-                // immediately
-                None,
-                None,
-            );
+            let (model, _) = self
+                .char_model_cache
+                .get_or_create_model_with_outfit(
+                    renderer,
+                    &mut self.figure_atlas,
+                    body,
+                    inventory,
+                    (),
+                    scene_data.tick,
+                    CameraMode::default(),
+                    None,
+                    // Don't perform meshing work on a job pool since we need the model to update
+                    // immediately
+                    None,
+                    None,
+                    scene_data.outfit,
+                );
             char_state.update(
                 renderer,
                 None,
@@ -492,10 +496,11 @@ impl Scene {
         tick: u64,
         body: Option<humanoid::Body>,
         inventory: Option<&Inventory>,
+        outfit: Option<&Outfit>,
     ) {
         let mut figure_drawer = drawer.draw_figures();
         if let Some(body) = body {
-            let model = &self.char_model_cache.get_model(
+            let model = &self.char_model_cache.get_model_with_outfit(
                 &self.figure_atlas,
                 body,
                 inventory,
@@ -503,6 +508,7 @@ impl Scene {
                 CameraMode::default(),
                 None,
                 None,
+                outfit,
             );
 
             if let Some((model, char_state)) = model.zip(self.char_state.as_ref())

@@ -1,0 +1,32 @@
+(
+    id: "orc",
+    name: "Orc",
+    description: "Strong and tough. Orcs hit hard and take hits well, but have less energy.",
+    modifiers: (
+        health: 0.12,
+        energy: -0.05,
+        damage: 0.08,
+        speed: 0.0,
+        defence: 0.04,
+    ),
+    passive: (
+        name: "Iron Hide",
+        description: "Thick skin turns aside some of every blow.",
+        stat: Defence,
+        amount: 0.05,
+    ),
+    favoured_paths: ["warrior", "ranger"],
+    appearance: (
+        species: "Orc",
+        body_type: "Male",
+        hair_style: 4,
+        beard: 3,
+        eyes: 0,
+        accessory: 2,
+        color_choices: [
+            (name: "Green", skin: 0, hair_color: 2, eye_color: 14, height_scale: 150),
+            (name: "Grey-green", skin: 3, hair_color: 5, eye_color: 8, height_scale: 140),
+            (name: "Dark", skin: 6, hair_color: 9, eye_color: 0, height_scale: 128),
+        ],
+    ),
+)

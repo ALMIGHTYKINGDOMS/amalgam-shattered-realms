@@ -474,7 +474,6 @@ impl ControllerSettings {
             GameInput::Social => Some(Button::Simple(GilButton::DPadLeft)),
             GameInput::Crafting => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Diary => Some(Button::Simple(GilButton::Unknown)),
-            GameInput::Kingdom => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Settings => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Controls => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ToggleInterface => Some(Button::Simple(GilButton::Unknown)),
@@ -512,6 +511,16 @@ impl ControllerSettings {
             GameInput::MuteSfx => Some(Button::Simple(GilButton::Unknown)),
             GameInput::MuteAmbience => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ToggleWalk => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassSkill => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassSkill2 => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassSkill3 => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTree => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTreeUp => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTreeDown => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTreeUnlock => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTreeLeft => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ClassTreeRight => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::ToggleLookMode => Some(Button::Simple(GilButton::Unknown)),
         }
     }
 
@@ -742,11 +751,6 @@ impl ControllerSettings {
                 mod1: Button::Simple(GilButton::Unknown),
                 mod2: Button::Simple(GilButton::Unknown),
             }),
-            GameInput::Kingdom => Some(LayerEntry {
-                button: Button::Simple(GilButton::Unknown),
-                mod1: Button::Simple(GilButton::Unknown),
-                mod2: Button::Simple(GilButton::Unknown),
-            }),
             GameInput::Settings => Some(LayerEntry {
                 button: Button::Simple(GilButton::Unknown),
                 mod1: Button::Simple(GilButton::Unknown),
@@ -926,6 +930,56 @@ impl ControllerSettings {
             GameInput::ToggleWalk => Some(LayerEntry {
                 button: Button::Simple(GilButton::Unknown),
                 mod1: Button::Simple(GilButton::Unknown),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassSkill => Some(LayerEntry {
+                button: Button::Simple(GilButton::South),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassSkill2 => Some(LayerEntry {
+                button: Button::Simple(GilButton::East),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassSkill3 => Some(LayerEntry {
+                button: Button::Simple(GilButton::North),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTree => Some(LayerEntry {
+                button: Button::Simple(GilButton::West),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTreeUp => Some(LayerEntry {
+                button: Button::Simple(GilButton::DPadUp),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTreeDown => Some(LayerEntry {
+                button: Button::Simple(GilButton::DPadDown),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTreeUnlock => Some(LayerEntry {
+                button: Button::Simple(GilButton::DPadRight),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTreeLeft => Some(LayerEntry {
+                button: Button::Simple(GilButton::LeftTrigger2),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ClassTreeRight => Some(LayerEntry {
+                button: Button::Simple(GilButton::RightTrigger2),
+                mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ToggleLookMode => Some(LayerEntry {
+                button: Button::Simple(GilButton::DPadLeft),
+                mod1: Button::Simple(GilButton::LeftTrigger),
                 mod2: Button::Simple(GilButton::Unknown),
             }),
         }

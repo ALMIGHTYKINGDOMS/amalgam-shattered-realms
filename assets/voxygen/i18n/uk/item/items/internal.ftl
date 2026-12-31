@@ -146,16 +146,3 @@ common-items-testing-test_boots = Тестові чоботи
     .desc = Сподіваємося, цей тест нічого не зламає!
 common-items-weapons-empty-empty = Порожній предмет
     .desc = Цей предмет може надавати здібності, але він невидимий.
-
-common-items-blocks-town_hall = Town Hall
-    .desc = The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.
-
-common-items-blocks-barracks = Barracks
-    .desc = A town building where kingdom units are recruited from the treasury.
-
-common-items-blocks-storehouse_upgrade = Storehouse Upgrade
-    .desc = A town building that marks a claim's upgraded storehouse.
-
-kingdom-unit-militia = Militia
-kingdom-unit-archer = Archer
-kingdom-unit-knight = Knight

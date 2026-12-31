@@ -89,6 +89,9 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         pets,
         active_abilities,
         map_marker,
+        class_path,
+        race,
+        outfit,
     ) = ev.components;
     #[cfg(feature = "persistent_world")]
     if let Err(error) = reconcile_terrain_inventory(
@@ -117,7 +120,12 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         pets,
         active_abilities,
         map_marker,
+        class_path: class_path.clone(),
+        race: race.clone(),
+        outfit: outfit.clone(),
     };
+    let needs_race_pick = race.race.is_none();
+    let needs_class_pick = !needs_race_pick && class_path.path.is_none();
     if let Some(marker) = loaded_components.map_marker {
         server.notify_client(
             ev.entity,
@@ -138,7 +146,20 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         // We notify the client with the metadata result from the operation.
         ServerGeneral::CharacterDataLoadResult(Ok(ev.metadata))
     };
+    let load_ok = matches!(&result_msg, ServerGeneral::CharacterDataLoadResult(Ok(_)));
     server.notify_client(ev.entity, result_msg);
+    if load_ok && needs_class_pick {
+        server.notify_client(
+            ev.entity,
+            ServerGeneral::server_msg(
+                comp::ChatType::CommandInfo,
+                comp::Content::Plain(
+                    "Welcome to Amalgam. Pick your class path with /class warrior, /class ranger, /class mage or /class rogue. You can change it later at a class shrine (magical seal)."
+                        .to_string(),
+                ),
+            ),
+        );
+    }
 }
 
 #[cfg(feature = "persistent_world")]

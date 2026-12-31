@@ -1,0 +1,9 @@
+(
+    id: "supporter.weapon.gilded_blade",
+    name: "Gilded Blade",
+    description: "A gilded blade skin made from the starter sword voxel. Supporter pack, looks only.",
+    slot: WeaponSkin,
+    supporter_only: true,
+    look_id: "cosmetic_supporter_weapon_gilded_blade",
+    reused_parts: "weapon.sword.starter (recoloured gold)",
+)

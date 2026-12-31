@@ -1,0 +1,9 @@
+(
+    id: "supporter.chest.gilded_tunic",
+    name: "Gilded Tunic",
+    description: "A gilded tunic made from the grayscale chest voxel part. Supporter pack, looks only.",
+    slot: Chest,
+    supporter_only: true,
+    look_id: "cosmetic_supporter_chest_gilded_tunic",
+    reused_parts: "armor.misc.chest.grayscale (recoloured gold)",
+)

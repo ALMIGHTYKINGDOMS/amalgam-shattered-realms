@@ -1,0 +1,9 @@
+(
+    id: "supporter.chest.amethyst_tunic",
+    name: "Amethyst Tunic",
+    description: "An amethyst tunic made from the grayscale chest voxel part. Supporter pack, looks only.",
+    slot: Chest,
+    supporter_only: true,
+    look_id: "cosmetic_supporter_chest_amethyst_tunic",
+    reused_parts: "armor.misc.chest.grayscale (recoloured purple)",
+)

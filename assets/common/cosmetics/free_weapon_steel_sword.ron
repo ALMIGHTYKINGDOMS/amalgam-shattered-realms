@@ -1,0 +1,9 @@
+(
+    id: "free.weapon.steel_sword",
+    name: "Worn Steel Sword",
+    description: "A worn steel sword skin made from the starter sword voxel. Looks only.",
+    slot: WeaponSkin,
+    supporter_only: false,
+    look_id: "cosmetic_free_weapon_steel_sword",
+    reused_parts: "weapon.sword.starter (recoloured steel grey)",
+)

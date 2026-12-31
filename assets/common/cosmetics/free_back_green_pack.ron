@@ -1,0 +1,9 @@
+(
+    id: "free.back.green_pack",
+    name: "Moss Traveller Pack",
+    description: "A moss green backpack made from the grey backpack voxel part. Looks only.",
+    slot: Back,
+    supporter_only: false,
+    look_id: "cosmetic_free_back_green_pack",
+    reused_parts: "armor.misc.back.backpack-grey (recoloured moss green)",
+)

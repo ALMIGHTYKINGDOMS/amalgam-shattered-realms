@@ -50,7 +50,13 @@ event_emitters! {
         client_disconnect: event::ClientDisconnectEvent,
         set_battle_mode: event::SetBattleModeEvent,
         place_block_intent: event::PlaceBlockIntentEvent,
-        kingdom_action: event::KingdomActionEvent,
+        cast_class_skill: event::CastClassSkillEvent,
+        pick_race: event::PickRaceEvent,
+        set_cosmetic: event::SetCosmeticEvent,
+        finish_outfit: event::FinishOutfitEvent,
+        pick_class: event::PickClassEvent,
+        unlock_class_skill: event::UnlockClassSkillEvent,
+        assign_class_skill: event::AssignClassSkillEvent,
     }
 }
 
@@ -344,8 +350,38 @@ impl Sys {
                     battle_mode,
                 });
             },
-            ClientGeneral::KingdomAction(action) => {
-                emitters.emit(event::KingdomActionEvent { entity, action });
+            ClientGeneral::CastClassSkill(slot) => {
+                emitters.emit(event::CastClassSkillEvent { entity, slot });
+            },
+            ClientGeneral::PickRace { race_id, color } => {
+                emitters.emit(event::PickRaceEvent {
+                    entity,
+                    race_id,
+                    color,
+                });
+            },
+            ClientGeneral::SetCosmetic { slot, cosmetic_id } => {
+                emitters.emit(event::SetCosmeticEvent {
+                    entity,
+                    slot,
+                    cosmetic_id,
+                });
+            },
+            ClientGeneral::FinishOutfit => {
+                emitters.emit(event::FinishOutfitEvent { entity });
+            },
+            ClientGeneral::PickClass(path_id) => {
+                emitters.emit(event::PickClassEvent { entity, path_id });
+            },
+            ClientGeneral::UnlockClassSkill(skill_id) => {
+                emitters.emit(event::UnlockClassSkillEvent { entity, skill_id });
+            },
+            ClientGeneral::AssignClassSkill { slot, skill_id } => {
+                emitters.emit(event::AssignClassSkillEvent {
+                    entity,
+                    slot,
+                    skill_id,
+                });
             },
             ClientGeneral::RequestCharacterList
             | ClientGeneral::CreateCharacter { .. }

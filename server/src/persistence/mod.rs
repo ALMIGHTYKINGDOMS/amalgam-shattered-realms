@@ -39,6 +39,9 @@ pub struct PersistedComponents {
     pub pets: Vec<PetPersistenceData>,
     pub active_abilities: comp::ActiveAbilities,
     pub map_marker: Option<comp::MapMarker>,
+    pub class_path: comp::ClassPath,
+    pub race: comp::Race,
+    pub outfit: comp::Outfit,
 }
 
 pub type EditableComponents = (comp::Body,);

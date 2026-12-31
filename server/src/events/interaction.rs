@@ -13,7 +13,7 @@ use vek::*;
 use common::{
     assets::{AssetCombined, AssetHandle, Ron},
     comp::{
-        self, ChatType, Content, InventoryUpdateEvent,
+        self, InventoryUpdateEvent,
         agent::{AgentEvent, Sound, SoundKind},
         inventory::slot::EquipSlot,
         item::{MaterialStatManifest, flatten_counted_items},
@@ -31,7 +31,7 @@ use common::{
     link::Is,
     mounting::Mount,
     outcome::Outcome,
-    resources::{ProgramTime, TimeOfDay},
+    resources::ProgramTime,
     terrain::{self, Block, SpriteKind, TerrainGrid},
     uid::Uid,
     util::Dir,
@@ -42,7 +42,6 @@ use crate::{Server, ServerGeneral, Settings, Time, client::Client};
 
 use crate::pet::tame_pet;
 use crate::terrain_editing::{self, PlayerEditGuard};
-use crate::kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_to_reject_reason};
 use hashbrown::{HashMap, HashSet};
 use lazy_static::lazy_static;
 
@@ -52,39 +51,6 @@ type TerrainStoreData<'a> = Option<Write<'a, crate::TerrainPersistence>>;
 type TerrainStoreData<'a> = core::marker::PhantomData<&'a mut ()>;
 
 use super::{ServerEvent, event_dispatch, mounting::within_mounting_range};
-
-/// Record an unauthorized claim edit as a claim attack, refresh every online
-/// player's kingdom view, and tell the attacker how many defenders answered.
-fn log_claim_attack(
-    kingdoms: &mut KingdomManager,
-    players: &ReadStorage<'_, comp::Player>,
-    clients: &ReadStorage<'_, Client>,
-    client: Option<&Client>,
-    pos: Vec3<i32>,
-    alias: Option<&str>,
-    reason: TerrainEditRejectReason,
-    day: u64,
-) {
-    if reason != TerrainEditRejectReason::ClaimDenied {
-        return;
-    }
-    let Some(attacker) = alias else {
-        return;
-    };
-    let Some(defense) = kingdoms.record_claim_attack(pos, attacker, day) else {
-        return;
-    };
-    broadcast_kingdom_views(kingdoms, players, clients);
-    if let Some(client) = client {
-        client.send_fallible(ServerGeneral::server_msg(
-            ChatType::CommandError,
-            Content::localized_with_args("command-kingdom-claim-defended", [
-                ("defenders", defense.defenders.to_string()),
-                ("power", defense.defense_power.to_string()),
-            ]),
-        ));
-    }
-}
 
 pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
     event_dispatch::<SetLanternEvent>(builder, &[]);
@@ -337,14 +303,12 @@ impl ServerEvent for MineBlockEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         ReadExpect<'a, ProgramTime>,
         ReadExpect<'a, Time>,
-        ReadExpect<'a, TimeOfDay>,
         WriteStorage<'a, comp::SkillSet>,
         ReadStorage<'a, Uid>,
         (
             Read<'a, Settings>,
             ReadExpect<'a, AreasContainer<BuildArea>>,
             Write<'a, PlayerEditGuard>,
-            WriteExpect<'a, KingdomManager>,
         ),
         (TerrainStoreData<'a>, ReadExpect<'a, CachedSpatialGrid>),
         (
@@ -374,10 +338,9 @@ impl ServerEvent for MineBlockEvent {
             outcomes,
             program_time,
             time,
-            time_of_day,
             mut skill_sets,
             uids,
-            (settings, build_areas, mut edit_guard, mut kingdoms),
+            (settings, build_areas, mut edit_guard),
             (mut terrain_persistence, spatial_grid),
             (players, presences, can_builds, positions, bodies, scales, clients),
             (mut inventories, mut inventory_update_buffers),
@@ -419,21 +382,8 @@ impl ServerEvent for MineBlockEvent {
                     settings.gameplay.player_edit_policy,
                     can_builds.get(ev.entity),
                     &build_areas,
-                    &kingdoms,
-                    player.map(|player| player.uuid()),
                     ev.pos,
                 ) {
-                    let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
-                    log_claim_attack(
-                        &mut kingdoms,
-                        &players,
-                        &clients,
-                        client,
-                        ev.pos,
-                        alias,
-                        reason,
-                        day,
-                    );
                     terrain_editing::notify_mining_refusal(
                         client,
                         character_id.0,
@@ -482,22 +432,8 @@ impl ServerEvent for MineBlockEvent {
                     continue;
                 }
                 let new_block = block_before.into_vacant();
-                let kingdom_config = kingdoms.config().clone();
-                let drop_definition = if block_before == kingdom_config.banner_block {
-                    Some(kingdom_config.banner_item.as_str())
-                } else if block_before == kingdom_config.farm_plot_block {
-                    Some(kingdom_config.farm_plot_item.as_str())
-                } else if block_before == kingdom_config.town_hall_block {
-                    Some(kingdom_config.town_hall_item.as_str())
-                } else if block_before == kingdom_config.barracks_block {
-                    Some(kingdom_config.barracks_item.as_str())
-                } else if block_before == kingdom_config.storehouse_upgrade_block {
-                    Some(kingdom_config.storehouse_upgrade_item.as_str())
-                } else {
-                    rule.drop
-                };
                 let drop_item =
-                    drop_definition
+                    rule.drop
                         .and_then(|definition| match comp::Item::new_from_asset(definition) {
                             Ok(item) => Some(item),
                             Err(error) => {
@@ -572,29 +508,6 @@ impl ServerEvent for MineBlockEvent {
                 let _ = (&mut terrain_persistence, &actor, record_character_id);
                 edit_guard.clear_mining(ev.entity, ev.pos);
                 block_change.set(ev.pos, new_block);
-                let mut kingdom_changed = false;
-                if block_before == kingdom_config.banner_block {
-                    if let Some(disbanded) = kingdoms.disband_at_banner(ev.pos) {
-                        kingdom_changed = true;
-                        if let Some(client) = client {
-                            client.send_fallible(ServerGeneral::server_msg(
-                                ChatType::CommandInfo,
-                                Content::localized_with_args("command-kingdom-disbanded", [
-                                    ("name", disbanded.name),
-                                ]),
-                            ));
-                        }
-                    }
-                } else if block_before == kingdom_config.farm_plot_block
-                    && kingdoms.remove_farm_at(ev.pos).is_some()
-                {
-                    kingdom_changed = true;
-                } else if kingdoms.remove_building_at(ev.pos).is_some() {
-                    kingdom_changed = true;
-                }
-                if kingdom_changed {
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
                 if let Some(item) = drop_item {
                     let mut spill_item = None;
                     if inventory_slot.is_some() {
@@ -898,8 +811,6 @@ impl ServerEvent for PlaceBlockIntentEvent {
             Read<'a, Settings>,
             ReadExpect<'a, AreasContainer<BuildArea>>,
             Write<'a, PlayerEditGuard>,
-            ReadExpect<'a, TimeOfDay>,
-            WriteExpect<'a, KingdomManager>,
         ),
         TerrainStoreData<'a>,
         (
@@ -927,13 +838,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             msm,
             ability_map,
             spatial_grid,
-            (
-                settings,
-                build_areas,
-                mut edit_guard,
-                time_of_day,
-                mut kingdoms,
-            ),
+            (settings, build_areas, mut edit_guard),
             mut terrain_persistence,
             (
                 positions,
@@ -984,60 +889,13 @@ impl ServerEvent for PlaceBlockIntentEvent {
             if edit_guard.is_duplicate_request(character_id.0, ev.request_id) {
                 reject!(TerrainEditRejectReason::DuplicateRequest);
             }
-            let placing_definition = inventories
-                .get(ev.entity)
-                .and_then(|inventory| inventory.get(ev.slot))
-                .and_then(|item| {
-                    item.item_definition_id()
-                        .itemdef_id()
-                        .map(str::to_owned)
-                });
-            let placing_banner = placing_definition.as_deref()
-                == Some(kingdoms.config().banner_item.as_str());
-            let placing_farm = placing_definition.as_deref()
-                == Some(kingdoms.config().farm_plot_item.as_str());
-            let placing_town_hall = placing_definition.as_deref()
-                == Some(kingdoms.config().town_hall_item.as_str());
-            let placing_barracks = placing_definition.as_deref()
-                == Some(kingdoms.config().barracks_item.as_str());
-            let placing_storehouse_upgrade = placing_definition.as_deref()
-                == Some(kingdoms.config().storehouse_upgrade_item.as_str());
-            let placing_claim_building = placing_banner
-                || placing_farm
-                || placing_town_hall
-                || placing_barracks
-                || placing_storehouse_upgrade;
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
                 &build_areas,
-                &kingdoms,
-                player.map(|player| player.uuid()),
                 ev.pos,
             ) {
-                // Claim buildings are checked by the kingdom rules below even
-                // when the server edit policy is restrictive; the claim rules
-                // still reject banners inside another kingdom's land.
-                if !(placing_claim_building
-                    && matches!(
-                        reason,
-                        TerrainEditRejectReason::NoPermission
-                            | TerrainEditRejectReason::ProtectedRegion
-                    ))
-                {
-                    let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
-                    log_claim_attack(
-                        &mut kingdoms,
-                        &players,
-                        &clients,
-                        client,
-                        ev.pos,
-                        alias,
-                        reason,
-                        day,
-                    );
-                    reject!(reason);
-                }
+                reject!(reason);
             }
             if !edit_guard.allow_rate(
                 character_id.0,
@@ -1089,90 +947,6 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 };
                 (new_block, definition)
             };
-            let kingdom_config = kingdoms.config().clone();
-            let is_banner = item_definition == kingdom_config.banner_item;
-            let is_farm = item_definition == kingdom_config.farm_plot_item;
-            let is_town_hall = item_definition == kingdom_config.town_hall_item;
-            let is_barracks = item_definition == kingdom_config.barracks_item;
-            let is_storehouse_upgrade =
-                item_definition == kingdom_config.storehouse_upgrade_item;
-            let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
-            let mut founded_name = None;
-            let mut farm_kingdom_name = None;
-            let mut town_hall_info = None;
-            let mut barracks_kingdom_name = None;
-            let mut storehouse_kingdom_name = None;
-            if is_banner {
-                let Some(uuid) = player.map(|player| player.uuid()) else {
-                    reject!(TerrainEditRejectReason::NoPermission);
-                };
-                if let Err(error) = kingdoms.validate_new_claim(
-                    uuid,
-                    ev.pos,
-                    kingdom_config.claim_half_extent,
-                ) {
-                    reject!(claim_error_to_reject_reason(error));
-                }
-                match kingdoms.found_kingdom(
-                    uuid,
-                    alias.unwrap_or("Player").to_string(),
-                    ev.pos,
-                    kingdom_config.claim_half_extent,
-                    day,
-                ) {
-                    Ok(kingdom) => founded_name = Some(kingdom.name),
-                    Err(error) => reject!(claim_error_to_reject_reason(error)),
-                }
-            } else if is_farm {
-                let Some(uuid) = player.map(|player| player.uuid()) else {
-                    reject!(TerrainEditRejectReason::NoPermission);
-                };
-                let Some(claim_kingdom) = kingdoms.claim_at(ev.pos) else {
-                    reject!(TerrainEditRejectReason::ClaimRequired);
-                };
-                if !claim_kingdom.can_build(uuid) {
-                    reject!(TerrainEditRejectReason::ClaimDenied);
-                }
-                let claim_name = claim_kingdom.name.clone();
-                if let Err(error) = kingdoms.add_farm(uuid, ev.pos) {
-                    reject!(claim_error_to_reject_reason(error));
-                }
-                farm_kingdom_name = Some(claim_name);
-            } else if is_town_hall {
-                let Some(uuid) = player.map(|player| player.uuid()) else {
-                    reject!(TerrainEditRejectReason::NoPermission);
-                };
-                match kingdoms.add_town_hall(uuid, ev.pos, day) {
-                    Ok((_, leveled_up, level)) => {
-                        let name = kingdoms
-                            .kingdom_of(uuid)
-                            .map(|kingdom| kingdom.name.clone())
-                            .unwrap_or_default();
-                        town_hall_info = Some((name, leveled_up, level));
-                    },
-                    Err(error) => reject!(claim_error_to_reject_reason(error)),
-                }
-            } else if is_barracks {
-                let Some(uuid) = player.map(|player| player.uuid()) else {
-                    reject!(TerrainEditRejectReason::NoPermission);
-                };
-                if let Err(error) = kingdoms.add_barracks(uuid, ev.pos) {
-                    reject!(claim_error_to_reject_reason(error));
-                }
-                barracks_kingdom_name = kingdoms
-                    .kingdom_of(uuid)
-                    .map(|kingdom| kingdom.name.clone());
-            } else if is_storehouse_upgrade {
-                let Some(uuid) = player.map(|player| player.uuid()) else {
-                    reject!(TerrainEditRejectReason::NoPermission);
-                };
-                if let Err(error) = kingdoms.add_storehouse_upgrade(uuid, ev.pos) {
-                    reject!(claim_error_to_reject_reason(error));
-                }
-                storehouse_kingdom_name = kingdoms
-                    .kingdom_of(uuid)
-                    .map(|kingdom| kingdom.name.clone());
-            }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
                 store.record_count() >= settings.gameplay.player_edit_limits.max_stored_edits
@@ -1207,18 +981,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             #[cfg(feature = "persistent_world")]
             let sequence = match commit_result {
                 Ok(sequence) => sequence,
-                Err(reason) => {
-                    if is_banner {
-                        kingdoms.disband_at_banner(ev.pos);
-                    }
-                    if is_farm {
-                        kingdoms.remove_farm_at(ev.pos);
-                    }
-                    if is_town_hall || is_barracks || is_storehouse_upgrade {
-                        kingdoms.remove_building_at(ev.pos);
-                    }
-                    reject!(reason);
-                },
+                Err(reason) => reject!(reason),
             };
             #[cfg(not(feature = "persistent_world"))]
             let sequence = {
@@ -1244,85 +1007,6 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 None => {
                     error!(?ev.pos, "Inventory item vanished before placement consumption");
                 },
-            }
-            if is_banner {
-                if let Some(name) = founded_name {
-                    let size = kingdom_config
-                        .claim_half_extent
-                        .saturating_mul(2)
-                        .saturating_add(1);
-                    if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::server_msg(
-                            ChatType::CommandInfo,
-                            Content::localized_with_args("command-kingdom-founded", [
-                                ("name", name),
-                                ("size", size.to_string()),
-                            ]),
-                        ));
-                    }
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
-            } else if is_farm {
-                if let Some(name) = farm_kingdom_name {
-                    if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::server_msg(
-                            ChatType::CommandInfo,
-                            Content::localized_with_args(
-                                "command-kingdom-farm-placed",
-                                [("kingdom", name)],
-                            ),
-                        ));
-                    }
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
-            } else if is_town_hall {
-                if let Some((name, leveled_up, level)) = town_hall_info {
-                    if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::server_msg(
-                            ChatType::CommandInfo,
-                            Content::localized_with_args(
-                                "command-kingdom-capital-set",
-                                [("kingdom", name)],
-                            ),
-                        ));
-                        if leveled_up {
-                            client.send_fallible(ServerGeneral::server_msg(
-                                ChatType::CommandInfo,
-                                Content::localized_with_args(
-                                    "command-kingdom-level-up",
-                                    [("level", level.to_string())],
-                                ),
-                            ));
-                        }
-                    }
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
-            } else if is_barracks {
-                if let Some(name) = barracks_kingdom_name {
-                    if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::server_msg(
-                            ChatType::CommandInfo,
-                            Content::localized_with_args(
-                                "command-kingdom-barracks-built",
-                                [("kingdom", name)],
-                            ),
-                        ));
-                    }
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
-            } else if is_storehouse_upgrade {
-                if let Some(name) = storehouse_kingdom_name {
-                    if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::server_msg(
-                            ChatType::CommandInfo,
-                            Content::localized_with_args(
-                                "command-kingdom-storehouse-upgraded",
-                                [("kingdom", name)],
-                            ),
-                        ));
-                    }
-                    broadcast_kingdom_views(&kingdoms, &players, &clients);
-                }
             }
             if let Some(client) = client {
                 client.send_fallible(ServerGeneral::TerrainEditResult {

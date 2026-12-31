@@ -1,0 +1,9 @@
+(
+    id: "free.weapon.hunter_bow",
+    name: "Hunter Bow",
+    description: "A hunter bow skin made from the starter bow voxel. Looks only.",
+    slot: WeaponSkin,
+    supporter_only: false,
+    look_id: "cosmetic_free_weapon_hunter_bow",
+    reused_parts: "weapon.bow.starter (recoloured forest green)",
+)

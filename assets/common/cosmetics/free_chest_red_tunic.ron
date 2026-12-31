@@ -1,0 +1,9 @@
+(
+    id: "free.chest.red_tunic",
+    name: "Crimson Tunic",
+    description: "A crimson tunic made from the grayscale chest voxel part. Looks only.",
+    slot: Chest,
+    supporter_only: false,
+    look_id: "cosmetic_free_chest_red_tunic",
+    reused_parts: "armor.misc.chest.grayscale (recoloured crimson)",
+)

@@ -1,0 +1,9 @@
+(
+    id: "free.head.blue_bandana",
+    name: "Ocean Blue Bandana",
+    description: "A blue cloth bandana made from the headband voxel part. Looks only.",
+    slot: Head,
+    supporter_only: false,
+    look_id: "cosmetic_free_head_blue_bandana",
+    reused_parts: "armor.misc.head.headband.* (all 6 races, recoloured blue)",
+)

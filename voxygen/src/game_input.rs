@@ -73,6 +73,26 @@ pub enum GameInput {
     StayFollow,
     #[strum(serialize = "gameinput-togglewalk")]
     ToggleWalk,
+    #[strum(serialize = "gameinput-classskill")]
+    ClassSkill,
+    #[strum(serialize = "gameinput-classskill2")]
+    ClassSkill2,
+    #[strum(serialize = "gameinput-classskill3")]
+    ClassSkill3,
+    #[strum(serialize = "gameinput-classtree")]
+    ClassTree,
+    #[strum(serialize = "gameinput-classtreeup")]
+    ClassTreeUp,
+    #[strum(serialize = "gameinput-classtreedown")]
+    ClassTreeDown,
+    #[strum(serialize = "gameinput-classtreeunlock")]
+    ClassTreeUnlock,
+    #[strum(serialize = "gameinput-classtreeleft")]
+    ClassTreeLeft,
+    #[strum(serialize = "gameinput-classtreeright")]
+    ClassTreeRight,
+    #[strum(serialize = "gameinput-togglelookmode")]
+    ToggleLookMode,
     #[strum(serialize = "gameinput-autowalk")]
     AutoWalk,
     #[strum(serialize = "gameinput-freelook")]
@@ -91,8 +111,6 @@ pub enum GameInput {
     Crafting,
     #[strum(serialize = "gameinput-diary")]
     Diary,
-    #[strum(serialize = "gameinput-kingdom")]
-    Kingdom,
     #[strum(serialize = "gameinput-chat")]
     Chat,
     #[strum(serialize = "gameinput-social")]

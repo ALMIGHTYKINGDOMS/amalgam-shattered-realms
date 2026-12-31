@@ -1,0 +1,9 @@
+(
+    id: "supporter.back.gilded_pack",
+    name: "Gilded Backpack",
+    description: "A gilded backpack made from the grey backpack voxel part. Supporter pack, looks only.",
+    slot: Back,
+    supporter_only: true,
+    look_id: "cosmetic_supporter_back_gilded_pack",
+    reused_parts: "armor.misc.back.backpack-grey (recoloured gold)",
+)

@@ -53,7 +53,7 @@ use anim::{
 use common::{
     comp::{
         self, Body, CharacterActivity, CharacterState, Collider, Controller, Health, Inventory,
-        ItemKey, Last, LightAnimation, LightEmitter, Object, Ori, PhysicsState, PickupItem,
+        ItemKey, Last, LightAnimation, LightEmitter, Object, Ori, Outfit, PhysicsState, PickupItem,
         PoiseState, Pos, Scale, ThrownItem, Vel,
         body::{self, parts::HeadState},
         inventory::slot::EquipSlot,
@@ -553,6 +553,7 @@ struct FigureReadData<'a> {
     physics_states: ReadStorage<'a, PhysicsState>,
     healths: ReadStorage<'a, Health>,
     inventories: ReadStorage<'a, Inventory>,
+    outfits: ReadStorage<'a, Outfit>,
     pickup_items: ReadStorage<'a, PickupItem>,
     thrown_items: ReadStorage<'a, ThrownItem>,
     light_emitters: ReadStorage<'a, LightEmitter>,
@@ -602,6 +603,7 @@ impl FigureReadData<'_> {
             physics_state: self.physics_states.get(entity)?,
             health: self.healths.get(entity),
             inventory: self.inventories.get(entity),
+            outfit: self.outfits.get(entity),
             pickup_item: self.pickup_items.get(entity),
             thrown_item: self.thrown_items.get(entity),
             light_emitter: self.light_emitters.get(entity),
@@ -629,6 +631,7 @@ impl FigureReadData<'_> {
             &self.physics_states,
             self.healths.maybe(),
             self.inventories.maybe(),
+            self.outfits.maybe(),
             self.pickup_items.maybe(),
             (
                 self.thrown_items.maybe(),
@@ -657,6 +660,7 @@ impl FigureReadData<'_> {
                     physics_state,
                     health,
                     inventory,
+                    outfit,
                     pickup_item,
                     (
                         thrown_item,
@@ -682,6 +686,7 @@ impl FigureReadData<'_> {
                     physics_state,
                     health,
                     inventory,
+                    outfit,
                     pickup_item,
                     thrown_item,
                     light_emitter,
@@ -710,6 +715,7 @@ struct FigureUpdateParams<'a> {
     physics_state: &'a PhysicsState,
     health: Option<&'a Health>,
     inventory: Option<&'a Inventory>,
+    outfit: Option<&'a Outfit>,
     pickup_item: Option<&'a PickupItem>,
     thrown_item: Option<&'a ThrownItem>,
     light_emitter: Option<&'a LightEmitter>,
@@ -1206,6 +1212,7 @@ impl FigureMgr {
             physics_state: physics,
             health,
             inventory,
+            outfit,
             pickup_item: item,
             thrown_item,
             light_emitter,
@@ -1443,18 +1450,21 @@ impl FigureMgr {
 
         match body {
             Body::Humanoid(body) => {
-                let (model, skeleton_attr) = self.character_model_cache.get_or_create_model(
-                    renderer,
-                    &mut self.atlas,
-                    body,
-                    inventory,
-                    (),
-                    tick,
-                    viewpoint_camera_mode,
-                    viewpoint_character_state,
-                    slow_jobs,
-                    None,
-                );
+                let (model, skeleton_attr) = self
+                    .character_model_cache
+                    .get_or_create_model_with_outfit(
+                        renderer,
+                        &mut self.atlas,
+                        body,
+                        inventory,
+                        (),
+                        tick,
+                        viewpoint_camera_mode,
+                        viewpoint_character_state,
+                        slow_jobs,
+                        None,
+                        outfit,
+                    );
 
                 let holding_lantern = inventory
                     .is_some_and(|i| i.equipped(EquipSlot::Lantern).is_some())

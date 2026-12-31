@@ -153,6 +153,8 @@ pub struct Renderer {
     locals: Locals,
     views: Views,
     noise_tex: Texture,
+    _pbr_textures: [Texture; 3],
+    pbr_bind_group: wgpu::BindGroup,
 
     quad_index_buffer_u16: Buffer<u16>,
     quad_index_buffer_u32: Buffer<u32>,
@@ -547,6 +549,39 @@ impl Renderer {
             Some(AddressMode::Repeat),
         )?;
 
+        let pbr_images = {
+            let pack = crate::texture_pack::PbrTexturePack::load()
+                .map_err(RenderError::CustomError)?;
+            pack.validate().map_err(RenderError::CustomError)?;
+            crate::texture_pack::build_pbr_atlas_images(&pack)
+                .map_err(RenderError::CustomError)?
+                .0
+        };
+        let pbr_textures = [
+            Texture::new(
+                &device,
+                &queue,
+                &image::DynamicImage::ImageRgba8(pbr_images[0].clone()),
+                Some(FilterMode::Linear),
+                Some(AddressMode::ClampToEdge),
+            )?,
+            Texture::new(
+                &device,
+                &queue,
+                &image::DynamicImage::ImageRgba8(pbr_images[1].clone()),
+                Some(FilterMode::Linear),
+                Some(AddressMode::ClampToEdge),
+            )?,
+            Texture::new(
+                &device,
+                &queue,
+                &image::DynamicImage::ImageRgba8(pbr_images[2].clone()),
+                Some(FilterMode::Linear),
+                Some(AddressMode::ClampToEdge),
+            )?,
+        ];
+        let pbr_bind_group = layouts.global.bind_pbr_terrain(&device, &pbr_textures);
+
         let clouds_locals =
             Self::create_consts_inner(&device, &queue, &[clouds::Locals::default()]);
         let postprocess_locals =
@@ -624,6 +659,8 @@ impl Renderer {
             sampler,
             depth_sampler,
             noise_tex,
+            _pbr_textures: pbr_textures,
+            pbr_bind_group,
 
             quad_index_buffer_u16,
             quad_index_buffer_u32,

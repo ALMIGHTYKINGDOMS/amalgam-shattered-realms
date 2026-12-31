@@ -229,6 +229,10 @@ impl ShaderModules {
             },
         );
 
+        if matches!(pipeline_modes.lighting, LightingMode::Ashikhmin) {
+            constants += "\n#define LOOK_MODE_REALISTIC\n";
+        }
+
         if pipeline_modes.point_glow > f32::EPSILON {
             constants += &format!(
                 "\n#define POINT_GLOW_FACTOR {}\n",

@@ -1,0 +1,9 @@
+(
+    id: "free.weapon.oak_staff",
+    name: "Oak Staff",
+    description: "An oak staff skin made from the starter fire staff voxel. Looks only.",
+    slot: WeaponSkin,
+    supporter_only: false,
+    look_id: "cosmetic_free_weapon_oak_staff",
+    reused_parts: "weapon.staff.firestaff_starter (recoloured oak brown)",
+)

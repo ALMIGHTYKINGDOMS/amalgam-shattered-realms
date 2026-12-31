@@ -4,7 +4,6 @@ use common::{
     character::CharacterId,
     comp::{self, AdminRole, Skill, inventory::slot::InvSlotId},
     event::PluginHash,
-    kingdom::KingdomAction,
     resources::BattleMode,
     terrain::block::Block,
 };
@@ -114,10 +113,16 @@ pub enum ClientGeneral {
         force_counter: u64,
     },
     UnlockSkill(Skill),
+    CastClassSkill(u8),
+    PickRace { race_id: String, color: u8 },
+    SetCosmetic { slot: u8, cosmetic_id: Option<String> },
+    FinishOutfit,
+    PickClass(String),
+    UnlockClassSkill(String),
+    AssignClassSkill { slot: u8, skill_id: String },
     RequestSiteInfo(SiteId),
     UpdateMapMarker(comp::MapMarkerChange),
     SetBattleMode(BattleMode),
-    KingdomAction(KingdomAction),
 
     SpectatePosition(Vec3<f32>),
     SpectateEntity(Option<common::uid::Uid>),
@@ -179,12 +184,18 @@ impl ClientMsg {
                         | ClientGeneral::PlayerPhysics { .. }
                         | ClientGeneral::TerrainChunkRequest { .. }
                         | ClientGeneral::UnlockSkill(_)
+                        | ClientGeneral::CastClassSkill(_)
+                        | ClientGeneral::PickRace { .. }
+                        | ClientGeneral::SetCosmetic { .. }
+                        | ClientGeneral::FinishOutfit
+                        | ClientGeneral::PickClass(_)
+                        | ClientGeneral::UnlockClassSkill(_)
+                        | ClientGeneral::AssignClassSkill { .. }
                         | ClientGeneral::RequestSiteInfo(_)
                         | ClientGeneral::RequestPlayerPhysics { .. }
                         | ClientGeneral::RequestLossyTerrainCompression { .. }
                         | ClientGeneral::UpdateMapMarker(_)
-                        | ClientGeneral::SetBattleMode(_)
-                        | ClientGeneral::KingdomAction(_) => {
+                        | ClientGeneral::SetBattleMode(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         ClientGeneral::SpectatePosition(_) | ClientGeneral::SpectateEntity(_) => {

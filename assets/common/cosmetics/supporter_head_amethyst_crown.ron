@@ -1,0 +1,9 @@
+(
+    id: "supporter.head.amethyst_crown",
+    name: "Amethyst Crown",
+    description: "An amethyst crown made from the crown voxel part. Supporter pack, looks only.",
+    slot: Head,
+    supporter_only: true,
+    look_id: "cosmetic_supporter_head_amethyst_crown",
+    reused_parts: "armor.misc.head.crown (all 6 races, recoloured purple)",
+)

@@ -89,6 +89,9 @@ pub fn create_character(
         pets: Vec::new(),
         active_abilities: common::comp::ActiveAbilities::default_limited(BASE_ABILITY_LIMIT),
         map_marker,
+        class_path: common::comp::ClassPath::default(),
+        race: common::comp::Race::default(),
+        outfit: common::comp::Outfit::default(),
     });
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! Shared kingdom, land claim, permission, growth, and army rules.
+//! Shared kingdom, land claim, permission, and farm rules.
 //!
 //! The server owns the authoritative state. This module contains the
 //! data-driven configuration, serializable records, and pure rules that both
@@ -20,9 +20,6 @@ use crate::{
 
 /// Asset id for the kingdom configuration.
 pub const KINGDOM_CONFIG_PATH: &str = "common.kingdom.config";
-
-/// Maximum number of log lines kept in a kingdom record.
-pub const KINGDOM_LOG_LIMIT: usize = 64;
 
 /// Role of a player inside a kingdom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,100 +96,13 @@ pub struct FarmYieldConfig {
     pub storehouse_amount_per_worker: u32,
 }
 
-/// The three recruitable army unit types.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UnitKind {
-    Militia,
-    Archer,
-    Knight,
-}
-
-impl UnitKind {
-    pub const ALL: [UnitKind; 3] = [UnitKind::Militia, UnitKind::Archer, UnitKind::Knight];
-
-    pub fn id(self) -> &'static str {
-        match self {
-            UnitKind::Militia => "militia",
-            UnitKind::Archer => "archer",
-            UnitKind::Knight => "knight",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        match id.trim().to_ascii_lowercase().as_str() {
-            "militia" => Some(UnitKind::Militia),
-            "archer" => Some(UnitKind::Archer),
-            "knight" => Some(UnitKind::Knight),
-            _ => None,
-        }
-    }
-
-    pub fn name_key(self) -> &'static str {
-        match self {
-            UnitKind::Militia => "kingdom-unit-militia",
-            UnitKind::Archer => "kingdom-unit-archer",
-            UnitKind::Knight => "kingdom-unit-knight",
-        }
-    }
-}
-
-/// Data-driven stats, cost, and upkeep for one unit type.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UnitTypeConfig {
-    pub kind: UnitKind,
-    pub name_key: String,
-    pub cost: u64,
-    pub upkeep: u64,
-    pub attack: u32,
-    pub defense: u32,
-    pub health: u32,
-    pub entity_config: String,
-}
-
-/// A kind of event recorded in the kingdom log.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum KingdomLogKind {
-    Founded,
-    CapitalSet,
-    LevelUp,
-    UnitRecruited,
-    ClaimAttacked,
-}
-
-impl KingdomLogKind {
-    pub fn key(self) -> &'static str {
-        match self {
-            KingdomLogKind::Founded => "hud-kingdom-log-founded",
-            KingdomLogKind::CapitalSet => "hud-kingdom-log-capital_set",
-            KingdomLogKind::LevelUp => "hud-kingdom-log-level_up",
-            KingdomLogKind::UnitRecruited => "hud-kingdom-log-unit_recruited",
-            KingdomLogKind::ClaimAttacked => "hud-kingdom-log-claim_attacked",
-        }
-    }
-}
-
-/// One kingdom history line. `detail` holds the subject: kingdom name,
-/// capital coordinates, level, unit id, or attacker name.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KingdomLogEntry {
-    pub day: u64,
-    pub kind: KingdomLogKind,
-    pub detail: String,
-}
-
-/// Data-driven kingdom, building, growth, and army settings.
+/// Data-driven kingdom and land claim settings.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KingdomConfig {
     pub banner_item: String,
     pub farm_plot_item: String,
-    pub town_hall_item: String,
-    pub barracks_item: String,
-    pub storehouse_upgrade_item: String,
     pub banner_block: Block,
     pub farm_plot_block: Block,
-    pub town_hall_block: Block,
-    pub barracks_block: Block,
-    pub storehouse_upgrade_block: Block,
     pub claim_half_extent: i32,
     pub min_claim_half_extent: i32,
     pub max_claim_half_extent: i32,
@@ -202,17 +112,6 @@ pub struct KingdomConfig {
     pub max_villagers: u32,
     pub villager_recruit_cost: u64,
     pub villager_entity_config: String,
-    /// Extra villager capacity from a Town Hall.
-    pub town_hall_villager_capacity: u32,
-    /// Villagers added per day while the claim is below capacity.
-    pub villager_growth_per_day: u32,
-    /// Villagers needed, with a Town Hall, to raise the kingdom to level 2.
-    pub town_villagers: u32,
-    pub max_water_carriers: u32,
-    pub water_storehouse_bonus: u32,
-    pub hauler_storehouse_bonus: u32,
-    pub max_units: u32,
-    pub units: Vec<UnitTypeConfig>,
     pub level_treasury_step: u64,
     pub farm_yield: FarmYieldConfig,
 }
@@ -222,14 +121,8 @@ impl Default for KingdomConfig {
         Self {
             banner_item: "common.items.blocks.kingdom_banner".to_string(),
             farm_plot_item: "common.items.blocks.farm_plot".to_string(),
-            town_hall_item: "common.items.blocks.town_hall".to_string(),
-            barracks_item: "common.items.blocks.barracks".to_string(),
-            storehouse_upgrade_item: "common.items.blocks.storehouse_upgrade".to_string(),
             banner_block: Block::new(BlockKind::Wood, Rgb::new(150, 32, 40)),
             farm_plot_block: Block::new(BlockKind::Earth, Rgb::new(74, 92, 42)),
-            town_hall_block: Block::new(BlockKind::Wood, Rgb::new(150, 110, 60)),
-            barracks_block: Block::new(BlockKind::Wood, Rgb::new(110, 70, 50)),
-            storehouse_upgrade_block: Block::new(BlockKind::Rock, Rgb::new(140, 140, 150)),
             claim_half_extent: 24,
             min_claim_half_extent: 8,
             max_claim_half_extent: 48,
@@ -239,45 +132,6 @@ impl Default for KingdomConfig {
             max_villagers: 8,
             villager_recruit_cost: 0,
             villager_entity_config: "common.entity.village.farmer".to_string(),
-            town_hall_villager_capacity: 2,
-            villager_growth_per_day: 1,
-            town_villagers: 4,
-            max_water_carriers: 2,
-            water_storehouse_bonus: 1,
-            hauler_storehouse_bonus: 1,
-            max_units: 3,
-            units: vec![
-                UnitTypeConfig {
-                    kind: UnitKind::Militia,
-                    name_key: "kingdom-unit-militia".to_string(),
-                    cost: 20,
-                    upkeep: 2,
-                    attack: 4,
-                    defense: 5,
-                    health: 60,
-                    entity_config: "common.entity.village.guard".to_string(),
-                },
-                UnitTypeConfig {
-                    kind: UnitKind::Archer,
-                    name_key: "kingdom-unit-archer".to_string(),
-                    cost: 30,
-                    upkeep: 2,
-                    attack: 6,
-                    defense: 2,
-                    health: 45,
-                    entity_config: "common.entity.village.bowman".to_string(),
-                },
-                UnitTypeConfig {
-                    kind: UnitKind::Knight,
-                    name_key: "kingdom-unit-knight".to_string(),
-                    cost: 50,
-                    upkeep: 4,
-                    attack: 9,
-                    defense: 8,
-                    health: 100,
-                    entity_config: "common.entity.village.captain".to_string(),
-                },
-            ],
             level_treasury_step: 100,
             farm_yield: FarmYieldConfig {
                 treasury_coins_per_worker: 10,
@@ -301,38 +155,12 @@ impl KingdomConfig {
         requested.clamp(min, max)
     }
 
-    pub fn unit_config(&self, kind: UnitKind) -> Option<&UnitTypeConfig> {
-        self.units.iter().find(|unit| unit.kind == kind)
-    }
-
     pub fn validate(&self) -> Result<(), String> {
-        let items = [
-            &self.banner_item,
-            &self.farm_plot_item,
-            &self.town_hall_item,
-            &self.barracks_item,
-            &self.storehouse_upgrade_item,
-        ];
-        for (i, a) in items.iter().enumerate() {
-            for b in items.iter().skip(i + 1) {
-                if a == b {
-                    return Err("kingdom building and block items must be different".to_string());
-                }
-            }
+        if self.banner_block == self.farm_plot_block {
+            return Err("banner_block and farm_plot_block must be different".to_string());
         }
-        let blocks = [
-            self.banner_block,
-            self.farm_plot_block,
-            self.town_hall_block,
-            self.barracks_block,
-            self.storehouse_upgrade_block,
-        ];
-        for (i, a) in blocks.iter().enumerate() {
-            for b in blocks.iter().skip(i + 1) {
-                if a == b {
-                    return Err("kingdom building and block types must be different".to_string());
-                }
-            }
+        if self.banner_item == self.farm_plot_item {
+            return Err("banner_item and farm_plot_item must be different".to_string());
         }
         if self.min_claim_half_extent < 1
             || self.max_claim_half_extent < self.min_claim_half_extent
@@ -346,27 +174,6 @@ impl KingdomConfig {
         }
         if self.max_claims_per_player == 0 || self.max_farms_per_claim == 0 {
             return Err("kingdom limits must be at least one".to_string());
-        }
-        if self.max_villagers == 0
-            || self.town_villagers == 0
-            || self.max_units == 0
-            || self.villager_growth_per_day == 0
-        {
-            return Err("kingdom growth and army limits must be at least one".to_string());
-        }
-        if self.units.len() != UnitKind::ALL.len() {
-            return Err("kingdom config must define all three unit types".to_string());
-        }
-        for kind in UnitKind::ALL {
-            let Some(unit) = self.unit_config(kind) else {
-                return Err(format!("missing unit config for {}", kind.id()));
-            };
-            if unit.cost == 0 || unit.upkeep == 0 {
-                return Err(format!("unit {} must have a cost and upkeep", kind.id()));
-            }
-            if unit.entity_config.is_empty() || unit.name_key.is_empty() {
-                return Err(format!("unit {} needs a name key and entity config", kind.id()));
-            }
         }
         Ok(())
     }
@@ -394,21 +201,7 @@ pub struct FarmYieldReport {
     pub treasury_gained: u64,
     pub storehouse_item: String,
     pub storehouse_gained: u64,
-    pub water_carriers: u32,
-    pub haulers: u32,
-    pub villagers_grown: u32,
-    pub upkeep_paid: u64,
-    pub units_deserted: u32,
     pub level: u32,
-    pub leveled_up: bool,
-}
-
-/// What defended a claim when it was attacked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ClaimDefense {
-    pub kingdom_id: Uuid,
-    pub defenders: u32,
-    pub defense_power: u32,
 }
 
 /// A player kingdom and its land claim.
@@ -429,21 +222,6 @@ pub struct Kingdom {
     pub farms: Vec<Vec3<i32>>,
     pub villagers: u32,
     pub last_yield_day: u64,
-    /// Position of the Town Hall, which is also the kingdom capital.
-    #[serde(default)]
-    pub capital: Option<Vec3<i32>>,
-    /// Position of the single barracks, unlocked at town level.
-    #[serde(default)]
-    pub barracks: Option<Vec3<i32>>,
-    /// Position of the single storehouse upgrade, unlocked at town level.
-    #[serde(default)]
-    pub storehouse_upgrade: Option<Vec3<i32>>,
-    /// Recruited squad units.
-    #[serde(default)]
-    pub units: Vec<UnitKind>,
-    /// Recent kingdom history lines.
-    #[serde(default)]
-    pub log: Vec<KingdomLogEntry>,
 }
 
 impl Kingdom {
@@ -455,9 +233,9 @@ impl Kingdom {
         claim: LandClaim,
         day: u64,
     ) -> Self {
-        let mut kingdom = Self {
+        Self {
             id,
-            name: name.clone(),
+            name,
             owner,
             owner_alias,
             members: Vec::new(),
@@ -468,21 +246,7 @@ impl Kingdom {
             farms: Vec::new(),
             villagers: 0,
             last_yield_day: day,
-            capital: None,
-            barracks: None,
-            storehouse_upgrade: None,
-            units: Vec::new(),
-            log: Vec::new(),
-        };
-        kingdom.push_log(day, KingdomLogKind::Founded, name);
-        kingdom
-    }
-
-    pub fn push_log(&mut self, day: u64, kind: KingdomLogKind, detail: String) {
-        if self.log.len() >= KINGDOM_LOG_LIMIT {
-            self.log.remove(0);
         }
-        self.log.push(KingdomLogEntry { day, kind, detail });
     }
 
     pub fn role_of(&self, uuid: Uuid) -> Option<KingdomRole> {
@@ -544,63 +308,16 @@ impl Kingdom {
 
     pub fn contains_farm(&self, pos: Vec3<i32>) -> bool { self.farms.contains(&pos) }
 
-    pub fn has_town_hall(&self) -> bool { self.capital.is_some() }
-
-    /// A Town Hall, at least the configured number of villagers, and level 2
-    /// make the settlement a town.
-    pub fn is_town(&self, config: &KingdomConfig) -> bool {
-        self.capital.is_some()
-            && self.villagers >= config.town_villagers
-            && self.level >= 2
-    }
-
-    /// Claim villager cap: every farm adds one, and a Town Hall adds its
-    /// configured capacity, all capped by `max_villagers`.
-    pub fn villager_capacity(&self, config: &KingdomConfig) -> u32 {
-        let farms = self.farms.len().min(u32::MAX as usize) as u32;
-        let town = if self.capital.is_some() {
-            config.town_hall_villager_capacity
-        } else {
-            0
-        };
-        farms.saturating_add(town).min(config.max_villagers)
-    }
-
-    /// Split villagers into farm, water, and storehouse-hauling jobs.
-    pub fn job_counts(&self, config: &KingdomConfig) -> (u32, u32, u32) {
-        let farm_workers = (self.farms.len().min(u32::MAX as usize) as u32).min(self.villagers);
-        let remaining = self.villagers.saturating_sub(farm_workers);
-        let water_carriers = remaining.min(config.max_water_carriers);
-        let haulers = remaining.saturating_sub(water_carriers);
-        (farm_workers, water_carriers, haulers)
-    }
-
-    pub fn daily_upkeep(&self, config: &KingdomConfig) -> u64 {
-        self.units
-            .iter()
-            .filter_map(|kind| config.unit_config(*kind))
-            .fold(0u64, |total, unit| total.saturating_add(unit.upkeep))
-    }
-
-    /// Recompute the kingdom level from treasury income and town growth.
-    /// Returns `true` when the level rises.
-    pub fn recompute_level(&mut self, config: &KingdomConfig) -> bool {
+    pub fn recompute_level(&mut self, config: &KingdomConfig) {
         let step = config.level_treasury_step.max(1);
-        let treasury_level = 1 + (self.treasury / step).min(u32::MAX as u64) as u32;
-        let growth_level = if self.capital.is_some() && self.villagers >= config.town_villagers {
-            2
-        } else {
-            1
-        };
-        let new_level = treasury_level.max(growth_level);
-        let leveled_up = new_level > self.level;
-        self.level = new_level;
-        leveled_up
+        self.level = 1 + (self.treasury / step).min(u32::MAX as u64) as u32;
     }
 
-    /// Apply one day: grow villagers, assign jobs, pay farm yield, pay unit
-    /// upkeep (deserting unpaid units), and raise the level when the claim
-    /// becomes a town.
+    /// Apply one day of farm output. Each farm needs one villager to work it;
+    /// worked farms pay the configured treasury and storehouse yield.
+    ///
+    /// Returns `None` when the day was already processed or when no villagers
+    /// worked a farm. The day is still marked as processed.
     pub fn apply_daily_yield(
         &mut self,
         day: u64,
@@ -610,25 +327,15 @@ impl Kingdom {
             return None;
         }
         self.last_yield_day = day;
-
-        let capacity = self.villager_capacity(config);
-        let villagers_grown = capacity
-            .saturating_sub(self.villagers)
-            .min(config.villager_growth_per_day);
-        self.villagers = self.villagers.saturating_add(villagers_grown);
-
-        let (worked_farms, water_carriers, haulers) = self.job_counts(config);
+        let worked_farms = (self.farms.len() as u32).min(self.villagers);
+        if worked_farms == 0 {
+            self.recompute_level(config);
+            return None;
+        }
         let treasury_gained =
             u64::from(worked_farms).saturating_mul(config.farm_yield.treasury_coins_per_worker);
-        let farm_storehouse = u64::from(worked_farms)
+        let storehouse_gained = u64::from(worked_farms)
             .saturating_mul(u64::from(config.farm_yield.storehouse_amount_per_worker));
-        let water_storehouse = u64::from(water_carriers)
-            .saturating_mul(u64::from(config.water_storehouse_bonus));
-        let hauled_storehouse = u64::from(haulers)
-            .saturating_mul(u64::from(config.hauler_storehouse_bonus));
-        let storehouse_gained = farm_storehouse
-            .saturating_add(water_storehouse)
-            .saturating_add(hauled_storehouse);
         self.treasury = self.treasury.saturating_add(treasury_gained);
         if storehouse_gained > 0 && !config.farm_yield.storehouse_item.is_empty() {
             let entry = self
@@ -637,69 +344,16 @@ impl Kingdom {
                 .or_default();
             *entry = entry.saturating_add(storehouse_gained);
         }
-
-        let mut upkeep_paid = 0u64;
-        let mut units_deserted = 0u32;
-        let mut kept_units = Vec::with_capacity(self.units.len());
-        for kind in self.units.drain(..) {
-            let Some(unit) = config.unit_config(kind) else {
-                units_deserted = units_deserted.saturating_add(1);
-                continue;
-            };
-            if self.treasury >= unit.upkeep {
-                self.treasury -= unit.upkeep;
-                upkeep_paid = upkeep_paid.saturating_add(unit.upkeep);
-                kept_units.push(kind);
-            } else {
-                units_deserted = units_deserted.saturating_add(1);
-            }
-        }
-        self.units = kept_units;
-
-        let was_town = self.is_town(config);
-        let leveled_up_level = self.recompute_level(config);
-        let leveled_up = leveled_up_level || (self.is_town(config) && !was_town);
-        if leveled_up {
-            self.push_log(day, KingdomLogKind::LevelUp, self.level.to_string());
-        }
-
-        let had_activity = worked_farms > 0
-            || villagers_grown > 0
-            || water_carriers > 0
-            || haulers > 0
-            || upkeep_paid > 0
-            || units_deserted > 0
-            || leveled_up;
-        if !had_activity {
-            return None;
-        }
+        self.recompute_level(config);
         Some(FarmYieldReport {
             day,
             worked_farms,
             treasury_gained,
             storehouse_item: config.farm_yield.storehouse_item.clone(),
             storehouse_gained,
-            water_carriers,
-            haulers,
-            villagers_grown,
-            upkeep_paid,
-            units_deserted,
             level: self.level,
-            leveled_up,
         })
     }
-}
-
-/// One recruitable unit option sent to the client.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UnitView {
-    pub kind: UnitKind,
-    pub name_key: String,
-    pub cost: u64,
-    pub upkeep: u64,
-    pub attack: u32,
-    pub defense: u32,
-    pub health: u32,
 }
 
 /// A client-safe view of one kingdom.
@@ -718,19 +372,6 @@ pub struct KingdomView {
     pub max_farms: u32,
     pub villagers: u32,
     pub max_villagers: u32,
-    pub villager_capacity: u32,
-    pub town_villagers: u32,
-    pub farm_workers: u32,
-    pub water_carriers: u32,
-    pub haulers: u32,
-    pub capital: Option<Vec3<i32>>,
-    pub barracks: Option<Vec3<i32>>,
-    pub storehouse_upgrade: Option<Vec3<i32>>,
-    pub units: Vec<UnitKind>,
-    pub max_units: u32,
-    pub unit_options: Vec<UnitView>,
-    pub upkeep: u64,
-    pub log: Vec<KingdomLogEntry>,
     pub viewer_role: Option<KingdomRole>,
     pub villager_recruit_cost: u64,
     pub farm_yield_treasury: u64,
@@ -740,8 +381,6 @@ pub struct KingdomView {
 
 impl KingdomView {
     pub fn from_kingdom(kingdom: &Kingdom, config: &KingdomConfig, viewer: Uuid) -> Self {
-        let capacity = kingdom.villager_capacity(config);
-        let (farm_workers, water_carriers, haulers) = kingdom.job_counts(config);
         Self {
             id: kingdom.id,
             name: kingdom.name.clone(),
@@ -756,31 +395,6 @@ impl KingdomView {
             max_farms: config.max_farms_per_claim,
             villagers: kingdom.villagers,
             max_villagers: config.max_villagers,
-            villager_capacity: capacity,
-            town_villagers: config.town_villagers,
-            farm_workers,
-            water_carriers,
-            haulers,
-            capital: kingdom.capital,
-            barracks: kingdom.barracks,
-            storehouse_upgrade: kingdom.storehouse_upgrade,
-            units: kingdom.units.clone(),
-            max_units: config.max_units,
-            unit_options: config
-                .units
-                .iter()
-                .map(|unit| UnitView {
-                    kind: unit.kind,
-                    name_key: unit.name_key.clone(),
-                    cost: unit.cost,
-                    upkeep: unit.upkeep,
-                    attack: unit.attack,
-                    defense: unit.defense,
-                    health: unit.health,
-                })
-                .collect(),
-            upkeep: kingdom.daily_upkeep(config),
-            log: kingdom.log.clone(),
             viewer_role: kingdom.role_of(viewer),
             villager_recruit_cost: config.villager_recruit_cost,
             farm_yield_treasury: config.farm_yield.treasury_coins_per_worker,
@@ -797,11 +411,9 @@ pub enum KingdomAction {
     Request,
     /// Recruit one NPC villager into the player's kingdom.
     RecruitVillager,
-    /// Recruit one army unit at the barracks from the treasury.
-    RecruitUnit(UnitKind),
 }
 
-/// Reasons a kingdom claim, farm, building, or unit action can be refused.
+/// Reasons a kingdom claim or farm action can be refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimError {
     AlreadyInKingdom,
@@ -809,19 +421,12 @@ pub enum ClaimError {
     ClaimTooClose,
     InvalidClaimSize,
     FarmsOutsideClaim,
-    BuildingsOutsideClaim,
     FarmLimitReached,
     VillagerLimitReached,
     InsufficientTreasury,
     NoKingdom,
     NoClaim,
     NotOwner,
-    OwnerOnly,
-    LevelTooLow,
-    BuildingLimitReached,
-    BarracksRequired,
-    UnitLimitReached,
-    UnknownUnit,
     TargetAlreadyInKingdom,
     TargetUnavailable,
     InvalidName,
@@ -877,12 +482,6 @@ mod tests {
         assert_eq!(config.clamp_claim_extent(24), 24);
         assert_eq!(config.clamp_claim_extent(500), 48);
         assert_eq!(config.validate(), Ok(()));
-        assert_eq!(config.units.len(), 3);
-        for kind in UnitKind::ALL {
-            let unit = config.unit_config(kind).unwrap();
-            assert!(unit.cost > 0 && unit.upkeep > 0);
-            assert!(unit.attack > 0 && unit.defense > 0 && unit.health > 0);
-        }
     }
 
     #[test]
@@ -915,83 +514,18 @@ mod tests {
         kingdom.villagers = 2;
         let report = kingdom.apply_daily_yield(11, &config).unwrap();
         assert_eq!(report.day, 11);
-        assert_eq!(report.villagers_grown, 1);
-        assert_eq!(report.worked_farms, 3);
-        assert_eq!(report.treasury_gained, 30);
-        assert_eq!(report.storehouse_gained, 6);
-        assert_eq!(kingdom.treasury, 30);
-        assert_eq!(kingdom.villagers, 3);
+        assert_eq!(report.worked_farms, 2);
+        assert_eq!(report.treasury_gained, 20);
+        assert_eq!(report.storehouse_gained, 4);
+        assert_eq!(kingdom.treasury, 20);
         assert_eq!(
             kingdom
                 .storehouse
                 .get(&config.farm_yield.storehouse_item)
                 .copied(),
-            Some(6)
+            Some(4)
         );
         assert_eq!(kingdom.level, 1);
-    }
-
-    #[test]
-    fn villagers_grow_over_time_to_capacity_and_cap() {
-        let config = test_config();
-        let owner = Uuid::new_v4();
-        let mut kingdom = test_kingdom(owner);
-        // No farms or Town Hall: no capacity, no growth.
-        assert_eq!(kingdom.villager_capacity(&config), 0);
-        assert_eq!(kingdom.apply_daily_yield(11, &config), None);
-        assert_eq!(kingdom.villagers, 0);
-
-        // Two farms give a capacity of two villagers.
-        kingdom.farms = vec![Vec3::new(1, 1, 64), Vec3::new(2, 2, 64)];
-        assert_eq!(kingdom.villager_capacity(&config), 2);
-        let first = kingdom.apply_daily_yield(12, &config).unwrap();
-        assert_eq!(first.villagers_grown, 1);
-        assert_eq!(kingdom.villagers, 1);
-        let second = kingdom.apply_daily_yield(13, &config).unwrap();
-        assert_eq!(second.villagers_grown, 1);
-        assert_eq!(kingdom.villagers, 2);
-        // Further days do not grow past the claim capacity.
-        let capped = kingdom.apply_daily_yield(14, &config).unwrap();
-        assert_eq!(capped.villagers_grown, 0);
-        assert_eq!(kingdom.villagers, 2);
-
-        // A Town Hall adds villager capacity.
-        kingdom.capital = Some(Vec3::new(0, 0, 64));
-        assert_eq!(kingdom.villager_capacity(&config), 4);
-
-        // Many farms and a Town Hall still obey the global claim cap.
-        kingdom.farms = (0..20).map(|i| Vec3::new(i, 0, 64)).collect();
-        assert_eq!(kingdom.villager_capacity(&config), config.max_villagers);
-        for day in 15..40 {
-            kingdom.apply_daily_yield(day, &config);
-        }
-        assert_eq!(kingdom.villagers, config.max_villagers);
-    }
-
-    #[test]
-    fn water_carriers_and_haulers_take_extra_villagers() {
-        let config = test_config();
-        let owner = Uuid::new_v4();
-        let mut kingdom = test_kingdom(owner);
-        kingdom.farms = vec![Vec3::new(1, 1, 64)];
-        kingdom.capital = Some(Vec3::new(0, 0, 64));
-        // Capacity is 3 (1 farm + 2 Town Hall), start with 3 villagers so all
-        // three job types are filled.
-        kingdom.villagers = 3;
-        assert_eq!(kingdom.job_counts(&config), (1, 2, 0));
-        let report = kingdom.apply_daily_yield(11, &config).unwrap();
-        assert_eq!(report.worked_farms, 1);
-        assert_eq!(report.water_carriers, 2);
-        assert_eq!(report.haulers, 0);
-        // 1 farm worker * 2 carrots + 2 water carriers * 1 = 4.
-        assert_eq!(report.storehouse_gained, 4);
-
-        kingdom.villagers = 6;
-        kingdom.farms = vec![Vec3::new(1, 1, 64)];
-        assert_eq!(kingdom.job_counts(&config), (1, 2, 3));
-        let report = kingdom.apply_daily_yield(12, &config).unwrap();
-        assert_eq!(report.haulers, 3);
-        assert_eq!(report.storehouse_gained, 2 + 2 + 3);
     }
 
     #[test]
@@ -1000,18 +534,19 @@ mod tests {
         let owner = Uuid::new_v4();
         let mut kingdom = test_kingdom(owner);
         kingdom.farms = vec![Vec3::new(1, 1, 64)];
-        // One farm grows one villager on the first day, who then works it.
-        let first = kingdom.apply_daily_yield(11, &config).unwrap();
-        assert_eq!(first.villagers_grown, 1);
-        assert_eq!(first.worked_farms, 1);
-        assert_eq!(kingdom.treasury, 10);
-        assert_eq!(kingdom.villagers, 1);
-        // Same day cannot pay twice.
+        // No villagers: day is consumed but no yield is paid.
         assert_eq!(kingdom.apply_daily_yield(11, &config), None);
+        assert_eq!(kingdom.treasury, 0);
+        assert_eq!(kingdom.last_yield_day, 11);
+        kingdom.villagers = 1;
+        let report = kingdom.apply_daily_yield(12, &config).unwrap();
+        assert_eq!(report.worked_farms, 1);
         assert_eq!(kingdom.treasury, 10);
-        // Next day pays again without extra growth.
-        let second = kingdom.apply_daily_yield(12, &config).unwrap();
-        assert_eq!(second.villagers_grown, 0);
+        // Same day cannot pay twice.
+        assert_eq!(kingdom.apply_daily_yield(12, &config), None);
+        assert_eq!(kingdom.treasury, 10);
+        // Further days pay again.
+        assert!(kingdom.apply_daily_yield(13, &config).is_some());
         assert_eq!(kingdom.treasury, 20);
     }
 
@@ -1021,98 +556,7 @@ mod tests {
         let owner = Uuid::new_v4();
         let mut kingdom = test_kingdom(owner);
         kingdom.treasury = config.level_treasury_step * 2 + 5;
-        assert!(kingdom.recompute_level(&config));
+        kingdom.recompute_level(&config);
         assert_eq!(kingdom.level, 3);
-        assert!(!kingdom.recompute_level(&config));
-    }
-
-    #[test]
-    fn town_hall_and_enough_villagers_raise_level_to_two() {
-        let config = test_config();
-        let owner = Uuid::new_v4();
-        let mut kingdom = test_kingdom(owner);
-        // Villagers alone do not make a town.
-        kingdom.villagers = config.town_villagers;
-        assert_eq!(kingdom.recompute_level(&config), false);
-        assert_eq!(kingdom.level, 1);
-
-        // A Town Hall with too few villagers is still level 1.
-        kingdom.capital = Some(Vec3::new(0, 0, 64));
-        kingdom.villagers = config.town_villagers - 1;
-        assert_eq!(kingdom.recompute_level(&config), false);
-        assert_eq!(kingdom.level, 1);
-        assert!(!kingdom.is_town(&config));
-
-        // Two farms plus a Town Hall hold four villagers; growth raises the
-        // level to town and writes a level-up log line.
-        let mut kingdom = test_kingdom(owner);
-        kingdom.capital = Some(Vec3::new(0, 0, 64));
-        kingdom.farms = vec![Vec3::new(1, 1, 64), Vec3::new(2, 2, 64)];
-        kingdom.villagers = 2;
-        let day_one = kingdom.apply_daily_yield(11, &config).unwrap();
-        assert!(!day_one.leveled_up);
-        assert_eq!(kingdom.level, 1);
-        let day_two = kingdom.apply_daily_yield(12, &config).unwrap();
-        assert!(day_two.leveled_up);
-        assert_eq!(kingdom.level, 2);
-        assert!(kingdom.is_town(&config));
-        assert!(
-            kingdom
-                .log
-                .iter()
-                .any(|entry| entry.kind == KingdomLogKind::LevelUp && entry.detail == "2")
-        );
-    }
-
-    #[test]
-    fn unit_cost_upkeep_and_desertion() {
-        let config = test_config();
-        let owner = Uuid::new_v4();
-        let mut kingdom = test_kingdom(owner);
-        let militia = config.unit_config(UnitKind::Militia).unwrap().clone();
-        let archer = config.unit_config(UnitKind::Archer).unwrap().clone();
-        assert_eq!(militia.kind, UnitKind::Militia);
-        assert_eq!(archer.kind, UnitKind::Archer);
-        assert_ne!(militia.cost, archer.cost);
-        assert_eq!(kingdom.daily_upkeep(&config), 0);
-        kingdom.units = vec![UnitKind::Militia, UnitKind::Archer];
-        assert_eq!(
-            kingdom.daily_upkeep(&config),
-            militia.upkeep + archer.upkeep
-        );
-        kingdom.treasury = 10;
-        let report = kingdom.apply_daily_yield(11, &config).unwrap();
-        assert_eq!(report.upkeep_paid, 4);
-        assert_eq!(report.units_deserted, 0);
-        assert_eq!(kingdom.treasury, 6);
-        assert_eq!(kingdom.units.len(), 2);
-        // Day 12 pays 4, leaving 2. Day 13 pays the militia and the archer
-        // deserts when the treasury cannot cover its upkeep.
-        let report = kingdom.apply_daily_yield(12, &config).unwrap();
-        assert_eq!(report.upkeep_paid, 4);
-        assert_eq!(kingdom.treasury, 2);
-        let report = kingdom.apply_daily_yield(13, &config).unwrap();
-        assert_eq!(report.upkeep_paid, 2);
-        assert_eq!(report.units_deserted, 1);
-        assert_eq!(kingdom.treasury, 0);
-        assert_eq!(kingdom.units, vec![UnitKind::Militia]);
-    }
-
-    #[test]
-    fn log_entries_are_recorded_and_bounded() {
-        let owner = Uuid::new_v4();
-        let mut kingdom = test_kingdom(owner);
-        assert_eq!(kingdom.log.len(), 1);
-        assert_eq!(kingdom.log[0].kind, KingdomLogKind::Founded);
-        kingdom.push_log(11, KingdomLogKind::CapitalSet, "1,2,64".to_string());
-        kingdom.push_log(12, KingdomLogKind::UnitRecruited, "militia".to_string());
-        kingdom.push_log(13, KingdomLogKind::ClaimAttacked, "Raider".to_string());
-        assert_eq!(kingdom.log.len(), 4);
-        assert_eq!(kingdom.log[1].kind, KingdomLogKind::CapitalSet);
-        assert_eq!(kingdom.log[3].detail, "Raider");
-        for i in 0..KINGDOM_LOG_LIMIT + 10 {
-            kingdom.push_log(20 + i as u64, KingdomLogKind::ClaimAttacked, "x".to_string());
-        }
-        assert_eq!(kingdom.log.len(), KINGDOM_LOG_LIMIT);
     }
 }

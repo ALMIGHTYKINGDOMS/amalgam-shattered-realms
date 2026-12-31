@@ -2061,15 +2061,15 @@ impl Controls {
     pub fn display_body_inventory<'a>(
         &'a self,
         characters: &'a [CharacterItem<Content>],
-    ) -> Option<(comp::Body, &'a Inventory)> {
+    ) -> Option<(comp::Body, &'a Inventory, Option<&'a comp::Outfit>)> {
         match &self.mode {
             Mode::Select { .. } => self
                 .selected
                 .and_then(|id| characters.iter().find(|i| i.character.id == Some(id)))
-                .map(|i| (i.body, &i.inventory)),
+                .map(|i| (i.body, &i.inventory, Some(&i.outfit))),
             Mode::CreateOrEdit {
                 inventory, body, ..
-            } => Some((comp::Body::Humanoid(*body), inventory)),
+            } => Some((comp::Body::Humanoid(*body), inventory, None)),
         }
     }
 }
@@ -2144,7 +2144,7 @@ impl CharSelectionUi {
     pub fn display_body_inventory<'a>(
         &'a self,
         characters: &'a [CharacterItem<Content>],
-    ) -> Option<(comp::Body, &'a Inventory)> {
+    ) -> Option<(comp::Body, &'a Inventory, Option<&'a comp::Outfit>)> {
         self.controls.display_body_inventory(characters)
     }
 
