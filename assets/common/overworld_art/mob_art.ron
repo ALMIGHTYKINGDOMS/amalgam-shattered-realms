@@ -5,6 +5,7 @@
         (
             id: "akhlut",
             name: "Akhlut",
+            body: "akhlut",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/akhlut.vox",
@@ -16,6 +17,7 @@
         (
             id: "alligator",
             name: "Alligator",
+            body: "alligator",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/alligator.vox",
@@ -27,6 +29,7 @@
         (
             id: "antlion",
             name: "Antlion",
+            body: "antlion",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/antlion.vox",
@@ -38,6 +41,7 @@
         (
             id: "archaeos",
             name: "Archaeos",
+            body: "archaeos",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/archaeos.vox",
@@ -49,6 +53,7 @@
         (
             id: "asp",
             name: "Asp",
+            body: "asp",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/asp.vox",
@@ -60,6 +65,7 @@
         (
             id: "axebeak",
             name: "Axebeak",
+            body: "axebeak",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/axebeak.vox",
@@ -71,6 +77,7 @@
         (
             id: "basilisk",
             name: "Basilisk",
+            body: "basilisk",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/basilisk.vox",
@@ -82,6 +89,7 @@
         (
             id: "batfox",
             name: "Batfox",
+            body: "batfox",
             group: "wild/aggressive",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/batfox.vox",
@@ -93,6 +101,7 @@
         (
             id: "bear",
             name: "Bear",
+            body: "bear",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/bear.vox",
@@ -104,6 +113,7 @@
         (
             id: "black_widow",
             name: "Black Widow",
+            body: "black_widow",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/black_widow.vox",
@@ -115,6 +125,7 @@
         (
             id: "blue_oni",
             name: "Blue Oni",
+            body: "oni_blue",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/blue_oni.vox",
@@ -126,6 +137,7 @@
         (
             id: "bonerattler",
             name: "Bonerattler",
+            body: "bonerattler",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/bonerattler.vox",
@@ -137,6 +149,7 @@
         (
             id: "bristleback",
             name: "Bristleback",
+            body: "bristleback",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/bristleback.vox",
@@ -148,6 +161,7 @@
         (
             id: "cactid",
             name: "Cactid",
+            body: "cactid",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/cactid.vox",
@@ -159,6 +173,7 @@
         (
             id: "cave_salamander",
             name: "Cave Salamander",
+            body: "salamander",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/cave_salamander.vox",
@@ -170,6 +185,7 @@
         (
             id: "cave_spider",
             name: "Cave Spider",
+            body: "cave_spider",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/cave_spider.vox",
@@ -181,6 +197,7 @@
         (
             id: "cave_troll",
             name: "Cave Troll",
+            body: "troll_cave",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/cave_troll.vox",
@@ -192,6 +209,7 @@
         (
             id: "cloudwyvern",
             name: "Cloudwyvern",
+            body: "wyvern_cloud",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/cloudwyvern.vox",
@@ -203,6 +221,7 @@
         (
             id: "cockatrice",
             name: "Cockatrice",
+            body: "cockatrice",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/cockatrice.vox",
@@ -214,6 +233,7 @@
         (
             id: "crocodile",
             name: "Crocodile",
+            body: "crocodile",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/crocodile.vox",
@@ -225,6 +245,7 @@
         (
             id: "cyclops",
             name: "Cyclops",
+            body: "cyclops",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/cyclops.vox",
@@ -236,6 +257,7 @@
         (
             id: "deadwood",
             name: "Deadwood",
+            body: "deadwood",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/deadwood.vox",
@@ -247,6 +269,7 @@
         (
             id: "dodarock",
             name: "Dodarock",
+            body: "dodarock",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/dodarock.vox",
@@ -258,6 +281,7 @@
         (
             id: "dreadhorn",
             name: "Dreadhorn",
+            body: "dreadhorn",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/dreadhorn.vox",
@@ -269,6 +293,7 @@
         (
             id: "dullahan",
             name: "Dullahan",
+            body: "dullahan",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/dullahan.vox",
@@ -280,6 +305,7 @@
         (
             id: "flamewyvern",
             name: "Flamewyvern",
+            body: "wyvern_flame",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/flamewyvern.vox",
@@ -291,6 +317,7 @@
         (
             id: "frostfang",
             name: "Frostfang",
+            body: "frostfang",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/frostfang.vox",
@@ -302,6 +329,7 @@
         (
             id: "frostwyvern",
             name: "Frostwyvern",
+            body: "wyvern_frost",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/frostwyvern.vox",
@@ -313,6 +341,7 @@
         (
             id: "goblin_chucker",
             name: "Goblin Chucker",
+            body: "goblin_chucker",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/goblin_chucker.vox",
@@ -324,6 +353,7 @@
         (
             id: "goblin_ruffian",
             name: "Goblin Ruffian",
+            body: "goblin_ruffian",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/goblin_ruffian.vox",
@@ -335,6 +365,7 @@
         (
             id: "goblin_thug",
             name: "Goblin Thug",
+            body: "goblin_thug",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/goblin_thug.vox",
@@ -346,6 +377,7 @@
         (
             id: "green_legoom",
             name: "Green Legoom",
+            body: "green_legoom",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/green_legoom.vox",
@@ -357,6 +389,7 @@
         (
             id: "grolgar",
             name: "Grolgar",
+            body: "grolgar",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/grolgar.vox",
@@ -368,6 +401,7 @@
         (
             id: "hakulaq",
             name: "Hakulaq",
+            body: "hakulaq",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/hakulaq.vox",
@@ -379,6 +413,7 @@
         (
             id: "horn_beetle",
             name: "Horn Beetle",
+            body: "horn_beetle",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/horn_beetle.vox",
@@ -390,6 +425,7 @@
         (
             id: "hydra",
             name: "Hydra",
+            body: "hydra",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/hydra.vox",
@@ -401,6 +437,7 @@
         (
             id: "hyena",
             name: "Hyena",
+            body: "hyena",
             group: "wild/aggressive",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/hyena.vox",
@@ -412,6 +449,7 @@
         (
             id: "icedrake",
             name: "Icedrake",
+            body: "icedrake",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/icedrake.vox",
@@ -423,6 +461,7 @@
         (
             id: "icepike",
             name: "Ice Pike",
+            body: "icepike",
             group: "wild/aggressive",
             archetype: "fish_medium",
             model: "assets/voxygen/voxel/overworld_mobs/icepike.vox",
@@ -434,6 +473,7 @@
         (
             id: "irrwurz",
             name: "Irrwurz",
+            body: "irrwurz",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/irrwurz.vox",
@@ -445,6 +485,7 @@
         (
             id: "lavadrake",
             name: "Lavadrake",
+            body: "lavadrake",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/lavadrake.vox",
@@ -456,6 +497,7 @@
         (
             id: "male_lion",
             name: "Male Lion",
+            body: "lion",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/male_lion.vox",
@@ -467,6 +509,7 @@
         (
             id: "maneater",
             name: "Maneater",
+            body: "maneater",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/maneater.vox",
@@ -478,6 +521,7 @@
         (
             id: "mighty_saurok",
             name: "Mighty Saurok",
+            body: "saurok_mighty",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/mighty_saurok.vox",
@@ -489,6 +533,7 @@
         (
             id: "monitor",
             name: "Monitor",
+            body: "monitor",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/monitor.vox",
@@ -500,6 +545,7 @@
         (
             id: "mossdrake",
             name: "Mossdrake",
+            body: "mossdrake",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/mossdrake.vox",
@@ -511,6 +557,7 @@
         (
             id: "mountain_troll",
             name: "Mountain Troll",
+            body: "troll_mountain",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/mountain_troll.vox",
@@ -522,6 +569,7 @@
         (
             id: "ngoubou",
             name: "Ngoubou",
+            body: "ngoubou",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/ngoubou.vox",
@@ -533,6 +581,7 @@
         (
             id: "ntouka",
             name: "Ntouka",
+            body: "ntouka",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/ntouka.vox",
@@ -544,6 +593,7 @@
         (
             id: "occult_saurok",
             name: "Occult Saurok",
+            body: "saurok_occult",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/occult_saurok.vox",
@@ -555,6 +605,7 @@
         (
             id: "ochre_legoom",
             name: "Ochre Legoom",
+            body: "ochre_legoom",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/ochre_legoom.vox",
@@ -566,6 +617,7 @@
         (
             id: "odonto",
             name: "Odonto",
+            body: "odonto",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/odonto.vox",
@@ -577,6 +629,7 @@
         (
             id: "ogre",
             name: "Ogre",
+            body: "ogre",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/ogre.vox",
@@ -588,6 +641,7 @@
         (
             id: "phoenix",
             name: "Phoenix",
+            body: "phoenix",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/phoenix.vox",
@@ -599,6 +653,7 @@
         (
             id: "purple_legoom",
             name: "Purple Legoom",
+            body: "purple_legoom",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/purple_legoom.vox",
@@ -610,6 +665,7 @@
         (
             id: "red_legoom",
             name: "Red Legoom",
+            body: "red_legoom",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/red_legoom.vox",
@@ -621,6 +677,7 @@
         (
             id: "red_oni",
             name: "Red Oni",
+            body: "oni_red",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/red_oni.vox",
@@ -632,6 +689,7 @@
         (
             id: "reefsnapper",
             name: "Reefsnapper",
+            body: "reefsnapper",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/reefsnapper.vox",
@@ -643,6 +701,7 @@
         (
             id: "roc",
             name: "Roc",
+            body: "roc",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/roc.vox",
@@ -654,6 +713,7 @@
         (
             id: "rocksnapper",
             name: "Rocksnapper",
+            body: "rocksnapper",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/rocksnapper.vox",
@@ -665,6 +725,7 @@
         (
             id: "rootsnapper",
             name: "Rootsnapper",
+            body: "rootsnapper",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/rootsnapper.vox",
@@ -676,6 +737,7 @@
         (
             id: "roshwalr",
             name: "Roshwalr",
+            body: "roshwalr",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/roshwalr.vox",
@@ -687,6 +749,7 @@
         (
             id: "roshwalr_boss",
             name: "Roshwalr Boss",
+            body: "roshwalr",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/roshwalr_boss.vox",
@@ -698,6 +761,7 @@
         (
             id: "saber",
             name: "Saber",
+            body: "sabertooth",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/saber.vox",
@@ -709,6 +773,7 @@
         (
             id: "sand_raptor",
             name: "Sand Raptor",
+            body: "raptor_sand",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/sand_raptor.vox",
@@ -720,6 +785,7 @@
         (
             id: "sandshark",
             name: "Sandshark",
+            body: "sandshark",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/sandshark.vox",
@@ -731,6 +797,7 @@
         (
             id: "sea_crocodile",
             name: "Sea Crocodile",
+            body: "sea_crocodile",
             group: "wild/aggressive",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/sea_crocodile.vox",
@@ -742,6 +809,7 @@
         (
             id: "seawyvern",
             name: "Seawyvern",
+            body: "wyvern_sea",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/seawyvern.vox",
@@ -753,6 +821,7 @@
         (
             id: "sly_saurok",
             name: "Sly Saurok",
+            body: "saurok_sly",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/sly_saurok.vox",
@@ -764,6 +833,7 @@
         (
             id: "snow_leopard",
             name: "Snow Leopard",
+            body: "snowleopard",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/snow_leopard.vox",
@@ -775,6 +845,7 @@
         (
             id: "snow_raptor",
             name: "Snow Raptor",
+            body: "raptor_snow",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/snow_raptor.vox",
@@ -786,6 +857,7 @@
         (
             id: "stag_beetle",
             name: "Stag Beetle",
+            body: "stag_beetle",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/stag_beetle.vox",
@@ -797,6 +869,7 @@
         (
             id: "sunlizard",
             name: "Sunlizard",
+            body: "sunlizard",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/sunlizard.vox",
@@ -808,6 +881,7 @@
         (
             id: "swamp_troll",
             name: "Swamp Troll",
+            body: "troll_swamp",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/swamp_troll.vox",
@@ -819,6 +893,7 @@
         (
             id: "tarantula",
             name: "Tarantula",
+            body: "tarantula",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/tarantula.vox",
@@ -830,6 +905,7 @@
         (
             id: "tarasque",
             name: "Tarasque",
+            body: "tarasque",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/tarasque.vox",
@@ -841,6 +917,7 @@
         (
             id: "tiger",
             name: "Tiger",
+            body: "tiger",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/tiger.vox",
@@ -852,6 +929,7 @@
         (
             id: "tursus",
             name: "Tursus",
+            body: "tursus",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/tursus.vox",
@@ -863,6 +941,7 @@
         (
             id: "umber_legoom",
             name: "Umber Legoom",
+            body: "umber_legoom",
             group: "wild/aggressive",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/umber_legoom.vox",
@@ -874,6 +953,7 @@
         (
             id: "wealdwyvern",
             name: "Wealdwyvern",
+            body: "wyvern_weald",
             group: "wild/aggressive",
             archetype: "bird_large",
             model: "assets/voxygen/voxel/overworld_mobs/wealdwyvern.vox",
@@ -885,6 +965,7 @@
         (
             id: "weevil",
             name: "Weevil",
+            body: "weevil",
             group: "wild/aggressive",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/weevil.vox",
@@ -896,6 +977,7 @@
         (
             id: "wendigo",
             name: "Wendigo",
+            body: "wendigo",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/wendigo.vox",
@@ -907,6 +989,7 @@
         (
             id: "werewolf",
             name: "Werewolf",
+            body: "werewolf",
             group: "wild/aggressive",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/werewolf.vox",
@@ -918,6 +1001,7 @@
         (
             id: "wolf",
             name: "Wolf",
+            body: "wolf",
             group: "wild/aggressive",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/wolf.vox",
@@ -929,6 +1013,7 @@
         (
             id: "wood_raptor",
             name: "Wood Raptor",
+            body: "raptor_wood",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/wood_raptor.vox",
@@ -940,6 +1025,7 @@
         (
             id: "yale",
             name: "Yale",
+            body: "yale",
             group: "wild/aggressive",
             archetype: "theropod",
             model: "assets/voxygen/voxel/overworld_mobs/yale.vox",
@@ -951,6 +1037,7 @@
         (
             id: "alpaca",
             name: "Alpaca",
+            body: "alpaca",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/alpaca.vox",
@@ -962,6 +1049,7 @@
         (
             id: "antelope",
             name: "Antelope",
+            body: "antelope",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/antelope.vox",
@@ -973,6 +1061,7 @@
         (
             id: "arctic_fox",
             name: "Arctic Fox",
+            body: "fox",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/arctic_fox.vox",
@@ -984,6 +1073,7 @@
         (
             id: "arctic_hare",
             name: "Arctic Hare",
+            body: "hare",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/arctic_hare.vox",
@@ -995,6 +1085,7 @@
         (
             id: "axolotl",
             name: "Axolotl",
+            body: "axolotl",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/axolotl.vox",
@@ -1006,6 +1097,7 @@
         (
             id: "bat",
             name: "Bat",
+            body: "bat",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/bat.vox",
@@ -1017,6 +1109,7 @@
         (
             id: "beaver",
             name: "Beaver",
+            body: "beaver",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/beaver.vox",
@@ -1028,6 +1121,7 @@
         (
             id: "boar",
             name: "Boar",
+            body: "boar",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/boar.vox",
@@ -1039,6 +1133,7 @@
         (
             id: "bushly",
             name: "Bushly",
+            body: "bushly",
             group: "wild/peaceful",
             archetype: "biped_small",
             model: "assets/voxygen/voxel/overworld_mobs/bushly.vox",
@@ -1050,6 +1145,7 @@
         (
             id: "camel",
             name: "Camel",
+            body: "camel",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/camel.vox",
@@ -1061,6 +1157,7 @@
         (
             id: "cat",
             name: "Cat",
+            body: "cat",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/cat.vox",
@@ -1072,6 +1169,7 @@
         (
             id: "catoblepas",
             name: "Catoblepas",
+            body: "catoblepas",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/catoblepas.vox",
@@ -1083,6 +1181,7 @@
         (
             id: "cattle",
             name: "Cattle",
+            body: "cattle",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/cattle.vox",
@@ -1094,6 +1193,7 @@
         (
             id: "chicken",
             name: "Chicken",
+            body: "chicken",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/chicken.vox",
@@ -1105,6 +1205,7 @@
         (
             id: "clownfish",
             name: "Clownfish",
+            body: "clownfish",
             group: "wild/peaceful",
             archetype: "fish_small",
             model: "assets/voxygen/voxel/overworld_mobs/clownfish.vox",
@@ -1116,6 +1217,7 @@
         (
             id: "cockatiel",
             name: "Cockatiel",
+            body: "cockatiel",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/cockatiel.vox",
@@ -1127,6 +1229,7 @@
         (
             id: "crab",
             name: "Crab",
+            body: "crab",
             group: "wild/peaceful",
             archetype: "crustacean",
             model: "assets/voxygen/voxel/overworld_mobs/crab.vox",
@@ -1138,6 +1241,7 @@
         (
             id: "crawler_molten",
             name: "Crawler Molten",
+            body: "crawler_molten",
             group: "wild/peaceful",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/crawler_molten.vox",
@@ -1149,6 +1253,7 @@
         (
             id: "crawler_moss",
             name: "Crawler Moss",
+            body: "crawler_moss",
             group: "wild/peaceful",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/crawler_moss.vox",
@@ -1160,6 +1265,7 @@
         (
             id: "crawler_sand",
             name: "Crawler Sand",
+            body: "crawler_sand",
             group: "wild/peaceful",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/crawler_sand.vox",
@@ -1171,6 +1277,7 @@
         (
             id: "crow",
             name: "Crow",
+            body: "crow",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/crow.vox",
@@ -1182,6 +1289,7 @@
         (
             id: "deer",
             name: "Deer",
+            body: "deer",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/deer.vox",
@@ -1193,6 +1301,7 @@
         (
             id: "dodo",
             name: "Dodo",
+            body: "dodo",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/dodo.vox",
@@ -1204,6 +1313,7 @@
         (
             id: "dog",
             name: "Dog",
+            body: "dog",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/dog.vox",
@@ -1215,6 +1325,7 @@
         (
             id: "donkey",
             name: "Donkey",
+            body: "donkey",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/donkey.vox",
@@ -1226,6 +1337,7 @@
         (
             id: "driggle",
             name: "Driggle",
+            body: "driggle",
             group: "wild/peaceful",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/driggle.vox",
@@ -1237,6 +1349,7 @@
         (
             id: "duck",
             name: "Duck",
+            body: "duck",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/duck.vox",
@@ -1248,6 +1361,7 @@
         (
             id: "eagle",
             name: "Eagle",
+            body: "eagle",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/eagle.vox",
@@ -1259,6 +1373,7 @@
         (
             id: "elbst",
             name: "Elbst",
+            body: "elbst",
             group: "wild/peaceful",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/elbst.vox",
@@ -1270,6 +1385,7 @@
         (
             id: "elephant",
             name: "Elephant",
+            body: "elephant",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/elephant.vox",
@@ -1281,6 +1397,7 @@
         (
             id: "emberfly",
             name: "Emberfly",
+            body: "emberfly",
             group: "wild/peaceful",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/emberfly.vox",
@@ -1292,6 +1409,7 @@
         (
             id: "forest_fox",
             name: "Forest Fox",
+            body: "fox",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/forest_fox.vox",
@@ -1303,6 +1421,7 @@
         (
             id: "frog",
             name: "Frog",
+            body: "frog",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/frog.vox",
@@ -1314,6 +1433,7 @@
         (
             id: "fungome",
             name: "Fungome",
+            body: "fungome",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/fungome.vox",
@@ -1325,6 +1445,7 @@
         (
             id: "gecko",
             name: "Gecko",
+            body: "gecko",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/gecko.vox",
@@ -1336,6 +1457,7 @@
         (
             id: "goat",
             name: "Goat",
+            body: "goat",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/goat.vox",
@@ -1347,6 +1469,7 @@
         (
             id: "goose",
             name: "Goose",
+            body: "goose",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/goose.vox",
@@ -1358,6 +1481,7 @@
         (
             id: "highland",
             name: "Highland",
+            body: "highland",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/highland.vox",
@@ -1369,6 +1493,7 @@
         (
             id: "hirdrasil",
             name: "Hirdrasil",
+            body: "hirdrasil",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/hirdrasil.vox",
@@ -1380,6 +1505,7 @@
         (
             id: "holladon",
             name: "Holladon",
+            body: "holladon",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/holladon.vox",
@@ -1391,6 +1517,7 @@
         (
             id: "horned_owl",
             name: "Horned Owl",
+            body: "horned_owl",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/horned_owl.vox",
@@ -1402,6 +1529,7 @@
         (
             id: "horse",
             name: "Horse",
+            body: "horse",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/horse.vox",
@@ -1413,6 +1541,7 @@
         (
             id: "jackalope",
             name: "Jackalope",
+            body: "jackalope",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/jackalope.vox",
@@ -1424,6 +1553,7 @@
         (
             id: "kelpie",
             name: "Kelpie",
+            body: "kelpie",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/kelpie.vox",
@@ -1435,6 +1565,7 @@
         (
             id: "leaf_beetle",
             name: "Leaf Beetle",
+            body: "leaf_beetle",
             group: "wild/peaceful",
             archetype: "arthropod",
             model: "assets/voxygen/voxel/overworld_mobs/leaf_beetle.vox",
@@ -1446,6 +1577,7 @@
         (
             id: "llama",
             name: "Llama",
+            body: "llama",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/llama.vox",
@@ -1457,6 +1589,7 @@
         (
             id: "mammoth",
             name: "Mammoth",
+            body: "mammoth",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/mammoth.vox",
@@ -1468,6 +1601,7 @@
         (
             id: "marlin",
             name: "Marlin",
+            body: "marlin",
             group: "wild/peaceful",
             archetype: "fish_medium",
             model: "assets/voxygen/voxel/overworld_mobs/marlin.vox",
@@ -1479,6 +1613,7 @@
         (
             id: "moose",
             name: "Moose",
+            body: "moose",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/moose.vox",
@@ -1490,6 +1625,7 @@
         (
             id: "mossy_snail",
             name: "Mossy Snail",
+            body: "mossy_snail",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/mossy_snail.vox",
@@ -1501,6 +1637,7 @@
         (
             id: "mouflon",
             name: "Mouflon",
+            body: "mouflon",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/mouflon.vox",
@@ -1512,6 +1649,7 @@
         (
             id: "pangolin",
             name: "Pangolin",
+            body: "pangolin",
             group: "wild/peaceful",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/pangolin.vox",
@@ -1523,6 +1661,7 @@
         (
             id: "parakeet",
             name: "Parakeet",
+            body: "parakeet",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/parakeet.vox",
@@ -1534,6 +1673,7 @@
         (
             id: "parrot",
             name: "Parrot",
+            body: "parrot",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/parrot.vox",
@@ -1545,6 +1685,7 @@
         (
             id: "peacock",
             name: "Peacock",
+            body: "peacock",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/peacock.vox",
@@ -1556,6 +1697,7 @@
         (
             id: "penguin",
             name: "Penguin",
+            body: "penguin",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/penguin.vox",
@@ -1567,6 +1709,7 @@
         (
             id: "pig",
             name: "Pig",
+            body: "pig",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/pig.vox",
@@ -1578,6 +1721,7 @@
         (
             id: "piranha",
             name: "Piranha",
+            body: "piranha",
             group: "wild/peaceful",
             archetype: "fish_small",
             model: "assets/voxygen/voxel/overworld_mobs/piranha.vox",
@@ -1589,6 +1733,7 @@
         (
             id: "porcupine",
             name: "Porcupine",
+            body: "porcupine",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/porcupine.vox",
@@ -1600,6 +1745,7 @@
         (
             id: "puffin",
             name: "Puffin",
+            body: "puffin",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/puffin.vox",
@@ -1611,6 +1757,7 @@
         (
             id: "quokka",
             name: "Quokka",
+            body: "quokka",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/quokka.vox",
@@ -1622,6 +1769,7 @@
         (
             id: "rabbit",
             name: "Rabbit",
+            body: "rabbit",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/rabbit.vox",
@@ -1633,6 +1781,7 @@
         (
             id: "raccoon",
             name: "Raccoon",
+            body: "raccoon",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/raccoon.vox",
@@ -1644,6 +1793,7 @@
         (
             id: "rat",
             name: "Rat",
+            body: "rat",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/rat.vox",
@@ -1655,6 +1805,7 @@
         (
             id: "salamander",
             name: "Salamander",
+            body: "salamander",
             group: "wild/peaceful",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/salamander.vox",
@@ -1666,6 +1817,7 @@
         (
             id: "sand_hare",
             name: "Sand Hare",
+            body: "hare",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/sand_hare.vox",
@@ -1677,6 +1829,7 @@
         (
             id: "seal",
             name: "Seal",
+            body: "seal",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/seal.vox",
@@ -1688,6 +1841,7 @@
         (
             id: "sheep",
             name: "Sheep",
+            body: "sheep",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/sheep.vox",
@@ -1699,6 +1853,7 @@
         (
             id: "skunk",
             name: "Skunk",
+            body: "skunk",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/skunk.vox",
@@ -1710,6 +1865,7 @@
         (
             id: "snowy_owl",
             name: "Snowy Owl",
+            body: "snowy_owl",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/snowy_owl.vox",
@@ -1721,6 +1877,7 @@
         (
             id: "squirrel",
             name: "Squirrel",
+            body: "squirrel",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/squirrel.vox",
@@ -1732,6 +1889,7 @@
         (
             id: "tortoise",
             name: "Tortoise",
+            body: "tortoise",
             group: "wild/peaceful",
             archetype: "quadruped_low",
             model: "assets/voxygen/voxel/overworld_mobs/tortoise.vox",
@@ -1743,6 +1901,7 @@
         (
             id: "toucan",
             name: "Toucan",
+            body: "toucan",
             group: "wild/peaceful",
             archetype: "bird_medium",
             model: "assets/voxygen/voxel/overworld_mobs/toucan.vox",
@@ -1754,6 +1913,7 @@
         (
             id: "treant_sapling",
             name: "Treant Sapling",
+            body: "treant_sapling",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/treant_sapling.vox",
@@ -1765,6 +1925,7 @@
         (
             id: "truffler",
             name: "Truffler",
+            body: "truffler",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/truffler.vox",
@@ -1776,6 +1937,7 @@
         (
             id: "turtle",
             name: "Turtle",
+            body: "turtle",
             group: "wild/peaceful",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/turtle.vox",
@@ -1787,6 +1949,7 @@
         (
             id: "tuskram",
             name: "Tuskram",
+            body: "tuskram",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/tuskram.vox",
@@ -1798,6 +1961,7 @@
         (
             id: "yak",
             name: "Yak",
+            body: "yak",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/yak.vox",
@@ -1809,6 +1973,7 @@
         (
             id: "zebra",
             name: "Zebra",
+            body: "zebra",
             group: "wild/peaceful",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/zebra.vox",
@@ -1820,6 +1985,7 @@
         (
             id: "ashen_warden",
             name: "Ashen Warden",
+            body: "haniwa_general",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/ashen_warden.vox",
@@ -1831,6 +1997,7 @@
         (
             id: "cinder_colossus",
             name: "Cinder Colossus",
+            body: "gigas_fire",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/cinder_colossus.vox",
@@ -1842,6 +2009,7 @@
         (
             id: "ember_tusk",
             name: "Ember Tusk",
+            body: "boar",
             group: "bosses",
             archetype: "quadruped_small",
             model: "assets/voxygen/voxel/overworld_mobs/ember_tusk.vox",
@@ -1853,6 +2021,7 @@
         (
             id: "emberheart_titan",
             name: "Emberheart Titan",
+            body: "gigas_fire",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/emberheart_titan.vox",
@@ -1864,6 +2033,7 @@
         (
             id: "frost_matriarch",
             name: "Frost Matriarch",
+            body: "gigas_frost",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/frost_matriarch.vox",
@@ -1875,6 +2045,7 @@
         (
             id: "meridian_leviathan",
             name: "Meridian Leviathan",
+            body: "gigas_frost",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/meridian_leviathan.vox",
@@ -1886,6 +2057,7 @@
         (
             id: "mire_crone",
             name: "Mire Crone",
+            body: "cultist_warlock",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/mire_crone.vox",
@@ -1897,6 +2069,7 @@
         (
             id: "shattered_king",
             name: "Shattered King",
+            body: "gigas_frost",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/shattered_king.vox",
@@ -1908,6 +2081,7 @@
         (
             id: "slag_hound",
             name: "Slag Hound",
+            body: "darkhound",
             group: "bosses",
             archetype: "quadruped_medium",
             model: "assets/voxygen/voxel/overworld_mobs/slag_hound.vox",
@@ -1919,6 +2093,7 @@
         (
             id: "starfall_archon",
             name: "Starfall Archon",
+            body: "gigas_frost",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/starfall_archon.vox",
@@ -1930,6 +2105,7 @@
         (
             id: "stormcrown_tyrant",
             name: "Stormcrown Tyrant",
+            body: "gigas_fire",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/stormcrown_tyrant.vox",
@@ -1941,6 +2117,7 @@
         (
             id: "the_unmade",
             name: "The Unmade",
+            body: "gigas_fire",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/the_unmade.vox",
@@ -1952,6 +2129,7 @@
         (
             id: "unmade_avatar",
             name: "Unmade Avatar",
+            body: "gigas_fire",
             group: "bosses",
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/unmade_avatar.vox",

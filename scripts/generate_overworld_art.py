@@ -1347,6 +1347,7 @@ def main():
             "id": mob["id"],
             "name": mob["name"],
             "group": mob["group"],
+            "body": mob["body_key"],
             "archetype": mob["archetype"],
             "model": model_rel,
             "texture": tex_rel,

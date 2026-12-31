@@ -247,9 +247,43 @@ pub enum VoiceKind {
     Phoenix,
     VampireBat,
     Legoom,
+    MobBeast,
+    MobChitin,
+    MobCrab,
+    MobCritter,
+    MobFish,
+    MobGiant,
+    MobGoblin,
+    MobRaptor,
+    MobReptile,
+    MobSongbird,
+    MobWyvern,
+}
+
+fn overworld_voice(body: &Body) -> Option<VoiceKind> {
+    let id = common::overworld_art::mob_id_for_body(body)?;
+    let entry = common::overworld_art::resolve_mob_art(id)?;
+    Some(match entry.sound_family.as_str() {
+        "beast" => VoiceKind::MobBeast,
+        "chitin" => VoiceKind::MobChitin,
+        "crab" => VoiceKind::MobCrab,
+        "critter" => VoiceKind::MobCritter,
+        "fish" => VoiceKind::MobFish,
+        "giant" => VoiceKind::MobGiant,
+        "goblin" => VoiceKind::MobGoblin,
+        "raptor" => VoiceKind::MobRaptor,
+        "reptile" => VoiceKind::MobReptile,
+        "songbird" => VoiceKind::MobSongbird,
+        "wyvern" => VoiceKind::MobWyvern,
+        _ => return None,
+    })
 }
 
 fn body_to_voice(body: &Body) -> Option<VoiceKind> {
+    if let Some(voice) = overworld_voice(body) {
+        return Some(voice);
+    }
+
     Some(match body {
         Body::Humanoid(body) => match &body.body_type {
             humanoid::BodyType::Female => VoiceKind::HumanFemale,

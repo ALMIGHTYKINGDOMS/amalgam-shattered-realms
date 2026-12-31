@@ -572,7 +572,22 @@ where
 
                 let job = move || {
                     // First, load all the base vertex data.
-                    let meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
+                    let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
+                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body) {
+                        let main_bone = meshes
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, mesh)| {
+                                mesh.as_ref().map(|(seg, _)| {
+                                    (i, u64::from(seg.sz.x) * u64::from(seg.sz.y) * u64::from(seg.sz.z))
+                                })
+                            })
+                            .max_by_key(|&(_, volume)| volume)
+                            .map(|(i, _)| i)
+                            .unwrap_or(0);
+                        meshes = std::array::from_fn(|_| None);
+                        meshes[main_bone] = Some((segment, Vec3::zero()));
+                    }
 
                     // Then, set up meshing context.
                     let mut greedy = FigureModel::make_greedy();
@@ -825,7 +840,22 @@ where
 
                 slow_jobs.spawn("FIGURE_MESHING", move || {
                     // First, load all the base vertex data.
-                    let meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
+                    let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
+                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body) {
+                        let main_bone = meshes
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, mesh)| {
+                                mesh.as_ref().map(|(seg, _)| {
+                                    (i, u64::from(seg.sz.x) * u64::from(seg.sz.y) * u64::from(seg.sz.z))
+                                })
+                            })
+                            .max_by_key(|&(_, volume)| volume)
+                            .map(|(i, _)| i)
+                            .unwrap_or(0);
+                        meshes = std::array::from_fn(|_| None);
+                        meshes[main_bone] = Some((segment, Vec3::zero()));
+                    }
 
                     // Then, set up meshing context.
                     let mut greedy = FigureModel::make_greedy();

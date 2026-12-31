@@ -129,6 +129,9 @@ pub enum CraftEvent {
         second_trait: SeamTrait,
         temper: Temper,
     },
+    /// Server-validated tech-era research at a Seamforge. Costs the next
+    /// era's listed materials and advances the character's saved era.
+    ResearchEra,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +150,7 @@ pub enum UtteranceKind {
     Greeting,
     Scream,
     Ambush,
+    Death,
     /* Death,
      * TODO: Wait for more post-death features (i.e. animations) before implementing death
      * sounds */

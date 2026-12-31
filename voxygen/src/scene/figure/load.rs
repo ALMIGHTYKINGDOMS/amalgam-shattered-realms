@@ -156,6 +156,9 @@ pub trait BodySpec: Sized {
         manifests: &Self::Manifests,
         extra: Self::Extra,
     ) -> [Option<Self::BoneMesh>; 16]; // anim::MAX_BONE_COUNT cargo bug, this does not compiled when set to the const. but should need adjustment if you ever wanna change the const
+
+    /// Optional single-mesh overworld mob art that replaces the old part models.
+    fn overworld_segment(_body: &Self) -> Option<Segment> { None }
 }
 
 macro_rules! make_vox_spec {
@@ -197,6 +200,10 @@ macro_rules! make_vox_spec {
             ) -> [Option<BoneMeshes>; anim::MAX_BONE_COUNT] {
                 let $spec_pat = &*manifests.read();
                 $bone_meshes
+            }
+
+            fn overworld_segment(body: &Self) -> Option<Segment> {
+                super::overworld::mob_segment(&common::comp::Body::from(body.clone()))
             }
         }
     }
