@@ -15,8 +15,8 @@ SetCompressor /SOLID lzma
 !define PRODUCT_NAME "Amalgam: The Shattered Realms"
 !define PRODUCT_SHORT "Amalgam"
 !define PRODUCT_PUBLISHER "Amalgam contributors"
-!define PRODUCT_EXE "veloren-voxygen.exe"
-!define PRODUCT_SERVER "veloren-server-cli.exe"
+!define PRODUCT_EXE "amalgam.exe"
+!define PRODUCT_SERVER "amalgam-server.exe"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AmalgamTheShatteredRealms"
 
 Name "${PRODUCT_NAME}"
@@ -62,8 +62,8 @@ Section "${PRODUCT_NAME}" SecMain
   SetOutPath "$INSTDIR"
   SetOverwrite on
 
-  File "${ROOT}\target\release\veloren-voxygen.exe"
-  File "${ROOT}\target\release\veloren-server-cli.exe"
+  File "${ROOT}\target\release\amalgam.exe"
+  File "${ROOT}\target\release\amalgam-server.exe"
   File "${ROOT}\packaging\launchers\amalgam.cmd"
   File "${ROOT}\packaging\launchers\amalgam-server.cmd"
   File "${ROOT}\LICENSE"

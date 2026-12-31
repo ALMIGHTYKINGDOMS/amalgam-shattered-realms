@@ -1,5 +1,5 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-"%~dp0veloren-server-cli.exe" %*
+"%~dp0amalgam-server.exe" %*
 exit /b %ERRORLEVEL%

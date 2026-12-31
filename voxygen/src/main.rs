@@ -73,18 +73,21 @@ fn main() {
     common_base::tracy_client::Client::start();
 
     let userdata_dir = common_base::userdata_dir();
+    let config_base = userdata_dir.join("amalgam");
+    common_base::migrate_legacy_dir(&userdata_dir.join("voxygen"), &config_base);
 
-    // Determine where Voxygen's logs should go
+    // Determine where the Amalgam engine logs should go
     // Choose a path to store the logs by the following order:
-    //  - The VOXYGEN_LOGS environment variable
-    //  - The <userdata>/voxygen/logs
-    let logs_dir = std::env::var_os("VOXYGEN_LOGS")
+    //  - The AMALGAM_LOGS environment variable (legacy VOXYGEN_LOGS)
+    //  - The <userdata>/amalgam/logs
+    let logs_dir = std::env::var_os("AMALGAM_LOGS")
+        .or_else(|| std::env::var_os("VOXYGEN_LOGS"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| userdata_dir.join("voxygen").join("logs"));
+        .unwrap_or_else(|| config_base.join("logs"));
 
     // Init logging and hold the guards.
     let now = Utc::now();
-    let log_filename = format!("{}_voxygen.log", now.format("%Y-%m-%d"));
+    let log_filename = format!("{}_amalgam.log", now.format("%Y-%m-%d"));
     let _guards = common_frontend::init_stdout(Some((&logs_dir, &log_filename)));
 
     // Re-run userdata selection so any warnings will be logged
@@ -92,19 +95,20 @@ fn main() {
 
     info!("Using userdata dir at: {}", userdata_dir.display());
 
-    // Determine Voxygen's config directory either by env var or placed in veloren's
+    // Determine the Amalgam engine config directory either by env var or placed in the
     // userdata folder
-    let config_dir = std::env::var_os("VOXYGEN_CONFIG")
+    let config_dir = std::env::var_os("AMALGAM_CONFIG")
+        .or_else(|| std::env::var_os("VOXYGEN_CONFIG"))
         .map(PathBuf::from)
         .and_then(|path| {
             if path.exists() {
                 Some(path)
             } else {
-                warn!(?path, "VOXYGEN_CONFIG points to invalid path.");
+                warn!(?path, "AMALGAM_CONFIG points to invalid path.");
                 None
             }
         })
-        .unwrap_or_else(|| userdata_dir.join("voxygen"));
+        .unwrap_or(config_base);
     info!("Using config dir at: {}", config_dir.display());
 
     // Load the settings
@@ -130,7 +134,7 @@ fn main() {
             .thread_name_fn(|| {
                 static ATOMIC_ID: AtomicUsize = AtomicUsize::new(0);
                 let id = ATOMIC_ID.fetch_add(1, Ordering::SeqCst);
-                format!("tokio-voxygen-{}", id)
+                format!("tokio-amalgam-{}", id)
             })
             .build()
             .unwrap(),

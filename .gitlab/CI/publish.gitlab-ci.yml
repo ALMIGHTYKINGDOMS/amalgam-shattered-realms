@@ -1,4 +1,4 @@
-# Publishes veloren-server-cli to the GitLab container registry.
+# Publishes amalgam-server to the GitLab container registry.
 # https://gitlab.com/veloren/veloren/container_registry
 docker:
   extends: .release

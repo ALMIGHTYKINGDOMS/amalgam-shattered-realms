@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   static-checks:
-    name: Brand and website checks
+    name: Amalgam brand and website checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
   # Release gates pass as of 2026-12-30; this job reports them but does not
   # fail the run, so future gate failures stay visible without blocking.
   release-gates:
-    name: Release gate report
+    name: Amalgam release gate report
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -45,7 +45,7 @@ jobs:
   # decision, and the release check close. This job reports readiness for paid
   # sales but does not fail the run.
   commercial-gates:
-    name: Commercial gate report
+    name: Amalgam commercial gate report
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -59,7 +59,7 @@ jobs:
         run: python scripts/check_commercial_gate.py
 
   rust-tests:
-    name: Auth service and translation tests
+    name: Amalgam auth, translation, Seamcraft, and sandbox tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,3 +84,45 @@ jobs:
         run: cargo +nightly-2026-06-13 test --locked -p amalgam-auth
       - name: Translation syntax test
         run: cargo +nightly-2026-06-13 test --locked -p veloren-voxygen-i18n-helpers --test ftl_syntax
+      - name: Seamcraft rules and fusion tests
+        run: cargo +nightly-2026-06-13 test --locked -p veloren-common --lib seam
+      - name: Sandbox block item and recipe tests
+        run: |
+          cargo +nightly-2026-06-13 test --locked -p veloren-common --lib comp::inventory::item::tests
+          cargo +nightly-2026-06-13 test --locked -p veloren-common --lib recipe::tests
+      - name: Server item persistence tests
+        run: cargo +nightly-2026-06-13 test --locked -p veloren-server --lib persistence::json_models::tests
+
+  client-server-build:
+    name: Amalgam client and server build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold pkg-config libshaderc-dev libasound2-dev libudev-dev libxkbcommon-dev
+      - name: Install pinned toolchain
+        run: rustup toolchain install nightly-2026-06-13 --profile minimal
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: amalgam-rust-build-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            amalgam-rust-build-${{ runner.os }}-
+      - name: Build Amalgam server
+        run: cargo +nightly-2026-06-13 build --locked -p veloren-server-cli --bin amalgam-server
+      - name: Build Amalgam client
+        run: cargo +nightly-2026-06-13 build --locked -p veloren-voxygen --bin amalgam
+      - name: Upload Amalgam Linux binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: amalgam-linux-x64
+          path: |
+            target/debug/amalgam
+            target/debug/amalgam-server

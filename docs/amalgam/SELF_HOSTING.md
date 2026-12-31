@@ -6,8 +6,9 @@ are examples and were not run on a server yet.
 This guide shows how to run Amalgam with its own services:
 
 - `amalgam-auth` - account API for the game plus a browser account portal.
-- `veloren-server-cli` - the Amalgam game server (binary name kept for
-  compatibility with Veloren 0.18.0).
+- `amalgam-server` - the Amalgam game server.
+- `amalgam` - the Amalgam game client (the engine is the Amalgam engine,
+  based on Veloren 0.18.0).
 - `website/` - the static website and server registry.
 - `ops/` - backup script, reverse proxy example, and systemd unit examples.
 
@@ -22,23 +23,23 @@ account service do not need `shaderc`. The Windows client build needs a native
 
 ```sh
 cargo build --release --bin amalgam-auth
-cargo build --release --bin veloren-server-cli
-cargo build --release --bin veloren-voxygen
+cargo build --release --bin amalgam-server
+cargo build --release --bin amalgam
 ```
 
 Start the services in three terminals from the repository root:
 
 ```sh
 cargo run --release --bin amalgam-auth
-cargo run --release --bin veloren-server-cli
-cargo run --release --bin veloren-voxygen
+cargo run --release --bin amalgam-server
+cargo run --release --bin amalgam
 ```
 
 What happens:
 
 1. `amalgam-auth` listens on `http://127.0.0.1:8081` and creates
    `userdata/auth/auth.sqlite`. Its account portal is at `/account/`.
-2. `veloren-server-cli` listens on TCP 14004 (query UDP 14006) and uses
+2. `amalgam-server` listens on TCP 14004 (query UDP 14006) and uses
    `http://localhost:8081` for accounts by default. It creates
    `userdata/server/server_config/settings.ron` and
    `userdata/server/saves/db.sqlite` on first run.
@@ -169,9 +170,9 @@ dir>/userdata/server/` for a standalone binary outside the workspace, or under
 Admins (the account service resolves the username to its account ID):
 
 ```sh
-veloren-server-cli admin add <username> moderator
-veloren-server-cli admin add <username> admin
-veloren-server-cli admin remove <username>
+amalgam-server admin add <username> moderator
+amalgam-server admin add <username> admin
+amalgam-server admin remove <username>
 ```
 
 `--no-auth` skips the account service. Do not use it on a public server: any
@@ -203,10 +204,10 @@ Copy backups off the machine and test a restore on a copy before you need it.
    ```sh
    AMALGAM_AUTH_SERVER_URL=https://auth.example.org \
    AMALGAM_SERVER_ADDRESS=play.example.org:14004 \
-   cargo build --release --bin veloren-voxygen
+   cargo build --release --bin amalgam
    AMALGAM_AUTH_SERVER_URL=https://auth.example.org \
    AMALGAM_SERVER_ADDRESS=play.example.org:14004 \
-   cargo build --release --bin veloren-server-cli
+   cargo build --release --bin amalgam-server
    ```
 
    Build both binaries with the same variables: the server also reads them at

@@ -13,7 +13,7 @@
 | Release date | Not announced. |
 | Platforms | Windows 10/11 64-bit (built, smoke-tested, not released). Linux and macOS: source is available; builds are not tested here. Android, iOS, and web are planned only; no builds or dates. See [PLATFORM_PORT_PLAN.md](../PLATFORM_PORT_PLAN.md). |
 | Price / model | Not set. Proposed in [MONETIZATION_PLAN.md](../MONETIZATION_PLAN.md): alpha Supporter Edition (pay-what-you-want, proposed $7 minimum / $10 suggested), paid 1.0 at about $12.99, cosmetic-only packs after launch. |
-| Engine | Rust; fork of Veloren 0.18.0 (GPL-3.0-or-later). |
+| Engine | Amalgam engine, based on Veloren 0.18.0 (Rust; GPL-3.0-or-later). |
 | Accounts and servers | Own account service `services/amalgam-auth` (19 tests pass) and self-hosting guide. No official public server or hosted account service is live. |
 | Contact | GitHub issues: https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/issues (no press email yet) |
 | Source code | https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms |
@@ -29,7 +29,7 @@ Measured on 2026-12-30 from the repository and the local smoke test:
 - Modes: singleplayer (embeds the server) and multiplayer. Saves stay compatible with Veloren 0.18.0 (the seam is an optional item property). Item and crafting messages gained Amalgam-only fields, so use an Amalgam client and server together; upstream 0.18.0 peers are not wire-compatible.
 - Seamcraft v0: 7 starter weapons carry traits, fused items store a seam, the server validates fusion at an Anvil, tooltips list the seam or (for unseamed tagged items) their traits, and the crafting window has a Seamcraft tab at an Anvil (two slots, trait choice, Stable/Overcharge toggle, live preview, Fuse button). The tab passed compile checks but was not tested in a running game. 16 seam tests pass. Seamcraft trait, tradeoff, and error text now uses locale keys with English stopgaps in the other 34 locales. No dedicated Seamforge station or combat stat effects yet.
 - Sandbox editing (in source on 2026-12-31, compile-checked, not in the release zip and not tested in a game): a durable world edit journal with a world UUID manifest and three snapshot backups, a per-character edit cursor with inventory-delta reconciliation (SQLite migration V72), placeable block items for earth, grass, sand, stone, and wood (recipes for planks and stone blocks; item images), hotbar placement with a server-validated one-item cost, natural-block mining with per-block tools, hit counts, and drops (snow and ice drop no item yet), enforced edit policy and limits (singleplayer `ServerWide`, network `Disabled` or `BuildAreas`, localized refusals), and admin `/rollback_edits` with later-edit conflict protection.
-- Rebrand: title, logo, icon, banner, menu key art, 33 restyled UI widgets, and UI palette; brand check passes in development mode (159 passed, 0 failed).
+- Rebrand: title, logo, icon, banner, menu key art, 33 restyled UI widgets, and UI palette; brand check passes in development mode (393 passed, 0 failed).
 - Asset audit: 668 rows, all 668 documented; 0 noncommercial models (the 3 CC-BY-NC-SA models were replaced or removed on 2026-12-30); 0 restricted tracks and 0 uncredited files (7 restricted tracks and the title tune were replaced with 8 CC0 placeholders; the other 72 soundtrack files are credited under the repository default GPL-3.0-or-later).
 - No telemetry and no analytics.
 

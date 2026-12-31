@@ -20,8 +20,8 @@ Wants=network-online.target
 User=amalgam
 Group=amalgam
 WorkingDirectory=/opt/amalgam
-Environment=VELOREN_USERDATA=/var/lib/amalgam/userdata
-ExecStart=/opt/amalgam/veloren-server-cli --non-interactive
+Environment=AMALGAM_USERDATA=/var/lib/amalgam/userdata
+ExecStart=/opt/amalgam/amalgam-server --non-interactive
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=180

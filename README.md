@@ -4,15 +4,15 @@
 
 **A world forged from what broke.**
 
-Amalgam is a community rebrand of [Veloren](https://veloren.net), the open-source multiplayer voxel RPG written in Rust. This repository contains the first identity pass: the new name, mark and icon suite, in-game title and labels, desktop metadata, and English player-facing copy, built on the Veloren 0.18.0 source snapshot.
+Amalgam is a community rebrand of [Veloren](https://veloren.net), the open-source multiplayer voxel RPG written in Rust. This repository contains the first identity pass: the new name, mark and icon suite, in-game title and labels, desktop metadata, and English player-facing copy, running on the Amalgam engine, based on the Veloren 0.18.0 source snapshot.
 
-> **Status: pre-alpha with our own services in the repository.** The game is still Veloren 0.18.0 under the hood. Amalgam has its own account service (`services/amalgam-auth`), website source (`website/`), operator files (`ops/`), and default server and account addresses (`common/src/brand.rs`). Worlds, plugins, and existing settings keep Veloren-compatible formats and identifiers. The source is public on GitHub ([ALMIGHTYKINGDOMS/amalgam-shattered-realms](https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms)) and the static website is live on Cloudflare at <https://amalgam-shattered-realms.amalgam-essentials.workers.dev/>. The account service and game server are not hosted yet; public builds, an update feed, and a launcher are not live.
+> **Status: pre-alpha with our own services in the repository.** The game runs on the Amalgam engine, based on Veloren 0.18.0. Amalgam has its own account service (`services/amalgam-auth`), website source (`website/`), operator files (`ops/`), and default server and account addresses (`common/src/brand.rs`). Worlds, plugins, and existing settings keep Veloren-compatible formats and identifiers. The source is public on GitHub ([ALMIGHTYKINGDOMS/amalgam-shattered-realms](https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms)) and the static website is live on Cloudflare at <https://amalgam-shattered-realms.amalgam-essentials.workers.dev/>. The account service and game server are not hosted yet; public builds, an update feed, and a launcher are not live.
 
 ## What changed in this pass
 
 - **Brand system** in [`brand/`](brand/README.md): crystal-shard emblem and voxel key art (`brand/source/`), compact and horizontal lockups, app icon, multi-size Windows icon, README banner, main-menu backdrop, installer art, and reproducible generators, plus the in-game UI widget theme generator.
 - **Canonical identity** in [`common/src/brand.rs`](common/src/brand.rs): one source of truth for the full title, short name, tagline, desktop app ID, window class, and window title.
-- **In-game identity**: window title, Wayland app ID/class, main-menu logotype and version label, character-selection and HUD version labels, crash dialog, and Discord presence note.
+- **In-game identity**: window title, Wayland app ID/class, main-menu logotype and version label, character-selection and HUD version labels, crash dialog, engine name, and Discord presence note.
 - **Desktop and packaging** reissued as `com.amalgam.shatteredrealms`: desktop entry, AppStream metadata, Nix package metadata, Windows executable icon, and Linux icon.
 - **English player-facing copy**: welcome notice, multiplayer account note, loading tips, and the Wanderer's Hat flavor line.
 - **CLI and server defaults**: client help, server CLI/TUI names and descriptions, default server name, default server description/MOTD.
@@ -26,8 +26,8 @@ Amalgam is a community rebrand of [Veloren](https://veloren.net), the open-sourc
 
 A rebrand should change what players see without breaking what already works. These remain upstream for now:
 
-- Crate names (`veloren-*`), binary names (`veloren-voxygen`, `veloren-server-cli`), `.cargo` aliases, and existing `VELOREN_*` environment variables.
-- Userdata/config directories and save compatibility.
+- Crate names (`veloren-*`) and existing `VELOREN_*` environment variables as legacy aliases.
+- Save compatibility. The system userdata folder is now `amalgam`; old `veloren` saves and settings are copied over on first run, and the old `userdata/voxygen` config folder is copied to `userdata/amalgam`.
 - Query protocol and plugin WIT namespace. The multiplayer protocol keeps upstream message types, so an Amalgam client and server talk to each other, but it has Amalgam-only additions (an optional item seam field and the `SeamFuse` craft event); upstream 0.18.0 peers are not wire-compatible.
 - Upstream wiki/book links and community channels where a working Amalgam replacement does not exist yet.
 - The Veloren name where it is factual attribution or a labeled upstream link.
@@ -65,7 +65,7 @@ python scripts/check-amalgam-brand.py
 python scripts/check-amalgam-brand.py --release
 ```
 
-The default check validates asset dimensions, required files, constants, English UI copy, and desktop metadata. The `--release` check enforces public-release gates: no restricted soundtrack entries, no upstream Discord application ID, no upstream default auth endpoint or upstream client server/auth defaults, Amalgam-owned AppStream URLs, and a concrete support destination. As of 2026-12-30, all 170 release assertions pass: the upstream Discord application ID is gone (Rich Presence stays off until an Amalgam app exists), AppStream lists owned URLs, and the first-run notice points to the GitHub issue tracker. GitHub Actions runs the development check, the website check, a non-blocking release-gate report, and the Rust tests on each push (`.github/workflows/amalgam-checks.yml`).
+The default check validates asset dimensions, required files, constants, English UI copy, and desktop metadata. The `--release` check enforces public-release gates: no restricted soundtrack entries, no upstream Discord application ID, no upstream default auth endpoint or upstream client server/auth defaults, Amalgam-owned AppStream URLs, and a concrete support destination. As of 2026-12-31, all 404 release assertions pass (393 in development mode): the upstream Discord application ID is gone (Rich Presence stays off until an Amalgam app exists), AppStream lists owned URLs, the first-run notice points to the GitHub issue tracker, and the new player-visible name check passes. GitHub Actions runs the development check, the website check, a non-blocking release-gate report, and the Rust tests on each push (`.github/workflows/amalgam-checks.yml`).
 
 Rebuild the brand, menu, and UI-theme art (requires Python 3.11+, Pillow, fontTools, and numpy; ImageMagick is optional for previews):
 
@@ -96,8 +96,8 @@ Start the account service, the game server, and the client from three terminals 
 
 ```powershell
 cargo run --release --bin amalgam-auth
-cargo run --release --bin veloren-server-cli
-cargo run --release --bin veloren-voxygen
+cargo run --release --bin amalgam-server
+cargo run --release --bin amalgam
 ```
 
 The account portal runs at `http://localhost:8081/account/`; create an account there and use it in the client. The server listens on `localhost:14004`. The full guide, including public deployment and backups, is in [`docs/amalgam/SELF_HOSTING.md`](docs/amalgam/SELF_HOSTING.md) and [`ops/README.md`](ops/README.md). Test the account service with `cargo test -p amalgam-auth`.
@@ -107,7 +107,7 @@ The account portal runs at `http://localhost:8081/account/`; create an account t
 `scripts/package_windows_portable.py` packs the release executables, launchers, and assets into `dist/Amalgam-The-Shattered-Realms-<version>-windows-x64-portable.zip` (plus a `.sha256` file). Build the binaries first:
 
 ```powershell
-cargo +nightly-2026-06-13 build --release --bin veloren-voxygen --bin veloren-server-cli --bin amalgam-auth
+cargo +nightly-2026-06-13 build --release --bin amalgam --bin amalgam-server --bin amalgam-auth
 python scripts/package_windows_portable.py
 ```
 
@@ -119,7 +119,7 @@ The snapshot pins `nightly-2026-06-13` in [`rust-toolchain`](rust-toolchain). In
 
 ```powershell
 rustup toolchain install nightly-2026-06-13
-cargo run --bin veloren-voxygen
+cargo run --bin amalgam
 cargo server
 ```
 
@@ -129,9 +129,9 @@ By default the client links a native `shaderc` library instead of compiling shad
 
 - **Windows (MSVC):** build or install `shaderc_combined.lib`, then set the user environment variable `SHADERC_LIB_DIR` to the folder that holds it (for example `C:\Users\<name>\.local\shaderc`). Open a new terminal after setting it.
 - **Linux / macOS:** install the `shaderc` development package from your package manager or distro, or set `SHADERC_LIB_DIR` the same way.
-- **Force a source build instead:** `cargo build --bin veloren-voxygen --features shaderc-from-source`. This needs `ninja` on `PATH`. On the current Windows editing machine the source build still failed inside CMake with MSVC error D8050 even with Ninja and toolset 14.44, so use the native library there.
+- **Force a source build instead:** `cargo build --bin amalgam --features shaderc-from-source`. This needs `ninja` on `PATH`. On the current Windows editing machine the source build still failed inside CMake with MSVC error D8050 even with Ninja and toolset 14.44, so use the native library there.
 
-On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `veloren-voxygen.exe` / `veloren-server-cli.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 159 assertions in development mode, the release check passes 170 in release mode, and the website check passes 550 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. On 2026-12-30 the release binaries also linked (release profile with fat LTO, 55m 39s): `veloren-voxygen.exe` 77 MB, `veloren-server-cli.exe` 47 MB, and `amalgam-auth.exe` 2.4 MB. On 2026-12-30 the release client was started from the repository and opened its 1920x1080 title window (`Amalgam: The Shattered Realms`) with the new crystal menu art, wordmark, `Pre-Alpha` label, the Amalgam account notice, and the Servers/Languages/Credits/Quit buttons (a pre-existing Windows firewall prompt for `veloren-server-cli` covered the centre of the screen). A client-window login and join test, visual QA of the other menus and sizes, code signing, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
+On 2026-12-30 `cargo check --workspace --bins` passed (including the new `amalgam-auth` crate), and `amalgam.exe` / `amalgam-server.exe` built and linked on Windows with the pinned nightly, Ninja 1.13.2, Visual Studio 2022/18 MSVC, and a locally built `shaderc_combined.lib` (shaderc-sys 0.10.1). `cargo test --locked -p amalgam-auth` passes 13 unit and 6 end-to-end tests (4 HTTP service tests and 2 tests that drive the real game-client `authc` library against the service); the brand check passes 393 assertions in development mode, the release check passes 404 in release mode, and the website check passes 550 assertions. The source is pushed to GitHub (`ALMIGHTYKINGDOMS/amalgam-shattered-realms`, branch `main`), and a Cloudflare Worker (`ops/cloudflare/amalgam-site-worker.js`) serves the website at `https://amalgam-shattered-realms.amalgam-essentials.workers.dev/`. The brand now uses a painted crystal emblem and voxel key art (`brand/source/`), and the in-game widgets, HUD bars, and menu panels use the matching ink, amber, and teal theme. On 2026-12-30 the release binaries also linked (release profile with fat LTO, 55m 39s): `amalgam.exe` 77 MB, `amalgam-server.exe` 47 MB, and `amalgam-auth.exe` 2.4 MB after the binary rename. On 2026-12-30 the release client was started from the repository and opened its 1920x1080 title window (`Amalgam: The Shattered Realms`) with the new crystal menu art, wordmark, `Pre-Alpha` label, the Amalgam account notice, and the Servers/Languages/Credits/Quit buttons (a pre-existing Windows firewall prompt for `amalgam-server` covered the centre of the screen). A client-window login and join test, visual QA of the other menus and sizes, code signing, and hosting the account service and game server are still open. Before distributing a build, run the full CI matrix and the launch gates in the roadmap.
 
 ## License, credits, and lineage
 

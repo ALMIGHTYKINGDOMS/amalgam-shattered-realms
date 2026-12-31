@@ -20,7 +20,7 @@ use common_net::msg::ClientType;
     name = "amalgam",
     version = common::util::DISPLAY_VERSION.as_str(),
     about = "Amalgam: The Shattered Realms — a multiplayer voxel RPG",
-    author = "The Amalgam project; upstream Veloren by The Veloren devs"
+    author = "The Amalgam project; based on Veloren by its contributors"
 )]
 pub struct Args {
     /// Value to auto-fill into the server field.
@@ -29,11 +29,13 @@ pub struct Args {
     #[clap(short, long)]
     pub server: Option<String>,
 
-    /// The [`ClientType`] voxygen will use to initialize the client.
+    /// The [`ClientType`] the Amalgam engine will use to initialize the client.
     ///
     /// The only supported values are currently `game` and `silent_spectator`,
-    /// the latter one only being usable by moderators.
-    #[clap(short, long, env = "VELOREN_CLIENT_TYPE", default_value_t = VoxygenClientType(ClientType::Game))]
+    /// the latter one only being usable by moderators. The legacy
+    /// `VELOREN_CLIENT_TYPE` environment variable is still read when
+    /// `AMALGAM_CLIENT_TYPE` is not set.
+    #[clap(short, long, default_value_t = VoxygenClientType::default())]
     pub client_type: VoxygenClientType,
 
     #[clap(subcommand)]
@@ -53,6 +55,16 @@ pub enum Commands {
 #[derive(Clone)]
 pub struct VoxygenClientType(pub ClientType);
 
+impl Default for VoxygenClientType {
+    fn default() -> Self {
+        std::env::var("AMALGAM_CLIENT_TYPE")
+            .or_else(|_| std::env::var("VELOREN_CLIENT_TYPE"))
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(Self(ClientType::Game))
+    }
+}
+
 impl FromStr for VoxygenClientType {
     type Err = String;
 
@@ -60,7 +72,7 @@ impl FromStr for VoxygenClientType {
         Ok(Self(match s.to_lowercase().as_str() {
             "game" => ClientType::Game,
             "silent_spectator" => ClientType::SilentSpectator,
-            c_type => return Err(format!("Invalid client type for voxygen: {c_type}")),
+            c_type => return Err(format!("Invalid client type for the Amalgam engine: {c_type}")),
         }))
     }
 }

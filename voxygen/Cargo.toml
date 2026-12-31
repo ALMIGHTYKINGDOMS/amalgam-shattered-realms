@@ -3,7 +3,8 @@ name = "veloren-voxygen"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-default-run = "veloren-voxygen"
+autobins = false
+default-run = "amalgam"
 # Cargo thinks it should build the voxygen binary even when a specific bench is specified for building
 # Uncomment below and comment out default-run if you want to avoid this
 # autobins = false
@@ -20,7 +21,7 @@ Amalgam: The Shattered Realms is a multiplayer voxel RPG written in Rust and
 rebranded from the open-source Veloren project.
 It is inspired by games such as Cube World, The Legend of Zelda: Breath of the Wild, Dwarf Fortress and Minecraft.
 
-This package includes the Amalgam client, built on the Voxygen engine.
+This package includes the Amalgam client, built on the Amalgam engine.
 """
 
 [features]
@@ -174,9 +175,15 @@ harness = false
 name = "meshing_benchmark"
 
 [[bin]]
+name = "amalgam"
+path = "src/main.rs"
+
+[[bin]]
 name = "img_export"
+path = "src/bin/img_export.rs"
 required-features = []
 
 [[bin]]
 name = "cmd_doc_gen"
+path = "src/bin/cmd_doc_gen.rs"
 required-features = ["bin_cmd_doc_gen"]

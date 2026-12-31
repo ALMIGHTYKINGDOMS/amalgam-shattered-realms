@@ -32,8 +32,8 @@
 <p>This works on one machine and uses our own services:</p>
 <ol>
   <li><strong>Start the account service:</strong> <code>cargo run --release --bin amalgam-auth</code>. It listens on port 8081 and serves the account portal at <code>http://localhost:8081/account/</code>. Create an account there.</li>
-  <li><strong>Start the game server</strong> in a second terminal: <code>cargo run --release --bin veloren-server-cli</code>. It listens on port 14004 and uses <code>http://localhost:8081</code> for accounts by default.</li>
-  <li><strong>Start the client:</strong> <code>cargo run --release --bin veloren-voxygen</code>. The server list already holds <code>localhost:14004</code>. Choose Multiplayer and sign in with the account you just made.</li>
+  <li><strong>Start the game server</strong> in a second terminal: <code>cargo run --release --bin amalgam-server</code>. It listens on port 14004 and uses <code>http://localhost:8081</code> for accounts by default.</li>
+  <li><strong>Start the client:</strong> <code>cargo run --release --bin amalgam</code>. The server list already holds <code>localhost:14004</code>. Choose Multiplayer and sign in with the account you just made.</li>
 </ol>
 <p>The account portal hashes passwords before storage. It never stores your plain password. For a public domain, read <a href="self-host.html#public">Self-host: public deployment</a>.</p>
 </section>

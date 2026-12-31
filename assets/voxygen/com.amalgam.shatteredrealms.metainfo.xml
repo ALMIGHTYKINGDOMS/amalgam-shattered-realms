@@ -10,8 +10,8 @@
 
   <name>Amalgam: The Shattered Realms</name>
   <provides>
-    <binary>veloren-voxygen</binary>
-    <binary>veloren-server-cli</binary>
+    <binary>amalgam</binary>
+    <binary>amalgam-server</binary>
   </provides>
   <launchable type="desktop-id">com.amalgam.shatteredrealms.desktop</launchable>
 

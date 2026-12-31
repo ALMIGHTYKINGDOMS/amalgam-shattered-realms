@@ -16,5 +16,5 @@ time cargo clippy -p \
     -- -D warnings &&
 
 # Ensure that test-server compiles.
-time cargo clippy --locked --bin veloren-server-cli --no-default-features -F simd  -- -D warnings &&
+time cargo clippy --locked --bin amalgam-server --no-default-features -F simd  -- -D warnings &&
 time cargo fmt --all -- --check;

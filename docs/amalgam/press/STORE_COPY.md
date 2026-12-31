@@ -9,7 +9,7 @@ Only use claims below that match the build you publish. Re-check every feature b
 - **Title:** Amalgam: The Shattered Realms (working title; G1 open).
 - **Developer / publisher:** [OWNER / TRADING NAME TO FILL].
 - **Status:** alpha. The current build is Windows-only.
-- **Engine lineage:** a standalone rebrand of the open-source voxel RPG Veloren 0.18.0. Not affiliated with or endorsed by the Veloren project.
+- **Engine:** the Amalgam engine, based on the open-source voxel RPG Veloren 0.18.0. Not affiliated with or endorsed by the Veloren project.
 - **License:** code is GPL-3.0-or-later. Source: https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms
 - **Credits and asset licenses:** website credits page, generated from `docs/amalgam/ASSET_AUDIT.csv`; keep a link in every listing.
 - **Support:** GitHub issue tracker. No private support email exists yet.

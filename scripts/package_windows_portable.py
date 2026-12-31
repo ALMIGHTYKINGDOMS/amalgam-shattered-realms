@@ -2,7 +2,7 @@
 """Package a Windows portable zip for Amalgam: The Shattered Realms.
 
 Build the inputs first (for example with `cargo +nightly-2026-06-13 build
---release --bin veloren-voxygen --bin veloren-server-cli --bin amalgam-auth`).
+--release --bin amalgam --bin amalgam-server --bin amalgam-auth`).
 The script packs the programs, launchers, assets (without assets/test),
 LICENSE, and PLAY.txt into one top-level folder, so players can extract the
 zip anywhere. The launchers cd into that folder, which lets the game find
@@ -37,8 +37,8 @@ COMPRESS_LEVEL = 6
 
 # Release binary -> launcher in the zip.
 PROGRAMS = {
-    "veloren-voxygen.exe": "amalgam.cmd",
-    "veloren-server-cli.exe": "amalgam-server.cmd",
+    "amalgam.exe": "amalgam.cmd",
+    "amalgam-server.exe": "amalgam-server.cmd",
     "amalgam-auth.exe": "amalgam-auth.cmd",
 }
 LAUNCHER_DIR = "packaging/launchers"
@@ -86,8 +86,8 @@ def collect_files() -> list[tuple[Path, str]]:
         if not path.is_file():
             raise SystemExit(
                 f"Missing {path.relative_to(ROOT)}. Build the release binaries first:\n"
-                "  cargo +nightly-2026-06-13 build --release --bin veloren-voxygen "
-                "--bin veloren-server-cli --bin amalgam-auth"
+                "  cargo +nightly-2026-06-13 build --release --bin amalgam "
+                "--bin amalgam-server --bin amalgam-auth"
             )
         entries.append((path, binary))
         launcher_path = ROOT / LAUNCHER_DIR / launcher
@@ -146,8 +146,8 @@ def run_check(zip_path: Path) -> None:
             zf.extractall(tmp)
         root = Path(tmp) / TOP
         for binary, needle in {
-            "veloren-voxygen.exe": "Amalgam",
-            "veloren-server-cli.exe": "Amalgam server",
+            "amalgam.exe": "Amalgam",
+            "amalgam-server.exe": "Amalgam server",
             "amalgam-auth.exe": "Amalgam account",
         }.items():
             result = subprocess.run(

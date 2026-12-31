@@ -2,9 +2,9 @@
 Type=Application
 Name=Amalgam: The Shattered Realms
 Comment=A voxel action-adventure RPG forged from a shattered world
-Exec=veloren-voxygen
+Exec=amalgam
 Categories=Game;Simulation;
-Keywords=amalgam;veloren;voxel;sandbox;world;blocks;multiplayer;roleplaying;
+Keywords=amalgam;voxel;sandbox;world;blocks;multiplayer;roleplaying;
 Icon=com.amalgam.shatteredrealms
 Terminal=false
 StartupWMClass=amalgam

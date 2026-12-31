@@ -29,7 +29,7 @@
 <h2>1. Build</h2>
 <p>Install the pinned Rust toolchain (<code>nightly-2026-06-13</code>, see <code>rust-toolchain</code>), then:</p>
 <pre><code>cargo build --release --bin amalgam-auth
-cargo build --release --bin veloren-server-cli</code></pre>
+cargo build --release --bin amalgam-server</code></pre>
 <p>The server and account service do not use the shader compiler, so they build without <code>shaderc</code>.</p>
 
 <h2>2. Start the account service</h2>
@@ -37,14 +37,14 @@ cargo build --release --bin veloren-server-cli</code></pre>
 <p>Defaults: it listens on <code>127.0.0.1:8081</code> and creates <code>userdata/auth/auth.sqlite</code>. The account portal is at <code>/account/</code>. Options: <code>--bind</code>, <code>--db</code>, <code>--token-days</code>, <code>--close-registration</code>, <code>--trust-proxy</code>, <code>--insecure-cookies</code> (plain-HTTP local test only). Each option has an <code>AMALGAM_AUTH_*</code> environment variable. Reset a forgotten password with <code>amalgam-auth reset-password &lt;username&gt;</code>.</p>
 
 <h2>3. Start the game server</h2>
-<pre><code>./target/release/veloren-server-cli</code></pre>
+<pre><code>./target/release/amalgam-server</code></pre>
 <p>The first run writes <code>userdata/server/server_config/settings.ron</code> and the world database <code>userdata/server/saves/db.sqlite</code>. It listens on TCP 14004 and queries on UDP 14006. The default account address is our own service: <code>http://localhost:8081</code>.</p>
 
 <h2>4. Accounts</h2>
 <ul>
   <li><strong>Own account service (default):</strong> players create an account on the portal and sign in with the same username and password in the client.</li>
   <li><strong>Another Amalgam account service:</strong> set <code>auth_server_address</code> to its URL and make sure players trust that URL in the client.</li>
-  <li><strong>No auth:</strong> <code>veloren-server-cli --no-auth</code> accepts any username. Use it for LAN tests only, never for a public server.</li>
+  <li><strong>No auth:</strong> <code>amalgam-server --no-auth</code> accepts any username. Use it for LAN tests only, never for a public server.</li>
 </ul>
 
 <h2>5. Server settings</h2>
@@ -60,9 +60,9 @@ cargo build --release --bin veloren-server-cli</code></pre>
 
 <h2>6. Admins and moderation</h2>
 <p>Add or remove roles with the server CLI (the account service resolves the username):</p>
-<pre><code>veloren-server-cli admin add &lt;username&gt; moderator
-veloren-server-cli admin add &lt;username&gt; admin
-veloren-server-cli admin remove &lt;username&gt;</code></pre>
+<pre><code>amalgam-server admin add &lt;username&gt; moderator
+amalgam-server admin add &lt;username&gt; admin
+amalgam-server admin remove &lt;username&gt;</code></pre>
 <p>Roles are stored in <code>admins.ron</code>. Bans and whitelist records live in <code>banlist.ron</code> and <code>whitelist.ron</code> in <code>server_config</code>. Write your rules and appoint at least one moderator before you open the server.</p>
 
 <h2>7. Backups</h2>

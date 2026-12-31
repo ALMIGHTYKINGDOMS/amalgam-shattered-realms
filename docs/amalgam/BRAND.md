@@ -68,7 +68,8 @@ Example copy:
 |---|---|
 | Window title, store listing, formal heading | `Amalgam: The Shattered Realms` |
 | In-game version label, compact lockup, short reference | `Amalgam` |
-| Explaining lineage | `Amalgam, based on Veloren` or `built on the Veloren codebase` |
+| Engine name | `Amalgam engine` |
+| Explaining lineage | `Amalgam, based on Veloren`, `Amalgam engine, based on Veloren`, or `built on the Veloren codebase` |
 | Tagline in copy | `The Shattered Realms` only when Amalgam is already named nearby |
 
 - Keep the colon in the formal title. Do not write `Amalgam - The Shattered
@@ -173,8 +174,11 @@ Use the supplied assets from [`brand/README.md`](../../brand/README.md).
 | Windows icon resource | `assets/voxygen/logo.ico` |
 | Source of truth in code | `common/src/brand.rs` |
 
-The Rust package name `veloren-voxygen` and binary path remain unchanged in
-this pass. A future `amalgam` launcher wrapper is additive, not a replacement.
+The Rust package names (`veloren-voxygen`, `veloren-server-cli`) stay unchanged
+so the build stays compatible, but the player-facing executables are `amalgam`
+and `amalgam-server`, and the engine name in player-visible text is
+`Amalgam engine`. The old `userdata/voxygen` config folder and system `veloren`
+userdata folder are copied to `amalgam` folders on first run.
 
 ## 4. Copy and localization
 
@@ -225,9 +229,8 @@ These are compatibility identifiers, not brand defects:
 | Surface | Why it stays |
 |---|---|
 | `veloren-*` crates and Cargo packages | Renaming breaks the workspace, patches, and external references for zero player benefit |
-| `veloren-voxygen`, `veloren-server-cli` binaries | Launchers, scripts, Airshipper compatibility, packaging, and paths already reference them |
-| `VELOREN_*` env vars | Existing user scripts and build pipelines |
-| userdata/config paths | Existing worlds and settings must keep loading |
+| `VELOREN_*` env vars | Accepted as legacy aliases; the new `AMALGAM_*` names are primary |
+| old `veloren` userdata and `userdata/voxygen` config paths | Read once on first run and copied into the new `amalgam` folders so saves and settings keep loading |
 | plugin WIT namespace `veloren:*` | Existing plugins would stop loading |
 | network/query protocol identifiers | Multiplayer compatibility with existing servers and clients |
 | upstream wiki/book links | They still resolve to the working upstream resource and are labeled as upstream; account and server defaults are now Amalgam-owned constants in `common/src/brand.rs` |

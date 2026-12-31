@@ -62,9 +62,10 @@ impl Default for Settings {
         //  - The user's picture directory
         //  - The executable's directory
         // This only selects if there isn't already an entry in the settings file
-        let screenshots_path = std::env::var_os("VOXYGEN_SCREENSHOT")
+        let screenshots_path = std::env::var_os("AMALGAM_SCREENSHOT")
+            .or_else(|| std::env::var_os("VOXYGEN_SCREENSHOT"))
             .map(PathBuf::from)
-            .or_else(|| user_dirs.picture_dir().map(|dir| dir.join("veloren")))
+            .or_else(|| user_dirs.picture_dir().map(|dir| dir.join("amalgam")))
             .or_else(|| {
                 std::env::current_exe()
                     .ok()

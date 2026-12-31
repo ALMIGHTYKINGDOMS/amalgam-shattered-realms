@@ -11,8 +11,8 @@ Build once (pinned toolchain `nightly-2026-06-13`):
 
 ```sh
 cargo build --release --bin amalgam-auth
-cargo build --release --bin veloren-server-cli
-cargo build --release --bin veloren-voxygen
+cargo build --release --bin amalgam-server
+cargo build --release --bin amalgam
 ```
 
 Run three terminals from the repository root:
@@ -20,8 +20,8 @@ Run three terminals from the repository root:
 | Terminal | Command | What it does |
 |---|---|---|
 | 1 | `cargo run --release --bin amalgam-auth` | Account API + portal on `http://127.0.0.1:8081`, database `userdata/auth/auth.sqlite` |
-| 2 | `cargo run --release --bin veloren-server-cli` | Game server on TCP 14004, query on UDP 14006, world in `userdata/server/` |
-| 3 | `cargo run --release --bin veloren-voxygen` | Client; the default server list holds `localhost:14004` |
+| 2 | `cargo run --release --bin amalgam-server` | Game server on TCP 14004, query on UDP 14006, world in `userdata/server/` |
+| 3 | `cargo run --release --bin amalgam` | Client; the default server list holds `localhost:14004` |
 
 Create an account at `http://localhost:8081/account/` (registration, sign-in,
 password change, sign-out of game sessions, account deletion). If you open the
@@ -93,8 +93,8 @@ built yet because there is no mail service.
    ```sh
    AMALGAM_AUTH_SERVER_URL=https://auth.example.org   # no trailing slash or path
    AMALGAM_SERVER_ADDRESS=play.example.org:14004
-   cargo build --release --bin veloren-voxygen
-   cargo build --release --bin veloren-server-cli
+   cargo build --release --bin amalgam
+   cargo build --release --bin amalgam-server
    ```
 
    Build both binaries with the same variables: the server also reads them at
@@ -114,7 +114,7 @@ built yet because there is no mail service.
    `/account*` to the account service (see `ops/Caddyfile.example`).
 7. **Server config.** Edit `settings.ron` (`server_name`, `max_players`,
    `moderation`, world seed), add moderators with
-   `veloren-server-cli admin add <username> moderator`, and write the real
+   `amalgam-server admin add <username> moderator`, and write the real
    rules before opening.
 
 ## 5. Backups and restores

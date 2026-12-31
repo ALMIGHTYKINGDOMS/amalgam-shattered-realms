@@ -25,8 +25,9 @@ and save compatibility.
    desktop metadata, and English first-run copy.
 2. Establish a distinctive, repeatable visual identity: shard-hex mark, dark
    palette, teal/amber split, molten seam, serif wordmark.
-3. Keep compatibility-critical identifiers stable: crates, binaries, env vars,
-   userdata paths, protocol values, plugin namespace, and auth defaults.
+3. Keep compatibility-critical identifiers stable: Rust crates, protocol
+   values, plugin namespace, legacy env aliases, and save formats. Player-facing
+   binaries and userdata folders are Amalgam names with migration support.
 4. Preserve upstream copyright, license, credits, and historical changelog.
 5. Make the rebrand auditable with a brand checker, a provenance register, and
    release gates.
@@ -35,8 +36,9 @@ and save compatibility.
 
 ## 3. Non-goals for this pass
 
-- Renaming Rust crates, executables, environment variables, userdata folders,
-  plugin WIT namespaces, or network protocol identifiers.
+- Renaming Rust crates, plugin WIT namespaces, or network protocol identifiers.
+- Breaking old environment variables or saves: `VELOREN_*` and old folders stay
+  accepted as aliases or are copied on first run.
 - Running or replacing Veloren account services and official servers.
 - Replacing the full soundtrack, UI art, world content, or gameplay systems.
 - Rewriting every translated locale. English is updated; localization sweep is
@@ -118,8 +120,9 @@ desktop identifiers are well formed.
   its title, and points generic reports to the channel that supplied the build.
   Upstream Veloren is named only as the fallback tracker for crashes that
   reproduce on unmodified upstream builds.
-- The client CLI advertises command name `amalgam` while the executable name
-  stays `veloren-voxygen` for launcher compatibility.
+- The client CLI and player-facing executable use the name `amalgam` (the
+  Rust crate stays `veloren-voxygen`). The server executable uses
+  `amalgam-server` (the Rust crate stays `veloren-server-cli`).
 - Discord Rich Presence keeps its code path and asset keys; the file comment
   records that a dedicated Amalgam application is a release task rather than
   silently presenting the upstream test application as official.
@@ -130,9 +133,8 @@ desktop identifiers are well formed.
   upstream Veloren in the author field.
 - Default `server_name` becomes `Amalgam Server`.
 - Default server description and MOTD become `This is the best Amalgam server`.
-- Authentication default stays `https://auth.veloren.net`. Changing it before
-  an Amalgam auth service exists would break online play and is intentionally a
-  release-gate task.
+- Authentication and server defaults come from `common::brand` (Amalgam-owned
+  defaults with build-time overrides).
 
 ### 5.4 Asset pipeline
 
@@ -155,13 +157,13 @@ desktop identifiers are well formed.
 
 - App ID and desktop file basename: `com.amalgam.shatteredrealms`.
 - Linux desktop entry: formal Amalgam name, Amalgam keywords, new icon name,
-  `Exec=veloren-voxygen` (compatibility), `StartupWMClass=amalgam`.
+  `Exec=amalgam`, `StartupWMClass=amalgam`.
 - AppStream metadata: new ID and launchable, CC0 metadata license,
   GPL-3.0-or-later project license, Amalgam developer copy, explicit "not
   endorsed by Veloren" statement, and no upstream screenshots or owned-service
   URLs that do not exist yet.
 - Nix package metadata points to the new desktop file and describes the
-  Amalgam client built on the Voxygen engine.
+  Amalgam client built on the Amalgam engine.
 - Windows executable icon continues to be embedded from
   `assets/voxygen/logo.ico`, which now contains the Amalgam icon.
 - Old `net.veloren.veloren.*` assets and the unused `v_logo.vox` are removed
@@ -175,8 +177,7 @@ desktop identifiers are well formed.
   online play uses Veloren account services.
 - English `main-login_process` labels the account service as Veloren's and
   keeps the working account URL.
-- Loading tips `a14` and `a15` describe Amalgam and point to Veloren only as
-  upstream.
+- Loading tips `a14` and `a15` describe Amalgam with no upstream game name.
 - The Wanderer's Hat flavor line says "the Shattered Realms".
 - Other locales are deliberately left for a translation workstream because
   many languages inflect the old name; a mechanical replacement would produce
@@ -195,7 +196,12 @@ Development mode checks:
 - no stale English welcome, loading tip, armor line, desktop name, or upstream
   banner asset;
 - desktop/metainfo consistency and XML parse;
-- required docs and credits exist.
+- required docs and credits exist;
+- player-visible strings, localization values, packaging, and website text use
+  Amalgam and the Amalgam engine name, with Veloren only in approved lineage,
+  license, and asset-credit text;
+- executable, installer, launcher, CI artifact, and userdata/config names use
+  Amalgam, with migration code for old saves and settings.
 
 Release mode adds gates for restricted soundtrack entries, the upstream Discord
 app ID, the upstream auth default, missing owned AppStream URLs, and generic

@@ -207,7 +207,7 @@ def check_copy_and_packaging() -> None:
     desktop = require_text(
         "assets/voxygen/com.amalgam.shatteredrealms.desktop",
         "Name=Amalgam: The Shattered Realms",
-        "Exec=veloren-voxygen",
+        "Exec=amalgam",
         "Icon=com.amalgam.shatteredrealms",
         "StartupWMClass=amalgam",
     )
@@ -257,6 +257,151 @@ def check_copy_and_packaging() -> None:
     if credits.is_file():
         text = credits.read_text(encoding="utf-8", errors="replace")
         check("GeekyGami" in text, "upstream music credits were removed")
+
+
+PLAYER_VISIBLE_ALLOWED_LEGACY = (
+    "based on veloren",
+    "rebrand of veloren",
+    "community rebrand",
+    "built on veloren",
+    "derived from veloren",
+    "upstream veloren",
+    "veloren project",
+    "veloren contributors",
+    "includes veloren contributors",
+    "not affiliated with or endorsed by",
+    "veloren 0.18.0",
+    "veloren-only",
+    "restricted veloren",
+    "veloren title tune",
+    "veloren discord",
+    "veloren account",
+    "veloren.net",
+    "gitlab.com/veloren",
+    "moved from veloren to amalgam",
+    "from veloren to amalgam",
+    "unmodified upstream veloren",
+)
+
+
+def legacy_line_allowed(line: str) -> bool:
+    low = line.lower()
+    return any(hint in low for hint in PLAYER_VISIBLE_ALLOWED_LEGACY)
+
+
+def check_player_visible_names() -> None:
+    """Fail if the old Veloren name or Voxygen engine name leaks into player-visible text."""
+    # Rust string literals in runtime crates, excluding comments.
+    for folder in ("voxygen/src", "server/src", "server-cli/src", "common/src"):
+        for path in sorted((ROOT / folder).rglob("*.rs")):
+            rel = path.relative_to(ROOT).as_posix()
+            for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.lstrip()
+                if stripped.startswith("//"):
+                    continue
+                for literal in re.findall(r'"((?:[^"\\]|\\.)*)"', line):
+                    if "Voxygen" in literal:
+                        check(False, f"{rel}:{lineno} player-visible string uses old engine name: {literal!r}")
+                        continue
+                    if "Veloren" not in literal:
+                        continue
+                    if rel == "common/src/brand.rs" and literal == "Veloren":
+                        continue
+                    check(
+                        legacy_line_allowed(literal),
+                        f"{rel}:{lineno} player-visible string uses old Veloren name: {literal!r}",
+                    )
+
+    # All localization values: old name is allowed only in the first-run lineage
+    # notice of main.ftl and in asset/credit text. Armor flavor, loading tips,
+    # and character-selection text must use Amalgam.
+    for path in sorted((ROOT / "assets/voxygen/i18n").rglob("*.ftl")):
+        rel = path.relative_to(ROOT).as_posix()
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        notice_start = None
+        notice_end = len(lines)
+        if path.name == "main.ftl":
+            for index, line in enumerate(lines):
+                if line.startswith("main-notice ="):
+                    notice_start = index
+                elif notice_start is not None and index > notice_start and re.match(r"^[A-Za-z0-9_.-]+\s*=", line):
+                    notice_end = index
+                    break
+        for index, line in enumerate(lines):
+            stripped = line.lstrip()
+            if stripped.startswith("#"):
+                continue
+            value = line.split("=", 1)[1] if "=" in line else line
+            if "Voxygen" in value:
+                check(False, f"{rel}:{index + 1} localization value uses old engine name: {value.strip()!r}")
+            if "Veloren" not in value:
+                continue
+            in_notice = notice_start is not None and notice_start <= index < notice_end
+            if in_notice or legacy_line_allowed(value):
+                continue
+            check(False, f"{rel}:{index + 1} player-visible localization uses Veloren: {value.strip()!r}")
+
+    # Packaging, install, CI, and user docs must use Amalgam binary and data names.
+    forbidden_binary_tokens = (
+        "veloren-voxygen.exe",
+        "veloren-server-cli.exe",
+        "--bin veloren-voxygen",
+        "--bin veloren-server-cli",
+        "Exec=veloren-voxygen",
+        "<binary>veloren-voxygen",
+        "<binary>veloren-server-cli",
+        "/opt/amalgam/veloren-server-cli",
+        "release/veloren-voxygen",
+        "release/veloren-server-cli",
+    )
+    for rel in (
+        "installer/Amalgam-Setup.nsi",
+        "scripts/build-windows-installer.ps1",
+        "scripts/package_windows_portable.py",
+        "packaging/launchers/amalgam.cmd",
+        "packaging/launchers/amalgam-server.cmd",
+        "assets/voxygen/com.amalgam.shatteredrealms.desktop",
+        "assets/voxygen/com.amalgam.shatteredrealms.metainfo.xml",
+        ".cargo/config.toml",
+        ".github/workflows/amalgam-checks.yml",
+        "ops/README.md",
+        "ops/amalgam-server.service.example",
+        "README.md",
+        "RELEASE.md",
+        "website/index.html",
+        "website/play.html",
+        "website/self-host.html",
+        "docs/amalgam/SELF_HOSTING.md",
+        "docs/amalgam/PLATFORM_PORT_PLAN.md",
+    ):
+        text = require_text(rel)
+        for token in forbidden_binary_tokens:
+            check(token not in text, f"{rel} still uses old binary name: {token}")
+
+    require_text("packaging/launchers/amalgam.cmd", "amalgam.exe")
+    require_text("packaging/launchers/amalgam-server.cmd", "amalgam-server.exe")
+    require_text("installer/Amalgam-Setup.nsi", '!define PRODUCT_EXE "amalgam.exe"', '!define PRODUCT_SERVER "amalgam-server.exe"')
+    require_text("scripts/package_windows_portable.py", '"amalgam.exe": "amalgam.cmd"', '"amalgam-server.exe": "amalgam-server.cmd"')
+    require_text(".github/workflows/amalgam-checks.yml", "name: amalgam-linux-x64", "-p veloren-server-cli --bin amalgam-server", "-p veloren-voxygen --bin amalgam")
+    require_text("server-cli/src/web/ui/ui.html", 'value="Amalgam Server"')
+    forbid_text("server-cli/src/web/ui/ui.html", 'value="Veloren Alpha"')
+    forbid_text("voxygen/Cargo.toml", "Voxygen engine")
+    require_text("voxygen/Cargo.toml", "Amalgam engine")
+    require_text("voxygen/build.rs", '"ProductName", "Amalgam: The Shattered Realms"', '"OriginalFilename", "amalgam.exe"')
+    require_text("common/base/src/userdata_dir.rs", '"amalgam", "amalgam"', '"veloren", "veloren"', "migrate_legacy_dir")
+    require_text("voxygen/src/main.rs", "migrate_legacy_dir", "_amalgam.log", 'join("amalgam")')
+
+    # Website text: old name only in approved lineage/attribution sentences.
+    for name in ("index.html", "play.html", "self-host.html", "privacy.html", "news.html", "credits.html"):
+        rel = f"website/{name}"
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if "Veloren" in line and not legacy_line_allowed(line):
+                check(False, f"{rel}:{lineno} website text uses Veloren outside lineage/credits: {line.strip()[:120]!r}")
+            if "Voxygen" in line:
+                check(False, f"{rel}:{lineno} website text uses old engine name: {line.strip()[:120]!r}")
 
 
 def check_release_gates() -> None:
@@ -325,6 +470,7 @@ def main() -> int:
     check_assets()
     check_code()
     check_copy_and_packaging()
+    check_player_visible_names()
     if args.release:
         check_release_gates()
 

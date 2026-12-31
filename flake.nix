@@ -1,5 +1,5 @@
 {
-  description = "Flake providing Veloren, a multiplayer voxel RPG written in Rust.";
+  description = "Flake providing Amalgam: The Shattered Realms, a multiplayer voxel RPG written in Rust.";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -117,7 +117,7 @@
           # that depends on common will be recompiled. We will set these in
           # our wrapper instead.
           VELOREN_GIT_VERSION = "/0/0";
-          VELOREN_USERDATA_STRATEGY = "system";
+          AMALGAM_USERDATA_STRATEGY = "system";
         };
         voxygenOut = config.nci.outputs."veloren-voxygen";
         serverCliOut = config.nci.outputs."veloren-server-cli";
@@ -226,7 +226,7 @@
                   voxygen/src/audio/soundcache.rs
                 '';
               };
-            rust-crane.buildFlags = ["--bin=veloren-voxygen"];
+            rust-crane.buildFlags = ["--bin=amalgam"];
           };
         };
 

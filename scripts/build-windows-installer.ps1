@@ -13,8 +13,8 @@ if (-not (Test-Path -LiteralPath $Nsis)) {
     throw "NSIS makensis not found at '$Nsis'. Install NSIS or pass -Nsis <path>."
 }
 $inputs = @(
-    "target\release\veloren-voxygen.exe",
-    "target\release\veloren-server-cli.exe",
+    "target\release\amalgam.exe",
+    "target\release\amalgam-server.exe",
     "assets\voxygen\background\bg_main.jpg",
     "assets\voxygen\logo.ico",
     "brand\installer\welcome.bmp",
