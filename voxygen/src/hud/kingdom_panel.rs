@@ -32,6 +32,7 @@ widget_ids! {
         tax_track,
         tax_knob,
         contract_btns[],
+        foreign_trade_btn,
         peace_btn,
         rally_btn,
         close_btn,
@@ -169,6 +170,9 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
+            if view.is_foreign {
+                lines.push(self.i18n.get_msg("hud-kingdom-foreign").to_string());
+            }
             lines.push(
                 self.i18n
                     .get_msg_ctx(
@@ -571,7 +575,7 @@ impl Widget for KingdomPanel<'_> {
                     );
                 }
             }
-            for entry in view.log.iter().rev().take(4).rev() {
+            for entry in view.log.iter().rev().take(3).rev() {
                 let detail = if entry.kind == common::kingdom::KingdomLogKind::UnitRecruited {
                     unit_name(self.i18n, &entry.detail)
                 } else {
@@ -606,8 +610,8 @@ impl Widget for KingdomPanel<'_> {
         let hint_index = lines.len().saturating_sub(1);
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
-            let y = 46.0 + i as f64 * 17.5;
-            if y > 640.0 {
+            let y = 46.0 + i as f64 * 16.5;
+            if y > 680.0 {
                 break;
             }
             if status_index == Some(i) {
@@ -622,7 +626,7 @@ impl Widget for KingdomPanel<'_> {
             };
             Text::new(line)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(11))
+                .font_size(self.fonts.cyri.scale(10))
                 .color(color)
                 .top_left_with_margins_on(state.ids.bg, 22.0, y)
                 .w(836.0)
@@ -786,6 +790,44 @@ impl Widget for KingdomPanel<'_> {
                     .was_clicked()
                 {
                     events.push(Event::RallyArmy);
+                }
+            }
+            if view.war.is_some() {
+                for (i, target) in view
+                    .trade_targets
+                    .iter()
+                    .filter(|trade| !trade.at_war && !trade.has_pact && !trade.offer_pending)
+                    .take(4)
+                    .enumerate()
+                {
+                    let label = self
+                        .i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-trade-offer",
+                            &i18n::fluent_args! {
+                                "name" => target.name.clone(),
+                            },
+                        )
+                        .to_string();
+                    let col = (i % 2) as f64;
+                    let row = (i / 2) as f64;
+                    if Button::image(self.imgs.pixel)
+                        .w_h(420.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + col * 432.0,
+                            84.0 + row * 34.0,
+                        )
+                        .label(&label)
+                        .image_color(UI_HIGHLIGHT_0)
+                        .label_color(TEXT_COLOR)
+                        .label_font_size(self.fonts.cyri.scale(12))
+                        .label_font_id(self.fonts.cyri.conrod_id)
+                        .set(state.ids.trade_target_btns[i], ui)
+                        .was_clicked()
+                    {
+                        events.push(Event::OfferTradePact(target.kingdom_id));
+                    }
                 }
             } else {
                 for (i, target) in view
@@ -993,6 +1035,22 @@ impl Widget for KingdomPanel<'_> {
                 {
                     events.push(Event::DeliverContract(contract.id));
                 }
+            }
+        }
+
+        if let Some(view) = self.view.filter(|view| view.is_foreign && view.can_offer_trade) {
+            if Button::image(self.imgs.pixel)
+                .w_h(280.0, 28.0)
+                .bottom_left_with_margins_on(state.ids.bg, 14.0, 50.0)
+                .label(self.i18n.get_msg("hud-kingdom-trade-offer-btn").as_ref())
+                .image_color(UI_HIGHLIGHT_0)
+                .label_color(TEXT_COLOR)
+                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .set(state.ids.foreign_trade_btn, ui)
+                .was_clicked()
+            {
+                events.push(Event::OfferTradePact(view.id));
             }
         }
 

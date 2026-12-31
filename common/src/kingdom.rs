@@ -409,8 +409,8 @@ fn default_contract_kill_count() -> u32 { 2 }
 fn default_contract_mine_count() -> u32 { 5 }
 fn default_contract_reward_coins() -> u64 { 50 }
 fn default_contract_deliver_item() -> String { "common.items.food.carrot".to_string() }
-fn default_contract_kill_target() -> String { "boar".to_string() }
-fn default_contract_mine_target() -> String { "iron ore".to_string() }
+fn default_contract_kill_target() -> String { "realm mob".to_string() }
+fn default_contract_mine_target() -> String { "node".to_string() }
 fn default_max_tax_rate() -> u32 { 50 }
 fn default_base_happiness() -> u32 { 100 }
 fn default_tax_happiness_penalty() -> u32 { 2 }
@@ -956,6 +956,10 @@ impl Kingdom {
     pub fn remove_member(&mut self, uuid: Uuid) -> bool {
         let before = self.members.len();
         self.members.retain(|m| m.uuid != uuid);
+        if self.heir == Some(uuid) {
+            self.heir = None;
+            self.heir_alias.clear();
+        }
         self.members.len() != before
     }
 
@@ -1503,6 +1507,10 @@ pub struct KingdomView {
     pub outgoing_trade_offers: Vec<TradeOfferView>,
     #[serde(default)]
     pub trade_pacts: Vec<TradePactView>,
+    #[serde(default)]
+    pub is_foreign: bool,
+    #[serde(default)]
+    pub can_offer_trade: bool,
 }
 
 impl KingdomView {
@@ -1596,6 +1604,8 @@ impl KingdomView {
             incoming_trade_offers: Vec::new(),
             outgoing_trade_offers: Vec::new(),
             trade_pacts: Vec::new(),
+            is_foreign: false,
+            can_offer_trade: false,
         }
     }
 }
@@ -1605,6 +1615,8 @@ impl KingdomView {
 pub enum KingdomAction {
     /// Request the current kingdom view for the panel.
     Request,
+    /// Request a view of the kingdom claiming a block position.
+    RequestAt(Vec3<i32>),
     /// Recruit one NPC villager into the player's kingdom.
     RecruitVillager,
     /// Recruit one army unit at the barracks from the treasury.

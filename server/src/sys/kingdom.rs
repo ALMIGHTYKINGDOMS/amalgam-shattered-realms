@@ -280,23 +280,15 @@ impl<'a> System<'a> for Sys {
         for spawn in deferred_units {
             kingdoms.push_pending_unit_spawn(spawn);
         }
-        let mut deferred_caravans = Vec::new();
         for spawn in kingdoms.take_pending_caravan_spawns() {
             let pos = spawn.from.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
-            if near_player(pos) {
-                create_caravan_events.emit_now(CreateKingdomCaravanEvent {
-                    pos: Pos(pos),
-                    ori: common::comp::Ori::default(),
-                    caravan_id: spawn.caravan_id,
-                    goods_item: spawn.goods_item.clone(),
-                    goods_amount: spawn.goods_amount,
-                });
-            } else {
-                deferred_caravans.push(spawn);
-            }
-        }
-        for spawn in deferred_caravans {
-            kingdoms.push_pending_caravan_spawn(spawn);
+            create_caravan_events.emit_now(CreateKingdomCaravanEvent {
+                pos: Pos(pos),
+                ori: common::comp::Ori::default(),
+                caravan_id: spawn.caravan_id,
+                goods_item: spawn.goods_item.clone(),
+                goods_amount: spawn.goods_amount,
+            });
         }
 
         // Send the nearest units after an attacker.

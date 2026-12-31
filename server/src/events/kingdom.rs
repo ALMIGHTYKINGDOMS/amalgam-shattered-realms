@@ -161,6 +161,14 @@ impl ServerEvent for KingdomActionEvent {
                             kingdoms.view_for(uuid),
                         ));
                     }
+                }
+                KingdomAction::RequestAt(pos) => {
+                    if let Some(client) = client {
+                        let view = kingdoms
+                            .view_at_for(uuid, pos)
+                            .or_else(|| kingdoms.view_for(uuid));
+                        client.send_fallible(ServerGeneral::KingdomUpdate(view));
+                    }
                 },
                 KingdomAction::RecruitVillager => {
                     match kingdoms.recruit_villager(uuid) {

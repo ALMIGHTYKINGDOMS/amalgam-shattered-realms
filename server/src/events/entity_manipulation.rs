@@ -350,7 +350,11 @@ impl ServerEvent for KillEvent {
         let mut contract_changed = false;
         for ev in events {
             if let Some(mut health) = healths.get_mut(ev.entity) {
+                let victim_uid = uids.get(ev.entity).copied();
+                let victim_is_kingdom = victim_uid
+                    .is_some_and(|uid| kingdoms.is_kingdom_entity(uid));
                 if players.get(ev.entity).is_none()
+                    && !victim_is_kingdom
                     && let Some(attacker_uid) = health.last_change.damage_by().map(|c| c.uid())
                     && let Some((_, _, attacker)) = (&entities, &uids, &players)
                         .join()

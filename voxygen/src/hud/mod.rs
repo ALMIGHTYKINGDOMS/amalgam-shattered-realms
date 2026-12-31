@@ -1547,6 +1547,15 @@ impl Hud {
         }
     }
 
+    pub fn open_kingdom_panel_at(&mut self, pos: vek::Vec3<i32>) {
+        self.show.open_kingdom_panel();
+        if self.show.kingdom {
+            self.events.push(Event::KingdomAction(
+                common::kingdom::KingdomAction::RequestAt(pos),
+            ));
+        }
+    }
+
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
     }

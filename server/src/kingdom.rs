@@ -628,6 +628,33 @@ impl KingdomManager {
         Some(view)
     }
 
+    /// View of the kingdom claiming `pos`, marked as foreign when the viewer
+    /// belongs to another kingdom. Used by the panel opened on a kingdom block.
+    pub fn view_at_for(&self, player: Uuid, pos: Vec3<i32>) -> Option<KingdomView> {
+        let target = self.claim_at(pos)?;
+        if let Some(own) = self.kingdom_of(player)
+            && own.id == target.id
+        {
+            return self.view_for(player);
+        }
+        let mut view = KingdomView::from_kingdom(target, &self.config, player);
+        view.is_foreign = true;
+        view.can_offer_trade = self.kingdom_of(player).is_some_and(|own| {
+            own.id != target.id
+                && self.war_between(own.id, target.id).is_none()
+                && Self::min_claim_gap(own, target) <= self.config.trade_range
+                && !self.trade_pacts.iter().any(|pact| {
+                    (pact.kingdom_a == own.id && pact.kingdom_b == target.id)
+                        || (pact.kingdom_a == target.id && pact.kingdom_b == own.id)
+                })
+                && !self.trade_offers.iter().any(|offer| {
+                    (offer.from_id == own.id && offer.to_id == target.id)
+                        || (offer.from_id == target.id && offer.to_id == own.id)
+                })
+        });
+        Some(view)
+    }
+
     fn cleanup_trade_for_kingdom(&mut self, kingdom_id: Uuid) {
         self.trade_offers
             .retain(|offer| offer.from_id != kingdom_id && offer.to_id != kingdom_id);
@@ -848,6 +875,9 @@ impl KingdomManager {
             }
             (kingdom.id, kingdom.tax_rate)
         };
+        if rate == old_rate {
+            return Ok(rate);
+        }
         {
             let kingdom = self
                 .kingdom_by_id_mut(kingdom_id)
@@ -1137,6 +1167,15 @@ impl KingdomManager {
 
     pub fn pending_caravan_spawn_count(&self) -> usize {
         self.pending_caravan_spawns.len()
+    }
+
+    pub fn is_kingdom_entity(&self, uid: Uid) -> bool {
+        self.villager_entities.contains_key(&uid)
+            || self.unit_entities.contains_key(&uid)
+            || self
+                .caravans
+                .iter()
+                .any(|caravan| caravan.entity_uid == Some(uid))
     }
 
     pub fn tracked_caravans(&self) -> Vec<(Uid, Uuid)> {
@@ -4383,8 +4422,15 @@ mod tests {
         let ka = manager.kingdom_of(a).unwrap().clone();
         manager.add_town_hall(a, Vec3::new(2, 0, 64), 10).unwrap();
         manager.add_town_hall(b, Vec3::new(102, 0, 64), 10).unwrap();
+        let foreign = manager.view_at_for(b, Vec3::new(0, 0, 64)).unwrap();
+        assert!(foreign.is_foreign);
+        assert!(foreign.can_offer_trade);
+        assert_eq!(foreign.id, ka.id);
+        let own = manager.view_at_for(a, Vec3::new(0, 0, 64)).unwrap();
+        assert!(!own.is_foreign);
         let offer = manager.offer_trade_pact(a, kb.id, 10).unwrap();
         assert_eq!(manager.trade_offers().len(), 1);
+        assert!(!manager.view_at_for(b, Vec3::new(0, 0, 64)).unwrap().can_offer_trade);
         // Only the receiving kingdom can accept the offer.
         assert!(manager.accept_trade_pact(a, offer.id, 10).is_err());
         let pact = manager.accept_trade_pact(b, offer.id, 10).unwrap();
@@ -4564,6 +4610,12 @@ mod tests {
         assert_eq!(kb_record.owner, heir_b);
         assert_eq!(kb_record.owner_alias, "Heir B");
         assert_eq!(kb_record.role_of(b), Some(KingdomRole::Member));
+        let mut leaving = kb_record.clone();
+        let leaver = Uuid::new_v4();
+        assert!(leaving.add_member(leaver, "Leaver".to_string()));
+        assert!(leaving.assign_heir(leaver).is_some());
+        assert!(leaving.remove_member(leaver));
+        assert!(leaving.heir.is_none());
         assert!(kb_record
             .log
             .iter()
@@ -4662,6 +4714,24 @@ mod tests {
         assert_eq!(reports[0].1.treasury_gained, 10);
         assert_eq!(manager.kingdom_by_id(ka).unwrap().villagers, 1);
         assert_eq!(manager.set_tax_rate(a, 50), Ok(50));
+        let tax_logs = manager
+            .kingdom_by_id(ka)
+            .unwrap()
+            .log
+            .iter()
+            .filter(|entry| entry.kind == KingdomLogKind::TaxChanged)
+            .count();
+        assert_eq!(manager.set_tax_rate(a, 50), Ok(50));
+        assert_eq!(
+            manager
+                .kingdom_by_id(ka)
+                .unwrap()
+                .log
+                .iter()
+                .filter(|entry| entry.kind == KingdomLogKind::TaxChanged)
+                .count(),
+            tax_logs
+        );
         let view = manager.view_for(a).unwrap();
         assert_eq!(view.tax_rate, 50);
         assert_eq!(view.happiness, 0);
