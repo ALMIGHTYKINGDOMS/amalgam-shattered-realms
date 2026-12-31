@@ -303,6 +303,17 @@ impl KingdomManager {
         {
             return Err(ClaimError::FarmsOutsideClaim);
         }
+        if [
+            kingdom.capital,
+            kingdom.barracks,
+            kingdom.storehouse_upgrade,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|building| !candidate.contains(building))
+        {
+            return Err(ClaimError::BuildingsOutsideClaim);
+        }
         Ok(kingdom.id)
     }
 
@@ -860,6 +871,7 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::ClaimTooClose => "command-kingdom-error-too_close",
         ClaimError::InvalidClaimSize => "command-kingdom-error-invalid_size",
         ClaimError::FarmsOutsideClaim => "command-kingdom-error-farms_outside",
+        ClaimError::BuildingsOutsideClaim => "command-kingdom-error-buildings_outside",
         ClaimError::FarmLimitReached => "command-kingdom-error-farm_limit",
         ClaimError::VillagerLimitReached => "command-kingdom-error-villager_limit",
         ClaimError::InsufficientTreasury => "command-kingdom-error-treasury",
@@ -1426,6 +1438,42 @@ mod tests {
         assert!(advanced);
         assert_eq!(reports.len(), 1);
         assert_eq!(manager.kingdom_of(owner).unwrap().treasury, 20);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn claim_resize_cannot_strand_kingdom_buildings_outside() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        manager
+            .add_town_hall(owner, Vec3::new(1, 1, 64), 10)
+            .unwrap();
+        manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
+        manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
+        for day in 11..=14 {
+            manager.process_day(day);
+        }
+        assert_eq!(manager.view_for(owner).unwrap().level, 2);
+        manager.add_barracks(owner, Vec3::new(20, 0, 64)).unwrap();
+        manager
+            .add_storehouse_upgrade(owner, Vec3::new(-20, 0, 64))
+            .unwrap();
+        assert_eq!(
+            manager.resize_claim(owner, 8),
+            Err(ClaimError::BuildingsOutsideClaim)
+        );
+        // Once the outer buildings are removed the same resize is allowed.
+        manager.remove_building_at(Vec3::new(20, 0, 64));
+        assert_eq!(
+            manager.resize_claim(owner, 8),
+            Err(ClaimError::BuildingsOutsideClaim)
+        );
+        manager.remove_building_at(Vec3::new(-20, 0, 64));
+        assert_eq!(manager.resize_claim(owner, 8), Ok(8));
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -809,6 +809,7 @@ pub enum ClaimError {
     ClaimTooClose,
     InvalidClaimSize,
     FarmsOutsideClaim,
+    BuildingsOutsideClaim,
     FarmLimitReached,
     VillagerLimitReached,
     InsufficientTreasury,
