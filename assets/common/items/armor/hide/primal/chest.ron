@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Plate"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Epic,
     tags: [
         Material(Plate),

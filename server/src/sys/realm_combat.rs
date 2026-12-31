@@ -4,8 +4,7 @@
 use common::{
     combat::DamageContributor,
     comp::{
-        Agent, Buffs, Controller, Health, HealthChange, Inventory, Mass, Player, Pos, Stats, Uid,
-        Vel,
+        Agent, Buffs, Controller, Health, HealthChange, Inventory, Mass, Player, Pos, Stats, Vel,
         agent::Target,
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo},
         inventory::item::ItemDesc,
@@ -22,7 +21,7 @@ use common::{
     },
     realm_content::{REALM_WEAPONS, RealmMobRank, RealmWeaponDef, realm_mob_rank},
     resources::{Secs, Time},
-    uid::IdMaps,
+    uid::{IdMaps, Uid},
 };
 use common_ecs::{Job, Origin, Phase, System};
 use hashbrown::{HashMap, HashSet};
@@ -90,7 +89,8 @@ fn realm_weapon_for_inventory(inv: &Inventory) -> Option<&'static RealmWeaponDef
     let item = inv
         .equipped(common::comp::inventory::slot::EquipSlot::ActiveMainhand)
         .or_else(|| inv.equipped(common::comp::inventory::slot::EquipSlot::ActiveOffhand))?;
-    let id = item.item_definition_id().itemdef_id();
+    let item_def_id = item.item_definition_id();
+    let id = item_def_id.itemdef_id();
     if let Some(weapon) = id.and_then(|id| REALM_WEAPONS.iter().find(|weapon| weapon.id == id)) {
         return Some(weapon);
     }
@@ -296,7 +296,7 @@ impl<'a> System<'a> for Sys {
                 common::realm_combat::WeaponEffect::Slow => (BuffKind::Crippled, 0.8, 3.0),
                 common::realm_combat::WeaponEffect::Stagger => (BuffKind::Parried, 1.0, 2.0),
             };
-            if let Some(target_buffs) = buffs_storage.get_mut(*entity) {
+            if let Some(mut target_buffs) = buffs_storage.get_mut(*entity) {
                 let buff = Buff::new(
                     buff_kind,
                     BuffData::new(strength, Some(Secs(duration))),

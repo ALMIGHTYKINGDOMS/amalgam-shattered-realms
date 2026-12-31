@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(0.06),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Epic,
     tags: [
         SalvageInto(Diamond, 1),

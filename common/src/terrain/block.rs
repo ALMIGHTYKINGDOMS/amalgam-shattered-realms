@@ -436,7 +436,7 @@ impl Block {
             },
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
-                SpriteKind::Ember | SpriteKind::FireBlock => 20,
+                SpriteKind::Ember | SpriteKind::FireBlock | SpriteKind::Seamforge => 20,
                 SpriteKind::WallLamp
                 | SpriteKind::WallLampSmall
                 | SpriteKind::WallLampWizard
@@ -562,6 +562,7 @@ impl Block {
                 | SpriteKind::KeyholeBars
                 | SpriteKind::DoorBars => None,
                 SpriteKind::Anvil
+                | SpriteKind::Seamforge
                 | SpriteKind::Cauldron
                 | SpriteKind::CookingPot
                 | SpriteKind::CraftingBench
@@ -749,7 +750,14 @@ impl Block {
             BlockKind::RealmBlock | BlockKind::GlowingRealmBlock => {
                 return crate::realm_blocks::mining_rule_for_block(*self);
             },
-            _ => return None,
+            _ => match self.get_sprite() {
+                Some(SpriteKind::Seamforge) => BlockMiningRule {
+                    tool: ToolKind::Pick,
+                    required_hits: 2,
+                    drop: Some("common.items.blocks.seamforge"),
+                },
+                _ => return None,
+            },
         };
         Some(rule)
     }

@@ -5,6 +5,7 @@ ItemDef(
         kind: Head,
         stats: FromSet("Miner"),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Epic,
     tags: [],
 )

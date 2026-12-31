@@ -9,6 +9,7 @@ ItemDef(
             energy_reward: Some(0.06666),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Common,
     tags: [
         Material(Wool),

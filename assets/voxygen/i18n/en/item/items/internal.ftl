@@ -235,3 +235,12 @@ common-items-blocks-snow = Snow Block
 
 common-items-blocks-ice = Ice Block
     .desc = A solid block of clear blue ice.
+
+common-items-blocks-seamforge = Seamforge
+    .desc = A portable forge station for fusing Seamcraft traits.
+
+common-items-blocks-stone = Stone Block
+    .desc = A solid block cut from durable stone.
+
+common-items-blocks-wood = Wood Planks
+    .desc = Sturdy wooden planks for building.

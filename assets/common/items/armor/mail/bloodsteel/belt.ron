@@ -5,6 +5,7 @@ ItemDef(
         kind: Belt,
         stats: FromSet("Bloodsteel"),
     )),
+    seam_traits: [Wildheart, Emberbound],
     quality: Epic,
     tags: [
         Material(Bloodsteel),

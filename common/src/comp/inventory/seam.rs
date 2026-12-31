@@ -14,7 +14,9 @@ use crate::{
         },
         slot::InvSlotId,
     },
-    seamcraft::{SeamError, SeamTrait, Temper, fuse_traits},
+    seamcraft::{
+        SeamCharacterModifiers, SeamError, SeamTrait, Temper, fuse_traits,
+    },
 };
 use std::fmt;
 
@@ -90,7 +92,20 @@ pub fn fuse_inventory(
         .ok_or(SeamFusionError::MissingItem)?;
     drop(consumed);
     fused.set_seam(state);
+    // Rebuild the item's ability config so the seam changes combat stats.
+    fused.update_item_state(ability_map, msm);
     Ok(fused)
+}
+
+/// Combined character stat modifiers from every equipped item with a seam.
+pub fn equipped_seam_character_modifiers(inv: &Inventory) -> SeamCharacterModifiers {
+    let mut modifiers = SeamCharacterModifiers::default();
+    for item in inv.equipped_items() {
+        if let Some(seam) = item.seam() {
+            modifiers.combine(seam.character_modifiers());
+        }
+    }
+    modifiers
 }
 
 #[cfg(test)]
@@ -98,7 +113,10 @@ mod tests {
     use super::*;
     use crate::{
         LoadoutBuilder,
-        comp::inventory::{item::ItemDefinitionId, recipe_book::RecipeBook},
+        comp::inventory::{
+            item::{ItemDefinitionId, ItemDesc, ItemKind},
+            recipe_book::RecipeBook,
+        },
         seamcraft::{SeamKind, SeamSide, SeamState},
     };
     use std::{
@@ -162,6 +180,78 @@ mod tests {
         assert_ne!(fused.item_hash(), item(SWORD).item_hash());
         assert!(inv.get(first).is_none());
         assert!(inv.get(second).is_none());
+    }
+
+    #[test]
+    fn fused_item_changes_combat_stats_and_abilities() {
+        let msm = MaterialStatManifest::load().read();
+        let ability_map = AbilityMap::load().read();
+        let mut inv = inventory(vec![item(SWORD), item(AXE)]);
+        let fused = fuse_inventory(
+            &mut inv,
+            InvSlotId::new(0, 0),
+            SeamTrait::Keen,
+            InvSlotId::new(0, 1),
+            SeamTrait::Relentless,
+            Temper::Stable,
+            &ability_map,
+            &msm,
+        )
+        .expect("valid fusion");
+        let base = item(SWORD);
+        let (ItemKind::Tool(base_tool), ItemKind::Tool(fused_tool)) =
+            (&*base.kind(), &*fused.kind())
+        else {
+            panic!("starter sword is a tool");
+        };
+        let base_stats = base.tool_stats(base_tool);
+        let fused_stats = fused.tool_stats(fused_tool);
+        assert!(fused_stats.power > base_stats.power);
+        assert!(fused_stats.effect_power > base_stats.effect_power);
+        assert_eq!(fused_stats.speed, base_stats.speed);
+
+        // The cached ability config must be rebuilt after the seam is set so
+        // server combat and client prediction use the new stats.
+        let base_config = ron::to_string(base.item_config().expect("base item config"))
+            .expect("serialize base config");
+        let fused_config = ron::to_string(fused.item_config().expect("fused item config"))
+            .expect("serialize fused config");
+        assert_ne!(base_config, fused_config);
+    }
+
+    #[test]
+    fn seamforge_station_item_places_and_mines_back_to_the_same_item() {
+        use crate::comp::inventory::item::tool::ToolKind;
+
+        let station = item("common.items.blocks.seamforge");
+        let block = station.block_placement().expect("seamforge block item");
+        assert_eq!(block.get_sprite(), Some(crate::terrain::SpriteKind::Seamforge));
+        assert_eq!(block.mine_tool(), Some(ToolKind::Pick));
+        let rule = block.mining_rule().expect("seamforge mining rule");
+        assert_eq!(rule.tool, ToolKind::Pick);
+        assert_eq!(rule.required_hits, 2);
+        assert_eq!(rule.drop, Some("common.items.blocks.seamforge"));
+    }
+
+    #[test]
+    fn durability_drain_tradeoff_changes_real_durability_loss() {
+        let msm = MaterialStatManifest::load().read();
+        let ability_map = AbilityMap::load().read();
+        let plain = item(SWORD);
+        let mut seamed = item(SWORD);
+        seamed.set_seam(
+            SeamState::new([SeamTrait::Hollowbound, SeamTrait::Keen], SeamKind::Stable)
+                .expect("valid seam"),
+        );
+        let mut plain = plain;
+        for _ in 0..5 {
+            plain.increment_damage(&ability_map, &msm);
+            seamed.increment_damage(&ability_map, &msm);
+        }
+        assert_eq!(plain.durability_lost(), Some(5));
+        // Hollowbound adds +20% drain, so five deaths remove six durability.
+        assert_eq!(seamed.durability_lost(), Some(6));
+        assert!(seamed.durability_lost() > plain.durability_lost());
     }
 
     #[test]

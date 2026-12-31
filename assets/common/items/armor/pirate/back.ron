@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Pirate"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Common,
     tags: [Pirate],
     slots: 3,

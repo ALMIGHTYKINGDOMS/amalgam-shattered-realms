@@ -7,6 +7,7 @@ ItemDef(
             protection: Some(Normal(1.0)),
         )),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Low,
     tags: [
         Material(Linen),

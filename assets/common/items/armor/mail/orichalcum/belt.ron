@@ -5,6 +5,7 @@ ItemDef(
         kind: Belt,
         stats: FromSet("Orichalcum"),
     )),
+    seam_traits: [Wildheart, Emberbound],
     quality: Legendary,
     tags: [
         Material(Orichalcum),

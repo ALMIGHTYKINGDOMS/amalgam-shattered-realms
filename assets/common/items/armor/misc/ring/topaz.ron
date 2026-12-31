@@ -9,6 +9,7 @@ ItemDef(
             energy_reward: Some(-0.025),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Common,
     tags: [
         SalvageInto(Topaz, 1),

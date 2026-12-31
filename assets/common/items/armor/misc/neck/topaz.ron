@@ -9,6 +9,7 @@ ItemDef(
             energy_reward: Some(-0.0375),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Common,
     tags: [
         SalvageInto(Topaz, 1),

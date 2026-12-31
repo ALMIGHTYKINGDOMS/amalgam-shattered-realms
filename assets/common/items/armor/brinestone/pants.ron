@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Brinestone"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Legendary,
     tags: [],
 )

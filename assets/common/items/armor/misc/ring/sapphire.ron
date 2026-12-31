@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(0.04),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: High,
     tags: [
         SalvageInto(Sapphire, 1),

@@ -10,6 +10,7 @@ ItemDef(
             precision_power: Some(-0.075),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Legendary,
     tags: [],
 )

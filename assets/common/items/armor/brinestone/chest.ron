@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Brinestone"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Legendary,
     tags: [],
 )

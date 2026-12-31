@@ -7,6 +7,7 @@ ItemDef(
             energy_reward: Some(0.1),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Common,
     tags: [
         SalvageInto(Bamboo, 1)

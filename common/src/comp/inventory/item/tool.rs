@@ -307,6 +307,25 @@ impl Tool {
     pub fn stats(&self, durability_multiplier: DurabilityMultiplier) -> Stats {
         self.stats * durability_multiplier
     }
+
+    /// Tool stats with a Seamcraft seam's trait bonuses applied.
+    pub fn stats_with_seam(
+        &self,
+        durability_multiplier: DurabilityMultiplier,
+        seam: Option<&crate::seamcraft::SeamState>,
+    ) -> Stats {
+        let mut stats = self.stats(durability_multiplier);
+        if let Some(seam) = seam {
+            let m = seam.tool_modifiers();
+            stats.power *= m.power;
+            stats.effect_power *= m.effect_power;
+            stats.speed *= m.speed;
+            stats.range *= m.range;
+            stats.energy_efficiency *= m.energy_efficiency;
+            stats.buff_strength *= m.buff_strength;
+        }
+        stats
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -459,11 +478,15 @@ impl AbilitySet<AbilityItem> {
         tool: &Tool,
         durability_multiplier: DurabilityMultiplier,
     ) -> Self {
+        self.modified_by_tool_stats(tool.stats(durability_multiplier))
+    }
+
+    /// Modify abilities with already computed tool stats, including any seam
+    /// bonuses.
+    pub fn modified_by_tool_stats(self, stats: Stats) -> Self {
         self.map(|a| AbilityItem {
             id: a.id,
-            ability: a
-                .ability
-                .adjusted_by_stats(tool.stats(durability_multiplier)),
+            ability: a.ability.adjusted_by_stats(stats),
         })
     }
 }

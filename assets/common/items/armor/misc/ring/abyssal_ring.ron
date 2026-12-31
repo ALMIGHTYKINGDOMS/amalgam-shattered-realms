@@ -9,6 +9,7 @@ ItemDef(
             energy_max: Some(-3.0),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Legendary,
     tags: [],
 )

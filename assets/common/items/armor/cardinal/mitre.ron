@@ -5,6 +5,7 @@ ItemDef(
         kind: Head,
         stats: FromSet("Cardinal"),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Legendary,
     tags: [],
 )

@@ -2065,7 +2065,7 @@ fn weapon_rating<T: ItemDesc>(item: &T, _msm: &MaterialStatManifest) -> f32 {
     const BUFF_STRENGTH_WEIGHT: f32 = 1.5;
 
     let rating = if let ItemKind::Tool(tool) = &*item.kind() {
-        let stats = tool.stats(item.stats_durability_multiplier());
+        let stats = item.tool_stats(tool);
 
         // TODO: Look into changing the 0.5 to reflect armor later maybe?
         // Since it is only for weapon though, it probably makes sense to leave
@@ -2192,9 +2192,7 @@ pub fn compute_precision_mult(inventory: Option<&Inventory>, msm: &MaterialStatM
             inv.equipped_items()
                 .filter_map(|item| {
                     if let ItemKind::Armor(armor) = &*item.kind() {
-                        armor
-                            .stats(msm, item.stats_durability_multiplier())
-                            .precision_power
+                        item.armor_stats(armor, msm).precision_power
                     } else {
                         None
                     }
@@ -2212,9 +2210,7 @@ pub fn compute_energy_reward_mod(inventory: Option<&Inventory>, msm: &MaterialSt
         inv.equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
-                    armor
-                        .stats(msm, item.stats_durability_multiplier())
-                        .energy_reward
+                    item.armor_stats(armor, msm).energy_reward
                 } else {
                     None
                 }
@@ -2231,9 +2227,7 @@ pub fn compute_max_energy_mod(inventory: Option<&Inventory>, msm: &MaterialStatM
         inv.equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
-                    armor
-                        .stats(msm, item.stats_durability_multiplier())
-                        .energy_max
+                    item.armor_stats(armor, msm).energy_max
                 } else {
                     None
                 }
@@ -2264,7 +2258,7 @@ pub fn compute_stealth(inventory: Option<&Inventory>, msm: &MaterialStatManifest
         inv.equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
-                    armor.stats(msm, item.stats_durability_multiplier()).stealth
+                    item.armor_stats(armor, msm).stealth
                 } else {
                     None
                 }
@@ -2293,9 +2287,7 @@ pub fn compute_protection(
         inv.equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
-                    armor
-                        .stats(msm, item.stats_durability_multiplier())
-                        .protection
+                    item.armor_stats(armor, msm).protection
                 } else {
                     None
                 }
@@ -2319,9 +2311,7 @@ pub fn compute_poise_resilience(
         inv.equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
-                    armor
-                        .stats(msm, item.stats_durability_multiplier())
-                        .poise_resilience
+                    item.armor_stats(armor, msm).poise_resilience
                 } else {
                     None
                 }
@@ -2412,7 +2402,7 @@ pub fn block_strength(inventory: &Inventory, char_state: &CharacterState) -> f32
     let tool_block_strength = hand
         .and_then(|hand| inventory.equipped(hand.to_equip_slot()))
         .map_or(1.0, |item| match &*item.kind() {
-            ItemKind::Tool(tool) => tool.stats(item.stats_durability_multiplier()).power,
+            ItemKind::Tool(tool) => item.tool_stats(tool).power,
             _ => 1.0,
         });
 

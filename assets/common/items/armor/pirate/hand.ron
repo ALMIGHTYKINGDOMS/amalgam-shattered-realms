@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Pirate"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: Common,
     tags: [Pirate],
 )

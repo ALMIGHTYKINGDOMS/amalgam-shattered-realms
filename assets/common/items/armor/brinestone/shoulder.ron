@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Brinestone"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: Legendary,
     tags: [],
 )

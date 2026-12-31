@@ -8,6 +8,7 @@ ItemDef(
             protection: Some(Normal(2.0)),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Moderate,
     tags: [
         SalvageInto(Gold, 1),

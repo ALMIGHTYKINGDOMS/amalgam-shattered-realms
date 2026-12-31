@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Assassin"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Moderate,
     tags: [
         Material(Leather),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Lifecloth"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: High,
     tags: [
         Material(Lifecloth),

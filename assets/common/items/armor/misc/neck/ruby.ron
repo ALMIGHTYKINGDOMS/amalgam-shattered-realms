@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(-0.045),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Epic,
     tags: [
         SalvageInto(Ruby, 1),

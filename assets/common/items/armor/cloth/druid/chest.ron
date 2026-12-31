@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Lifecloth"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: High,
     tags: [
         Material(Lifecloth),

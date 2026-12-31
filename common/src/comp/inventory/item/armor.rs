@@ -273,6 +273,26 @@ impl Armor {
         base_stats * durability_multiplier.0
     }
 
+    /// Armor stats with a Seamcraft seam's trait bonuses and applicable
+    /// tradeoffs applied.
+    pub fn stats_with_seam(
+        &self,
+        msm: &MaterialStatManifest,
+        durability_multiplier: DurabilityMultiplier,
+        seam: Option<&crate::seamcraft::SeamState>,
+    ) -> Stats {
+        let mut stats = self.stats(msm, durability_multiplier);
+        if let Some(seam) = seam {
+            let m = seam.armor_modifiers();
+            stats.protection = stats.protection.map(|p| p * m.protection);
+            stats.poise_resilience = stats.poise_resilience.map(|p| p * m.poise_resilience);
+            stats.energy_max = stats.energy_max.map(|v| v * m.energy_max);
+            stats.energy_reward = stats.energy_reward.map(|v| v * m.energy_reward);
+            stats.precision_power = stats.precision_power.map(|v| v * m.precision_power);
+        }
+        stats
+    }
+
     #[cfg(test)]
     pub fn test_armor(
         kind: ArmorKind,

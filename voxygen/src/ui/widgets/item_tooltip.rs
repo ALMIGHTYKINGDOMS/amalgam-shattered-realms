@@ -637,7 +637,7 @@ impl Widget for ItemTooltip<'_> {
         // Stats
         match &*item.kind() {
             ItemKind::Tool(tool) => {
-                let stats = tool.stats(item.stats_durability_multiplier());
+                let stats = item.tool_stats(tool);
 
                 // Power
                 widget::Text::new(&format!(
@@ -729,9 +729,8 @@ impl Widget for ItemTooltip<'_> {
                 if let Some(equipped_item) = equipped_item
                     && let ItemKind::Tool(equipped_tool) = &*equipped_item.kind()
                 {
-                    let tool_stats = tool.stats(item.stats_durability_multiplier());
-                    let equipped_tool_stats =
-                        equipped_tool.stats(equipped_item.stats_durability_multiplier());
+                    let tool_stats = item.tool_stats(tool);
+                    let equipped_tool_stats = equipped_item.tool_stats(equipped_tool);
                     let diff = tool_stats - equipped_tool_stats;
                     let power_diff = util::comparison(tool_stats.power, equipped_tool_stats.power);
                     let speed_diff = util::comparison(tool_stats.speed, equipped_tool_stats.speed);
@@ -808,7 +807,7 @@ impl Widget for ItemTooltip<'_> {
                 }
             },
             ItemKind::Armor(armor) => {
-                let armor_stats = armor.stats(self.msm, item.stats_durability_multiplier());
+                let armor_stats = item.armor_stats(armor, self.msm);
 
                 let mut stat_text = |text: String, i: usize| {
                     widget::Text::new(&text)
@@ -944,7 +943,7 @@ impl Widget for ItemTooltip<'_> {
                     && let ItemKind::Armor(equipped_armor) = &*equipped_item.kind()
                 {
                     let equipped_stats =
-                        equipped_armor.stats(self.msm, equipped_item.stats_durability_multiplier());
+                        equipped_item.armor_stats(equipped_armor, self.msm);
                     let diff = armor_stats - equipped_stats;
                     let protection_diff = util::option_comparison(
                         &armor_stats.protection,

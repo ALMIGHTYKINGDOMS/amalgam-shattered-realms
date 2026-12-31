@@ -9,6 +9,7 @@ ItemDef(
             energy_reward: Some(0.09),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: High,
     tags: [
         Material(Lifecloth),

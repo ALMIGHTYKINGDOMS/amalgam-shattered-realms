@@ -956,3 +956,122 @@ pub fn convert_recipe_book_from_database_items(
 
     Ok((recipe_book, duplicate_recipes))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::{
+        comp::{
+            Item as VelorenItem,
+            inventory::loadout_builder::LoadoutBuilder,
+        },
+        resources::Time,
+        seamcraft::{SeamKind, SeamState, SeamTrait},
+    };
+
+    const SWORD: &str = "common.items.weapons.sword_1h.starter";
+    const ARMOR: &str = "common.items.armor.hide.rawhide.chest";
+    const INVENTORY_CONTAINER: i64 = 100;
+    const LOADOUT_CONTAINER: i64 = 101;
+    const OVERFLOW_CONTAINER: i64 = 102;
+    const RECIPE_BOOK_CONTAINER: i64 = 103;
+
+    #[test]
+    fn seam_weapon_and_armor_survive_death_save_and_reload() {
+        let weapon_seam = SeamState::new([SeamTrait::Keen, SeamTrait::Hollowbound], SeamKind::Stable)
+            .expect("valid weapon seam");
+        let armor_seam = SeamState::new([SeamTrait::Vigilant, SeamTrait::Hollowbound], SeamKind::Stable)
+            .expect("valid armor seam");
+        let mut weapon = VelorenItem::new_from_asset_expect(SWORD);
+        weapon.set_seam(weapon_seam);
+        let mut armor = VelorenItem::new_from_asset_expect(ARMOR);
+        armor.set_seam(armor_seam);
+        let loadout = LoadoutBuilder::empty()
+            .active_mainhand(Some(weapon))
+            .chest(Some(armor))
+            .build();
+        let mut inventory = Inventory::with_loadout_humanoid(loadout);
+
+        // This is the same damage call that the server death handler uses.
+        inventory.damage_items(&ABILITY_MAP, &MATERIAL_STATS_MANIFEST, Time(0.0));
+        for (key, seam) in [
+            ("active_mainhand", weapon_seam),
+            ("chest", armor_seam),
+        ] {
+            let item = inventory
+                .loadout_items_with_persistence_key()
+                .find_map(|(slot_key, item)| (slot_key == key).then_some(item).flatten())
+                .unwrap_or_else(|| panic!("missing {key} item after death damage"));
+            assert_eq!(item.seam(), Some(&seam), "{key} seam after death");
+            assert_eq!(item.durability_lost(), Some(1), "{key} durability after death");
+            let progress = item
+                .persistence_durability_drain_progress()
+                .unwrap_or_else(|| panic!("missing {key} drain progress"));
+            assert!((progress - 0.2).abs() < 1e-5, "{key} progress was {progress}");
+        }
+
+        let mut next_id = 1;
+        let pairs = convert_items_to_database_items(
+            LOADOUT_CONTAINER,
+            &inventory,
+            INVENTORY_CONTAINER,
+            OVERFLOW_CONTAINER,
+            RECIPE_BOOK_CONTAINER,
+            &mut next_id,
+        );
+        let mut inventory_rows = Vec::new();
+        let mut loadout_rows = Vec::new();
+        let mut overflow_rows = Vec::new();
+        let mut recipe_rows = Vec::new();
+        for pair in pairs {
+            match pair.model.parent_container_item_id {
+                INVENTORY_CONTAINER => inventory_rows.push(pair.model),
+                LOADOUT_CONTAINER => loadout_rows.push(pair.model),
+                OVERFLOW_CONTAINER => overflow_rows.push(pair.model),
+                RECIPE_BOOK_CONTAINER => recipe_rows.push(pair.model),
+                other => panic!("unexpected parent container {other}"),
+            }
+        }
+        assert_eq!(loadout_rows.len(), 2, "weapon and armor rows should be saved");
+        let loaded = convert_inventory_from_database_items(
+            INVENTORY_CONTAINER,
+            &inventory_rows,
+            LOADOUT_CONTAINER,
+            &loadout_rows,
+            OVERFLOW_CONTAINER,
+            &overflow_rows,
+            &recipe_rows,
+        )
+        .expect("reload character inventory");
+
+        for (key, seam) in [
+            ("active_mainhand", weapon_seam),
+            ("chest", armor_seam),
+        ] {
+            let item = loaded
+                .loadout_items_with_persistence_key()
+                .find_map(|(slot_key, item)| (slot_key == key).then_some(item).flatten())
+                .unwrap_or_else(|| panic!("missing {key} item after reload"));
+            assert_eq!(item.seam(), Some(&seam), "{key} seam after reload");
+            assert_eq!(item.durability_lost(), Some(1), "{key} durability after reload");
+            let progress = item
+                .persistence_durability_drain_progress()
+                .unwrap_or_else(|| panic!("missing {key} drain progress after reload"));
+            assert!((progress - 0.2).abs() < 1e-5, "{key} progress after reload was {progress}");
+        }
+
+        // Confirm the loaded fraction still affects later deaths.
+        let mut loaded = loaded;
+        for _ in 0..4 {
+            loaded.damage_items(&ABILITY_MAP, &MATERIAL_STATS_MANIFEST, Time(0.0));
+        }
+        for key in ["active_mainhand", "chest"] {
+            let item = loaded
+                .loadout_items_with_persistence_key()
+                .find_map(|(slot_key, item)| (slot_key == key).then_some(item).flatten())
+                .unwrap();
+            assert_eq!(item.durability_lost(), Some(6), "{key} durability after 5 deaths");
+            assert!(item.persistence_durability_drain_progress().is_none());
+        }
+    }
+}

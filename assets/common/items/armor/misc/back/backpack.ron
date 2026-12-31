@@ -6,6 +6,7 @@ ItemDef(
         stats: Direct((
         )),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Epic,
     tags: [Bag],
     slots: 20,

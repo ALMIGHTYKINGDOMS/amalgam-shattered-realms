@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Scale"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Moderate,
     tags: [
         Material(Scale),

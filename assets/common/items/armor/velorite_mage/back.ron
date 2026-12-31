@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Velorite Battlemage"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: High,
     tags: [
         Material(Velorite),

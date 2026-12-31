@@ -10,6 +10,7 @@ ItemDef(
             precision_power: Some(0.021384),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: High,
     tags: [Witch],
 )

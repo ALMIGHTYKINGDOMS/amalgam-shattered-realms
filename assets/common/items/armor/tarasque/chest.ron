@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Tarasque"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: High,
     tags: [
         Material(Carapace),

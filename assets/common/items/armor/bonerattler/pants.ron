@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Bonerattler"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: High,
     tags: [
         Material(Leather),

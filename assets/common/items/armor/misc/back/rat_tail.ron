@@ -7,6 +7,7 @@ ItemDef(
             energy_max: Some(4.5),
         )),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Epic,
     tags: [],
 )

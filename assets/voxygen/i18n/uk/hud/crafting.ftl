@@ -70,7 +70,7 @@ hud-crafting-seamcraft-place-items = Place two unseamed items with traits in the
 hud-crafting-seamcraft-choose-trait = Choose one trait for each item.
 hud-crafting-seamcraft-different-items = Choose two different items.
 hud-crafting-seamcraft-inventory-only = Move both items into your inventory first.
-hud-crafting-seamcraft-needs-anvil = Needs an Anvil at hand.
+hud-crafting-seamcraft-needs-anvil = Needs a Seamforge at hand.
 hud-crafting-seamcraft-fuse = Fuse
 
 hud-crafting-seamcraft-trait-keen = Keen
@@ -99,4 +99,83 @@ hud-crafting-seamcraft-error-duplicate = Both items cannot pass the same trait (
 hud-crafting-seamcraft-error-conflicting = { $first } and { $second } are opposites and reject each other.
 
 hud-crafting-seamcraft-tooltip-traits = Seamcraft traits:
-hud-crafting-seamcraft-tooltip-hint = Fuse two tagged items at an Anvil in the Seamcraft tab.
+hud-crafting-seamcraft-tooltip-hint = Fuse two tagged items at a Seamforge in the Seamcraft tab.
+hud-crafting-seamforge = Seamforge
+
+hud-crafting-seamcraft-trait-brutal = Brutal
+
+hud-crafting-seamcraft-trait-brutal-desc = Heavy blows land harder but slower.
+
+hud-crafting-seamcraft-trait-deft = Deft
+
+hud-crafting-seamcraft-trait-deft-desc = Quick strikes favour precision over health.
+
+hud-crafting-seamcraft-trait-vigilant = Vigilant
+
+hud-crafting-seamcraft-trait-vigilant-desc = Buffs last longer while you keep moving.
+
+hud-crafting-seamcraft-trait-duelist = Duelist
+
+hud-crafting-seamcraft-trait-duelist-desc = Longer reach lets you strike first.
+
+hud-crafting-seamcraft-trait-frostbound = Frostbound
+
+hud-crafting-seamcraft-trait-frostbound-desc = Cold strikes slow the foe and harden your guard.
+
+hud-crafting-seamcraft-trait-venombound = Venombound
+
+hud-crafting-seamcraft-trait-venombound-desc = Lingering poison power weakens your body.
+
+hud-crafting-seamcraft-trait-tempestbound = Tempestbound
+
+hud-crafting-seamcraft-trait-tempestbound-desc = Stronger buffs, but you jump lower.
+
+hud-crafting-seamcraft-trait-verdant = Verdant
+
+hud-crafting-seamcraft-trait-verdant-desc = Wild growth strengthens buffs but wears gear down faster.
+
+hud-crafting-seamcraft-trait-wildheart = Wildheart
+
+hud-crafting-seamcraft-trait-wildheart-desc = Wide strikes feed your stamina at a cost to speed.
+
+hud-crafting-seamcraft-trait-runebound = Runebound
+
+hud-crafting-seamcraft-trait-runebound-desc = Runes extend your reach and restore energy.
+
+hud-crafting-seamcraft-trait-hollowbound = Hollowbound
+
+hud-crafting-seamcraft-trait-hollowbound-desc = The seam burns bright and eats durability.
+
+hud-crafting-seamcraft-trait-seamweaver = Seamweaver
+
+hud-crafting-seamcraft-trait-seamweaver-desc = A finer seam improves energy use and precision.
+
+hud-crafting-seamcraft-tradeoff-poise-damage = { $percent }% poise damage
+
+hud-crafting-seamcraft-tradeoff-charge-move-speed = { $percent }% movement speed while charging
+
+hud-crafting-seamcraft-tradeoff-max-energy = { $percent }% maximum energy
+
+hud-crafting-seamcraft-tradeoff-energy-regen = { $percent }% energy regeneration
+
+hud-crafting-seamcraft-tradeoff-attack-speed = { $percent }% attack speed
+
+hud-crafting-seamcraft-tradeoff-max-health = { $percent }% maximum health
+
+hud-crafting-seamcraft-tradeoff-durability-drain = { $percent }% more durability drain
+
+hud-crafting-seamcraft-tradeoff-move-speed = { $percent }% movement speed
+
+hud-crafting-seamcraft-tradeoff-jump = { $percent }% jump height
+
+hud-crafting-seamcraft-tradeoff-energy-efficiency = { $percent }% energy efficiency
+
+hud-crafting-seamcraft-tradeoff-recovery-speed = { $percent }% recovery speed
+hud-crafting-seamcraft-rejected-no-station = Seamcraft: stand near a Seamforge to fuse items.
+hud-crafting-seamcraft-rejected-same-item = Seamcraft: choose two different items.
+hud-crafting-seamcraft-rejected-missing-item = Seamcraft: choose two items in your inventory.
+hud-crafting-seamcraft-rejected-already-seamed = Seamcraft: an item can carry only one seam.
+hud-crafting-seamcraft-rejected-stacked = Seamcraft: split the stack before fusing.
+hud-crafting-seamcraft-rejected-trait-not-on-item = Seamcraft: the chosen trait is not on that item.
+hud-crafting-seamcraft-rejected-duplicate = Seamcraft: both items cannot pass the same trait.
+hud-crafting-seamcraft-rejected-conflict = Seamcraft: those two traits are opposites and cannot be fused.

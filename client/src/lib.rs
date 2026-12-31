@@ -1617,7 +1617,7 @@ impl Client {
         }
     }
 
-    /// Sends a request to fuse two Seamcraft items at an Anvil.
+    /// Sends a request to fuse two Seamcraft items at a Seamforge.
     ///
     /// The server rechecks slots, traits, and station range before it changes
     /// the inventory; this only performs a cheap local presence check.

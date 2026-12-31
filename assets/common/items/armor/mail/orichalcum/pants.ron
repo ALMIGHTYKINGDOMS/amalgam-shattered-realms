@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Orichalcum"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Legendary,
     tags: [
         Material(Orichalcum),

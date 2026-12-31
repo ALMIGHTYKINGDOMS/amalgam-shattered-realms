@@ -8,6 +8,7 @@ ItemDef(
             poise_resilience: Some(Invincible),
         )),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Debug,
     tags: [],
 )

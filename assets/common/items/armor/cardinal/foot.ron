@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Cardinal"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Legendary,
     tags: [
     ],

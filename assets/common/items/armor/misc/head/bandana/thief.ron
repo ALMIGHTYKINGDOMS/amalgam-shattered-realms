@@ -8,6 +8,7 @@ ItemDef(
             stealth: Some(0.15),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Common,
     tags: [
         SalvageInto(Linen, 3)

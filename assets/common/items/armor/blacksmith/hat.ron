@@ -5,6 +5,7 @@ ItemDef(
         kind: Head,
         stats: FromSet("Blacksmith"),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: High,
     tags: [
     ],

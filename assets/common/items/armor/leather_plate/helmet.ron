@@ -5,6 +5,7 @@ ItemDef(
         kind: Head,
         stats: FromSet("Leather Plate"),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Moderate,
     tags: [
         Material(Leather),

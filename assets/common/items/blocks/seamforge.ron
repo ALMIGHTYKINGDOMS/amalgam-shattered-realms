@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Seamforge",
+    legacy_description: "A portable forge station for fusing Seamcraft traits.",
+    kind: Block((
+        block: (kind: Air, data: (2, 0, 42)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

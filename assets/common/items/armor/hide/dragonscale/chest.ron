@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Dragonscale"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Legendary,
     tags: [
         Material(Dragonscale),

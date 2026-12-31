@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Leather Plate"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: High,
     tags: [
         Material(Leather),

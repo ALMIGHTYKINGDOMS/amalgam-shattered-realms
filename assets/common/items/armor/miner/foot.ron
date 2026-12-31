@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Miner"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: High,
     tags: [],
 )

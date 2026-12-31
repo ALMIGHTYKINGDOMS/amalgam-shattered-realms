@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Lifecloth"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: High,
     tags: [
         Material(Lifecloth),

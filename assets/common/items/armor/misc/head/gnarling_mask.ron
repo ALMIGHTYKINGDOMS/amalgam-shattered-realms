@@ -9,6 +9,7 @@ ItemDef(
             energy_max: Some(12.0),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Moderate,
     tags: [
         Gnarling,

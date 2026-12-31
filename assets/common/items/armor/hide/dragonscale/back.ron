@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Dragonscale"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Legendary,
     tags: [
         Material(Dragonscale),

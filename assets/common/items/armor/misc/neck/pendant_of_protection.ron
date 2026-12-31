@@ -8,6 +8,7 @@ ItemDef(
             poise_resilience: Some(Normal(1.0)),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Common,
     tags: [],
 )

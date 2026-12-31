@@ -9,6 +9,7 @@ ItemDef(
             stealth: Some(0.06975),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Low,
     tags: [],
 )

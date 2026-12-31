@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Pirate"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Common,
     tags: [Pirate],
 )

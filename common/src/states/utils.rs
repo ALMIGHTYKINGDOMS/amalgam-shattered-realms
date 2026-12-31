@@ -13,7 +13,7 @@ use crate::{
         controller::InventoryManip,
         crustacean, golem,
         inventory::slot::{ArmorSlot, EquipSlot, Slot},
-        item::{Hands, ItemKind, ToolKind, armor::Friction, tool},
+        item::{Hands, ItemDesc, ItemKind, ToolKind, armor::Friction, tool},
         object, quadruped_low, quadruped_medium, quadruped_small, ship,
         skills::{SKILL_MODIFIERS, Skill, SwimSkill},
         theropod,
@@ -431,10 +431,7 @@ pub fn handle_skating(data: &JoinData, update: &mut StateUpdate) {
             footwear = data.inventory.and_then(|inv| {
                 inv.equipped(EquipSlot::Armor(ArmorSlot::Feet))
                     .map(|armor| match armor.kind().as_ref() {
-                        ItemKind::Armor(a) => {
-                            a.stats(data.msm, armor.stats_durability_multiplier())
-                                .ground_contact
-                        },
+                        ItemKind::Armor(a) => armor.armor_stats(a, data.msm).ground_contact,
                         _ => Friction::Normal,
                     })
             });
@@ -949,8 +946,7 @@ pub fn attempt_wield(data: &JoinData<'_>, update: &mut StateUpdate) {
             .and_then(|inv| inv.equipped(equip_slot))
             .and_then(|item| match &*item.kind() {
                 ItemKind::Tool(tool) => Some(Duration::from_secs_f32(
-                    tool.stats(item.stats_durability_multiplier())
-                        .equip_time_secs,
+                    item.tool_stats(tool).equip_time_secs,
                 )),
                 _ => None,
             })
@@ -1711,7 +1707,7 @@ pub fn get_tool_stats(data: &JoinData<'_>, ai: AbilityInfo) -> tool::Stats {
         .and_then(|slot| data.inventory.and_then(|inv| inv.equipped(slot)))
         .and_then(|item| {
             if let ItemKind::Tool(tool) = &*item.kind() {
-                Some(tool.stats(item.stats_durability_multiplier()))
+                Some(item.tool_stats(tool))
             } else {
                 None
             }

@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Silk"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Moderate,
     tags: [
         Material(Silk),

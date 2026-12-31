@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Bloodsteel"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Epic,
     tags: [
         Material(Bloodsteel),

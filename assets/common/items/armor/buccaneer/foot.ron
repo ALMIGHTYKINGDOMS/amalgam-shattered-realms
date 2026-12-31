@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Buccaneer"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Moderate,
     tags: [Pirate],
 )

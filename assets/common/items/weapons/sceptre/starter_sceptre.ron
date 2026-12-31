@@ -17,5 +17,5 @@ ItemDef(
     quality: Low,
     tags: [],
     ability_spec: None,
-    seam_traits: [Tidetouched],
+    seam_traits: [Tidetouched, Runebound, Seamweaver],
 )

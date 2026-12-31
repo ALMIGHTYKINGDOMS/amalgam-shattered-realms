@@ -9,6 +9,7 @@ ItemDef(
             energy_reward: Some(0.05),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Low,
     tags: [
         Material(Linen),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Cloth Purple"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: Common,
     tags: [
         Material(Linen),

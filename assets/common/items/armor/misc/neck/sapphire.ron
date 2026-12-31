@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(0.06),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: High,
     tags: [
         SalvageInto(Sapphire, 1),

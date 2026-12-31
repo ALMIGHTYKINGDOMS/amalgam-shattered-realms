@@ -8,6 +8,7 @@ ItemDef(
             poise_resilience: Some(Normal(3.0)),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Moderate,
     tags: [
         SalvageInto(Steel, 1),

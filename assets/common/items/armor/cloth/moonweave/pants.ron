@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Moonweave"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Epic,
     tags: [
         Material(Moonweave),

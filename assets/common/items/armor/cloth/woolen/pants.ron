@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Wool"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Common,
     tags: [
         Material(Wool),

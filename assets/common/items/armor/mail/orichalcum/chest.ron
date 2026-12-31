@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Orichalcum"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Legendary,
     tags: [
         Material(Orichalcum),

@@ -6,6 +6,7 @@ ItemDef(
         stats: Direct((
         )),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: High,
     tags: [
         Material(Linen),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Bloodsteel"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Epic,
     tags: [
         Material(Bloodsteel),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Linen"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: Low,
     tags: [
         Material(Linen),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Merchant"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Epic,
     tags: [
     ],

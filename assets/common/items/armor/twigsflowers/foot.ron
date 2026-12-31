@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Twigs Flowers"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Moderate,
     tags: [
         SalvageInto(Twig, 1),

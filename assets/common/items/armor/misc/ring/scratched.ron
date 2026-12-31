@@ -7,6 +7,7 @@ ItemDef(
             protection: Some(Normal(0.5)),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Low,
     tags: [
         SalvageInto(Bronze, 1),

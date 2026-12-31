@@ -17,5 +17,5 @@ ItemDef(
     quality: Low,
     tags: [],
     ability_spec: None,
-    seam_traits: [Emberbound],
+    seam_traits: [Emberbound, Frostbound, Venombound],
 )

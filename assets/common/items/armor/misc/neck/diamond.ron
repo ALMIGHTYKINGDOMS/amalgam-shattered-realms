@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(0.09),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Epic,
     tags: [
         SalvageInto(Diamond, 1),

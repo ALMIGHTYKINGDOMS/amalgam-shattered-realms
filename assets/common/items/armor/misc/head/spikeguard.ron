@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(0.04),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: High,
     tags: [
         SalvageInto(Cobalt, 1),

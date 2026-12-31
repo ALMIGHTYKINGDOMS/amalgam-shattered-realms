@@ -9,6 +9,7 @@ ItemDef(
             energy_max: Some(-4.5),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Legendary,
     tags: [],
 )

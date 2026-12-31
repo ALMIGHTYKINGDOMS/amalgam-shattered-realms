@@ -7,6 +7,7 @@ ItemDef(
             protection: Some(Normal(2.0)),
         )),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Low,
     tags: [
         Material(Linen),

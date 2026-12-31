@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Orichalcum"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Legendary,
     tags: [
         Material(Orichalcum),

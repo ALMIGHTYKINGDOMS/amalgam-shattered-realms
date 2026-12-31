@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Serpentscale"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Epic,
     tags: [
         Material(Serpentscale),

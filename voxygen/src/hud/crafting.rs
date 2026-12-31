@@ -510,12 +510,12 @@ impl Widget for Crafting<'_> {
             })
         };
         let sel_crafting_tab = &self.show.crafting_fields.crafting_tab;
-        let at_anvil = matches!(
+        let at_seamforge = matches!(
             self.show.crafting_fields.craft_sprite,
-            Some((_, SpriteKind::Anvil))
+            Some((_, SpriteKind::Seamforge))
         );
         for (i, crafting_tab) in CraftingTab::iter()
-            .filter(|tab| !tab.is_adhoc() && (*tab != CraftingTab::Seamcraft || at_anvil))
+            .filter(|tab| !tab.is_adhoc() && (*tab != CraftingTab::Seamcraft || at_seamforge))
             .enumerate()
         {
             let tab_img = crafting_tab.img_id(self.imgs);
@@ -959,6 +959,7 @@ impl Widget for Crafting<'_> {
             } else if has_materials && !is_craftable {
                 let station_img = match recipe.craft_sprite {
                     Some(SpriteKind::Anvil) => Some("Anvil"),
+                    Some(SpriteKind::Seamforge) => Some("Seamforge"),
                     Some(SpriteKind::Cauldron) => Some("Cauldron"),
                     Some(SpriteKind::CookingPot) => Some("CookingPot"),
                     Some(SpriteKind::CraftingBench) => Some("CraftingBench"),
@@ -1304,7 +1305,7 @@ impl Widget for Crafting<'_> {
                 && matches!(second_slot.slot, Some(Slot::Inventory(_)));
             let craft_at_anvil = matches!(
                 self.show.crafting_fields.craft_sprite,
-                Some((_, SpriteKind::Anvil))
+                Some((_, SpriteKind::Seamforge))
             );
             let seam_outcome: Result<SeamState, String> =
                 match (first_item, second_item, seam_traits[0], seam_traits[1]) {
@@ -2326,6 +2327,7 @@ impl Widget for Crafting<'_> {
                 .set(state.ids.req_station_title, ui);
                 let station_img = match recipe.craft_sprite {
                     Some(SpriteKind::Anvil) => "Anvil",
+                    Some(SpriteKind::Seamforge) => "Seamforge",
                     Some(SpriteKind::Cauldron) => "Cauldron",
                     Some(SpriteKind::CookingPot) => "CookingPot",
                     Some(SpriteKind::CraftingBench) => "CraftingBench",
@@ -2351,6 +2353,7 @@ impl Widget for Crafting<'_> {
 
                 let station_name = match recipe.craft_sprite {
                     Some(SpriteKind::Anvil) => "hud-crafting-anvil",
+                    Some(SpriteKind::Seamforge) => "hud-crafting-seamforge",
                     Some(SpriteKind::Cauldron) => "hud-crafting-cauldron",
                     Some(SpriteKind::CookingPot) => "hud-crafting-cooking_pot",
                     Some(SpriteKind::CraftingBench) => "hud-crafting-crafting_bench",

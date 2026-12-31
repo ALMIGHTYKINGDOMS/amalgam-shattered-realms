@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Cloth Purple"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Common,
     tags: [
         Material(Linen),

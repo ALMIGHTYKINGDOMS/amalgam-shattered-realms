@@ -8,6 +8,7 @@ ItemDef(
             ground_contact: Skate,
         )),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Moderate,
     tags: [
         Material(Steel),

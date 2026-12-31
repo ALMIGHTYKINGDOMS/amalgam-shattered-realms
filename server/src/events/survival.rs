@@ -242,25 +242,23 @@ impl ServerEvent for SurvivalRequestEvent {
                         send_info(client, Content::localized("hud-survival-garden-no-seed"));
                         continue;
                     };
-                    let Some((realm_id, crop_id, crop_item_id)) =
-                        if let Some((realm_id, crop)) =
-                            realm_blocks::crop_for_seed_item(&seed_item_id)
-                        {
-                            Some((
+                    let Some((realm_id, crop_id, crop_item_id)) = (if let Some((realm_id, crop)) =
+                        realm_blocks::crop_for_seed_item(&seed_item_id)
+                    {
+                        Some((
+                            realm_id,
+                            crop.id.clone(),
+                            crop.harvest_item_id.clone(),
+                        ))
+                    } else {
+                        survival::crop_for_seed_item(&seed_item_id).map(|(realm_id, crop)| {
+                            (
                                 realm_id,
                                 crop.id.clone(),
-                                crop.harvest_item_id.clone(),
-                            ))
-                        } else {
-                            survival::crop_for_seed_item(&seed_item_id).map(|(realm_id, crop)| {
-                                (
-                                    realm_id,
-                                    crop.id.clone(),
-                                    crops_food::crop_item_id(realm_id, &crop.id),
-                                )
-                            })
-                        }
-                    else {
+                                crops_food::crop_item_id(realm_id, &crop.id),
+                            )
+                        })
+                    }) else {
                         send_info(client, Content::localized("hud-survival-garden-no-seed"));
                         continue;
                     };

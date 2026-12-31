@@ -258,6 +258,13 @@ impl BlocksOfInterest {
                             SpriteKind::Anvil => {
                                 interactables.push((pos, Interaction::Craft(CraftingTab::Weapon)))
                             },
+                            SpriteKind::Seamforge => {
+                                // Idle embers in the firebox and workshop smoke from the chimney.
+                                fires.push(pos);
+                                smokers.push(SmokerProperties::new(pos, FireplaceType::Workshop));
+                                interactables
+                                    .push((pos, Interaction::Craft(CraftingTab::Seamcraft)));
+                            },
                             SpriteKind::CookingPot => {
                                 fires.push(pos);
                                 interactables.push((pos, Interaction::Craft(CraftingTab::Food)))

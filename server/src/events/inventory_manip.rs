@@ -11,10 +11,12 @@ use common::{
     comp::{
         self, LootOwner, PickupItem,
         group::members,
+        inventory::seam::{SeamFusionError, fuse_inventory},
         item::{self, Lantern, MaterialStatManifest, flatten_counted_items, tool::AbilityMap},
         loot_owner::{LootOwnerKind, ONWERSHIP_TIMEOUT_FAST, ONWERSHIP_TIMEOUT_SLOW},
         slot::{self, Slot},
     },
+    seamcraft::SeamError,
     consts::MAX_PICKUP_RANGE,
     event::{
         BuffEvent, ChangeBodyEvent, ChangeStanceEvent, CreateItemDropEvent, CreateObjectEvent,
@@ -1027,21 +1029,27 @@ impl ServerEvent for InventoryManipEvent {
                             temper,
                         } => {
                             let sprite = get_craft_sprite(craft_sprite);
-                            if matches!(sprite, Some(SpriteKind::Anvil)) {
-                                common::comp::inventory::seam::fuse_inventory(
-                                    &mut inventory,
-                                    first_slot,
-                                    first_trait,
-                                    second_slot,
-                                    second_trait,
-                                    temper,
-                                    &data.ability_map,
-                                    &data.msm,
-                                )
-                                .ok()
-                                .map(|item| vec![item])
-                            } else {
-                                None
+                            match seam_fuse_at_station(
+                                sprite,
+                                &mut inventory,
+                                first_slot,
+                                first_trait,
+                                second_slot,
+                                second_trait,
+                                temper,
+                                &data.ability_map,
+                                &data.msm,
+                            ) {
+                                Ok(item) => Some(vec![item]),
+                                Err(reject) => {
+                                    if let Some(client) = data.clients.get(entity) {
+                                        client.send_fallible(ServerGeneral::server_msg(
+                                            comp::ChatType::CommandError,
+                                            seam_fuse_reject_content(reject),
+                                        ));
+                                    }
+                                    None
+                                },
                             }
                         },
                         CraftEvent::Salvage(slot) => {
@@ -1212,6 +1220,73 @@ impl ServerEvent for InventoryManipEvent {
     }
 }
 
+/// Why the server refused a Seamcraft fusion request. The inventory is
+/// unchanged for every rejection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SeamFuseReject {
+    NotAtSeamforge,
+    Fusion(SeamFusionError),
+}
+
+/// Validate the Seamforge station and fuse two inventory items on the server.
+/// Returns the fused item without inserting it; the caller pushes it into the
+/// inventory and marks the craft event.
+fn seam_fuse_at_station(
+    station: Option<SpriteKind>,
+    inventory: &mut comp::Inventory,
+    first_slot: slot::InvSlotId,
+    first_trait: common::seamcraft::SeamTrait,
+    second_slot: slot::InvSlotId,
+    second_trait: common::seamcraft::SeamTrait,
+    temper: common::seamcraft::Temper,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) -> Result<comp::Item, SeamFuseReject> {
+    if !matches!(station, Some(SpriteKind::Seamforge)) {
+        return Err(SeamFuseReject::NotAtSeamforge);
+    }
+    fuse_inventory(
+        inventory,
+        first_slot,
+        first_trait,
+        second_slot,
+        second_trait,
+        temper,
+        ability_map,
+        msm,
+    )
+    .map_err(SeamFuseReject::Fusion)
+}
+
+/// Localized chat message content for a refused fusion request.
+fn seam_fuse_reject_content(reject: SeamFuseReject) -> comp::Content {
+    let key = match reject {
+        SeamFuseReject::NotAtSeamforge => "hud-crafting-seamcraft-rejected-no-station",
+        SeamFuseReject::Fusion(SeamFusionError::MissingItem) => {
+            "hud-crafting-seamcraft-rejected-missing-item"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::AlreadySeamed) => {
+            "hud-crafting-seamcraft-rejected-already-seamed"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::StackedItem) => {
+            "hud-crafting-seamcraft-rejected-stacked"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::Seam(SeamError::SameItem)) => {
+            "hud-crafting-seamcraft-rejected-same-item"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::Seam(SeamError::TraitNotOnItem { .. })) => {
+            "hud-crafting-seamcraft-rejected-trait-not-on-item"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::Seam(SeamError::DuplicateTrait(_))) => {
+            "hud-crafting-seamcraft-rejected-duplicate"
+        },
+        SeamFuseReject::Fusion(SeamFusionError::Seam(SeamError::ConflictingTraits(..))) => {
+            "hud-crafting-seamcraft-rejected-conflict"
+        },
+    };
+    comp::Content::localized(key)
+}
+
 fn within_pickup_range<S: FindDist<find_dist::Cylinder>>(
     entity_cylinder: Option<find_dist::Cylinder>,
     shape_fn: impl FnOnce() -> Option<S>,
@@ -1281,5 +1356,133 @@ mod tests {
         assert!(!within_pickup_range(test_cylinder(position), || {
             test_cylinder(item_position)
         },),);
+    }
+
+    fn localized_content_key(content: comp::Content) -> Option<String> {
+        match content {
+            comp::Content::Localized { key, .. } => Some(key),
+            _ => None,
+        }
+    }
+
+    fn seam_fuse_test_inventory(items: &[&str]) -> comp::Inventory {
+        let mut inventory = comp::Inventory::with_empty();
+        for item in items {
+            inventory
+                .push(comp::Item::new_from_asset_expect(item))
+                .expect("test inventory has room");
+        }
+        inventory
+    }
+
+    fn seam_fuse_test_inputs() -> (
+        &'static str,
+        &'static str,
+        slot::InvSlotId,
+        slot::InvSlotId,
+    ) {
+        // Staff carries Emberbound/Frostbound/Venombound; sceptre carries
+        // Tidetouched/Runebound/Seamweaver.
+        (
+            "common.items.weapons.staff.starter_staff",
+            "common.items.weapons.sceptre.starter_sceptre",
+            slot::InvSlotId::new(0, 0),
+            slot::InvSlotId::new(0, 1),
+        )
+    }
+
+    #[test]
+    fn seam_fuse_server_flow_rolls_traits_and_charges_second_item() {
+        use common::seamcraft::{SeamKind, SeamTrait, Temper};
+
+        let (first_item, second_item, first_slot, second_slot) = seam_fuse_test_inputs();
+        let mut inventory = seam_fuse_test_inventory(&[first_item, second_item]);
+        let ability_map = AbilityMap::load().read();
+        let msm = MaterialStatManifest::load().read();
+        let fused = seam_fuse_at_station(
+            Some(SpriteKind::Seamforge),
+            &mut inventory,
+            first_slot,
+            SeamTrait::Emberbound,
+            second_slot,
+            SeamTrait::Runebound,
+            Temper::Overcharge,
+            &ability_map,
+            &msm,
+        )
+        .expect("valid fusion at a Seamforge");
+        assert_eq!(fused.seam().map(|seam| seam.traits), Some([SeamTrait::Emberbound, SeamTrait::Runebound]));
+        assert_eq!(fused.seam().map(|seam| seam.kind), Some(SeamKind::Overcharged));
+        assert!(inventory.get(first_slot).is_none());
+        assert!(inventory.get(second_slot).is_none());
+        inventory.push(fused).expect("fused item fits after taking both");
+        assert_eq!(inventory.slots().filter(|slot| slot.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn seam_fuse_server_flow_rejects_conflict_and_keeps_items() {
+        use common::seamcraft::{SeamTrait, Temper};
+
+        let (first_item, second_item, first_slot, second_slot) = seam_fuse_test_inputs();
+        let mut inventory = seam_fuse_test_inventory(&[first_item, second_item]);
+        let ability_map = AbilityMap::load().read();
+        let msm = MaterialStatManifest::load().read();
+        let reject = seam_fuse_at_station(
+            Some(SpriteKind::Seamforge),
+            &mut inventory,
+            first_slot,
+            SeamTrait::Emberbound,
+            second_slot,
+            SeamTrait::Tidetouched,
+            Temper::Stable,
+            &ability_map,
+            &msm,
+        )
+        .expect_err("opposite traits must be rejected");
+        assert_eq!(
+            reject,
+            SeamFuseReject::Fusion(SeamFusionError::Seam(SeamError::ConflictingTraits(
+                SeamTrait::Emberbound,
+                SeamTrait::Tidetouched
+            )))
+        );
+        assert_eq!(
+            localized_content_key(seam_fuse_reject_content(reject)),
+            Some("hud-crafting-seamcraft-rejected-conflict".to_owned())
+        );
+        assert!(inventory.get(first_slot).is_some());
+        assert!(inventory.get(second_slot).is_some());
+        assert!(inventory.get(first_slot).unwrap().seam().is_none());
+    }
+
+    #[test]
+    fn seam_fuse_server_flow_requires_a_seamforge() {
+        use common::seamcraft::{SeamTrait, Temper};
+
+        let (first_item, second_item, first_slot, second_slot) = seam_fuse_test_inputs();
+        let mut inventory = seam_fuse_test_inventory(&[first_item, second_item]);
+        let ability_map = AbilityMap::load().read();
+        let msm = MaterialStatManifest::load().read();
+        for station in [None, Some(SpriteKind::Anvil), Some(SpriteKind::CraftingBench)] {
+            let reject = seam_fuse_at_station(
+                station,
+                &mut inventory,
+                first_slot,
+                SeamTrait::Emberbound,
+                second_slot,
+                SeamTrait::Runebound,
+                Temper::Stable,
+                &ability_map,
+                &msm,
+            )
+            .expect_err("fusion needs a Seamforge");
+            assert_eq!(reject, SeamFuseReject::NotAtSeamforge);
+            assert_eq!(
+                localized_content_key(seam_fuse_reject_content(reject)),
+                Some("hud-crafting-seamcraft-rejected-no-station".to_owned())
+            );
+        }
+        assert!(inventory.get(first_slot).is_some());
+        assert!(inventory.get(second_slot).is_some());
     }
 }

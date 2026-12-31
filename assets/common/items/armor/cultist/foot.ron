@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Cultist"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: Epic,
     tags: [
         Cultist,

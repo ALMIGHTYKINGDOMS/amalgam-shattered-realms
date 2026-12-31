@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Miner"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: High,
     tags: [],
 )

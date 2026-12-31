@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Rawhide"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Low,
     tags: [
         Material(Rawhide),

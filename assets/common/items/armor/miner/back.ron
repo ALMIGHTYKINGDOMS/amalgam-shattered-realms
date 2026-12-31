@@ -5,6 +5,7 @@ ItemDef(
         kind: Backpack,
         stats: FromSet("Miner"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: High,
     tags: [],
 )

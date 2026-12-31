@@ -5,6 +5,7 @@ ItemDef(
         kind: Belt,
         stats: FromSet("Leather Plate"),
     )),
+    seam_traits: [Wildheart, Emberbound],
     quality: Moderate,
     tags: [
         Material(Leather),

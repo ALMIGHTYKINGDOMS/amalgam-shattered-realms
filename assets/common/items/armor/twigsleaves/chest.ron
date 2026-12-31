@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Twigs Leaves"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Moderate,
     tags: [
         SalvageInto(Twig, 3),

@@ -10,6 +10,7 @@ ItemDef(
             precision_power: Some(-0.03),
         )),
     )),
+    seam_traits: [Duelist, Vigilant],
     quality: Moderate,
     tags: [],
 )

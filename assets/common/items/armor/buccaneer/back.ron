@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Buccaneer"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Moderate,
     tags: [Pirate],
 )

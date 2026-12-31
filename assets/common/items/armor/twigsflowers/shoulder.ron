@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Twigs Flowers"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: Moderate,
     tags: [
         SalvageInto(Twig, 1),

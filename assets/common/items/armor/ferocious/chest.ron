@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Ferocious"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Epic,
     tags: [
         Material(Moonweave),

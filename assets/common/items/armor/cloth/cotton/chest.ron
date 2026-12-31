@@ -5,6 +5,7 @@ ItemDef(
         kind: Chest,
         stats: FromSet("Wool"),
     )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Common,
     tags: [
         Material(Wool),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Dragonscale"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: Legendary,
     tags: [
         Material(Dragonscale),

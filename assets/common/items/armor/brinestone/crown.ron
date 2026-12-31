@@ -11,6 +11,7 @@ ItemDef(
             precision_power: Some(-0.02),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Legendary,
     tags: [],
 )

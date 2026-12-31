@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Serpentscale"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Epic,
     tags: [
         Material(Serpentscale),

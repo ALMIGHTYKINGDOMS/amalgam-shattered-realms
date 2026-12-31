@@ -9,6 +9,7 @@ ItemDef(
             precision_power: Some(-0.02),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Common,
     tags: [
         SalvageInto(Amethyst, 1),

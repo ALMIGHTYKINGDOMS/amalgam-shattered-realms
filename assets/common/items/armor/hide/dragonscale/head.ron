@@ -9,6 +9,7 @@ ItemDef(
             stealth: Some(0.15),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Legendary,
     tags: [
         Material(Dragonscale),

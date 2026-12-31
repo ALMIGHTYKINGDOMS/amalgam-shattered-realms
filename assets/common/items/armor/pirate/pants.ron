@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Pirate"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Common,
     tags: [Pirate],
 )

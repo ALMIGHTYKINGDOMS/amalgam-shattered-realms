@@ -5,6 +5,7 @@ ItemDef(
         kind: Back,
         stats: FromSet("Ashen"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: Legendary,
     tags: [],
 )

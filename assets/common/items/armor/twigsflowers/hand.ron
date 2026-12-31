@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Twigs Flowers"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: Moderate,
     tags: [
         SalvageInto(Twig, 1),

@@ -10,6 +10,7 @@ ItemDef(
             stealth: Some(0.1),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: High,
     tags: [
         SalvageInto(Silver, 1),

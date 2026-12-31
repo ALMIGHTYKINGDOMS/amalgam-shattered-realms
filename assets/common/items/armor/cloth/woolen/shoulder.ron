@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Wool"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: Common,
     tags: [
         Material(Wool),

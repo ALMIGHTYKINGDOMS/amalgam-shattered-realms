@@ -5,6 +5,7 @@ ItemDef(
         kind: Backpack,
         stats: FromSet("Merchant"),
     )),
+    seam_traits: [Runebound, Hollowbound],
     quality: High,
     slots: 18,
     tags: [],

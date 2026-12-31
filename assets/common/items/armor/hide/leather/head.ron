@@ -9,6 +9,7 @@ ItemDef(
             stealth: Some(0.1),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Common,
     tags: [
         Material(Leather),

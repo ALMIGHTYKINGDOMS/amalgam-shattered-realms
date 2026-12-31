@@ -153,6 +153,59 @@ const SEAMCRAFT_KEYS: &[&str] = &[
     "hud-crafting-seamcraft-error-conflicting",
     "hud-crafting-seamcraft-tooltip-traits",
     "hud-crafting-seamcraft-tooltip-hint",
+    "hud-crafting-seamforge",
+    "hud-crafting-seamcraft-trait-brutal",
+    "hud-crafting-seamcraft-trait-deft",
+    "hud-crafting-seamcraft-trait-vigilant",
+    "hud-crafting-seamcraft-trait-duelist",
+    "hud-crafting-seamcraft-trait-frostbound",
+    "hud-crafting-seamcraft-trait-venombound",
+    "hud-crafting-seamcraft-trait-tempestbound",
+    "hud-crafting-seamcraft-trait-verdant",
+    "hud-crafting-seamcraft-trait-wildheart",
+    "hud-crafting-seamcraft-trait-runebound",
+    "hud-crafting-seamcraft-trait-hollowbound",
+    "hud-crafting-seamcraft-trait-seamweaver",
+    "hud-crafting-seamcraft-trait-brutal-desc",
+    "hud-crafting-seamcraft-trait-deft-desc",
+    "hud-crafting-seamcraft-trait-vigilant-desc",
+    "hud-crafting-seamcraft-trait-duelist-desc",
+    "hud-crafting-seamcraft-trait-frostbound-desc",
+    "hud-crafting-seamcraft-trait-venombound-desc",
+    "hud-crafting-seamcraft-trait-tempestbound-desc",
+    "hud-crafting-seamcraft-trait-verdant-desc",
+    "hud-crafting-seamcraft-trait-wildheart-desc",
+    "hud-crafting-seamcraft-trait-runebound-desc",
+    "hud-crafting-seamcraft-trait-hollowbound-desc",
+    "hud-crafting-seamcraft-trait-seamweaver-desc",
+    "hud-crafting-seamcraft-tradeoff-poise-damage",
+    "hud-crafting-seamcraft-tradeoff-charge-move-speed",
+    "hud-crafting-seamcraft-tradeoff-max-energy",
+    "hud-crafting-seamcraft-tradeoff-energy-regen",
+    "hud-crafting-seamcraft-tradeoff-attack-speed",
+    "hud-crafting-seamcraft-tradeoff-max-health",
+    "hud-crafting-seamcraft-tradeoff-durability-drain",
+    "hud-crafting-seamcraft-tradeoff-move-speed",
+    "hud-crafting-seamcraft-tradeoff-jump",
+    "hud-crafting-seamcraft-tradeoff-energy-efficiency",
+    "hud-crafting-seamcraft-tradeoff-recovery-speed",
+    "hud-crafting-seamcraft-rejected-no-station",
+    "hud-crafting-seamcraft-rejected-same-item",
+    "hud-crafting-seamcraft-rejected-missing-item",
+    "hud-crafting-seamcraft-rejected-already-seamed",
+    "hud-crafting-seamcraft-rejected-stacked",
+    "hud-crafting-seamcraft-rejected-trait-not-on-item",
+    "hud-crafting-seamcraft-rejected-duplicate",
+    "hud-crafting-seamcraft-rejected-conflict",
+];
+
+const BLOCK_ITEM_KEYS: &[&str] = &[
+    "common-items-blocks-earth",
+    "common-items-blocks-grass",
+    "common-items-blocks-sand",
+    "common-items-blocks-seamforge",
+    "common-items-blocks-stone",
+    "common-items-blocks-wood",
 ];
 
 fn i18n_root() -> PathBuf {
@@ -249,4 +302,34 @@ fn every_locale_defines_seamcraft_text() {
         checked >= 30,
         "expected at least 30 locale crafting files, checked {checked}"
     );
+}
+
+#[test]
+fn english_resolves_all_seamcraft_and_block_item_keys() {
+    let root = i18n_root();
+    let crafting_path = root.join("en").join("hud").join("crafting.ftl");
+    let crafting_ids = parse_file_ids(&crafting_path)
+        .into_iter()
+        .collect::<HashSet<_>>();
+    for key in SEAMCRAFT_KEYS {
+        assert!(
+            crafting_ids.contains(*key),
+            "en/hud/crafting.ftl is missing Seamcraft key {key}"
+        );
+    }
+
+    let items_path = root
+        .join("en")
+        .join("item")
+        .join("items")
+        .join("internal.ftl");
+    let item_ids = parse_file_ids(&items_path)
+        .into_iter()
+        .collect::<HashSet<_>>();
+    for key in BLOCK_ITEM_KEYS {
+        assert!(
+            item_ids.contains(*key),
+            "en/item/items/internal.ftl is missing block item key {key}"
+        );
+    }
 }

@@ -7,6 +7,7 @@ ItemDef(
             protection: Some(Normal(8.0)),
         )),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Moderate,
     tags: [],
 )

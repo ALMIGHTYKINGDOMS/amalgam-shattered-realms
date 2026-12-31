@@ -5,6 +5,7 @@ ItemDef(
         kind: Shoulder,
         stats: FromSet("Plate"),
     )),
+    seam_traits: [Relentless, Stormcalled],
     quality: Epic,
     tags: [
         Material(Plate),

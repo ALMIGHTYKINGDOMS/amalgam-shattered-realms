@@ -5,6 +5,7 @@ ItemDef(
         kind: Hand,
         stats: FromSet("Tarasque"),
     )),
+    seam_traits: [Brutal, Keen, Deft],
     quality: High,
     tags: [
         Material(Carapace),

@@ -5,6 +5,7 @@ ItemDef(
         kind: Belt,
         stats: FromSet("Twigs Leaves"),
     )),
+    seam_traits: [Wildheart, Emberbound],
     quality: Moderate,
     tags: [
         SalvageInto(Twig, 1),

@@ -399,7 +399,15 @@ fn default_require_replaceable_target() -> bool { true }
 impl BlockItem {
     pub fn to_block(&self) -> Block { self.block }
 
-    pub fn is_valid(&self) -> bool { self.block.is_filled() }
+    /// True for a filled terrain block or a placeable sprite block (such as a
+    /// crafting station).
+    pub fn is_valid(&self) -> bool {
+        self.block.is_filled()
+            || self
+                .block
+                .get_sprite()
+                .is_some_and(|sprite| sprite != crate::terrain::SpriteKind::Empty)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -514,6 +522,10 @@ pub struct Item {
     /// Seamcraft seam on this item instance, if it was fused.
     #[serde(default)]
     seam: Option<SeamState>,
+    /// Fractional durability drain left over from seam tradeoffs. Saved with
+    /// the item's database properties so a reload keeps the same drain pace.
+    #[serde(skip)]
+    durability_drain_progress: f32,
 }
 
 /// Newtype around [`Item`] used for frontend events to prevent it accidentally
@@ -868,10 +880,13 @@ impl TryFrom<(&Item, &AbilityMap, &MaterialStatManifest)> for ItemConfig {
                     let key = &AbilitySpec::Tool(tool_kind);
                     ability_map.get_ability_set(key)
                 };
+                let tool_stats = tool.stats_with_seam(
+                    item.stats_durability_multiplier(),
+                    item.seam(),
+                );
                 let abilities = if let Some(set_key) = item.ability_spec() {
                     if let Some(set) = ability_map.get_ability_set(&set_key) {
-                        set.clone()
-                            .modified_by_tool(tool, item.stats_durability_multiplier())
+                        set.clone().modified_by_tool_stats(tool_stats)
                     } else {
                         error!(
                             "Custom ability set: {:?} references non-existent set, falling back \
@@ -881,8 +896,7 @@ impl TryFrom<(&Item, &AbilityMap, &MaterialStatManifest)> for ItemConfig {
                         tool_default(tool.kind).cloned().unwrap_or_default()
                     }
                 } else if let Some(set) = tool_default(tool.kind) {
-                    set.clone()
-                        .modified_by_tool(tool, item.stats_durability_multiplier())
+                    set.clone().modified_by_tool_stats(tool_stats)
                 } else {
                     error!(
                         "No ability set defined for tool: {:?}, falling back to default ability \
@@ -1069,6 +1083,7 @@ impl Item {
             hash: 0,
             durability_lost: None,
             seam: None,
+            durability_drain_progress: 0.0,
         };
         item.durability_lost = item.has_durability().then_some(0);
         item.update_item_state(ability_map, msm);
@@ -1565,10 +1580,25 @@ impl Item {
     }
 
     pub fn increment_damage(&mut self, ability_map: &AbilityMap, msm: &MaterialStatManifest) {
+        let drain = self
+            .seam
+            .as_ref()
+            .map_or(1.0, SeamState::durability_drain_multiplier);
         if let Some(durability_lost) = &mut self.durability_lost
             && *durability_lost < Self::MAX_DURABILITY
         {
-            *durability_lost += 1;
+            // Apply whole points now and keep the fraction for later deaths, so
+            // a +15% tradeoff adds one extra point every few deaths.
+            self.durability_drain_progress += drain;
+            let whole = self.durability_drain_progress.floor() as u32;
+            if whole > 0 {
+                *durability_lost = (*durability_lost + whole).min(Self::MAX_DURABILITY);
+                self.durability_drain_progress -= whole as f32;
+                // Drop tiny float residuals so exact fractions end at zero.
+                if self.durability_drain_progress < 1e-4 {
+                    self.durability_drain_progress = 0.0;
+                }
+            }
         }
         // Update item state after applying durability because stats have potential to
         // change from different durability
@@ -1584,6 +1614,7 @@ impl Item {
         // set to None
         if !self.has_durability() {
             self.durability_lost = None;
+            self.durability_drain_progress = 0.0;
         } else {
             // Set durability to persisted value, and if item previously had no durability,
             // set to Some(0) so that durability will be tracked
@@ -1591,8 +1622,22 @@ impl Item {
         }
     }
 
+    pub fn persistence_durability_drain_progress(&self) -> Option<f32> {
+        (self.has_durability() && self.durability_drain_progress > 0.0)
+            .then_some(self.durability_drain_progress)
+    }
+
+    pub fn persistence_set_durability_drain_progress(&mut self, value: Option<f32>) {
+        self.durability_drain_progress = if self.has_durability() {
+            value.unwrap_or(0.0).clamp(0.0, 0.999_999)
+        } else {
+            0.0
+        };
+    }
+
     pub fn reset_durability(&mut self, ability_map: &AbilityMap, msm: &MaterialStatManifest) {
         self.durability_lost = self.has_durability().then_some(0);
+        self.durability_drain_progress = 0.0;
         // Update item state after applying durability because stats have potential to
         // change from different durability
         self.update_item_state(ability_map, msm);
@@ -1866,6 +1911,20 @@ pub trait ItemDesc {
 
     /// Seam carried by this item instance, if it was fused.
     fn seam(&self) -> Option<&SeamState> { None }
+
+    /// Combat stats for a tool, including any seam trait bonuses.
+    fn tool_stats(&self, tool: &tool::Tool) -> tool::Stats {
+        tool.stats_with_seam(self.stats_durability_multiplier(), self.seam())
+    }
+
+    /// Combat stats for an armor piece, including any seam effects.
+    fn armor_stats(
+        &self,
+        armor: &armor::Armor,
+        msm: &modular::MaterialStatManifest,
+    ) -> armor::Stats {
+        armor.stats_with_seam(msm, self.stats_durability_multiplier(), self.seam())
+    }
 
     fn tool_info(&self) -> Option<ToolKind> {
         if let ItemKind::Tool(tool) = &*self.kind() {

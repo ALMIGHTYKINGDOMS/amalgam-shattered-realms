@@ -5,6 +5,7 @@ ItemDef(
         kind: Pants,
         stats: FromSet("Sunsilk"),
     )),
+    seam_traits: [Verdant, Venombound],
     quality: Legendary,
     tags: [
         Material(Sunsilk),

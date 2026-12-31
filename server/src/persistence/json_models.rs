@@ -329,19 +329,27 @@ pub struct DatabaseItemProperties {
     #[serde(skip_serializing_if = "Option::is_none")]
     durability: Option<NonZeroU32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    durability_drain_progress: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     seam: Option<common::seamcraft::SeamState>,
 }
 
 pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties {
     DatabaseItemProperties {
         durability: item.persistence_durability(),
+        durability_drain_progress: item.persistence_durability_drain_progress(),
         seam: item.seam().copied(),
     }
 }
 
 pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItemProperties) {
-    let DatabaseItemProperties { durability, seam } = properties;
+    let DatabaseItemProperties {
+        durability,
+        durability_drain_progress,
+        seam,
+    } = properties;
     item.persistence_set_durability(*durability);
+    item.persistence_set_durability_drain_progress(*durability_drain_progress);
     if let Some(seam) = seam {
         item.set_seam(*seam);
     }
@@ -390,5 +398,55 @@ pub mod tests {
         let mut plain = Item::new_from_asset_expect(SWORD);
         apply_db_item_properties(&mut plain, &legacy);
         assert!(plain.seam().is_none());
+        assert!(plain.persistence_durability_drain_progress().is_none());
+    }
+
+    #[test]
+    fn test_fractional_durability_progress_roundtrip() {
+        use super::{
+            DatabaseItemProperties, apply_db_item_properties, item_properties_to_db_model,
+        };
+        use common::{
+            comp::{
+                Item,
+                inventory::item::{MaterialStatManifest, tool::AbilityMap},
+            },
+            seamcraft::{SeamKind, SeamState, SeamTrait},
+        };
+        const SWORD: &str = "common.items.weapons.sword_1h.starter";
+        let ability_map = AbilityMap::load().read();
+        let msm = MaterialStatManifest::load().read();
+        // Hollowbound adds 20% durability drain, so one death leaves 0.2 of a point.
+        let seam = SeamState::new([SeamTrait::Hollowbound, SeamTrait::Keen], SeamKind::Stable)
+            .expect("valid seam");
+        let mut item = Item::new_from_asset_expect(SWORD);
+        item.set_seam(seam);
+        item.increment_damage(&ability_map, &msm);
+        let progress = item
+            .persistence_durability_drain_progress()
+            .expect("fractional progress should be tracked");
+        assert!((progress - 0.2).abs() < 1e-5, "progress was {progress}");
+        assert_eq!(item.durability_lost(), Some(1));
+
+        let json = serde_json::to_string(&item_properties_to_db_model(&item))
+            .expect("serialize properties");
+        assert!(json.contains("durability_drain_progress"), "json was {json}");
+        let decoded: DatabaseItemProperties =
+            serde_json::de::from_str(&json).expect("deserialize properties");
+        let mut loaded = Item::new_from_asset_expect(SWORD);
+        apply_db_item_properties(&mut loaded, &decoded);
+        assert_eq!(loaded.seam(), Some(&seam));
+        let loaded_progress = loaded
+            .persistence_durability_drain_progress()
+            .expect("progress should load");
+        assert!((loaded_progress - 0.2).abs() < 1e-5);
+
+        // Four more deaths with the loaded fraction make five deaths in total,
+        // which must cost six points (0.2 + 4 * 1.2 = 5 extra points).
+        for _ in 0..4 {
+            loaded.increment_damage(&ability_map, &msm);
+        }
+        assert_eq!(loaded.durability_lost(), Some(6));
+        assert!(loaded.persistence_durability_drain_progress().is_none());
     }
 }

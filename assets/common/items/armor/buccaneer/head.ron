@@ -10,6 +10,7 @@ ItemDef(
             precision_power: Some(0.044352),
         )),
     )),
+    seam_traits: [Frostbound, Vigilant],
     quality: Moderate,
     tags: [Pirate],
 )

@@ -5,6 +5,7 @@ ItemDef(
         kind: Foot,
         stats: FromSet("Lifecloth"),
     )),
+    seam_traits: [Tempestbound, Duelist],
     quality: High,
     tags: [
         Material(Lifecloth),

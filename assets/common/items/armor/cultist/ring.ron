@@ -10,6 +10,7 @@ ItemDef(
             precision_power: Some(0.01),
         )),
     )),
+    seam_traits: [Keen, Frostbound],
     quality: Epic,
     tags: [],
 )
