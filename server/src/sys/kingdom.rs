@@ -305,10 +305,16 @@ impl<'a> System<'a> for Sys {
         }
         kingdoms.advance_army_orders(&unit_positions);
         for (uid, kingdom_id, _) in &tracked_units {
-            let Some(order) = kingdoms.army_order(*kingdom_id) else {
+            let Some(entity) = entity_by_uid.get(uid).copied() else {
                 continue;
             };
-            let Some(entity) = entity_by_uid.get(uid).copied() else {
+            let Some(order) = kingdoms.army_order(*kingdom_id) else {
+                // Restore the normal pet follow distance once the army stops.
+                if let Some(agent) = agents.get_mut(entity)
+                    && agent.psyche.idle_wander_factor > 0.25
+                {
+                    agent.psyche.idle_wander_factor = 0.25;
+                }
                 continue;
             };
             if healths
@@ -324,6 +330,13 @@ impl<'a> System<'a> for Sys {
             };
             let target = destination.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
             if let Some(agent) = agents.get_mut(entity) {
+                // Tamed pets follow their owner whenever they are far from
+                // them. Raise the follow distance while the army has an order
+                // so the walking move order is not overridden.
+                agent.psyche.idle_wander_factor = 1000.0;
+                if agent.target.is_some_and(|target| !target.hostile) {
+                    agent.target = None;
+                }
                 if agent.target.is_some() {
                     continue;
                 }

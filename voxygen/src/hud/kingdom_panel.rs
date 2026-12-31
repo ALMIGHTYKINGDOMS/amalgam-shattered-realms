@@ -419,7 +419,7 @@ impl Widget for KingdomPanel<'_> {
             if view.war_targets.is_empty() {
                 lines.push(self.i18n.get_msg("hud-kingdom-war-targets-none").to_string());
             } else {
-                for target in view.war_targets.iter().take(2) {
+                for target in view.war_targets.iter().take(3) {
                     lines.push(
                         self.i18n
                             .get_msg_ctx(
@@ -656,7 +656,7 @@ impl Widget for KingdomPanel<'_> {
                     .war_targets
                     .iter()
                     .filter(|target| !target.at_war)
-                    .take(3)
+                    .take(6)
                     .enumerate()
                 {
                     let label = self
@@ -669,9 +669,15 @@ impl Widget for KingdomPanel<'_> {
                             },
                         )
                         .to_string();
+                    let col = (i % 2) as f64;
+                    let row = (i / 2) as f64;
                     if Button::image(self.imgs.pixel)
-                        .w_h(280.0, 28.0)
-                        .bottom_left_with_margins_on(state.ids.bg, 14.0, 50.0 + i as f64 * 34.0)
+                        .w_h(330.0, 28.0)
+                        .bottom_left_with_margins_on(
+                            state.ids.bg,
+                            14.0 + col * 340.0,
+                            50.0 + row * 34.0,
+                        )
                         .label(&label)
                         .image_color(UI_HIGHLIGHT_0)
                         .label_color(TEXT_COLOR)

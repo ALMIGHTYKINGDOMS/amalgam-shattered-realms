@@ -691,7 +691,9 @@ impl ServerEvent for MineBlockEvent {
             let mut block = block_before;
             // Attempt to increase the resource's damage
                     let damage = if let Ok(damage) = block.get_attr::<terrain::sprite::Damage>() {
-                        let updated_damage = damage.0.saturating_add(1);
+                        let updated_damage = damage
+                            .0
+                            .saturating_add(1u8.saturating_add(siege_extra_hits));
                         block
                             .set_attr(terrain::sprite::Damage(updated_damage))
                             .expect(
@@ -904,6 +906,16 @@ impl ServerEvent for MineBlockEvent {
                     sound_event_emitter.emit(SoundEvent {
                         sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
                     });
+                    if is_broken
+                        && sieging
+                        && let (Some(uuid), Some(alias)) = (player_uuid, alias)
+                        && kingdoms
+                            .record_siege_block(uuid, alias, ev.pos, day)
+                            .is_some()
+                    {
+                        send_war_notices(&mut kingdoms, &players, &clients);
+                        broadcast_kingdom_views(&kingdoms, &players, &clients);
+                    }
         }
     }
 }

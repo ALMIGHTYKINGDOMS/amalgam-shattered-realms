@@ -1473,7 +1473,17 @@ impl KingdomManager {
         day: u64,
     ) -> Option<SiegeOutcome> {
         let attacker_id = self.kingdom_of(actor_uuid)?.id;
-        let defender_id = self.claim_at(pos)?.id;
+        let defender = self.claim_at(pos)?;
+        let defender_id = defender.id;
+        let target_claim = if defender.claim.contains(pos) {
+            defender.claim
+        } else {
+            defender
+                .towns
+                .iter()
+                .find(|town| town.claim.contains(pos))?
+                .claim
+        };
         if attacker_id == defender_id {
             return None;
         }
@@ -1496,7 +1506,8 @@ impl KingdomManager {
             (war.siege_score, war.capture_score)
         };
         if score >= capture_score {
-            let (defender_removed, new_capital) = self.complete_capture(war_index, day);
+            let (defender_removed, new_capital) =
+                self.complete_capture(war_index, day, target_claim);
             Some(SiegeOutcome {
                 kingdom_id: attacker_id,
                 defender_id,
@@ -1527,7 +1538,12 @@ impl KingdomManager {
     /// Flip a captured claim to the attacker. Buildings remain in the captured
     /// town. If the defender lost its capital, the next town becomes the home
     /// town and capital; with no towns left the kingdom falls.
-    fn complete_capture(&mut self, war_index: usize, day: u64) -> (bool, Option<Vec3<i32>>) {
+    fn complete_capture(
+        &mut self,
+        war_index: usize,
+        day: u64,
+        target_claim: LandClaim,
+    ) -> (bool, Option<Vec3<i32>>) {
         let war = self.wars.remove(war_index);
         self.army_orders.remove(&war.attacker_id);
         self.army_orders.remove(&war.defender_id);
@@ -1538,7 +1554,7 @@ impl KingdomManager {
         };
         let captured = {
             let defender = &mut self.kingdoms[defender_idx];
-            if defender.claim == war.target_claim {
+            if defender.claim == target_claim {
                 let town = KingdomTown {
                     claim: defender.claim,
                     farms: std::mem::take(&mut defender.farms),
@@ -1568,7 +1584,7 @@ impl KingdomManager {
             } else if let Some(town_idx) = defender
                 .towns
                 .iter()
-                .position(|town| town.claim == war.target_claim)
+                .position(|town| town.claim == target_claim)
             {
                 (Some(defender.towns.remove(town_idx)), false, true)
             } else {
@@ -1584,12 +1600,20 @@ impl KingdomManager {
         if let Some(town) = captured_town {
             if let Some(attacker) = self.kingdom_by_id_mut(war.attacker_id) {
                 attacker.towns.push(town);
-                attacker.push_log(day, KingdomLogKind::ClaimCaptured, war.defender_name.clone());
+                attacker.push_log(
+                    day,
+                    KingdomLogKind::ClaimCaptured,
+                    format!("from {}", war.defender_name),
+                );
             }
         }
         if !defender_removed {
             if let Some(defender) = self.kingdom_by_id_mut(war.defender_id) {
-                defender.push_log(day, KingdomLogKind::ClaimCaptured, war.attacker_name.clone());
+                defender.push_log(
+                    day,
+                    KingdomLogKind::ClaimCaptured,
+                    format!("by {}", war.attacker_name),
+                );
                 if capital_moved
                     && let Some(capital) = new_capital
                 {
@@ -3142,7 +3166,7 @@ mod tests {
             .log
             .iter()
             .any(|entry| entry.kind == KingdomLogKind::ClaimCaptured
-                && entry.detail == "Bob's Kingdom"));
+                && entry.detail == "from Bob's Kingdom"));
         assert_eq!(
             manager.claim_at(pos).map(|kingdom| kingdom.id),
             Some(ka_id)
@@ -3158,7 +3182,7 @@ mod tests {
             .log
             .iter()
             .any(|entry| entry.kind == KingdomLogKind::ClaimCaptured
-                && entry.detail == "Alice's Kingdom"));
+                && entry.detail == "by Alice's Kingdom"));
         assert!(defender
             .log
             .iter()
@@ -3206,6 +3230,88 @@ mod tests {
             .take_war_notices()
             .iter()
             .any(|notice| notice.recipients.contains(&e)));
+        let _ = fs::remove_dir_all(&dir2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn war_capture_flips_actual_attacked_claim_not_stale_target() {
+        // A resized primary claim still flips the land the attacker sieged.
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let ka_id = manager.kingdom_of(a).unwrap().id;
+        manager.kingdom_by_id_mut(ka_id).unwrap().treasury = 100;
+        manager.declare_war(a, kb.id, 10).unwrap();
+        assert_eq!(manager.resize_claim(b, 25), Ok(25));
+        for _ in 0..9 {
+            manager
+                .record_siege_block(a, "Alice", Vec3::new(70, 0, 64), 10)
+                .unwrap();
+        }
+        let outcome = manager
+            .record_siege_block(a, "Alice", Vec3::new(70, 0, 64), 10)
+            .unwrap();
+        assert!(outcome.captured);
+        assert!(outcome.defender_removed);
+        let attacker = manager.kingdom_of(a).unwrap();
+        assert_eq!(attacker.towns.len(), 1);
+        assert_eq!(
+            attacker.towns[0].claim,
+            LandClaim::new(Vec3::new(65, 0, 64), 25)
+        );
+
+        // Sieging a captured town flips that town, not the defender's home.
+        let dir2 = temp_data_dir();
+        let mut manager = manager_at(&dir2);
+        let d = Uuid::new_v4();
+        let e = Uuid::new_v4();
+        manager
+            .found_kingdom(d, "Dana".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let ke = manager
+            .found_kingdom(e, "Eli".to_string(), Vec3::new(65, 0, 64), 24, 10)
+            .unwrap();
+        let kd_id = manager.kingdom_of(d).unwrap().id;
+        manager.kingdom_by_id_mut(kd_id).unwrap().treasury = 100;
+        {
+            let defender = manager.kingdom_by_id_mut(ke.id).unwrap();
+            defender.capital = Some(Vec3::new(66, 0, 64));
+            defender.towns = vec![KingdomTown {
+                claim: LandClaim::new(Vec3::new(200, 0, 64), 24),
+                farms: vec![Vec3::new(201, 0, 64)],
+                villagers: 2,
+                capital: Some(Vec3::new(202, 0, 64)),
+                barracks: None,
+                storehouse_upgrade: None,
+            }];
+        }
+        manager.declare_war(d, ke.id, 10).unwrap();
+        for _ in 0..9 {
+            manager
+                .record_siege_block(d, "Dana", Vec3::new(200, 0, 64), 10)
+                .unwrap();
+        }
+        let outcome = manager
+            .record_siege_block(d, "Dana", Vec3::new(200, 0, 64), 10)
+            .unwrap();
+        assert!(outcome.captured);
+        assert!(!outcome.defender_removed);
+        let attacker = manager.kingdom_of(d).unwrap();
+        assert_eq!(attacker.towns.len(), 1);
+        assert_eq!(attacker.towns[0].claim.center, Vec3::new(200, 0, 64));
+        assert_eq!(attacker.towns[0].capital, Some(Vec3::new(202, 0, 64)));
+        let defender = manager.kingdom_of(e).unwrap();
+        assert_eq!(defender.claim.center, Vec3::new(65, 0, 64));
+        assert_eq!(defender.capital, Some(Vec3::new(66, 0, 64)));
+        assert!(defender.towns.is_empty());
         let _ = fs::remove_dir_all(&dir2);
         let _ = fs::remove_dir_all(&dir);
     }
