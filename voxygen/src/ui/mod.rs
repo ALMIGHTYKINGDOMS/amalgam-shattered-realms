@@ -24,7 +24,7 @@ pub use widgets::{
     outlined_text::OutlinedText,
     radio_list::RadioList,
     rich_text::RichText,
-    slot,
+    seam_text, slot,
     toggle_button::ToggleButton,
     tooltip::{Tooltip, TooltipManager, Tooltipable},
 };

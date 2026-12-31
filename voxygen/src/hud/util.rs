@@ -113,6 +113,7 @@ pub fn describe<'a, I: ItemDesc + ?Sized>(
 
 pub fn kind_text<'a>(kind: &ItemKind, i18n: &'a Localization) -> Cow<'a, str> {
     match kind {
+        ItemKind::Block(_) => i18n.get_msg("common-kind-block"),
         ItemKind::Armor(armor) => armor_kind(armor, i18n),
         ItemKind::Tool(tool) => Cow::Owned(format!(
             "{} ({})",

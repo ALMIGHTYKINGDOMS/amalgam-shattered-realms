@@ -400,25 +400,15 @@ impl Server {
         state.ecs_mut().insert(server_event_metrics);
         state.ecs_mut().insert(gameplay_metrics);
         state.ecs_mut().insert(query_server_metrics);
-        if settings.experimental_terrain_persistence {
-            #[cfg(feature = "persistent_world")]
-            {
-                warn!(
-                    "Experimental terrain persistence support is enabled. This feature may break, \
-                     be disabled, or otherwise change under your feet at *any time*. \
-                     Additionally, it is expected to be replaced in the future *without* \
-                     migration or warning. You have been warned."
-                );
-                state
-                    .ecs_mut()
-                    .insert(TerrainPersistence::new(data_dir.to_owned()));
-            }
-            #[cfg(not(feature = "persistent_world"))]
-            error!(
-                "Experimental terrain persistence support was requested, but the server was not \
-                 compiled with the feature. Terrain modifications will *not* be persisted."
-            );
-        }
+        #[cfg(feature = "persistent_world")]
+        let terrain_world_id = {
+            let terrain_persistence = TerrainPersistence::new(data_dir.to_owned());
+            let world_id = terrain_persistence.world_id();
+            state.ecs_mut().insert(terrain_persistence);
+            world_id
+        };
+        #[cfg(not(feature = "persistent_world"))]
+        let terrain_world_id = common::uuid::Uuid::nil();
         {
             let pool = state.ecs_mut().write_resource::<SlowJobPool>();
             pool.configure("CHUNK_DROP", |_n| 1);
@@ -454,6 +444,7 @@ impl Server {
 
         state.ecs_mut().insert(CharacterLoader::new(
             Arc::<RwLock<DatabaseSettings>>::clone(&database_settings),
+            terrain_world_id,
         )?);
 
         // System schedulers to control execution of systems
@@ -1120,7 +1111,12 @@ impl Server {
                         },
                         CharacterScreenResponseKind::CharacterData(result) => {
                             match *result {
-                                Ok((character_data, skill_set_persistence_load_error)) => {
+                                Ok((
+                                    character_id,
+                                    character_data,
+                                    skill_set_persistence_load_error,
+                                    terrain_edit_cursor,
+                                )) => {
                                     let PersistedComponents {
                                         body,
                                         hardcore,
@@ -1147,6 +1143,8 @@ impl Server {
                                     // just handle it here.
                                     self.state.emit_event_now(UpdateCharacterDataEvent {
                                         entity: response.target_entity,
+                                        character_id,
+                                        terrain_edit_cursor,
                                         components: character_data,
                                         metadata: skill_set_persistence_load_error,
                                     })
@@ -1810,7 +1808,10 @@ impl Drop for Server {
             .try_fetch_mut::<TerrainPersistence>()
             .map(|mut terrain_persistence| {
                 info!("Unloading terrain persistence...");
-                terrain_persistence.unload_all()
+                terrain_persistence.unload_all();
+                if let Err(error) = terrain_persistence.flush() {
+                    error!(?error, "Failed to flush terrain persistence during shutdown");
+                }
             });
 
         #[cfg(feature = "worldgen")]

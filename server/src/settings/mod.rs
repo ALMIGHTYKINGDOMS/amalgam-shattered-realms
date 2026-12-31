@@ -105,6 +105,12 @@ pub struct GameplaySettings {
     #[serde(default)]
     // explosion_burn_marks by players
     pub explosion_burn_marks: bool,
+    /// Who may place and mine ordinary terrain blocks.
+    #[serde(default)]
+    pub player_edit_policy: PlayerEditPolicy,
+    /// Server limits for ordinary player terrain edits.
+    #[serde(default)]
+    pub player_edit_limits: PlayerEditLimits,
 }
 
 impl Default for GameplaySettings {
@@ -112,6 +118,43 @@ impl Default for GameplaySettings {
         Self {
             battle_mode: ServerBattleMode::default(),
             explosion_burn_marks: true,
+            player_edit_policy: PlayerEditPolicy::default(),
+            player_edit_limits: PlayerEditLimits::default(),
+        }
+    }
+}
+
+/// Permission policy for ordinary player terrain edits (building and mining).
+///
+/// Singleplayer worlds use `ServerWide`. Network servers default to `Disabled`,
+/// so only administrators in build mode can change terrain until the operator
+/// picks a wider policy. `BuildAreas` reuses the `CanBuild` area grants made
+/// with `/permit_build`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlayerEditPolicy {
+    /// Ordinary players cannot edit terrain.
+    #[default]
+    Disabled,
+    /// Any player may edit terrain anywhere in the world.
+    ServerWide,
+    /// Players may edit terrain only inside their granted build areas.
+    BuildAreas,
+}
+
+/// Read-only server limits for ordinary player terrain edits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerEditLimits {
+    /// Maximum edit requests one player may make per second.
+    pub max_edits_per_second: u32,
+    /// Maximum terrain edit records kept in the world journal.
+    pub max_stored_edits: u64,
+}
+
+impl Default for PlayerEditLimits {
+    fn default() -> Self {
+        Self {
+            max_edits_per_second: 8,
+            max_stored_edits: 100_000,
         }
     }
 }
@@ -194,11 +237,6 @@ pub struct Settings {
     pub max_player_for_kill_broadcast: Option<usize>,
     pub calendar_mode: CalendarMode,
 
-    /// Experimental feature. No guaranteed forwards-compatibility, may be
-    /// removed at *any time* with no migration.
-    #[serde(default, skip_serializing)]
-    pub experimental_terrain_persistence: bool,
-
     #[serde(default)]
     pub gameplay: GameplaySettings,
     #[serde(default)]
@@ -231,7 +269,6 @@ impl Default for Settings {
             calendar_mode: CalendarMode::Auto,
             client_timeout: Duration::from_secs(40),
             max_player_for_kill_broadcast: None,
-            experimental_terrain_persistence: false,
             gameplay: GameplaySettings::default(),
             moderation: ModerationSettings::default(),
             world: WorldSettings::default(),
@@ -290,7 +327,7 @@ impl Settings {
     /// path: Directory that contains the server config directory
     pub fn singleplayer(path: &Path) -> Self {
         let load = Self::load(path);
-        Self {
+        let mut settings = Self {
             // BUG: theoretically another process can grab the port between here and server
             // creation, however the time window is quite small.
             gameserver_protocols: vec![Protocol::Tcp {
@@ -311,7 +348,11 @@ impl Settings {
             max_view_distance: None,
             client_timeout: Duration::from_secs(180),
             ..load // Fill in remaining fields from server_settings.ron.
-        }
+        };
+        // Singleplayer worlds let the controlling character build and mine by
+        // default; network servers keep the `Disabled` default from settings.
+        settings.gameplay.player_edit_policy = PlayerEditPolicy::ServerWide;
+        settings
     }
 
     fn get_settings_path(path: &Path) -> PathBuf {

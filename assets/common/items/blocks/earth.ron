@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Packed Earth",
+    legacy_description: "A compact block of warm, dense earth.",
+    kind: Block((
+        block: (kind: Earth, data: [91, 63, 43]),
+        require_replaceable_target: true,
+    )),
+    quality: Low,
+    tags: [],
+)

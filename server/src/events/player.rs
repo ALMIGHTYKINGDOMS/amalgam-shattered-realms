@@ -380,6 +380,20 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         })
                         .collect();
 
+                    #[cfg(feature = "persistent_world")]
+                    let (terrain_world_id, terrain_edit_cursor) = {
+                        let terrain_persistence = state
+                            .ecs()
+                            .read_resource::<crate::terrain_persistence::TerrainPersistence>();
+                        (
+                            terrain_persistence.world_id(),
+                            terrain_persistence.latest_sequence(),
+                        )
+                    };
+                    #[cfg(not(feature = "persistent_world"))]
+                    let (terrain_world_id, terrain_edit_cursor) =
+                        (common::uuid::Uuid::nil(), 0);
+
                     character_updater.add_pending_logout_update((
                         char_id,
                         skill_set.clone(),
@@ -388,6 +402,8 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         waypoint,
                         active_abilities.clone(),
                         map_marker,
+                        terrain_world_id,
+                        terrain_edit_cursor,
                     ));
                 }
             },

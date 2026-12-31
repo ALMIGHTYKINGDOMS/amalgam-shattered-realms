@@ -13,6 +13,7 @@ use crate::{
         ImageFrame, ItemTooltip, ItemTooltipManager, ItemTooltipable, Tooltip, TooltipManager,
         Tooltipable,
         fonts::Fonts,
+        seam_text,
         slot::{ContentSize, SlotMaker},
     },
 };
@@ -1195,8 +1196,8 @@ impl Widget for Crafting<'_> {
                 if item.is_some() && traits.len() == 1 {
                     let text = format!(
                         "{} {}",
-                        self.localized_strings.get_msg(label_key).to_string(),
-                        traits[0].name()
+                        self.localized_strings.get_msg(label_key),
+                        seam_text::trait_name(&self.localized_strings, traits[0])
                     );
                     Text::new(text.as_str())
                         .top_left_with_margins_on(state.ids.align_ing, y, 12.0)
@@ -1219,6 +1220,7 @@ impl Widget for Crafting<'_> {
                     let width = (248.0 - 4.0 * (n.saturating_sub(1) as f64)) / n as f64;
                     for (j, trait_) in traits.iter().enumerate() {
                         let selected = seam_traits[i] == Some(*trait_);
+                        let trait_label = seam_text::trait_name(&self.localized_strings, *trait_);
                         if Button::image(if selected {
                             self.imgs.button_press
                         } else {
@@ -1227,7 +1229,7 @@ impl Widget for Crafting<'_> {
                         .w_h(width, 20.0)
                         .hover_image(self.imgs.button_hover)
                         .press_image(self.imgs.button_press)
-                        .label(trait_.name())
+                        .label(&trait_label)
                         .label_y(conrod_core::position::Relative::Scalar(1.0))
                         .label_color(TEXT_COLOR)
                         .label_font_size(self.fonts.cyri.scale(10))
@@ -1325,7 +1327,7 @@ impl Widget for Crafting<'_> {
                                 second_trait,
                                 seam_temper,
                             )
-                            .map_err(|err| err.to_string())
+                            .map_err(|err| seam_text::error_text(&self.localized_strings, &err))
                         }
                     },
                     (Some(_), Some(_), _, _) => Err(self
@@ -1338,7 +1340,11 @@ impl Widget for Crafting<'_> {
                         .to_string()),
                 };
             let (mut preview_text, preview_ok, preview_color) = match &seam_outcome {
-                Ok(seam) => (seam.summary_lines().join("\n"), true, TEXT_COLOR),
+                Ok(seam) => (
+                    seam_text::seam_summary_lines(&self.localized_strings, seam).join("\n"),
+                    true,
+                    TEXT_COLOR,
+                ),
                 Err(err) => (err.clone(), false, TEXT_DULL_RED_COLOR),
             };
             if !craft_at_anvil {

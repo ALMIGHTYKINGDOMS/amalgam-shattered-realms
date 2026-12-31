@@ -31,10 +31,8 @@ pub type TerrainPersistenceData<'a> = Option<Write<'a, TerrainPersistence>>;
 #[cfg(not(feature = "persistent_world"))]
 pub type TerrainPersistenceData<'a> = core::marker::PhantomData<&'a mut ()>;
 
-// NOTE: These writes are considered "rare", meaning (currently) that they are
-// admin-gated features that players shouldn't normally access, and which we're
-// not that concerned about the performance of when two players try to use them
-// at once.
+// NOTE: Terrain edits are serialized through this lock so journal commits and
+// same-tick block updates remain ordered.
 //
 // In such cases, we're okay putting them behind a mutex and penalizing the
 // system if they're actually used concurrently by lots of users.  Please do not
@@ -172,15 +170,43 @@ impl Sys {
                             .and_then(|_| terrain.get(pos).ok())
                         {
                             let new_block = old_block.into_vacant();
-                            // Take the rare writes lock as briefly as possible.
                             let mut guard = rare_writes.lock();
-                            let _was_set = guard.block_changes.try_set(pos, new_block).is_some();
-                            #[cfg(feature = "persistent_world")]
-                            if _was_set
-                                && let Some(terrain_persistence) =
-                                    guard._terrain_persistence.as_mut()
-                            {
-                                terrain_persistence.set_block(pos, new_block);
+                            if guard.block_changes.can_set_block(pos) {
+                                #[cfg(feature = "persistent_world")]
+                                let persisted = guard._terrain_persistence.as_mut().is_some_and(
+                                    |terrain_persistence| {
+                                        terrain_persistence
+                                            .commit(crate::terrain_persistence::TerrainEditRecord {
+                                                world_id: common::uuid::Uuid::nil(),
+                                                sequence: 0,
+                                                actor: format!("entity:{entity:?}"),
+                                                character_id: None,
+                                                timestamp_millis: 0,
+                                                blocks: vec![
+                                                    crate::terrain_persistence::BlockMutation {
+                                                        pos,
+                                                        before: *old_block,
+                                                        after: new_block,
+                                                    },
+                                                ],
+                                                inventory_delta: None,
+                                            })
+                                            .map(|_| ())
+                                            .inspect_err(|error| {
+                                                warn!(
+                                                    ?error,
+                                                    ?pos,
+                                                    "Could not persist terrain mining edit"
+                                                )
+                                            })
+                                            .is_ok()
+                                    },
+                                );
+                                #[cfg(not(feature = "persistent_world"))]
+                                let persisted = true;
+                                if persisted {
+                                    guard.block_changes.set(pos, new_block);
+                                }
                             }
                         }
                     }
@@ -199,15 +225,46 @@ impl Sys {
                             .filter(|aabb| aabb.contains_point(pos))
                             .is_some()
                         {
-                            // Take the rare writes lock as briefly as possible.
+                            let Some(old_block) = terrain.get(pos).ok().copied() else {
+                                continue;
+                            };
                             let mut guard = rare_writes.lock();
-                            let _was_set = guard.block_changes.try_set(pos, new_block).is_some();
-                            #[cfg(feature = "persistent_world")]
-                            if _was_set
-                                && let Some(terrain_persistence) =
-                                    guard._terrain_persistence.as_mut()
-                            {
-                                terrain_persistence.set_block(pos, new_block);
+                            if guard.block_changes.can_set_block(pos) {
+                                #[cfg(feature = "persistent_world")]
+                                let persisted = guard._terrain_persistence.as_mut().is_some_and(
+                                    |terrain_persistence| {
+                                        terrain_persistence
+                                            .commit(crate::terrain_persistence::TerrainEditRecord {
+                                                world_id: common::uuid::Uuid::nil(),
+                                                sequence: 0,
+                                                actor: format!("entity:{entity:?}"),
+                                                character_id: None,
+                                                timestamp_millis: 0,
+                                                blocks: vec![
+                                                    crate::terrain_persistence::BlockMutation {
+                                                        pos,
+                                                        before: old_block,
+                                                        after: new_block,
+                                                    },
+                                                ],
+                                                inventory_delta: None,
+                                            })
+                                            .map(|_| ())
+                                            .inspect_err(|error| {
+                                                warn!(
+                                                    ?error,
+                                                    ?pos,
+                                                    "Could not persist terrain placement edit"
+                                                )
+                                            })
+                                            .is_ok()
+                                    },
+                                );
+                                #[cfg(not(feature = "persistent_world"))]
+                                let persisted = true;
+                                if persisted {
+                                    guard.block_changes.set(pos, new_block);
+                                }
                             }
                         }
                     }

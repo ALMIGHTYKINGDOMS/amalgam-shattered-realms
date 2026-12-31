@@ -101,6 +101,7 @@ common-kind-glider = Glider
 common-kind-consumable = Consumable
 common-kind-utility = Utility
 common-kind-ingredient = Ingredient
+common-kind-block = Placeable Block
 common-kind-recipegroup = Recipes
 common-kind-quest = Quest
 common-kind-lantern = Lantern

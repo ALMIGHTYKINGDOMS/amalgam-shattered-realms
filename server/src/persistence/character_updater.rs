@@ -29,6 +29,8 @@ pub type CharacterUpdateData = (
     Option<comp::Waypoint>,
     comp::ability::ActiveAbilities,
     Option<comp::MapMarker>,
+    common::uuid::Uuid,
+    u64,
 );
 
 pub type PetPersistenceData = (comp::Pet, comp::Body, comp::Stats);
@@ -430,6 +432,8 @@ fn execute_batch_update(
             waypoint,
             active_abilities,
             map_marker,
+            world_id,
+            terrain_edit_cursor,
         )) => super::character::update(
             character_id,
             stats,
@@ -438,6 +442,8 @@ fn execute_batch_update(
             waypoint,
             active_abilities,
             map_marker,
+            world_id,
+            terrain_edit_cursor,
             &mut transaction,
         ),
         DatabaseActionKind::DeleteCharacter {

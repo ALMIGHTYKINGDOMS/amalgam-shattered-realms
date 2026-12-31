@@ -63,6 +63,8 @@ ItemDef(
             "bronze_weapons",
             "wood_weapons",
             "shield",
+            "block_wood_planks",
+            "block_stone",
             // Materials
             "tin_ingot",
             "copper_ingot",

@@ -64,6 +64,7 @@ impl From<&Item> for Body {
     fn from(item: &Item) -> Self {
         match &*item.kind() {
             ItemKind::Tool(Tool { kind, .. }) => Body::Tool(*kind),
+            ItemKind::Block(_) => Body::Ingredient,
             ItemKind::ModularComponent(_) => Body::ModularComponent,
             ItemKind::Lantern(_) => Body::Lantern,
             ItemKind::Glider => Body::Glider,

@@ -10,6 +10,8 @@
 
 **Spec:** [docs/superpowers/specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md](../specs/2026-12-30-sandbox-editing-and-terrain-persistence-design.md)
 
+**Progress (2026-12-31):** Tasks 1-3 are in the working tree and pass `cargo check --offline -p veloren-server-cli -p veloren-voxygen`. They were not run or tested in a game. Task 4 (player placement intent), Task 5 (natural terrain mining), Task 6 policy enforcement in the edit handler, Task 7 rollback, and Task 8 roadmap alignment are open; Task 6's settings fields exist.
+
 ## Global Constraints
 
 - Keep the existing `Block` encoding and world generation unchanged.
@@ -56,14 +58,14 @@
 - `TerrainEditStore::apply_changes(chunk_key, chunk)` replays committed changes for a generated chunk.
 - `TerrainEditStore::unload_chunk(chunk_key)` snapshots the chunk; `TerrainEditStore::flush()` flushes the journal.
 
-- [ ] Add a versioned, length-framed journal record with a checksum and a monotonically increasing sequence.
-- [ ] Store a stable world UUID and terrain schema version in a manifest under the selected terrain root.
-- [ ] Replay complete records at startup, report and ignore only a truncated final record, and preserve corrupt snapshots under a distinct backup name.
-- [ ] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history.
-- [ ] Import existing `chunk_<x>_<y>.dat` files once, and mark migration complete only after the imported data can be reopened.
-- [ ] Remove the experimental-only startup warning and make persistence initialize through the standard server startup path.
-- [ ] Keep `VELOREN_TERRAIN` as the explicit terrain storage root and place each world under its UUID.
-- [ ] Flush the store during `Server::cleanup` and server shutdown; refuse new edits after a storage failure until it recovers.
+- [x] Add a versioned, length-framed journal record with a checksum and a monotonically increasing sequence.
+- [x] Store a stable world UUID and terrain schema version in a manifest under the selected terrain root.
+- [x] Replay complete records at startup, report and ignore only a truncated final record, and preserve corrupt snapshots under a distinct backup name.
+- [ ] Compact records into atomic chunk snapshots while retaining three valid snapshots and the configured rollback history. (Partly done 2026-12-31: unload snapshots keep three valid backups; the configurable rollback window waits for Task 7.)
+- [x] Import existing `chunk_<x>_<y>.dat` files once, and mark migration complete only after the imported data can be reopened.
+- [x] Remove the experimental-only startup warning and make persistence initialize through the standard server startup path.
+- [x] Keep `VELOREN_TERRAIN` as the explicit terrain storage root and place each world under its UUID.
+- [x] Flush the store during `Server::cleanup` and server shutdown; refuse new edits after a storage failure until it recovers.
 
 ### Task 2: Reconcile Committed Inventory Deltas With Character Saves
 
@@ -82,12 +84,12 @@
 - Character updates persist the cursor in the same SQLite transaction as inventory items.
 - `InventoryDelta` identifies an inventory slot, item definition ID, and signed item count; reconciliation applies only records after that character’s cursor.
 
-- [ ] Add the cursor table migration with a composite primary key on character and world.
-- [ ] Load each character’s saved cursor in `load_character_data` and include it in the character data result.
-- [ ] Apply that character’s pending journal deltas before `handle_loaded_character_data` allows the character to control the entity.
-- [ ] Extend `CharacterUpdateData` and `character::update` so inventory and cursor save in the same transaction.
-- [ ] Retain journal entries for offline characters until their cursors advance or those characters are deleted.
-- [ ] Remove all pending edit cursor rows when `delete_character` removes a character.
+- [x] Add the cursor table migration with a composite primary key on character and world.
+- [x] Load each character’s saved cursor in `load_character_data` and include it in the character data result.
+- [x] Apply that character’s pending journal deltas before `handle_loaded_character_data` allows the character to control the entity.
+- [x] Extend `CharacterUpdateData` and `character::update` so inventory and cursor save in the same transaction.
+- [x] Retain journal entries for offline characters until their cursors advance or those characters are deleted. (Records stay in the journal; pruning old records is not implemented yet.)
+- [x] Remove all pending edit cursor rows when `delete_character` removes a character.
 
 ### Task 3: Add Data-Defined Placeable Block Items
 
@@ -104,11 +106,11 @@
 - `BlockItem::to_block() -> Block` returns the only block value permitted by that item.
 - `Item::block_placement() -> Option<Block>` exposes the placeable value without allowing client payloads to choose it.
 
-- [ ] Define the serializable block item payload and reject invalid combinations such as a filled kind paired with sprite-only placement data.
-- [ ] Update item category, durability, tags, tooltip, and match behavior for `ItemKind::Block`.
-- [ ] Add placeable definitions for the initial soil, sand, stone, and wood construction materials using existing Amalgam identifiers and colors.
-- [ ] Add recipes that convert the existing gatherable materials into those block items.
-- [ ] Add item images and item manifest entries so blocks display as inventory stacks in the current HUD.
+- [x] Define the serializable block item payload and reject invalid combinations such as a filled kind paired with sprite-only placement data.
+- [x] Update item category, durability, tags, tooltip, and match behavior for `ItemKind::Block`.
+- [x] Add placeable definitions for the initial soil, sand, stone, and wood construction materials using existing Amalgam identifiers and colors.
+- [ ] Add recipes that convert the existing gatherable materials into those block items. (Partly done 2026-12-31: wood planks come from logs and stone blocks from stones. Packed earth, turf, and sand blocks have no source material until Task 5 adds natural-block drops.)
+- [x] Add item images and item manifest entries so blocks display as inventory stacks in the current HUD.
 
 ### Task 4: Route Player Placement Through a Server-Validated Intent
 

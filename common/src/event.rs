@@ -229,6 +229,8 @@ pub struct InitializeSpectatorEvent(pub EcsEntity, pub crate::ViewDistances);
 
 pub struct UpdateCharacterDataEvent {
     pub entity: EcsEntity,
+    pub character_id: CharacterId,
+    pub terrain_edit_cursor: u64,
     pub components: (
         comp::Body,
         Option<comp::Hardcore>,

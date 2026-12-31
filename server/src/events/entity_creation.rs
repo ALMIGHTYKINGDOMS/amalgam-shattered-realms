@@ -1,3 +1,5 @@
+#[cfg(feature = "persistent_world")]
+use crate::TerrainPersistence;
 use crate::{
     CharacterUpdater, Server, StateExt, client::Client, events::player::handle_exit_ingame,
     persistence::PersistedComponents, pet::tame_pet, presence::RepositionToFreeSpace, sys,
@@ -34,7 +36,7 @@ use common::{
 };
 use common_net::{msg::ServerGeneral, sync::WorldSyncExt};
 use specs::{Builder, Entity as EcsEntity, WorldExt};
-use std::time::Duration;
+use std::{num::NonZeroU32, time::Duration};
 use vek::{Rgb, Vec3};
 
 use super::group_manip::update_map_markers;
@@ -77,16 +79,44 @@ pub fn handle_initialize_spectator(server: &mut Server, ev: InitializeSpectatorE
 }
 
 pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterDataEvent) {
+    let (
+        body,
+        hardcore,
+        stats,
+        skill_set,
+        mut inventory,
+        waypoint,
+        pets,
+        active_abilities,
+        map_marker,
+    ) = ev.components;
+    #[cfg(feature = "persistent_world")]
+    if let Err(error) = reconcile_terrain_inventory(
+        server,
+        ev.character_id,
+        ev.terrain_edit_cursor,
+        &mut inventory,
+    ) {
+        tracing::error!(?error, ?ev.character_id, "Could not reconcile durable terrain inventory edits");
+        server.notify_client(
+            ev.entity,
+            ServerGeneral::CharacterDataLoadResult(Err(format!(
+                "Could not restore inventory after a world edit: {error}"
+            ))),
+        );
+        handle_exit_ingame(server, ev.entity, false);
+        return;
+    }
     let loaded_components = PersistedComponents {
-        body: ev.components.0,
-        hardcore: ev.components.1,
-        stats: ev.components.2,
-        skill_set: ev.components.3,
-        inventory: ev.components.4,
-        waypoint: ev.components.5,
-        pets: ev.components.6,
-        active_abilities: ev.components.7,
-        map_marker: ev.components.8,
+        body,
+        hardcore,
+        stats,
+        skill_set,
+        inventory,
+        waypoint,
+        pets,
+        active_abilities,
+        map_marker,
     };
     if let Some(marker) = loaded_components.map_marker {
         server.notify_client(
@@ -109,6 +139,61 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         ServerGeneral::CharacterDataLoadResult(Ok(ev.metadata))
     };
     server.notify_client(ev.entity, result_msg);
+}
+
+#[cfg(feature = "persistent_world")]
+fn reconcile_terrain_inventory(
+    server: &Server,
+    character_id: common::character::CharacterId,
+    after_sequence: u64,
+    inventory: &mut Inventory,
+) -> Result<(), String> {
+    let records = {
+        let terrain_persistence = server
+            .state
+            .ecs()
+            .try_fetch::<TerrainPersistence>()
+            .ok_or_else(|| "Terrain storage is unavailable".to_owned())?;
+        terrain_persistence.pending_inventory_deltas(character_id.0, after_sequence)
+    };
+    let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+    let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+    for record in records {
+        let Some(delta) = record.inventory_delta else {
+            continue;
+        };
+        if delta.amount < 0 {
+            let amount = delta
+                .amount
+                .checked_abs()
+                .ok_or_else(|| "Invalid inventory edit count".to_owned())?
+                as u32;
+            let slot = common::comp::inventory::slot::InvSlotId::new(
+                (delta.slot >> 16) as u16,
+                delta.slot as u16,
+            );
+            let item = inventory
+                .get(slot)
+                .ok_or_else(|| "An edited inventory slot is empty".to_owned())?;
+            if item.item_definition_id().itemdef_id() != Some(delta.item_definition.as_str())
+                || item.amount() < amount
+            {
+                return Err("Saved inventory no longer matches a durable world edit".into());
+            }
+            inventory
+                .take_amount(slot, NonZeroU32::new(amount).unwrap(), &ability_map, &msm)
+                .ok_or_else(|| "Could not consume a durable world edit item".to_owned())?;
+        } else if delta.amount > 0 {
+            let mut item = comp::Item::new_from_asset(&delta.item_definition)
+                .map_err(|error| format!("Could not restore an inventory item: {error:?}"))?;
+            item.set_amount(delta.amount as u32)
+                .map_err(|error| format!("Could not restore an inventory stack: {error:?}"))?;
+            inventory
+                .push(item)
+                .map_err(|_| "Inventory is full while restoring a world edit".to_owned())?;
+        }
+    }
+    Ok(())
 }
 
 pub fn handle_create_npc(server: &mut Server, ev: CreateNpcEvent) -> EcsEntity {

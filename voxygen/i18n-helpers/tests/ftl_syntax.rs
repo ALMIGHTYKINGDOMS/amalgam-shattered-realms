@@ -1,10 +1,16 @@
-//! Parses the priority-locale files that carry the Amalgam account notice.
+//! Parses the locale files that carry the Amalgam account notice and the
+//! Seamcraft text, and every other Fluent file in the locale tree.
 //!
 //! The client loads these files with Fluent at runtime. This test parses them
 //! with the Fluent syntax parser, so a syntax error fails CI instead of the
 //! game.
 
 use fluent_syntax::ast::{Attribute, Entry, Message, Pattern, PatternElement, Term};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 const PRIORITY_FILES: &[(&str, &str)] = &[
     (
@@ -101,4 +107,146 @@ fn priority_locale_main_files_parse_and_define_amalgam_texts() {
             "{locale}: loading-tips.a14 does not name Amalgam"
         );
     }
+}
+const SEAMCRAFT_KEYS: &[&str] = &[
+    "hud-crafting-tabs-seamcraft",
+    "hud-crafting-seamcraft-title",
+    "hud-crafting-seamcraft-desc",
+    "hud-crafting-seamcraft-first",
+    "hud-crafting-seamcraft-first-hint",
+    "hud-crafting-seamcraft-second",
+    "hud-crafting-seamcraft-second-hint",
+    "hud-crafting-seamcraft-first-trait",
+    "hud-crafting-seamcraft-second-trait",
+    "hud-crafting-seamcraft-temper",
+    "hud-crafting-seamcraft-stable",
+    "hud-crafting-seamcraft-overcharged",
+    "hud-crafting-seamcraft-place-items",
+    "hud-crafting-seamcraft-choose-trait",
+    "hud-crafting-seamcraft-different-items",
+    "hud-crafting-seamcraft-inventory-only",
+    "hud-crafting-seamcraft-needs-anvil",
+    "hud-crafting-seamcraft-fuse",
+    "hud-crafting-seamcraft-trait-keen",
+    "hud-crafting-seamcraft-trait-relentless",
+    "hud-crafting-seamcraft-trait-emberbound",
+    "hud-crafting-seamcraft-trait-tidetouched",
+    "hud-crafting-seamcraft-trait-stonewrought",
+    "hud-crafting-seamcraft-trait-stormcalled",
+    "hud-crafting-seamcraft-trait-keen-desc",
+    "hud-crafting-seamcraft-trait-relentless-desc",
+    "hud-crafting-seamcraft-trait-emberbound-desc",
+    "hud-crafting-seamcraft-trait-tidetouched-desc",
+    "hud-crafting-seamcraft-trait-stonewrought-desc",
+    "hud-crafting-seamcraft-trait-stormcalled-desc",
+    "hud-crafting-seamcraft-tradeoff-keen",
+    "hud-crafting-seamcraft-tradeoff-relentless",
+    "hud-crafting-seamcraft-tradeoff-emberbound",
+    "hud-crafting-seamcraft-tradeoff-tidetouched",
+    "hud-crafting-seamcraft-tradeoff-stonewrought",
+    "hud-crafting-seamcraft-tradeoff-stormcalled",
+    "hud-crafting-seamcraft-tradeoff-overcharge",
+    "hud-crafting-seamcraft-tradeoff-line",
+    "hud-crafting-seamcraft-error-trait-not-on-first",
+    "hud-crafting-seamcraft-error-trait-not-on-second",
+    "hud-crafting-seamcraft-error-duplicate",
+    "hud-crafting-seamcraft-error-conflicting",
+    "hud-crafting-seamcraft-tooltip-traits",
+    "hud-crafting-seamcraft-tooltip-hint",
+];
+
+fn i18n_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/voxygen/i18n")
+}
+
+fn collect_ftl_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let mut entries = fs::read_dir(dir)
+        .unwrap_or_else(|error| panic!("{}: {error}", dir.display()))
+        .map(|entry| entry.unwrap().path())
+        .collect::<Vec<_>>();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_ftl_files(&path, out);
+        } else if path.extension().is_some_and(|extension| extension == "ftl") {
+            out.push(path);
+        }
+    }
+}
+
+/// Parse one Fluent file and return its message IDs. Panics on bad syntax or
+/// unparsed junk.
+fn parse_file_ids(path: &Path) -> Vec<String> {
+    let source =
+        fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let resource = fluent_syntax::parser::parse(source.as_str())
+        .unwrap_or_else(|(_, errors)| panic!("{}: {errors:?}", path.display()));
+    if resource
+        .body
+        .iter()
+        .any(|entry| matches!(entry, Entry::Junk { .. }))
+    {
+        panic!("{} contains unparsed junk", path.display());
+    }
+    resource
+        .body
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::Message(message) => Some(message.id.name.to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn all_locale_ftl_files_parse() {
+    let root = i18n_root();
+    let mut files = Vec::new();
+    collect_ftl_files(&root, &mut files);
+    assert!(
+        files.len() > 100,
+        "expected the full locale tree under {}, found {} files",
+        root.display(),
+        files.len()
+    );
+    for path in files {
+        parse_file_ids(&path);
+    }
+}
+
+#[test]
+fn every_locale_defines_seamcraft_text() {
+    let root = i18n_root();
+    let mut locales = fs::read_dir(&root)
+        .unwrap_or_else(|error| panic!("{}: {error}", root.display()))
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .collect::<Vec<_>>();
+    locales.sort();
+    assert!(
+        locales.len() >= 30,
+        "expected at least 30 locales, found {}",
+        locales.len()
+    );
+    let mut checked = 0;
+    for locale in locales {
+        let path = locale.join("hud").join("crafting.ftl");
+        // Some locale folders only carry a subset of the UI files.
+        if !path.is_file() {
+            continue;
+        }
+        checked += 1;
+        let ids = parse_file_ids(&path).into_iter().collect::<HashSet<_>>();
+        for key in SEAMCRAFT_KEYS {
+            assert!(
+                ids.contains(*key),
+                "{}: missing Seamcraft key {key}",
+                path.display()
+            );
+        }
+    }
+    assert!(
+        checked >= 30,
+        "expected at least 30 locale crafting files, checked {checked}"
+    );
 }

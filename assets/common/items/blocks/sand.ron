@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sand Block",
+    legacy_description: "A tightly packed block of fine golden sand.",
+    kind: Block((
+        block: (kind: Sand, data: [192, 164, 105]),
+        require_replaceable_target: true,
+    )),
+    quality: Low,
+    tags: [],
+)

@@ -1,4 +1,4 @@
-use super::image_frame::ImageFrame;
+use super::{image_frame::ImageFrame, seam_text};
 use crate::hud::{
     HudInfo, get_quality_col,
     img_ids::Imgs,
@@ -488,15 +488,14 @@ impl Widget for ItemTooltip<'_> {
         let (title, mut desc) = util::item_text(item, i18n, item_i18n);
         if let Some(seam) = item.seam() {
             desc.push_str("\n\n");
-            desc.push_str(&seam.summary_lines().join("\n"));
+            desc.push_str(&seam_text::seam_summary_lines(i18n, seam).join("\n"));
         } else if let ItemDefinitionId::Simple(id) = item.item_definition_id() {
             let item_def = Arc::<ItemDef>::load_expect_cloned(id.as_ref());
             if !item_def.seam_traits.is_empty() {
-                desc.push_str("\n\nSeamcraft traits:");
-                for trait_ in &item_def.seam_traits {
-                    desc.push_str(&format!("\n{}: {}", trait_.name(), trait_.summary()));
-                }
-                desc.push_str("\nFuse two tagged items at an Anvil in the Seamcraft tab.");
+                desc.push_str("\n\n");
+                desc.push_str(
+                    &seam_text::base_traits_lines(i18n, &item_def.seam_traits).join("\n"),
+                );
             }
         }
 

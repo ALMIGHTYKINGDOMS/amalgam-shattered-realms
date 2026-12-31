@@ -1,4 +1,6 @@
 use crate::{persistence::character_updater, sys::SysScheduler};
+#[cfg(feature = "persistent_world")]
+use crate::terrain_persistence::TerrainPersistence;
 use common::{
     comp::{
         ActiveAbilities, Alignment, Body, Inventory, MapMarker, Presence, PresenceKind, SkillSet,
@@ -8,11 +10,16 @@ use common::{
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use specs::{Join, LendJoin, ReadStorage, Write, WriteExpect};
+use specs::{Join, LendJoin, ReadExpect, ReadStorage, Write, WriteExpect};
 use tracing::error;
 
 #[derive(Default)]
 pub struct Sys;
+
+#[cfg(feature = "persistent_world")]
+type TerrainPersistenceData<'a> = ReadExpect<'a, TerrainPersistence>;
+#[cfg(not(feature = "persistent_world"))]
+type TerrainPersistenceData<'a> = ();
 
 impl<'a> System<'a> for Sys {
     type SystemData = (
@@ -27,6 +34,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Pet>,
         ReadStorage<'a, Stats>,
         ReadStorage<'a, ActiveAbilities>,
+        TerrainPersistenceData<'a>,
         WriteExpect<'a, character_updater::CharacterUpdater>,
         Write<'a, SysScheduler<Self>>,
     );
@@ -49,6 +57,7 @@ impl<'a> System<'a> for Sys {
             pets,
             stats,
             active_abilities,
+            terrain_persistence,
             mut updater,
             mut scheduler,
         ): Self::SystemData,
@@ -84,6 +93,15 @@ impl<'a> System<'a> for Sys {
                                 None
                             },
                             PresenceKind::Character(id) => {
+                                #[cfg(feature = "persistent_world")]
+                                let (world_id, edit_cursor) = (
+                                    terrain_persistence.world_id(),
+                                    terrain_persistence.latest_sequence(),
+                                );
+                                #[cfg(not(feature = "persistent_world"))]
+                                let (world_id, edit_cursor) =
+                                    (common::uuid::Uuid::nil(), 0);
+
                                 let pets = (&alignments, &bodies, &stats, &pets)
                                     .join()
                                     .filter_map(|(alignment, body, stats, pet)| match alignment {
@@ -107,6 +125,8 @@ impl<'a> System<'a> for Sys {
                                     waypoint.cloned(),
                                     active_abilities.clone(),
                                     map_marker.cloned(),
+                                    world_id,
+                                    edit_cursor,
                                 ))
                             },
                             PresenceKind::Spectator | PresenceKind::Possessor => None,

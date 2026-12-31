@@ -33,7 +33,7 @@ use common::{
     npc::NPC_NAMES,
 };
 use core::ops::Range;
-use rusqlite::{Connection, ToSql, Transaction, types::Value};
+use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, types::Value};
 use std::{num::NonZeroU64, rc::Rc};
 use tracing::{debug, error, trace, warn};
 
@@ -147,6 +147,7 @@ fn convert_waypoint_or_warn(
 pub fn load_character_data(
     requesting_player_uuid: String,
     char_id: CharacterId,
+    world_id: common::uuid::Uuid,
     connection: &Connection,
 ) -> CharacterDataResult {
     let character_containers = get_pseudo_containers(connection, char_id)?;
@@ -193,6 +194,17 @@ pub fn load_character_data(
 
     let (char_waypoint, char_map_marker) =
         convert_waypoint_or_warn(character_data.waypoint.as_deref(), char_id);
+
+    let terrain_edit_cursor = connection
+        .query_row(
+            "SELECT last_sequence FROM terrain_edit_cursor \
+             WHERE character_id = ?1 AND world_id = ?2",
+            (&char_id.0, &world_id.to_string()),
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .unwrap_or(0)
+        .max(0) as u64;
 
     let mut stmt = connection.prepare_cached(
         "
@@ -292,6 +304,7 @@ pub fn load_character_data(
     let body = convert_body_from_database(&body_data.variant, &body_data.body_data)?;
     let hardcore = convert_hardcore_from_database(character_data.hardcore)?;
     Ok((
+        char_id,
         PersistedComponents {
             body,
             hardcore,
@@ -314,6 +327,7 @@ pub fn load_character_data(
         UpdateCharacterMetadata {
             skill_set_persistence_load_error,
         },
+        terrain_edit_cursor,
     ))
 }
 
@@ -713,6 +727,12 @@ pub fn delete_character(
         return Ok(());
     }
 
+    let mut stmt = transaction.prepare_cached(
+        "DELETE FROM terrain_edit_cursor WHERE character_id = ?1",
+    )?;
+    stmt.execute([&char_id.0])?;
+    drop(stmt);
+
     // Delete skill groups
     let mut stmt = transaction.prepare_cached(
         "
@@ -1077,6 +1097,8 @@ pub fn update(
     char_waypoint: Option<comp::Waypoint>,
     active_abilities: comp::ability::ActiveAbilities,
     map_marker: Option<comp::MapMarker>,
+    world_id: common::uuid::Uuid,
+    terrain_edit_cursor: u64,
     transaction: &mut Transaction,
 ) -> Result<(), PersistenceError> {
     // Run pet persistence
@@ -1252,6 +1274,18 @@ pub fn update(
             char_id.0,
         )));
     }
+
+    let mut stmt = transaction.prepare_cached(
+        "INSERT INTO terrain_edit_cursor (character_id, world_id, last_sequence) \
+         VALUES (?1, ?2, ?3) \
+         ON CONFLICT (character_id, world_id) DO UPDATE SET \
+             last_sequence = MAX(terrain_edit_cursor.last_sequence, excluded.last_sequence)",
+    )?;
+    stmt.execute((
+        &char_id.0,
+        &world_id.to_string(),
+        &(terrain_edit_cursor.min(i64::MAX as u64) as i64),
+    ))?;
 
     Ok(())
 }

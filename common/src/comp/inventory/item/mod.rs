@@ -352,6 +352,8 @@ impl Effects {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum ItemKind {
+    /// A terrain block that can be placed by a player.
+    Block(BlockItem),
     /// Something wieldable
     Tool(Tool),
     ModularComponent(ModularComponent),
@@ -384,6 +386,22 @@ pub enum ItemKind {
     Quest,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlockItem {
+    pub block: Block,
+    #[serde(default = "default_require_replaceable_target")]
+    pub require_replaceable_target: bool,
+}
+
+fn default_require_replaceable_target() -> bool { true }
+
+impl BlockItem {
+    pub fn to_block(&self) -> Block { self.block }
+
+    pub fn is_valid(&self) -> bool { self.block.is_filled() }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ConsumableKind {
     Drink,
@@ -405,6 +423,7 @@ impl ItemKind {
     // a broader category
     pub fn get_itemkind_string(&self) -> String {
         match self {
+            ItemKind::Block(_) => "Block:".to_string(),
             // Using tool and toolkind to sort tools by kind
             ItemKind::Tool(tool) => format!("Tool: {:?}", tool.kind),
             ItemKind::ModularComponent(modular_component) => {
@@ -429,7 +448,8 @@ impl ItemKind {
         match self {
             ItemKind::Tool(Tool { kind, .. }) => !matches!(kind, ToolKind::Throwable),
             ItemKind::Armor(armor) => armor.kind.has_durability(),
-            ItemKind::ModularComponent(_)
+            ItemKind::Block(_)
+            | ItemKind::ModularComponent(_)
             | ItemKind::Lantern(_)
             | ItemKind::Quest
             | ItemKind::Glider
@@ -894,6 +914,7 @@ impl ItemDef {
                 | ItemKind::Quest
                 | ItemKind::Ingredient { .. }
                 | ItemKind::Utility { .. }
+                | ItemKind::Block(_)
                 | ItemKind::Tool(Tool {
                     kind: ToolKind::Throwable,
                     ..
@@ -1387,6 +1408,14 @@ impl Item {
                 let msm = &MaterialStatManifest::load().read();
                 mod_base.kind(self.components(), msm, self.stats_durability_multiplier())
             },
+        }
+    }
+
+    /// Returns the block this inventory item is allowed to place.
+    pub fn block_placement(&self) -> Option<Block> {
+        match &*self.kind() {
+            ItemKind::Block(block_item) if block_item.is_valid() => Some(block_item.to_block()),
+            _ => None,
         }
     }
 

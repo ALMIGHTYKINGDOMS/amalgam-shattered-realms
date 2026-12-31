@@ -815,7 +815,7 @@ fn handle_gizmos_range(
 
 fn handle_make_block(
     server: &mut Server,
-    _client: EcsEntity,
+    client: EcsEntity,
     target: EcsEntity,
     args: Vec<String>,
     action: &ServerChatCommand,
@@ -825,16 +825,12 @@ fn handle_make_block(
             let pos = position(server, target, "target")?;
             let new_block = Block::new(bk, Rgb::new(r, g, b).map(|e| e.unwrap_or(255)));
             let pos = pos.0.map(|e| e.floor() as i32);
-            server.state.set_block(pos, new_block);
-            #[cfg(feature = "persistent_world")]
-            if let Some(terrain_persistence) = server
+            let old_block = server
                 .state
-                .ecs()
-                .try_fetch_mut::<crate::TerrainPersistence>()
-                .as_mut()
-            {
-                terrain_persistence.set_block(pos, new_block);
-            }
+                .get_block(pos)
+                .unwrap_or_else(|| Block::air(SpriteKind::Empty));
+            persist_admin_block_edit(server, client, pos, old_block, new_block)?;
+            server.state.set_block(pos, new_block);
             Ok(())
         } else {
             Err(Content::localized_with_args(
@@ -992,7 +988,7 @@ fn handle_make_npc(
 
 fn handle_make_sprite(
     server: &mut Server,
-    _client: EcsEntity,
+    client: EcsEntity,
     target: EcsEntity,
     args: Vec<String>,
     action: &ServerChatCommand,
@@ -1005,24 +1001,17 @@ fn handle_make_sprite(
             .get_block(pos)
             // TODO: Make more principled.
             .unwrap_or_else(|| Block::air(SpriteKind::Empty));
-        let set_block = |block| {
+        let mut set_block = |block| -> CmdResult<()> {
+            persist_admin_block_edit(server, client, pos, old_block, block)?;
             server.state.set_block(pos, block);
-            #[cfg(feature = "persistent_world")]
-            if let Some(terrain_persistence) = server
-                .state
-                .ecs()
-                .try_fetch_mut::<crate::TerrainPersistence>()
-                .as_mut()
-            {
-                terrain_persistence.set_block(pos, block);
-            }
+            Ok(())
         };
         if let Ok(sk) = SpriteKind::try_from(sprite_name.as_str()) {
-            set_block(old_block.with_sprite(sk));
+            set_block(old_block.with_sprite(sk))?;
 
             Ok(())
         } else if let Ok(sprite) = ron::from_str::<StructureSprite>(sprite_name.as_str()) {
-            set_block(sprite.apply_to_block(old_block).unwrap_or_else(|b| b));
+            set_block(sprite.apply_to_block(old_block).unwrap_or_else(|b| b))?;
 
             Ok(())
         } else {
@@ -1034,6 +1023,39 @@ fn handle_make_sprite(
     } else {
         Err(action.help_content())
     }
+}
+
+fn persist_admin_block_edit(
+    server: &mut Server,
+    actor: EcsEntity,
+    pos: Vec3<i32>,
+    before: Block,
+    after: Block,
+) -> CmdResult<()> {
+    #[cfg(feature = "persistent_world")]
+    {
+        let mut terrain_persistence = server
+            .state
+            .ecs()
+            .try_fetch_mut::<crate::TerrainPersistence>();
+        let Some(terrain_persistence) = terrain_persistence.as_mut() else {
+            return Err(Content::Plain("Terrain storage is unavailable.".into()));
+        };
+        terrain_persistence
+            .commit(crate::terrain_persistence::TerrainEditRecord {
+                world_id: common::uuid::Uuid::nil(),
+                sequence: 0,
+                actor: format!("entity:{actor:?}"),
+                character_id: None,
+                timestamp_millis: 0,
+                blocks: vec![crate::terrain_persistence::BlockMutation { pos, before, after }],
+                inventory_delta: None,
+            })
+            .map_err(|error| Content::Plain(error.to_string()))?;
+    }
+    #[cfg(not(feature = "persistent_world"))]
+    let _ = (server, actor, pos, before, after);
+    Ok(())
 }
 
 fn handle_motd(
@@ -2904,16 +2926,11 @@ fn handle_build(
     {
         can_build.enabled ^= true;
 
-        let msg = Content::localized(
-            match (
-                can_build.enabled,
-                server.settings().experimental_terrain_persistence,
-            ) {
-                (false, _) => "command-set-build-mode-off",
-                (true, false) => "command-set-build-mode-on-unpersistent",
-                (true, true) => "command-set-build-mode-on-persistent",
-            },
-        );
+        let msg = Content::localized(if can_build.enabled {
+            "command-set-build-mode-on-persistent"
+        } else {
+            "command-set-build-mode-off"
+        });
 
         let chat_msg = ServerGeneral::server_msg(ChatType::CommandInfo, msg);
         if client != target {
