@@ -150,6 +150,11 @@ sprites! {
         Loom             = 0x27,
         DismantlingBench = 0x28,
         RepairBench      = 0x29,
+        Seamforge        = 0x2A,
+        // Player storage blocks
+        SmallCrate       = 0xD4,
+        Locker           = 0xD5,
+        Vault            = 0xD6,
         // Uncollectable containers
         Barrel            = 0x30,
         CrateBlock        = 0x31,
@@ -365,6 +370,7 @@ sprites! {
         CeilingLanternPlant     = 0x76,
         CeilingLanternFlower    = 0x77,
         CeilingJungleLeafyPlant = 0x78,
+        // Survival crop families: four visual growth stages per family.
         SurvivalGrainStage0  = 0x80,
         SurvivalGrainStage1  = 0x81,
         SurvivalGrainStage2  = 0x82,
@@ -748,6 +754,10 @@ impl SpriteKind {
             SpriteKind::TanningRack => 1.363,
             SpriteKind::Loom => 1.545,
             SpriteKind::Anvil => 1.18,
+            SpriteKind::Seamforge => 1.18,
+            SpriteKind::SmallCrate => 1.0,
+            SpriteKind::Locker => 1.8,
+            SpriteKind::Vault => 2.2,
             SpriteKind::CookingPot => 1.091,
             SpriteKind::DismantlingBench => 1.091,
             SpriteKind::IceSpike => 1.0,
@@ -1047,9 +1057,9 @@ impl SpriteKind {
             //SpriteKind::WhiteFlower => item("common.items.flowers.white"),
             //SpriteKind::YellowFlower => item("common.items.flowers.yellow"),
             SpriteKind::Sunflower => item("common.items.flowers.sunflower"),
-            //SpriteKind::LongGrass => item("common.items.grasses.long"),
-            //SpriteKind::MediumGrass => item("common.items.grasses.medium"),
-            //SpriteKind::ShortGrass => item("common.items.grasses.short"),
+            SpriteKind::LongGrass => item("common.items.grasses.long"),
+            SpriteKind::MediumGrass => item("common.items.grasses.medium"),
+            SpriteKind::ShortGrass => item("common.items.grasses.short"),
             SpriteKind::Lettuce => item("common.items.food.lettuce"),
             SpriteKind::Coconut => item("common.items.food.coconut"),
             SpriteKind::Beehive => item("common.items.crafting_ing.honey"),
@@ -1280,6 +1290,7 @@ impl SpriteKind {
             | SpriteKind::Gold
             | SpriteKind::Lodestone => Some(ToolKind::Pick),
             SpriteKind::Grave | SpriteKind::Mud => Some(ToolKind::Shovel),
+            SpriteKind::Seamforge => Some(ToolKind::Pick),
             _ => None,
         }
     }
