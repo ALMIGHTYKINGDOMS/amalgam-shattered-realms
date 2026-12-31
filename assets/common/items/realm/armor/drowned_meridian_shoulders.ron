@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Drowned Meridian Pauldrons",
+    legacy_description: "Drowned Meridian Pauldrons forged for the defenders of Drowned Meridian.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

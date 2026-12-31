@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Gilded Silver Bar",
+    legacy_description: "A refined bar of Gilded Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

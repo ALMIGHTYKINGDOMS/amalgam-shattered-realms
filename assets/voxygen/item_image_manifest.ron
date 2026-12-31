@@ -6531,4 +6531,2306 @@
         (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
     ),
     // <<< SURVIVAL_CROPS_FOOD
+    // >>> REALM_ART_ITEMS
+    // Realm ore icon: Emberbark Iron
+    Simple("common.items.realm.ores.hearthwake_emberbark_iron"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_emberbark_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Emberbark Iron Bar
+    Simple("common.items.realm.bars.hearthwake_emberbark_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_emberbark_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Hearthstone Copper
+    Simple("common.items.realm.ores.hearthwake_hearthstone_copper"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_hearthstone_copper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Hearthstone Copper Bar
+    Simple("common.items.realm.bars.hearthwake_hearthstone_copper_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_hearthstone_copper_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Wildwood Coal
+    Simple("common.items.realm.ores.hearthwake_wildwood_coal"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_wildwood_coal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Wildwood Coal Bar
+    Simple("common.items.realm.bars.hearthwake_wildwood_coal_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_wildwood_coal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Trailblazer Tin
+    Simple("common.items.realm.ores.hearthwake_trailblazer_tin"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_trailblazer_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Trailblazer Tin Bar
+    Simple("common.items.realm.bars.hearthwake_trailblazer_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_trailblazer_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Greenfield Silver
+    Simple("common.items.realm.ores.hearthwake_greenfield_silver"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_greenfield_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Greenfield Silver Bar
+    Simple("common.items.realm.bars.hearthwake_greenfield_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_greenfield_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sunmeadow Gold
+    Simple("common.items.realm.ores.hearthwake_sunmeadow_gold"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_sunmeadow_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sunmeadow Gold Bar
+    Simple("common.items.realm.bars.hearthwake_sunmeadow_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_sunmeadow_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Oakheart Lodestone
+    Simple("common.items.realm.ores.hearthwake_oakheart_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_oakheart_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Oakheart Lodestone Bar
+    Simple("common.items.realm.bars.hearthwake_oakheart_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_oakheart_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Meadow Ruby
+    Simple("common.items.realm.ores.hearthwake_meadow_ruby"): VoxTrans(
+        "voxel.realm_items.ore.hearthwake_meadow_ruby",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Meadow Ruby Bar
+    Simple("common.items.realm.bars.hearthwake_meadow_ruby_bar"): VoxTrans(
+        "voxel.realm_items.bar.hearthwake_meadow_ruby_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Cinderfall Cindercoal
+    Simple("common.items.realm.ores.cinderfall_cindercoal"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_cindercoal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Cinderfall Cindercoal Bar
+    Simple("common.items.realm.bars.cinderfall_cindercoal_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_cindercoal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Ashfall Bloodiron
+    Simple("common.items.realm.ores.cinderfall_ashfall_bloodiron"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_ashfall_bloodiron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Ashfall Bloodiron Bar
+    Simple("common.items.realm.bars.cinderfall_ashfall_bloodiron_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_ashfall_bloodiron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Slagvein Cobalt
+    Simple("common.items.realm.ores.cinderfall_slagvein_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_slagvein_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Slagvein Cobalt Bar
+    Simple("common.items.realm.bars.cinderfall_slagvein_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_slagvein_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Scorchrock Sulfur
+    Simple("common.items.realm.ores.cinderfall_scorchrock_sulfur"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_scorchrock_sulfur",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Scorchrock Sulfur Bar
+    Simple("common.items.realm.bars.cinderfall_scorchrock_sulfur_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_scorchrock_sulfur_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Emberstone Tin
+    Simple("common.items.realm.ores.cinderfall_emberstone_tin"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_emberstone_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Emberstone Tin Bar
+    Simple("common.items.realm.bars.cinderfall_emberstone_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_emberstone_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sootbound Copper
+    Simple("common.items.realm.ores.cinderfall_sootbound_copper"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_sootbound_copper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sootbound Copper Bar
+    Simple("common.items.realm.bars.cinderfall_sootbound_copper_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_sootbound_copper_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Ashen Silver
+    Simple("common.items.realm.ores.cinderfall_ashen_silver"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_ashen_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Ashen Silver Bar
+    Simple("common.items.realm.bars.cinderfall_ashen_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_ashen_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Glowtopaz
+    Simple("common.items.realm.ores.cinderfall_glowtopaz"): VoxTrans(
+        "voxel.realm_items.ore.cinderfall_glowtopaz",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Glowtopaz Bar
+    Simple("common.items.realm.bars.cinderfall_glowtopaz_bar"): VoxTrans(
+        "voxel.realm_items.bar.cinderfall_glowtopaz_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Crownfall Silver
+    Simple("common.items.realm.ores.broken_throne_crownfall_silver"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_crownfall_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Crownfall Silver Bar
+    Simple("common.items.realm.bars.broken_throne_crownfall_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_crownfall_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Throneward Iron
+    Simple("common.items.realm.ores.broken_throne_throneward_iron"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_throneward_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Throneward Iron Bar
+    Simple("common.items.realm.bars.broken_throne_throneward_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_throneward_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Ruincast Gold
+    Simple("common.items.realm.ores.broken_throne_ruincast_gold"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_ruincast_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Ruincast Gold Bar
+    Simple("common.items.realm.bars.broken_throne_ruincast_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_ruincast_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Palebone Coal
+    Simple("common.items.realm.ores.broken_throne_palebone_coal"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_palebone_coal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Palebone Coal Bar
+    Simple("common.items.realm.bars.broken_throne_palebone_coal_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_palebone_coal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sovereign Ancient Gold
+    Simple("common.items.realm.ores.broken_throne_sovereign_ancient_gold"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_sovereign_ancient_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sovereign Ancient Gold Bar
+    Simple("common.items.realm.bars.broken_throne_sovereign_ancient_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_sovereign_ancient_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sceptre Lodestone
+    Simple("common.items.realm.ores.broken_throne_sceptre_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_sceptre_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sceptre Lodestone Bar
+    Simple("common.items.realm.bars.broken_throne_sceptre_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_sceptre_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Usurper Cobalt
+    Simple("common.items.realm.ores.broken_throne_usurper_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_usurper_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Usurper Cobalt Bar
+    Simple("common.items.realm.bars.broken_throne_usurper_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_usurper_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Crown Emerald
+    Simple("common.items.realm.ores.broken_throne_crown_emerald"): VoxTrans(
+        "voxel.realm_items.ore.broken_throne_crown_emerald",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Crown Emerald Bar
+    Simple("common.items.realm.bars.broken_throne_crown_emerald_bar"): VoxTrans(
+        "voxel.realm_items.bar.broken_throne_crown_emerald_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Dawnbreak Gold
+    Simple("common.items.realm.ores.dawn_dawnbreak_gold"): VoxTrans(
+        "voxel.realm_items.ore.dawn_dawnbreak_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Dawnbreak Gold Bar
+    Simple("common.items.realm.bars.dawn_dawnbreak_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_dawnbreak_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sunforge Copper
+    Simple("common.items.realm.ores.dawn_sunforge_copper"): VoxTrans(
+        "voxel.realm_items.ore.dawn_sunforge_copper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sunforge Copper Bar
+    Simple("common.items.realm.bars.dawn_sunforge_copper_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_sunforge_copper_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Gilded Silver
+    Simple("common.items.realm.ores.dawn_gilded_silver"): VoxTrans(
+        "voxel.realm_items.ore.dawn_gilded_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Gilded Silver Bar
+    Simple("common.items.realm.bars.dawn_gilded_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_gilded_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Radiant Iron
+    Simple("common.items.realm.ores.dawn_radiant_iron"): VoxTrans(
+        "voxel.realm_items.ore.dawn_radiant_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Radiant Iron Bar
+    Simple("common.items.realm.bars.dawn_radiant_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_radiant_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Firstlight Tin
+    Simple("common.items.realm.ores.dawn_firstlight_tin"): VoxTrans(
+        "voxel.realm_items.ore.dawn_firstlight_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Firstlight Tin Bar
+    Simple("common.items.realm.bars.dawn_firstlight_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_firstlight_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Halo Lodestone
+    Simple("common.items.realm.ores.dawn_halo_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.dawn_halo_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Halo Lodestone Bar
+    Simple("common.items.realm.bars.dawn_halo_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_halo_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Daystar Ancient Gold
+    Simple("common.items.realm.ores.dawn_daystar_ancient_gold"): VoxTrans(
+        "voxel.realm_items.ore.dawn_daystar_ancient_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Daystar Ancient Gold Bar
+    Simple("common.items.realm.bars.dawn_daystar_ancient_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_daystar_ancient_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sunrise Topaz
+    Simple("common.items.realm.ores.dawn_sunrise_topaz"): VoxTrans(
+        "voxel.realm_items.ore.dawn_sunrise_topaz",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sunrise Topaz Bar
+    Simple("common.items.realm.bars.dawn_sunrise_topaz_bar"): VoxTrans(
+        "voxel.realm_items.bar.dawn_sunrise_topaz_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Tidewrack Sapphire
+    Simple("common.items.realm.ores.drowned_tidewrack_sapphire"): VoxTrans(
+        "voxel.realm_items.ore.drowned_tidewrack_sapphire",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Tidewrack Sapphire Bar
+    Simple("common.items.realm.bars.drowned_tidewrack_sapphire_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_tidewrack_sapphire_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Reefsalt Tin
+    Simple("common.items.realm.ores.drowned_reefsalt_tin"): VoxTrans(
+        "voxel.realm_items.ore.drowned_reefsalt_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Reefsalt Tin Bar
+    Simple("common.items.realm.bars.drowned_reefsalt_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_reefsalt_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Brinecliff Copper
+    Simple("common.items.realm.ores.drowned_brinecliff_copper"): VoxTrans(
+        "voxel.realm_items.ore.drowned_brinecliff_copper",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Brinecliff Copper Bar
+    Simple("common.items.realm.bars.drowned_brinecliff_copper_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_brinecliff_copper_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Sunken Iron
+    Simple("common.items.realm.ores.drowned_sunken_iron"): VoxTrans(
+        "voxel.realm_items.ore.drowned_sunken_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Sunken Iron Bar
+    Simple("common.items.realm.bars.drowned_sunken_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_sunken_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Pearlbed Silver
+    Simple("common.items.realm.ores.drowned_pearlbed_silver"): VoxTrans(
+        "voxel.realm_items.ore.drowned_pearlbed_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Pearlbed Silver Bar
+    Simple("common.items.realm.bars.drowned_pearlbed_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_pearlbed_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Deepcurrent Cobalt
+    Simple("common.items.realm.ores.drowned_deepcurrent_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.drowned_deepcurrent_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Deepcurrent Cobalt Bar
+    Simple("common.items.realm.bars.drowned_deepcurrent_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_deepcurrent_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Anchor Lodestone
+    Simple("common.items.realm.ores.drowned_anchor_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.drowned_anchor_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Anchor Lodestone Bar
+    Simple("common.items.realm.bars.drowned_anchor_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_anchor_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Seafoam Emerald
+    Simple("common.items.realm.ores.drowned_seafoam_emerald"): VoxTrans(
+        "voxel.realm_items.ore.drowned_seafoam_emerald",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Seafoam Emerald Bar
+    Simple("common.items.realm.bars.drowned_seafoam_emerald_bar"): VoxTrans(
+        "voxel.realm_items.bar.drowned_seafoam_emerald_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Stormcobalt Ore
+    Simple("common.items.realm.ores.stormfall_stormcobalt_ore"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_stormcobalt_ore",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Stormcobalt Ore Bar
+    Simple("common.items.realm.bars.stormfall_stormcobalt_ore_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_stormcobalt_ore_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Thunderstruck Tin
+    Simple("common.items.realm.ores.stormfall_thunderstruck_tin"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_thunderstruck_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Thunderstruck Tin Bar
+    Simple("common.items.realm.bars.stormfall_thunderstruck_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_thunderstruck_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Galecliff Iron
+    Simple("common.items.realm.ores.stormfall_galecliff_iron"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_galecliff_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Galecliff Iron Bar
+    Simple("common.items.realm.bars.stormfall_galecliff_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_galecliff_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Lightning Silver
+    Simple("common.items.realm.ores.stormfall_lightning_silver"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_lightning_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Lightning Silver Bar
+    Simple("common.items.realm.bars.stormfall_lightning_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_lightning_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Spire Lodestone
+    Simple("common.items.realm.ores.stormfall_spire_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_spire_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Spire Lodestone Bar
+    Simple("common.items.realm.bars.stormfall_spire_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_spire_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Chargestone Gold
+    Simple("common.items.realm.ores.stormfall_chargestone_gold"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_chargestone_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Chargestone Gold Bar
+    Simple("common.items.realm.bars.stormfall_chargestone_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_chargestone_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Tempest Coal
+    Simple("common.items.realm.ores.stormfall_tempest_coal"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_tempest_coal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Tempest Coal Bar
+    Simple("common.items.realm.bars.stormfall_tempest_coal_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_tempest_coal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Skyfire Amethyst
+    Simple("common.items.realm.ores.stormfall_skyfire_amethyst"): VoxTrans(
+        "voxel.realm_items.ore.stormfall_skyfire_amethyst",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Skyfire Amethyst Bar
+    Simple("common.items.realm.bars.stormfall_skyfire_amethyst_bar"): VoxTrans(
+        "voxel.realm_items.bar.stormfall_skyfire_amethyst_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Frostmere Diamond
+    Simple("common.items.realm.ores.frostmere_frostmere_diamond"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_frostmere_diamond",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Frostmere Diamond Bar
+    Simple("common.items.realm.bars.frostmere_frostmere_diamond_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_frostmere_diamond_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Rime Crystal
+    Simple("common.items.realm.ores.frostmere_rime_crystal"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_rime_crystal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Rime Crystal Bar
+    Simple("common.items.realm.bars.frostmere_rime_crystal_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_rime_crystal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Glacier Silver
+    Simple("common.items.realm.ores.frostmere_glacier_silver"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_glacier_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Glacier Silver Bar
+    Simple("common.items.realm.bars.frostmere_glacier_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_glacier_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Winter Iron
+    Simple("common.items.realm.ores.frostmere_winter_iron"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_winter_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Winter Iron Bar
+    Simple("common.items.realm.bars.frostmere_winter_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_winter_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Snowdrift Tin
+    Simple("common.items.realm.ores.frostmere_snowdrift_tin"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_snowdrift_tin",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Snowdrift Tin Bar
+    Simple("common.items.realm.bars.frostmere_snowdrift_tin_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_snowdrift_tin_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Icefall Cobalt
+    Simple("common.items.realm.ores.frostmere_icefall_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_icefall_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Icefall Cobalt Bar
+    Simple("common.items.realm.bars.frostmere_icefall_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_icefall_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Frostvein Sapphire
+    Simple("common.items.realm.ores.frostmere_frostvein_sapphire"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_frostvein_sapphire",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Frostvein Sapphire Bar
+    Simple("common.items.realm.bars.frostmere_frostvein_sapphire_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_frostvein_sapphire_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Permafrost Lodestone
+    Simple("common.items.realm.ores.frostmere_permafrost_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.frostmere_permafrost_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Permafrost Lodestone Bar
+    Simple("common.items.realm.bars.frostmere_permafrost_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.frostmere_permafrost_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Magma Bloodstone
+    Simple("common.items.realm.ores.emberwaste_magma_bloodstone"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_magma_bloodstone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Magma Bloodstone Bar
+    Simple("common.items.realm.bars.emberwaste_magma_bloodstone_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_magma_bloodstone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Basalt Cobalt
+    Simple("common.items.realm.ores.emberwaste_basalt_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_basalt_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Basalt Cobalt Bar
+    Simple("common.items.realm.bars.emberwaste_basalt_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_basalt_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Pyre Gold
+    Simple("common.items.realm.ores.emberwaste_pyre_gold"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_pyre_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Pyre Gold Bar
+    Simple("common.items.realm.bars.emberwaste_pyre_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_pyre_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Inferno Iron
+    Simple("common.items.realm.ores.emberwaste_inferno_iron"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_inferno_iron",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Inferno Iron Bar
+    Simple("common.items.realm.bars.emberwaste_inferno_iron_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_inferno_iron_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Caldera Coal
+    Simple("common.items.realm.ores.emberwaste_caldera_coal"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_caldera_coal",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Caldera Coal Bar
+    Simple("common.items.realm.bars.emberwaste_caldera_coal_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_caldera_coal_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Obsidian Lodestone
+    Simple("common.items.realm.ores.emberwaste_obsidian_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_obsidian_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Obsidian Lodestone Bar
+    Simple("common.items.realm.bars.emberwaste_obsidian_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_obsidian_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Molten Ancient Gold
+    Simple("common.items.realm.ores.emberwaste_molten_ancient_gold"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_molten_ancient_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Molten Ancient Gold Bar
+    Simple("common.items.realm.bars.emberwaste_molten_ancient_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_molten_ancient_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Emberheart Ruby
+    Simple("common.items.realm.ores.emberwaste_emberheart_ruby"): VoxTrans(
+        "voxel.realm_items.ore.emberwaste_emberheart_ruby",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Emberheart Ruby Bar
+    Simple("common.items.realm.bars.emberwaste_emberheart_ruby_bar"): VoxTrans(
+        "voxel.realm_items.bar.emberwaste_emberheart_ruby_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Starfall Velorite
+    Simple("common.items.realm.ores.starfall_starfall_velorite"): VoxTrans(
+        "voxel.realm_items.ore.starfall_starfall_velorite",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Starfall Velorite Bar
+    Simple("common.items.realm.bars.starfall_starfall_velorite_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_starfall_velorite_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Meteor Amethyst
+    Simple("common.items.realm.ores.starfall_meteor_amethyst"): VoxTrans(
+        "voxel.realm_items.ore.starfall_meteor_amethyst",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Meteor Amethyst Bar
+    Simple("common.items.realm.bars.starfall_meteor_amethyst_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_meteor_amethyst_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Void Cobalt
+    Simple("common.items.realm.ores.starfall_void_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.starfall_void_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Void Cobalt Bar
+    Simple("common.items.realm.bars.starfall_void_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_void_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Nebula Silver
+    Simple("common.items.realm.ores.starfall_nebula_silver"): VoxTrans(
+        "voxel.realm_items.ore.starfall_nebula_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Nebula Silver Bar
+    Simple("common.items.realm.bars.starfall_nebula_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_nebula_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Comet Gold
+    Simple("common.items.realm.ores.starfall_comet_gold"): VoxTrans(
+        "voxel.realm_items.ore.starfall_comet_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Comet Gold Bar
+    Simple("common.items.realm.bars.starfall_comet_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_comet_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Astral Lodestone
+    Simple("common.items.realm.ores.starfall_astral_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.starfall_astral_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Astral Lodestone Bar
+    Simple("common.items.realm.bars.starfall_astral_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_astral_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Ancient Star Gold
+    Simple("common.items.realm.ores.starfall_ancient_star_gold"): VoxTrans(
+        "voxel.realm_items.ore.starfall_ancient_star_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Ancient Star Gold Bar
+    Simple("common.items.realm.bars.starfall_ancient_star_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_ancient_star_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Twilight Topaz
+    Simple("common.items.realm.ores.starfall_twilight_topaz"): VoxTrans(
+        "voxel.realm_items.ore.starfall_twilight_topaz",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Twilight Topaz Bar
+    Simple("common.items.realm.bars.starfall_twilight_topaz_bar"): VoxTrans(
+        "voxel.realm_items.bar.starfall_twilight_topaz_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Rift Velorite
+    Simple("common.items.realm.ores.unmade_rift_velorite"): VoxTrans(
+        "voxel.realm_items.ore.unmade_rift_velorite",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Rift Velorite Bar
+    Simple("common.items.realm.bars.unmade_rift_velorite_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_rift_velorite_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Abyss Diamond
+    Simple("common.items.realm.ores.unmade_abyss_diamond"): VoxTrans(
+        "voxel.realm_items.ore.unmade_abyss_diamond",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Abyss Diamond Bar
+    Simple("common.items.realm.bars.unmade_abyss_diamond_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_abyss_diamond_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Dread Bloodstone
+    Simple("common.items.realm.ores.unmade_dread_bloodstone"): VoxTrans(
+        "voxel.realm_items.ore.unmade_dread_bloodstone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Dread Bloodstone Bar
+    Simple("common.items.realm.bars.unmade_dread_bloodstone_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_dread_bloodstone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Hollow Cobalt
+    Simple("common.items.realm.ores.unmade_hollow_cobalt"): VoxTrans(
+        "voxel.realm_items.ore.unmade_hollow_cobalt",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Hollow Cobalt Bar
+    Simple("common.items.realm.bars.unmade_hollow_cobalt_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_hollow_cobalt_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Void Lodestone
+    Simple("common.items.realm.ores.unmade_void_lodestone"): VoxTrans(
+        "voxel.realm_items.ore.unmade_void_lodestone",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Void Lodestone Bar
+    Simple("common.items.realm.bars.unmade_void_lodestone_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_void_lodestone_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Unmade Silver
+    Simple("common.items.realm.ores.unmade_unmade_silver"): VoxTrans(
+        "voxel.realm_items.ore.unmade_unmade_silver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Unmade Silver Bar
+    Simple("common.items.realm.bars.unmade_unmade_silver_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_unmade_silver_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Eclipse Gold
+    Simple("common.items.realm.ores.unmade_eclipse_gold"): VoxTrans(
+        "voxel.realm_items.ore.unmade_eclipse_gold",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Eclipse Gold Bar
+    Simple("common.items.realm.bars.unmade_eclipse_gold_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_eclipse_gold_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm ore icon: Null Amethyst
+    Simple("common.items.realm.ores.unmade_null_amethyst"): VoxTrans(
+        "voxel.realm_items.ore.unmade_null_amethyst",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm bar icon: Null Amethyst Bar
+    Simple("common.items.realm.bars.unmade_null_amethyst_bar"): VoxTrans(
+        "voxel.realm_items.bar.unmade_null_amethyst_bar",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Emberbark Iron Blade
+    Simple("common.items.realm.weapons.hearthwake_blade"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Hearthstone Copper Cleaver
+    Simple("common.items.realm.weapons.hearthwake_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Wildwood Coal Maul
+    Simple("common.items.realm.weapons.hearthwake_maul"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Trailblazer Tin Longbow
+    Simple("common.items.realm.weapons.hearthwake_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Greenfield Silver Staff
+    Simple("common.items.realm.weapons.hearthwake_staff"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Sunmeadow Gold Sceptre
+    Simple("common.items.realm.weapons.hearthwake_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Oakheart Lodestone Dirk
+    Simple("common.items.realm.weapons.hearthwake_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Meadow Ruby Bulwark
+    Simple("common.items.realm.weapons.hearthwake_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Emberbark Iron Sabre
+    Simple("common.items.realm.weapons.hearthwake_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Hearthstone Copper Hatchet
+    Simple("common.items.realm.weapons.hearthwake_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Wildwood Coal Warhammer
+    Simple("common.items.realm.weapons.hearthwake_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Trailblazer Tin Shortbow
+    Simple("common.items.realm.weapons.hearthwake_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Greenfield Silver Rod
+    Simple("common.items.realm.weapons.hearthwake_rod"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Sunmeadow Gold Focus
+    Simple("common.items.realm.weapons.hearthwake_focus"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Oakheart Lodestone Knife
+    Simple("common.items.realm.weapons.hearthwake_knife"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Meadow Ruby Aegis
+    Simple("common.items.realm.weapons.hearthwake_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Hearthwake Emberbark Iron Spear
+    Simple("common.items.realm.weapons.hearthwake_spear"): VoxTrans(
+        "voxel.realm_items.weapon.hearthwake_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Hearthwake Hearthstone Copper Pickaxe
+    Simple("common.items.realm.tools.hearthwake_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.hearthwake_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Hearthwake Wildwood Coal Spade
+    Simple("common.items.realm.tools.hearthwake_spade"): VoxTrans(
+        "voxel.realm_items.tool.hearthwake_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Hearthwake Trailblazer Tin Sickle
+    Simple("common.items.realm.tools.hearthwake_sickle"): VoxTrans(
+        "voxel.realm_items.tool.hearthwake_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Cinderfall Cindercoal Blade
+    Simple("common.items.realm.weapons.cinderfall_blade"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Ashfall Bloodiron Cleaver
+    Simple("common.items.realm.weapons.cinderfall_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Slagvein Cobalt Maul
+    Simple("common.items.realm.weapons.cinderfall_maul"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Scorchrock Sulfur Longbow
+    Simple("common.items.realm.weapons.cinderfall_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Emberstone Tin Staff
+    Simple("common.items.realm.weapons.cinderfall_staff"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Sootbound Copper Sceptre
+    Simple("common.items.realm.weapons.cinderfall_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Ashen Silver Dirk
+    Simple("common.items.realm.weapons.cinderfall_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Glowtopaz Bulwark
+    Simple("common.items.realm.weapons.cinderfall_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Cinderfall Cindercoal Sabre
+    Simple("common.items.realm.weapons.cinderfall_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Ashfall Bloodiron Hatchet
+    Simple("common.items.realm.weapons.cinderfall_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Slagvein Cobalt Warhammer
+    Simple("common.items.realm.weapons.cinderfall_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Scorchrock Sulfur Shortbow
+    Simple("common.items.realm.weapons.cinderfall_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Emberstone Tin Rod
+    Simple("common.items.realm.weapons.cinderfall_rod"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Sootbound Copper Focus
+    Simple("common.items.realm.weapons.cinderfall_focus"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Ashen Silver Knife
+    Simple("common.items.realm.weapons.cinderfall_knife"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Glowtopaz Aegis
+    Simple("common.items.realm.weapons.cinderfall_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Cinderfall Cinderfall Cindercoal Spear
+    Simple("common.items.realm.weapons.cinderfall_spear"): VoxTrans(
+        "voxel.realm_items.weapon.cinderfall_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Cinderfall Ashfall Bloodiron Pickaxe
+    Simple("common.items.realm.tools.cinderfall_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.cinderfall_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Cinderfall Slagvein Cobalt Spade
+    Simple("common.items.realm.tools.cinderfall_spade"): VoxTrans(
+        "voxel.realm_items.tool.cinderfall_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Cinderfall Scorchrock Sulfur Sickle
+    Simple("common.items.realm.tools.cinderfall_sickle"): VoxTrans(
+        "voxel.realm_items.tool.cinderfall_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Crownfall Silver Blade
+    Simple("common.items.realm.weapons.broken_throne_blade"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Throneward Iron Cleaver
+    Simple("common.items.realm.weapons.broken_throne_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Ruincast Gold Maul
+    Simple("common.items.realm.weapons.broken_throne_maul"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Palebone Coal Longbow
+    Simple("common.items.realm.weapons.broken_throne_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Sovereign Ancient Gold Staff
+    Simple("common.items.realm.weapons.broken_throne_staff"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Sceptre Lodestone Sceptre
+    Simple("common.items.realm.weapons.broken_throne_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Usurper Cobalt Dirk
+    Simple("common.items.realm.weapons.broken_throne_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Crown Emerald Bulwark
+    Simple("common.items.realm.weapons.broken_throne_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Crownfall Silver Sabre
+    Simple("common.items.realm.weapons.broken_throne_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Throneward Iron Hatchet
+    Simple("common.items.realm.weapons.broken_throne_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Ruincast Gold Warhammer
+    Simple("common.items.realm.weapons.broken_throne_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Palebone Coal Shortbow
+    Simple("common.items.realm.weapons.broken_throne_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Sovereign Ancient Gold Rod
+    Simple("common.items.realm.weapons.broken_throne_rod"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Sceptre Lodestone Focus
+    Simple("common.items.realm.weapons.broken_throne_focus"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Usurper Cobalt Knife
+    Simple("common.items.realm.weapons.broken_throne_knife"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Crown Emerald Aegis
+    Simple("common.items.realm.weapons.broken_throne_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Crownless Crownfall Silver Spear
+    Simple("common.items.realm.weapons.broken_throne_spear"): VoxTrans(
+        "voxel.realm_items.weapon.broken_throne_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Crownless Throneward Iron Pickaxe
+    Simple("common.items.realm.tools.broken_throne_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.broken_throne_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Crownless Ruincast Gold Spade
+    Simple("common.items.realm.tools.broken_throne_spade"): VoxTrans(
+        "voxel.realm_items.tool.broken_throne_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Crownless Palebone Coal Sickle
+    Simple("common.items.realm.tools.broken_throne_sickle"): VoxTrans(
+        "voxel.realm_items.tool.broken_throne_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Dawnbreak Gold Blade
+    Simple("common.items.realm.weapons.dawn_blade"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Sunforge Copper Cleaver
+    Simple("common.items.realm.weapons.dawn_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Gilded Silver Maul
+    Simple("common.items.realm.weapons.dawn_maul"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Radiant Iron Longbow
+    Simple("common.items.realm.weapons.dawn_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Firstlight Tin Staff
+    Simple("common.items.realm.weapons.dawn_staff"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Halo Lodestone Sceptre
+    Simple("common.items.realm.weapons.dawn_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Daystar Ancient Gold Dirk
+    Simple("common.items.realm.weapons.dawn_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Sunrise Topaz Bulwark
+    Simple("common.items.realm.weapons.dawn_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Dawnbreak Gold Sabre
+    Simple("common.items.realm.weapons.dawn_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Sunforge Copper Hatchet
+    Simple("common.items.realm.weapons.dawn_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Gilded Silver Warhammer
+    Simple("common.items.realm.weapons.dawn_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Radiant Iron Shortbow
+    Simple("common.items.realm.weapons.dawn_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Firstlight Tin Rod
+    Simple("common.items.realm.weapons.dawn_rod"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Halo Lodestone Focus
+    Simple("common.items.realm.weapons.dawn_focus"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Daystar Ancient Gold Knife
+    Simple("common.items.realm.weapons.dawn_knife"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Sunrise Topaz Aegis
+    Simple("common.items.realm.weapons.dawn_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Dawnlit Dawnbreak Gold Spear
+    Simple("common.items.realm.weapons.dawn_spear"): VoxTrans(
+        "voxel.realm_items.weapon.dawn_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Dawnlit Sunforge Copper Pickaxe
+    Simple("common.items.realm.tools.dawn_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.dawn_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Dawnlit Gilded Silver Spade
+    Simple("common.items.realm.tools.dawn_spade"): VoxTrans(
+        "voxel.realm_items.tool.dawn_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Dawnlit Radiant Iron Sickle
+    Simple("common.items.realm.tools.dawn_sickle"): VoxTrans(
+        "voxel.realm_items.tool.dawn_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Tidewrack Sapphire Blade
+    Simple("common.items.realm.weapons.drowned_blade"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Reefsalt Tin Cleaver
+    Simple("common.items.realm.weapons.drowned_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Brinecliff Copper Maul
+    Simple("common.items.realm.weapons.drowned_maul"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Sunken Iron Longbow
+    Simple("common.items.realm.weapons.drowned_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Pearlbed Silver Staff
+    Simple("common.items.realm.weapons.drowned_staff"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Deepcurrent Cobalt Sceptre
+    Simple("common.items.realm.weapons.drowned_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Anchor Lodestone Dirk
+    Simple("common.items.realm.weapons.drowned_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Seafoam Emerald Bulwark
+    Simple("common.items.realm.weapons.drowned_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Tidewrack Sapphire Sabre
+    Simple("common.items.realm.weapons.drowned_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Reefsalt Tin Hatchet
+    Simple("common.items.realm.weapons.drowned_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Brinecliff Copper Warhammer
+    Simple("common.items.realm.weapons.drowned_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Sunken Iron Shortbow
+    Simple("common.items.realm.weapons.drowned_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Pearlbed Silver Rod
+    Simple("common.items.realm.weapons.drowned_rod"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Deepcurrent Cobalt Focus
+    Simple("common.items.realm.weapons.drowned_focus"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Anchor Lodestone Knife
+    Simple("common.items.realm.weapons.drowned_knife"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Seafoam Emerald Aegis
+    Simple("common.items.realm.weapons.drowned_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Drowned Tidewrack Sapphire Spear
+    Simple("common.items.realm.weapons.drowned_spear"): VoxTrans(
+        "voxel.realm_items.weapon.drowned_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Drowned Reefsalt Tin Pickaxe
+    Simple("common.items.realm.tools.drowned_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.drowned_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Drowned Brinecliff Copper Spade
+    Simple("common.items.realm.tools.drowned_spade"): VoxTrans(
+        "voxel.realm_items.tool.drowned_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Drowned Sunken Iron Sickle
+    Simple("common.items.realm.tools.drowned_sickle"): VoxTrans(
+        "voxel.realm_items.tool.drowned_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Stormcobalt Ore Blade
+    Simple("common.items.realm.weapons.stormfall_blade"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Thunderstruck Tin Cleaver
+    Simple("common.items.realm.weapons.stormfall_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Galecliff Iron Maul
+    Simple("common.items.realm.weapons.stormfall_maul"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Lightning Silver Longbow
+    Simple("common.items.realm.weapons.stormfall_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Spire Lodestone Staff
+    Simple("common.items.realm.weapons.stormfall_staff"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Chargestone Gold Sceptre
+    Simple("common.items.realm.weapons.stormfall_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Tempest Coal Dirk
+    Simple("common.items.realm.weapons.stormfall_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Skyfire Amethyst Bulwark
+    Simple("common.items.realm.weapons.stormfall_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Stormcobalt Ore Sabre
+    Simple("common.items.realm.weapons.stormfall_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Thunderstruck Tin Hatchet
+    Simple("common.items.realm.weapons.stormfall_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Galecliff Iron Warhammer
+    Simple("common.items.realm.weapons.stormfall_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Lightning Silver Shortbow
+    Simple("common.items.realm.weapons.stormfall_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Spire Lodestone Rod
+    Simple("common.items.realm.weapons.stormfall_rod"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Chargestone Gold Focus
+    Simple("common.items.realm.weapons.stormfall_focus"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Tempest Coal Knife
+    Simple("common.items.realm.weapons.stormfall_knife"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Skyfire Amethyst Aegis
+    Simple("common.items.realm.weapons.stormfall_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Stormfall Stormcobalt Ore Spear
+    Simple("common.items.realm.weapons.stormfall_spear"): VoxTrans(
+        "voxel.realm_items.weapon.stormfall_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Stormfall Thunderstruck Tin Pickaxe
+    Simple("common.items.realm.tools.stormfall_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.stormfall_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Stormfall Galecliff Iron Spade
+    Simple("common.items.realm.tools.stormfall_spade"): VoxTrans(
+        "voxel.realm_items.tool.stormfall_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Stormfall Lightning Silver Sickle
+    Simple("common.items.realm.tools.stormfall_sickle"): VoxTrans(
+        "voxel.realm_items.tool.stormfall_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Frostmere Diamond Blade
+    Simple("common.items.realm.weapons.frostmere_blade"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Rime Crystal Cleaver
+    Simple("common.items.realm.weapons.frostmere_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Glacier Silver Maul
+    Simple("common.items.realm.weapons.frostmere_maul"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Winter Iron Longbow
+    Simple("common.items.realm.weapons.frostmere_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Snowdrift Tin Staff
+    Simple("common.items.realm.weapons.frostmere_staff"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Icefall Cobalt Sceptre
+    Simple("common.items.realm.weapons.frostmere_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Frostvein Sapphire Dirk
+    Simple("common.items.realm.weapons.frostmere_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Permafrost Lodestone Bulwark
+    Simple("common.items.realm.weapons.frostmere_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Frostmere Diamond Sabre
+    Simple("common.items.realm.weapons.frostmere_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Rime Crystal Hatchet
+    Simple("common.items.realm.weapons.frostmere_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Glacier Silver Warhammer
+    Simple("common.items.realm.weapons.frostmere_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Winter Iron Shortbow
+    Simple("common.items.realm.weapons.frostmere_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Snowdrift Tin Rod
+    Simple("common.items.realm.weapons.frostmere_rod"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Icefall Cobalt Focus
+    Simple("common.items.realm.weapons.frostmere_focus"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Frostvein Sapphire Knife
+    Simple("common.items.realm.weapons.frostmere_knife"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Permafrost Lodestone Aegis
+    Simple("common.items.realm.weapons.frostmere_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Frostmere Frostmere Diamond Spear
+    Simple("common.items.realm.weapons.frostmere_spear"): VoxTrans(
+        "voxel.realm_items.weapon.frostmere_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Frostmere Rime Crystal Pickaxe
+    Simple("common.items.realm.tools.frostmere_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.frostmere_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Frostmere Glacier Silver Spade
+    Simple("common.items.realm.tools.frostmere_spade"): VoxTrans(
+        "voxel.realm_items.tool.frostmere_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Frostmere Winter Iron Sickle
+    Simple("common.items.realm.tools.frostmere_sickle"): VoxTrans(
+        "voxel.realm_items.tool.frostmere_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Magma Bloodstone Blade
+    Simple("common.items.realm.weapons.emberwaste_blade"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Basalt Cobalt Cleaver
+    Simple("common.items.realm.weapons.emberwaste_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Pyre Gold Maul
+    Simple("common.items.realm.weapons.emberwaste_maul"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Inferno Iron Longbow
+    Simple("common.items.realm.weapons.emberwaste_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Caldera Coal Staff
+    Simple("common.items.realm.weapons.emberwaste_staff"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Obsidian Lodestone Sceptre
+    Simple("common.items.realm.weapons.emberwaste_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Molten Ancient Gold Dirk
+    Simple("common.items.realm.weapons.emberwaste_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Emberheart Ruby Bulwark
+    Simple("common.items.realm.weapons.emberwaste_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Magma Bloodstone Sabre
+    Simple("common.items.realm.weapons.emberwaste_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Basalt Cobalt Hatchet
+    Simple("common.items.realm.weapons.emberwaste_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Pyre Gold Warhammer
+    Simple("common.items.realm.weapons.emberwaste_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Inferno Iron Shortbow
+    Simple("common.items.realm.weapons.emberwaste_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Caldera Coal Rod
+    Simple("common.items.realm.weapons.emberwaste_rod"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Obsidian Lodestone Focus
+    Simple("common.items.realm.weapons.emberwaste_focus"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Molten Ancient Gold Knife
+    Simple("common.items.realm.weapons.emberwaste_knife"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Emberheart Ruby Aegis
+    Simple("common.items.realm.weapons.emberwaste_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Emberwaste Magma Bloodstone Spear
+    Simple("common.items.realm.weapons.emberwaste_spear"): VoxTrans(
+        "voxel.realm_items.weapon.emberwaste_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Emberwaste Basalt Cobalt Pickaxe
+    Simple("common.items.realm.tools.emberwaste_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.emberwaste_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Emberwaste Pyre Gold Spade
+    Simple("common.items.realm.tools.emberwaste_spade"): VoxTrans(
+        "voxel.realm_items.tool.emberwaste_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Emberwaste Inferno Iron Sickle
+    Simple("common.items.realm.tools.emberwaste_sickle"): VoxTrans(
+        "voxel.realm_items.tool.emberwaste_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Starfall Velorite Blade
+    Simple("common.items.realm.weapons.starfall_blade"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Meteor Amethyst Cleaver
+    Simple("common.items.realm.weapons.starfall_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Void Cobalt Maul
+    Simple("common.items.realm.weapons.starfall_maul"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Nebula Silver Longbow
+    Simple("common.items.realm.weapons.starfall_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Comet Gold Staff
+    Simple("common.items.realm.weapons.starfall_staff"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Astral Lodestone Sceptre
+    Simple("common.items.realm.weapons.starfall_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Ancient Star Gold Dirk
+    Simple("common.items.realm.weapons.starfall_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Twilight Topaz Bulwark
+    Simple("common.items.realm.weapons.starfall_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Starfall Velorite Sabre
+    Simple("common.items.realm.weapons.starfall_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Meteor Amethyst Hatchet
+    Simple("common.items.realm.weapons.starfall_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Void Cobalt Warhammer
+    Simple("common.items.realm.weapons.starfall_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Nebula Silver Shortbow
+    Simple("common.items.realm.weapons.starfall_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Comet Gold Rod
+    Simple("common.items.realm.weapons.starfall_rod"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Astral Lodestone Focus
+    Simple("common.items.realm.weapons.starfall_focus"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Ancient Star Gold Knife
+    Simple("common.items.realm.weapons.starfall_knife"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Twilight Topaz Aegis
+    Simple("common.items.realm.weapons.starfall_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Starfall Starfall Velorite Spear
+    Simple("common.items.realm.weapons.starfall_spear"): VoxTrans(
+        "voxel.realm_items.weapon.starfall_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Starfall Meteor Amethyst Pickaxe
+    Simple("common.items.realm.tools.starfall_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.starfall_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Starfall Void Cobalt Spade
+    Simple("common.items.realm.tools.starfall_spade"): VoxTrans(
+        "voxel.realm_items.tool.starfall_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Starfall Nebula Silver Sickle
+    Simple("common.items.realm.tools.starfall_sickle"): VoxTrans(
+        "voxel.realm_items.tool.starfall_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Rift Velorite Blade
+    Simple("common.items.realm.weapons.unmade_blade"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_blade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Abyss Diamond Cleaver
+    Simple("common.items.realm.weapons.unmade_cleaver"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_cleaver",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Dread Bloodstone Maul
+    Simple("common.items.realm.weapons.unmade_maul"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_maul",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Hollow Cobalt Longbow
+    Simple("common.items.realm.weapons.unmade_longbow"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_longbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Void Lodestone Staff
+    Simple("common.items.realm.weapons.unmade_staff"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_staff",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Unmade Silver Sceptre
+    Simple("common.items.realm.weapons.unmade_sceptre"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_sceptre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Eclipse Gold Dirk
+    Simple("common.items.realm.weapons.unmade_dirk"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_dirk",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Null Amethyst Bulwark
+    Simple("common.items.realm.weapons.unmade_bulwark"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_bulwark",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Rift Velorite Sabre
+    Simple("common.items.realm.weapons.unmade_sabre"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_sabre",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Abyss Diamond Hatchet
+    Simple("common.items.realm.weapons.unmade_hatchet"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_hatchet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Dread Bloodstone Warhammer
+    Simple("common.items.realm.weapons.unmade_warhammer"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_warhammer",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Hollow Cobalt Shortbow
+    Simple("common.items.realm.weapons.unmade_shortbow"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_shortbow",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Void Lodestone Rod
+    Simple("common.items.realm.weapons.unmade_rod"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_rod",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Unmade Silver Focus
+    Simple("common.items.realm.weapons.unmade_focus"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_focus",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Eclipse Gold Knife
+    Simple("common.items.realm.weapons.unmade_knife"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_knife",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Null Amethyst Aegis
+    Simple("common.items.realm.weapons.unmade_aegis"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_aegis",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm weapon icon: Unmade Rift Velorite Spear
+    Simple("common.items.realm.weapons.unmade_spear"): VoxTrans(
+        "voxel.realm_items.weapon.unmade_spear",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Unmade Abyss Diamond Pickaxe
+    Simple("common.items.realm.tools.unmade_pickaxe"): VoxTrans(
+        "voxel.realm_items.tool.unmade_pickaxe",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Unmade Dread Bloodstone Spade
+    Simple("common.items.realm.tools.unmade_spade"): VoxTrans(
+        "voxel.realm_items.tool.unmade_spade",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm tool icon: Unmade Hollow Cobalt Sickle
+    Simple("common.items.realm.tools.unmade_sickle"): VoxTrans(
+        "voxel.realm_items.tool.unmade_sickle",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Helm
+    Simple("common.items.realm.armor.hearthwake_reach_head"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Cuirass
+    Simple("common.items.realm.armor.hearthwake_reach_chest"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Pauldrons
+    Simple("common.items.realm.armor.hearthwake_reach_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Gauntlets
+    Simple("common.items.realm.armor.hearthwake_reach_hands"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Greaves
+    Simple("common.items.realm.armor.hearthwake_reach_pants"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Hearthwake Reach Sabatons
+    Simple("common.items.realm.armor.hearthwake_reach_feet"): VoxTrans(
+        "voxel.realm_items.armor.hearthwake_reach_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Hearthwake Reach Band
+    Simple("common.items.realm.trinkets.hearthwake_reach_ring"): VoxTrans(
+        "voxel.realm_items.trinket.hearthwake_reach_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Hearthwake Reach Amulet
+    Simple("common.items.realm.trinkets.hearthwake_reach_neck"): VoxTrans(
+        "voxel.realm_items.trinket.hearthwake_reach_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Hearthwake Reach Cloak
+    Simple("common.items.realm.trinkets.hearthwake_reach_back"): VoxTrans(
+        "voxel.realm_items.trinket.hearthwake_reach_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Hearthwake Reach Crystal Node
+    Simple("common.items.realm.nodes.hearthwake_reach_node"): VoxTrans(
+        "voxel.realm_items.node.hearthwake_reach_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Helm
+    Simple("common.items.realm.armor.cinderfall_marches_head"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Cuirass
+    Simple("common.items.realm.armor.cinderfall_marches_chest"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Pauldrons
+    Simple("common.items.realm.armor.cinderfall_marches_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Gauntlets
+    Simple("common.items.realm.armor.cinderfall_marches_hands"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Greaves
+    Simple("common.items.realm.armor.cinderfall_marches_pants"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Cinderfall Marches Sabatons
+    Simple("common.items.realm.armor.cinderfall_marches_feet"): VoxTrans(
+        "voxel.realm_items.armor.cinderfall_marches_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Cinderfall Marches Band
+    Simple("common.items.realm.trinkets.cinderfall_marches_ring"): VoxTrans(
+        "voxel.realm_items.trinket.cinderfall_marches_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Cinderfall Marches Amulet
+    Simple("common.items.realm.trinkets.cinderfall_marches_neck"): VoxTrans(
+        "voxel.realm_items.trinket.cinderfall_marches_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Cinderfall Marches Cloak
+    Simple("common.items.realm.trinkets.cinderfall_marches_back"): VoxTrans(
+        "voxel.realm_items.trinket.cinderfall_marches_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Cinderfall Marches Crystal Node
+    Simple("common.items.realm.nodes.cinderfall_marches_node"): VoxTrans(
+        "voxel.realm_items.node.cinderfall_marches_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Helm
+    Simple("common.items.realm.armor.broken_throne_head"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Cuirass
+    Simple("common.items.realm.armor.broken_throne_chest"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Pauldrons
+    Simple("common.items.realm.armor.broken_throne_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Gauntlets
+    Simple("common.items.realm.armor.broken_throne_hands"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Greaves
+    Simple("common.items.realm.armor.broken_throne_pants"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Broken Throne Sabatons
+    Simple("common.items.realm.armor.broken_throne_feet"): VoxTrans(
+        "voxel.realm_items.armor.broken_throne_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Broken Throne Band
+    Simple("common.items.realm.trinkets.broken_throne_ring"): VoxTrans(
+        "voxel.realm_items.trinket.broken_throne_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Broken Throne Amulet
+    Simple("common.items.realm.trinkets.broken_throne_neck"): VoxTrans(
+        "voxel.realm_items.trinket.broken_throne_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Broken Throne Cloak
+    Simple("common.items.realm.trinkets.broken_throne_back"): VoxTrans(
+        "voxel.realm_items.trinket.broken_throne_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: The Broken Throne Crystal Node
+    Simple("common.items.realm.nodes.broken_throne_node"): VoxTrans(
+        "voxel.realm_items.node.broken_throne_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Helm
+    Simple("common.items.realm.armor.new_dawn_head"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Cuirass
+    Simple("common.items.realm.armor.new_dawn_chest"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Pauldrons
+    Simple("common.items.realm.armor.new_dawn_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Gauntlets
+    Simple("common.items.realm.armor.new_dawn_hands"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Greaves
+    Simple("common.items.realm.armor.new_dawn_pants"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The New Dawn Sabatons
+    Simple("common.items.realm.armor.new_dawn_feet"): VoxTrans(
+        "voxel.realm_items.armor.new_dawn_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The New Dawn Band
+    Simple("common.items.realm.trinkets.new_dawn_ring"): VoxTrans(
+        "voxel.realm_items.trinket.new_dawn_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The New Dawn Amulet
+    Simple("common.items.realm.trinkets.new_dawn_neck"): VoxTrans(
+        "voxel.realm_items.trinket.new_dawn_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The New Dawn Cloak
+    Simple("common.items.realm.trinkets.new_dawn_back"): VoxTrans(
+        "voxel.realm_items.trinket.new_dawn_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: The New Dawn Crystal Node
+    Simple("common.items.realm.nodes.new_dawn_node"): VoxTrans(
+        "voxel.realm_items.node.new_dawn_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Helm
+    Simple("common.items.realm.armor.drowned_meridian_head"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Cuirass
+    Simple("common.items.realm.armor.drowned_meridian_chest"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Pauldrons
+    Simple("common.items.realm.armor.drowned_meridian_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Gauntlets
+    Simple("common.items.realm.armor.drowned_meridian_hands"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Greaves
+    Simple("common.items.realm.armor.drowned_meridian_pants"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Drowned Meridian Sabatons
+    Simple("common.items.realm.armor.drowned_meridian_feet"): VoxTrans(
+        "voxel.realm_items.armor.drowned_meridian_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Drowned Meridian Band
+    Simple("common.items.realm.trinkets.drowned_meridian_ring"): VoxTrans(
+        "voxel.realm_items.trinket.drowned_meridian_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Drowned Meridian Amulet
+    Simple("common.items.realm.trinkets.drowned_meridian_neck"): VoxTrans(
+        "voxel.realm_items.trinket.drowned_meridian_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Drowned Meridian Cloak
+    Simple("common.items.realm.trinkets.drowned_meridian_back"): VoxTrans(
+        "voxel.realm_items.trinket.drowned_meridian_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Drowned Meridian Crystal Node
+    Simple("common.items.realm.nodes.drowned_meridian_node"): VoxTrans(
+        "voxel.realm_items.node.drowned_meridian_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Helm
+    Simple("common.items.realm.armor.stormfall_crags_head"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Cuirass
+    Simple("common.items.realm.armor.stormfall_crags_chest"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Pauldrons
+    Simple("common.items.realm.armor.stormfall_crags_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Gauntlets
+    Simple("common.items.realm.armor.stormfall_crags_hands"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Greaves
+    Simple("common.items.realm.armor.stormfall_crags_pants"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Stormfall Crags Sabatons
+    Simple("common.items.realm.armor.stormfall_crags_feet"): VoxTrans(
+        "voxel.realm_items.armor.stormfall_crags_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Stormfall Crags Band
+    Simple("common.items.realm.trinkets.stormfall_crags_ring"): VoxTrans(
+        "voxel.realm_items.trinket.stormfall_crags_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Stormfall Crags Amulet
+    Simple("common.items.realm.trinkets.stormfall_crags_neck"): VoxTrans(
+        "voxel.realm_items.trinket.stormfall_crags_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Stormfall Crags Cloak
+    Simple("common.items.realm.trinkets.stormfall_crags_back"): VoxTrans(
+        "voxel.realm_items.trinket.stormfall_crags_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Stormfall Crags Crystal Node
+    Simple("common.items.realm.nodes.stormfall_crags_node"): VoxTrans(
+        "voxel.realm_items.node.stormfall_crags_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Helm
+    Simple("common.items.realm.armor.frostmere_expanse_head"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Cuirass
+    Simple("common.items.realm.armor.frostmere_expanse_chest"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Pauldrons
+    Simple("common.items.realm.armor.frostmere_expanse_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Gauntlets
+    Simple("common.items.realm.armor.frostmere_expanse_hands"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Greaves
+    Simple("common.items.realm.armor.frostmere_expanse_pants"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Frostmere Expanse Sabatons
+    Simple("common.items.realm.armor.frostmere_expanse_feet"): VoxTrans(
+        "voxel.realm_items.armor.frostmere_expanse_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Frostmere Expanse Band
+    Simple("common.items.realm.trinkets.frostmere_expanse_ring"): VoxTrans(
+        "voxel.realm_items.trinket.frostmere_expanse_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Frostmere Expanse Amulet
+    Simple("common.items.realm.trinkets.frostmere_expanse_neck"): VoxTrans(
+        "voxel.realm_items.trinket.frostmere_expanse_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Frostmere Expanse Cloak
+    Simple("common.items.realm.trinkets.frostmere_expanse_back"): VoxTrans(
+        "voxel.realm_items.trinket.frostmere_expanse_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Frostmere Expanse Crystal Node
+    Simple("common.items.realm.nodes.frostmere_expanse_node"): VoxTrans(
+        "voxel.realm_items.node.frostmere_expanse_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Helm
+    Simple("common.items.realm.armor.emberwaste_caldera_head"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Cuirass
+    Simple("common.items.realm.armor.emberwaste_caldera_chest"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Pauldrons
+    Simple("common.items.realm.armor.emberwaste_caldera_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Gauntlets
+    Simple("common.items.realm.armor.emberwaste_caldera_hands"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Greaves
+    Simple("common.items.realm.armor.emberwaste_caldera_pants"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Emberwaste Caldera Sabatons
+    Simple("common.items.realm.armor.emberwaste_caldera_feet"): VoxTrans(
+        "voxel.realm_items.armor.emberwaste_caldera_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Emberwaste Caldera Band
+    Simple("common.items.realm.trinkets.emberwaste_caldera_ring"): VoxTrans(
+        "voxel.realm_items.trinket.emberwaste_caldera_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Emberwaste Caldera Amulet
+    Simple("common.items.realm.trinkets.emberwaste_caldera_neck"): VoxTrans(
+        "voxel.realm_items.trinket.emberwaste_caldera_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Emberwaste Caldera Cloak
+    Simple("common.items.realm.trinkets.emberwaste_caldera_back"): VoxTrans(
+        "voxel.realm_items.trinket.emberwaste_caldera_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Emberwaste Caldera Crystal Node
+    Simple("common.items.realm.nodes.emberwaste_caldera_node"): VoxTrans(
+        "voxel.realm_items.node.emberwaste_caldera_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Helm
+    Simple("common.items.realm.armor.starfall_steppe_head"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Cuirass
+    Simple("common.items.realm.armor.starfall_steppe_chest"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Pauldrons
+    Simple("common.items.realm.armor.starfall_steppe_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Gauntlets
+    Simple("common.items.realm.armor.starfall_steppe_hands"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Greaves
+    Simple("common.items.realm.armor.starfall_steppe_pants"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: Starfall Steppe Sabatons
+    Simple("common.items.realm.armor.starfall_steppe_feet"): VoxTrans(
+        "voxel.realm_items.armor.starfall_steppe_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Starfall Steppe Band
+    Simple("common.items.realm.trinkets.starfall_steppe_ring"): VoxTrans(
+        "voxel.realm_items.trinket.starfall_steppe_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Starfall Steppe Amulet
+    Simple("common.items.realm.trinkets.starfall_steppe_neck"): VoxTrans(
+        "voxel.realm_items.trinket.starfall_steppe_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: Starfall Steppe Cloak
+    Simple("common.items.realm.trinkets.starfall_steppe_back"): VoxTrans(
+        "voxel.realm_items.trinket.starfall_steppe_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: Starfall Steppe Crystal Node
+    Simple("common.items.realm.nodes.starfall_steppe_node"): VoxTrans(
+        "voxel.realm_items.node.starfall_steppe_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Helm
+    Simple("common.items.realm.armor.the_unmade_head"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_head",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Cuirass
+    Simple("common.items.realm.armor.the_unmade_chest"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_chest",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Pauldrons
+    Simple("common.items.realm.armor.the_unmade_shoulders"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_shoulders",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Gauntlets
+    Simple("common.items.realm.armor.the_unmade_hands"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_hands",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Greaves
+    Simple("common.items.realm.armor.the_unmade_pants"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_pants",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm armor icon: The Unmade Sabatons
+    Simple("common.items.realm.armor.the_unmade_feet"): VoxTrans(
+        "voxel.realm_items.armor.the_unmade_feet",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Unmade Band
+    Simple("common.items.realm.trinkets.the_unmade_ring"): VoxTrans(
+        "voxel.realm_items.trinket.the_unmade_ring",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Unmade Amulet
+    Simple("common.items.realm.trinkets.the_unmade_neck"): VoxTrans(
+        "voxel.realm_items.trinket.the_unmade_neck",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm trinket icon: The Unmade Cloak
+    Simple("common.items.realm.trinkets.the_unmade_back"): VoxTrans(
+        "voxel.realm_items.trinket.the_unmade_back",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // Realm node icon: The Unmade Crystal Node
+    Simple("common.items.realm.nodes.the_unmade_node"): VoxTrans(
+        "voxel.realm_items.node.the_unmade_node",
+        (0.0, 0.0, 0.0), (-50.0, 30.0, 20.0), 0.85,
+    ),
+    // <<< REALM_ART_ITEMS
 }

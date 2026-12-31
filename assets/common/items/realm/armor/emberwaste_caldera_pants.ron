@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Greaves",
+    legacy_description: "Emberwaste Caldera Greaves forged for the defenders of Emberwaste Caldera.",
+    kind: Armor((
+        kind: Pants,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

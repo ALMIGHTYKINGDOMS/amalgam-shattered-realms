@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Frostmere Expanse Gauntlets",
+    legacy_description: "Frostmere Expanse Gauntlets forged for the defenders of Frostmere Expanse.",
+    kind: Armor((
+        kind: Hand,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

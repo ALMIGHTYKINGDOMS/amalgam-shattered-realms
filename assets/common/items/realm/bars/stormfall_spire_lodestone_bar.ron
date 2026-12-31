@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Spire Lodestone Bar",
+    legacy_description: "A refined bar of Spire Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

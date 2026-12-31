@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Galecliff Iron Bar",
+    legacy_description: "A refined bar of Galecliff Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

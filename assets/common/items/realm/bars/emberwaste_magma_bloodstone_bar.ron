@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Magma Bloodstone Bar",
+    legacy_description: "A refined bar of Magma Bloodstone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

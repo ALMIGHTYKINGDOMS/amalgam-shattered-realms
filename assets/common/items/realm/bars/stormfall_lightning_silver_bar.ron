@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Lightning Silver Bar",
+    legacy_description: "A refined bar of Lightning Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

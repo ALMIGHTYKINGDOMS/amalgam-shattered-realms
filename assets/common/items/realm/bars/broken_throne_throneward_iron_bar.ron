@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Throneward Iron Bar",
+    legacy_description: "A refined bar of Throneward Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

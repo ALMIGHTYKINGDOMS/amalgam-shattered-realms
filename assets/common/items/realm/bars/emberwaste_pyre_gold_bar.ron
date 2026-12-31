@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pyre Gold Bar",
+    legacy_description: "A refined bar of Pyre Gold.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

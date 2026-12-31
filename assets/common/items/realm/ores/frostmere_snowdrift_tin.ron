@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Snowdrift Tin",
+    legacy_description: "Snowdrift Tin is raw ore found in Frostmere ice fields. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

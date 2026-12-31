@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Twilight Topaz",
+    legacy_description: "Twilight Topaz is raw ore found in Starfall night steppe. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The Unmade Band",
+    legacy_description: "The Unmade Band carrying the old power of The Unmade.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

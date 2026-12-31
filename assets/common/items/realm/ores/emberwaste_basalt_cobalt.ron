@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Basalt Cobalt",
+    legacy_description: "Basalt Cobalt is raw ore found in Emberwaste caldera. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

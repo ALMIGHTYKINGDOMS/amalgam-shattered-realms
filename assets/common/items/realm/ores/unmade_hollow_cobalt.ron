@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hollow Cobalt",
+    legacy_description: "Hollow Cobalt is raw ore found in Unmade void wastes. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

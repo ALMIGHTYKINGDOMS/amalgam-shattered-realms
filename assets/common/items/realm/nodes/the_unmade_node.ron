@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "The Unmade Crystal Node",
+    legacy_description: "A glowing crystal node of The Unmade. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

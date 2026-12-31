@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Starfall Steppe Band",
+    legacy_description: "Starfall Steppe Band carrying the old power of Starfall Steppe.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

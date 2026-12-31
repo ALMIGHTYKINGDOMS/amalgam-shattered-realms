@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Scorchrock Sulfur Bar",
+    legacy_description: "A refined bar of Scorchrock Sulfur.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

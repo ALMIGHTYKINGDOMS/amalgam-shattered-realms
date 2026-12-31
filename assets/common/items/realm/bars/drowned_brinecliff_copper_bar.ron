@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Brinecliff Copper Bar",
+    legacy_description: "A refined bar of Brinecliff Copper.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

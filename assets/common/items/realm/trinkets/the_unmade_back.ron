@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The Unmade Cloak",
+    legacy_description: "The Unmade Cloak carrying the old power of The Unmade.",
+    kind: Armor((
+        kind: Back,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

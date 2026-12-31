@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Cinderfall Marches Cloak",
+    legacy_description: "Cinderfall Marches Cloak carrying the old power of Cinderfall Marches.",
+    kind: Armor((
+        kind: Back,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Moderate,
+    tags: [],
+    seam_traits: [],
+)

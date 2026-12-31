@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Obsidian Lodestone Bar",
+    legacy_description: "A refined bar of Obsidian Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

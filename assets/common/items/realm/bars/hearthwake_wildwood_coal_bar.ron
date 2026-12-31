@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Wildwood Coal Bar",
+    legacy_description: "A refined bar of Wildwood Coal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

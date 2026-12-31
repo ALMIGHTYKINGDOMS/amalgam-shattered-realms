@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Trailblazer Tin Bar",
+    legacy_description: "A refined bar of Trailblazer Tin.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

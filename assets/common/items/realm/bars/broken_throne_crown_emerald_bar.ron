@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crown Emerald Bar",
+    legacy_description: "A refined bar of Crown Emerald.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

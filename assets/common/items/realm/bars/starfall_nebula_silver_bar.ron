@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Nebula Silver Bar",
+    legacy_description: "A refined bar of Nebula Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

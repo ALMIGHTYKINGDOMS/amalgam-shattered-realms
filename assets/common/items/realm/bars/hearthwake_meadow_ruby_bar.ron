@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Meadow Ruby Bar",
+    legacy_description: "A refined bar of Meadow Ruby.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Stormcobalt Ore Bar",
+    legacy_description: "A refined bar of Stormcobalt Ore.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

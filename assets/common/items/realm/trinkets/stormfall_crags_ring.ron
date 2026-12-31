@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Stormfall Crags Band",
+    legacy_description: "Stormfall Crags Band carrying the old power of Stormfall Crags.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

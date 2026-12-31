@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Meadow Ruby",
+    legacy_description: "Meadow Ruby is raw ore found in Hearthwake woodland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

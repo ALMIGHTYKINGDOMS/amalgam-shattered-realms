@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Stormfall Crags Crystal Node",
+    legacy_description: "A glowing crystal node of Stormfall Crags. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

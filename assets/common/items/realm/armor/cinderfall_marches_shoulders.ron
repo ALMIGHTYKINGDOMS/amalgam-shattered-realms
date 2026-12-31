@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Cinderfall Marches Pauldrons",
+    legacy_description: "Cinderfall Marches Pauldrons forged for the defenders of Cinderfall Marches.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Moderate,
+    tags: [],
+    seam_traits: [],
+)

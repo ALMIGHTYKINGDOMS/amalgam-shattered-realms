@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Void Lodestone Bar",
+    legacy_description: "A refined bar of Void Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

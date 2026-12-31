@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Starfall Steppe Sabatons",
+    legacy_description: "Starfall Steppe Sabatons forged for the defenders of Starfall Steppe.",
+    kind: Armor((
+        kind: Foot,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

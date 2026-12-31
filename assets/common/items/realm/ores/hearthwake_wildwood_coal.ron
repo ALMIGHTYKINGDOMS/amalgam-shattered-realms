@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Wildwood Coal",
+    legacy_description: "Wildwood Coal is raw ore found in Hearthwake woodland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

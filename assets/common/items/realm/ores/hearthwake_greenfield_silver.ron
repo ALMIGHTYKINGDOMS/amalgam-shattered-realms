@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Greenfield Silver",
+    legacy_description: "Greenfield Silver is raw ore found in Hearthwake woodland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

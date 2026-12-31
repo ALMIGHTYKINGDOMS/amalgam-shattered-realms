@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Magma Bloodstone",
+    legacy_description: "Magma Bloodstone is raw ore found in Emberwaste caldera. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

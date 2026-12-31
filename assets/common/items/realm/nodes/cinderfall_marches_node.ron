@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cinderfall Marches Crystal Node",
+    legacy_description: "A glowing crystal node of Cinderfall Marches. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Chargestone Gold",
+    legacy_description: "Chargestone Gold is raw ore found in Stormfall crags. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

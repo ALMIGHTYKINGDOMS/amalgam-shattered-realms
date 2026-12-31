@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Reefsalt Tin",
+    legacy_description: "Reefsalt Tin is raw ore found in Drowned Meridian sea caves. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

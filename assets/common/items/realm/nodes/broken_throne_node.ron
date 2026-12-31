@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "The Broken Throne Crystal Node",
+    legacy_description: "A glowing crystal node of The Broken Throne. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

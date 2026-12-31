@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Anchor Lodestone",
+    legacy_description: "Anchor Lodestone is raw ore found in Drowned Meridian sea caves. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

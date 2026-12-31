@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sunforge Copper Bar",
+    legacy_description: "A refined bar of Sunforge Copper.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

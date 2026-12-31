@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ruincast Gold Bar",
+    legacy_description: "A refined bar of Ruincast Gold.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Anchor Lodestone Bar",
+    legacy_description: "A refined bar of Anchor Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

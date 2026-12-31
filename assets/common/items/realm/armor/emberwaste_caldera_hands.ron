@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Gauntlets",
+    legacy_description: "Emberwaste Caldera Gauntlets forged for the defenders of Emberwaste Caldera.",
+    kind: Armor((
+        kind: Hand,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

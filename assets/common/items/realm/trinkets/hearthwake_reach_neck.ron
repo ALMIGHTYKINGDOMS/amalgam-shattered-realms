@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Amulet",
+    legacy_description: "Hearthwake Reach Amulet carrying the old power of Hearthwake Reach.",
+    kind: Armor((
+        kind: Neck,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Common,
+    tags: [],
+    seam_traits: [],
+)

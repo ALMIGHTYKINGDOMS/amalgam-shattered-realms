@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Greenfield Silver Bar",
+    legacy_description: "A refined bar of Greenfield Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Comet Gold",
+    legacy_description: "Comet Gold is raw ore found in Starfall night steppe. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

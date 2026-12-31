@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Pauldrons",
+    legacy_description: "Hearthwake Reach Pauldrons forged for the defenders of Hearthwake Reach.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Common,
+    tags: [],
+    seam_traits: [],
+)

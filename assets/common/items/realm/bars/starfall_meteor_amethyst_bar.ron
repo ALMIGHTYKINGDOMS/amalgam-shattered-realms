@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Meteor Amethyst Bar",
+    legacy_description: "A refined bar of Meteor Amethyst.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

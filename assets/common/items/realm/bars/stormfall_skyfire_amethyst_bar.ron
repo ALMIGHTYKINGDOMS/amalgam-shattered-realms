@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Skyfire Amethyst Bar",
+    legacy_description: "A refined bar of Skyfire Amethyst.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

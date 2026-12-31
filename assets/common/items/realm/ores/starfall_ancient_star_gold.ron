@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ancient Star Gold",
+    legacy_description: "Ancient Star Gold is raw ore found in Starfall night steppe. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The Broken Throne Pauldrons",
+    legacy_description: "The Broken Throne Pauldrons forged for the defenders of The Broken Throne.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: High,
+    tags: [],
+    seam_traits: [],
+)

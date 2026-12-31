@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The New Dawn Pauldrons",
+    legacy_description: "The New Dawn Pauldrons forged for the defenders of The New Dawn.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Epic,
+    tags: [],
+    seam_traits: [],
+)

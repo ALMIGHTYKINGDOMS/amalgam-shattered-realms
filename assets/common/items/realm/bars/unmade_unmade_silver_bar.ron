@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Unmade Silver Bar",
+    legacy_description: "A refined bar of Unmade Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

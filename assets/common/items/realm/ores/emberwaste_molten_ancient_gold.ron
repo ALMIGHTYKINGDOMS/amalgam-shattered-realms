@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Molten Ancient Gold",
+    legacy_description: "Molten Ancient Gold is raw ore found in Emberwaste caldera. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

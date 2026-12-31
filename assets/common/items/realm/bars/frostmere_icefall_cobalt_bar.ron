@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Icefall Cobalt Bar",
+    legacy_description: "A refined bar of Icefall Cobalt.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

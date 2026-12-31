@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Galecliff Iron",
+    legacy_description: "Galecliff Iron is raw ore found in Stormfall crags. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

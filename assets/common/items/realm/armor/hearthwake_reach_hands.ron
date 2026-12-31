@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Gauntlets",
+    legacy_description: "Hearthwake Reach Gauntlets forged for the defenders of Hearthwake Reach.",
+    kind: Armor((
+        kind: Hand,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Common,
+    tags: [],
+    seam_traits: [],
+)

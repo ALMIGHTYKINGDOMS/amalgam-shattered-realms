@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Trailblazer Tin",
+    legacy_description: "Trailblazer Tin is raw ore found in Hearthwake woodland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

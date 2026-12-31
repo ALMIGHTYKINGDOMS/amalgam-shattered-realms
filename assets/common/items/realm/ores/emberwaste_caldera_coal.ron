@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Caldera Coal",
+    legacy_description: "Caldera Coal is raw ore found in Emberwaste caldera. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

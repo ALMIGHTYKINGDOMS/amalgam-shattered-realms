@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crownfall Silver Bar",
+    legacy_description: "A refined bar of Crownfall Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

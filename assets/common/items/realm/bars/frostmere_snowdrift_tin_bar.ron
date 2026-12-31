@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Snowdrift Tin Bar",
+    legacy_description: "A refined bar of Snowdrift Tin.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

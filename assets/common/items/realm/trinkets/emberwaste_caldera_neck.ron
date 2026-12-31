@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Amulet",
+    legacy_description: "Emberwaste Caldera Amulet carrying the old power of Emberwaste Caldera.",
+    kind: Armor((
+        kind: Neck,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

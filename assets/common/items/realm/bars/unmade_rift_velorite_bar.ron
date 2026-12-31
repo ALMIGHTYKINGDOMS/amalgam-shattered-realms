@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Rift Velorite Bar",
+    legacy_description: "A refined bar of Rift Velorite.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The New Dawn Cuirass",
+    legacy_description: "The New Dawn Cuirass forged for the defenders of The New Dawn.",
+    kind: Armor((
+        kind: Chest,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Epic,
+    tags: [],
+    seam_traits: [],
+)

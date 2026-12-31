@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Reefsalt Tin Bar",
+    legacy_description: "A refined bar of Reefsalt Tin.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

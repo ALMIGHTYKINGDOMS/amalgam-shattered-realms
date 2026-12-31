@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Drowned Meridian Greaves",
+    legacy_description: "Drowned Meridian Greaves forged for the defenders of Drowned Meridian.",
+    kind: Armor((
+        kind: Pants,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

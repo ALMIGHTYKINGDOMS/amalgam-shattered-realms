@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Seafoam Emerald Bar",
+    legacy_description: "A refined bar of Seafoam Emerald.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Abyss Diamond Bar",
+    legacy_description: "A refined bar of Abyss Diamond.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

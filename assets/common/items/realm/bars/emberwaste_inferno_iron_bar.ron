@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Inferno Iron Bar",
+    legacy_description: "A refined bar of Inferno Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

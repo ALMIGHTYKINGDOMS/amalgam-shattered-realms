@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Firstlight Tin",
+    legacy_description: "Firstlight Tin is raw ore found in Dawnlit golden fields. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

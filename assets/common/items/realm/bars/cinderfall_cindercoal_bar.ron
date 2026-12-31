@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cinderfall Cindercoal Bar",
+    legacy_description: "A refined bar of Cinderfall Cindercoal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

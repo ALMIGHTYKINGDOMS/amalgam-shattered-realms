@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Band",
+    legacy_description: "Emberwaste Caldera Band carrying the old power of Emberwaste Caldera.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

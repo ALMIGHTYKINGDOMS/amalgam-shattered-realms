@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The Broken Throne Band",
+    legacy_description: "The Broken Throne Band carrying the old power of The Broken Throne.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: High,
+    tags: [],
+    seam_traits: [],
+)

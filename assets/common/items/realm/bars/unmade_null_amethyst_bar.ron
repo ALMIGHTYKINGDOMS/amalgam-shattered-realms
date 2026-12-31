@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Null Amethyst Bar",
+    legacy_description: "A refined bar of Null Amethyst.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sunrise Topaz Bar",
+    legacy_description: "A refined bar of Sunrise Topaz.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

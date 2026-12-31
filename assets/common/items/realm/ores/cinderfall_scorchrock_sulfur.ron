@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Scorchrock Sulfur",
+    legacy_description: "Scorchrock Sulfur is raw ore found in Cinderfall ashland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

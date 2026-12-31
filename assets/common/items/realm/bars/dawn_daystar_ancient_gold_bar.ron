@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Daystar Ancient Gold Bar",
+    legacy_description: "A refined bar of Daystar Ancient Gold.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

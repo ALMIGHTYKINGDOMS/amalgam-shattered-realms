@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tidewrack Sapphire Bar",
+    legacy_description: "A refined bar of Tidewrack Sapphire.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

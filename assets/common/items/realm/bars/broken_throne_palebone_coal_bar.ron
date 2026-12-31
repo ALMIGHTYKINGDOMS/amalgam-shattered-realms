@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Palebone Coal Bar",
+    legacy_description: "A refined bar of Palebone Coal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

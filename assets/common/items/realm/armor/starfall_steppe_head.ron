@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Starfall Steppe Helm",
+    legacy_description: "Starfall Steppe Helm forged for the defenders of Starfall Steppe.",
+    kind: Armor((
+        kind: Head,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

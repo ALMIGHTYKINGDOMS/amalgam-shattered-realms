@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sunken Iron Bar",
+    legacy_description: "A refined bar of Sunken Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

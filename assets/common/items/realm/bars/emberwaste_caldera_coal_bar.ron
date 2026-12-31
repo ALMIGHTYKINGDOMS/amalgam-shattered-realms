@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Caldera Coal Bar",
+    legacy_description: "A refined bar of Caldera Coal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

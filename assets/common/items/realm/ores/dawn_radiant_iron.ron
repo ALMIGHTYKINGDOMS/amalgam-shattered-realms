@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Radiant Iron",
+    legacy_description: "Radiant Iron is raw ore found in Dawnlit golden fields. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

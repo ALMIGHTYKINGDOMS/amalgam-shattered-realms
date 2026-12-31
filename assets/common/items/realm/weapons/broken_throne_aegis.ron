@@ -1,0 +1,21 @@
+ItemDef(
+    legacy_name: "Crownless Crown Emerald Aegis",
+    legacy_description: "A shield forged in Broken Throne ruins from Crown Emerald.",
+    kind: Tool((
+        kind: Shield,
+        hands: One,
+        stats: (
+            equip_time_secs: 0.3,
+            power: 1.0,
+            effect_power: 1.0,
+            speed: 1.0,
+            range: 1.0,
+            energy_efficiency: 1.0,
+            buff_strength: 1.0,
+        ),
+    )),
+    quality: Epic,
+    tags: [],
+    ability_spec: None,
+    seam_traits: [],
+)

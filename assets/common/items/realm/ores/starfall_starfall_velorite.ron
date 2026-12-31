@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Starfall Velorite",
+    legacy_description: "Starfall Velorite is raw ore found in Starfall night steppe. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

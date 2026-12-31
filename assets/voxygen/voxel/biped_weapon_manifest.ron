@@ -2004,4 +2004,1006 @@
         vox_spec: ("weapon.sword.starter", (-2.5, -4.0, -4.0)),
         color: Some((212, 166, 54)),
     ),
+    // >>> REALM_ART_HELD
+    // Realm held weapon: Hearthwake Emberbark Iron Blade
+    Tool("common.items.realm.weapons.hearthwake_blade"): (
+        vox_spec: ("realm_held.hearthwake_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Hearthstone Copper Cleaver
+    Tool("common.items.realm.weapons.hearthwake_cleaver"): (
+        vox_spec: ("realm_held.hearthwake_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Wildwood Coal Maul
+    Tool("common.items.realm.weapons.hearthwake_maul"): (
+        vox_spec: ("realm_held.hearthwake_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Trailblazer Tin Longbow
+    Tool("common.items.realm.weapons.hearthwake_longbow"): (
+        vox_spec: ("realm_held.hearthwake_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Greenfield Silver Staff
+    Tool("common.items.realm.weapons.hearthwake_staff"): (
+        vox_spec: ("realm_held.hearthwake_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Sunmeadow Gold Sceptre
+    Tool("common.items.realm.weapons.hearthwake_sceptre"): (
+        vox_spec: ("realm_held.hearthwake_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Oakheart Lodestone Dirk
+    Tool("common.items.realm.weapons.hearthwake_dirk"): (
+        vox_spec: ("realm_held.hearthwake_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Meadow Ruby Bulwark
+    Tool("common.items.realm.weapons.hearthwake_bulwark"): (
+        vox_spec: ("realm_held.hearthwake_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Emberbark Iron Sabre
+    Tool("common.items.realm.weapons.hearthwake_sabre"): (
+        vox_spec: ("realm_held.hearthwake_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Hearthstone Copper Hatchet
+    Tool("common.items.realm.weapons.hearthwake_hatchet"): (
+        vox_spec: ("realm_held.hearthwake_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Wildwood Coal Warhammer
+    Tool("common.items.realm.weapons.hearthwake_warhammer"): (
+        vox_spec: ("realm_held.hearthwake_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Trailblazer Tin Shortbow
+    Tool("common.items.realm.weapons.hearthwake_shortbow"): (
+        vox_spec: ("realm_held.hearthwake_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Greenfield Silver Rod
+    Tool("common.items.realm.weapons.hearthwake_rod"): (
+        vox_spec: ("realm_held.hearthwake_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Sunmeadow Gold Focus
+    Tool("common.items.realm.weapons.hearthwake_focus"): (
+        vox_spec: ("realm_held.hearthwake_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Oakheart Lodestone Knife
+    Tool("common.items.realm.weapons.hearthwake_knife"): (
+        vox_spec: ("realm_held.hearthwake_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Meadow Ruby Aegis
+    Tool("common.items.realm.weapons.hearthwake_aegis"): (
+        vox_spec: ("realm_held.hearthwake_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Hearthwake Emberbark Iron Spear
+    Tool("common.items.realm.weapons.hearthwake_spear"): (
+        vox_spec: ("realm_held.hearthwake_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Hearthwake Hearthstone Copper Pickaxe
+    Tool("common.items.realm.tools.hearthwake_pickaxe"): (
+        vox_spec: ("realm_held.hearthwake_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Hearthwake Wildwood Coal Spade
+    Tool("common.items.realm.tools.hearthwake_spade"): (
+        vox_spec: ("realm_held.hearthwake_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Hearthwake Trailblazer Tin Sickle
+    Tool("common.items.realm.tools.hearthwake_sickle"): (
+        vox_spec: ("realm_held.hearthwake_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Cinderfall Cindercoal Blade
+    Tool("common.items.realm.weapons.cinderfall_blade"): (
+        vox_spec: ("realm_held.cinderfall_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Ashfall Bloodiron Cleaver
+    Tool("common.items.realm.weapons.cinderfall_cleaver"): (
+        vox_spec: ("realm_held.cinderfall_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Slagvein Cobalt Maul
+    Tool("common.items.realm.weapons.cinderfall_maul"): (
+        vox_spec: ("realm_held.cinderfall_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Scorchrock Sulfur Longbow
+    Tool("common.items.realm.weapons.cinderfall_longbow"): (
+        vox_spec: ("realm_held.cinderfall_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Emberstone Tin Staff
+    Tool("common.items.realm.weapons.cinderfall_staff"): (
+        vox_spec: ("realm_held.cinderfall_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Sootbound Copper Sceptre
+    Tool("common.items.realm.weapons.cinderfall_sceptre"): (
+        vox_spec: ("realm_held.cinderfall_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Ashen Silver Dirk
+    Tool("common.items.realm.weapons.cinderfall_dirk"): (
+        vox_spec: ("realm_held.cinderfall_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Glowtopaz Bulwark
+    Tool("common.items.realm.weapons.cinderfall_bulwark"): (
+        vox_spec: ("realm_held.cinderfall_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Cinderfall Cindercoal Sabre
+    Tool("common.items.realm.weapons.cinderfall_sabre"): (
+        vox_spec: ("realm_held.cinderfall_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Ashfall Bloodiron Hatchet
+    Tool("common.items.realm.weapons.cinderfall_hatchet"): (
+        vox_spec: ("realm_held.cinderfall_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Slagvein Cobalt Warhammer
+    Tool("common.items.realm.weapons.cinderfall_warhammer"): (
+        vox_spec: ("realm_held.cinderfall_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Scorchrock Sulfur Shortbow
+    Tool("common.items.realm.weapons.cinderfall_shortbow"): (
+        vox_spec: ("realm_held.cinderfall_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Emberstone Tin Rod
+    Tool("common.items.realm.weapons.cinderfall_rod"): (
+        vox_spec: ("realm_held.cinderfall_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Sootbound Copper Focus
+    Tool("common.items.realm.weapons.cinderfall_focus"): (
+        vox_spec: ("realm_held.cinderfall_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Ashen Silver Knife
+    Tool("common.items.realm.weapons.cinderfall_knife"): (
+        vox_spec: ("realm_held.cinderfall_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Glowtopaz Aegis
+    Tool("common.items.realm.weapons.cinderfall_aegis"): (
+        vox_spec: ("realm_held.cinderfall_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Cinderfall Cinderfall Cindercoal Spear
+    Tool("common.items.realm.weapons.cinderfall_spear"): (
+        vox_spec: ("realm_held.cinderfall_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Cinderfall Ashfall Bloodiron Pickaxe
+    Tool("common.items.realm.tools.cinderfall_pickaxe"): (
+        vox_spec: ("realm_held.cinderfall_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Cinderfall Slagvein Cobalt Spade
+    Tool("common.items.realm.tools.cinderfall_spade"): (
+        vox_spec: ("realm_held.cinderfall_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Cinderfall Scorchrock Sulfur Sickle
+    Tool("common.items.realm.tools.cinderfall_sickle"): (
+        vox_spec: ("realm_held.cinderfall_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Crownfall Silver Blade
+    Tool("common.items.realm.weapons.broken_throne_blade"): (
+        vox_spec: ("realm_held.broken_throne_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Throneward Iron Cleaver
+    Tool("common.items.realm.weapons.broken_throne_cleaver"): (
+        vox_spec: ("realm_held.broken_throne_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Ruincast Gold Maul
+    Tool("common.items.realm.weapons.broken_throne_maul"): (
+        vox_spec: ("realm_held.broken_throne_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Palebone Coal Longbow
+    Tool("common.items.realm.weapons.broken_throne_longbow"): (
+        vox_spec: ("realm_held.broken_throne_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Sovereign Ancient Gold Staff
+    Tool("common.items.realm.weapons.broken_throne_staff"): (
+        vox_spec: ("realm_held.broken_throne_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Sceptre Lodestone Sceptre
+    Tool("common.items.realm.weapons.broken_throne_sceptre"): (
+        vox_spec: ("realm_held.broken_throne_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Usurper Cobalt Dirk
+    Tool("common.items.realm.weapons.broken_throne_dirk"): (
+        vox_spec: ("realm_held.broken_throne_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Crown Emerald Bulwark
+    Tool("common.items.realm.weapons.broken_throne_bulwark"): (
+        vox_spec: ("realm_held.broken_throne_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Crownfall Silver Sabre
+    Tool("common.items.realm.weapons.broken_throne_sabre"): (
+        vox_spec: ("realm_held.broken_throne_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Throneward Iron Hatchet
+    Tool("common.items.realm.weapons.broken_throne_hatchet"): (
+        vox_spec: ("realm_held.broken_throne_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Ruincast Gold Warhammer
+    Tool("common.items.realm.weapons.broken_throne_warhammer"): (
+        vox_spec: ("realm_held.broken_throne_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Palebone Coal Shortbow
+    Tool("common.items.realm.weapons.broken_throne_shortbow"): (
+        vox_spec: ("realm_held.broken_throne_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Sovereign Ancient Gold Rod
+    Tool("common.items.realm.weapons.broken_throne_rod"): (
+        vox_spec: ("realm_held.broken_throne_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Sceptre Lodestone Focus
+    Tool("common.items.realm.weapons.broken_throne_focus"): (
+        vox_spec: ("realm_held.broken_throne_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Usurper Cobalt Knife
+    Tool("common.items.realm.weapons.broken_throne_knife"): (
+        vox_spec: ("realm_held.broken_throne_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Crown Emerald Aegis
+    Tool("common.items.realm.weapons.broken_throne_aegis"): (
+        vox_spec: ("realm_held.broken_throne_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Crownless Crownfall Silver Spear
+    Tool("common.items.realm.weapons.broken_throne_spear"): (
+        vox_spec: ("realm_held.broken_throne_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Crownless Throneward Iron Pickaxe
+    Tool("common.items.realm.tools.broken_throne_pickaxe"): (
+        vox_spec: ("realm_held.broken_throne_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Crownless Ruincast Gold Spade
+    Tool("common.items.realm.tools.broken_throne_spade"): (
+        vox_spec: ("realm_held.broken_throne_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Crownless Palebone Coal Sickle
+    Tool("common.items.realm.tools.broken_throne_sickle"): (
+        vox_spec: ("realm_held.broken_throne_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Dawnbreak Gold Blade
+    Tool("common.items.realm.weapons.dawn_blade"): (
+        vox_spec: ("realm_held.dawn_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Sunforge Copper Cleaver
+    Tool("common.items.realm.weapons.dawn_cleaver"): (
+        vox_spec: ("realm_held.dawn_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Gilded Silver Maul
+    Tool("common.items.realm.weapons.dawn_maul"): (
+        vox_spec: ("realm_held.dawn_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Radiant Iron Longbow
+    Tool("common.items.realm.weapons.dawn_longbow"): (
+        vox_spec: ("realm_held.dawn_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Firstlight Tin Staff
+    Tool("common.items.realm.weapons.dawn_staff"): (
+        vox_spec: ("realm_held.dawn_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Halo Lodestone Sceptre
+    Tool("common.items.realm.weapons.dawn_sceptre"): (
+        vox_spec: ("realm_held.dawn_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Daystar Ancient Gold Dirk
+    Tool("common.items.realm.weapons.dawn_dirk"): (
+        vox_spec: ("realm_held.dawn_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Sunrise Topaz Bulwark
+    Tool("common.items.realm.weapons.dawn_bulwark"): (
+        vox_spec: ("realm_held.dawn_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Dawnbreak Gold Sabre
+    Tool("common.items.realm.weapons.dawn_sabre"): (
+        vox_spec: ("realm_held.dawn_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Sunforge Copper Hatchet
+    Tool("common.items.realm.weapons.dawn_hatchet"): (
+        vox_spec: ("realm_held.dawn_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Gilded Silver Warhammer
+    Tool("common.items.realm.weapons.dawn_warhammer"): (
+        vox_spec: ("realm_held.dawn_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Radiant Iron Shortbow
+    Tool("common.items.realm.weapons.dawn_shortbow"): (
+        vox_spec: ("realm_held.dawn_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Firstlight Tin Rod
+    Tool("common.items.realm.weapons.dawn_rod"): (
+        vox_spec: ("realm_held.dawn_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Halo Lodestone Focus
+    Tool("common.items.realm.weapons.dawn_focus"): (
+        vox_spec: ("realm_held.dawn_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Daystar Ancient Gold Knife
+    Tool("common.items.realm.weapons.dawn_knife"): (
+        vox_spec: ("realm_held.dawn_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Sunrise Topaz Aegis
+    Tool("common.items.realm.weapons.dawn_aegis"): (
+        vox_spec: ("realm_held.dawn_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Dawnlit Dawnbreak Gold Spear
+    Tool("common.items.realm.weapons.dawn_spear"): (
+        vox_spec: ("realm_held.dawn_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Dawnlit Sunforge Copper Pickaxe
+    Tool("common.items.realm.tools.dawn_pickaxe"): (
+        vox_spec: ("realm_held.dawn_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Dawnlit Gilded Silver Spade
+    Tool("common.items.realm.tools.dawn_spade"): (
+        vox_spec: ("realm_held.dawn_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Dawnlit Radiant Iron Sickle
+    Tool("common.items.realm.tools.dawn_sickle"): (
+        vox_spec: ("realm_held.dawn_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Tidewrack Sapphire Blade
+    Tool("common.items.realm.weapons.drowned_blade"): (
+        vox_spec: ("realm_held.drowned_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Reefsalt Tin Cleaver
+    Tool("common.items.realm.weapons.drowned_cleaver"): (
+        vox_spec: ("realm_held.drowned_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Brinecliff Copper Maul
+    Tool("common.items.realm.weapons.drowned_maul"): (
+        vox_spec: ("realm_held.drowned_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Sunken Iron Longbow
+    Tool("common.items.realm.weapons.drowned_longbow"): (
+        vox_spec: ("realm_held.drowned_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Pearlbed Silver Staff
+    Tool("common.items.realm.weapons.drowned_staff"): (
+        vox_spec: ("realm_held.drowned_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Deepcurrent Cobalt Sceptre
+    Tool("common.items.realm.weapons.drowned_sceptre"): (
+        vox_spec: ("realm_held.drowned_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Anchor Lodestone Dirk
+    Tool("common.items.realm.weapons.drowned_dirk"): (
+        vox_spec: ("realm_held.drowned_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Seafoam Emerald Bulwark
+    Tool("common.items.realm.weapons.drowned_bulwark"): (
+        vox_spec: ("realm_held.drowned_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Tidewrack Sapphire Sabre
+    Tool("common.items.realm.weapons.drowned_sabre"): (
+        vox_spec: ("realm_held.drowned_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Reefsalt Tin Hatchet
+    Tool("common.items.realm.weapons.drowned_hatchet"): (
+        vox_spec: ("realm_held.drowned_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Brinecliff Copper Warhammer
+    Tool("common.items.realm.weapons.drowned_warhammer"): (
+        vox_spec: ("realm_held.drowned_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Sunken Iron Shortbow
+    Tool("common.items.realm.weapons.drowned_shortbow"): (
+        vox_spec: ("realm_held.drowned_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Pearlbed Silver Rod
+    Tool("common.items.realm.weapons.drowned_rod"): (
+        vox_spec: ("realm_held.drowned_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Deepcurrent Cobalt Focus
+    Tool("common.items.realm.weapons.drowned_focus"): (
+        vox_spec: ("realm_held.drowned_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Anchor Lodestone Knife
+    Tool("common.items.realm.weapons.drowned_knife"): (
+        vox_spec: ("realm_held.drowned_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Seafoam Emerald Aegis
+    Tool("common.items.realm.weapons.drowned_aegis"): (
+        vox_spec: ("realm_held.drowned_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Drowned Tidewrack Sapphire Spear
+    Tool("common.items.realm.weapons.drowned_spear"): (
+        vox_spec: ("realm_held.drowned_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Drowned Reefsalt Tin Pickaxe
+    Tool("common.items.realm.tools.drowned_pickaxe"): (
+        vox_spec: ("realm_held.drowned_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Drowned Brinecliff Copper Spade
+    Tool("common.items.realm.tools.drowned_spade"): (
+        vox_spec: ("realm_held.drowned_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Drowned Sunken Iron Sickle
+    Tool("common.items.realm.tools.drowned_sickle"): (
+        vox_spec: ("realm_held.drowned_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Stormcobalt Ore Blade
+    Tool("common.items.realm.weapons.stormfall_blade"): (
+        vox_spec: ("realm_held.stormfall_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Thunderstruck Tin Cleaver
+    Tool("common.items.realm.weapons.stormfall_cleaver"): (
+        vox_spec: ("realm_held.stormfall_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Galecliff Iron Maul
+    Tool("common.items.realm.weapons.stormfall_maul"): (
+        vox_spec: ("realm_held.stormfall_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Lightning Silver Longbow
+    Tool("common.items.realm.weapons.stormfall_longbow"): (
+        vox_spec: ("realm_held.stormfall_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Spire Lodestone Staff
+    Tool("common.items.realm.weapons.stormfall_staff"): (
+        vox_spec: ("realm_held.stormfall_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Chargestone Gold Sceptre
+    Tool("common.items.realm.weapons.stormfall_sceptre"): (
+        vox_spec: ("realm_held.stormfall_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Tempest Coal Dirk
+    Tool("common.items.realm.weapons.stormfall_dirk"): (
+        vox_spec: ("realm_held.stormfall_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Skyfire Amethyst Bulwark
+    Tool("common.items.realm.weapons.stormfall_bulwark"): (
+        vox_spec: ("realm_held.stormfall_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Stormcobalt Ore Sabre
+    Tool("common.items.realm.weapons.stormfall_sabre"): (
+        vox_spec: ("realm_held.stormfall_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Thunderstruck Tin Hatchet
+    Tool("common.items.realm.weapons.stormfall_hatchet"): (
+        vox_spec: ("realm_held.stormfall_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Galecliff Iron Warhammer
+    Tool("common.items.realm.weapons.stormfall_warhammer"): (
+        vox_spec: ("realm_held.stormfall_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Lightning Silver Shortbow
+    Tool("common.items.realm.weapons.stormfall_shortbow"): (
+        vox_spec: ("realm_held.stormfall_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Spire Lodestone Rod
+    Tool("common.items.realm.weapons.stormfall_rod"): (
+        vox_spec: ("realm_held.stormfall_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Chargestone Gold Focus
+    Tool("common.items.realm.weapons.stormfall_focus"): (
+        vox_spec: ("realm_held.stormfall_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Tempest Coal Knife
+    Tool("common.items.realm.weapons.stormfall_knife"): (
+        vox_spec: ("realm_held.stormfall_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Skyfire Amethyst Aegis
+    Tool("common.items.realm.weapons.stormfall_aegis"): (
+        vox_spec: ("realm_held.stormfall_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Stormfall Stormcobalt Ore Spear
+    Tool("common.items.realm.weapons.stormfall_spear"): (
+        vox_spec: ("realm_held.stormfall_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Stormfall Thunderstruck Tin Pickaxe
+    Tool("common.items.realm.tools.stormfall_pickaxe"): (
+        vox_spec: ("realm_held.stormfall_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Stormfall Galecliff Iron Spade
+    Tool("common.items.realm.tools.stormfall_spade"): (
+        vox_spec: ("realm_held.stormfall_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Stormfall Lightning Silver Sickle
+    Tool("common.items.realm.tools.stormfall_sickle"): (
+        vox_spec: ("realm_held.stormfall_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Frostmere Diamond Blade
+    Tool("common.items.realm.weapons.frostmere_blade"): (
+        vox_spec: ("realm_held.frostmere_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Rime Crystal Cleaver
+    Tool("common.items.realm.weapons.frostmere_cleaver"): (
+        vox_spec: ("realm_held.frostmere_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Glacier Silver Maul
+    Tool("common.items.realm.weapons.frostmere_maul"): (
+        vox_spec: ("realm_held.frostmere_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Winter Iron Longbow
+    Tool("common.items.realm.weapons.frostmere_longbow"): (
+        vox_spec: ("realm_held.frostmere_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Snowdrift Tin Staff
+    Tool("common.items.realm.weapons.frostmere_staff"): (
+        vox_spec: ("realm_held.frostmere_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Icefall Cobalt Sceptre
+    Tool("common.items.realm.weapons.frostmere_sceptre"): (
+        vox_spec: ("realm_held.frostmere_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Frostvein Sapphire Dirk
+    Tool("common.items.realm.weapons.frostmere_dirk"): (
+        vox_spec: ("realm_held.frostmere_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Permafrost Lodestone Bulwark
+    Tool("common.items.realm.weapons.frostmere_bulwark"): (
+        vox_spec: ("realm_held.frostmere_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Frostmere Diamond Sabre
+    Tool("common.items.realm.weapons.frostmere_sabre"): (
+        vox_spec: ("realm_held.frostmere_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Rime Crystal Hatchet
+    Tool("common.items.realm.weapons.frostmere_hatchet"): (
+        vox_spec: ("realm_held.frostmere_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Glacier Silver Warhammer
+    Tool("common.items.realm.weapons.frostmere_warhammer"): (
+        vox_spec: ("realm_held.frostmere_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Winter Iron Shortbow
+    Tool("common.items.realm.weapons.frostmere_shortbow"): (
+        vox_spec: ("realm_held.frostmere_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Snowdrift Tin Rod
+    Tool("common.items.realm.weapons.frostmere_rod"): (
+        vox_spec: ("realm_held.frostmere_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Icefall Cobalt Focus
+    Tool("common.items.realm.weapons.frostmere_focus"): (
+        vox_spec: ("realm_held.frostmere_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Frostvein Sapphire Knife
+    Tool("common.items.realm.weapons.frostmere_knife"): (
+        vox_spec: ("realm_held.frostmere_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Permafrost Lodestone Aegis
+    Tool("common.items.realm.weapons.frostmere_aegis"): (
+        vox_spec: ("realm_held.frostmere_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Frostmere Frostmere Diamond Spear
+    Tool("common.items.realm.weapons.frostmere_spear"): (
+        vox_spec: ("realm_held.frostmere_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Frostmere Rime Crystal Pickaxe
+    Tool("common.items.realm.tools.frostmere_pickaxe"): (
+        vox_spec: ("realm_held.frostmere_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Frostmere Glacier Silver Spade
+    Tool("common.items.realm.tools.frostmere_spade"): (
+        vox_spec: ("realm_held.frostmere_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Frostmere Winter Iron Sickle
+    Tool("common.items.realm.tools.frostmere_sickle"): (
+        vox_spec: ("realm_held.frostmere_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Magma Bloodstone Blade
+    Tool("common.items.realm.weapons.emberwaste_blade"): (
+        vox_spec: ("realm_held.emberwaste_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Basalt Cobalt Cleaver
+    Tool("common.items.realm.weapons.emberwaste_cleaver"): (
+        vox_spec: ("realm_held.emberwaste_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Pyre Gold Maul
+    Tool("common.items.realm.weapons.emberwaste_maul"): (
+        vox_spec: ("realm_held.emberwaste_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Inferno Iron Longbow
+    Tool("common.items.realm.weapons.emberwaste_longbow"): (
+        vox_spec: ("realm_held.emberwaste_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Caldera Coal Staff
+    Tool("common.items.realm.weapons.emberwaste_staff"): (
+        vox_spec: ("realm_held.emberwaste_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Obsidian Lodestone Sceptre
+    Tool("common.items.realm.weapons.emberwaste_sceptre"): (
+        vox_spec: ("realm_held.emberwaste_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Molten Ancient Gold Dirk
+    Tool("common.items.realm.weapons.emberwaste_dirk"): (
+        vox_spec: ("realm_held.emberwaste_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Emberheart Ruby Bulwark
+    Tool("common.items.realm.weapons.emberwaste_bulwark"): (
+        vox_spec: ("realm_held.emberwaste_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Magma Bloodstone Sabre
+    Tool("common.items.realm.weapons.emberwaste_sabre"): (
+        vox_spec: ("realm_held.emberwaste_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Basalt Cobalt Hatchet
+    Tool("common.items.realm.weapons.emberwaste_hatchet"): (
+        vox_spec: ("realm_held.emberwaste_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Pyre Gold Warhammer
+    Tool("common.items.realm.weapons.emberwaste_warhammer"): (
+        vox_spec: ("realm_held.emberwaste_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Inferno Iron Shortbow
+    Tool("common.items.realm.weapons.emberwaste_shortbow"): (
+        vox_spec: ("realm_held.emberwaste_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Caldera Coal Rod
+    Tool("common.items.realm.weapons.emberwaste_rod"): (
+        vox_spec: ("realm_held.emberwaste_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Obsidian Lodestone Focus
+    Tool("common.items.realm.weapons.emberwaste_focus"): (
+        vox_spec: ("realm_held.emberwaste_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Molten Ancient Gold Knife
+    Tool("common.items.realm.weapons.emberwaste_knife"): (
+        vox_spec: ("realm_held.emberwaste_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Emberheart Ruby Aegis
+    Tool("common.items.realm.weapons.emberwaste_aegis"): (
+        vox_spec: ("realm_held.emberwaste_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Emberwaste Magma Bloodstone Spear
+    Tool("common.items.realm.weapons.emberwaste_spear"): (
+        vox_spec: ("realm_held.emberwaste_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Emberwaste Basalt Cobalt Pickaxe
+    Tool("common.items.realm.tools.emberwaste_pickaxe"): (
+        vox_spec: ("realm_held.emberwaste_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Emberwaste Pyre Gold Spade
+    Tool("common.items.realm.tools.emberwaste_spade"): (
+        vox_spec: ("realm_held.emberwaste_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Emberwaste Inferno Iron Sickle
+    Tool("common.items.realm.tools.emberwaste_sickle"): (
+        vox_spec: ("realm_held.emberwaste_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Starfall Velorite Blade
+    Tool("common.items.realm.weapons.starfall_blade"): (
+        vox_spec: ("realm_held.starfall_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Meteor Amethyst Cleaver
+    Tool("common.items.realm.weapons.starfall_cleaver"): (
+        vox_spec: ("realm_held.starfall_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Void Cobalt Maul
+    Tool("common.items.realm.weapons.starfall_maul"): (
+        vox_spec: ("realm_held.starfall_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Nebula Silver Longbow
+    Tool("common.items.realm.weapons.starfall_longbow"): (
+        vox_spec: ("realm_held.starfall_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Comet Gold Staff
+    Tool("common.items.realm.weapons.starfall_staff"): (
+        vox_spec: ("realm_held.starfall_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Astral Lodestone Sceptre
+    Tool("common.items.realm.weapons.starfall_sceptre"): (
+        vox_spec: ("realm_held.starfall_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Ancient Star Gold Dirk
+    Tool("common.items.realm.weapons.starfall_dirk"): (
+        vox_spec: ("realm_held.starfall_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Twilight Topaz Bulwark
+    Tool("common.items.realm.weapons.starfall_bulwark"): (
+        vox_spec: ("realm_held.starfall_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Starfall Velorite Sabre
+    Tool("common.items.realm.weapons.starfall_sabre"): (
+        vox_spec: ("realm_held.starfall_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Meteor Amethyst Hatchet
+    Tool("common.items.realm.weapons.starfall_hatchet"): (
+        vox_spec: ("realm_held.starfall_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Void Cobalt Warhammer
+    Tool("common.items.realm.weapons.starfall_warhammer"): (
+        vox_spec: ("realm_held.starfall_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Nebula Silver Shortbow
+    Tool("common.items.realm.weapons.starfall_shortbow"): (
+        vox_spec: ("realm_held.starfall_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Comet Gold Rod
+    Tool("common.items.realm.weapons.starfall_rod"): (
+        vox_spec: ("realm_held.starfall_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Astral Lodestone Focus
+    Tool("common.items.realm.weapons.starfall_focus"): (
+        vox_spec: ("realm_held.starfall_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Ancient Star Gold Knife
+    Tool("common.items.realm.weapons.starfall_knife"): (
+        vox_spec: ("realm_held.starfall_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Twilight Topaz Aegis
+    Tool("common.items.realm.weapons.starfall_aegis"): (
+        vox_spec: ("realm_held.starfall_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Starfall Starfall Velorite Spear
+    Tool("common.items.realm.weapons.starfall_spear"): (
+        vox_spec: ("realm_held.starfall_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Starfall Meteor Amethyst Pickaxe
+    Tool("common.items.realm.tools.starfall_pickaxe"): (
+        vox_spec: ("realm_held.starfall_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Starfall Void Cobalt Spade
+    Tool("common.items.realm.tools.starfall_spade"): (
+        vox_spec: ("realm_held.starfall_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Starfall Nebula Silver Sickle
+    Tool("common.items.realm.tools.starfall_sickle"): (
+        vox_spec: ("realm_held.starfall_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Rift Velorite Blade
+    Tool("common.items.realm.weapons.unmade_blade"): (
+        vox_spec: ("realm_held.unmade_blade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Abyss Diamond Cleaver
+    Tool("common.items.realm.weapons.unmade_cleaver"): (
+        vox_spec: ("realm_held.unmade_cleaver", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Dread Bloodstone Maul
+    Tool("common.items.realm.weapons.unmade_maul"): (
+        vox_spec: ("realm_held.unmade_maul", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Hollow Cobalt Longbow
+    Tool("common.items.realm.weapons.unmade_longbow"): (
+        vox_spec: ("realm_held.unmade_longbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Void Lodestone Staff
+    Tool("common.items.realm.weapons.unmade_staff"): (
+        vox_spec: ("realm_held.unmade_staff", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Unmade Silver Sceptre
+    Tool("common.items.realm.weapons.unmade_sceptre"): (
+        vox_spec: ("realm_held.unmade_sceptre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Eclipse Gold Dirk
+    Tool("common.items.realm.weapons.unmade_dirk"): (
+        vox_spec: ("realm_held.unmade_dirk", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Null Amethyst Bulwark
+    Tool("common.items.realm.weapons.unmade_bulwark"): (
+        vox_spec: ("realm_held.unmade_bulwark", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Rift Velorite Sabre
+    Tool("common.items.realm.weapons.unmade_sabre"): (
+        vox_spec: ("realm_held.unmade_sabre", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Abyss Diamond Hatchet
+    Tool("common.items.realm.weapons.unmade_hatchet"): (
+        vox_spec: ("realm_held.unmade_hatchet", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Dread Bloodstone Warhammer
+    Tool("common.items.realm.weapons.unmade_warhammer"): (
+        vox_spec: ("realm_held.unmade_warhammer", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Hollow Cobalt Shortbow
+    Tool("common.items.realm.weapons.unmade_shortbow"): (
+        vox_spec: ("realm_held.unmade_shortbow", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Void Lodestone Rod
+    Tool("common.items.realm.weapons.unmade_rod"): (
+        vox_spec: ("realm_held.unmade_rod", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Unmade Silver Focus
+    Tool("common.items.realm.weapons.unmade_focus"): (
+        vox_spec: ("realm_held.unmade_focus", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Eclipse Gold Knife
+    Tool("common.items.realm.weapons.unmade_knife"): (
+        vox_spec: ("realm_held.unmade_knife", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Null Amethyst Aegis
+    Tool("common.items.realm.weapons.unmade_aegis"): (
+        vox_spec: ("realm_held.unmade_aegis", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held weapon: Unmade Rift Velorite Spear
+    Tool("common.items.realm.weapons.unmade_spear"): (
+        vox_spec: ("realm_held.unmade_spear", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Unmade Abyss Diamond Pickaxe
+    Tool("common.items.realm.tools.unmade_pickaxe"): (
+        vox_spec: ("realm_held.unmade_pickaxe", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Unmade Dread Bloodstone Spade
+    Tool("common.items.realm.tools.unmade_spade"): (
+        vox_spec: ("realm_held.unmade_spade", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // Realm held tool: Unmade Hollow Cobalt Sickle
+    Tool("common.items.realm.tools.unmade_sickle"): (
+        vox_spec: ("realm_held.unmade_sickle", (-2.0, -4.0, 0.0)),
+        color: None
+    ),
+    // <<< REALM_ART_HELD
 })

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dawnbreak Gold Bar",
+    legacy_description: "A refined bar of Dawnbreak Gold.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

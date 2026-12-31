@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Permafrost Lodestone Bar",
+    legacy_description: "A refined bar of Permafrost Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

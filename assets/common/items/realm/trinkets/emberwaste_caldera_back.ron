@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Cloak",
+    legacy_description: "Emberwaste Caldera Cloak carrying the old power of Emberwaste Caldera.",
+    kind: Armor((
+        kind: Back,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+    seam_traits: [],
+)

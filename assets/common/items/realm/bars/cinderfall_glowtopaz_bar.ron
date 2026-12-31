@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Glowtopaz Bar",
+    legacy_description: "A refined bar of Glowtopaz.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

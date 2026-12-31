@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Halo Lodestone Bar",
+    legacy_description: "A refined bar of Halo Lodestone.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crownfall Silver",
+    legacy_description: "Crownfall Silver is raw ore found in Broken Throne ruins. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

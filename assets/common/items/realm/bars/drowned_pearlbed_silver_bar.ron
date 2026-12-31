@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pearlbed Silver Bar",
+    legacy_description: "A refined bar of Pearlbed Silver.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "The New Dawn Cloak",
+    legacy_description: "The New Dawn Cloak carrying the old power of The New Dawn.",
+    kind: Armor((
+        kind: Back,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Epic,
+    tags: [],
+    seam_traits: [],
+)

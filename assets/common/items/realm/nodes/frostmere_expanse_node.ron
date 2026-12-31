@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Frostmere Expanse Crystal Node",
+    legacy_description: "A glowing crystal node of Frostmere Expanse. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

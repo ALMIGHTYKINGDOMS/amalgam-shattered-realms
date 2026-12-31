@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Band",
+    legacy_description: "Hearthwake Reach Band carrying the old power of Hearthwake Reach.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(2.0)),
+            poise_resilience: Some(Normal(1.0)),
+        )),
+    )),
+    quality: Common,
+    tags: [],
+    seam_traits: [],
+)

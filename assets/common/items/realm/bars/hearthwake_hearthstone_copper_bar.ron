@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hearthstone Copper Bar",
+    legacy_description: "A refined bar of Hearthstone Copper.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

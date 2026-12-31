@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Firstlight Tin Bar",
+    legacy_description: "A refined bar of Firstlight Tin.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

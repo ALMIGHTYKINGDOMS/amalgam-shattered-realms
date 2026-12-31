@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sunforge Copper",
+    legacy_description: "Sunforge Copper is raw ore found in Dawnlit golden fields. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

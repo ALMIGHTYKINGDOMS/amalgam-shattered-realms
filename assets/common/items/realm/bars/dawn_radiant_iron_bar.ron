@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Radiant Iron Bar",
+    legacy_description: "A refined bar of Radiant Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

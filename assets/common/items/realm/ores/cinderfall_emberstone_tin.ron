@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Emberstone Tin",
+    legacy_description: "Emberstone Tin is raw ore found in Cinderfall ashland. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

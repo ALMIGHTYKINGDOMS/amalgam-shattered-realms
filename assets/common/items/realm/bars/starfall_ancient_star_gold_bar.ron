@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ancient Star Gold Bar",
+    legacy_description: "A refined bar of Ancient Star Gold.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

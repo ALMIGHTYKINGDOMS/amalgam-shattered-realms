@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Winter Iron Bar",
+    legacy_description: "A refined bar of Winter Iron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

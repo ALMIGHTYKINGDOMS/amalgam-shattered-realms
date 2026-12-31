@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Rime Crystal Bar",
+    legacy_description: "A refined bar of Rime Crystal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

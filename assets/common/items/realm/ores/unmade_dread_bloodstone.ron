@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dread Bloodstone",
+    legacy_description: "Dread Bloodstone is raw ore found in Unmade void wastes. It feeds the realm forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Crystal Node",
+    legacy_description: "A glowing crystal node of Emberwaste Caldera. Mine it with a pick.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ashfall Bloodiron Bar",
+    legacy_description: "A refined bar of Ashfall Bloodiron.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

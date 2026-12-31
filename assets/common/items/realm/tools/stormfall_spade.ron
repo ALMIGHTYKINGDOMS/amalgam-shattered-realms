@@ -1,0 +1,21 @@
+ItemDef(
+    legacy_name: "Stormfall Galecliff Iron Spade",
+    legacy_description: "A shovel forged in Stormfall crags from Galecliff Iron.",
+    kind: Tool((
+        kind: Shovel,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.3,
+            power: 1.0,
+            effect_power: 1.0,
+            speed: 1.0,
+            range: 1.0,
+            energy_efficiency: 1.0,
+            buff_strength: 1.0,
+        ),
+    )),
+    quality: Moderate,
+    tags: [],
+    ability_spec: None,
+    seam_traits: [],
+)
