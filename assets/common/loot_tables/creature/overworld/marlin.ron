@@ -1,0 +1,10 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.fish_raw"), 1, 5),
+        MultiDrop(Item("common.items.crafting_ing.hide.scales"), 1, 5),
+        Lottery([
+            (0.18, Item("common.items.mineral.gem.sapphire")),
+            (0.82, Nothing),
+        ]),
+        ])),
+]

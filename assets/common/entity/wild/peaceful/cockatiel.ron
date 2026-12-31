@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("cockatiel"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.bird_medium"),
+    loot: LootTable("common.loot_tables.creature.overworld.cockatiel"),
     inventory: (
         loadout: FromBody,
     ),

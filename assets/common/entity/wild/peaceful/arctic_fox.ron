@@ -6,7 +6,7 @@
         body_type: Female,
     ))),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.generic"),
+    loot: LootTable("common.loot_tables.creature.overworld.arctic_fox"),
     inventory: (
         loadout: FromBody,
     ),

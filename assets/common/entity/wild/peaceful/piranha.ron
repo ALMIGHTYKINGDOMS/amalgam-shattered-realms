@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("piranha"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.fish"),
+    loot: LootTable("common.loot_tables.creature.overworld.piranha"),
     inventory: (
         loadout: FromBody,
     ),

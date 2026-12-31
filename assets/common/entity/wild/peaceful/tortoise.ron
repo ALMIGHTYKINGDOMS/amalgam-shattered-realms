@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("tortoise"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_low.generic"),
+    loot: LootTable("common.loot_tables.creature.overworld.tortoise"),
     inventory: (
         loadout: FromBody,
     ),

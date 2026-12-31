@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("mossdrake"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_low.moss"),
+    loot: LootTable("common.loot_tables.creature.overworld.mossdrake"),
     inventory: (
         loadout: FromBody,
     ),

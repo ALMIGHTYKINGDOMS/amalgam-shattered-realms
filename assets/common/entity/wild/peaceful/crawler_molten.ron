@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("crawler_molten"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.arthropod.crawler_molten"),
+    loot: LootTable("common.loot_tables.creature.overworld.crawler_molten"),
     inventory: (
         loadout: FromBody,
     ),

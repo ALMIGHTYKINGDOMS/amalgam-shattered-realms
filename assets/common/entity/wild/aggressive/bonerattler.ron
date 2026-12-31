@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("bonerattler"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.carapace"),
+    loot: LootTable("common.loot_tables.creature.overworld.bonerattler"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("umber_legoom"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_small.legoom"),
+    loot: LootTable("common.loot_tables.creature.overworld.umber_legoom"),
     inventory: (
         loadout: Inline((
             inherit: Asset("common.loadout.world.legoom.umber_legoom"),

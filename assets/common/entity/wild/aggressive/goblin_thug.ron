@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("goblin_thug"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_small.goblin"),
+    loot: LootTable("common.loot_tables.creature.overworld.goblin_thug"),
     inventory: (
         loadout: Inline((
             inherit: Asset("common.loadout.world.goblin.goblin_thug"),

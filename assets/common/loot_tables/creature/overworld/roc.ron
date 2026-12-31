@@ -1,0 +1,14 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.bird_large_raw"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 0, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.elegant_crest"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_feather"), 0, 1),
+        MultiDrop(Item("common.items.crafting_ing.hide.dragon_scale"), 1, 2),
+        Lottery([
+            (0.18, Item("common.items.mineral.gem.amethyst")),
+            (0.82, Nothing),
+        ]),
+        ])),
+]

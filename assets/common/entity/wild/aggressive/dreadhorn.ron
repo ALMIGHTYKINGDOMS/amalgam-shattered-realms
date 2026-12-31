@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("dreadhorn"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.dreadhorn"),
+    loot: LootTable("common.loot_tables.creature.overworld.dreadhorn"),
     inventory: (
         loadout: FromBody,
     ),

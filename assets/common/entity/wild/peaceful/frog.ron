@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("frog"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.ooze"),
+    loot: LootTable("common.loot_tables.creature.overworld.frog"),
     inventory: (
         loadout: FromBody,
     ),

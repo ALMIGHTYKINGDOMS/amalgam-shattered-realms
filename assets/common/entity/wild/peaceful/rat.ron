@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("rat"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.rodent"),
+    loot: LootTable("common.loot_tables.creature.overworld.rat"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("alpaca"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_medium.wool"),
+    loot: LootTable("common.loot_tables.creature.overworld.alpaca"),
     inventory: (
         loadout: FromBody,
     ),

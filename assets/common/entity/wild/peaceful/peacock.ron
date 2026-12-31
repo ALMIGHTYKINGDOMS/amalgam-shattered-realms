@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("peacock"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.bird_medium"),
+    loot: LootTable("common.loot_tables.creature.overworld.peacock"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("raptor_wood"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.theropod.raptor"),
+    loot: LootTable("common.loot_tables.creature.overworld.wood_raptor"),
     inventory: (
         loadout: FromBody,
     ),

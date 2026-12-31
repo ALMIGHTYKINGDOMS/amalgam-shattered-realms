@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("saurok_occult"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_large.saurok"),
+    loot: LootTable("common.loot_tables.creature.overworld.occult_saurok"),
     inventory: (
         loadout: FromBody,
     ),

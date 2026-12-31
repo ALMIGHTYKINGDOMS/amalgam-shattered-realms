@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("deadwood"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_low.deadwood"),
+    loot: LootTable("common.loot_tables.creature.overworld.deadwood"),
     inventory: (
         loadout: FromBody,
     ),

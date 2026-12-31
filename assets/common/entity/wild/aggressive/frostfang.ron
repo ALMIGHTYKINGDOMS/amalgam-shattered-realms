@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("frostfang"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.frostfang"),
+    loot: LootTable("common.loot_tables.creature.overworld.frostfang"),
     inventory: (
         loadout: FromBody,
     ),

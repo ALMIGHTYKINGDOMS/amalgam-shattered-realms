@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("irrwurz"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_small.irrwurz"),
+    loot: LootTable("common.loot_tables.creature.overworld.irrwurz"),
     inventory: (
         loadout: Inline((
             inherit: Asset("common.loadout.world.irrwurz.irrwurz"),

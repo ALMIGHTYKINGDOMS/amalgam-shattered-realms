@@ -1,0 +1,12 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.crafting_ing.hide.carapace"), 1, 5),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.strong_pincer"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.venom_sac"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.viscous_ooze"), 0, 2),
+        Lottery([
+            (0.18, Item("common.items.mineral.gem.topaz")),
+            (0.82, Nothing),
+        ]),
+        ])),
+]

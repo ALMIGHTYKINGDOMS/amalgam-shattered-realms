@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("crab"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.crustacean.crab"),
+    loot: LootTable("common.loot_tables.creature.overworld.crab"),
     inventory: (
         loadout: FromBody,
     ),

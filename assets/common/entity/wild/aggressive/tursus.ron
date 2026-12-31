@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("tursus"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_large.tursus"),
+    loot: LootTable("common.loot_tables.creature.overworld.tursus"),
     inventory: (
         loadout: FromBody,
     ),

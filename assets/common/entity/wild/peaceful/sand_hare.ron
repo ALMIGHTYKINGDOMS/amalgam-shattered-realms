@@ -6,7 +6,7 @@
         body_type: Male,
     ))),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.fur"),
+    loot: LootTable("common.loot_tables.creature.overworld.sand_hare"),
     inventory: (
         loadout: FromBody,
     ),

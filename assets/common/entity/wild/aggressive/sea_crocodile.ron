@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("sea_crocodile"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_low.generic"),
+    loot: LootTable("common.loot_tables.creature.overworld.sea_crocodile"),
     inventory: (
         loadout: FromBody,
     ),

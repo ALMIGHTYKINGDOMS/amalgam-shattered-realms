@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("treant_sapling"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.treant_sapling"),
+    loot: LootTable("common.loot_tables.creature.overworld.treant_sapling"),
     inventory: (
         loadout: FromBody,
     ),

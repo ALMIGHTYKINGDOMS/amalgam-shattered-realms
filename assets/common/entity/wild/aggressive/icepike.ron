@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("icepike"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.fish"),
+    loot: LootTable("common.loot_tables.creature.overworld.icepike"),
     inventory: (
         loadout: FromBody,
     ),

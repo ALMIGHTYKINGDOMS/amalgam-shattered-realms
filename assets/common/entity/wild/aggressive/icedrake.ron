@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("icedrake"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.icedrake"),
+    loot: LootTable("common.loot_tables.creature.overworld.icedrake"),
     inventory: (
         loadout: FromBody,
     ),

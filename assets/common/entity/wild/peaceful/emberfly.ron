@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("emberfly"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.arthropod.emberfly"),
+    loot: LootTable("common.loot_tables.creature.overworld.emberfly"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("kelpie"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_medium.gentle"),
+    loot: LootTable("common.loot_tables.creature.overworld.kelpie"),
     inventory: (
         loadout: FromBody,
     ),

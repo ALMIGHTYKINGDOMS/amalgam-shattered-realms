@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("horn_beetle"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.arthropod.carapace"),
+    loot: LootTable("common.loot_tables.creature.overworld.horn_beetle"),
     inventory: (
         loadout: FromBody,
     ),

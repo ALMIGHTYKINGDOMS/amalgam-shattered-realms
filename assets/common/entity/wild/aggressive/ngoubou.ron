@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("ngoubou"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.ngoubou"),
+    loot: LootTable("common.loot_tables.creature.overworld.ngoubou"),
     inventory: (
         loadout: FromBody,
     ),

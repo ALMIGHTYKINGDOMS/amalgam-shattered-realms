@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("cave_spider"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.arthropod.web"),
+    loot: LootTable("common.loot_tables.creature.overworld.cave_spider"),
     inventory: (
         loadout: FromBody,
     ),

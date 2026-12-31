@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("marlin"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.fish"),
+    loot: LootTable("common.loot_tables.creature.overworld.marlin"),
     inventory: (
         loadout: FromBody,
     ),

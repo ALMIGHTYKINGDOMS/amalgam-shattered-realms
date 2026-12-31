@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("squirrel"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.rodent"),
+    loot: LootTable("common.loot_tables.creature.overworld.squirrel"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("batfox"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_small.generic"),
+    loot: LootTable("common.loot_tables.creature.overworld.batfox"),
     inventory: (
         loadout: FromBody,
     ),

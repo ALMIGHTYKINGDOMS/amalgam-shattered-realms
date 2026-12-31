@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("maneater"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_low.maneater"),
+    loot: LootTable("common.loot_tables.creature.overworld.maneater"),
     inventory: (
         loadout: FromBody,
     ),

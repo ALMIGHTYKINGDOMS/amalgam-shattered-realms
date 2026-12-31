@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("moose"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_medium.moose"),
+    loot: LootTable("common.loot_tables.creature.overworld.moose"),
     inventory: (
         loadout: FromBody,
     ),

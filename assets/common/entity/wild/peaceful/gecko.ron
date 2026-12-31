@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("gecko"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.ooze"),
+    loot: LootTable("common.loot_tables.creature.overworld.gecko"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("tiger"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_medium.clawed"),
+    loot: LootTable("common.loot_tables.creature.overworld.tiger"),
     inventory: (
         loadout: FromBody,
     ),

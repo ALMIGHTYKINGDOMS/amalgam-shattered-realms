@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("ochre_legoom"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_small.legoom"),
+    loot: LootTable("common.loot_tables.creature.overworld.ochre_legoom"),
     inventory: (
         loadout: Inline((
             inherit: Asset("common.loadout.world.legoom.ochre_legoom"),

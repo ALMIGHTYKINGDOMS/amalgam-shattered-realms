@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("ntouka"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.theropod.ntouka"),
+    loot: LootTable("common.loot_tables.creature.overworld.ntouka"),
     inventory: (
         loadout: FromBody,
     ),

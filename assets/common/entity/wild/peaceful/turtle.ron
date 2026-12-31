@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("turtle"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.ooze"),
+    loot: LootTable("common.loot_tables.creature.overworld.turtle"),
     inventory: (
         loadout: FromBody,
     ),

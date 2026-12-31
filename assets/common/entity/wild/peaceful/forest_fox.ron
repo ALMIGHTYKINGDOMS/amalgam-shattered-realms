@@ -6,7 +6,7 @@
         body_type: Male,
     ))),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.generic"),
+    loot: LootTable("common.loot_tables.creature.overworld.forest_fox"),
     inventory: (
         loadout: FromBody,
     ),

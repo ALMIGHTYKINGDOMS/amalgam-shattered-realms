@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("seal"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.quad_small.fur"),
+    loot: LootTable("common.loot_tables.creature.overworld.seal"),
     inventory: (
         loadout: FromBody,
     ),

@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("asp"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.quad_low.venemous"),
+    loot: LootTable("common.loot_tables.creature.overworld.asp"),
     inventory: (
         loadout: FromBody,
     ),

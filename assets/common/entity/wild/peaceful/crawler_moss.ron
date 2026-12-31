@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("crawler_moss"),
     alignment: Alignment(Wild),
-    loot: LootTable("common.loot_tables.creature.arthropod.ooze"),
+    loot: LootTable("common.loot_tables.creature.overworld.crawler_moss"),
     inventory: (
         loadout: FromBody,
     ),

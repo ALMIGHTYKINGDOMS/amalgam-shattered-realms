@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("weevil"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.arthropod.leaf"),
+    loot: LootTable("common.loot_tables.creature.overworld.weevil"),
     inventory: (
         loadout: FromBody,
     ),

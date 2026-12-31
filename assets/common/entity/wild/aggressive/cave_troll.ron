@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("troll_cave"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_large.troll"),
+    loot: LootTable("common.loot_tables.creature.overworld.cave_troll"),
     inventory: (
         loadout: FromBody,
     ),

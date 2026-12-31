@@ -3,7 +3,7 @@
     name: Automatic,
     body: RandomWith("goblin_ruffian"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.creature.biped_small.goblin"),
+    loot: LootTable("common.loot_tables.creature.overworld.goblin_ruffian"),
     inventory: (
         loadout: Inline((
             inherit: Asset("common.loadout.world.goblin.goblin_ruffian"),
