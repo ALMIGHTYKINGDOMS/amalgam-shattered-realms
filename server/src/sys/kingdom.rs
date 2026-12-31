@@ -7,7 +7,7 @@ use common::{
         Agent, Health, Player, Pos,
         agent::Target,
     },
-    event::{CreateKingdomVillagerEvent, EventBus},
+    event::{CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, EventBus},
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     uid::Uid,
@@ -22,6 +22,8 @@ use crate::{
 };
 
 const DAY_SECONDS: f64 = 86_400.0;
+/// Player distance within which an NPC's chunk is expected to stay loaded.
+const PRESENCE_RADIUS: f32 = 512.0;
 
 #[derive(Default)]
 pub struct Sys;
@@ -32,6 +34,7 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, TimeOfDay>,
         ReadExpect<'a, Time>,
         ReadExpect<'a, EventBus<CreateKingdomVillagerEvent>>,
+        ReadExpect<'a, EventBus<CreateKingdomUnitSpawnEvent>>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Client>,
         ReadStorage<'a, Uid>,
@@ -52,6 +55,7 @@ impl<'a> System<'a> for Sys {
             time_of_day,
             time,
             create_villager_events,
+            create_unit_events,
             players,
             clients,
             uids,
@@ -67,39 +71,29 @@ impl<'a> System<'a> for Sys {
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
-        // Emit events for villagers grown on the day boundary or restored after
-        // a restart, so counters turn into real NPCs.
-        for spawn in kingdoms.take_pending_villager_spawns() {
-            let pos = spawn.pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
-            create_villager_events.emit_now(CreateKingdomVillagerEvent {
-                pos: Pos(pos),
-                ori: common::comp::Ori::default(),
-                kingdom_id: spawn.kingdom_id,
-            });
-        }
-
         let entity_by_uid: HashMap<Uid, EcsEntity> = (&entities, &uids)
             .join()
             .map(|(entity, uid)| (*uid, entity))
             .collect();
-        let alive: HashSet<Uid> = (&entities, &uids)
-            .join()
-            .filter_map(|(entity, uid)| {
-                let dead = healths
-                    .get(entity)
-                    .is_some_and(|health| health.is_dead || health.current() <= 0.0);
-                (!dead).then_some(*uid)
-            })
-            .collect();
-
-        // Reconcile deaths: villagers lower the count, units leave the roster.
-        let reconciled = kingdoms.reconcile_entities(&alive);
-        if reconciled.changed() {
-            broadcast_kingdom_views(&kingdoms, &players, &clients);
-        }
+        let player_pos_by_uuid: HashMap<common::uuid::Uuid, Vec3<f32>> =
+            (&entities, &players, &positions)
+                .join()
+                .map(|(_, player, pos)| (player.uuid(), pos.0))
+                .collect();
+        let player_positions: Vec<Vec3<f32>> = player_pos_by_uuid.values().copied().collect();
+        let near_player = |pos: Vec3<f32>| {
+            let radius_sq = PRESENCE_RADIUS * PRESENCE_RADIUS;
+            player_positions
+                .iter()
+                .any(|player_pos| player_pos.distance_squared(pos) <= radius_sq)
+        };
+        let center_pos = |center: Vec3<i32>| {
+            center.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5)
+        };
 
         // An outside player hitting a villager counts as a claim attack and
-        // calls the nearest units just like a claim-block attack.
+        // calls the nearest units. Check alerts before death reconciliation so
+        // a lethal hit still logs and retaliates while the villager is tracked.
         let mut villager_alerts = Vec::new();
         for (villager_uid, _kingdom_id) in kingdoms.tracked_villagers() {
             let Some(entity) = entity_by_uid.get(&villager_uid).copied() else {
@@ -121,17 +115,28 @@ impl<'a> System<'a> for Sys {
             let Some(attacker_player) = players.get(attacker_entity) else {
                 continue;
             };
+            let Some(villager_pos) = positions.get(entity).map(|pos| pos.0) else {
+                continue;
+            };
             villager_alerts.push((
                 villager_uid,
                 attacker_player.uuid(),
                 attacker_player.alias.clone(),
                 health.last_change.instance,
+                villager_pos,
             ));
         }
         let mut alerted = false;
-        for (villager_uid, attacker_uuid, alias, instance) in villager_alerts {
+        for (villager_uid, attacker_uuid, alias, instance, villager_pos) in villager_alerts {
             if kingdoms
-                .note_villager_attack(villager_uid, attacker_uuid, &alias, day, instance)
+                .note_villager_attack(
+                    villager_uid,
+                    attacker_uuid,
+                    &alias,
+                    day,
+                    instance,
+                    villager_pos,
+                )
                 .is_some()
             {
                 alerted = true;
@@ -141,10 +146,99 @@ impl<'a> System<'a> for Sys {
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
+        // Confirmed dead entities are tracked NPCs whose health is gone.
+        let mut dead: HashSet<Uid> = (&entities, &uids)
+            .join()
+            .filter_map(|(entity, uid)| {
+                healths
+                    .get(entity)
+                    .is_some_and(|health| health.is_dead || health.current() <= 0.0)
+                    .then_some(*uid)
+            })
+            .collect();
+
+        // A tracked NPC missing from the ECS was unloaded (chunk or owner
+        // gone) unless its chunk/owner is still active. Unloaded NPCs keep
+        // their counters and are queued to respawn when a player returns.
+        let mut unloaded_villagers = HashSet::new();
+        for (uid, kingdom_id) in kingdoms.tracked_villagers() {
+            if entity_by_uid.contains_key(&uid) || dead.contains(&uid) {
+                continue;
+            }
+            let center = kingdoms
+                .kingdom_by_id(kingdom_id)
+                .map(|kingdom| kingdom.claim.center)
+                .unwrap_or_else(Vec3::zero);
+            if near_player(center_pos(center)) {
+                dead.insert(uid);
+            } else {
+                unloaded_villagers.insert(uid);
+            }
+        }
+        let mut unloaded_units = HashSet::new();
+        for (uid, _kingdom_id, _kind) in kingdoms.tracked_units() {
+            if entity_by_uid.contains_key(&uid) || dead.contains(&uid) {
+                continue;
+            }
+            let owner_online = kingdoms
+                .tracked_unit_owner(uid)
+                .is_some_and(|owner| player_pos_by_uuid.contains_key(&owner));
+            if owner_online {
+                dead.insert(uid);
+            } else {
+                unloaded_units.insert(uid);
+            }
+        }
+        let reconciled =
+            kingdoms.reconcile_deaths_and_unloads(&dead, &unloaded_villagers, &unloaded_units);
+        if reconciled.changed() {
+            broadcast_kingdom_views(&kingdoms, &players, &clients);
+        }
+
+        // Emit events for pending spawns only while a player is near enough
+        // for the NPC's chunk to stay loaded. Others wait in the queue.
+        let mut deferred_villagers = Vec::new();
+        for spawn in kingdoms.take_pending_villager_spawns() {
+            let pos = spawn.pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+            if near_player(pos) {
+                create_villager_events.emit_now(CreateKingdomVillagerEvent {
+                    pos: Pos(pos),
+                    ori: common::comp::Ori::default(),
+                    kingdom_id: spawn.kingdom_id,
+                });
+            } else {
+                deferred_villagers.push(spawn);
+            }
+        }
+        for spawn in deferred_villagers {
+            kingdoms.push_pending_villager_spawn(spawn);
+        }
+        let mut deferred_units = Vec::new();
+        for spawn in kingdoms.take_pending_unit_spawns() {
+            let pos = spawn.pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+            if near_player(pos) {
+                create_unit_events.emit_now(CreateKingdomUnitSpawnEvent {
+                    pos: Pos(pos),
+                    ori: common::comp::Ori::default(),
+                    kingdom_id: spawn.kingdom_id,
+                    kind: spawn.kind,
+                    owner: spawn.owner,
+                });
+            } else {
+                deferred_units.push(spawn);
+            }
+        }
+        for spawn in deferred_units {
+            kingdoms.push_pending_unit_spawn(spawn);
+        }
+
         // Send the nearest units after an attacker.
         let pending_defenses = kingdoms.take_pending_defenses();
         if !pending_defenses.is_empty() {
-            let max_defenders = kingdoms.config().max_defenders_per_attack.max(1) as usize;
+            let config = kingdoms.config();
+            let max_defenders = config.max_defenders_per_attack.max(1) as usize;
+            let radius = config.claim_defense_radius.max(1) as f32;
+            let radius_sq = radius * radius;
             let tracked_units = kingdoms.tracked_units();
             for defense in pending_defenses {
                 let Some((attacker_entity, attacker_pos)) = (&entities, &players, &positions)
@@ -172,7 +266,8 @@ impl<'a> System<'a> for Sys {
                             return None;
                         }
                         let pos = positions.get(*entity)?;
-                        Some((pos.0.distance_squared(defense.pos), *uid))
+                        let distance_sq = pos.0.distance_squared(defense.pos);
+                        (distance_sq <= radius_sq).then_some((distance_sq, *uid))
                     })
                     .collect();
                 candidates.sort_by(|a, b| a.0.total_cmp(&b.0));

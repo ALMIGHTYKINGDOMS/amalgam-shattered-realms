@@ -65,6 +65,15 @@ pub struct PendingVillagerSpawn {
     pub pos: Vec3<i32>,
 }
 
+/// An army unit NPC restored for a persisted or unloaded roster entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingUnitSpawn {
+    pub kingdom_id: Uuid,
+    pub kind: UnitKind,
+    pub pos: Vec3<i32>,
+    pub owner: Uuid,
+}
+
 /// A claim attack that the nearest units should answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PendingDefense {
@@ -104,6 +113,7 @@ struct TrackedVillager {
 struct TrackedUnit {
     kingdom_id: Uuid,
     kind: UnitKind,
+    owner: Uuid,
 }
 
 #[derive(Clone, Debug)]
@@ -126,6 +136,8 @@ pub struct KingdomManager {
     unit_entities: HashMap<Uid, TrackedUnit>,
     /// Villagers that still need a spawn event.
     pending_villager_spawns: Vec<PendingVillagerSpawn>,
+    /// Army units that still need a spawn event.
+    pending_unit_spawns: Vec<PendingUnitSpawn>,
     /// Claim attacks waiting for the nearest units to retaliate.
     pending_defenses: Vec<PendingDefense>,
     /// Last damage instance a villager reacted to, to avoid repeat alerts.
@@ -157,6 +169,7 @@ impl KingdomManager {
             villager_entities: HashMap::new(),
             unit_entities: HashMap::new(),
             pending_villager_spawns: Vec::new(),
+            pending_unit_spawns: Vec::new(),
             pending_defenses: Vec::new(),
             villager_attack_marks: HashMap::new(),
         };
@@ -218,6 +231,22 @@ impl KingdomManager {
             })
             .collect();
         self.pending_villager_spawns.extend(pending);
+        let units: Vec<_> = self
+            .kingdoms
+            .iter()
+            .flat_map(|kingdom| {
+                let base = kingdom.barracks.unwrap_or(kingdom.claim.center);
+                kingdom.units.iter().enumerate().map(move |(index, kind)| {
+                    PendingUnitSpawn {
+                        kingdom_id: kingdom.id,
+                        kind: *kind,
+                        pos: base + Vec3::new(index as i32 % 5 - 2, 0, 0),
+                        owner: kingdom.owner,
+                    }
+                })
+            })
+            .collect();
+        self.pending_unit_spawns.extend(units);
     }
 
     pub fn config(&self) -> &KingdomConfig { &self.config }
@@ -892,9 +921,22 @@ impl KingdomManager {
 
     /// Register a spawned unit NPC so live stats, defense orders, and death
     /// reconciliation can find it.
-    pub fn register_unit_entity(&mut self, uid: Uid, kingdom_id: Uuid, kind: UnitKind) {
+    pub fn register_unit_entity(
+        &mut self,
+        uid: Uid,
+        kingdom_id: Uuid,
+        kind: UnitKind,
+        owner: Uuid,
+    ) {
         if self.kingdom_by_id(kingdom_id).is_some() {
-            self.unit_entities.insert(uid, TrackedUnit { kingdom_id, kind });
+            self.unit_entities.insert(
+                uid,
+                TrackedUnit {
+                    kingdom_id,
+                    kind,
+                    owner,
+                },
+            );
         }
     }
 
@@ -912,19 +954,29 @@ impl KingdomManager {
             .collect()
     }
 
-    pub fn tracked_unit_kind(&self, uid: Uid) -> Option<UnitKind> {
-        self.unit_entities.get(&uid).map(|tracked| tracked.kind)
-    }
-
-    pub fn tracked_villager_kingdom(&self, uid: Uid) -> Option<Uuid> {
-        self.villager_entities.get(&uid).map(|tracked| tracked.kingdom_id)
+    pub fn tracked_unit_owner(&self, uid: Uid) -> Option<Uuid> {
+        self.unit_entities.get(&uid).map(|tracked| tracked.owner)
     }
 
     pub fn take_pending_villager_spawns(&mut self) -> Vec<PendingVillagerSpawn> {
         std::mem::take(&mut self.pending_villager_spawns)
     }
 
+    pub fn push_pending_villager_spawn(&mut self, spawn: PendingVillagerSpawn) {
+        self.pending_villager_spawns.push(spawn);
+    }
+
     pub fn pending_villager_spawn_count(&self) -> usize { self.pending_villager_spawns.len() }
+
+    pub fn take_pending_unit_spawns(&mut self) -> Vec<PendingUnitSpawn> {
+        std::mem::take(&mut self.pending_unit_spawns)
+    }
+
+    pub fn push_pending_unit_spawn(&mut self, spawn: PendingUnitSpawn) {
+        self.pending_unit_spawns.push(spawn);
+    }
+
+    pub fn pending_unit_spawn_count(&self) -> usize { self.pending_unit_spawns.len() }
 
     pub fn take_pending_defenses(&mut self) -> Vec<PendingDefense> {
         std::mem::take(&mut self.pending_defenses)
@@ -971,14 +1023,34 @@ impl KingdomManager {
         ))
     }
 
-    /// Reconcile dead or removed NPC entities against the tracked live maps.
-    /// Dead villagers lower `villagers`; dead units are removed from the
-    /// roster. Saves changed state so a restart sees the reconciled counts.
+    /// Reconcile tracked NPCs against an alive-Uid set. Dead villagers lower
+    /// `villagers`; dead units are removed from the roster.
     pub fn reconcile_entities(&mut self, alive: &HashSet<Uid>) -> ReconcileReport {
+        let dead: HashSet<Uid> = self
+            .villager_entities
+            .keys()
+            .chain(self.unit_entities.keys())
+            .filter(|uid| !alive.contains(uid))
+            .copied()
+            .collect();
+        let empty = HashSet::new();
+        self.reconcile_deaths_and_unloads(&dead, &empty, &empty)
+    }
+
+    /// Reconcile tracked NPCs. `dead` lowers counters and removes roster
+    /// entries. `unloaded_*` are entities removed only because their chunk or
+    /// owner unloaded: their counters stay, and they are queued to respawn
+    /// when a player comes back near them.
+    pub fn reconcile_deaths_and_unloads(
+        &mut self,
+        dead: &HashSet<Uid>,
+        unloaded_villagers: &HashSet<Uid>,
+        unloaded_units: &HashSet<Uid>,
+    ) -> ReconcileReport {
         let dead_villagers: Vec<(Uid, Uuid)> = self
             .villager_entities
             .iter()
-            .filter(|(uid, _)| !alive.contains(uid))
+            .filter(|(uid, _)| dead.contains(uid))
             .map(|(uid, tracked)| (*uid, tracked.kingdom_id))
             .collect();
         let mut report = ReconcileReport::default();
@@ -993,7 +1065,7 @@ impl KingdomManager {
         let dead_units: Vec<(Uid, Uuid, UnitKind)> = self
             .unit_entities
             .iter()
-            .filter(|(uid, _)| !alive.contains(uid))
+            .filter(|(uid, _)| dead.contains(uid))
             .map(|(uid, tracked)| (*uid, tracked.kingdom_id, tracked.kind))
             .collect();
         for (uid, kingdom_id, kind) in dead_units {
@@ -1008,6 +1080,44 @@ impl KingdomManager {
         if report.changed() {
             self.save_best_effort();
         }
+        let mut respawn_villagers = Vec::new();
+        let unloaded_villagers: Vec<(Uid, Uuid)> = self
+            .villager_entities
+            .iter()
+            .filter(|(uid, _)| unloaded_villagers.contains(uid))
+            .map(|(uid, tracked)| (*uid, tracked.kingdom_id))
+            .collect();
+        for (uid, kingdom_id) in unloaded_villagers {
+            self.villager_entities.remove(&uid);
+            if let Some(kingdom) = self.kingdom_by_id(kingdom_id) {
+                let base = kingdom.capital.unwrap_or(kingdom.claim.center);
+                respawn_villagers.push(PendingVillagerSpawn {
+                    kingdom_id,
+                    pos: villager_spawn_pos(base, uid.0.get() as u32 % 25),
+                });
+            }
+        }
+        self.pending_villager_spawns.extend(respawn_villagers);
+        let mut respawn_units = Vec::new();
+        let unloaded_units: Vec<(Uid, Uuid, UnitKind, Uuid)> = self
+            .unit_entities
+            .iter()
+            .filter(|(uid, _)| unloaded_units.contains(uid))
+            .map(|(uid, tracked)| (*uid, tracked.kingdom_id, tracked.kind, tracked.owner))
+            .collect();
+        for (uid, kingdom_id, kind, owner) in unloaded_units {
+            self.unit_entities.remove(&uid);
+            if let Some(kingdom) = self.kingdom_by_id(kingdom_id) {
+                let base = kingdom.barracks.unwrap_or(kingdom.claim.center);
+                respawn_units.push(PendingUnitSpawn {
+                    kingdom_id,
+                    kind,
+                    pos: base + Vec3::new(uid.0.get() as i32 % 5 - 2, 0, 0),
+                    owner,
+                });
+            }
+        }
+        self.pending_unit_spawns.extend(respawn_units);
         report
     }
 
@@ -1021,6 +1131,7 @@ impl KingdomManager {
         attacker_alias: &str,
         day: u64,
         change_instance: u64,
+        villager_pos: Vec3<f32>,
     ) -> Option<ClaimDefense> {
         let tracked = *self.villager_entities.get(&villager_uid)?;
         let kingdom = self.kingdom_by_id(tracked.kingdom_id)?;
@@ -1030,34 +1141,40 @@ impl KingdomManager {
         if self.villager_attack_marks.get(&villager_uid) == Some(&(change_instance, attacker)) {
             return None;
         }
-        let pos = kingdom.capital.unwrap_or(kingdom.claim.center);
+        let claimed_pos = villager_pos.map(|e| e.floor() as i32);
+        let claim_pos = if kingdom.claim.contains(claimed_pos) {
+            claimed_pos
+        } else {
+            kingdom.claim.center
+        };
         self.villager_attack_marks
             .insert(villager_uid, (change_instance, attacker));
-        self.record_claim_attack_from(pos, attacker_alias, attacker, day, Some(villager_uid))
+        self.record_claim_attack_from(claim_pos, attacker_alias, attacker, day, Some(villager_pos))
     }
 
-    /// Record a claim attack with its attacker UUID and queue the nearest
-    /// units to respond. `villager` is used only to remember the attack mark.
+    /// Record a claim attack with its attacker UUID and queue nearby units to
+    /// respond. Members of the kingdom do not trigger the unit response.
     fn record_claim_attack_from(
         &mut self,
         pos: Vec3<i32>,
         attacker: &str,
         attacker_uuid: Uuid,
         day: u64,
-        villager: Option<Uid>,
+        defense_pos: Option<Vec3<f32>>,
     ) -> Option<ClaimDefense> {
         let defense = self.record_claim_attack(pos, attacker, day)?;
-        if let Some(villager_uid) = villager {
-            if self.villager_entities.contains_key(&villager_uid) {
-                // The mark is stored by note_villager_attack; nothing else.
-            }
+        let is_member = self
+            .kingdom_by_id(defense.kingdom_id)
+            .is_some_and(|kingdom| kingdom.is_member(attacker_uuid));
+        if !is_member {
+            self.pending_defenses.push(PendingDefense {
+                kingdom_id: defense.kingdom_id,
+                attacker: attacker_uuid,
+                pos: defense_pos
+                    .unwrap_or_else(|| pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5)),
+                day,
+            });
         }
-        self.pending_defenses.push(PendingDefense {
-            kingdom_id: defense.kingdom_id,
-            attacker: attacker_uuid,
-            pos: pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 0.5),
-            day,
-        });
         Some(defense)
     }
 
@@ -1675,6 +1792,7 @@ mod tests {
         assert_eq!(kingdom.barracks, Some(barracks));
         assert_eq!(kingdom.level, 2);
         assert_eq!(kingdom.units, vec![UnitKind::Militia]);
+        assert_eq!(manager.pending_unit_spawn_count(), 1);
         assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::Founded));
         assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::CapitalSet));
         assert!(kingdom.log.iter().any(|entry| entry.kind == KingdomLogKind::LevelUp));
@@ -1822,8 +1940,8 @@ mod tests {
             .treasury = 500;
         manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
         manager.recruit_unit(owner, UnitKind::Knight, 14).unwrap();
-        manager.register_unit_entity(uid(201), kingdom_id, UnitKind::Militia);
-        manager.register_unit_entity(uid(202), kingdom_id, UnitKind::Knight);
+        manager.register_unit_entity(uid(201), kingdom_id, UnitKind::Militia, owner);
+        manager.register_unit_entity(uid(202), kingdom_id, UnitKind::Knight, owner);
 
         // One villager and the knight die.
         let survivors: HashSet<Uid> = [uid(101), uid(102), uid(103), uid(201)]
@@ -1840,6 +1958,47 @@ mod tests {
         assert_eq!(manager.tracked_units().len(), 1);
         // Reconciling again is a no-op.
         assert_eq!(manager.reconcile_entities(&survivors), ReconcileReport::default());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unloaded_npcs_queue_respawn_without_losing_counters() {
+        use common::uid::Uid;
+        use std::num::NonZeroU64;
+        let uid = |n: u64| Uid(NonZeroU64::new(n).unwrap());
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Owner".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        manager.add_town_hall(owner, Vec3::new(1, 1, 64), 10).unwrap();
+        manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
+        manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
+        for day in 11..=14 {
+            manager.process_day(day);
+        }
+        let _ = manager.take_pending_villager_spawns();
+        let kingdom_id = manager.kingdom_of(owner).unwrap().id;
+        manager.register_villager_entity(uid(501), kingdom_id);
+        manager.add_barracks(owner, Vec3::new(4, 2, 64)).unwrap();
+        manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
+        manager.register_unit_entity(uid(502), kingdom_id, UnitKind::Militia, owner);
+        let unloaded_villagers = HashSet::from([uid(501)]);
+        let unloaded_units = HashSet::from([uid(502)]);
+        let report = manager.reconcile_deaths_and_unloads(
+            &HashSet::new(),
+            &unloaded_villagers,
+            &unloaded_units,
+        );
+        assert_eq!(report, ReconcileReport::default());
+        let view = manager.view_for(owner).unwrap();
+        assert_eq!(view.villagers, 4);
+        assert_eq!(view.units, vec![UnitKind::Militia]);
+        assert_eq!(manager.tracked_villagers().len(), 0);
+        assert_eq!(manager.tracked_units().len(), 0);
+        assert_eq!(manager.pending_villager_spawn_count(), 1);
+        assert_eq!(manager.pending_unit_spawn_count(), 1);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1866,7 +2025,7 @@ mod tests {
         }
         manager.add_barracks(owner, Vec3::new(4, 2, 64)).unwrap();
         manager.recruit_unit(owner, UnitKind::Militia, 14).unwrap();
-        manager.register_unit_entity(uid(301), kingdom_id, UnitKind::Militia);
+        manager.register_unit_entity(uid(301), kingdom_id, UnitKind::Militia, owner);
         manager.register_villager_entity(uid(401), kingdom_id);
 
         let defense = manager
@@ -1879,20 +2038,30 @@ mod tests {
         assert_eq!(pending[0].kingdom_id, kingdom_id);
         assert_eq!(pending[0].attacker, raider);
 
-        // A villager hit by an outsider logs one attack and queues one defense.
+        // A kingdom member editing a claim block does not call the units.
+        assert!(manager
+            .record_claim_attack_for(Vec3::new(3, 3, 64), "Owner", owner, 15)
+            .is_some());
+        assert_eq!(manager.pending_defense_count(), 0);
+
+        // A villager hit by an outsider logs one attack and queues one defense
+        // at the villager's real position.
+        let villager_pos = Vec3::new(2.5, 2.5, 65.0);
         let hit = manager
-            .note_villager_attack(uid(401), raider, "Raider", 15, 77)
+            .note_villager_attack(uid(401), raider, "Raider", 15, 77, villager_pos)
             .unwrap();
         assert_eq!(hit.defenders, 1);
         assert_eq!(manager.pending_defense_count(), 1);
+        let pending = manager.take_pending_defenses();
+        assert_eq!(pending[0].pos, villager_pos);
         // Same damage instance does not alert twice.
         assert!(manager
-            .note_villager_attack(uid(401), raider, "Raider", 15, 77)
+            .note_villager_attack(uid(401), raider, "Raider", 15, 77, villager_pos)
             .is_none());
-        assert_eq!(manager.pending_defense_count(), 1);
+        assert_eq!(manager.pending_defense_count(), 0);
         // A kingdom member hitting own villager is not an outside attack.
         assert!(manager
-            .note_villager_attack(uid(401), owner, "Owner", 15, 78)
+            .note_villager_attack(uid(401), owner, "Owner", 15, 78, villager_pos)
             .is_none());
         let _ = fs::remove_dir_all(&dir);
     }

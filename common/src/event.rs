@@ -328,6 +328,15 @@ pub struct CreateKingdomVillagerEvent {
     pub kingdom_id: crate::uuid::Uuid,
 }
 
+/// Spawns a real army unit NPC for a persisted or restored kingdom unit.
+pub struct CreateKingdomUnitSpawnEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub kingdom_id: crate::uuid::Uuid,
+    pub kind: crate::kingdom::UnitKind,
+    pub owner: crate::uuid::Uuid,
+}
+
 pub struct CreateNpcGroupEvent {
     pub npcs: Vec<CreateNpcEvent>,
 }

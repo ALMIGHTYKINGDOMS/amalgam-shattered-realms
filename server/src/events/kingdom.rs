@@ -7,19 +7,20 @@ use common::{
         inventory::slot::{ArmorSlot, EquipSlot},
     },
     event::{
-        CreateKingdomUnitEvent, CreateKingdomVillagerEvent, CreateNpcEvent, EventBus,
-        KingdomActionEvent, NpcBuilder,
+        CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
+        CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
     },
     generation::{EntityConfig, EntityInfo},
     kingdom::{
-        KingdomAction, UnitKind, UnitTypeConfig, unit_armor_reduction, unit_damage_modifier,
+        KingdomAction, UnitKind, UnitTypeConfig, primary_ability_hit_damage, unit_armor_reduction,
+        unit_damage_modifier_for_hit,
     },
     resources::{Time, TimeOfDay},
     uid::Uid,
 };
 use common_net::msg::ServerGeneral;
 use rand::rng;
-use specs::{DispatcherBuilder, ReadExpect, ReadStorage, WorldExt, WriteExpect};
+use specs::{DispatcherBuilder, Join, ReadExpect, ReadStorage, WorldExt, WriteExpect};
 use tracing::warn;
 use vek::Vec3;
 
@@ -93,7 +94,18 @@ pub fn apply_unit_stats(npc: &mut NpcBuilder, unit: &UnitTypeConfig) {
     npc.health = Some(health);
     npc.stats.damage_reduction.pos_mod = unit_armor_reduction(unit.defense);
     npc.stats.damage_reduction.neg_mod = 0.0;
-    npc.stats.attack_damage_modifier = unit_damage_modifier(unit.attack);
+    // Scale the unit's attack against the base hit damage of the weapon it
+    // actually spawned with, so one primary hit deals the panel's attack stat.
+    let equipped_hit_damage = npc
+        .inventory
+        .equipped(EquipSlot::ActiveMainhand)
+        .and_then(|item| item.item_config())
+        .and_then(|config| config.abilities.primary(None, None, None, None, None))
+        .and_then(|(ability, _)| primary_ability_hit_damage(&ability.ability));
+    npc.stats.attack_damage_modifier = unit_damage_modifier_for_hit(
+        unit.attack,
+        equipped_hit_damage.unwrap_or(common::kingdom::UNIT_BASE_HIT_DAMAGE),
+    );
     npc.skill_set = comp::SkillSet::default();
     for slot in [
         ArmorSlot::Head,
@@ -258,8 +270,64 @@ pub fn handle_create_kingdom_unit(server: &mut Server, ev: CreateKingdomUnitEven
     if let (Some(uid), Some(owner_uuid)) = (uid, owner_uuid) {
         let mut kingdoms = server.state.ecs().write_resource::<KingdomManager>();
         if let Some(kingdom_id) = kingdoms.kingdom_of(owner_uuid).map(|kingdom| kingdom.id) {
-            kingdoms.register_unit_entity(uid, kingdom_id, ev.unit);
+            kingdoms.register_unit_entity(uid, kingdom_id, ev.unit, owner_uuid);
         }
+    }
+}
+
+/// Spawn a real army unit NPC for a persisted or restored kingdom unit.
+pub fn handle_create_kingdom_unit_spawn(server: &mut Server, ev: CreateKingdomUnitSpawnEvent) {
+    let config = server
+        .state
+        .ecs()
+        .read_resource::<KingdomManager>()
+        .config()
+        .clone();
+    let Some(unit_config) = config.unit_config(ev.kind).cloned() else {
+        warn!("Could not restore kingdom unit: unknown unit kind");
+        return;
+    };
+    let Some(mut npc_builder) = npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
+    else {
+        warn!(
+            %unit_config.entity_config,
+            "Could not spawn kingdom unit because its entity config is unavailable"
+        );
+        return;
+    };
+    apply_unit_stats(&mut npc_builder, &unit_config);
+    let entity = handle_create_npc(
+        server,
+        CreateNpcEvent {
+            pos: ev.pos,
+            ori: ev.ori,
+            npc: npc_builder,
+        },
+    );
+    let owner_entity = {
+        let ecs = server.state.ecs();
+        let entities = ecs.entities();
+        let players = ecs.read_storage::<Player>();
+        (&entities, &players)
+            .join()
+            .find(|(_, player)| player.uuid() == ev.owner)
+            .map(|(entity, _)| entity)
+    };
+    if let Some(owner_entity) = owner_entity {
+        tame_pet(server.state.ecs(), entity, owner_entity);
+    }
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    if let Some(uid) = uid {
+        server
+            .state
+            .ecs()
+            .write_resource::<KingdomManager>()
+            .register_unit_entity(uid, ev.kingdom_id, ev.kind, ev.owner);
     }
 }
 

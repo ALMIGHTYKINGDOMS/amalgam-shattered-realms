@@ -15,6 +15,10 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::{
     assets::{AssetExt, AssetHandle, Ron},
+    comp::{
+        ability::CharacterAbility,
+        melee::{MeleeConstructor, MeleeConstructorKind},
+    },
     terrain::{Block, BlockKind},
 };
 
@@ -31,6 +35,72 @@ pub const UNIT_BASE_HIT_DAMAGE: f32 = 10.0;
 /// Convert a unit's configured attack stat into the live attack damage
 /// modifier so a baseline weapon hit deals exactly the panel's attack value.
 pub fn unit_damage_modifier(attack: u32) -> f32 { attack as f32 / UNIT_BASE_HIT_DAMAGE }
+
+/// Convert a unit's configured attack stat into a live attack damage modifier
+/// against the base damage of its actual equipped primary ability. Falls back
+/// to [`UNIT_BASE_HIT_DAMAGE`] if the base hit damage is unusable.
+pub fn unit_damage_modifier_for_hit(attack: u32, base_hit_damage: f32) -> f32 {
+    let base = if base_hit_damage.is_finite() && base_hit_damage > 0.0 {
+        base_hit_damage
+    } else {
+        UNIT_BASE_HIT_DAMAGE
+    };
+    attack as f32 / base
+}
+
+fn melee_constructor_damage(melee: &MeleeConstructor) -> f32 {
+    match &melee.kind {
+        MeleeConstructorKind::Slash { damage, .. }
+        | MeleeConstructorKind::Stab { damage, .. }
+        | MeleeConstructorKind::Sear { damage, .. }
+        | MeleeConstructorKind::Bash { damage, .. }
+        | MeleeConstructorKind::Hook { damage, .. }
+        | MeleeConstructorKind::NecroticVortex { damage, .. }
+        | MeleeConstructorKind::SonicWave { damage, .. } => *damage,
+    }
+}
+
+/// Base first-hit damage of a primary ability. Used to normalize a kingdom
+/// unit's live attack so its actual equipped weapon hit matches the attack stat
+/// shown in the kingdom panel.
+pub fn primary_ability_hit_damage(ability: &CharacterAbility) -> Option<f32> {
+    let damage = match ability {
+        CharacterAbility::BasicMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::DashMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::LeapMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::ChargedMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::FinisherMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::DiveMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::RiposteMelee {
+            melee_constructor, ..
+        }
+        | CharacterAbility::RapidMelee {
+            melee_constructor, ..
+        } => melee_constructor_damage(melee_constructor),
+        CharacterAbility::ComboMelee2 { strikes, .. } => {
+            melee_constructor_damage(&strikes.first()?.melee_constructor)
+        },
+        CharacterAbility::BasicRanged { projectile, .. }
+        | CharacterAbility::RapidRanged { projectile, .. }
+        | CharacterAbility::ChargedRanged { projectile, .. }
+        | CharacterAbility::Throw { projectile, .. } => projectile.attack.as_ref()?.damage,
+        CharacterAbility::BasicBeam { damage, .. } => *damage,
+        _ => return None,
+    };
+    (damage.is_finite() && damage > 0.0).then_some(damage)
+}
 
 /// Convert a unit's configured defense stat into live armor damage reduction.
 /// Uses the same protection curve as ordinary armor: `def / (60 + def)`.
@@ -233,6 +303,8 @@ pub struct KingdomConfig {
     pub storehouse_upgrade_capacity: u64,
     /// Maximum number of nearest units that answer one claim attack.
     pub max_defenders_per_attack: u32,
+    /// Maximum distance from an attack for a unit to answer it.
+    pub claim_defense_radius: i32,
 }
 
 impl Default for KingdomConfig {
@@ -305,6 +377,7 @@ impl Default for KingdomConfig {
             base_store_capacity: 100,
             storehouse_upgrade_capacity: 100,
             max_defenders_per_attack: 3,
+            claim_defense_radius: 64,
         }
     }
 }
@@ -375,7 +448,10 @@ impl KingdomConfig {
         {
             return Err("kingdom growth and army limits must be at least one".to_string());
         }
-        if self.base_store_capacity == 0 || self.max_defenders_per_attack == 0 {
+        if self.base_store_capacity == 0
+            || self.max_defenders_per_attack == 0
+            || self.claim_defense_radius <= 0
+        {
             return Err("kingdom store and defense limits must be at least one".to_string());
         }
         if self.units.len() != UnitKind::ALL.len() {
@@ -1280,10 +1356,16 @@ mod tests {
             let unit = config.unit_config(kind).unwrap();
             let live_hit = UNIT_BASE_HIT_DAMAGE * unit_damage_modifier(unit.attack);
             assert!((live_hit - unit.attack as f32).abs() < 0.001);
+            let scaled_hit = 8.0 * unit_damage_modifier_for_hit(unit.attack, 8.0);
+            assert!((scaled_hit - unit.attack as f32).abs() < 0.001);
             let armor = unit_armor_reduction(unit.defense);
             assert!(armor > 0.0 && armor < 1.0);
             assert!((armor - unit.defense as f32 / (60.0 + unit.defense as f32)).abs() < 0.0001);
         }
+        // The default ability is a 1.0 damage slash; extraction returns it.
+        let default_hit = primary_ability_hit_damage(&CharacterAbility::default());
+        assert_eq!(default_hit, Some(1.0));
+        assert_eq!(unit_damage_modifier_for_hit(4, 0.0), unit_damage_modifier(4));
     }
 
     #[test]

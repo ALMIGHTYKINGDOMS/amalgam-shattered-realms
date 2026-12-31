@@ -2,7 +2,7 @@ pub use common::event::{
     ArcingEvent, AuraEvent, BonkEvent, BuffEvent, ChangeAbilityEvent, ChangeBodyEvent,
     ChangeStanceEvent, ChatEvent, ClientDisconnectEvent, ClientDisconnectWithoutPersistenceEvent,
     ComboChangeEvent, CommandEvent, CreateAuraEntityEvent, CreateItemDropEvent,
-    CreateKingdomUnitEvent, CreateKingdomVillagerEvent, CreateNpcEvent,
+    CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, CreateNpcEvent,
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
     DialogueEvent, DownedEvent, EnergyChangeEvent, EntityAttackedHookEvent, EventBus,
@@ -35,6 +35,7 @@ macro_rules! server_events {
             CreateNpcEvent
             CreateKingdomUnitEvent
             CreateKingdomVillagerEvent
+            CreateKingdomUnitSpawnEvent
             CreateNpcGroupEvent
             CreateShipEvent
             CreateItemDropEvent

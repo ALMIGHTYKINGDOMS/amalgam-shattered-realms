@@ -66,4 +66,5 @@
     base_store_capacity: 100,
     storehouse_upgrade_capacity: 100,
     max_defenders_per_attack: 3,
+    claim_defense_radius: 64,
 )
