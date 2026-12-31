@@ -92,8 +92,18 @@ pub fn item_text<'a, I: ItemDesc + ?Sized>(
     i18n_spec: &'a ItemI18n,
 ) -> (String, String) {
     let (title, desc) = item.i18n(i18n_spec);
+    let title = i18n.get_content(&title);
+    let mut desc = i18n.get_content(&desc);
+    let def_id = item.item_definition_id().itemdef_id();
+    if let Some(weapon) = common::realm_content::REALM_WEAPONS.iter().find(|weapon| {
+        def_id == Some(weapon.id) || weapon.name == title
+    }) {
+        desc.push_str("
+");
+        desc.push_str(&common::realm_combat::weapon_tooltip(weapon));
+    }
 
-    (i18n.get_content(&title), i18n.get_content(&desc))
+    (title, desc)
 }
 
 pub fn describe<'a, I: ItemDesc + ?Sized>(
@@ -152,7 +162,7 @@ pub fn material_kind_text<'a>(kind: &MaterialKind, i18n: &'a Localization) -> Co
 pub fn stats_count(item: &dyn ItemDesc, msm: &MaterialStatManifest) -> usize {
     let mut count = match &*item.kind() {
         ItemKind::Armor(armor) => {
-            let armor_stats = armor.stats(msm, item.stats_durability_multiplier());
+            let armor_stats = item.armor_stats(armor, msm);
             armor_stats.energy_reward.is_some() as usize
                 + armor_stats.energy_max.is_some() as usize
                 + armor_stats.stealth.is_some() as usize

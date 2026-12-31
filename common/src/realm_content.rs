@@ -45,8 +45,8 @@ pub struct RealmWeaponDef {
 pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_wolf",
-        name: "Ember Wolf",
-        entity_config: "common.entity.wild.aggressive.wolf",
+        name: "Ember Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 5,
         roam_radius: 2e+01,
         aggro_radius: 2e+01,
@@ -54,8 +54,8 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "hearthwake_werewolf",
-        name: "Trail Werewolf",
-        entity_config: "common.entity.wild.aggressive.werewolf",
+        name: "Ember Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 6,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -63,8 +63,8 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "hearthwake_bear",
-        name: "Oak Bear",
-        entity_config: "common.entity.wild.aggressive.bear",
+        name: "Ember Marksman",
+        entity_config: "common.entity.dungeon.myrmidon.marksman",
         level: 7,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -228,8 +228,8 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
 pub const CINDERFALL_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "cinderfall_lavadrake",
-        name: "Ash Lavadrake",
-        entity_config: "common.entity.wild.aggressive.lavadrake",
+        name: "Ash Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 13,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -237,8 +237,8 @@ pub const CINDERFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "cinderfall_flamewyvern",
-        name: "Slag Flamewyvern",
-        entity_config: "common.entity.wild.aggressive.flamewyvern",
+        name: "Ash Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 14,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -246,8 +246,8 @@ pub const CINDERFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "cinderfall_phoenix",
-        name: "Cinder Phoenix",
-        entity_config: "common.entity.wild.aggressive.phoenix",
+        name: "Ash Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 15,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -411,8 +411,8 @@ pub const CINDERFALL_MOBS: [RealmMobDef; 20] = [
 pub const BROKEN_THRONE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "broken_throne_dullahan",
-        name: "Crown Dullahan",
-        entity_config: "common.entity.wild.aggressive.dullahan",
+        name: "Ruin Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 22,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -420,8 +420,8 @@ pub const BROKEN_THRONE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "broken_throne_bonerattler",
-        name: "Throne Bonerattler",
-        entity_config: "common.entity.wild.aggressive.bonerattler",
+        name: "Ruin Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 23,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -429,8 +429,8 @@ pub const BROKEN_THRONE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "broken_throne_deadwood",
-        name: "Ruin Deadwood",
-        entity_config: "common.entity.wild.aggressive.deadwood",
+        name: "Ruin Marksman",
+        entity_config: "common.entity.dungeon.myrmidon.marksman",
         level: 24,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -594,8 +594,8 @@ pub const BROKEN_THRONE_MOBS: [RealmMobDef; 20] = [
 pub const DAWN_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "dawn_hoplite",
-        name: "Dawn Hoplite",
-        entity_config: "common.entity.dungeon.myrmidon.hoplite",
+        name: "Dawn Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 32,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -612,8 +612,8 @@ pub const DAWN_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "dawn_strategian",
-        name: "Gilded Strategian",
-        entity_config: "common.entity.dungeon.myrmidon.strategian",
+        name: "Dawn Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 34,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -777,8 +777,8 @@ pub const DAWN_MOBS: [RealmMobDef; 20] = [
 pub const DROWNED_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "drowned_reefsnapper",
-        name: "Tide Reefsnapper",
-        entity_config: "common.entity.wild.aggressive.reefsnapper",
+        name: "Tide Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 43,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -960,8 +960,8 @@ pub const DROWNED_MOBS: [RealmMobDef; 20] = [
 pub const STORMFALL_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "stormfall_roc",
-        name: "Storm Roc",
-        entity_config: "common.entity.wild.aggressive.roc",
+        name: "Storm Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 55,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -969,8 +969,8 @@ pub const STORMFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "stormfall_cloudwyvern",
-        name: "Thunder Cloudwyvern",
-        entity_config: "common.entity.wild.aggressive.cloudwyvern",
+        name: "Storm Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 56,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -978,8 +978,8 @@ pub const STORMFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "stormfall_cyclops",
-        name: "Gale Cyclops",
-        entity_config: "common.entity.wild.aggressive.cyclops",
+        name: "Storm Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 57,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1143,8 +1143,8 @@ pub const STORMFALL_MOBS: [RealmMobDef; 20] = [
 pub const FROSTMERE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "frostmere_frostfang",
-        name: "Frost Frostfang",
-        entity_config: "common.entity.wild.aggressive.frostfang",
+        name: "Frost Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 67,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1152,8 +1152,8 @@ pub const FROSTMERE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "frostmere_icedrake",
-        name: "Rime Icedrake",
-        entity_config: "common.entity.wild.aggressive.icedrake",
+        name: "Frost Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 68,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1161,8 +1161,8 @@ pub const FROSTMERE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "frostmere_frostwyvern",
-        name: "Glacier Frostwyvern",
-        entity_config: "common.entity.wild.aggressive.frostwyvern",
+        name: "Frost Marksman",
+        entity_config: "common.entity.dungeon.myrmidon.marksman",
         level: 69,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1326,8 +1326,8 @@ pub const FROSTMERE_MOBS: [RealmMobDef; 20] = [
 pub const EMBERWASTE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "emberwaste_lavadrake",
-        name: "Magma Lavadrake",
-        entity_config: "common.entity.wild.aggressive.lavadrake",
+        name: "Magma Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 79,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1335,8 +1335,8 @@ pub const EMBERWASTE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "emberwaste_flamewyvern",
-        name: "Basalt Flamewyvern",
-        entity_config: "common.entity.wild.aggressive.flamewyvern",
+        name: "Magma Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 80,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1344,8 +1344,8 @@ pub const EMBERWASTE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "emberwaste_phoenix",
-        name: "Pyre Phoenix",
-        entity_config: "common.entity.wild.aggressive.phoenix",
+        name: "Magma Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 81,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1509,8 +1509,8 @@ pub const EMBERWASTE_MOBS: [RealmMobDef; 20] = [
 pub const STARFALL_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "starfall_cloudwyvern",
-        name: "Star Cloudwyvern",
-        entity_config: "common.entity.wild.aggressive.cloudwyvern",
+        name: "Star Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 91,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1518,8 +1518,8 @@ pub const STARFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "starfall_seawyvern",
-        name: "Meteor Seawyvern",
-        entity_config: "common.entity.wild.aggressive.seawyvern",
+        name: "Star Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 92,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1527,8 +1527,8 @@ pub const STARFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "starfall_frostwyvern",
-        name: "Void Frostwyvern",
-        entity_config: "common.entity.wild.aggressive.frostwyvern",
+        name: "Star Tracker",
+        entity_config: "common.entity.dungeon.adlet.tracker",
         level: 93,
         roam_radius: 4e+01,
         aggro_radius: 2e+01,
@@ -1536,8 +1536,8 @@ pub const STARFALL_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "starfall_flamewyvern",
-        name: "Nebula Flamewyvern",
-        entity_config: "common.entity.wild.aggressive.flamewyvern",
+        name: "Star Marksman",
+        entity_config: "common.entity.dungeon.myrmidon.marksman",
         level: 94,
         roam_radius: 4e+01,
         aggro_radius: 2e+01,
@@ -1692,8 +1692,8 @@ pub const STARFALL_MOBS: [RealmMobDef; 20] = [
 pub const UNMADE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "unmade_mindflayer",
-        name: "Rift Mindflayer",
-        entity_config: "common.entity.dungeon.cultist.mindflayer",
+        name: "Void Goblin Chucker",
+        entity_config: "common.entity.wild.aggressive.goblin_chucker",
         level: 103,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -1701,8 +1701,8 @@ pub const UNMADE_MOBS: [RealmMobDef; 20] = [
     },
     RealmMobDef {
         id: "unmade_husk_brute",
-        name: "Abyss Husk Brute",
-        entity_config: "common.entity.dungeon.cultist.husk_brute",
+        name: "Void Archer",
+        entity_config: "common.entity.dungeon.haniwa.archer",
         level: 104,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,

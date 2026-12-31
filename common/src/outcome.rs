@@ -85,6 +85,24 @@ pub enum Outcome {
         pos: Vec3<f32>,
         info: HealthChangeInfo,
     },
+    /// Weapon hit feedback for sound, hurt flash and effect text.
+    HitFeedback {
+        pos: Vec3<f32>,
+        target: Uid,
+        sound: String,
+        effect: Option<String>,
+    },
+    /// A realm elite or rare starts a special attack wind up.
+    RealmSpecialWindup {
+        pos: Vec3<f32>,
+        name: String,
+        sound: String,
+    },
+    /// A realm elite or rare lands its special attack.
+    RealmSpecialHit {
+        pos: Vec3<f32>,
+        name: String,
+    },
     Death {
         pos: Vec3<f32>,
     },
@@ -213,6 +231,21 @@ pub enum Outcome {
         pos: Vec3<f32>,
         kind: BossEventKind,
     },
+    /// Garden, cooking and harvesting sound feedback.
+    SurvivalSfx {
+        pos: Vec3<f32>,
+        kind: SurvivalSfxKind,
+    },
+}
+
+/// Survival sound events sent to frontends.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum SurvivalSfxKind {
+    Plant,
+    Water,
+    Harvest,
+    CookingLoop,
+    CookingFinish,
 }
 
 /// Boss and realm portal feedback that the HUD and audio layers show.
@@ -276,7 +309,11 @@ impl Outcome {
             | Outcome::Splash { pos, .. }
             | Outcome::Transformation { pos }
             | Outcome::FirePillarIndicator { pos, .. }
-            | Outcome::BossEvent { pos, .. } => Some(*pos),
+            | Outcome::BossEvent { pos, .. }
+            | Outcome::HitFeedback { pos, .. }
+            | Outcome::RealmSpecialWindup { pos, .. }
+            | Outcome::RealmSpecialHit { pos, .. }
+            | Outcome::SurvivalSfx { pos, .. } => Some(*pos),
             Outcome::BreakBlock { pos, .. }
             | Outcome::DamagedBlock { pos, .. }
             | Outcome::SpriteUnlocked { pos }

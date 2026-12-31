@@ -390,6 +390,9 @@ impl Server {
         state.ecs_mut().insert(sys::boss::BossManager::default());
         state
             .ecs_mut()
+            .insert(sys::realm_combat::RealmCombatRuntime::default());
+        state
+            .ecs_mut()
             .insert(sys::boss::RealmPortalState::load_from(data_dir.join("realm_portals.json")));
         state
             .ecs_mut()

@@ -716,8 +716,63 @@ impl ParticleMgr {
             | Outcome::FireShockwave { .. }
             | Outcome::PortalActivated { .. }
             | Outcome::FromTheAshes { .. }
+            | Outcome::BossEvent { .. }
+            | Outcome::HitFeedback { .. }
+            | Outcome::RealmSpecialWindup { .. }
+            | Outcome::RealmSpecialHit { .. }
             | Outcome::LaserBeam { .. } => {},
         }
+    }
+
+    /// Burst of sparks, smoke, and embers when a Seamforge fusion finishes.
+    pub fn spawn_seamforge_fusion(&mut self, scene_data: &SceneData, pos: Vec3<f32>) {
+        if !scene_data.particles_enabled {
+            return;
+        }
+        let time = scene_data.state.get_time();
+        let mut rng = rand::rng();
+        // Bright sparks fly up and outward.
+        self.add_particles(scene_data.particles_chance, 28, || {
+            Particle::new(
+                Duration::from_millis(450),
+                time,
+                ParticleMode::FieryBurstSparks,
+                pos + Vec3::new(
+                    rng.random_range(-0.35..0.35),
+                    rng.random_range(-0.35..0.35),
+                    rng.random_range(0.05..0.45),
+                ),
+                scene_data,
+            )
+        });
+        // A short flare of fire.
+        self.add_particles(scene_data.particles_chance, 20, || {
+            Particle::new(
+                Duration::from_millis(700),
+                time,
+                ParticleMode::CampfireFire,
+                pos + Vec3::new(
+                    rng.random_range(-0.25..0.25),
+                    rng.random_range(-0.25..0.25),
+                    rng.random_range(0.0..0.35),
+                ),
+                scene_data,
+            )
+        });
+        // Smoke rolls up over the station.
+        self.add_particles(scene_data.particles_chance, 14, || {
+            Particle::new(
+                Duration::from_secs(3),
+                time,
+                ParticleMode::CampfireSmoke,
+                pos + Vec3::new(
+                    rng.random_range(-0.3..0.3),
+                    rng.random_range(-0.3..0.3),
+                    rng.random_range(0.2..0.6),
+                ),
+                scene_data,
+            )
+        });
     }
 
     pub fn maintain(

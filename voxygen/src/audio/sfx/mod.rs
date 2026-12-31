@@ -97,7 +97,7 @@ use common::{
         poise::PoiseState,
         quadruped_low, quadruped_medium, quadruped_small,
     },
-    outcome::{BossEventKind, Outcome},
+    outcome::{BossEventKind, Outcome, SurvivalSfxKind},
     terrain::{BlockKind, SpriteKind, TerrainChunk},
     uid::Uid,
     vol::ReadVol,
@@ -115,6 +115,11 @@ pub enum SfxEvent {
     Campfire,
     Embers,
     SeamForge,
+    SurvivalPlant,
+    SurvivalWater,
+    SurvivalHarvest,
+    SurvivalCookingLoop,
+    SurvivalCookingFinish,
     Birdcall,
     Owl,
     Cricket1,
@@ -517,6 +522,21 @@ impl SfxMgr {
             return;
         }
         match outcome {
+            Outcome::SurvivalSfx { pos, kind } => {
+                let event = match kind {
+                    SurvivalSfxKind::Plant => SfxEvent::SurvivalPlant,
+                    SurvivalSfxKind::Water => SfxEvent::SurvivalWater,
+                    SurvivalSfxKind::Harvest => SfxEvent::SurvivalHarvest,
+                    SurvivalSfxKind::CookingLoop => SfxEvent::SurvivalCookingLoop,
+                    SurvivalSfxKind::CookingFinish => SfxEvent::SurvivalCookingFinish,
+                };
+                let tag = if matches!(kind, SurvivalSfxKind::CookingLoop) {
+                    SfxTag::Looping
+                } else {
+                    SfxTag::Interaction
+                };
+                audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(0.9), tag);
+            },
             Outcome::Explosion { pos, power, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::Explosion);
                 audio.emit_sfx(
@@ -929,6 +949,28 @@ impl SfxMgr {
                         SfxTag::Combat,
                     );
                 }
+            },
+            Outcome::HitFeedback { pos, sound, .. } => {
+                let trigger = match sound.as_str() {
+                    "hit_blade" => Self::sfx_trigger(&triggers.0, &[SfxEvent::Damage]),
+                    "hit_blunt" => Self::sfx_trigger(&triggers.0, &[SfxEvent::Block, SfxEvent::Damage]),
+                    "hit_pierce" => Self::sfx_trigger(&triggers.0, &[SfxEvent::ArrowHit, SfxEvent::Damage]),
+                    "hit_magic" => Self::sfx_trigger(&triggers.0, &[SfxEvent::Lightning, SfxEvent::Damage]),
+                    _ => Self::sfx_trigger(&triggers.0, &[SfxEvent::PickaxeDamage, SfxEvent::Damage]),
+                };
+                audio.emit_sfx(trigger, *pos, Some(1.6), SfxTag::Combat);
+            },
+            Outcome::RealmSpecialWindup { pos, sound, .. } => {
+                let trigger = if sound == "special_rare" {
+                    Self::sfx_trigger(&triggers.0, &[SfxEvent::GigaRoar, SfxEvent::GroundSlam, SfxEvent::Damage])
+                } else {
+                    Self::sfx_trigger(&triggers.0, &[SfxEvent::GroundSlam, SfxEvent::Damage])
+                };
+                audio.emit_sfx(trigger, *pos, Some(2.0), SfxTag::Combat);
+            },
+            Outcome::RealmSpecialHit { pos, .. } => {
+                let trigger = Self::sfx_trigger(&triggers.0, &[SfxEvent::Explosion, SfxEvent::GroundSlam, SfxEvent::Damage]);
+                audio.emit_sfx(trigger, *pos, Some(2.0), SfxTag::Combat);
             },
             Outcome::BossEvent { pos, kind } => match kind {
                 BossEventKind::Enraged { .. } => {

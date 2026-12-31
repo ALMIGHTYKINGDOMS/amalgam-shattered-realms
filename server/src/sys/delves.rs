@@ -2,7 +2,7 @@
 //! the deepest-door shard lock and the cleared lockout timer.
 
 use common::{
-    bosses::realm_mob_name_content,
+    realm_combat::mob_nameplate_content,
     comp::{
         Health, Inventory, Ori, PickupItem, Player, Pos, Stats, Teleporting, Vel,
         loot_owner::{LootOwner, LootOwnerKind, ONWERSHIP_TIMEOUT_SLOW},
@@ -138,7 +138,7 @@ fn spawn_room_enemies(
                 entity.loot = LootSpec::LootTable(boss_row.loot_table.to_owned());
                 entity.no_flee = true;
             } else if let Some(mob) = mob_table.iter().find(|mob| mob.id == spawn.mob_id) {
-                entity.name = Some(realm_mob_name_content(mob));
+                entity.name = Some(mob_nameplate_content(mob));
                 let drops = delve_mob_drops(mob);
                 if !drops.is_empty() {
                     entity.loot = LootSpec::All(
