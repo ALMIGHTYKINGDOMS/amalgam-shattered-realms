@@ -1,0 +1,14 @@
+PbrTexturePack(
+    name: "Amalgam Realistic PBR Pack",
+    tile_size: 64,
+    materials: [
+        PbrMaterial(family: Grass, name: "Grass", size: 64, albedo: "voxygen.texture.pbr.grass_albedo", normal: "voxygen.texture.pbr.grass_normal", roughness: "voxygen.texture.pbr.grass_roughness"),
+        PbrMaterial(family: Earth, name: "Earth", size: 64, albedo: "voxygen.texture.pbr.earth_albedo", normal: "voxygen.texture.pbr.earth_normal", roughness: "voxygen.texture.pbr.earth_roughness"),
+        PbrMaterial(family: Rock, name: "Rock", size: 64, albedo: "voxygen.texture.pbr.rock_albedo", normal: "voxygen.texture.pbr.rock_normal", roughness: "voxygen.texture.pbr.rock_roughness"),
+        PbrMaterial(family: Sand, name: "Sand", size: 64, albedo: "voxygen.texture.pbr.sand_albedo", normal: "voxygen.texture.pbr.sand_normal", roughness: "voxygen.texture.pbr.sand_roughness"),
+        PbrMaterial(family: Snow, name: "Snow", size: 64, albedo: "voxygen.texture.pbr.snow_albedo", normal: "voxygen.texture.pbr.snow_normal", roughness: "voxygen.texture.pbr.snow_roughness"),
+        PbrMaterial(family: Wood, name: "Wood", size: 64, albedo: "voxygen.texture.pbr.wood_albedo", normal: "voxygen.texture.pbr.wood_normal", roughness: "voxygen.texture.pbr.wood_roughness"),
+        PbrMaterial(family: Leaves, name: "Leaves", size: 64, albedo: "voxygen.texture.pbr.leaves_albedo", normal: "voxygen.texture.pbr.leaves_normal", roughness: "voxygen.texture.pbr.leaves_roughness"),
+        PbrMaterial(family: Ice, name: "Ice", size: 64, albedo: "voxygen.texture.pbr.ice_albedo", normal: "voxygen.texture.pbr.ice_normal", roughness: "voxygen.texture.pbr.ice_roughness"),
+    ],
+)
