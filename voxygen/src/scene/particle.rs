@@ -19,6 +19,7 @@ use common::{
         object, shockwave,
     },
     figure::Segment,
+    mining::{self, MiningProfile, ParticleShape},
     outcome::{Outcome, SurvivalSfxKind},
     resources::{DeltaTime, Time},
     spiral::Spiral2d,
@@ -49,6 +50,9 @@ pub struct ParticleMgr {
 
     /// GPU Vertex Buffers
     model_cache: HashMap<&'static str, Model<ParticleVertex>>,
+
+    /// Per-block crack step progress and last hit time.
+    mining_cracks: HashMap<Vec3<i32>, (u8, f64)>,
 }
 
 impl ParticleMgr {
@@ -58,7 +62,100 @@ impl ParticleMgr {
             scheduler: HeartbeatScheduler::new(),
             instances: default_instances(renderer),
             model_cache: default_cache(renderer),
+            mining_cracks: HashMap::new(),
         }
+    }
+
+    fn mining_particle_mode(shape: ParticleShape) -> ParticleMode {
+        match shape {
+            ParticleShape::Chips => ParticleMode::MaterialChip,
+            ParticleShape::Clods => ParticleMode::MaterialPuff,
+            ParticleShape::Blades => ParticleMode::MaterialBlade,
+            ParticleShape::Splinters => ParticleMode::MaterialSplinter,
+            ParticleShape::Puffs => ParticleMode::MaterialPuff,
+            ParticleShape::Sparks => ParticleMode::MaterialSpark,
+            ParticleShape::Shards => ParticleMode::MaterialSplinter,
+        }
+    }
+
+    fn spawn_block_burst(
+        &mut self,
+        scene_data: &SceneData,
+        pos: Vec3<i32>,
+        profile: &MiningProfile,
+        breaking: bool,
+        rng: &mut impl RngExt,
+    ) {
+        let mode = Self::mining_particle_mode(profile.shape);
+        let color = Rgb::new(
+            profile.color.r as f32 / 255.0,
+            profile.color.g as f32 / 255.0,
+            profile.color.b as f32 / 255.0,
+        );
+        let center = pos.map(|e| e as f32 + 0.5);
+        let amount = if breaking { 32 } else { 9 };
+        let glow = if profile.shape == ParticleShape::Sparks {
+            0.9
+        } else {
+            0.0
+        };
+        let time = scene_data.state.get_time();
+        self.add_particles(scene_data.particles_chance, amount, || {
+            let offset = Vec3::new(
+                rng.random_range(-0.4..0.4),
+                rng.random_range(-0.4..0.4),
+                rng.random_range(-0.4..0.4),
+            );
+            let lifespan = if breaking {
+                rng.random_range(750..1300)
+            } else {
+                rng.random_range(400..700)
+            };
+            Particle::new_colored(
+                Duration::from_millis(lifespan),
+                time,
+                mode,
+                center + offset,
+                color,
+                scene_data,
+            )
+            .with_light(1.0, glow)
+        });
+    }
+
+    fn spawn_crack_overlay(
+        &mut self,
+        scene_data: &SceneData,
+        pos: Vec3<i32>,
+        profile: &MiningProfile,
+        stage: u8,
+        rng: &mut impl RngExt,
+    ) {
+        let crack = mining::crack_color(profile);
+        let color = Rgb::new(
+            crack.r as f32 / 255.0,
+            crack.g as f32 / 255.0,
+            crack.b as f32 / 255.0,
+        );
+        let center = pos.map(|e| e as f32 + 0.5);
+        let amount = usize::from(stage.min(mining::CRACK_STAGES)) + 2;
+        let time = scene_data.state.get_time();
+        self.add_particles(scene_data.particles_chance, amount, || {
+            let offset = Vec3::new(
+                rng.random_range(-0.46..0.46),
+                rng.random_range(-0.46..0.46),
+                rng.random_range(-0.46..0.46),
+            );
+            Particle::new_colored(
+                Duration::from_secs(8),
+                time,
+                ParticleMode::CrackOverlay,
+                center + offset,
+                color,
+                scene_data,
+            )
+            .with_crack_pos(pos)
+        });
     }
 
     pub fn handle_outcome(
@@ -303,34 +400,38 @@ impl ParticleMgr {
                     );
                 }
             },
-            Outcome::BreakBlock { pos, .. } => {
-                // TODO: Use color field when particle colors are a thing
-                self.add_particles(scene_data.particles_chance, 30, || {
-                    Particle::new(
-                        Duration::from_millis(rng.random_range(1500..2000)),
-                        time,
-                        ParticleMode::Shrapnel,
-                        pos.map(|e| e as f32 + 0.5),
-                        scene_data,
-                    )
-                });
+            Outcome::BreakBlock { pos, tool, color } => {
+                let block = scene_data.state.terrain().get(*pos).ok().copied();
+                let profile = block
+                    .as_ref()
+                    .map(mining::profile_for_block)
+                    .unwrap_or_else(|| mining::profile_from_color(*color, *tool));
+                self.mining_cracks.remove(pos);
+                self.particles.retain(|p| p.crack_pos != Some(*pos));
+                self.spawn_block_burst(scene_data, *pos, &profile, true, &mut rng);
             },
             Outcome::DamagedBlock {
-                pos, stage_changed, ..
+                pos,
+                stage_changed,
+                tool,
             } => {
-                self.add_particles(
-                    scene_data.particles_chance,
-                    if *stage_changed { 30 } else { 10 },
-                    || {
-                        Particle::new(
-                            Duration::from_millis(rng.random_range(1000..1500)),
-                            time,
-                            ParticleMode::Shrapnel,
-                            pos.map(|e| e as f32 + 0.5),
-                            scene_data,
-                        )
-                    },
-                );
+                let block = scene_data.state.terrain().get(*pos).ok().copied();
+                let profile = block
+                    .as_ref()
+                    .map(mining::profile_for_block)
+                    .unwrap_or_else(|| mining::profile_from_color(None, *tool));
+                self.spawn_block_burst(scene_data, *pos, &profile, false, &mut rng);
+
+                // Show cracks in growing steps. Old crack pieces stay on the
+                // block until it breaks, so the overlay gets denser each hit.
+                let entry = self.mining_cracks.entry(*pos).or_insert((0, time));
+                if time - entry.1 > 8.0 {
+                    *entry = (0, time);
+                }
+                entry.0 = (entry.0 + 1).min(mining::CRACK_STAGES);
+                entry.1 = time;
+                let stage = if *stage_changed { entry.0 } else { entry.0.max(1) };
+                self.spawn_crack_overlay(scene_data, *pos, &profile, stage, &mut rng);
             },
             Outcome::SpriteUnlocked { .. } => {},
             Outcome::FailedSpriteUnlock { pos } => {
@@ -804,11 +905,13 @@ impl ParticleMgr {
         prof_span!("ParticleMgr::maintain");
         if scene_data.particles_enabled {
             // update timings
-            self.scheduler.maintain(scene_data.state.get_time());
+            let now = scene_data.state.get_time();
+            self.scheduler.maintain(now);
 
-            // remove dead Particle
-            self.particles
-                .retain(|p| p.alive_until > scene_data.state.get_time());
+            // Remove stale mining crack progress and dead particles.
+            self.mining_cracks
+                .retain(|_, (_, last_hit)| now - *last_hit <= 8.0);
+            self.particles.retain(|p| p.alive_until > now);
 
             // add new Particle
             self.maintain_equipment_particles(scene_data, figure_mgr);
@@ -5005,6 +5108,8 @@ impl HeartbeatScheduler {
 struct Particle {
     alive_until: f64, // created_at + lifespan
     instance: ParticleInstance,
+    /// Set for crack overlay pieces so they can be cleared when the block breaks.
+    crack_pos: Option<Vec3<i32>>,
 }
 
 impl Particle {
@@ -5024,6 +5129,7 @@ impl Particle {
                 pos,
                 scene_data.wind_vel,
             ),
+            crack_pos: None,
         }
     }
 
@@ -5045,6 +5151,7 @@ impl Particle {
                 pos2,
                 scene_data.wind_vel,
             ),
+            crack_pos: None,
         }
     }
 
@@ -5073,7 +5180,13 @@ impl Particle {
                 col,
                 scene_data.wind_vel,
             ),
+            crack_pos: None,
         }
+    }
+
+    fn with_crack_pos(mut self, pos: Vec3<i32>) -> Self {
+        self.crack_pos = Some(pos);
+        self
     }
 
     fn new_directed_with_collision(

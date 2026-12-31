@@ -51,7 +51,7 @@ pub(super) fn targets_under_cursor(
     cam_pos: Vec3<f32>,
     cam_dir: Vec3<f32>,
     can_build: bool,
-    active_mine_tool: Option<ToolKind>,
+    _active_mine_tool: Option<ToolKind>,
     viewpoint_entity: specs::Entity,
 ) -> (
     Option<Target<Build>>,
@@ -109,9 +109,10 @@ pub(super) fn targets_under_cursor(
     // Collection is limited by the player's actual position
     .filter(|(d, _)| player_pos.distance(break_tgt_pos(*d)) < MAX_INTERACT_RANGE);
     let mine_cast = Some(ray.until(|b| b.is_solid() || b.mine_tool().is_some()).cast())
-        // Mining is limited by the target block being mineable with the active mining tool...
-        .filter(|(_, b)| matches!(b, Ok(Some(b)) if b.mine_tool().zip(active_mine_tool).map_or(false, |(a, b)| a == b)))
-        // ...and by the distance to the player's eye position
+        // Any tool or an empty hand can target a mineable block. The server
+        // makes proper tools fast, wrong tools slow and bare hands slower.
+        .filter(|(_, b)| matches!(b, Ok(Some(b)) if b.mine_tool().is_some()))
+        // Mining is limited by the distance to the player's eye position.
         .filter(|(d, _)| eye_pos.distance(break_tgt_pos(*d)) < MAX_PICKUP_RANGE);
     let build_cast = Some(ray.until(|b| b.is_solid()).cast())
         // Building is limited by the maximum target distance

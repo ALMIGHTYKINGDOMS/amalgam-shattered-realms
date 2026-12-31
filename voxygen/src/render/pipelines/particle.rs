@@ -134,6 +134,12 @@ pub enum ParticleMode {
     Dust = 81,
     CaveDust = 82,
     BubbleAmbient = 83,
+    MaterialChip = 84,
+    MaterialSplinter = 85,
+    MaterialPuff = 86,
+    MaterialBlade = 87,
+    MaterialSpark = 88,
+    CrackOverlay = 89,
 }
 
 impl ParticleMode {

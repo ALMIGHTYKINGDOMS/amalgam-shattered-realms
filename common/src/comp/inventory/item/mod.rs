@@ -880,10 +880,13 @@ impl TryFrom<(&Item, &AbilityMap, &MaterialStatManifest)> for ItemConfig {
                     let key = &AbilitySpec::Tool(tool_kind);
                     ability_map.get_ability_set(key)
                 };
-                let tool_stats = tool.stats_with_seam(
+                let mut tool_stats = tool.stats_with_seam(
                     item.stats_durability_multiplier(),
                     item.seam(),
                 );
+                if matches!(tool.kind, ToolKind::Pick | ToolKind::Shovel) {
+                    tool_stats.speed *= crate::mining::tool_attack_speed(item.quality());
+                }
                 let abilities = if let Some(set_key) = item.ability_spec() {
                     if let Some(set) = ability_map.get_ability_set(&set_key) {
                         set.clone().modified_by_tool_stats(tool_stats)

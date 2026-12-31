@@ -121,6 +121,12 @@ const int FLAME_CLOAK_ORBIT = 80;
 const int DUST = 81;
 const int CAVE_DUST = 82;
 const int BUBBLE_AMBIENT = 83;
+const int MATERIAL_CHIP = 84;
+const int MATERIAL_SPLINTER = 85;
+const int MATERIAL_PUFF = 86;
+const int MATERIAL_BLADE = 87;
+const int MATERIAL_SPARK = 88;
+const int CRACK_OVERLAY = 89;
 
 // meters per second squared (acceleration)
 const float earth_gravity = 9.807;
@@ -1332,6 +1338,95 @@ void main() {
                 spin_in_axis(vec3(1,1,1), lifetime() * 2.0)
             );
             break;
+        case MATERIAL_CHIP: {
+            vec2 chip_vel = vec2(rand4, rand5) * 2.6 - vec2(0.5);
+            float chip_momentum = 1.0 - 1.0 / (1 + lifetime() * 1.4);
+            vec3 chip_col = min(srgb_to_linear(inst_dir) * (0.7 + rand2 * 0.55), vec3(1));
+            attr = Attr(
+                vec3(
+                    chip_vel * chip_momentum,
+                    on_floor(-0.42, 0.3, linear_motion(vec3(0), vec3(0.0, 0.0, 3.5 + rand6 * 2.0) + grav_vel(earth_gravity))).z
+                ),
+                vec3(1.0 + rand1 * 0.8, 0.7 + rand3 * 0.5, 1.0 + rand5 * 0.7),
+                vec4(chip_col, 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), chip_momentum * (8.0 + rand5 * 8.0))
+            );
+            break;
+        }
+        case MATERIAL_SPLINTER: {
+            vec2 spl_vel = vec2(rand4, rand5) * 2.4 - vec2(0.5);
+            float spl_momentum = 1.0 - 1.0 / (1 + lifetime() * 1.2);
+            vec3 spl_col = min(srgb_to_linear(inst_dir) * (0.75 + rand2 * 0.45), vec3(1));
+            attr = Attr(
+                vec3(
+                    spl_vel * spl_momentum,
+                    on_floor(-0.42, 0.2, linear_motion(vec3(0), vec3(0.0, 0.0, 3.0 + rand6 * 1.5) + grav_vel(earth_gravity))).z
+                ),
+                vec3(0.45 + rand1 * 0.25, 1.5 + rand3, 0.6 + rand5 * 0.5),
+                vec4(spl_col, 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), spl_momentum * (12.0 + rand5 * 9.0))
+            );
+            break;
+        }
+        case MATERIAL_PUFF: {
+            vec2 puff_vel = vec2(rand4, rand5) * 0.9 - vec2(0.25);
+            float puff_momentum = 1.0 - 1.0 / (1 + lifetime() * 0.9);
+            vec3 puff_col = min(srgb_to_linear(inst_dir) * (1.05 + rand2 * 0.25), vec3(1));
+            attr = Attr(
+                vec3(
+                    puff_vel * (0.4 + puff_momentum),
+                    on_floor(-0.2, 0.15, linear_motion(vec3(0), vec3(0.0, 0.0, 0.8 + rand6 * 0.8) + grav_vel(earth_gravity * 0.35))).z
+                ),
+                vec3(1.0, 1.0, 1.0) * (1.1 + rand1 * 1.2) * (1.0 - slow_start(0.08)),
+                vec4(puff_col, 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), percent() * 2.0 + rand9 * 4.0)
+            );
+            break;
+        }
+        case MATERIAL_BLADE: {
+            vec2 blade_vel = vec2(rand4, rand5) * 2.0 - vec2(0.5);
+            float blade_momentum = 1.0 - 1.0 / (1 + lifetime() * 0.8);
+            vec3 blade_col = min(srgb_to_linear(inst_dir) * (0.8 + rand2 * 0.6), vec3(1));
+            attr = Attr(
+                vec3(
+                    blade_vel * (0.5 + blade_momentum * 1.4),
+                    on_floor(-0.3, 0.2, linear_motion(vec3(0), vec3(0.0, 0.0, 1.4 + rand6) + grav_vel(earth_gravity * 0.25))).z
+                ),
+                vec3(0.32 + rand1 * 0.2, 0.32 + rand3 * 0.15, 1.8 + rand5 * 1.4),
+                vec4(blade_col, 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), percent() * 12.0 + rand5 * 8.0)
+            );
+            break;
+        }
+        case MATERIAL_SPARK: {
+            f_reflect = 0.0;
+            vec2 spark_vel = vec2(rand4, rand5) * 4.0 - vec2(0.5);
+            float spark_momentum = 1.0 - 1.0 / (1 + lifetime() * 2.5);
+            vec3 spark_col = min(srgb_to_linear(inst_dir) * (2.2 + rand2 * 1.5), vec3(8));
+            attr = Attr(
+                vec3(
+                    spark_vel * spark_momentum,
+                    linear_motion(vec3(0), vec3(0.0, 0.0, 2.5 + rand6 * 2.5) + grav_vel(earth_gravity * 1.2)).z
+                ),
+                vec3(0.35 + rand1 * 0.35),
+                vec4(spark_col * start_end(2.2, 0.5), 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), rand9 * 3.0 + lifetime() * 8.0)
+            );
+            break;
+        }
+        case CRACK_OVERLAY: {
+            f_reflect = 1.0;
+            vec3 crack_col = srgb_to_linear(inst_dir) * 0.28;
+            float crack_fade = 1.0 - smoothstep(0.82, 1.0, percent());
+            float crack_angle = rand9 * 2.0 * PI;
+            attr = Attr(
+                vec3((rand4 - 0.5) * 0.86, (rand5 - 0.5) * 0.86, (rand6 - 0.5) * 0.86),
+                vec3(0.18 + rand1 * 0.12, 0.9 + rand2 * 1.2, 0.18 + rand3 * 0.12) * crack_fade,
+                vec4(crack_col, 1),
+                spin_in_axis(vec3(rand6, rand7, rand8), crack_angle)
+            );
+            break;
+        }
         default:
             attr = Attr(
                 linear_motion(

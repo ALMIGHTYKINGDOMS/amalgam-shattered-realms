@@ -29,6 +29,7 @@ use common::{
         TamePetEvent, ToggleSpriteLightEvent,
     },
     link::Is,
+    mining,
     mounting::Mount,
     outcome::Outcome,
     resources::ProgramTime,
@@ -359,10 +360,7 @@ impl ServerEvent for MineBlockEvent {
             let Some(block_before) = terrain.get(ev.pos).ok().copied() else {
                 continue;
             };
-            if !block_before
-                .mine_tool()
-                .is_some_and(|tool| Some(tool) == ev.tool)
-            {
+            if block_before.mine_tool().is_none() {
                 continue;
             }
             if !can_reach_block(ev.entity, ev.pos, &positions, &bodies, &scales) {
@@ -414,13 +412,21 @@ impl ServerEvent for MineBlockEvent {
             }
             let actor = terrain_editing::actor_for(player, ev.entity);
             let record_character_id = character_id.map(|character_id| character_id.0);
+            let active_quality = inventories
+                .get(ev.entity)
+                .and_then(|inventory| inventory.equipped(EquipSlot::ActiveMainhand))
+                .map(|item| item.quality());
 
             if let Some(rule) = block_before.mining_rule() {
-                if ev.tool != Some(rule.tool) {
-                    continue;
-                }
+                let profile = mining::profile_for_block(&block_before);
                 let damage = edit_guard.mining_hit(ev.entity, ev.pos, block_before, time.0);
-                if damage < rule.required_hits {
+                let required_hits = mining::required_hits(
+                    rule.required_hits,
+                    &profile,
+                    ev.tool,
+                    active_quality,
+                );
+                if damage < required_hits {
                     outcome_emitter.emit(Outcome::DamagedBlock {
                         pos: ev.pos,
                         stage_changed: true,
@@ -508,7 +514,23 @@ impl ServerEvent for MineBlockEvent {
                 let _ = (&mut terrain_persistence, &actor, record_character_id);
                 edit_guard.clear_mining(ev.entity, ev.pos);
                 block_change.set(ev.pos, new_block);
-                if let Some(item) = drop_item {
+                let bonus_drop = mining::bonus_drop_roll(
+                    &profile,
+                    ev.tool,
+                    active_quality,
+                    rng.random::<f32>(),
+                );
+                let drop_items: Vec<_> = drop_item
+                    .into_iter()
+                    .flat_map(|item| {
+                        if bonus_drop {
+                            vec![item.clone(), item]
+                        } else {
+                            vec![item]
+                        }
+                    })
+                    .collect();
+                for item in drop_items {
                     let mut spill_item = None;
                     if inventory_slot.is_some() {
                         let frontend = item.frontend_item(&ability_map, &msm);
@@ -562,6 +584,7 @@ impl ServerEvent for MineBlockEvent {
                 continue;
             }
 
+            let profile = mining::profile_for_block(&block_before);
             let mut block = block_before;
             // Attempt to increase the resource's damage
                     let damage = if let Ok(damage) = block.get_attr::<terrain::sprite::Damage>() {
@@ -584,7 +607,15 @@ impl ServerEvent for MineBlockEvent {
                     let is_broken = damage
                         .and_then(|damage| Some((sprite?.required_mine_damage(), damage)))
                         .is_some_and(|(required_damage, damage)| {
-                            required_damage.is_none_or(|required| damage >= required)
+                            required_damage.is_none_or(|required| {
+                                let required = mining::required_hits(
+                                    required,
+                                    &profile,
+                                    ev.tool,
+                                    active_quality,
+                                );
+                                damage >= required
+                            })
                         });
 
                     // Stage changes happen in damage interval of `mine_drop_intevral`
@@ -657,6 +688,17 @@ impl ServerEvent for MineBlockEvent {
                     {
                         let mut items: Vec<_> =
                             flatten_counted_items(&items, &ability_map, &msm).collect();
+                        if is_broken
+                            && mining::bonus_drop_roll(
+                                &profile,
+                                ev.tool,
+                                active_quality,
+                                rng.random::<f32>(),
+                            )
+                            && let Some(extra) = items.first().cloned()
+                        {
+                            items.push(extra);
+                        }
                         let maybe_uid = uids.get(ev.entity).copied();
 
                         if let Some(mut skillset) = skill_sets.get_mut(ev.entity) {
