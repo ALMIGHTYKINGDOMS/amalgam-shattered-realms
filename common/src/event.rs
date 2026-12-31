@@ -321,6 +321,13 @@ pub struct CreateKingdomUnitEvent {
     pub unit: crate::kingdom::UnitKind,
 }
 
+/// Spawns a real villager NPC for a kingdom's villager count.
+pub struct CreateKingdomVillagerEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub kingdom_id: crate::uuid::Uuid,
+}
+
 pub struct CreateNpcGroupEvent {
     pub npcs: Vec<CreateNpcEvent>,
 }

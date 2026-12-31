@@ -160,3 +160,13 @@ common-items-blocks-storehouse_upgrade = Storehouse Upgrade
 kingdom-unit-militia = Militia
 kingdom-unit-archer = Archer
 kingdom-unit-knight = Knight
+
+hud-kingdom-status-ok = Status: all supplied
+hud-kingdom-status-short = Status: short of { $short }
+hud-kingdom-shortage-villagers = villagers
+hud-kingdom-shortage-treasury = treasury
+hud-kingdom-shortage-upkeep = upkeep
+hud-kingdom-shortage-villagers-reason = Villagers: { $villagers } alive of { $capacity } capacity. Build more farms or a Town Hall, or recruit villagers. A town needs { $town } villagers.
+hud-kingdom-shortage-treasury-reason = Treasury: { $treasury } coins, but the cheapest unit costs { $cost }.
+hud-kingdom-shortage-upkeep-reason = Upkeep: { $upkeep } coins/day, but the treasury has { $treasury } coins. Units desert when upkeep cannot be paid.
+hud-kingdom-storage = Storage: { $used }/{ $total } used | Storehouse Upgrade adds { $bonus }

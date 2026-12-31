@@ -2,17 +2,24 @@
 
 use common::{
     assets::{AssetExt, Ron},
-    comp::{self, ChatType, Content, Player},
+    comp::{
+        self, ChatType, Content, Player,
+        inventory::slot::{ArmorSlot, EquipSlot},
+    },
     event::{
-        CreateKingdomUnitEvent, CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
+        CreateKingdomUnitEvent, CreateKingdomVillagerEvent, CreateNpcEvent, EventBus,
+        KingdomActionEvent, NpcBuilder,
     },
     generation::{EntityConfig, EntityInfo},
-    kingdom::{KingdomAction, UnitKind},
-    resources::TimeOfDay,
+    kingdom::{
+        KingdomAction, UnitKind, UnitTypeConfig, unit_armor_reduction, unit_damage_modifier,
+    },
+    resources::{Time, TimeOfDay},
+    uid::Uid,
 };
 use common_net::msg::ServerGeneral;
 use rand::rng;
-use specs::{DispatcherBuilder, ReadExpect, ReadStorage, WriteExpect};
+use specs::{DispatcherBuilder, ReadExpect, ReadStorage, WorldExt, WriteExpect};
 use tracing::warn;
 use vek::Vec3;
 
@@ -61,12 +68,58 @@ fn npc_builder_from_config(config_path: &str, pos: Vec3<f32>) -> Option<NpcBuild
     }
 }
 
+/// Apply a kingdom unit's stat line to the spawned NPC so its live combat
+/// numbers match the kingdom panel: exact health, armor reduction from defense,
+/// and attack damage scaled from its attack stat. Equipment armor is removed so
+/// it cannot stack on top of the configured defense.
+pub fn apply_unit_stats(npc: &mut NpcBuilder, unit: &UnitTypeConfig) {
+    let mut health = npc
+        .health
+        .take()
+        .unwrap_or_else(|| comp::Health::new(npc.body));
+    let base = health.base_max();
+    let modifiers = comp::StatsModifier {
+        add_mod: unit.health as f32 - base,
+        mult_mod: 1.0,
+    };
+    if let Some(new_max) = health.needs_maximum_update(modifiers) {
+        health.update_internal_integer_maximum(new_max);
+    }
+    // Keep the stat system on the same maximum every tick.
+    npc.stats.max_health_modifiers = modifiers;
+    // set_amount clamps against the unscaled float maximum in this engine,
+    // so set the full fraction after updating the integer maximum.
+    health.set_fraction(1.0);
+    npc.health = Some(health);
+    npc.stats.damage_reduction.pos_mod = unit_armor_reduction(unit.defense);
+    npc.stats.damage_reduction.neg_mod = 0.0;
+    npc.stats.attack_damage_modifier = unit_damage_modifier(unit.attack);
+    npc.skill_set = comp::SkillSet::default();
+    for slot in [
+        ArmorSlot::Head,
+        ArmorSlot::Neck,
+        ArmorSlot::Shoulders,
+        ArmorSlot::Chest,
+        ArmorSlot::Hands,
+        ArmorSlot::Ring1,
+        ArmorSlot::Ring2,
+        ArmorSlot::Back,
+        ArmorSlot::Belt,
+        ArmorSlot::Legs,
+        ArmorSlot::Feet,
+        ArmorSlot::Tabard,
+    ] {
+        npc.inventory
+            .replace_loadout_item(EquipSlot::Armor(slot), None, Time(0.0));
+    }
+}
+
 impl ServerEvent for KingdomActionEvent {
     type SystemData<'a> = (
         ReadStorage<'a, Player>,
         ReadStorage<'a, Client>,
         WriteExpect<'a, KingdomManager>,
-        ReadExpect<'a, EventBus<CreateNpcEvent>>,
+        ReadExpect<'a, EventBus<CreateKingdomVillagerEvent>>,
         ReadExpect<'a, EventBus<CreateKingdomUnitEvent>>,
         ReadExpect<'a, TimeOfDay>,
     );
@@ -77,7 +130,7 @@ impl ServerEvent for KingdomActionEvent {
             players,
             clients,
             mut kingdoms,
-            create_npc_events,
+            create_villager_events,
             create_unit_events,
             time_of_day,
         ): Self::SystemData<'_>,
@@ -98,23 +151,18 @@ impl ServerEvent for KingdomActionEvent {
                     }
                 },
                 KingdomAction::RecruitVillager => {
-                    let config_path = kingdoms.config().villager_entity_config.clone();
-                    let Some(npc_builder) = npc_builder_from_config(&config_path, Vec3::zero())
-                    else {
-                        send_info(
-                            client,
-                            Content::localized("command-kingdom-recruit-unavailable"),
-                        );
-                        continue;
-                    };
                     match kingdoms.recruit_villager(uuid) {
                         Ok((center, count)) => {
                             let pos = center.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
-                            create_npc_events.emit_now(CreateNpcEvent {
-                                pos: comp::Pos(pos),
-                                ori: comp::Ori::default(),
-                                npc: npc_builder,
-                            });
+                            if let Some(kingdom_id) =
+                                kingdoms.kingdom_of(uuid).map(|kingdom| kingdom.id)
+                            {
+                                create_villager_events.emit_now(CreateKingdomVillagerEvent {
+                                    pos: comp::Pos(pos),
+                                    ori: comp::Ori::default(),
+                                    kingdom_id,
+                                });
+                            }
                             send_info(
                                 client,
                                 Content::localized_with_args(
@@ -140,16 +188,16 @@ impl ServerEvent for KingdomActionEvent {
                     };
                     // Spawn the NPC with the unit config so the stats match the
                     // configured type. Position comes from the barracks.
-                    let Some(npc_builder) = npc_builder_from_config(
-                        &unit_config.entity_config,
-                        Vec3::zero(),
-                    ) else {
+                    let Some(mut npc_builder) =
+                        npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
+                    else {
                         send_info(
                             client,
                             Content::localized("command-kingdom-unit-unavailable"),
                         );
                         continue;
                     };
+                    apply_unit_stats(&mut npc_builder, &unit_config);
                     match kingdoms.recruit_unit(uuid, kind, day) {
                         Ok(recruited) => {
                             let pos = recruited.spawn_pos.map(|e| e as f32)
@@ -186,7 +234,6 @@ impl ServerEvent for KingdomActionEvent {
 /// Spawn a recruited unit and make it a pet of the recruiting player so it
 /// follows the player in a small squad and defends the claim when attacked.
 pub fn handle_create_kingdom_unit(server: &mut Server, ev: CreateKingdomUnitEvent) {
-    let _unit: UnitKind = ev.unit;
     let entity = handle_create_npc(
         server,
         CreateNpcEvent {
@@ -196,4 +243,104 @@ pub fn handle_create_kingdom_unit(server: &mut Server, ev: CreateKingdomUnitEven
         },
     );
     tame_pet(server.state.ecs(), entity, ev.owner);
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    let owner_uuid = server
+        .state
+        .ecs()
+        .read_storage::<Player>()
+        .get(ev.owner)
+        .map(|player| player.uuid());
+    if let (Some(uid), Some(owner_uuid)) = (uid, owner_uuid) {
+        let mut kingdoms = server.state.ecs().write_resource::<KingdomManager>();
+        if let Some(kingdom_id) = kingdoms.kingdom_of(owner_uuid).map(|kingdom| kingdom.id) {
+            kingdoms.register_unit_entity(uid, kingdom_id, ev.unit);
+        }
+    }
+}
+
+/// Spawn a real villager NPC for a kingdom and track its Uid so death lowers
+/// the villager count.
+pub fn handle_create_kingdom_villager(server: &mut Server, ev: CreateKingdomVillagerEvent) {
+    let config_path = server
+        .state
+        .ecs()
+        .read_resource::<KingdomManager>()
+        .config()
+        .villager_entity_config
+        .clone();
+    let Some(npc_builder) = npc_builder_from_config(&config_path, Vec3::zero()) else {
+        warn!(
+            %config_path,
+            "Could not spawn kingdom villager because its entity config is unavailable"
+        );
+        return;
+    };
+    let entity = handle_create_npc(
+        server,
+        CreateNpcEvent {
+            pos: ev.pos,
+            ori: ev.ori,
+            npc: npc_builder,
+        },
+    );
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    if let Some(uid) = uid {
+        server
+            .state
+            .ecs()
+            .write_resource::<KingdomManager>()
+            .register_villager_entity(uid, ev.kingdom_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::{
+        comp::{Alignment, Body, Stats, object::Body as ObjectBody},
+        kingdom::{KingdomConfig, UNIT_BASE_HIT_DAMAGE},
+    };
+
+    #[test]
+    fn live_unit_stats_match_panel_stat_line() {
+        let config = KingdomConfig::default();
+        let body = Body::Object(ObjectBody::TrainingDummy);
+        for kind in UnitKind::ALL {
+            let unit = config.unit_config(kind).unwrap().clone();
+            let stats = Stats::new(Content::localized("name-custom-village-dummy"), body);
+            let mut npc = NpcBuilder::new(stats, body, Alignment::Npc);
+            apply_unit_stats(&mut npc, &unit);
+            let health = npc.health.as_ref().unwrap();
+            assert_eq!(health.maximum(), unit.health as f32, "{kind:?} max health");
+            assert_eq!(health.current(), unit.health as f32, "{kind:?} current health");
+            let base = common::comp::Health::new(body).base_max();
+            assert!(
+                (npc.stats.max_health_modifiers.compute_maximum(base) - unit.health as f32).abs()
+                    < 0.001,
+                "{kind:?} max health modifier"
+            );
+            assert!(
+                health.needs_maximum_update(npc.stats.max_health_modifiers).is_none(),
+                "{kind:?} health maximum stays stable"
+            );
+            let live_hit = npc.stats.attack_damage_modifier * UNIT_BASE_HIT_DAMAGE;
+            assert!((live_hit - unit.attack as f32).abs() < 0.001, "{kind:?} attack");
+            let expected_armor = unit.defense as f32 / (60.0 + unit.defense as f32);
+            assert!(
+                (npc.stats.damage_reduction.pos_mod - expected_armor).abs() < 0.0001,
+                "{kind:?} armor"
+            );
+            assert_eq!(npc.skill_set, comp::SkillSet::default());
+        }
+    }
 }

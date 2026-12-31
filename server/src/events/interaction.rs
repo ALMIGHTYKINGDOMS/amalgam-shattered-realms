@@ -34,6 +34,7 @@ use common::{
     resources::{ProgramTime, TimeOfDay},
     terrain::{self, Block, SpriteKind, TerrainGrid},
     uid::Uid,
+    uuid::Uuid,
     util::Dir,
     vol::ReadVol,
 };
@@ -62,6 +63,7 @@ fn log_claim_attack(
     client: Option<&Client>,
     pos: Vec3<i32>,
     alias: Option<&str>,
+    attacker_uuid: Option<Uuid>,
     reason: TerrainEditRejectReason,
     day: u64,
 ) {
@@ -71,7 +73,10 @@ fn log_claim_attack(
     let Some(attacker) = alias else {
         return;
     };
-    let Some(defense) = kingdoms.record_claim_attack(pos, attacker, day) else {
+    let Some(defense) = attacker_uuid
+        .and_then(|uuid| kingdoms.record_claim_attack_for(pos, attacker, uuid, day))
+        .or_else(|| kingdoms.record_claim_attack(pos, attacker, day))
+    else {
         return;
     };
     broadcast_kingdom_views(kingdoms, players, clients);
@@ -431,6 +436,7 @@ impl ServerEvent for MineBlockEvent {
                         client,
                         ev.pos,
                         alias,
+                        player.map(|player| player.uuid()),
                         reason,
                         day,
                     );
@@ -1033,6 +1039,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
                         client,
                         ev.pos,
                         alias,
+                        player.map(|player| player.uuid()),
                         reason,
                         day,
                     );

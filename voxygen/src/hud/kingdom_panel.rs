@@ -1,6 +1,6 @@
 use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
-use common::kingdom::{KingdomRole, KingdomView, UnitKind};
+use common::kingdom::{KingdomRole, KingdomShortage, KingdomView, UnitKind};
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Rectangle, Text},
@@ -14,6 +14,9 @@ widget_ids! {
         border,
         title,
         texts[],
+        status_tip_bg,
+        status_tip_border,
+        status_tip_text,
         recruit_btn,
         unit_militia_btn,
         unit_archer_btn,
@@ -103,6 +106,8 @@ impl Widget for KingdomPanel<'_> {
             .set(state.ids.border, ui);
 
         let mut lines: Vec<String> = Vec::new();
+        let mut status_hover: Option<String> = None;
+        let mut status_index: Option<usize> = None;
         let title = if let Some(view) = self.view {
             self.i18n
                 .get_msg_ctx(
@@ -142,6 +147,64 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
+            status_index = Some(lines.len());
+            if view.status_shortages.is_empty() {
+                lines.push(self.i18n.get_msg("hud-kingdom-status-ok").to_string());
+            } else {
+                let short = view
+                    .status_shortages
+                    .iter()
+                    .map(|shortage| self.i18n.get_msg(shortage.label_key()).to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                lines.push(
+                    self.i18n
+                        .get_msg_ctx(
+                            "hud-kingdom-status-short",
+                            &i18n::fluent_args! { "short" => short },
+                        )
+                        .to_string(),
+                );
+                let reasons = view
+                    .status_shortages
+                    .iter()
+                    .map(|shortage| match shortage {
+                        KingdomShortage::Villagers => self
+                            .i18n
+                            .get_msg_ctx(
+                                shortage.reason_key(),
+                                &i18n::fluent_args! {
+                                    "villagers" => view.villagers.to_string(),
+                                    "capacity" => view.villager_capacity.to_string(),
+                                    "town" => view.town_villagers.to_string(),
+                                },
+                            )
+                            .to_string(),
+                        KingdomShortage::Treasury => self
+                            .i18n
+                            .get_msg_ctx(
+                                shortage.reason_key(),
+                                &i18n::fluent_args! {
+                                    "treasury" => view.treasury.to_string(),
+                                    "cost" => view.min_unit_cost.to_string(),
+                                },
+                            )
+                            .to_string(),
+                        KingdomShortage::Upkeep => self
+                            .i18n
+                            .get_msg_ctx(
+                                shortage.reason_key(),
+                                &i18n::fluent_args! {
+                                    "upkeep" => view.upkeep.to_string(),
+                                    "treasury" => view.treasury.to_string(),
+                                },
+                            )
+                            .to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                status_hover = Some(reasons);
+            }
             let capital = view
                 .capital
                 .map(|pos| format!("{}, {}, {}", pos.x, pos.y, pos.z))
@@ -259,6 +322,18 @@ impl Widget for KingdomPanel<'_> {
             lines.push(
                 self.i18n
                     .get_msg_ctx(
+                        "hud-kingdom-storage",
+                        &i18n::fluent_args! {
+                            "used" => view.storehouse_used.to_string(),
+                            "total" => view.storehouse_capacity.to_string(),
+                            "bonus" => view.storehouse_upgrade_bonus.to_string(),
+                        },
+                    )
+                    .to_string(),
+            );
+            lines.push(
+                self.i18n
+                    .get_msg_ctx(
                         "hud-kingdom-yield",
                         &i18n::fluent_args! {
                             "coins" => view.farm_yield_treasury.to_string(),
@@ -318,23 +393,56 @@ impl Widget for KingdomPanel<'_> {
             .set(state.ids.title, ui);
 
         let hint_index = lines.len().saturating_sub(1);
+        let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
-            let y = 54.0 + i as f64 * 23.0;
-            if y > 502.0 {
+            let y = 46.0 + i as f64 * 20.5;
+            if y > 506.0 {
                 break;
+            }
+            if status_index == Some(i) {
+                status_y = Some(y);
             }
             let color = if i == hint_index {
                 Color::Rgba(0.75, 0.78, 0.85, 1.0)
+            } else if status_index == Some(i) {
+                Color::Rgba(1.0, 0.78, 0.35, 1.0)
             } else {
                 TEXT_COLOR
             };
             Text::new(line)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(13))
+                .font_size(self.fonts.cyri.scale(12))
                 .color(color)
                 .top_left_with_margins_on(state.ids.bg, 22.0, y)
                 .w(676.0)
                 .set(state.ids.texts[i], ui);
+        }
+
+        if let (Some(y), Some(reason)) = (status_y, status_hover) {
+            let hovered = ui
+                .rect_of(state.ids.texts[status_index.unwrap_or(0)])
+                .is_some_and(|rect| rect.is_over(ui.global_input().current.mouse.xy));
+            if hovered {
+                let reason_lines = reason.lines().count().max(1) as f64;
+                let tip_height = 12.0 + reason_lines * 15.0;
+                Rectangle::fill_with(
+                    [676.0, tip_height],
+                    Color::Rgba(0.03, 0.03, 0.05, 0.98),
+                )
+                .top_left_with_margins_on(state.ids.bg, 22.0, y + 19.0)
+                .set(state.ids.status_tip_bg, ui);
+                Rectangle::outline([676.0, tip_height])
+                    .color(UI_HIGHLIGHT_0)
+                    .top_left_with_margins_on(state.ids.bg, 22.0, y + 19.0)
+                    .set(state.ids.status_tip_border, ui);
+                Text::new(&reason)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(11))
+                    .color(TEXT_COLOR)
+                    .top_left_with_margins_on(state.ids.bg, 30.0, y + 25.0)
+                    .w(660.0)
+                    .set(state.ids.status_tip_text, ui);
+            }
         }
 
         let can_command = self.view.is_some_and(|view| {

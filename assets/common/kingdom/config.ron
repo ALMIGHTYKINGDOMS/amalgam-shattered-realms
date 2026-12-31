@@ -63,4 +63,7 @@
         storehouse_item: "common.items.food.carrot",
         storehouse_amount_per_worker: 2,
     ),
+    base_store_capacity: 100,
+    storehouse_upgrade_capacity: 100,
+    max_defenders_per_attack: 3,
 )

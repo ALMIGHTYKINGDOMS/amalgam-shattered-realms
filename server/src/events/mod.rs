@@ -23,7 +23,7 @@ use self::{
     },
     entity_manipulation::{handle_delete, handle_start_interaction, handle_transform},
     interaction::handle_tame_pet,
-    kingdom::handle_create_kingdom_unit,
+    kingdom::{handle_create_kingdom_unit, handle_create_kingdom_villager},
     mounting::handle_mount,
     player::{
         handle_character_delete, handle_client_disconnect, handle_exit_ingame, handle_possess,
@@ -208,6 +208,7 @@ impl Server {
         self.handle_serial_events(handle_process_trade_action);
         self.handle_serial_events(handle_set_battle_mode);
         self.handle_serial_events(handle_create_kingdom_unit);
+        self.handle_serial_events(handle_create_kingdom_villager);
     }
 
     pub fn handle_events(&mut self) -> Vec<Event> {

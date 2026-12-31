@@ -24,6 +24,18 @@ pub const KINGDOM_CONFIG_PATH: &str = "common.kingdom.config";
 /// Maximum number of log lines kept in a kingdom record.
 pub const KINGDOM_LOG_LIMIT: usize = 64;
 
+/// Baseline weapon hit damage used to convert a unit's `attack` stat into the
+/// live combat damage modifier applied to spawned unit NPCs.
+pub const UNIT_BASE_HIT_DAMAGE: f32 = 10.0;
+
+/// Convert a unit's configured attack stat into the live attack damage
+/// modifier so a baseline weapon hit deals exactly the panel's attack value.
+pub fn unit_damage_modifier(attack: u32) -> f32 { attack as f32 / UNIT_BASE_HIT_DAMAGE }
+
+/// Convert a unit's configured defense stat into live armor damage reduction.
+/// Uses the same protection curve as ordinary armor: `def / (60 + def)`.
+pub fn unit_armor_reduction(defense: u32) -> f32 { defense as f32 / (60.0 + defense as f32) }
+
 /// Role of a player inside a kingdom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KingdomRole {
@@ -215,6 +227,12 @@ pub struct KingdomConfig {
     pub units: Vec<UnitTypeConfig>,
     pub level_treasury_step: u64,
     pub farm_yield: FarmYieldConfig,
+    /// Base item storage capacity of a kingdom storehouse.
+    pub base_store_capacity: u64,
+    /// Extra storage capacity added by the Storehouse Upgrade building.
+    pub storehouse_upgrade_capacity: u64,
+    /// Maximum number of nearest units that answer one claim attack.
+    pub max_defenders_per_attack: u32,
 }
 
 impl Default for KingdomConfig {
@@ -284,6 +302,9 @@ impl Default for KingdomConfig {
                 storehouse_item: "common.items.food.carrot".to_string(),
                 storehouse_amount_per_worker: 2,
             },
+            base_store_capacity: 100,
+            storehouse_upgrade_capacity: 100,
+            max_defenders_per_attack: 3,
         }
     }
 }
@@ -353,6 +374,9 @@ impl KingdomConfig {
             || self.villager_growth_per_day == 0
         {
             return Err("kingdom growth and army limits must be at least one".to_string());
+        }
+        if self.base_store_capacity == 0 || self.max_defenders_per_attack == 0 {
+            return Err("kingdom store and defense limits must be at least one".to_string());
         }
         if self.units.len() != UnitKind::ALL.len() {
             return Err("kingdom config must define all three unit types".to_string());
@@ -575,6 +599,57 @@ impl Kingdom {
         (farm_workers, water_carriers, haulers)
     }
 
+    /// Total items currently held in the kingdom storehouse.
+    pub fn storehouse_used(&self) -> u64 {
+        self.storehouse
+            .values()
+            .fold(0u64, |total, amount| total.saturating_add(*amount))
+    }
+
+    /// Total storage capacity. The Storehouse Upgrade raises it by the
+    /// configured bonus.
+    pub fn storehouse_capacity(&self, config: &KingdomConfig) -> u64 {
+        let bonus = if self.storehouse_upgrade.is_some() {
+            config.storehouse_upgrade_capacity
+        } else {
+            0
+        };
+        config.base_store_capacity.saturating_add(bonus)
+    }
+
+    /// Free storage space left before items would overflow.
+    pub fn storehouse_space_left(&self, config: &KingdomConfig) -> u64 {
+        self.storehouse_capacity(config)
+            .saturating_sub(self.storehouse_used())
+    }
+
+    /// Cheapest recruitable unit cost, or `None` when no units are configured.
+    pub fn cheapest_unit_cost(&self, config: &KingdomConfig) -> Option<u64> {
+        config.units.iter().map(|unit| unit.cost).min()
+    }
+
+    /// What the kingdom currently lacks. Empty means nothing is short.
+    pub fn status_shortages(&self, config: &KingdomConfig) -> Vec<KingdomShortage> {
+        let mut shortages = Vec::new();
+        let capacity = self.villager_capacity(config);
+        let needs_villagers = self.villagers < capacity
+            || (self.capital.is_some() && self.villagers < config.town_villagers)
+            || (capacity == 0 && self.villagers == 0);
+        if needs_villagers {
+            shortages.push(KingdomShortage::Villagers);
+        }
+        if self.daily_upkeep(config) > self.treasury {
+            shortages.push(KingdomShortage::Upkeep);
+        }
+        if self
+            .cheapest_unit_cost(config)
+            .is_some_and(|cost| self.treasury < cost)
+        {
+            shortages.push(KingdomShortage::Treasury);
+        }
+        shortages
+    }
+
     pub fn daily_upkeep(&self, config: &KingdomConfig) -> u64 {
         self.units
             .iter()
@@ -630,12 +705,14 @@ impl Kingdom {
             .saturating_add(water_storehouse)
             .saturating_add(hauled_storehouse);
         self.treasury = self.treasury.saturating_add(treasury_gained);
-        if storehouse_gained > 0 && !config.farm_yield.storehouse_item.is_empty() {
+        let storehouse_space = self.storehouse_space_left(config);
+        let storehouse_added = storehouse_gained.min(storehouse_space);
+        if storehouse_added > 0 && !config.farm_yield.storehouse_item.is_empty() {
             let entry = self
                 .storehouse
                 .entry(config.farm_yield.storehouse_item.clone())
                 .or_default();
-            *entry = entry.saturating_add(storehouse_gained);
+            *entry = entry.saturating_add(storehouse_added);
         }
 
         let mut upkeep_paid = 0u64;
@@ -678,7 +755,7 @@ impl Kingdom {
             worked_farms,
             treasury_gained,
             storehouse_item: config.farm_yield.storehouse_item.clone(),
-            storehouse_gained,
+            storehouse_gained: storehouse_added,
             water_carriers,
             haulers,
             villagers_grown,
@@ -700,6 +777,32 @@ pub struct UnitView {
     pub attack: u32,
     pub defense: u32,
     pub health: u32,
+}
+
+/// A shortage shown in the kingdom panel status row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KingdomShortage {
+    Villagers,
+    Treasury,
+    Upkeep,
+}
+
+impl KingdomShortage {
+    pub fn label_key(self) -> &'static str {
+        match self {
+            KingdomShortage::Villagers => "hud-kingdom-shortage-villagers",
+            KingdomShortage::Treasury => "hud-kingdom-shortage-treasury",
+            KingdomShortage::Upkeep => "hud-kingdom-shortage-upkeep",
+        }
+    }
+
+    pub fn reason_key(self) -> &'static str {
+        match self {
+            KingdomShortage::Villagers => "hud-kingdom-shortage-villagers-reason",
+            KingdomShortage::Treasury => "hud-kingdom-shortage-treasury-reason",
+            KingdomShortage::Upkeep => "hud-kingdom-shortage-upkeep-reason",
+        }
+    }
 }
 
 /// A client-safe view of one kingdom.
@@ -736,6 +839,11 @@ pub struct KingdomView {
     pub farm_yield_treasury: u64,
     pub farm_yield_item: String,
     pub farm_yield_item_amount: u32,
+    pub storehouse_used: u64,
+    pub storehouse_capacity: u64,
+    pub storehouse_upgrade_bonus: u64,
+    pub min_unit_cost: u64,
+    pub status_shortages: Vec<KingdomShortage>,
 }
 
 impl KingdomView {
@@ -786,6 +894,11 @@ impl KingdomView {
             farm_yield_treasury: config.farm_yield.treasury_coins_per_worker,
             farm_yield_item: config.farm_yield.storehouse_item.clone(),
             farm_yield_item_amount: config.farm_yield.storehouse_amount_per_worker,
+            storehouse_used: kingdom.storehouse_used(),
+            storehouse_capacity: kingdom.storehouse_capacity(config),
+            storehouse_upgrade_bonus: config.storehouse_upgrade_capacity,
+            min_unit_cost: kingdom.cheapest_unit_cost(config).unwrap_or(0),
+            status_shortages: kingdom.status_shortages(config),
         }
     }
 }
@@ -1096,6 +1209,81 @@ mod tests {
         assert_eq!(report.units_deserted, 1);
         assert_eq!(kingdom.treasury, 0);
         assert_eq!(kingdom.units, vec![UnitKind::Militia]);
+    }
+
+    #[test]
+    fn storehouse_capacity_grows_with_upgrade_and_yield_is_clamped() {
+        let config = test_config();
+        let owner = Uuid::new_v4();
+        let mut kingdom = test_kingdom(owner);
+        assert_eq!(kingdom.storehouse_capacity(&config), config.base_store_capacity);
+        assert_eq!(kingdom.storehouse_used(), 0);
+        kingdom.farms = vec![Vec3::new(1, 1, 64)];
+        kingdom.villagers = 1;
+        kingdom.storehouse.insert(
+            config.farm_yield.storehouse_item.clone(),
+            config.base_store_capacity - 1,
+        );
+        // Daily yield is clamped to the one free storage slot.
+        let report = kingdom.apply_daily_yield(11, &config).unwrap();
+        assert_eq!(report.storehouse_gained, 1);
+        assert_eq!(kingdom.storehouse_used(), config.base_store_capacity);
+        assert_eq!(kingdom.storehouse_space_left(&config), 0);
+        // Full storage blocks further gains.
+        let report = kingdom.apply_daily_yield(12, &config).unwrap();
+        assert_eq!(report.storehouse_gained, 0);
+        // The Storehouse Upgrade adds its configured bonus capacity.
+        kingdom.storehouse_upgrade = Some(Vec3::new(0, 0, 64));
+        assert_eq!(
+            kingdom.storehouse_capacity(&config),
+            config.base_store_capacity + config.storehouse_upgrade_capacity
+        );
+        let report = kingdom.apply_daily_yield(13, &config).unwrap();
+        assert_eq!(report.storehouse_gained, 2);
+        let view = KingdomView::from_kingdom(&kingdom, &config, owner);
+        assert_eq!(view.storehouse_used, config.base_store_capacity + 2);
+        assert_eq!(view.storehouse_capacity, config.base_store_capacity + config.storehouse_upgrade_capacity);
+    }
+
+    #[test]
+    fn status_shortages_report_villagers_treasury_and_upkeep() {
+        let config = test_config();
+        let owner = Uuid::new_v4();
+        let mut kingdom = test_kingdom(owner);
+        // Empty claim with no farms: villagers are short.
+        let shortages = kingdom.status_shortages(&config);
+        assert!(shortages.contains(&KingdomShortage::Villagers));
+        assert!(shortages.contains(&KingdomShortage::Treasury));
+        assert!(!shortages.contains(&KingdomShortage::Upkeep));
+
+        // A staffed claim, enough treasury, and no units: nothing is short.
+        kingdom.farms = vec![Vec3::new(1, 1, 64)];
+        kingdom.villagers = 1;
+        kingdom.treasury = config.level_treasury_step;
+        assert!(kingdom.status_shortages(&config).is_empty());
+
+        // Units can create an upkeep shortage even when treasury is positive.
+        kingdom.units = vec![UnitKind::Knight];
+        kingdom.treasury = 2;
+        let shortages = kingdom.status_shortages(&config);
+        assert!(shortages.contains(&KingdomShortage::Upkeep));
+        assert!(shortages.contains(&KingdomShortage::Treasury));
+        let view = KingdomView::from_kingdom(&kingdom, &config, owner);
+        assert!(view.status_shortages.contains(&KingdomShortage::Upkeep));
+        assert_eq!(view.min_unit_cost, config.unit_config(UnitKind::Militia).unwrap().cost);
+    }
+
+    #[test]
+    fn live_unit_stats_use_the_panel_numbers() {
+        let config = test_config();
+        for kind in UnitKind::ALL {
+            let unit = config.unit_config(kind).unwrap();
+            let live_hit = UNIT_BASE_HIT_DAMAGE * unit_damage_modifier(unit.attack);
+            assert!((live_hit - unit.attack as f32).abs() < 0.001);
+            let armor = unit_armor_reduction(unit.defense);
+            assert!(armor > 0.0 && armor < 1.0);
+            assert!((armor - unit.defense as f32 / (60.0 + unit.defense as f32)).abs() < 0.0001);
+        }
     }
 
     #[test]
