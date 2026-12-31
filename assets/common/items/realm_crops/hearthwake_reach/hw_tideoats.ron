@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Oats",
+    legacy_description: "A crop grown in Hearthwake Reach.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

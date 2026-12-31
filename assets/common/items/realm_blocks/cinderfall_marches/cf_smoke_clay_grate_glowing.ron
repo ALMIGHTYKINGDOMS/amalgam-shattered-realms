@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (95, 79, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

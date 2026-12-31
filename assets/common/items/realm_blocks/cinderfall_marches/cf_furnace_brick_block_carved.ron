@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Furnace Brick Ash Block",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (156, 92, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

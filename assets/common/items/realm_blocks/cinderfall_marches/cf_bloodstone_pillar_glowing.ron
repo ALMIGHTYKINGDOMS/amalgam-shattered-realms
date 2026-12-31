@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Bloodstone Vein Smoke Column",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (147, 57, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

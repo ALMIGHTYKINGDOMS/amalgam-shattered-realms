@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Obsidian Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (48, 51, 32)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

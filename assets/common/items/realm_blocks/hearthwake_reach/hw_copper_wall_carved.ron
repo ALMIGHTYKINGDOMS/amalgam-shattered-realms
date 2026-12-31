@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Copper Vein Wall",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (189, 113, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

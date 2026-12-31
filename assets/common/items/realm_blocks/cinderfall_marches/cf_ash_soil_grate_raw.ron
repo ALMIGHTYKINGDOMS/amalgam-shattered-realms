@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Soil Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (58, 52, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

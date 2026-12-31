@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Hearth Soil Arch",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (116, 79, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

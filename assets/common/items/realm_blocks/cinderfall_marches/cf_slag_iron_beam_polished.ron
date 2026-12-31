@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Slag Iron Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (132, 109, 114)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

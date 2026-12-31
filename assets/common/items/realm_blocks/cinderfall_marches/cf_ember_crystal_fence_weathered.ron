@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (218, 93, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

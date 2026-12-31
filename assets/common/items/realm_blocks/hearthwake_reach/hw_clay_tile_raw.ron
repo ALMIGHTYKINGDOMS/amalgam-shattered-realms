@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Clay Tile Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (145, 79, 66)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Salt Sand Slab",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (197, 196, 161)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

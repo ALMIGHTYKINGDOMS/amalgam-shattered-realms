@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Bloodstone Vein Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (151, 63, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Hearth Brick Stairs",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (150, 80, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Tin Vein Lantern",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (158, 153, 178)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

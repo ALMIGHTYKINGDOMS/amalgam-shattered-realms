@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (100, 86, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ember Rock Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (103, 55, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

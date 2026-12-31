@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Hearth Brick Slab",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (154, 77, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

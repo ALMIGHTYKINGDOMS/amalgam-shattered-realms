@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Bloodstone Vein Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (137, 80, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

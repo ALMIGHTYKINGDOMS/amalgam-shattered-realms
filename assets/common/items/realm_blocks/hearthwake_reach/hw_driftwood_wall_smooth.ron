@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Driftwood Wall",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 123, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

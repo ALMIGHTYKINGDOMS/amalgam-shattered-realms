@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Tin Vein Lantern",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (173, 169, 173)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (72, 59, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

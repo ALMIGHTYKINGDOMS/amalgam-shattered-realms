@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Smoke Clay Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (120, 104, 101)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

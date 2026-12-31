@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Bloodstone Vein Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (137, 61, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

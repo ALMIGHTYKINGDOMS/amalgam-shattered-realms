@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Bloodstone Vein Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (149, 58, 34)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

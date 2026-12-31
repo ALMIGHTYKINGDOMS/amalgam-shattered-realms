@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Kelp Thatch Slab",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (130, 120, 71)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

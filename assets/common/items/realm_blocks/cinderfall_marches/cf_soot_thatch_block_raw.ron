@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Soot Thatch Ash Block",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (69, 49, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (62, 36, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

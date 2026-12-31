@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Fused Basalt Stairs",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (84, 78, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

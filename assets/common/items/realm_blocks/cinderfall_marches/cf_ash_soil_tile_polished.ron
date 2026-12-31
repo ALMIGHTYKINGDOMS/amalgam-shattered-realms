@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Soil Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (65, 56, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

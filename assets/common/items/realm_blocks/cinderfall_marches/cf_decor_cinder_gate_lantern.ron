@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cinder Gate Lantern",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (128, 120, 111)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

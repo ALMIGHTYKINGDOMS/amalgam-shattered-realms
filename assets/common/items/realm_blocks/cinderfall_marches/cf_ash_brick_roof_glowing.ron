@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Brick Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (114, 51, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

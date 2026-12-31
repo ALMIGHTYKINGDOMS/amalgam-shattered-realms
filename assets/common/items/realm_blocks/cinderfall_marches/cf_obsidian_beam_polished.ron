@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Obsidian Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (57, 35, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Fused Basalt Grate",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (52, 67, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

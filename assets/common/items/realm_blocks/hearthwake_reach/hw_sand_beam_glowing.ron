@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Salt Sand Beam",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (197, 214, 180)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

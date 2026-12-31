@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Obsidian Fire Bowl",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (42, 27, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

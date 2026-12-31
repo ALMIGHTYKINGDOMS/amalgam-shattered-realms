@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ash Brick Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (117, 70, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

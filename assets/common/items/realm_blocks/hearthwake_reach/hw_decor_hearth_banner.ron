@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hearth Banner",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (166, 127, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

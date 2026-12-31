@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Fused Basalt Stairs",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (71, 49, 72)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

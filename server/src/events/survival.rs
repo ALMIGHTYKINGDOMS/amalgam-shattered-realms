@@ -10,6 +10,7 @@ use common::{
     consts::MAX_INTERACT_RANGE,
     crops_food,
     event::{EventBus, SurvivalRequestEvent},
+    realm_blocks,
     outcome::{Outcome, SurvivalSfxKind},
     survival::{
         self, PlacedGarden, SurvivalAction, SurvivalStore,
@@ -228,7 +229,7 @@ impl ServerEvent for SurvivalRequestEvent {
                                 .filter(|item| {
                                     item.item_definition_id()
                                         .itemdef_id()
-                                        .is_some_and(survival::is_seed_item_id)
+                                        .is_some_and(realm_blocks::is_any_seed_item_id)
                                 })
                                 .map(|item| {
                                     item.item_definition_id()
@@ -241,7 +242,24 @@ impl ServerEvent for SurvivalRequestEvent {
                         send_info(client, Content::localized("hud-survival-garden-no-seed"));
                         continue;
                     };
-                    let Some((realm_id, crop)) = survival::crop_for_seed_item(&seed_item_id)
+                    let Some((realm_id, crop_id, crop_item_id)) =
+                        if let Some((realm_id, crop)) =
+                            realm_blocks::crop_for_seed_item(&seed_item_id)
+                        {
+                            Some((
+                                realm_id,
+                                crop.id.clone(),
+                                crop.harvest_item_id.clone(),
+                            ))
+                        } else {
+                            survival::crop_for_seed_item(&seed_item_id).map(|(realm_id, crop)| {
+                                (
+                                    realm_id,
+                                    crop.id.clone(),
+                                    crops_food::crop_item_id(realm_id, &crop.id),
+                                )
+                            })
+                        }
                     else {
                         send_info(client, Content::localized("hud-survival-garden-no-seed"));
                         continue;
@@ -256,9 +274,9 @@ impl ServerEvent for SurvivalRequestEvent {
                         owner: uuid,
                         owner_name: owner_name.clone(),
                         realm_id: realm_id.to_string(),
-                        crop_id: crop.id.clone(),
+                        crop_id,
                         seed_item_id: seed_item_id.clone(),
-                        crop_item_id: crops_food::crop_item_id(realm_id, &crop.id),
+                        crop_item_id,
                         planted_at: now,
                         watered: false,
                     };
@@ -412,7 +430,9 @@ impl ServerEvent for SurvivalRequestEvent {
                         send_info(client, Content::localized("hud-survival-cooking-not-pot"));
                         continue;
                     }
-                    let Some(recipe) = survival::cooking_recipe(&recipe_key) else {
+                    let Some(recipe) = survival::cooking_recipe(&recipe_key)
+                        .or_else(|| realm_blocks::cooking_recipe(&recipe_key))
+                    else {
                         send_info(
                             client,
                             Content::localized("hud-survival-cooking-no-ingredients"),

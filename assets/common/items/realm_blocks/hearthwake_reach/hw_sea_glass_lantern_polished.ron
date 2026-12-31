@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Sea-Glass Lantern",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (69, 161, 132)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

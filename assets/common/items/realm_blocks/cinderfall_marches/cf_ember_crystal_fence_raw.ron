@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Crystal Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (219, 85, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

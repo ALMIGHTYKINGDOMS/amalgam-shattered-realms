@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Bloodstone Vein Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 66, 34)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

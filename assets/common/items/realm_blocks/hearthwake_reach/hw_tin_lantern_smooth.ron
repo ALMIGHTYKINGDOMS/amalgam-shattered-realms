@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Tin Vein Lantern",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (147, 167, 181)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Salt Sand Fence",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (212, 183, 175)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

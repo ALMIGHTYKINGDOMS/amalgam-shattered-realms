@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (95, 69, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

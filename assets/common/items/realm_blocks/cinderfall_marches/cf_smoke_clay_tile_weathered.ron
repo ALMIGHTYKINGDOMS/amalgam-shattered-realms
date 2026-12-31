@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Smoke Clay Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (96, 69, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

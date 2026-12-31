@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Driftwood Block",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (135, 112, 85)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

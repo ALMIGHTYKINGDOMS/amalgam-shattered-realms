@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Copper Brazier",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (187, 123, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

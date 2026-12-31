@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Dock Iron Slab",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (81, 95, 100)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

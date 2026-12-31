@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Slag Iron Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (110, 121, 104)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

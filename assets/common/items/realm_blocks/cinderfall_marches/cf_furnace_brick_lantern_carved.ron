@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Furnace Brick Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (147, 79, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

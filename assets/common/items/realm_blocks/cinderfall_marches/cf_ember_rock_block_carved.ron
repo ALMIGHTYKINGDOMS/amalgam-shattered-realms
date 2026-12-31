@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ember Rock Ash Block",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (120, 82, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

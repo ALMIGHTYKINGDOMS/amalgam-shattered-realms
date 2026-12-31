@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (220, 92, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

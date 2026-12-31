@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Furnace Brick Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (134, 95, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

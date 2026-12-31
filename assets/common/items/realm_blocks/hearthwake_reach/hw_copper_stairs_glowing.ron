@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Copper Vein Stairs",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (175, 107, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

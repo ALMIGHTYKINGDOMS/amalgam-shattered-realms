@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Oak Timber Fence",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (98, 73, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

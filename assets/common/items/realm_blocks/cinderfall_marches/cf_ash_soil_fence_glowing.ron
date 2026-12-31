@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Soil Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (84, 43, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Coal Sand Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (41, 44, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

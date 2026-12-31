@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Copper Vein Grate",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (170, 115, 73)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

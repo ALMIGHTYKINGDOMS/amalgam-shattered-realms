@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Kiln Floor Tile",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (88, 94, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

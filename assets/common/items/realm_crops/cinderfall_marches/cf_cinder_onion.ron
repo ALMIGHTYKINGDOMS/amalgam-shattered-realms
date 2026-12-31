@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cinder Onion",
+    legacy_description: "A crop grown in Cinderfall Marches.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

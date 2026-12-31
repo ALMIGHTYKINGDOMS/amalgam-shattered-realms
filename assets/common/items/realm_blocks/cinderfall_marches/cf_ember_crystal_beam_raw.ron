@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Crystal Charred Beam",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (223, 102, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

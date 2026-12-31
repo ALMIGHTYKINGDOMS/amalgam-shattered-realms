@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (56, 68, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

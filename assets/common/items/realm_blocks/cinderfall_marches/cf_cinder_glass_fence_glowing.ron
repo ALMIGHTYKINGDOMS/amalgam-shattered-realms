@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Glass Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (159, 92, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

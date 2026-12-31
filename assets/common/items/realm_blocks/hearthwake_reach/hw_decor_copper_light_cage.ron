@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Copper Light Cage",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (158, 106, 42)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

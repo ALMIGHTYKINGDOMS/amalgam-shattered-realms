@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ember Rock Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (113, 84, 41)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

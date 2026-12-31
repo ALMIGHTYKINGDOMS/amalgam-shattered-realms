@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Furnace Brick Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (135, 94, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

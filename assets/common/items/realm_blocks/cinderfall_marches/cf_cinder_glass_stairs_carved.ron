@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Cinder Glass Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (141, 77, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Smoke Clay Charred Beam",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (118, 88, 84)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

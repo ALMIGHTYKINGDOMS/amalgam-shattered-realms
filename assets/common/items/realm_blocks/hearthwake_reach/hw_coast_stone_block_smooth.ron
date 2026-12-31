@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Coastal Stone Block",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (129, 114, 102)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

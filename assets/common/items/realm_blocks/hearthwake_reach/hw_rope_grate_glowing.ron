@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Rope Fibre Grate",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (153, 116, 87)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

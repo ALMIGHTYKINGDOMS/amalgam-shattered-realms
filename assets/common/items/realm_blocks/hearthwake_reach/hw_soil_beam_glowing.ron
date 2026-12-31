@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Hearth Soil Beam",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (99, 79, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

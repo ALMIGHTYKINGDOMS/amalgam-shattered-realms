@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Driftwood Roof",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (155, 113, 103)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

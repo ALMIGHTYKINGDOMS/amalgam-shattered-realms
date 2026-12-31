@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Oak Timber Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (102, 94, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

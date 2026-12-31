@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Fused Basalt Roof",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (79, 71, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

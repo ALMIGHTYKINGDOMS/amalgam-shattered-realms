@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Kelp Thatch Block",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (124, 132, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

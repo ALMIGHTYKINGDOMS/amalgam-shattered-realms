@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Bloodstone Vein Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (140, 71, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

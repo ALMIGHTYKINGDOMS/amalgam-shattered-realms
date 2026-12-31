@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Brick Ash Block",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (116, 70, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

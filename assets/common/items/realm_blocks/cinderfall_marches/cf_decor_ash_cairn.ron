@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ash Cairn",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (47, 58, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

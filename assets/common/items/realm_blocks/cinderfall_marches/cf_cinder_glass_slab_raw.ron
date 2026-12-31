@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Glass Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (152, 96, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

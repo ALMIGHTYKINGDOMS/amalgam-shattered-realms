@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Driftwood Beam",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (138, 116, 106)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

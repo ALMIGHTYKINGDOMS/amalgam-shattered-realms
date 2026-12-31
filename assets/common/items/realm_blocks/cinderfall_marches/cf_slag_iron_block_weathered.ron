@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Slag Iron Ash Block",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 105, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

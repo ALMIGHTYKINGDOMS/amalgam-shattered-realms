@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Oak Timber Beam",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (100, 63, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

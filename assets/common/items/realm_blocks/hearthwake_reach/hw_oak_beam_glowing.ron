@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Oak Timber Beam",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (113, 70, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

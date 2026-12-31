@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Slag Iron Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (121, 119, 102)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

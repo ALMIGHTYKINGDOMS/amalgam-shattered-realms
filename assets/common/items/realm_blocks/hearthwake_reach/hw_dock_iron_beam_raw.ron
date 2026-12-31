@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Dock Iron Beam",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (106, 111, 97)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

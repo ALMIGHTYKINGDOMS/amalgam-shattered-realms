@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Slag Iron Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (121, 101, 101)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

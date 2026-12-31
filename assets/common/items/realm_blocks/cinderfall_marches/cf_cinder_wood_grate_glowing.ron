@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Ember Grate",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (98, 63, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

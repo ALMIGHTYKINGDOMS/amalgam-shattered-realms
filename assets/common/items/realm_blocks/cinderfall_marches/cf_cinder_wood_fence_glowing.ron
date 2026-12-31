@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (75, 68, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

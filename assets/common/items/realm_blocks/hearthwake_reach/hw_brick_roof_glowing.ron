@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Hearth Brick Roof",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (157, 96, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

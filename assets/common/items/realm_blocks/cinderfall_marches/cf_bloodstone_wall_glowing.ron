@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Bloodstone Vein Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (132, 57, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

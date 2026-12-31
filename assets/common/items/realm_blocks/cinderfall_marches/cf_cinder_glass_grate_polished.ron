@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Glass Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (157, 70, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

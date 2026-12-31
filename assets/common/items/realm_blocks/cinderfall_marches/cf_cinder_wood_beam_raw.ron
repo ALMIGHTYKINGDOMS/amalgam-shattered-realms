@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Wood Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (97, 75, 58)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

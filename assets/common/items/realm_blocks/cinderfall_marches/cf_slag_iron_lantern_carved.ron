@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Slag Iron Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (120, 104, 105)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ember Light Cage",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (153, 59, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

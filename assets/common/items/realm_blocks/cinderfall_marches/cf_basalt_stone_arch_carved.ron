@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Basalt Stone Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (72, 71, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Slag Iron Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (113, 127, 126)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

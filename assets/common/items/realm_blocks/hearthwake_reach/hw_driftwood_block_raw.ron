@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Driftwood Block",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (137, 125, 85)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

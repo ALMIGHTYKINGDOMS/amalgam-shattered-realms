@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Charred Bench",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (71, 70, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

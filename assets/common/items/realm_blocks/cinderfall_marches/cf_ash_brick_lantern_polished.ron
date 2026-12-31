@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Brick Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (135, 85, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

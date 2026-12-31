@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Basalt Stone Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (87, 62, 78)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Brick Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (124, 74, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

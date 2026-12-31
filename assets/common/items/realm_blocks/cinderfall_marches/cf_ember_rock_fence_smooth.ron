@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Rock Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (97, 66, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

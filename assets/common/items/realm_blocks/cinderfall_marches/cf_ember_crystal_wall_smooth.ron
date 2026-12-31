@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Crystal Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (208, 102, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

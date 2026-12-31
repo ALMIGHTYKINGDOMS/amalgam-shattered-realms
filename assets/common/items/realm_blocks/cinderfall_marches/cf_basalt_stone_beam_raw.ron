@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Basalt Stone Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (70, 57, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

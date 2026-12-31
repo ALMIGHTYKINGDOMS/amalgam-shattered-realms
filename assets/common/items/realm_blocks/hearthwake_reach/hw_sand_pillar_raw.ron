@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Salt Sand Pillar",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (196, 177, 148)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

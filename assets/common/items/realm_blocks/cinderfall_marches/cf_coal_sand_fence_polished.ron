@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (68, 63, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

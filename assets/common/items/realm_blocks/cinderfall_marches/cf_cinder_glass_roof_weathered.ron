@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Cinder Glass Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (146, 79, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

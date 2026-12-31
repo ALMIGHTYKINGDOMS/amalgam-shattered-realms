@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Rock Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (102, 61, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

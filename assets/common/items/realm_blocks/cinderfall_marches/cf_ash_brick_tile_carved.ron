@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Brick Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (117, 72, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

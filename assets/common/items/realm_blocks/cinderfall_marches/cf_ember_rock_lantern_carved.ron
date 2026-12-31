@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ember Rock Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (90, 61, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

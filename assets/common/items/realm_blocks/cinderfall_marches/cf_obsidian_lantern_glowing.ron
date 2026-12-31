@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Obsidian Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (31, 26, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

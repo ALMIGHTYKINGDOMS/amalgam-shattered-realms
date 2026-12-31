@@ -1299,7 +1299,7 @@ impl PlayState for SessionState {
                                                                 item.item_definition_id()
                                                                     .itemdef_id()
                                                                     .is_some_and(
-                                                                        common::survival::is_seed_item_id,
+                                                                        common::realm_blocks::is_any_seed_item_id,
                                                                     )
                                                             })
                                                             .map(|_| {

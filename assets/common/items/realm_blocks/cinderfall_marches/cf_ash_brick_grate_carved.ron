@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Brick Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (148, 86, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Rock Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (119, 76, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

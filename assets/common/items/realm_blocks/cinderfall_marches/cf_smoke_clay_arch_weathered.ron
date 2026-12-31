@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Smoke Clay Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (104, 78, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

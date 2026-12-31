@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Coastal Stone Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (133, 117, 98)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

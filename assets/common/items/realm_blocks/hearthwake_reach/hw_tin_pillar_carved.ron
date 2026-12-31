@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Tin Vein Pillar",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (153, 167, 175)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

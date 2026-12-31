@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Brick Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 62, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

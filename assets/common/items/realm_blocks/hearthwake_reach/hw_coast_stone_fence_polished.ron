@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Coastal Stone Fence",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (123, 130, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Soot Thatch Smoke Column",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (72, 58, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

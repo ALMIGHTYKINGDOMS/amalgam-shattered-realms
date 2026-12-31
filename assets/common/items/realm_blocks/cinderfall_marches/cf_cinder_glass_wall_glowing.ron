@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Glass Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (154, 87, 50)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

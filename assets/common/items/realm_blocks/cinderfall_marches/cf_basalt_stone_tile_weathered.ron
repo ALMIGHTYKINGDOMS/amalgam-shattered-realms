@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Basalt Stone Slag Tile",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (90, 86, 66)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

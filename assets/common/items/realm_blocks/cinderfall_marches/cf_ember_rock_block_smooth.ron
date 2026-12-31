@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Rock Ash Block",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (114, 68, 41)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

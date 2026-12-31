@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Fused Basalt Roof",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (82, 55, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

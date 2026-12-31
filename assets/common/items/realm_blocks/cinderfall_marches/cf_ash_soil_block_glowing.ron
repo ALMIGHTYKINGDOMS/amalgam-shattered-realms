@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Soil Ash Block",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (72, 65, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

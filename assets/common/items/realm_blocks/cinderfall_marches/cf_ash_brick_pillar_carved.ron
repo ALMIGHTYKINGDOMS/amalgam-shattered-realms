@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Brick Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (137, 62, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

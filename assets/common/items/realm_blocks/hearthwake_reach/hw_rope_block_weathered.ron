@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Rope Fibre Block",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (164, 139, 88)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

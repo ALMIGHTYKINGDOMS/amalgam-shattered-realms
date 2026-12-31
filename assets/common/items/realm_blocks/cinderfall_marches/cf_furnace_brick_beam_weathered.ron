@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Furnace Brick Charred Beam",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 81, 76)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

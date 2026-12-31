@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Clay Tile Arch",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 110, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

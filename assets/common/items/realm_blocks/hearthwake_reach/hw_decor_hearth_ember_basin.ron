@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hearth Ember Basin",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (145, 80, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

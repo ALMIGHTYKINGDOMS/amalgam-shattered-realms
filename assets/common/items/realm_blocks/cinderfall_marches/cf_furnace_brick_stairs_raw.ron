@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Furnace Brick Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (141, 99, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

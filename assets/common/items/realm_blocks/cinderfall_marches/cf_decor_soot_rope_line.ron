@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Soot Rope Line",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (60, 74, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

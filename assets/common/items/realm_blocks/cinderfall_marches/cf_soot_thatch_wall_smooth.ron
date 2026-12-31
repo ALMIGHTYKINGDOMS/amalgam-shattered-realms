@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Soot Thatch Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (92, 66, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

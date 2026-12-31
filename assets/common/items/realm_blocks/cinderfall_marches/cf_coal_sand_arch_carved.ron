@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Coal Sand Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (69, 58, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

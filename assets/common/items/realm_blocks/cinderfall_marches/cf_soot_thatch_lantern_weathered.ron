@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Soot Thatch Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (64, 66, 26)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

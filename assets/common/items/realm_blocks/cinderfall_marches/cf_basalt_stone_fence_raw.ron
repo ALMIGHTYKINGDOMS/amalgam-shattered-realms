@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Basalt Stone Iron Fence",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (79, 80, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

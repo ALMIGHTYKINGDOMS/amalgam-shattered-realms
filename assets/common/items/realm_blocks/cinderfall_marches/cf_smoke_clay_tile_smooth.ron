@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Smoke Clay Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (106, 81, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

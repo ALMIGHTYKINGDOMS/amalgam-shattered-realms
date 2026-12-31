@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Cinder Glass Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (143, 88, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

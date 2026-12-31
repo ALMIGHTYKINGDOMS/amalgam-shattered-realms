@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (83, 74, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

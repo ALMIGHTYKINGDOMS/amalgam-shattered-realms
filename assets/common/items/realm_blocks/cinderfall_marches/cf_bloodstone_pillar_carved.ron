@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Bloodstone Vein Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (127, 77, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

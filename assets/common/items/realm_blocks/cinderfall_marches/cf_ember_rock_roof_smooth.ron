@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Rock Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (105, 76, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Sea-Glass Stairs",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (85, 176, 140)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

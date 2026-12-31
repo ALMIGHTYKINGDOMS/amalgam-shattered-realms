@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Obsidian Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (40, 30, 22)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

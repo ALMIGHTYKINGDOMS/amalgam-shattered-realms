@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Obsidian Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (41, 35, 32)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Furnace Brick Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (158, 103, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

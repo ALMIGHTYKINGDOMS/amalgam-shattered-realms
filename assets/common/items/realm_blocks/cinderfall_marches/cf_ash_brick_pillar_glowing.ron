@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Brick Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (109, 74, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Rope Fibre Pillar",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (171, 123, 113)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

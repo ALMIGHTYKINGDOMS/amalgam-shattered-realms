@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Wood Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (86, 54, 30)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

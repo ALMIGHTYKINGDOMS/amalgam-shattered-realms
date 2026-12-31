@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (107, 94, 73)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

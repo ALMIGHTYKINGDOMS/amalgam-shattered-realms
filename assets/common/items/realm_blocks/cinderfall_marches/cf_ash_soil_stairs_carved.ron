@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Soil Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (74, 56, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

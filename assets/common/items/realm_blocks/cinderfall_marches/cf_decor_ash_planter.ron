@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ash Planter",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (115, 75, 85)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

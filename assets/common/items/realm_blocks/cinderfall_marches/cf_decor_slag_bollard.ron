@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Slag Bollard",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (124, 118, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

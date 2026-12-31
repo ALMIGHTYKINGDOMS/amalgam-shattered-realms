@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Basalt Stone Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (89, 72, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

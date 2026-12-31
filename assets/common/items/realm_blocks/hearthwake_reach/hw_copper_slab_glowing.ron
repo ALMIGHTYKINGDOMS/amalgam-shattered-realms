@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Copper Vein Slab",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (191, 115, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

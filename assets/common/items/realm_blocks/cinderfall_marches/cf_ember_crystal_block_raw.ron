@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Crystal Ash Block",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (209, 100, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

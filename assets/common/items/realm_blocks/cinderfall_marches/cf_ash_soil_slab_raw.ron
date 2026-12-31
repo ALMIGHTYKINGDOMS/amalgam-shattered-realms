@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Soil Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (58, 68, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

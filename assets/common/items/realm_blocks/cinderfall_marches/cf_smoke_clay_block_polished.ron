@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Smoke Clay Ash Block",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (105, 76, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

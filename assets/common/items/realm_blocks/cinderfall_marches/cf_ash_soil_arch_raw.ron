@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Soil Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (75, 62, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

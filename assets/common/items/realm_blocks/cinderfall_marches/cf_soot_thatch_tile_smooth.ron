@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Soot Thatch Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (82, 59, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

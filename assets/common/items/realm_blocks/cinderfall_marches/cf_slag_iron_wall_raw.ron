@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Slag Iron Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (123, 106, 97)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

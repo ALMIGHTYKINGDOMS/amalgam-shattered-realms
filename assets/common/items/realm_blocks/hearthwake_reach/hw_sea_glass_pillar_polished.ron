@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Sea-Glass Pillar",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (71, 149, 171)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

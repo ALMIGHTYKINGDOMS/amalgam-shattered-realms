@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Bloodstone Vein Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (144, 50, 47)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

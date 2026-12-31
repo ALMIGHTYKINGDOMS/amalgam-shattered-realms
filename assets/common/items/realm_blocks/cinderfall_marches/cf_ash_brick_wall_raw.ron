@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Brick Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (125, 68, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

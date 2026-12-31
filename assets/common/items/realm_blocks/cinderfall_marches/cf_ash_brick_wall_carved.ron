@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Brick Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 56, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Kelp Thatch Block",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (131, 148, 76)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

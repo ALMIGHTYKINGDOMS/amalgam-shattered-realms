@@ -701,6 +701,16 @@ impl<const AVERAGE_PALETTE: bool> VoxelImageDecoding for TriPngEncoding<AVERAGE_
                             g: 250,
                             b: 250,
                         },
+                        RealmBlock => Rgb {
+                            r: 128,
+                            g: 128,
+                            b: 128,
+                        },
+                        GlowingRealmBlock => Rgb {
+                            r: 220,
+                            g: 180,
+                            b: 90,
+                        },
                         Misc => Rgb {
                             r: 255,
                             g: 0,

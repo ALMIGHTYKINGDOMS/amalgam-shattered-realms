@@ -2,7 +2,7 @@
     banner_item: "common.items.blocks.kingdom_banner",
     farm_plot_item: "common.items.blocks.farm_plot",
     banner_block: (kind: Wood, data: (150, 32, 40)),
-    farm_plot_block: (kind: Earth, data: (74, 92, 42)),
+    farm_plot_block: (kind: Earth, data: (120, 76, 48)),
     claim_half_extent: 24,
     min_claim_half_extent: 8,
     max_claim_half_extent: 48,

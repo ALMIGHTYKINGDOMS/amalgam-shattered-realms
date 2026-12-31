@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Salt Sand Arch",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (198, 212, 158)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

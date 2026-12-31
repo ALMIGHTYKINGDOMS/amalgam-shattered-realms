@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Obsidian Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (34, 40, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

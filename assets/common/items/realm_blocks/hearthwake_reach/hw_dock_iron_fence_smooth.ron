@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Dock Iron Fence",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (103, 88, 112)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

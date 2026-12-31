@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Bloodstone Vein Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (147, 47, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

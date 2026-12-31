@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Coastal Stone Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (121, 96, 93)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

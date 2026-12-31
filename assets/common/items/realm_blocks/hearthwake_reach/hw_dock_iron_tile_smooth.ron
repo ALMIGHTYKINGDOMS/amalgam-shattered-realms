@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Dock Iron Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 82, 99)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ember Crystal Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (220, 104, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

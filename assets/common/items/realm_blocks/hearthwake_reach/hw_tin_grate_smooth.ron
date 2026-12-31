@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Tin Vein Grate",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (155, 175, 157)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

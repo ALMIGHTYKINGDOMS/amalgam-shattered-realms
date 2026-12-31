@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Fused Basalt Grate",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (64, 59, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

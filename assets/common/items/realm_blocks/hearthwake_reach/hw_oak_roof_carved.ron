@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Oak Timber Roof",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (98, 77, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

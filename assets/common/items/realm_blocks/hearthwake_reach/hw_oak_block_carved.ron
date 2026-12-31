@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Oak Timber Block",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (119, 87, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

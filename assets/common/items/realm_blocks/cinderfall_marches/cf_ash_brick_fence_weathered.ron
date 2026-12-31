@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ash Brick Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (115, 54, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

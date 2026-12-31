@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Bloodstone Vein Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (136, 48, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

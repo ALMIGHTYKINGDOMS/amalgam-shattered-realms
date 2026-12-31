@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Smoke Clay Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (109, 93, 81)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

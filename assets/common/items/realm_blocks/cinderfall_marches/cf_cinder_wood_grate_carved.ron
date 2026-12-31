@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Cinder Wood Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (86, 51, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

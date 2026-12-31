@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Hearth Soil Lantern",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (118, 98, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

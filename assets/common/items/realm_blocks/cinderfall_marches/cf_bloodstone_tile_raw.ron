@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Bloodstone Vein Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (146, 73, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

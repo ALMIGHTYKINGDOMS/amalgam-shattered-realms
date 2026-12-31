@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Smoke Clay Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (109, 82, 83)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

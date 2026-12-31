@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Hearth Soil Stairs",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (101, 79, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

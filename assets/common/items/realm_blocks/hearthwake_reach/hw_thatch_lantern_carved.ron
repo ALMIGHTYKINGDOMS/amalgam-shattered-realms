@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Kelp Thatch Lantern",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (145, 149, 85)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

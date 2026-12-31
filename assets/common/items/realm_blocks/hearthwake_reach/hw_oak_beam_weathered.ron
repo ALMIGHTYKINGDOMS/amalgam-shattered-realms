@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Oak Timber Beam",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (96, 86, 41)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Brick Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (144, 87, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Rock Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (96, 60, 58)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

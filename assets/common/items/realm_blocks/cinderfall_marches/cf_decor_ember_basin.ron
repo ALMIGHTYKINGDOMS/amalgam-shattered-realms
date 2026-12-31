@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ember Basin",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (86, 80, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

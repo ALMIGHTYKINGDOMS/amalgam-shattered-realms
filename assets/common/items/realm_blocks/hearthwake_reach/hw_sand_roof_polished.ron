@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Salt Sand Roof",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (218, 188, 172)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Hearth Brick Wall",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (148, 91, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

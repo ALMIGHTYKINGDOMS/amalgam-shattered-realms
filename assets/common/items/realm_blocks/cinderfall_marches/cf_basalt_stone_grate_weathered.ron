@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Basalt Stone Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (97, 92, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

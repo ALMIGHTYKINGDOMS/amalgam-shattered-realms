@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Slag Iron Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (112, 108, 110)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Clay Tile Lantern",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (157, 82, 66)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

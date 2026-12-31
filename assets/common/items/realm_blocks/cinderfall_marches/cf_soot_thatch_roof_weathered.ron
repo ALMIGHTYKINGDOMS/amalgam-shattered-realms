@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Soot Thatch Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 73, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

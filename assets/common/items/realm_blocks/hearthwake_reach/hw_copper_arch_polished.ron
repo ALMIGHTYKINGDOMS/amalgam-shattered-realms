@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Copper Vein Arch",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (181, 106, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

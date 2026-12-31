@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (88, 87, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

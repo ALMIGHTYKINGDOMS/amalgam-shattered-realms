@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Sea-Glass Pillar",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (86, 165, 165)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

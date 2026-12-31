@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Sea-Glass Arch",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (76, 155, 168)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

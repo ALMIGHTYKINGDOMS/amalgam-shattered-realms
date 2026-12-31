@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (47, 49, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

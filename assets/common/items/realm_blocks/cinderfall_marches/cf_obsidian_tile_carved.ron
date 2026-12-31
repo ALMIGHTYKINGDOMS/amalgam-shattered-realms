@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Obsidian Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (32, 19, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

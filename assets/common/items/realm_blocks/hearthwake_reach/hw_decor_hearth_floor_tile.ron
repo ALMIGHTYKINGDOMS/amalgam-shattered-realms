@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hearth Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (144, 99, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

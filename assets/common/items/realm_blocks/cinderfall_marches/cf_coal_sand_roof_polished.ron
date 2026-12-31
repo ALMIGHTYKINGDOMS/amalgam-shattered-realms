@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (67, 58, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

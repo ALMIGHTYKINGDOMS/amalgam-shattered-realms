@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Coal Sand Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (57, 30, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

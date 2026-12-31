@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Fused Basalt Wall",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (85, 81, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

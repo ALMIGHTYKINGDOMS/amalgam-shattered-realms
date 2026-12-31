@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Soot Thatch Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (85, 74, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

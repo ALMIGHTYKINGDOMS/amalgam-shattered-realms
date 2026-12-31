@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 54, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

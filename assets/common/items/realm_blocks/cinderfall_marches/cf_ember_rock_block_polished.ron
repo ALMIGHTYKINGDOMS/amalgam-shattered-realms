@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Rock Ash Block",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (103, 74, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

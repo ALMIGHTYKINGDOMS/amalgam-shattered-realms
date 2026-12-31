@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Fused Basalt Pillar",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (90, 69, 71)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Harbour Turnip Seeds",
+    legacy_description: "Plant these seeds in a garden bed or farm plot to grow Harbour Turnip.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

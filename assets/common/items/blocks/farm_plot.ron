@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Farm Plot",
     legacy_description: "A tilled plot of land. Villagers work farms to yield daily goods.",
     kind: Block((
-        block: (kind: Earth, data: (74, 92, 42)),
+        block: (kind: Earth, data: (120, 76, 48)),
         require_replaceable_target: true,
     )),
     quality: Low,

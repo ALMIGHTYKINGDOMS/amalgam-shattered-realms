@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Hearth Soil Grate",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (94, 75, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Basalt Stone Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (77, 95, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

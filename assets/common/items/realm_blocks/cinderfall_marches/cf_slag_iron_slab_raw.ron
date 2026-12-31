@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Slag Iron Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (124, 116, 115)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

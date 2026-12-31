@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Wood Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (71, 58, 28)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

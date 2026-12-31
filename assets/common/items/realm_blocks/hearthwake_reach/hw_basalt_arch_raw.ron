@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Fused Basalt Arch",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (65, 54, 68)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Copper Vein Fence",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (182, 105, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

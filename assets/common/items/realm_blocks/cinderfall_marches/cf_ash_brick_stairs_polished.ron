@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Brick Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (131, 75, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

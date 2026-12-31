@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (82, 61, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

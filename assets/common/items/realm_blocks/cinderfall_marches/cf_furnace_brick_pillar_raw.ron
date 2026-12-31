@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Furnace Brick Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (133, 71, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

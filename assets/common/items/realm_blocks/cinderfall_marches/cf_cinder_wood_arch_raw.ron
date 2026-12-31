@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Wood Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (75, 64, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

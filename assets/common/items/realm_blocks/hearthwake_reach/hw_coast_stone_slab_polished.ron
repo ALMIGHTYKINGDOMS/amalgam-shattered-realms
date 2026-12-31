@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Coastal Stone Slab",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (141, 119, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

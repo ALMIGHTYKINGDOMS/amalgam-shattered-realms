@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Basalt Stone Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (94, 82, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

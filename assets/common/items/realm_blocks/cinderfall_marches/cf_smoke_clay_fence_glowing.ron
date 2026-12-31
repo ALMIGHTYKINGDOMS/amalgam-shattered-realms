@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Iron Fence",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (98, 87, 85)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

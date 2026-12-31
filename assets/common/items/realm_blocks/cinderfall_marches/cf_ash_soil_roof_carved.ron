@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Soil Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (80, 69, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

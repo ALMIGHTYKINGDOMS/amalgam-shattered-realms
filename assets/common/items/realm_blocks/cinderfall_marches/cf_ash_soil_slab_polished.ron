@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Soil Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 68, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

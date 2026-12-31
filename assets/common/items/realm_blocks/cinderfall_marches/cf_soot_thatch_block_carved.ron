@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Soot Thatch Ash Block",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (72, 56, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

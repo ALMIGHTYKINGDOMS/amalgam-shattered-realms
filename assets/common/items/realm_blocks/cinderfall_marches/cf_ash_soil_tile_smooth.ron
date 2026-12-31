@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Soil Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (83, 57, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

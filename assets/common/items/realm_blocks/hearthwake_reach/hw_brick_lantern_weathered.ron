@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Hearth Brick Lantern",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (138, 88, 58)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

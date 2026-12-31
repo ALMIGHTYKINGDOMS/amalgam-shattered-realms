@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Basalt Stone Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (77, 73, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

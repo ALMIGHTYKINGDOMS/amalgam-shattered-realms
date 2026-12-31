@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Tin Vein Beam",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (178, 157, 161)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Hearth Brick Fence",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 79, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

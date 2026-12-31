@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Slag Iron Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (127, 106, 111)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

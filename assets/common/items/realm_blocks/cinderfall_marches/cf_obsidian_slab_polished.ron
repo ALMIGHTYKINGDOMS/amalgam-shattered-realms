@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Obsidian Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (32, 32, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

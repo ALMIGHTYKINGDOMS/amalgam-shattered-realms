@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Furnace Brick Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (167, 75, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

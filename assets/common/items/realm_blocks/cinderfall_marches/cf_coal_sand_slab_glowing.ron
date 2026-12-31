@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (59, 59, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

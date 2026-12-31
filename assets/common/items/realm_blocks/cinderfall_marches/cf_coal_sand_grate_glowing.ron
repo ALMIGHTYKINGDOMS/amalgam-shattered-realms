@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (60, 69, 58)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

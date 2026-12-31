@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Basalt Stone Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (78, 73, 78)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

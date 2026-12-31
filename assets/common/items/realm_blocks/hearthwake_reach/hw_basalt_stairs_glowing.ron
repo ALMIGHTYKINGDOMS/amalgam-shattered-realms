@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Fused Basalt Stairs",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (84, 66, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

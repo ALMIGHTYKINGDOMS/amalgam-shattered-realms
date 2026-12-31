@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Soot Thatch Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (65, 70, 42)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

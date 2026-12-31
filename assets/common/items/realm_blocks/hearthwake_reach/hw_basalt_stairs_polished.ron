@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Fused Basalt Stairs",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (83, 78, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

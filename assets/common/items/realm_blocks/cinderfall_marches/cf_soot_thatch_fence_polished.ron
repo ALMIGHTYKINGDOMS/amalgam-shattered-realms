@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Soot Thatch Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (91, 69, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

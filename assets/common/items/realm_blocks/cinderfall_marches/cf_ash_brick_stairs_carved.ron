@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Brick Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (124, 67, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

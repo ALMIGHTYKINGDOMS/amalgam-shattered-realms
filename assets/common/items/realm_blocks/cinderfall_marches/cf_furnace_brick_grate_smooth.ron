@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Furnace Brick Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (160, 81, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

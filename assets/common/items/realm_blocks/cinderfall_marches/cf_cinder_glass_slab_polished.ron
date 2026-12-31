@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Glass Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (132, 83, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

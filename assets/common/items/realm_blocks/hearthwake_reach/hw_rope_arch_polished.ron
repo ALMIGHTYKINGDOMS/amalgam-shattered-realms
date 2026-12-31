@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Rope Fibre Arch",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (159, 135, 102)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

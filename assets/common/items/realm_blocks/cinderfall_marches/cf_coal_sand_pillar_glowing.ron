@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (47, 50, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

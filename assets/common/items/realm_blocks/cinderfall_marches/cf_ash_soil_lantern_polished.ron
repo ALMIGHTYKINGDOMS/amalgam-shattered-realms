@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Soil Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (62, 80, 50)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Rope Fibre Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (156, 135, 103)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

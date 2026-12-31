@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Driftwood Block",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 120, 94)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

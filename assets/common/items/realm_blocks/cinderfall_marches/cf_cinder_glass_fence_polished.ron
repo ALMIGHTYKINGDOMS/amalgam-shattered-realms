@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Glass Iron Fence",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (135, 62, 35)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

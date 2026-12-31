@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Soot Thatch Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (95, 73, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

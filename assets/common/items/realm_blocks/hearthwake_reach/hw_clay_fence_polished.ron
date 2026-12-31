@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Clay Tile Fence",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (137, 91, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

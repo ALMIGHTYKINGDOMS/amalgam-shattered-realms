@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Smoke Clay Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (109, 81, 94)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Bloodstone Vein Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (152, 60, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

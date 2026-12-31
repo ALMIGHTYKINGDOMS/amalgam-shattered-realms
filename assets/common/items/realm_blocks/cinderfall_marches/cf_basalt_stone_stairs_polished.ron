@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Basalt Stone Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (87, 82, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

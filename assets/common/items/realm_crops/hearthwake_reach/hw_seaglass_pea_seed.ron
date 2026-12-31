@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sea-Glass Pea Seeds",
+    legacy_description: "Plant these seeds in a garden bed or farm plot to grow Sea-Glass Pea.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

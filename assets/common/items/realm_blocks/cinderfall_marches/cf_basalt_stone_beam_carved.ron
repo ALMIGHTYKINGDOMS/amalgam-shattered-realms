@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Basalt Stone Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (85, 67, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

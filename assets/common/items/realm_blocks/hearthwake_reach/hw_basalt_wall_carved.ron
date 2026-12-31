@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Fused Basalt Wall",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (58, 61, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

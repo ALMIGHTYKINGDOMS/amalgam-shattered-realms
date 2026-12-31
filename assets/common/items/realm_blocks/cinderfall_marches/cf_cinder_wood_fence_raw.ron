@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Wood Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (88, 76, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

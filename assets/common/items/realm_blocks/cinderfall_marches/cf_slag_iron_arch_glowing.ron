@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Slag Iron Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (118, 108, 110)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

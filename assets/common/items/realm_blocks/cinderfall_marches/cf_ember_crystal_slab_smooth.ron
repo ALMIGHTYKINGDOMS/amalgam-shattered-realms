@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Crystal Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (209, 94, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

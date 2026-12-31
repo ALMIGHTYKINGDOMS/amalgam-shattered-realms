@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Crystal Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (233, 110, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

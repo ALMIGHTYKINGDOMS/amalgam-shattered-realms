@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Kelp Thatch Roof",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (148, 143, 88)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

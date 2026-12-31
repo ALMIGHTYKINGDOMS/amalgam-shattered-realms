@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sea-Glass Counter",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (59, 148, 153)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

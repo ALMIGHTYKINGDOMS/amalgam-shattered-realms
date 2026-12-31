@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Ash Wheat Stew",
+    legacy_description: "A cooked dish made from Cinderfall Marches crops.",
+    kind: Consumable(
+        kind: Food,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 2.5,
+                    duration: Some(60.0),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 1.0,
+                    duration: Some(45.0),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Common,
+    tags: [Food],
+)

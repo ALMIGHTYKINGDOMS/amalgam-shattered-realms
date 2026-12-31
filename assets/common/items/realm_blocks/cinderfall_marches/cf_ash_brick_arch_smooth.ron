@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Brick Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (127, 61, 41)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

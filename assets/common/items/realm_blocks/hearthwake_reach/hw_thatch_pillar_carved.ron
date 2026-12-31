@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Kelp Thatch Pillar",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (130, 135, 81)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

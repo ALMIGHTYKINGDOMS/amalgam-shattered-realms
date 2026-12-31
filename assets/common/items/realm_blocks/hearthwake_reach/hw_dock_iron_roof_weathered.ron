@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Dock Iron Roof",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (96, 115, 125)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

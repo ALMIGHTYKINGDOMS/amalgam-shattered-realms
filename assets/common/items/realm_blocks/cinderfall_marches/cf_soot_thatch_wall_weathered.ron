@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Soot Thatch Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (72, 79, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -71,7 +71,15 @@ impl RecipeBook {
         })
     }
 
-    pub fn recipe_book_from_persistence(recipe_groups: Vec<Item>) -> Self {
+    pub fn recipe_book_from_persistence(mut recipe_groups: Vec<Item>) -> Self {
+        // Existing characters also learn the generated realm block recipes.
+        let realm_group = Item::new_from_asset_expect(crate::realm_blocks::RECIPE_GROUP_ITEM);
+        if !recipe_groups
+            .iter()
+            .any(|group| group.item_definition_id() == realm_group.item_definition_id())
+        {
+            recipe_groups.push(realm_group);
+        }
         let mut book = Self {
             recipe_groups,
             recipes: HashSet::new(),

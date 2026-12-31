@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Copper Vein Roof",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (169, 93, 73)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

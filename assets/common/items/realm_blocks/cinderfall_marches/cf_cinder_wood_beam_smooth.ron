@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Cinder Wood Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (90, 61, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Slag Iron Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (105, 115, 112)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

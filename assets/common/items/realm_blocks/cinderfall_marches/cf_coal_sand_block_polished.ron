@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Coal Sand Ash Block",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (66, 39, 35)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Soil Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (84, 72, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Coastal Stone Wall",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (118, 130, 94)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

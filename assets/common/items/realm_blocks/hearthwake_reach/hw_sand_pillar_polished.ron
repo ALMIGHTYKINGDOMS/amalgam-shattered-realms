@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Salt Sand Pillar",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (200, 211, 159)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

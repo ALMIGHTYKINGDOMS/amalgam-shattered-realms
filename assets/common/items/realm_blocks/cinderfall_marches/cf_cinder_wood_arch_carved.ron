@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Cinder Wood Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (92, 42, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Coal Sand Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (63, 67, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

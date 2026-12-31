@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Cinder Wood Smoke Column",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (86, 75, 43)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

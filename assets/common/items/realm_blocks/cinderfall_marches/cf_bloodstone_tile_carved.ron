@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Bloodstone Vein Slag Tile",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (138, 51, 42)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

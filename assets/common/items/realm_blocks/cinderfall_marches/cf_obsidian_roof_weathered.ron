@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Obsidian Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (30, 45, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

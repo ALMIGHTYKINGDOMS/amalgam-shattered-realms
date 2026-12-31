@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Bloodstone Vein Ash Block",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (124, 70, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

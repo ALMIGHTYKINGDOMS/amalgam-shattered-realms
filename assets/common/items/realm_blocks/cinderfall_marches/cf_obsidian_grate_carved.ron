@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Obsidian Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (45, 33, 32)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

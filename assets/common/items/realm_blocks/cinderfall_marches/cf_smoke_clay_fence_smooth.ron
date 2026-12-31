@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Smoke Clay Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (109, 85, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

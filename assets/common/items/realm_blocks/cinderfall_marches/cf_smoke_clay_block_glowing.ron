@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Ash Block",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (125, 83, 97)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

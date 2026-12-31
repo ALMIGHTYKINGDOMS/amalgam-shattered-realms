@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Hearth Brick Fence",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (164, 95, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Bloodstone Vein Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 65, 26)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

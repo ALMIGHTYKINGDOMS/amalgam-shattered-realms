@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Sea-Glass Beam",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (57, 146, 142)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

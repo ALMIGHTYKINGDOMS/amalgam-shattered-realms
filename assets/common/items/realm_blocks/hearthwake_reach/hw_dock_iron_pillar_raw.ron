@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Dock Iron Pillar",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (95, 103, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

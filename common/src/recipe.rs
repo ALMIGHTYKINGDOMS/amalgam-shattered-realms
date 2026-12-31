@@ -514,10 +514,16 @@ impl Asset for RecipeBookManifest {
             Ok((def, *amount, *is_mod_comp))
         }
 
-        let raw = cache
+        let mut raw = cache
             .load_and_combine::<Ron<HashMap<String, RawRecipe>>>(specifier)?
             .cloned()
             .into_inner();
+        // Merge generated realm block recipes (see realm_blocks.rs).
+        let realm_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.realm_block_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(realm_raw);
 
         let recipes = raw
             .iter()

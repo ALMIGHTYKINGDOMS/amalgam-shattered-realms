@@ -76,6 +76,11 @@ pub fn create_character(
     inventory
         .push_recipe_group(Item::new_from_asset_expect("common.items.recipes.default"))
         .expect("New inventory should not already have default recipe group.");
+    inventory
+        .push_recipe_group(Item::new_from_asset_expect(
+            common::realm_blocks::RECIPE_GROUP_ITEM,
+        ))
+        .expect("New inventory should not already have realm block recipe group.");
 
     let map_marker = None;
 

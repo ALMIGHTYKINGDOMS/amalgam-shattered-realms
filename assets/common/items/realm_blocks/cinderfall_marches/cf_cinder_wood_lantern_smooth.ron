@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Cinder Wood Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (91, 70, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

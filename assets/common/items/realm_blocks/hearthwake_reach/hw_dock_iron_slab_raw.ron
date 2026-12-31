@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Dock Iron Slab",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (104, 107, 104)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

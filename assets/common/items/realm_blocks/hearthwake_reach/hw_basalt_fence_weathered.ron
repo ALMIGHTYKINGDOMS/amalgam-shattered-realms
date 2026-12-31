@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Fused Basalt Fence",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (63, 50, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

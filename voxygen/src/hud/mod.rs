@@ -4732,7 +4732,8 @@ impl Hud {
                 .cooking
                 .iter()
                 .find(|job| job.pot_pos == pot_pos);
-            let all_recipes = common::survival::all_cooking_recipes();
+            let mut all_recipes = common::survival::all_cooking_recipes();
+            all_recipes.extend(common::realm_blocks::all_cooking_recipes());
             let counts: std::collections::HashMap<String, u32> = self
                 .survival_counts
                 .iter()

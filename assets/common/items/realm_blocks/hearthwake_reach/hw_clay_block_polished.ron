@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Clay Tile Block",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 97, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

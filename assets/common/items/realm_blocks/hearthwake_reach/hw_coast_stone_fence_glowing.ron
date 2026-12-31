@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Coastal Stone Fence",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (110, 118, 96)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

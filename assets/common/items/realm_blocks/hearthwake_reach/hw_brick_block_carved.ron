@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Hearth Brick Block",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (151, 100, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

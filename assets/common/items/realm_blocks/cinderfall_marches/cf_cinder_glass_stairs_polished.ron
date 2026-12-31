@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Glass Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (150, 84, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

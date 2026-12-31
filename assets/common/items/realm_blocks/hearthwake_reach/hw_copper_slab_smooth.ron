@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Copper Vein Slab",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (178, 121, 84)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

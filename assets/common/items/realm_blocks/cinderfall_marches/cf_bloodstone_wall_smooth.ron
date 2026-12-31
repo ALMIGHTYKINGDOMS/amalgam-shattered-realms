@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Bloodstone Vein Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (149, 68, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

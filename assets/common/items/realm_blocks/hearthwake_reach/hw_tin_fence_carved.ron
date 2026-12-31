@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Tin Vein Fence",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (157, 167, 177)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

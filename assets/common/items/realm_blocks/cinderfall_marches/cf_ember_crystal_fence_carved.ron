@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ember Crystal Iron Fence",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (219, 82, 30)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

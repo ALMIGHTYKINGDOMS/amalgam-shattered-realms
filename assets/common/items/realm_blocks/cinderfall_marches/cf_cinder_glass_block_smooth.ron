@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Cinder Glass Ash Block",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (146, 95, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

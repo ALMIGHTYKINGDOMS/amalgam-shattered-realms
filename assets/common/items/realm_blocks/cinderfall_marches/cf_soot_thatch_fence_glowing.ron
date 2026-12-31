@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Soot Thatch Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (70, 54, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

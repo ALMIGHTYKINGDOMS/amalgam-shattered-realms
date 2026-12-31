@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Basalt Stone Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (91, 86, 76)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

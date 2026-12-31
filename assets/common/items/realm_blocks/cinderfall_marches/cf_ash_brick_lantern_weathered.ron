@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ash Brick Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (133, 66, 50)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

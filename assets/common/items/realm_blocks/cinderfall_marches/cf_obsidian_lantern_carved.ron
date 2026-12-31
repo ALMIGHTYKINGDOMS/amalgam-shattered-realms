@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Obsidian Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (34, 48, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Slag Iron Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (112, 115, 118)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

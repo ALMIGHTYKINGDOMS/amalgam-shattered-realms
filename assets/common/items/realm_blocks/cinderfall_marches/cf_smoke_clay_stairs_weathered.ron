@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Smoke Clay Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (99, 82, 88)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

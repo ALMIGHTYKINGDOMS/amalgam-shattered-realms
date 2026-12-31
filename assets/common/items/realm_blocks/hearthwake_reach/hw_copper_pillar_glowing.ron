@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Copper Vein Pillar",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (170, 115, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Sea-Glass Lantern",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (62, 149, 161)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

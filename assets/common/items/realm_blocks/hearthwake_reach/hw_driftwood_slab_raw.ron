@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Driftwood Slab",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (144, 129, 103)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

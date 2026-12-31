@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Kelp Thatch Stairs",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (121, 141, 82)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

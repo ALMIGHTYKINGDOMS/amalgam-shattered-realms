@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Furnace Brick Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (148, 98, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

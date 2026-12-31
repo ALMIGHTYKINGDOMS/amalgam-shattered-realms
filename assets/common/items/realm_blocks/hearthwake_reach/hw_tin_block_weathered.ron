@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Tin Vein Block",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (151, 173, 184)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

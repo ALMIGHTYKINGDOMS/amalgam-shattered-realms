@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Oak Timber Wall",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (120, 88, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

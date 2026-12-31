@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Glass Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (156, 76, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Rope Fibre Stairs",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (169, 132, 101)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

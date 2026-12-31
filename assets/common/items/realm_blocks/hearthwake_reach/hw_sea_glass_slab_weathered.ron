@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Sea-Glass Slab",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (88, 156, 138)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

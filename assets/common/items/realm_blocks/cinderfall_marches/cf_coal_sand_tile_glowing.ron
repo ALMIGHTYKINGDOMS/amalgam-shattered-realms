@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Coal Sand Slag Tile",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (51, 38, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

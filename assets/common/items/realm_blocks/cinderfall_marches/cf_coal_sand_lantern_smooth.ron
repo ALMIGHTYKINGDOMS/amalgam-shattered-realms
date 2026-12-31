@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Coal Sand Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (58, 31, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

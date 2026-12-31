@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Rock Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (118, 59, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

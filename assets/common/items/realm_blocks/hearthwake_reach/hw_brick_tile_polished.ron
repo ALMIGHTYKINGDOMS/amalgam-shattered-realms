@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Hearth Brick Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (157, 81, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

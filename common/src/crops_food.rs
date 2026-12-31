@@ -159,6 +159,7 @@ impl CropsFoodData {
             .crops
             .iter()
             .find(|crop| crop.id == crop_id)
+            .or_else(|| crate::realm_blocks::crop_def(realm_id, crop_id))
     }
 
     /// All item ids, names, descriptions and icon sources implied by the table.
@@ -235,6 +236,9 @@ pub fn recipe_key(realm_id: &str, item: &str) -> String {
 }
 
 pub fn i18n_key(item_id: &str) -> String {
+    if let Some(key) = crate::realm_blocks::item_i18n_key(item_id) {
+        return key;
+    }
     let suffix = item_id
         .strip_prefix("common.items.")
         .unwrap_or(item_id)
@@ -299,7 +303,7 @@ pub fn crop_family(crop_id: &str) -> Option<CropFamily> {
     .any(|keyword| crop_id.contains(keyword))
     {
         Some(CropFamily::Root)
-    } else if ["pumpkin", "melon", "squash"]
+    } else if ["pumpkin", "melon", "squash", "gourd"]
         .iter()
         .any(|keyword| crop_id.contains(keyword))
     {

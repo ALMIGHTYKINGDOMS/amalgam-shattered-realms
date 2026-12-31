@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Furnace Brick Slag Tile",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (135, 88, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

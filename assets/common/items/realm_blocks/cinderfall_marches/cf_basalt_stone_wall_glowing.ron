@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Basalt Stone Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (68, 58, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

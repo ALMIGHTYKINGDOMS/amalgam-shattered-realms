@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Rock Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (102, 67, 42)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

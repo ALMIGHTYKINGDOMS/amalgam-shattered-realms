@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Basalt Stone Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (90, 64, 84)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

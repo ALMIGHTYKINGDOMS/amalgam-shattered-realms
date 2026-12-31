@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Tin Vein Slab",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (146, 178, 177)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

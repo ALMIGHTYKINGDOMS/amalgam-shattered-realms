@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Smoke Clay Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (91, 74, 82)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

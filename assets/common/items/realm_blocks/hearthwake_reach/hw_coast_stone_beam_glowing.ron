@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Coastal Stone Beam",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (128, 113, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

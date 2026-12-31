@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Furnace Brick Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 84, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

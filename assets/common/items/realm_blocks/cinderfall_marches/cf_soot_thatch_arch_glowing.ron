@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Soot Thatch Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (67, 63, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

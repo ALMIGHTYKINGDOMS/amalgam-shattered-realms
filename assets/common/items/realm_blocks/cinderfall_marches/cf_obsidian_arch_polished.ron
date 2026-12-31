@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Obsidian Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (52, 20, 32)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

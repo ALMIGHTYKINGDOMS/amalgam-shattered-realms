@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Crystal Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (216, 86, 51)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

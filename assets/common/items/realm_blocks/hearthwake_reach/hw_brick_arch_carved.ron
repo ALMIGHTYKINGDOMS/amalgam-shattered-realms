@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Hearth Brick Arch",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (168, 90, 71)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

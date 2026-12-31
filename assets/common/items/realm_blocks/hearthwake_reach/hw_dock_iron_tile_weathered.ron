@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Dock Iron Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (79, 93, 117)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

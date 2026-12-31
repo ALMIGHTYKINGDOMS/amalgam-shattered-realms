@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ember Rock Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (115, 56, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

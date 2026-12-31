@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Harbour Buoy",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (92, 167, 165)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

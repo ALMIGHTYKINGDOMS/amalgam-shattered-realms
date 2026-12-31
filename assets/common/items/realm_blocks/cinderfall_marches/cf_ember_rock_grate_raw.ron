@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Rock Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (94, 63, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

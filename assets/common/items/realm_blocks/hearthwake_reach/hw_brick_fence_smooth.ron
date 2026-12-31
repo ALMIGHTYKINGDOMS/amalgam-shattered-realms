@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Hearth Brick Fence",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 96, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Soot Thatch Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (85, 63, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

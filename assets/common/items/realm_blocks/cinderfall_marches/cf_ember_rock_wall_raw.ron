@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Rock Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (130, 87, 76)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

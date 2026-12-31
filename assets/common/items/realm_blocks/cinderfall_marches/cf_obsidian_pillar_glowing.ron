@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Obsidian Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (34, 50, 35)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Sea-Glass Floor Tile",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (55, 160, 160)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

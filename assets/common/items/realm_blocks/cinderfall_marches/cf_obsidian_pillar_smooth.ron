@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Obsidian Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (51, 39, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

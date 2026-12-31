@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ember Crystal Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (201, 79, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Obsidian Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (44, 34, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

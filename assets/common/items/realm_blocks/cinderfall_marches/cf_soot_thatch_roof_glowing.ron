@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Soot Thatch Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (81, 76, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

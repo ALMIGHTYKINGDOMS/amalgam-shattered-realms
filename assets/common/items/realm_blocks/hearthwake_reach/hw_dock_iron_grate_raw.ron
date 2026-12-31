@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Dock Iron Grate",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (88, 104, 93)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Smoke Clay Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (108, 91, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

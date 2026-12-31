@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Coastal Stone Beam",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (134, 104, 98)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

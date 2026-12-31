@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Rock Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (108, 84, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

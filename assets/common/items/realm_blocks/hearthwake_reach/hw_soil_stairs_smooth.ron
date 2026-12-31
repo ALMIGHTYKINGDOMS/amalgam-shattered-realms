@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Hearth Soil Stairs",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (104, 84, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

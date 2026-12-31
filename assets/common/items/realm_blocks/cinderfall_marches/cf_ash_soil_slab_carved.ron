@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Ash Soil Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (68, 60, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

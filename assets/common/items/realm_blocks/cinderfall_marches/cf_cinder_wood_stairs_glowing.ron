@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (87, 56, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

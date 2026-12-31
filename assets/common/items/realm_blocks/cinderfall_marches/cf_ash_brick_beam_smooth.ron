@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Brick Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (144, 88, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

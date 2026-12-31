@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ember Crystal Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (220, 87, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

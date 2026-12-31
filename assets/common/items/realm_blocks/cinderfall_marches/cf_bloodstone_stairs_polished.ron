@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Bloodstone Vein Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (150, 66, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

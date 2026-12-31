@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Salt Sand Arch",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (199, 199, 146)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

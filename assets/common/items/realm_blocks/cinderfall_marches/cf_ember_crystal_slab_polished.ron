@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Crystal Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (205, 92, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

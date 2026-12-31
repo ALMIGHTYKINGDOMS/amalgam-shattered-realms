@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Slag Iron Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 104, 104)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

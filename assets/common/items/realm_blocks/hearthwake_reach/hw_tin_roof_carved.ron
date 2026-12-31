@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Tin Vein Roof",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (141, 173, 177)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

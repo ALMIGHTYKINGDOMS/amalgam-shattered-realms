@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Obsidian Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (52, 45, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

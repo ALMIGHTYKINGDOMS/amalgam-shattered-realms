@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Slag Iron Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (121, 117, 101)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

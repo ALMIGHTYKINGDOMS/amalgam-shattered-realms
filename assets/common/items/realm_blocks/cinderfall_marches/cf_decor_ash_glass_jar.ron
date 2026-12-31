@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Ash Glass Jar",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (45, 52, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

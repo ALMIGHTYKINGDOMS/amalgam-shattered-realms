@@ -378,9 +378,33 @@ impl ServerEvent for InventoryManipEvent {
                             }
 
                             let sprite_cfg = data.terrain.sprite_cfg_at(sprite_pos);
-                            if let Some(items) =
+                            if let Some(mut items) =
                                 comp::Item::try_reclaim_from_block(block, sprite_cfg)
                             {
+                                // Grass in a generated realm drops one of its seeds.
+                                if matches!(
+                                    block.get_sprite(),
+                                    Some(
+                                        SpriteKind::LongGrass
+                                            | SpriteKind::MediumGrass
+                                            | SpriteKind::ShortGrass
+                                    )
+                                ) {
+                                    use rand::RngExt;
+                                    let mut realm_rng = rand::rng();
+                                    let roll: f32 = realm_rng.random();
+                                    let world_pos = vek::Vec2::new(
+                                        sprite_pos.x as f32,
+                                        sprite_pos.y as f32,
+                                    );
+                                    if let Some(seed_id) =
+                                        common::realm_blocks::common_seed_for_position(world_pos, roll)
+                                        && let Ok(seed) = comp::Item::new_from_asset(&seed_id)
+                                    {
+                                        items.clear();
+                                        items.push((1, seed));
+                                    }
+                                }
                                 for item in
                                     flatten_counted_items(&items, &data.ability_map, &data.msm)
                                 {

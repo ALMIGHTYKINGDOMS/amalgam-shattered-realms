@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dock Iron Chain Post",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (78, 88, 111)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

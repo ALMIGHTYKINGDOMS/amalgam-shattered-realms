@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Furnace Brick Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (143, 86, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

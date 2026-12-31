@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Slag Iron Ash Block",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (135, 132, 116)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

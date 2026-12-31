@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Ash Soil Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (70, 46, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

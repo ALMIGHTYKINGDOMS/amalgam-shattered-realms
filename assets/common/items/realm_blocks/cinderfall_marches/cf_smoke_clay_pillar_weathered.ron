@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Smoke Clay Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (111, 88, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

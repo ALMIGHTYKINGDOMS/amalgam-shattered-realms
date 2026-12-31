@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Tin Vein Roof",
+    legacy_description: "Hearthwake Reach: found at the Broken Span walkway.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (150, 165, 169)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Ash Block",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (222, 78, 24)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

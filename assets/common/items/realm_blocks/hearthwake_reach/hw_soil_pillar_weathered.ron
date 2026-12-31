@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Hearth Soil Pillar",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (95, 75, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

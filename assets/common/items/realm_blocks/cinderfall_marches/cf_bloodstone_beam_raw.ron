@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Bloodstone Vein Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (154, 59, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

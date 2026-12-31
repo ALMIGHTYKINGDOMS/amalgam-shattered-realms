@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Smoke Clay Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 74, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

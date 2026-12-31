@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Obsidian Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (28, 14, 27)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

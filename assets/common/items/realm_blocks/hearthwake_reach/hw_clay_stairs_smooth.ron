@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Clay Tile Stairs",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (142, 91, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

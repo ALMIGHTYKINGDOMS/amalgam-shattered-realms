@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Coal Sand Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (47, 67, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

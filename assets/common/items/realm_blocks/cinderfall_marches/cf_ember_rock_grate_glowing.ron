@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ember Rock Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (115, 51, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Obsidian Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (26, 32, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

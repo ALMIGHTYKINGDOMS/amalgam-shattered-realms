@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Basalt Stone Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (89, 81, 81)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

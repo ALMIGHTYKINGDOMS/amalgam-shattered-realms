@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Furnace Brick Ash Block",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (161, 93, 48)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

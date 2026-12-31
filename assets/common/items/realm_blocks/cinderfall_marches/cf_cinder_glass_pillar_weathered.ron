@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Cinder Glass Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (150, 77, 27)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

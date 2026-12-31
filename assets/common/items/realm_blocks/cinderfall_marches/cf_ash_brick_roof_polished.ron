@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ash Brick Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (136, 65, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Cinder Glass Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (145, 76, 41)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

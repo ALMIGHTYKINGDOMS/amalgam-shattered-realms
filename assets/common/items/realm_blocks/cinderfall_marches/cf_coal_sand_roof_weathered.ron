@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Coal Sand Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (58, 36, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ash Brick Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (144, 62, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

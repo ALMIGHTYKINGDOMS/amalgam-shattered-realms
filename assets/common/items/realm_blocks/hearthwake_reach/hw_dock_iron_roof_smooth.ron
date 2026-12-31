@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Dock Iron Roof",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 112, 91)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

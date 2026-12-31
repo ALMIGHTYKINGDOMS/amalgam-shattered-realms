@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Bloodstone Vein Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (136, 69, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

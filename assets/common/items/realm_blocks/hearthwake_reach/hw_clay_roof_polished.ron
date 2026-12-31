@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Clay Tile Roof",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (158, 98, 81)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

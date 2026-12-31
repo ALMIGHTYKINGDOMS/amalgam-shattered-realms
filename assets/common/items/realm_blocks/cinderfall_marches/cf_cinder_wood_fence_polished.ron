@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Wood Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (95, 48, 26)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

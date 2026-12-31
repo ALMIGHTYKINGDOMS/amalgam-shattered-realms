@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Soot Thatch Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (88, 74, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

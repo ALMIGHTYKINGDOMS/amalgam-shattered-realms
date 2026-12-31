@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Soot Thatch Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (61, 51, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

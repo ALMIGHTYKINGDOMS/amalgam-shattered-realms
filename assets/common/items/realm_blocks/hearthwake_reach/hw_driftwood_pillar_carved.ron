@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Driftwood Pillar",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (136, 132, 102)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

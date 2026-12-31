@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Copper Vein Pillar",
+    legacy_description: "Hearthwake Reach: found at the kelp shallows and breakwater.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (180, 126, 74)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

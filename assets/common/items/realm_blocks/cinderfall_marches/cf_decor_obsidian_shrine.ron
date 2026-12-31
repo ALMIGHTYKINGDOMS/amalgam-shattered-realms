@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Obsidian Shrine",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (41, 43, 27)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

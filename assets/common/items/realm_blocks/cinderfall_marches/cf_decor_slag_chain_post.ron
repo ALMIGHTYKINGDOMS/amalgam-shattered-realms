@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Slag Chain Post",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (128, 113, 115)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

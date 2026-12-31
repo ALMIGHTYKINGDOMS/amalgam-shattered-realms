@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Crystal Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (219, 94, 40)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

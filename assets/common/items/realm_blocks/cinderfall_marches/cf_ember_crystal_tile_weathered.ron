@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (213, 98, 39)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

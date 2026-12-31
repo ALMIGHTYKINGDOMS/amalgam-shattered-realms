@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (225, 89, 33)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

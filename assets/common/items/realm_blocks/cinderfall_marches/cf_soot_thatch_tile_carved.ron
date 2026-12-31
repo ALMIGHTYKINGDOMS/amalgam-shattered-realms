@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Soot Thatch Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (61, 49, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

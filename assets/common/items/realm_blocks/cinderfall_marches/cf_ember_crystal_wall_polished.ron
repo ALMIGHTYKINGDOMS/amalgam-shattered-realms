@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Ember Crystal Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (216, 108, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

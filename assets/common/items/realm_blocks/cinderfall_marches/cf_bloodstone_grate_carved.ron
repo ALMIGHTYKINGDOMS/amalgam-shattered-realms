@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Bloodstone Vein Ember Grate",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (160, 70, 34)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Smoke Clay Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (113, 91, 78)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

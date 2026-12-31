@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Basalt Stone Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the cinder kilns and furnace yard.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (89, 70, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

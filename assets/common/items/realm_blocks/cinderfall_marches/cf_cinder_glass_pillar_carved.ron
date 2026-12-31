@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Cinder Glass Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (144, 82, 54)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

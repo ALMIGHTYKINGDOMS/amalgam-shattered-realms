@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Basalt Stone Furnace Arch",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (81, 69, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

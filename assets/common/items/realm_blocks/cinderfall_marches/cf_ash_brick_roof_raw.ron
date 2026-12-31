@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Ash Brick Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (120, 72, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Carved Sea-Glass Fence",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (77, 164, 160)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

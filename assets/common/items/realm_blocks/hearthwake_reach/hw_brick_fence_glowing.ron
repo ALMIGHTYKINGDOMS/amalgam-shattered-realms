@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Hearth Brick Fence",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (146, 70, 66)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Hearth Soil Slab",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (94, 60, 53)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

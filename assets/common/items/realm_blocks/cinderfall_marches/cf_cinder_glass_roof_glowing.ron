@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Glass Soot Shingle",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (135, 61, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

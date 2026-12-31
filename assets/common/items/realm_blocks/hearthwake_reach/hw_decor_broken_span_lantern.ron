@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Broken Span Lantern",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (80, 90, 122)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Oak Timber Arch",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (122, 73, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Salt Sand Stairs",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (201, 211, 175)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

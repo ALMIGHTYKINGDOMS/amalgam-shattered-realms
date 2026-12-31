@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Smoke Clay Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the cooled lava flows.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (103, 89, 92)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

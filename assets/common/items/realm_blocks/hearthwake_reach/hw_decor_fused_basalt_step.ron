@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Fused Basalt Step",
+    legacy_description: "Hearthwake Reach: found at the forge yard and masonry bench.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (60, 75, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

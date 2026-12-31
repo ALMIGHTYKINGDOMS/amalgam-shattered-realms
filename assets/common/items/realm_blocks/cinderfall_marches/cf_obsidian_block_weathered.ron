@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Obsidian Ash Block",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (37, 54, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

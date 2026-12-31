@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Cinder Glass Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the burned watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 81, 47)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

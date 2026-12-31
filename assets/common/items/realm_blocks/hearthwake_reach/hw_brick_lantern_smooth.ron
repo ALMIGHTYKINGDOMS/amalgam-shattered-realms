@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Hearth Brick Lantern",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (161, 92, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

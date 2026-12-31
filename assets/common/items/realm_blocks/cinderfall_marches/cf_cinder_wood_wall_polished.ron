@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Cinder Wood Basalt Wall",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (73, 44, 61)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

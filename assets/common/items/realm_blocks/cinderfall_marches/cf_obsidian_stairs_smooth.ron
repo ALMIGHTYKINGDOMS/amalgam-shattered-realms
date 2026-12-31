@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Obsidian Cinder Steps",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (41, 51, 35)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

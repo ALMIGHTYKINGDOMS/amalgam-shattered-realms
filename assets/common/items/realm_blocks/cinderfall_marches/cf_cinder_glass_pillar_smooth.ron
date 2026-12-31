@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Cinder Glass Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (153, 71, 47)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

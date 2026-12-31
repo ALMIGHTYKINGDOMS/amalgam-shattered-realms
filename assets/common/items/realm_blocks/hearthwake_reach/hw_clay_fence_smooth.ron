@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Clay Tile Fence",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (159, 95, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

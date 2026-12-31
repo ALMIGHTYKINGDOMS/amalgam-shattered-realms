@@ -60,6 +60,10 @@ make_case_elim!(
         Ice = 0x43,
         ArtLeaves = 0x44,
         // 0x43 <= x < 0x50 is reserved for future tree parts
+        /// Generated realm building block (non-glowing).
+        RealmBlock = 0x50,
+        /// Generated realm building block that lights its area.
+        GlowingRealmBlock = 0x51,
         // Covers all other cases (we sometimes have bizarrely coloured misc blocks, and also we
         // often want to experiment with new kinds of block without allocating them a
         // dedicated block kind.
@@ -315,7 +319,7 @@ impl Block {
     }
 
     #[inline(always)]
-    pub(super) const fn data(&self) -> [u8; 3] { self.data }
+    pub(crate) const fn data(&self) -> [u8; 3] { self.data }
 
     #[inline(always)]
     pub(super) const fn with_data(mut self, data: [u8; 3]) -> Self {
@@ -427,6 +431,9 @@ impl Block {
             BlockKind::Lava => 24,
             BlockKind::GlowingRock | BlockKind::GlowingWeakRock => 10,
             BlockKind::GlowingMushroom => 20,
+            BlockKind::RealmBlock | BlockKind::GlowingRealmBlock => {
+                crate::realm_blocks::glow_for_block(*self)?
+            },
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
                 SpriteKind::Ember | SpriteKind::FireBlock => 20,
@@ -685,7 +692,9 @@ impl Block {
             BlockKind::Rock
             | BlockKind::WeakRock
             | BlockKind::Ice
-            | BlockKind::GlowingWeakRock => Some(ToolKind::Pick),
+            | BlockKind::GlowingWeakRock
+            | BlockKind::RealmBlock
+            | BlockKind::GlowingRealmBlock => Some(ToolKind::Pick),
             _ => self.get_sprite().and_then(|s| s.mine_tool()),
         }
     }
@@ -736,6 +745,9 @@ impl Block {
                 tool: ToolKind::Pick,
                 required_hits: 3,
                 drop: Some("common.items.blocks.ice"),
+            },
+            BlockKind::RealmBlock | BlockKind::GlowingRealmBlock => {
+                return crate::realm_blocks::mining_rule_for_block(*self);
             },
             _ => return None,
         };

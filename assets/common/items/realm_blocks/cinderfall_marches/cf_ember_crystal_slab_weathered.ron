@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ember Crystal Kiln Slab",
+    legacy_description: "Cinderfall Marches: found at the smoke terraces.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (221, 110, 26)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

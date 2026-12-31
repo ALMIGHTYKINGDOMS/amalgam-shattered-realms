@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Oak Timber Arch",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (133, 87, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

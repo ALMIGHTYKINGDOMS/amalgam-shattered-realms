@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Ash Brick Slag Tile",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (115, 62, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

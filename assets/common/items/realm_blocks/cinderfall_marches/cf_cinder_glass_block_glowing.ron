@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Glass Ash Block",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (164, 82, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

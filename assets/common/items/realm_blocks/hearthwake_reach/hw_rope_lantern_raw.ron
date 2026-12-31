@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Rope Fibre Lantern",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (155, 128, 95)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

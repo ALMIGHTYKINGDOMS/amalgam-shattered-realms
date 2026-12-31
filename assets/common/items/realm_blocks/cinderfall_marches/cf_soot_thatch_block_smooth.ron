@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Soot Thatch Ash Block",
+    legacy_description: "Cinderfall Marches: found at the Ember Gate road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (68, 67, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

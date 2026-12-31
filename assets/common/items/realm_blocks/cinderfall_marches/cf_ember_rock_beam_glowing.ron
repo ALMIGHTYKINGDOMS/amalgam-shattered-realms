@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Ember Rock Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (128, 63, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

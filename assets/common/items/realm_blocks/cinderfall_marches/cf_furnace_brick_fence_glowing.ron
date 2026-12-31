@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Furnace Brick Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (151, 103, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

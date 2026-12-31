@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Molten Cinder Wood Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (90, 74, 34)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

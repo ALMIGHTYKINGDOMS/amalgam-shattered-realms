@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Dock Iron Stairs",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (107, 106, 121)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

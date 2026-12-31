@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Kelp Thatch Arch",
+    legacy_description: "Hearthwake Reach: found at the sea-glass cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (123, 143, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

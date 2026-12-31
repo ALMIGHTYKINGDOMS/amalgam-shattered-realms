@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Salt Sand Lantern",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (214, 205, 156)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

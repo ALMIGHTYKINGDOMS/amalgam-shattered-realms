@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Scorched Soot Thatch Smoke Column",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (68, 72, 47)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

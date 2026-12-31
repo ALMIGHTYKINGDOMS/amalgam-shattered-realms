@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Copper Vein Grate",
+    legacy_description: "Hearthwake Reach: found at the old harbour docks.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (181, 105, 83)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

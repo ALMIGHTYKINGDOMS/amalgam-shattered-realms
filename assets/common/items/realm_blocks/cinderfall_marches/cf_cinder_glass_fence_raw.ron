@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Glass Iron Fence",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (146, 92, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

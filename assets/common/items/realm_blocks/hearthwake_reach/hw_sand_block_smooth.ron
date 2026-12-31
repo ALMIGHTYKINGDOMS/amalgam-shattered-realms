@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smooth Salt Sand Block",
+    legacy_description: "Hearthwake Reach: found at the cliff-top watch posts.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (206, 207, 173)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Hearth Soil Pillar",
+    legacy_description: "Hearthwake Reach: found at Hearthwake town and its lantern road.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (98, 85, 59)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

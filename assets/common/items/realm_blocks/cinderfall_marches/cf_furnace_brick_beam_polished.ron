@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glazed Furnace Brick Charred Beam",
+    legacy_description: "Cinderfall Marches: found at the ash fields of Cinderfall.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (161, 73, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

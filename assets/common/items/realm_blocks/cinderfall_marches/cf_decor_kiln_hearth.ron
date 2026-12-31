@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Kiln Hearth",
+    legacy_description: "Cinderfall Marches: found at the old quarry pits.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (139, 72, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

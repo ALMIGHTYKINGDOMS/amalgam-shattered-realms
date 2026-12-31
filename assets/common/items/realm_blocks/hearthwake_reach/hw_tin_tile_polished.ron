@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Polished Tin Vein Floor Tile",
+    legacy_description: "Hearthwake Reach: found at the farm terraces above Hearthwake.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (164, 171, 181)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

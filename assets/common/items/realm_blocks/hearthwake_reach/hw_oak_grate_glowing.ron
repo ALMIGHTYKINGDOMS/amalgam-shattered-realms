@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glowing Oak Timber Grate",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (133, 83, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

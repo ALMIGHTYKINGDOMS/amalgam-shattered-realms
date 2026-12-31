@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Cinder Wood Ash Block",
+    legacy_description: "Cinderfall Marches: found at the bloodstone seams.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (89, 44, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

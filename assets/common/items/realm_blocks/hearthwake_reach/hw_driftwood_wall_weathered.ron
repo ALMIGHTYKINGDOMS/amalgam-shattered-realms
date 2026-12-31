@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Weathered Driftwood Wall",
+    legacy_description: "Hearthwake Reach: found at the Hearthwake coast and tide pools.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (147, 125, 90)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

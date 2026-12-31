@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smoothed Smoke Clay Smoke Column",
+    legacy_description: "Cinderfall Marches: found at Cinderfall town and its slag forges.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (99, 91, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Dock Iron Fence",
+    legacy_description: "Hearthwake Reach: found at the ruined bridge scaffold.",
+    kind: Block((
+        block: (kind: RealmBlock, data: (82, 96, 97)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

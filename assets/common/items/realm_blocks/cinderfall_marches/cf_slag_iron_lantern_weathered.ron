@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Slag Iron Fire Lantern",
+    legacy_description: "Cinderfall Marches: found at the basalt cliffs.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (112, 106, 109)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)
