@@ -19,7 +19,7 @@ use common::{
         object, shockwave,
     },
     figure::Segment,
-    outcome::Outcome,
+    outcome::{Outcome, SurvivalSfxKind},
     resources::{DeltaTime, Time},
     spiral::Spiral2d,
     states::{self, utils::StageSection},
@@ -80,6 +80,24 @@ impl ParticleMgr {
                         ParticleMode::Lightning,
                         *pos + Vec3::new(0.0, 0.0, rng.random_range(0.0..600.0)),
                         *pos,
+                        scene_data,
+                    )
+                });
+            },
+            Outcome::SurvivalSfx { pos, kind } => {
+                let mode = match kind {
+                    SurvivalSfxKind::Plant => ParticleMode::Leaf,
+                    SurvivalSfxKind::Water => ParticleMode::Water,
+                    SurvivalSfxKind::Harvest => ParticleMode::Dust,
+                    SurvivalSfxKind::CookingLoop => ParticleMode::CampfireSmoke,
+                    SurvivalSfxKind::CookingFinish => ParticleMode::Steam,
+                };
+                self.add_particles(scene_data.particles_chance, 8, || {
+                    Particle::new(
+                        Duration::from_millis(600),
+                        time,
+                        mode,
+                        *pos + Vec3::unit_z() * 0.5,
                         scene_data,
                     )
                 });

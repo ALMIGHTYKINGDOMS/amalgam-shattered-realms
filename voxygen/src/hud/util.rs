@@ -94,7 +94,8 @@ pub fn item_text<'a, I: ItemDesc + ?Sized>(
     let (title, desc) = item.i18n(i18n_spec);
     let title = i18n.get_content(&title);
     let mut desc = i18n.get_content(&desc);
-    let def_id = item.item_definition_id().itemdef_id();
+    let item_def_id = item.item_definition_id();
+    let def_id = item_def_id.itemdef_id();
     if let Some(weapon) = common::realm_content::REALM_WEAPONS.iter().find(|weapon| {
         def_id == Some(weapon.id) || weapon.name == title
     }) {

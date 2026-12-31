@@ -513,8 +513,8 @@ pub(super) fn update(
         Rectangle::fill_with([8.0, 8.0], Color::Rgba(1.0, 0.82, 0.25, 1.0))
             .top_left_with_margins_on(
                 ids.boss_dungeon_map_bg,
-                (way_y * 18.0).clamp(4.0, 22.0),
-                (way_x * 130.0).clamp(4.0, 136.0),
+                (way_y * 18.0).clamp(4.0, 22.0) as f64,
+                (way_x * 130.0).clamp(4.0, 136.0) as f64,
             )
             .set(ids.boss_dungeon_map_way, ui);
         if notice.lift_unlocked {
