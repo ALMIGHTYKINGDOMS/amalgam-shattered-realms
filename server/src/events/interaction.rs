@@ -1044,13 +1044,11 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 if !claim_kingdom.can_build(uuid) {
                     reject!(TerrainEditRejectReason::ClaimDenied);
                 }
-                if claim_kingdom.contains_farm(ev.pos)
-                    || claim_kingdom.farms.len() as u32
-                        >= kingdom_config.max_farms_per_claim
-                {
-                    reject!(TerrainEditRejectReason::ClaimLimitReached);
+                let claim_name = claim_kingdom.name.clone();
+                if let Err(error) = kingdoms.add_farm(uuid, ev.pos) {
+                    reject!(claim_error_to_reject_reason(error));
                 }
-                farm_kingdom_name = Some(claim_kingdom.name.clone());
+                farm_kingdom_name = Some(claim_name);
             }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
@@ -1089,6 +1087,9 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 Err(reason) => {
                     if is_banner {
                         kingdoms.disband_at_banner(ev.pos);
+                    }
+                    if is_farm {
+                        kingdoms.remove_farm_at(ev.pos);
                     }
                     reject!(reason);
                 },
@@ -1136,26 +1137,17 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
             } else if is_farm {
-                if let Some(uuid) = player.map(|player| player.uuid()) {
-                    match kingdoms.add_farm(uuid, ev.pos) {
-                        Ok(_) => {
-                            if let Some(name) = farm_kingdom_name {
-                                if let Some(client) = client {
-                                    client.send_fallible(ServerGeneral::server_msg(
-                                        ChatType::CommandInfo,
-                                        Content::localized_with_args(
-                                            "command-kingdom-farm-placed",
-                                            [("kingdom", name)],
-                                        ),
-                                    ));
-                                }
-                            }
-                            broadcast_kingdom_views(&kingdoms, &players, &clients);
-                        },
-                        Err(error) => {
-                            warn!(?error, ?ev.pos, "Could not register farm plot after placement");
-                        },
+                if let Some(name) = farm_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-farm-placed",
+                                [("kingdom", name)],
+                            ),
+                        ));
                     }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
             }
             if let Some(client) = client {

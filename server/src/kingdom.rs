@@ -282,6 +282,13 @@ impl KingdomManager {
                 return Err(ClaimError::ClaimTooClose);
             }
         }
+        if kingdom
+            .farms
+            .iter()
+            .any(|farm| !candidate.contains(*farm))
+        {
+            return Err(ClaimError::FarmsOutsideClaim);
+        }
         Ok(kingdom.id)
     }
 
@@ -579,6 +586,7 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::ClaimLimitReached => "command-kingdom-error-claim_limit",
         ClaimError::ClaimTooClose => "command-kingdom-error-too_close",
         ClaimError::InvalidClaimSize => "command-kingdom-error-invalid_size",
+        ClaimError::FarmsOutsideClaim => "command-kingdom-error-farms_outside",
         ClaimError::FarmLimitReached => "command-kingdom-error-farm_limit",
         ClaimError::VillagerLimitReached => "command-kingdom-error-villager_limit",
         ClaimError::InsufficientTreasury => "command-kingdom-error-treasury",
@@ -601,7 +609,7 @@ pub fn claim_error_to_reject_reason(error: ClaimError) -> TerrainEditRejectReaso
         ClaimError::ClaimTooClose => TerrainEditRejectReason::ClaimTooClose,
         ClaimError::NoClaim => TerrainEditRejectReason::ClaimRequired,
         ClaimError::FarmLimitReached => TerrainEditRejectReason::ClaimLimitReached,
-        ClaimError::StorageUnavailable => TerrainEditRejectReason::ClaimLimitReached,
+        ClaimError::StorageUnavailable => TerrainEditRejectReason::StorageUnavailable,
         _ => TerrainEditRejectReason::ClaimDenied,
     }
 }
@@ -695,6 +703,12 @@ mod tests {
             Err(ClaimError::ClaimTooClose)
         );
         assert_eq!(manager.resize_claim(owner_a, 25), Ok(25));
+        // A resize cannot leave existing farm plots outside the claim.
+        manager.add_farm(owner_a, Vec3::new(20, 0, 64)).unwrap();
+        assert_eq!(
+            manager.resize_claim(owner_a, 16),
+            Err(ClaimError::FarmsOutsideClaim)
+        );
         // Spawning with an excessive size is clamped to the maximum.
         let owner_c = Uuid::new_v4();
         let clamped = manager

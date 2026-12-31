@@ -236,7 +236,9 @@ impl Widget for KingdomPanel<'_> {
                 .set(state.ids.texts[i], ui);
         }
 
-        if self.view.is_some()
+        if self
+            .view
+            .is_some_and(|view| matches!(view.viewer_role, Some(KingdomRole::Owner | KingdomRole::Officer)))
             && Button::image(self.imgs.pixel)
                 .w_h(190.0, 28.0)
                 .bottom_left_with_margins_on(state.ids.bg, 14.0, 14.0)

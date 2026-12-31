@@ -420,6 +420,7 @@ pub enum ClaimError {
     ClaimLimitReached,
     ClaimTooClose,
     InvalidClaimSize,
+    FarmsOutsideClaim,
     FarmLimitReached,
     VillagerLimitReached,
     InsufficientTreasury,

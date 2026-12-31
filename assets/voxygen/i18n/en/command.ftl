@@ -372,6 +372,7 @@ command-kingdom-error-already_in_kingdom = You already belong to a kingdom. One 
 command-kingdom-error-claim_limit = Your kingdom has reached its claim or farm limit.
 command-kingdom-error-too_close = Too close to another kingdom's claim.
 command-kingdom-error-invalid_size = That claim size is outside the allowed limits.
+command-kingdom-error-farms_outside = That claim size would leave existing farm plots outside the claim.
 command-kingdom-error-farm_limit = Your kingdom cannot place another farm plot.
 command-kingdom-error-villager_limit = Your kingdom has reached its villager limit.
 command-kingdom-error-treasury = The treasury does not have enough coins.
