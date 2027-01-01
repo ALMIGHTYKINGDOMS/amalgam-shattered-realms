@@ -644,8 +644,6 @@ impl FigureReadData<'_> {
                 self.is_mounts.maybe(),
                 self.is_volume_riders.maybe(),
                 self.volume_riders.maybe(),
-                self.colliders.maybe(),
-                self.heads.maybe(),
             ),
         )
             .join()
@@ -674,8 +672,6 @@ impl FigureReadData<'_> {
                         is_mount,
                         is_volume_rider,
                         volume_riders,
-                        collider,
-                        heads,
                     ),
                 )| FigureUpdateParams {
                     entity,
@@ -700,8 +696,8 @@ impl FigureReadData<'_> {
                     is_mount,
                     is_volume_rider,
                     volume_riders,
-                    collider,
-                    heads,
+                    collider: self.colliders.get(entity),
+                    heads: self.heads.get(entity),
                 },
             )
     }

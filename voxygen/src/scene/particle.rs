@@ -38,6 +38,9 @@ use std::{
 };
 use vek::*;
 
+/// Number of crack overlay stages used by the mining particle effect.
+const CRACK_STAGES: u8 = 4;
+
 pub struct ParticleMgr {
     /// keep track of lifespans
     particles: Vec<Particle>,
@@ -138,7 +141,7 @@ impl ParticleMgr {
             crack.b as f32 / 255.0,
         );
         let center = pos.map(|e| e as f32 + 0.5);
-        let amount = usize::from(stage.min(mining::CRACK_STAGES)) + 2;
+        let amount = usize::from(stage.min(CRACK_STAGES)) + 2;
         let time = scene_data.state.get_time();
         self.add_particles(scene_data.particles_chance, amount, || {
             let offset = Vec3::new(
@@ -428,7 +431,7 @@ impl ParticleMgr {
                 if time - entry.1 > 8.0 {
                     *entry = (0, time);
                 }
-                entry.0 = (entry.0 + 1).min(mining::CRACK_STAGES);
+                entry.0 = (entry.0 + 1).min(CRACK_STAGES);
                 entry.1 = time;
                 let stage = if *stage_changed { entry.0 } else { entry.0.max(1) };
                 self.spawn_crack_overlay(scene_data, *pos, &profile, stage, &mut rng);

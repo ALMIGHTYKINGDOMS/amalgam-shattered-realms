@@ -149,6 +149,7 @@ fn color_key(rgb: (u8, u8, u8)) -> u32 {
 
 #[derive(Clone, Copy)]
 struct LibraryRuntime {
+    id: &'static str,
     item_id: &'static str,
     glows: bool,
     tool: ToolKind,
@@ -173,6 +174,7 @@ fn registry() -> &'static hashbrown::HashMap<u32, LibraryRuntime> {
             map.insert(
                 color_key(color),
                 LibraryRuntime {
+                    id: def.id.as_str(),
                     item_id,
                     glows: def.glows,
                     tool: parse_tool(&def.tool),
@@ -192,6 +194,12 @@ fn runtime_for(block: Block) -> Option<LibraryRuntime> {
     registry()
         .get(&color_key((color.r, color.g, color.b)))
         .copied()
+}
+
+/// Library block id for a placed overworld library block.
+pub fn id_for_block(block: Block) -> Option<&'static str> {
+    let runtime = runtime_for(block)?;
+    Some(runtime.id)
 }
 
 /// Mining rule for a placed overworld library block.

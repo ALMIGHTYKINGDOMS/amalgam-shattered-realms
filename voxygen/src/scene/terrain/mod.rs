@@ -257,6 +257,7 @@ fn mesh_worker(
     sprite_render_state: &SpriteRenderState,
 ) -> MeshWorkerResponse {
     span!(_guard, "mesh_worker");
+    let _perf = common::engine::perf::scope(&common::engine::perf::CHUNK_MESH);
     let blocks_of_interest = BlocksOfInterest::from_blocks(
         chunk.iter_changed().map(|(pos, block)| (pos, *block)),
         chunk.meta().river_velocity(),
