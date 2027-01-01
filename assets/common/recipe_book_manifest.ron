@@ -380,6 +380,24 @@
         era: Steel,
         craft_sprite: Some(Forge),
     ),
+    "velorite_ingot": (
+        output: ("common.items.mineral.ingot.velorite", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.velorite"), 2, false),
+            (Item("common.items.mineral.ore.coal"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Forge),
+    ),
+    "lodestone_ingot": (
+        output: ("common.items.mineral.ingot.lodestone", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.lodestone"), 2, false),
+            (Item("common.items.mineral.ore.coal"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Forge),
+    ),
     "steel_ingot": (
         output: ("common.items.mineral.ingot.steel", 1),
         inputs: [
@@ -2002,7 +2020,7 @@
     "velorite_chest": (
         output: ("common.items.armor.mail.velorite.chest", 1),
         inputs: [
-            (Item("common.items.mineral.ore.veloritefrag"), 14, false),
+            (Item("common.items.mineral.ingot.velorite"), 14, false),
             (Item("common.items.crafting_ing.cloth.wool"), 7, false),
             (Item("common.items.mineral.gem.sapphire"), 7, false),
         ],
@@ -2012,7 +2030,7 @@
     "lodestone_chest": (
         output: ("common.items.armor.mail.lodestone.chest", 1),
         inputs: [
-            (Item("common.items.mineral.ingot.bloodsteel"), 14, false),
+            (Item("common.items.mineral.ingot.lodestone"), 14, false),
             (Item("common.items.crafting_ing.cloth.wool"), 7, false),
             (Item("common.items.mineral.gem.sapphire"), 7, false),
         ],
@@ -2050,7 +2068,7 @@
     "velorite_pants": (
         output: ("common.items.armor.mail.velorite.pants", 1),
         inputs: [
-            (Item("common.items.mineral.ore.veloritefrag"), 12, false),
+            (Item("common.items.mineral.ingot.velorite"), 12, false),
             (Item("common.items.crafting_ing.cloth.wool"), 7, false),
             (Item("common.items.mineral.gem.sapphire"), 6, false),
         ],
@@ -2060,7 +2078,7 @@
     "lodestone_pants": (
         output: ("common.items.armor.mail.lodestone.pants", 1),
         inputs: [
-            (Item("common.items.mineral.ingot.bloodsteel"), 12, false),
+            (Item("common.items.mineral.ingot.lodestone"), 12, false),
             (Item("common.items.crafting_ing.cloth.wool"), 7, false),
             (Item("common.items.mineral.gem.sapphire"), 6, false),
         ],
@@ -2090,7 +2108,7 @@
     "velorite_head": (
         output: ("common.items.armor.mail.velorite.head", 1),
         inputs: [
-            (Item("common.items.mineral.ore.veloritefrag"), 7, false),
+            (Item("common.items.mineral.ingot.velorite"), 7, false),
             (Item("common.items.crafting_ing.cloth.wool"), 6, false),
             (Item("common.items.mineral.ingot.silver"), 6, false),
         ],
@@ -2100,7 +2118,7 @@
     "lodestone_head": (
         output: ("common.items.armor.mail.lodestone.head", 1),
         inputs: [
-            (Item("common.items.mineral.ingot.bloodsteel"), 7, false),
+            (Item("common.items.mineral.ingot.lodestone"), 7, false),
             (Item("common.items.crafting_ing.cloth.wool"), 6, false),
             (Item("common.items.mineral.ingot.silver"), 6, false),
         ],

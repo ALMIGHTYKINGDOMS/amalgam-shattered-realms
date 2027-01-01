@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Velorite Ingot",
+    legacy_description: "A purple-glowing bar of refined velorite. Epic tier metal.",
+    kind: Ingredient(
+        descriptor: "Velorite",
+    ),
+    quality: Epic,
+    tags: [MaterialKind(Metal), Material(Velorite)],
+)

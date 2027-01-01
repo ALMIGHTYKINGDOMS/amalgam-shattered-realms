@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Lodestone Ingot",
+    legacy_description: "A heavy grey bar of refined lodestone. Legendary tier metal.",
+    kind: Ingredient(
+        descriptor: "Lodestone",
+    ),
+    quality: Legendary,
+    tags: [MaterialKind(Metal), Material(Lodestone)],
+)

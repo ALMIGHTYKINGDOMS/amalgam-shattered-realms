@@ -126,6 +126,7 @@ pub enum Material {
     Steel,
     Cobalt,
     Bloodsteel,
+    Lodestone,
     Silver,
     Gold,
     Orichalcum,
@@ -175,6 +176,7 @@ impl Material {
             | Material::Steel
             | Material::Cobalt
             | Material::Bloodsteel
+            | Material::Lodestone
             | Material::Silver
             | Material::Gold
             | Material::Orichalcum => MaterialKind::Metal,
@@ -224,6 +226,7 @@ impl Material {
             Material::Steel => Some("common.items.mineral.ingot.steel"),
             Material::Cobalt => Some("common.items.mineral.ingot.cobalt"),
             Material::Bloodsteel => Some("common.items.mineral.ingot.bloodsteel"),
+            Material::Lodestone => Some("common.items.mineral.ingot.lodestone"),
             Material::Silver => Some("common.items.mineral.ingot.silver"),
             Material::Gold => Some("common.items.mineral.ingot.gold"),
             Material::Orichalcum => Some("common.items.mineral.ingot.orichalcum"),

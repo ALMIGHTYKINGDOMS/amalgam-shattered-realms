@@ -8,7 +8,7 @@ ItemDef(
     seam_traits: [Tidetouched, Stonewrought, Seamweaver],
     quality: Legendary,
     tags: [
-        Material(Bloodsteel),
-        SalvageInto(Bloodsteel, 2),
+        Material(Lodestone),
+        SalvageInto(Lodestone, 2),
     ],
 )
