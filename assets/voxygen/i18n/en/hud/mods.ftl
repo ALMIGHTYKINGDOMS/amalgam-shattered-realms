@@ -1,0 +1,15 @@
+hud-mods-title = Mods
+hud-mods-order_note = Load order (top loads first)
+hud-mods-empty = No mods loaded.
+hud-mods-row = { $name }
+hud-mods-by = by { $author }
+hud-mods-loaded = Loaded
+hud-mods-off_status = Disabled
+hud-mods-broken = Broken
+hud-mods-on = On
+hud-mods-off = Off
+hud-mods-up = Up
+hud-mods-down = Down
+hud-mods-more = More...
+hud-mods-reload = Reload
+hud-mods-close = Close
