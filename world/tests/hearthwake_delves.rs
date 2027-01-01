@@ -89,14 +89,20 @@ fn ten_hearthwake_biome_delves_generate_their_own_tiered_rooms() {
             total
         );
         tiers_seen.insert(total);
-        assert_eq!(instance.boss().id, delve_shard_boss(def).expect("shard boss").id);
-        assert_eq!(instance.boss().kind, BossKind::StoryBoss);
-        let boss = delve_boss_def(def);
-        assert!(
-            BOSSES.iter().any(|row| row.id == boss.id && row.realm == REALM_HEARTHWAKE),
-            "{} boss must be a Hearthwake boss",
-            def.id
-        );
+        if total == 50 {
+            assert_eq!(instance.boss().id, "forge_heart_warden");
+            assert_eq!(delve_boss_def(def).id, "forge_heart_warden");
+            assert_eq!(instance.boss().kind, BossKind::MiniBoss);
+        } else {
+            assert_eq!(instance.boss().id, delve_shard_boss(def).expect("shard boss").id);
+            assert_eq!(instance.boss().kind, BossKind::StoryBoss);
+            let boss = delve_boss_def(def);
+            assert!(
+                BOSSES.iter().any(|row| row.id == boss.id && row.realm == REALM_HEARTHWAKE),
+                "{} boss must be a Hearthwake boss",
+                def.id
+            );
+        }
         let mob_ids: HashSet<&str> = delve_mobs(def).iter().map(|mob| mob.id).collect();
         assert!(!mob_ids.is_empty(), "{} needs Hearthwake mobs", def.id);
 

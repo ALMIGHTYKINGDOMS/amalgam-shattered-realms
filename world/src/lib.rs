@@ -351,7 +351,11 @@ impl World {
                             .with_desc(common::bosses::boss_desc_content(boss))
                             .with_quest_flag(true)
                     }))
-                    .chain(common::bosses::REALM_PORTALS.iter().map(|portal| {
+                    .chain(
+                        common::bosses::REALM_PORTALS
+                            .iter()
+                            .filter(|portal| portal.realm != common::bosses::REALM_HEARTHWAKE)
+                            .map(|portal| {
                         Marker::at(Vec2::new(portal.frame_pos[0] as f32, portal.frame_pos[1] as f32))
                             .with_kind(MarkerKind::Unknown)
                             .with_label(Content::Plain(format!(
@@ -359,7 +363,8 @@ impl World {
                                 portal.name
                             )))
                             .with_quest_flag(true)
-                    }))
+                    }),
+                    )
                     .chain(
                         common::bosses::REALMS
                             .iter()
@@ -400,9 +405,10 @@ impl World {
                     .chain(
                         common::delves::DELVES
                             .iter()
+                            .filter(|delve| delve.realm != common::bosses::REALM_HEARTHWAKE)
                             .map(|delve| common::delves::delve_marker(delve, false)),
                     )
-                    .chain(common::realm_hearthwake::world::hearthwake_map_markers())
+                    .chain(common::realm_hearthwake::world::hearthwake_map_layer().markers())
                     .chain(self.overworld_features.markers())
                     .chain(self.overworld_places.markers())
                     .chain(self.dungeons.markers())

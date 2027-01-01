@@ -41,6 +41,8 @@ pub enum VillagerJob {
     Innkeeper,
     Priest,
     TownCrier,
+    /// Tends the hearths, lamps and ovens of Hearthwake Reach.
+    Hearthkeeper,
     /// The ruler of Hearthwake Capital. Only the capital roster has one.
     Ruler,
 }
@@ -62,6 +64,7 @@ impl VillagerJob {
             Self::Innkeeper => "innkeeper",
             Self::Priest => "priest",
             Self::TownCrier => "town_crier",
+            Self::Hearthkeeper => "hearthkeeper",
             Self::Ruler => "ruler",
         }
     }
@@ -80,6 +83,7 @@ impl VillagerJob {
             Self::Innkeeper => "Innkeeper",
             Self::Priest => "Priest",
             Self::TownCrier => "Town Crier",
+            Self::Hearthkeeper => "Hearthkeeper",
             Self::Ruler => "Ruler",
         }
     }
@@ -96,7 +100,30 @@ impl VillagerJob {
             Self::Merchant => "common.loadout.village.merchant",
             Self::Priest => "common.loadout.village.alchemist",
             Self::TownCrier => "common.loadout.village.villager",
+            Self::Hearthkeeper => "common.loadout.village.farmer",
             Self::Ruler => "common.loadout.village.guard",
+        }
+    }
+
+    /// Loadout asset for this job. Hearthwake Reach jobs use their own realm
+    /// loadouts with Hearthwake Reach armour, never an overworld villager copy.
+    pub fn loadout_asset_for(self, realm: RealmStyle) -> &'static str {
+        if realm != RealmStyle::Hearthwake {
+            return self.loadout_asset();
+        }
+        match self {
+            Self::Farmer | Self::Woodcutter => "common.loadout.hearthwake.farmer",
+            Self::Blacksmith => "common.loadout.hearthwake.blacksmith",
+            Self::Baker | Self::Innkeeper => "common.loadout.hearthwake.innkeeper",
+            Self::Butcher => "common.loadout.hearthwake.butcher",
+            Self::Fisherman => "common.loadout.hearthwake.fisher",
+            Self::Miner => "common.loadout.hearthwake.miner",
+            Self::Guard => "common.loadout.hearthwake.guard",
+            Self::Merchant => "common.loadout.hearthwake.merchant",
+            Self::Priest => "common.loadout.hearthwake.priest",
+            Self::TownCrier => "common.loadout.hearthwake.crier",
+            Self::Hearthkeeper => "common.loadout.hearthwake.hearthkeeper",
+            Self::Ruler => "common.loadout.hearthwake.steward",
         }
     }
 
@@ -115,6 +142,7 @@ impl VillagerJob {
             Self::Innkeeper => "Rest your feet. A bed and a hot meal are ready.",
             Self::Priest => "May the light keep you on the road.",
             Self::TownCrier => "Hear the news of the realm!",
+            Self::Hearthkeeper => "I keep the hearth fires and street lamps burning warm.",
             Self::Ruler => "I am the Steward of Hearthwake Reach. Stand tall; the realm is counting on you.",
         }
     }
@@ -172,6 +200,10 @@ impl VillagerJob {
             Self::Priest => &[
                 TradeOffer { item: "common.items.consumable.potion_minor", stock: 6, price: 12 },
                 TradeOffer { item: "common.items.consumable.potion_med", stock: 2, price: 28 },
+            ],
+            Self::Hearthkeeper => &[
+                TradeOffer { item: "common.items.survival.hearthwake_reach.hearthwake_long_ale", stock: 12, price: 7 },
+                TradeOffer { item: "common.items.survival.hearthwake_reach.hearth_salt_bread", stock: 16, price: 5 },
             ],
             Self::Guard | Self::TownCrier | Self::Ruler => &[],
         }
@@ -427,6 +459,40 @@ const LAST_NAMES: &[&str] = &[
     "Smith", "Thorn", "Under", "Vale", "Ward", "Yew", "Frost", "Stone", "Rook", "Bell",
 ];
 
+/// Hearthwake Reach names use hearth, ember and old-march roots, not the
+/// overworld name pools.
+const HEARTHWAKE_FIRST_NAMES: &[&str] = &[
+    "Aldric", "Brina", "Cael", "Dagna", "Edda", "Fenn", "Galra", "Haldor", "Ilsa", "Jorun",
+    "Kaela", "Lorne", "Mira", "Nolan", "Orla", "Pell", "Quenna", "Rurik", "Sela", "Torval",
+    "Una", "Varek", "Wilda", "Yrsa",
+];
+const HEARTHWAKE_LAST_NAMES: &[&str] = &[
+    "Ashford", "Bellow", "Cinder", "Dunhollow", "Emberly", "Firth", "Glimmer", "Hearthstone",
+    "Ironbell", "Kettle", "Lantern", "Moss", "Oakhand", "Pine", "Ridge", "Smoke", "Thatch",
+    "Vale", "Wick", "Warmwell",
+];
+
+/// Short realm dialogue for a Hearthwake worker. Every job has its own line.
+fn hearthwake_voice_line(job: VillagerJob, place_name: &str) -> String {
+    let line = match job {
+        VillagerJob::Farmer => "The terraces are coming in warm and full. Hearthwake soil feeds us all.",
+        VillagerJob::Blacksmith => "Hear that ring? Every blade I forge is quenched in Hearthwake embers.",
+        VillagerJob::Baker => "Fresh salt bread from the hearth oven. Sit, eat, and warm your hands.",
+        VillagerJob::Butcher => "Good smoky cuts today, dried over the old hearth smoke.",
+        VillagerJob::Fisherman => "The tide glass runs clear past the cliffs. My net is full.",
+        VillagerJob::Miner => "I cut copper and hearthstone from the hills. Want to see the ore?",
+        VillagerJob::Woodcutter => "Emberbark timber burns slow and sweet. Best wood in the Reach.",
+        VillagerJob::Guard => "Rest easy. The Lantern Watch keeps the gate and the hearths safe.",
+        VillagerJob::Merchant => "Hearthwake cloth, smoked food, warm iron. Fair coin for realm goods.",
+        VillagerJob::Innkeeper => "Come in from the ash wind. There is a fire, a bed and long ale waiting.",
+        VillagerJob::Priest => "May the First Flame keep your hearth bright and your road warm.",
+        VillagerJob::TownCrier => "Hear the news of the Reach! The Steward keeps the gate, and the Lantern Watch stands ready.",
+        VillagerJob::Hearthkeeper => "I walk the streets at dusk and wake every lamp and hearth in the city.",
+        VillagerJob::Ruler => "I am the Steward of Hearthwake Reach. Stand tall; the realm is counting on you.",
+    };
+    format!("{} ({}.)", line, place_name)
+}
+
 fn mix(mut x: u32, tag: u32) -> u32 {
     x ^= tag.wrapping_mul(0x9e37_79b9);
     x = (x ^ (x >> 16)).wrapping_mul(0x7feb_352d);
@@ -552,6 +618,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(q(1, 4), 0),
             VillagerJob::Priest => Vec2::new(0, -q(1, 4)),
             VillagerJob::TownCrier => Vec2::new(0, q(1, 8) + (index as i32 % 2)),
+            VillagerJob::Hearthkeeper => Vec2::new(-q(1, 4), q(1, 4)),
             VillagerJob::Ruler => Vec2::new(0, 0),
         };
     }
@@ -572,6 +639,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => well + Vec2::new(-3, 3),
             VillagerJob::Priest => well + Vec2::new(3, -2),
             VillagerJob::TownCrier => Vec2::new(2, 2),
+            VillagerJob::Hearthkeeper => Vec2::new(4, 4),
             VillagerJob::Ruler => Vec2::new(0, 0),
         },
         PlaceKind::Town => match job {
@@ -587,6 +655,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(27, 27),
             VillagerJob::Priest => Vec2::new(-27, -27),
             VillagerJob::TownCrier => Vec2::new(0, -4),
+            VillagerJob::Hearthkeeper => Vec2::new(6, 4),
             VillagerJob::Ruler => Vec2::new(0, -4),
         },
         PlaceKind::City | PlaceKind::Capital => match job {
@@ -604,6 +673,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(12, 12),
             VillagerJob::Priest => Vec2::new(-46, -46),
             VillagerJob::TownCrier => Vec2::new(0, -6),
+            VillagerJob::Hearthkeeper => Vec2::new(-6, 6),
             VillagerJob::Ruler => Vec2::new(0, -10),
         },
         PlaceKind::Farmstead => match job {
@@ -660,10 +730,15 @@ fn job_roster(info: &PlaceInfo, count: usize) -> Vec<VillagerJob> {
                 VillagerJob::TownCrier,
                 VillagerJob::Priest,
                 VillagerJob::Blacksmith,
+                VillagerJob::Hearthkeeper,
             ];
             for i in 0..count {
                 jobs.push(if i < VILLAGER_JOBS.len() {
-                    VILLAGER_JOBS[i]
+                    if info.realm == RealmStyle::Hearthwake && i == VILLAGER_JOBS.len() - 1 {
+                        VillagerJob::Hearthkeeper
+                    } else {
+                        VILLAGER_JOBS[i]
+                    }
                 } else {
                     extra[(i - VILLAGER_JOBS.len()) % extra.len()]
                 });
@@ -700,8 +775,13 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
             }
             let home = info.voxel(home_off);
             let work = info.voxel(work_offset(info, job, i));
-            let first = FIRST_NAMES[mix(seed, i as u32 * 13 + 1) as usize % FIRST_NAMES.len()];
-            let last = LAST_NAMES[mix(seed, i as u32 * 29 + 7) as usize % LAST_NAMES.len()];
+            let (first_pool, last_pool) = if realm == RealmStyle::Hearthwake {
+                (HEARTHWAKE_FIRST_NAMES, HEARTHWAKE_LAST_NAMES)
+            } else {
+                (FIRST_NAMES, LAST_NAMES)
+            };
+            let first = first_pool[mix(seed, i as u32 * 13 + 1) as usize % first_pool.len()];
+            let last = last_pool[mix(seed, i as u32 * 29 + 7) as usize % last_pool.len()];
             let mut name = format!("{first} {last}");
             if !used_names.insert(name.clone()) {
                 name = format!("{first} {last} {}", i + 1);
@@ -718,16 +798,21 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 dusk_hour: 18 + shift,
                 sleep_hour: 20 + shift,
             };
-            let mut voice = format!("{} {}", job.voice_line(), format!("Welcome to {}.", info.name));
-            if job == VillagerJob::TownCrier {
-                voice = format!(
-                    "Hear the news of {}! Quests, markets and guard reports are posted near the square.",
-                    info.name
-                );
-            }
-            if realm.label() != "Greenwood" && !RealmStyle::keeps_uniform(job) {
-                voice.push_str(&format!(" Fine {} cloth, made here.", realm.label()));
-            }
+            let voice = if realm == RealmStyle::Hearthwake {
+                hearthwake_voice_line(job, &info.name)
+            } else {
+                let mut voice = format!("{} {}", job.voice_line(), format!("Welcome to {}.", info.name));
+                if job == VillagerJob::TownCrier {
+                    voice = format!(
+                        "Hear the news of {}! Quests, markets and guard reports are posted near the square.",
+                        info.name
+                    );
+                }
+                if realm.label() != "Greenwood" && !RealmStyle::keeps_uniform(job) {
+                    voice.push_str(&format!(" Fine {} cloth, made here.", realm.label()));
+                }
+                voice
+            };
             Villager {
                 id: format!("{}#{i:03}", info.id),
                 place_id: info.id.clone(),
@@ -926,6 +1011,14 @@ mod tests {
     fn hearthwake_places_have_jobs_homes_and_realm_clothes() {
         let infos = hearthwake_place_infos(|_| 70);
         assert_eq!(infos.len(), 3);
+        assert_eq!(
+            crate::realm_hearthwake::world::HEARTHWAKE_PLACES
+                .iter()
+                .filter(|p| p.kind == crate::realm_hearthwake::world::HearthPlaceKind::Capital)
+                .count(),
+            1,
+            "Hearthwake has exactly one capital"
+        );
         let capital = infos
             .iter()
             .find(|info| info.kind == PlaceKind::Capital)
@@ -949,7 +1042,35 @@ mod tests {
                 assert!((work - center).magnitude() <= info.radius as f32 + 1.0);
                 assert_ne!(person.home, person.work);
                 assert!(!person.voice.is_empty());
+                assert!(
+                    !person.voice.contains("Welcome to"),
+                    "Hearthwake voice must use realm dialogue, got {}",
+                    person.voice
+                );
+                let loadout = person.job.loadout_asset_for(RealmStyle::Hearthwake);
+                assert!(
+                    loadout.starts_with("common.loadout.hearthwake."),
+                    "Hearthwake job {:?} uses overworld loadout {loadout}",
+                    person.job
+                );
+                let rel = loadout
+                    .trim_start_matches("common.loadout.")
+                    .replace('.', "/")
+                    + ".ron";
+                let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../assets/common/loadout")
+                    .join(rel);
+                assert!(path.is_file(), "missing Hearthwake loadout {}", path.display());
+                if !person.is_ruler() {
+                    let first = person.name.split(' ').next().unwrap_or("");
+                    assert!(
+                        HEARTHWAKE_FIRST_NAMES.contains(&first),
+                        "Hearthwake name uses overworld pool: {}",
+                        person.name
+                    );
+                }
             }
+            assert!(jobs.contains(&VillagerJob::Hearthkeeper));
             assert!(jobs.contains(&VillagerJob::Farmer));
             assert!(jobs.contains(&VillagerJob::Blacksmith));
             assert!(jobs.contains(&VillagerJob::Merchant));

@@ -1094,8 +1094,48 @@ pub fn hearthwake_required_map_markers() -> Vec<Marker> {
                 .with_quest_flag(true),
         );
     }
+    // Named Hearthwake boss lairs so the realm map shows the Ashen Warden,
+    // the tier 50 Forge-Heart lair and the wilds Kiln-Wraith hollow.
+    for boss in crate::bosses::BOSSES
+        .iter()
+        .filter(|boss| boss.realm == crate::bosses::REALM_HEARTHWAKE)
+    {
+        markers.push(
+            Marker::at(Vec2::new(boss.arena_pos[0] as f32, boss.arena_pos[1] as f32))
+                .with_kind(match boss.kind {
+                    crate::bosses::BossKind::StoryBoss => MarkerKind::BossStory,
+                    crate::bosses::BossKind::WorldBoss => MarkerKind::BossWorld,
+                    crate::bosses::BossKind::MiniBoss => MarkerKind::BossMini,
+                })
+                .with_label(Content::Plain(format!("{} ({})", boss.name, boss.arena_place)))
+                .with_desc(Content::Plain(boss.description.to_owned()))
+                .with_quest_flag(true),
+        );
+    }
     markers
 }
+
+/// Hearthwake's own map layer. It carries the capital, settlements, delves,
+/// portal, biome and sky/cave markers, named places and boss lairs so the map
+/// screen is useful inside the realm without overworld markers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HearthwakeMapLayer;
+
+impl HearthwakeMapLayer {
+    pub const fn new() -> Self { Self }
+
+    /// All markers in the Hearthwake map layer.
+    pub fn markers(&self) -> Vec<Marker> { hearthwake_required_map_markers() }
+
+    pub fn marker_count(&self) -> usize { self.markers().len() }
+
+    /// True when the marker belongs to the Hearthwake realm footprint.
+    pub fn contains(&self, wpos: Vec2<f32>) -> bool {
+        hearthwake_contains(wpos.map(|e| e.floor() as i32))
+    }
+}
+
+pub fn hearthwake_map_layer() -> HearthwakeMapLayer { HearthwakeMapLayer }
 
 /// Portal frame built by a player at a fixed spot the player chooses.
 ///
@@ -1399,6 +1439,32 @@ mod tests {
             }));
         }
         assert!(markers.len() >= LAND_BIOMES.len() + SKY_ISLANDS.len() + CAVE_BIOMES.len());
+    }
+
+    #[test]
+    fn hearthwake_map_layer_has_capital_delves_portal_places_and_boss_lairs() {
+        let layer = hearthwake_map_layer();
+        let markers = layer.markers();
+        assert!(layer.marker_count() >= 30);
+        assert!(markers.iter().any(|m| m.kind == MarkerKind::Castle));
+        assert_eq!(
+            markers.iter().filter(|m| m.kind == MarkerKind::Delve).count(),
+            10
+        );
+        assert!(markers.iter().any(|m| {
+            matches!(&m.label, Some(Content::Plain(text)) if text.contains("Ashen Gate"))
+        }));
+        for place in HEARTHWAKE_PLACES {
+            assert!(markers.iter().any(|m| {
+                m.wpos == Vec2::new(place.center[0] as f32, place.center[1] as f32)
+            }));
+        }
+        for boss_name in ["Ashen Warden", "Kiln-Wraith of the Wilds", "Forge-Heart Warden"] {
+            assert!(markers.iter().any(|m| {
+                matches!(&m.label, Some(Content::Plain(text)) if text.contains(boss_name))
+            }), "missing map lair for {boss_name}");
+        }
+        assert!(layer.contains(Vec2::new(115.0, 172.0)));
     }
 
     #[test]

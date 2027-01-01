@@ -886,6 +886,130 @@ const MIRE_CRONE: BossFightDef = BossFightDef {
     enrage_damage_multiplier: BOSS_ENRAGE_DAMAGE_MULTIPLIER,
 };
 
+const KILN_P1: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::GroundPound,
+    BossMoveKind::RangedVolley,
+];
+const KILN_P2: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::GroundPound,
+    BossMoveKind::Charge,
+    BossMoveKind::RangedVolley,
+];
+const KILN_P3: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::GroundPound,
+    BossMoveKind::RangedVolley,
+    BossMoveKind::Signature,
+];
+const KILN_WRAITH: BossFightDef = BossFightDef {
+    phases: &[
+        BossPhaseDef {
+            health_fraction: 1.0,
+            moves: KILN_P1,
+            damage_multiplier: 1.0,
+            speed_multiplier: 1.0,
+            cooldown_multiplier: 1.0,
+            roar_sound: "boss_kiln_roar",
+        },
+        BossPhaseDef {
+            health_fraction: 0.6,
+            moves: KILN_P2,
+            damage_multiplier: 1.2,
+            speed_multiplier: 1.1,
+            cooldown_multiplier: 0.9,
+            roar_sound: "boss_kiln_roar",
+        },
+        BossPhaseDef {
+            health_fraction: 0.3,
+            moves: KILN_P3,
+            damage_multiplier: 1.4,
+            speed_multiplier: 1.18,
+            cooldown_multiplier: 0.8,
+            roar_sound: "boss_kiln_roar",
+        },
+    ],
+    signature: BossSignatureDef {
+        name: "Kiln Ember Burst",
+        sound: "boss_kiln_ember_burst",
+        marker_visual: "kiln_ember_volley",
+        marker_shape: BossMarkerShape::Volley,
+        range_min: 0.0,
+        range_max: 24.0,
+        radius: 2.8,
+        damage_mult: 1.7,
+        windup_secs: 1.1,
+        cooldown_secs: 8.0,
+        shockwave: false,
+    },
+    enrage_fraction: BOSS_ENRAGE_FRACTION,
+    enrage_speed_multiplier: BOSS_ENRAGE_SPEED_MULTIPLIER,
+    enrage_damage_multiplier: BOSS_ENRAGE_DAMAGE_MULTIPLIER,
+};
+
+const FORGE_P1: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::Charge,
+    BossMoveKind::GroundPound,
+];
+const FORGE_P2: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::Charge,
+    BossMoveKind::GroundPound,
+    BossMoveKind::RangedVolley,
+];
+const FORGE_P3: &[BossMoveKind] = &[
+    BossMoveKind::MeleeSlam,
+    BossMoveKind::GroundPound,
+    BossMoveKind::RangedVolley,
+    BossMoveKind::Signature,
+];
+const FORGE_HEART_WARDEN: BossFightDef = BossFightDef {
+    phases: &[
+        BossPhaseDef {
+            health_fraction: 1.0,
+            moves: FORGE_P1,
+            damage_multiplier: 1.0,
+            speed_multiplier: 1.0,
+            cooldown_multiplier: 1.0,
+            roar_sound: "boss_forge_roar",
+        },
+        BossPhaseDef {
+            health_fraction: 0.65,
+            moves: FORGE_P2,
+            damage_multiplier: 1.25,
+            speed_multiplier: 1.06,
+            cooldown_multiplier: 0.9,
+            roar_sound: "boss_forge_roar",
+        },
+        BossPhaseDef {
+            health_fraction: 0.3,
+            moves: FORGE_P3,
+            damage_multiplier: 1.5,
+            speed_multiplier: 1.14,
+            cooldown_multiplier: 0.8,
+            roar_sound: "boss_forge_roar",
+        },
+    ],
+    signature: BossSignatureDef {
+        name: "Forge-Heart Quake",
+        sound: "boss_forge_heart_quake",
+        marker_visual: "forge_heart_ring",
+        marker_shape: BossMarkerShape::Ring,
+        range_min: 0.0,
+        range_max: 14.0,
+        radius: 10.0,
+        damage_mult: 2.0,
+        windup_secs: 1.3,
+        cooldown_secs: 9.0,
+        shockwave: true,
+    },
+    enrage_fraction: BOSS_ENRAGE_FRACTION,
+    enrage_speed_multiplier: BOSS_ENRAGE_SPEED_MULTIPLIER,
+    enrage_damage_multiplier: BOSS_ENRAGE_DAMAGE_MULTIPLIER,
+};
+
 const SLAG_HOUND_P1: &[BossMoveKind] = &[BossMoveKind::MeleeSlam, BossMoveKind::Charge];
 const SLAG_HOUND_P2: &[BossMoveKind] = &[
     BossMoveKind::MeleeSlam,
@@ -1138,6 +1262,8 @@ pub fn boss_fight_def(def: &BossDef) -> &'static BossFightDef {
         "ashen_warden" => &ASHEN_WARDEN,
         "ember_tusk" => &EMBER_TUSK,
         "mire_crone" => &MIRE_CRONE,
+        "kiln_wraith" => &KILN_WRAITH,
+        "forge_heart_warden" => &FORGE_HEART_WARDEN,
         "slag_hound" => &SLAG_HOUND,
         "cinder_colossus" => &CINDER_COLOSSUS,
         "shattered_king" => &SHATTERED_KING,
@@ -1159,8 +1285,9 @@ pub fn boss_fight_def(def: &BossDef) -> &'static BossFightDef {
     }
 }
 
-/// The 13 overworld bosses with their own fight profiles.
-pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 16] = [
+/// The bosses with their own fight profiles, including the two Hearthwake
+/// realm bosses, the ocean bosses and the other realm bosses.
+pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 18] = [
     "ashen_warden",
     "cinder_colossus",
     "ember_tusk",
@@ -1168,6 +1295,8 @@ pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 16] = [
     "frost_matriarch",
     "meridian_leviathan",
     "mire_crone",
+    "kiln_wraith",
+    "forge_heart_warden",
     "shattered_king",
     "slag_hound",
     "starfall_archon",
@@ -1214,6 +1343,34 @@ mod tests {
         }
         for id in OVERWORLD_BOSS_PROFILE_IDS {
             assert!(boss(id).is_some(), "missing overworld boss {id}");
+        }
+    }
+
+    #[test]
+    fn new_hearthwake_bosses_have_own_phases_sounds_and_drop_items() {
+        for id in ["kiln_wraith", "forge_heart_warden"] {
+            let def = boss(id).expect("new Hearthwake boss row");
+            let profile = boss_fight_def(def);
+            assert_eq!(profile.phases.len(), 3, "{id} phase count");
+            let mut sounds = Vec::new();
+            for phase in profile.phases {
+                sounds.push(phase.roar_sound);
+            }
+            sounds.push(profile.signature.sound);
+            assert!(sounds.iter().all(|sound| sound.contains("kiln") || sound.contains("forge")));
+            assert!(profile.signature.damage_mult > 1.4);
+            assert!(profile.phases.last().unwrap().moves.contains(&BossMoveKind::Signature));
+            let other = boss_fight_def(boss("ashen_warden").unwrap());
+            assert_ne!(profile.signature.name, other.signature.name);
+            assert_ne!(profile.signature.sound, other.signature.sound);
+            assert!(crate::bosses::second_phase_for(id).is_some());
+            assert!(crate::bosses::arena_hazard_for_boss(id).is_some());
+            assert!(crate::bosses::boss_loot_items(def).iter().any(|item| {
+                item.item_definition_id().itemdef_id() == Some(match id {
+                    "kiln_wraith" => "common.items.boss_drops.kiln_wraith_ember",
+                    _ => "common.items.boss_drops.forge_heart_core",
+                })
+            }));
         }
     }
 }

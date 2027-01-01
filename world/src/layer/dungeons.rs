@@ -259,6 +259,12 @@ impl DungeonInstance {
     pub fn total_floors(&self) -> usize { dungeon_floor_count(&self.def) }
 
     pub fn boss(&self) -> &'static BossDef {
+        if self.def.realm == REALM_HEARTHWAKE
+            && self.total_floors() == 50
+            && let Some(boss) = BOSSES.iter().find(|boss| boss.id == "forge_heart_warden")
+        {
+            return boss;
+        }
         realm_boss(self.def.realm)
     }
 
@@ -1423,6 +1429,47 @@ pub fn emit_floor_blocks(
             emitter.set(Vec3::new(room.center.x + dx, room.max.y, floor_z + 3), shelf);
         }
         emitter.set(Vec3::new(room.center.x, room.min.y, floor_z + 3), shelf);
+    }
+
+    // The two new Hearthwake bosses get their own lair room at the end of
+    // their fight: the tier 50 delve ends in the Forge-Heart lair with an
+    // ember basin, forge anvils and glowing channels. Other Hearthwake boss
+    // rooms keep the warm hall hearth ring.
+    if layout.is_boss_floor
+        && instance.def.realm == REALM_HEARTHWAKE
+        && let Some(lair) = layout.rooms.last()
+    {
+        let cx = lair.center.x;
+        let cy = lair.center.y;
+        let forge = instance.boss().id == "forge_heart_warden";
+        for dx in -2..=2 {
+            for dy in -2..=2 {
+                let r2 = dx * dx + dy * dy;
+                let block = if r2 <= 2 {
+                    palette.glow
+                } else if r2 <= 5 {
+                    if forge { palette.accent } else { palette.wood }
+                } else {
+                    palette.floor
+                };
+                emitter.set(Vec3::new(cx + dx, cy + dy, floor_z), block);
+            }
+        }
+        for (dx, dy) in [(-4, -4), (4, -4), (-4, 4), (4, 4)] {
+            let x = cx + dx;
+            let y = cy + dy;
+            emitter.set(Vec3::new(x, y, floor_z), palette.accent);
+            emitter.set(Vec3::new(x, y, floor_z + 1), palette.dark);
+            emitter.set(Vec3::new(x, y, floor_z + 2), if forge { palette.glow } else { palette.wood });
+        }
+        // Glowing forge channels run to the cardinal walls in the forge lair.
+        if forge {
+            for step in 3..=6 {
+                for (dx, dy) in [(step, 0), (-step, 0), (0, step), (0, -step)] {
+                    emitter.set(Vec3::new(cx + dx, cy + dy, floor_z), palette.glow);
+                }
+            }
+        }
     }
 
     // Lights in every room ceiling and one wall lantern per room, plus a

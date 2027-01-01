@@ -1,0 +1,6 @@
+#![enable(implicit_some)]
+// Hearthwake Reach fisher: realm armour with a Hearthwake work item.
+(
+    inherit: Asset("common.loadout.hearthwake.basic"),
+    active_hands: InHands((Item("common.items.realm.weapons.hearthwake_rod"), None)),
+)
