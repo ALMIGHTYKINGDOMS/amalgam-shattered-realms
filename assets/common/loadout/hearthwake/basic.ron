@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+// Hearthwake Reach folk wear Hearthwake Reach armour in hearth-warm colours.
+(
+    inherit: Asset("common.loadout.village.basic"),
+    head: Item("common.items.realm.armor.hearthwake_reach_head"),
+    shoulders: Item("common.items.realm.armor.hearthwake_reach_shoulders"),
+    chest: Item("common.items.realm.armor.hearthwake_reach_chest"),
+    gloves: Item("common.items.realm.armor.hearthwake_reach_hands"),
+    legs: Item("common.items.realm.armor.hearthwake_reach_pants"),
+    feet: Item("common.items.realm.armor.hearthwake_reach_feet"),
+)

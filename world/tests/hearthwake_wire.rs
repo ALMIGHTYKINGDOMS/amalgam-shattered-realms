@@ -406,6 +406,11 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     }
     assert!(!seen_mobs.is_empty(), "Hearthwake spawned no realm mobs");
     for boss in &hw_bosses {
+        // The Forge-Heart Warden is the tier 50 delve-end boss, not a wilds
+        // spawn. Its lair is covered by the delve test.
+        if boss.id == "forge_heart_warden" {
+            continue;
+        }
         assert!(
             seen_bosses.contains(boss.id),
             "Hearthwake spawned no boss {}",
@@ -467,6 +472,12 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     assert!(capital_people.len() >= 100);
     assert!(capital_people.iter().any(|p| p.job == VillagerJob::TownCrier));
     assert!(capital_people.iter().any(|p| p.job == VillagerJob::Priest));
+    assert!(capital_people.iter().any(|p| p.job == VillagerJob::Hearthkeeper));
+    assert_eq!(
+        capital_people.iter().filter(|p| p.is_ruler()).count(),
+        1,
+        "capital has one Steward"
+    );
 
     // Save and reload the villager roster.
     let villagers_path = temp_path("villagers.json");
@@ -478,6 +489,14 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     assert_eq!(reloaded_people, all_people);
 
     // ---- 6. Capital: marker and realm-block palace and houses. ----
+    assert_eq!(
+        HEARTHWAKE_PLACES
+            .iter()
+            .filter(|place| place.kind == HearthPlaceKind::Capital)
+            .count(),
+        1,
+        "capital must be placed once per realm"
+    );
     let capital_def = HEARTHWAKE_PLACES
         .iter()
         .find(|place| place.kind == HearthPlaceKind::Capital)
@@ -518,6 +537,13 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
         "hw_coast_stone_block_smooth",
         "hw_coast_stone_tile_polished",
         "hw_brick_roof_carved",
+        "hw_decor_hearth_banner",
+        "hw_decor_brick_hearth",
+        "hw_decor_fused_basalt_shrine",
+        "hw_decor_hearth_lamp_post",
+        "hw_decor_oak_gate_frame",
+        "hw_decor_hearth_floor_tile",
+        "hw_copper_lantern_glowing",
     ] {
         assert!(
             capital_drops.contains(expected),
