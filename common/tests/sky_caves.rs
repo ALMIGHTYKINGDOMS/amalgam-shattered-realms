@@ -110,6 +110,18 @@ fn every_cave_theme_has_blocks_ore_mobs_light_and_sound() {
         assert!(bytes.starts_with(b"OggS"), "{ogg} is not an Ogg file");
         assert!(bytes.len() > 4000, "{ogg} is too small");
         assert!(ambient_files.insert(sound_name.to_owned()));
+        // Each theme also has its own drip and echo set.
+        for suffix in ["drip", "echo"] {
+            let name = format!("{sound_name}_{suffix}");
+            let rel = format!("assets/voxygen/audio/sfx/ambient/{name}.ogg");
+            let drip_bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(drip_bytes.starts_with(b"OggS"), "{rel} is not an Ogg file");
+            assert!(drip_bytes.len() > 1000, "{rel} is too small");
+            assert!(
+                sfx.contains(&format!("voxygen.audio.sfx.ambient.{name}")),
+                "{name} missing sfx.ron entry"
+            );
+        }
         // The loop plays in 3D: spatialize fades with distance and pans.
         let params = SpatialParams::default();
         let near = spatialize(
@@ -254,4 +266,89 @@ fn every_new_mob_has_drop_table_and_entity_asset() {
     for cave in CAVE_THEMES {
         assert!(sfx.contains(cave.ambient_loop));
     }
+    // Wind sound for the sky islands.
+    assert!(sfx.contains("voxygen.audio.sfx.ambient.sky_wind"));
+    assert!(sfx.contains("SkyWind"));
+    let wind = fs::read(repo_path("assets/voxygen/audio/sfx/ambient/sky_wind.ogg")).expect("sky wind ogg");
+    assert!(wind.starts_with(b"OggS") && wind.len() > 4000);
+}
+
+#[test]
+fn waystone_recipe_resolves_in_recipe_book() {
+    use veloren_common::recipe::{RecipeInput, complete_recipe_book};
+    let book = complete_recipe_book();
+    let book = book.read();
+    let recipe = book.get("waystone").expect("waystone recipe in the recipe book");
+    assert_eq!(recipe.output.0.id(), WAYSTONE_ITEM);
+    assert_eq!(recipe.output.1, 1);
+    assert_eq!(recipe.inputs.len(), WAYSTONE_RECIPE.len());
+    for (item, amount) in WAYSTONE_RECIPE {
+        let found = recipe.inputs.iter().any(|(input, count, _)| {
+            matches!(input, RecipeInput::Item(def) if def.id() == item) && *count == amount
+        });
+        assert!(found, "waystone recipe misses input {item} x{amount}");
+    }
+}
+
+#[test]
+fn wind_current_and_glide_work_headless() {
+    use veloren_common::sky_caves::{
+        apply_glider_wind, ambient_wind_push, glider_total_push, glider_wind_push,
+        lighthouse_beam_dir, lighthouse_lamp_strength, sky_fall_damage_at, sky_fall_drop_for_speed,
+        sky_fall_is_fatal,
+    };
+    let current = wind_current("aerie_verde_updraft").expect("updraft");
+    let inside = Vec3::new(current.center[0] as f32, current.center[1] as f32, 200.0);
+    let push = glider_wind_push(inside);
+    assert!(push.z > 0.0, "updraft must lift a glider");
+    assert!(push.xy().magnitude() > 0.0, "updraft must push toward its target");
+    let outside = Vec3::new(0.0, 0.0, 200.0);
+    assert_eq!(glider_wind_push(outside), Vec3::zero());
+
+    // Simulate two seconds of glider physics inside the updraft: the glider
+    // gains altitude instead of sinking.
+    let mut vel = Vec3::new(0.0, 0.0, -12.0);
+    let dt = 0.1;
+    for _ in 0..20 {
+        apply_glider_wind(&mut vel, inside, dt);
+    }
+    assert!(vel.z > 0.0, "glider should rise in the wind current, got {vel:?}");
+    assert!(vel.x > 0.0, "glider should drift toward the island, got {vel:?}");
+    assert_eq!(glider_total_push(inside), glider_total_push(inside));
+
+    // Gentle breeze on the sky islands above the clouds, none at ground level.
+    let island = SKY_ISLANDS[0];
+    let near_island = Vec3::new(
+        (island.center[0] + island.radius + 4) as f32,
+        island.center[1] as f32,
+        (island.altitude + 6) as f32,
+    );
+    let breeze = ambient_wind_push(near_island);
+    assert!(breeze != Vec3::zero() && breeze.z > 0.0);
+    assert_eq!(ambient_wind_push(Vec3::new(0.0, 0.0, 20.0)), Vec3::zero());
+
+    // Sky falls hurt and kill as defined.
+    let land = Vec3::new(
+        island.center[0] as f32,
+        island.center[1] as f32,
+        (island.altitude - island.radius - 200).max(2) as f32,
+    );
+    let fast = 100.0_f32;
+    let drop = sky_fall_drop_for_speed(fast);
+    assert!(drop >= SKY_FALL_LETHAL_DROP);
+    assert!(sky_fall_is_fatal(land.z as i32 + drop, land.z as i32));
+    let damage = sky_fall_damage_at(land, fast).expect("sky fall damage");
+    assert!(damage > 100.0);
+    assert!(sky_fall_damage_at(Vec3::new(0.0, 0.0, 20.0), fast).is_none());
+    assert!(sky_fall_damage_at(land, 2.0).is_none());
+
+    // Lighthouse lamp: dark by day, bright and turning at night.
+    assert_eq!(lighthouse_lamp_strength(12.0), 0.0);
+    assert_eq!(lighthouse_lamp_strength(7.5), 0.0);
+    assert!(lighthouse_lamp_strength(23.0) > 0.0);
+    assert!(lighthouse_lamp_strength(2.0) > 0.0);
+    let a = lighthouse_beam_dir(0.0);
+    let b = lighthouse_beam_dir(1.2);
+    assert!((a.magnitude() - 1.0).abs() < 0.001);
+    assert!(a.distance(b) > 0.5, "beam must turn");
 }

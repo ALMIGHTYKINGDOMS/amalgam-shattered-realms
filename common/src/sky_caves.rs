@@ -328,6 +328,41 @@ pub fn glider_wind_push(pos: Vec3<f32>) -> Vec3<f32> {
 /// True when the glider at `pos` is inside at least one wind current.
 pub fn in_wind_current(pos: Vec3<f32>) -> bool { glider_wind_push(pos).magnitude_squared() > 0.0 }
 
+/// A gentle breeze around the sky islands above the clouds. It swirls around
+/// each island and lifts a little. Zero below the clouds.
+pub fn ambient_wind_push(pos: Vec3<f32>) -> Vec3<f32> {
+    if pos.z <= CLOUD_ALTITUDE as f32 {
+        return Vec3::zero();
+    }
+    let mut push = Vec3::zero();
+    for island in &SKY_ISLANDS {
+        let dx = pos.x - island.center[0] as f32;
+        let dy = pos.y - island.center[1] as f32;
+        let dist = (dx * dx + dy * dy).sqrt();
+        if dist > island.radius as f32 + 16.0 {
+            continue;
+        }
+        let inv = if dist > 0.1 { 1.0 / dist } else { 0.0 };
+        push.x += -dy * inv * 1.6 + 0.35;
+        push.y += dx * inv * 1.6 + 0.35;
+        push.z += 1.2;
+    }
+    push
+}
+
+/// Full wind push on a glider: updraft currents plus the island breeze.
+pub fn glider_total_push(pos: Vec3<f32>) -> Vec3<f32> {
+    glider_wind_push(pos) + ambient_wind_push(pos)
+}
+
+/// Add one physics tick of wind push to a glider's velocity.
+pub fn apply_glider_wind(vel: &mut Vec3<f32>, pos: Vec3<f32>, dt: f32) {
+    let push = glider_total_push(pos);
+    if push != Vec3::zero() {
+        *vel += push * dt;
+    }
+}
+
 /// Crafted glider item that can reach a sky island.
 pub const SKY_GLIDER_ITEM: &str = "common.items.glider.woodraptor";
 /// Crafted waystone item that teleports to an island's waystone pad.
@@ -368,6 +403,38 @@ pub fn sky_fall_damage(fall_blocks: i32) -> f32 {
 /// Falling off a sky island is fatal.
 pub fn sky_fall_is_fatal(from_y: i32, to_y: i32) -> bool {
     from_y - to_y >= SKY_FALL_LETHAL_DROP
+}
+
+/// Estimate how many blocks a fall covered from the landing speed.
+pub fn sky_fall_drop_for_speed(impact_speed: f32) -> i32 {
+    let g = 25.0_f32;
+    (impact_speed.max(0.0).powi(2) / (2.0 * g)).round() as i32
+}
+
+/// Sky fall damage for a landing at `pos` with `impact_speed`. Returns `None`
+/// when the fall did not start in the sky layer above the clouds, or is too
+/// short to count. Otherwise it returns [`sky_fall_damage`] for the drop.
+pub fn sky_fall_damage_at(pos: Vec3<f32>, impact_speed: f32) -> Option<f32> {
+    let drop = sky_fall_drop_for_speed(impact_speed);
+    if drop <= 3 {
+        return None;
+    }
+    let start_z = pos.z as i32 + drop;
+    let xy = [pos.x as i32, pos.y as i32];
+    if start_z < CLOUD_ALTITUDE || !region_contains(xy) {
+        return None;
+    }
+    Some(sky_fall_damage(drop))
+}
+
+/// Brightness of the lighthouse lamp at `hour`: lit at night, dark by day.
+pub fn lighthouse_lamp_strength(hour: f32) -> f32 {
+    if lighthouse_lit(hour) { 9.0 } else { 0.0 }
+}
+
+/// Unit direction of the lighthouse beam at `angle_rad` (turns with time).
+pub fn lighthouse_beam_dir(angle_rad: f32) -> Vec3<f32> {
+    Vec3::new(angle_rad.cos(), angle_rad.sin(), -0.05).normalized()
 }
 
 // ---------------------------------------------------------------------------

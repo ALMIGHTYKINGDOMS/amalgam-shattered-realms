@@ -236,11 +236,8 @@ impl CharacterBehavior for Data {
                 }
             };
 
-            // Sky island wind currents push gliders up and along the current.
-            let wind_push = crate::sky_caves::glider_wind_push(data.pos.0);
-            if wind_push != Vec3::zero() {
-                update.vel.0 += wind_push * data.dt.0;
-            }
+            // Sky island wind currents and the island breeze push gliders.
+            crate::sky_caves::apply_glider_wind(&mut update.vel.0, data.pos.0, data.dt.0);
 
             // Don't override gained booster, if any, otherwise set to None
             let next_booster = if let CharacterState::Glide(Data {
