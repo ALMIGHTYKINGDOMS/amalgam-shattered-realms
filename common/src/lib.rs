@@ -67,6 +67,7 @@ pub mod animals;
 pub mod overworld_art;
 pub mod overworld_blocks;
 pub mod overworld_trees;
+pub mod ocean;
 pub mod tech_machines;
 pub mod path;
 pub mod player_storage;

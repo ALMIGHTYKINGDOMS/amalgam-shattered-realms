@@ -713,6 +713,9 @@ impl Block {
         if let Some(rule) = crate::realm_portals::mining_rule_for_block(*self) {
             return Some(rule);
         }
+        if let Some(rule) = crate::ocean::mining_rule_for_block(*self) {
+            return Some(rule);
+        }
         let rule = match self.kind() {
             BlockKind::Earth => BlockMiningRule {
                 tool: ToolKind::Shovel,

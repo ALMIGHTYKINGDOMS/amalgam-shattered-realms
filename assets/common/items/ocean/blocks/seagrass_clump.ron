@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Seagrass Clump",
+    legacy_description: "Soft blades of sea grass that sway in the current.",
+    kind: Block((
+        block: (kind: Misc, data: (78, 148, 84)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Shark Tooth",
+    legacy_description: "A curved tooth from a reef shark.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

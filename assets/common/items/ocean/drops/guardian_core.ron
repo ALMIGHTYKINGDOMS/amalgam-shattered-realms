@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Guardian Core",
+    legacy_description: "The still-beating core of a drowned guardian.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

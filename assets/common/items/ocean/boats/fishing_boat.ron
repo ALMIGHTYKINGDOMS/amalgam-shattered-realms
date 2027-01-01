@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Fishing Boat",
+    legacy_description: "A sturdy fishing boat with oars and a sail. Built for long trips on the sea.",
+    kind: Utility(
+        kind: Boat,
+    ),
+    quality: Moderate,
+    tags: [],
+)

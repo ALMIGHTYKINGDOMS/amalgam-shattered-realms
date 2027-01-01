@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tube Coral Piece",
+    legacy_description: "A hollow tube of bright reef coral.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

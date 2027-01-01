@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Kelp Stalk",
+    legacy_description: "A tall green stalk from a kelp forest.",
+    kind: Block((
+        block: (kind: Misc, data: (54, 116, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("danari"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean.drowned_priest"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 1.05,
+    meta: [],
+)

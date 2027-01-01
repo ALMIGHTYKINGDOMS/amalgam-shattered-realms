@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Abyssal Ore",
+    legacy_description: "Dark ore vein that grows in deep ocean rock.",
+    kind: Block((
+        block: (kind: Misc, data: (38, 66, 122)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

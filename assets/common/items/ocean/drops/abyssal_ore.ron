@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Abyssal Ore",
+    legacy_description: "Raw dark ore from the deep ocean floor.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

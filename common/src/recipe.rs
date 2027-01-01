@@ -553,6 +553,12 @@ impl Asset for RecipeBookManifest {
             .cloned()
             .into_inner();
         raw.extend(animal_raw);
+        // Merge ocean boat, diving bell and block recipes (see ocean.rs).
+        let ocean_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.ocean_crafting_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(ocean_raw);
 
         let recipes = raw
             .iter()
