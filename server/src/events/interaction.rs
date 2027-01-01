@@ -274,6 +274,76 @@ impl ServerEvent for NpcInteractEvent {
                 });
             }
 
+            // Foreman Harel takes coal for the mine forge and pays iron ingots.
+            if within_range
+                && let Some(npc_uid) = uids.get(npc_entity).copied()
+                && stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+                    == Some("mine_foreman")
+                && let Some(foreman) = common::sky_caves::MINES
+                    .iter()
+                    .filter_map(|mine| mine.foreman)
+                    .find(|foreman| foreman.npc_id == "mine_foreman")
+            {
+                use common::{
+                    assets::AssetExt,
+                    comp::{InventoryUpdateEvent, Item, item::ItemDef},
+                };
+                use std::sync::Arc;
+                let job = &foreman.job;
+                let coal_def = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
+                let have = inventories
+                    .get(interactor)
+                    .map(|inv| inv.item_count(&coal_def))
+                    .unwrap_or(0);
+                let mut emitter = chat_events.emitter();
+                if have >= u64::from(job.gather_count) {
+                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                        inv.remove_item_amount(&coal_def, job.gather_count, &ability_map, &msm)
+                    });
+                    if let Some(removed) = removed {
+                        let mut buffer = inventory_update_buffers.get_mut(interactor);
+                        for item in removed {
+                            if let Some(buf) = buffer.as_deref_mut() {
+                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                            }
+                        }
+                        if let Ok(reward) = Item::new_from_asset(job.reward_item)
+                            && let Some(mut inv) = inventories.get_mut(interactor)
+                            && inv.push(reward.clone()).is_ok()
+                        {
+                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                buf.push(InventoryUpdateEvent::Collected(
+                                    reward.frontend_item(&ability_map, &msm),
+                                ));
+                            }
+                            emitter.emit(ChatEvent {
+                                msg: UnresolvedChatMsg::npc_say(
+                                    npc_uid,
+                                    Content::Plain(format!(
+                                        "Foreman Harel: Good coal! Here are {} iron ingots for your {} coal.",
+                                        job.reward_count, job.gather_count
+                                    )),
+                                ),
+                                from_client: false,
+                            });
+                        }
+                    }
+                } else {
+                    emitter.emit(ChatEvent {
+                        msg: UnresolvedChatMsg::npc_say(
+                            npc_uid,
+                            Content::Plain(format!(
+                                "Foreman Harel: Bring me {} coal and I will pay {} iron ingots. You have {}.",
+                                job.gather_count, job.reward_count, have
+                            )),
+                        ),
+                        from_client: false,
+                    });
+                }
+            }
+
             if within_range
                 && let Some(agent) = agents.get_mut(npc_entity)
                 && agent.target.is_none()
