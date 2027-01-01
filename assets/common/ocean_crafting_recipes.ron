@@ -55,4 +55,32 @@
         era: Iron,
         craft_sprite: Some(CraftingBench),
     ),
+    "ocean_life_siren_lantern": (
+        output: ("common.items.ocean.tools.diving_bell", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.siren_pearl"), 1, false),
+            (Item("common.items.mineral.ingot.iron"), 4, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_sun_coral_charm": (
+        output: ("common.items.ocean.dive_finds.sun_coral", 2),
+        inputs: [
+            (Item("common.items.ocean.drops.brain_coral"), 2, false),
+            (Item("common.items.ocean.drops.tube_coral"), 2, false),
+            (Item("common.items.ocean.dive_finds.siren_pearl"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_ancient_coin_ingot": (
+        output: ("common.items.mineral.ingot.iron", 2),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.ancient_coin"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
 }

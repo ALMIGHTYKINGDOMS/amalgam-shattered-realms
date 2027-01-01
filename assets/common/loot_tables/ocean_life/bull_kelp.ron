@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.ocean.drops.kelp_frond"), 1, 2)),
+            (0.0, Nothing),
+        ]),
+    ])),
+]

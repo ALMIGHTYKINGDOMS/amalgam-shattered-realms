@@ -12065,6 +12065,11 @@ map: {
         Simple("common.items.ocean.tools.diving_bell"): "ocean-tools-diving-bell",
         Simple("common.items.ocean.boats.rowboat"): "ocean-boats-rowboat",
         Simple("common.items.ocean.boats.fishing_boat"): "ocean-boats-fishing-boat",
+    // >>> OCEAN_LIFE
+        Simple("common.items.ocean.dive_finds.siren_pearl"): "ocean-life-siren-pearl",
+        Simple("common.items.ocean.dive_finds.sun_coral"): "ocean-life-sun-coral",
+        Simple("common.items.ocean.dive_finds.ancient_coin"): "ocean-life-ancient-coin",
+    // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 
 

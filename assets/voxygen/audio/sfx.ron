@@ -2773,3 +2773,99 @@
     ),
     // <<< OCEAN_DEEP_BOSSES
 }
+    // >>> OCEAN_LIFE
+    OceanLifeFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFishFlee: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_flee",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFishScatter: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_scatter",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeJellyDrift: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.jelly_drift",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeJellySting: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.jelly_sting",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWhaleCall: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.whale_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWhaleSurface: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.whale_surface",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBirdCry: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bird_cry",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeKelpSway: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.kelp_sway",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeCoralBubble: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.coral_bubble",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWorkerWork: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.worker_work",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMarketCoin: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.market_coin",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeDockCreak: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.dock_creak",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< OCEAN_LIFE
+
+
+

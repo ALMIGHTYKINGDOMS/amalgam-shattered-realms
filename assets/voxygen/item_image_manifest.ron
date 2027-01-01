@@ -12500,6 +12500,11 @@
     Simple("common.items.ocean.tools.diving_bell"): Png("texture.ocean.icons.diving_bell"),
     Simple("common.items.ocean.boats.rowboat"): Png("texture.ocean.icons.boat_rowboat"),
     Simple("common.items.ocean.boats.fishing_boat"): Png("texture.ocean.icons.boat_fishing_boat"),
+    // >>> OCEAN_LIFE
+    Simple("common.items.ocean.dive_finds.siren_pearl"): Png("texture.ocean_life.icon_siren_pearl"),
+    Simple("common.items.ocean.dive_finds.sun_coral"): Png("texture.ocean_life.icon_sun_coral"),
+    Simple("common.items.ocean.dive_finds.ancient_coin"): Png("texture.ocean_life.icon_ancient_coin"),
+    // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 
 
