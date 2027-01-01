@@ -2338,6 +2338,12 @@
             hurt: ["voxygen.audio.sfx.overworld_mobs.troll_hurt_1"],
             death: ["voxygen.audio.sfx.overworld_mobs.troll_death_1"],
         ),
+        wyrm: (
+            idle: ["voxygen.audio.sfx.overworld_mobs.wyrm_idle_1", "voxygen.audio.sfx.overworld_mobs.wyrm_idle_2"],
+            attack: ["voxygen.audio.sfx.overworld_mobs.wyrm_attack_1", "voxygen.audio.sfx.overworld_mobs.wyrm_attack_2"],
+            hurt: ["voxygen.audio.sfx.overworld_mobs.wyrm_hurt_1"],
+            death: ["voxygen.audio.sfx.overworld_mobs.wyrm_death_1"],
+        ),
         wyvern: (
             idle: ["voxygen.audio.sfx.overworld_mobs.wyvern_idle_1", "voxygen.audio.sfx.overworld_mobs.wyvern_idle_2"],
             attack: ["voxygen.audio.sfx.overworld_mobs.wyvern_attack_1", "voxygen.audio.sfx.overworld_mobs.wyvern_attack_2"],
