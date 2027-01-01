@@ -108,21 +108,48 @@ No new client Rust line is needed for them.
   `pirate_king_voice.ogg`, `ghost_whisper.ogg`, `kraken_call.ogg`,
   `leviathan_call.ogg` (all listed in `assets/common/navy/audio.ron`).
 
+### Client art binding (this round)
+
+- `voxygen/src/scene/navy_art.rs` is the client binding table. It lists all
+  26 `NAVY_ART` entries with their client path (`ship_model`, `ship_sail_overlay`,
+  `ship_cannon_overlay`, `ship_figurehead_overlay`, `flagship_model`,
+  `harbour_prop_object`, `harbour_worker`, `night_creature`, `boss_model`).
+  The common test `every_navy_manifest_entry_is_bound_in_client_path` checks
+  every manifest id appears there and every model/texture file exists.
+- `voxygen/src/scene/figure/load.rs` (`navy_ship_mesh`) loads the navy VOX hull
+  and composes the sail, cannon and figurehead overlay layers. New ship bodies
+  `NavySloop`, `NavyTradeCog`, `NavyWarship`, `GhostShip`, `PirateKingShip`
+  are in `common/src/comp/body/ship.rs` and `ship_manifest.ron`.
+- 13 prop art ids are new `object::Body` variants (76-88), listed in
+  `assets/voxygen/voxel/object_manifest.ron`; `server/src/sys/navy.rs` spawns
+  harbour props (`dock_jetty`, `harbour_crane`, `harbour_crate`,
+  `harbour_tavern_sign`) from `NavyState::pending_prop_spawns`.
+- `common/src/comp/body/object.rs` has `navy_prop_body(art_id)`.
+- New FTL keys: `command-ship-ram`, `command-ship-ram_failed`,
+  `command-ship-resist`, `command-ship-resist_failed`; `command-rank-info` now
+  has `{ $pay }`; `command-ship-desc` lists `ram` and `resist`.
+- New unique drop: `common.items.navy.mermaid_trident` (`Mermaid's Trident`)
+  with config `assets/common/items/navy/mermaid_trident.ron`, icon
+  `assets/voxygen/element/items/navy/mermaid_trident.png`, loot table
+  `assets/common/loot_tables/navy/mermaid.ron`, unsellable entry and FTL.
+
 ### Not connected on the client side
 
 - No Voxygen UI panel, button, keybind or prompt exists for crew, wages,
-  blockades, the Pirate King chain, fleets, markets, upgrades or harbour work
-  yet. All actions use `/ship` chat commands and `/rank`; replies arrive as
-  localized chat text.
-- The only Voxygen source change is the sound hook in
-  `voxygen/src/audio/sfx/mod.rs` (lines above). Voxygen was not compiled in
-  this batch round; the merge chat must compile it and keep the sound lines,
-  the two FTL files and the shared config assets.
-- No Voxygen ship model renderer uses the new `pirate_king_ship` art yet; the
-  server sets `Ship.art_id = Some("pirate_king_ship")` and the files are on the
-  branch for the merge chat to bind.
+  blockades, the Pirate King chain, fleets, markets, upgrades, ranks, convoys,
+  boarding or mermaid resist yet. All actions use `/ship` chat commands and
+  `/rank`; replies arrive as localized chat text.
+- Voxygen was checked with `cargo check --release -p veloren-voxygen` this
+  round; the art binding compiles, but no in-window render was viewed on
+  David's PC (batch/headless rule).
 
-## Files that clash with `origin/mythic-beasts`
+## Merge status with `origin/mythic-beasts`
+
+`origin/mythic-beasts` was merged into `navy-pirates` in commit `8c4c78f
+Merge origin/mythic-beasts into navy-pirates`. Conflicts were resolved keeping
+both navy and mythic content; the tree merges cleanly now.
+
+## Files that had clashes with `origin/mythic-beasts`
 
 Computed with:
 
