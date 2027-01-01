@@ -1224,7 +1224,7 @@ mod tests {
             .expect("shard fits");
         let mut state = RealmPortalState::load_from(path.clone());
         assert!(!state.is_open(portal.id));
-        assert_eq!(turn_in_shard(portal, &mut inv, &mut state), PortalTurnIn::Opened);
+        assert_eq!(turn_in_shard(&portal, &mut inv, &mut state), PortalTurnIn::Opened);
         assert!(state.is_open(portal.id));
         assert!(
             inv.slots_with_id()
@@ -1232,7 +1232,7 @@ mod tests {
                     != Some(shard)))
         );
         assert_eq!(
-            turn_in_shard(portal, &mut inv, &mut state),
+            turn_in_shard(&portal, &mut inv, &mut state),
             PortalTurnIn::AlreadyOpen
         );
 

@@ -573,11 +573,17 @@ mod tests {
     };
 
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "amalgam_player_portals_{}_{}.json",
-            tag,
-            std::process::id()
-        ))
+        // Use a workspace-relative temp folder so the save round-trip works
+        // under Git Bash where TEMP is the POSIX /tmp path.
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("target")
+            .join("test_tmp")
+            .join(format!(
+                "amalgam_player_portals_{}_{}.json",
+                tag,
+                std::process::id()
+            ))
     }
 
     #[derive(Default)]

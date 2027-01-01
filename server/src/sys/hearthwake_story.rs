@@ -346,7 +346,12 @@ mod tests {
                 }
             }
             advanced += 1;
-            assert_eq!(store.stage(uid), chapter.number.to_stage());
+            assert_eq!(
+                store.stage(uid),
+                StoryStage::from_index(chapter.number + 1),
+                "chapter {} advances to next stage",
+                chapter.number
+            );
         }
         assert_eq!(advanced, usize::from(CHAPTER_COUNT));
         assert_eq!(store.stage(uid), StoryStage::Completed);
