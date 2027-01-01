@@ -1,0 +1,15 @@
+ItemDef(
+    legacy_name: "",
+    legacy_description: "",
+    kind: RecipeGroup(
+        recipes: [
+            "velorite_chest",
+            "velorite_pants",
+            "velorite_foot",
+            "velorite_hand",
+            "velorite_head",
+        ],
+    ),
+    quality: Epic,
+    tags: [],
+)

@@ -123,6 +123,14 @@
             protection: Some(Normal(75.0)),
             poise_resilience: Some(Normal(36.0)),
         ),
+        "Velorite": (
+            protection: Some(Normal(155.0)),
+            poise_resilience: Some(Normal(62.0)),
+        ),
+        "Lodestone": (
+            protection: Some(Normal(200.0)),
+            poise_resilience: Some(Normal(96.0)),
+        ),
         "Steel": (
             protection: Some(Normal(102.0)),
             poise_resilience: Some(Normal(40.5)),

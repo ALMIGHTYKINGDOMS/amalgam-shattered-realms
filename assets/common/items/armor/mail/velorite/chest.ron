@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Velorite Chestplate",
+    legacy_description: "Velorite plate armour forged for battle.",
+    kind: Armor((
+        kind: Chest,
+        stats: FromSet("Velorite"),
+    )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
+    quality: Epic,
+    tags: [
+        Material(Velorite),
+        SalvageInto(Velorite, 3),
+    ],
+)
