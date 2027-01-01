@@ -88,6 +88,34 @@
             ],
         ),
         (
+            clip: "run",
+            duration: 0.8,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "torso",
+                    offset: (0.0, 0.0, -0.32),
+                    rotation: (0.0, 0.0, -16.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.4,
+                    bone: "torso",
+                    offset: (0.25, 0.1, 0.32),
+                    rotation: (2.0, 0.0, 16.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.8,
+                    bone: "torso",
+                    offset: (0.0, 0.0, -0.32),
+                    rotation: (0.0, 0.0, -16.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
             clip: "attack",
             duration: 0.95,
             looped: false,

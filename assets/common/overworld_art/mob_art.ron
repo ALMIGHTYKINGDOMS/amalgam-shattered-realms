@@ -2894,6 +2894,7 @@
         texture: "assets/voxygen/texture/navy/pirate_king.png",
         animation: "assets/common/overworld_art/animations/biped_large.ron",
         sound_family: "beast",
+        loot_table: "common.loot_tables.navy.pirate_king",
     ),
     // <<< NAVY
         (
@@ -3006,6 +3007,12 @@
         ),
     ],
     sounds: {
+        hearthwake_boss: (
+            idle: ["voxygen.audio.sfx.overworld_mobs.hearthwake_boss_idle_1"],
+            attack: ["voxygen.audio.sfx.overworld_mobs.hearthwake_boss_attack_1"],
+            hurt: ["voxygen.audio.sfx.overworld_mobs.hearthwake_boss_hurt_1"],
+            death: ["voxygen.audio.sfx.overworld_mobs.hearthwake_boss_death_1"],
+        ),
         leviathan: (
             idle: ["voxygen.audio.sfx.overworld_mobs.leviathan_idle_1", "voxygen.audio.sfx.overworld_mobs.leviathan_idle_2"],
             attack: ["voxygen.audio.sfx.overworld_mobs.leviathan_attack_1", "voxygen.audio.sfx.overworld_mobs.leviathan_attack_2"],

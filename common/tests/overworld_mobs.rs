@@ -18,9 +18,22 @@ fn repo_read(rel: &str) -> Option<String> { fs::read_to_string(repo_path(rel)).o
 fn entry_for<'a>(text: &'a str, id: &str) -> Option<&'a str> {
     let needle = format!("id: \"{id}\"");
     let start = text.find(&needle)?;
-    let entry_start = text[..start].rfind("        (").unwrap_or(start);
+    let line_start = text[..start].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let before = &text[..line_start];
+    let deep = before.rfind("\n        (").map(|i| i + 1);
+    let shallow = before.rfind("\n    (").map(|i| i + 1);
+    let entry_start = deep.max(shallow).unwrap_or(0);
     let rest = &text[entry_start..];
-    let end = rest.find("        ),").map(|i| i + 10).unwrap_or(rest.len());
+    let mut end = rest.len();
+    let mut offset = 0usize;
+    for chunk in rest.split_inclusive('\n') {
+        offset += chunk.len();
+        let line = chunk.trim_end_matches(['\r', '\n']);
+        if line.trim() == ")," {
+            end = offset;
+            break;
+        }
+    }
     Some(&rest[..end])
 }
 
@@ -69,7 +82,7 @@ fn overworld_mobs_complete() {
         entries.sort();
         mob_ids.extend(entries);
     }
-    assert_eq!(mob_ids.len(), 188, "expected 173 wild + 15 bosses");
+    assert_eq!(mob_ids.len(), 191, "expected 173 wild + 18 bosses");
 
     let mut errors: Vec<String> = Vec::new();
     let mut textures = HashSet::new();
