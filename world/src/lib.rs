@@ -327,6 +327,7 @@ impl World {
                             .iter()
                             .map(|delve| common::delves::delve_marker(delve, false)),
                     )
+                    .chain(common::realm_hearthwake::world::hearthwake_map_markers())
                     .chain(self.overworld_features.markers())
                     .chain(self.overworld_places.markers())
                     .chain(self.dungeons.markers())
@@ -643,6 +644,12 @@ impl World {
             &mut dynamic_rng,
             time.as_ref(),
         );
+        layer::hearthwake::apply_hearthwake_realm_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
         layer::overworld::apply_overworld_features_to(
             &mut canvas,
             chunk_wpos2d,
@@ -674,6 +681,9 @@ impl World {
             time.as_ref(),
             &self.dungeons,
         );
+        // Final Hearthwake cleanup after every other layer has drawn, so
+        // delves, dungeons and overworld places cannot leave foreign blocks.
+        layer::hearthwake::apply_hearthwake_cleanup_to(&mut canvas, chunk_wpos2d);
 
         let mut rtsim_resource_blocks = std::mem::take(&mut canvas.rtsim_resource_blocks);
         let mut supplement = ChunkSupplement {
@@ -698,7 +708,10 @@ impl World {
             (Vec3::from(chunk_wpos2d) + lpos).map(|e: i32| e as f32) + 0.5
         };
 
-        if sim_chunk.contains_waypoint {
+        let in_hearthwake_realm = common::realm_hearthwake::world::hearthwake_contains(
+            chunk_center_wpos2d,
+        );
+        if sim_chunk.contains_waypoint && !in_hearthwake_realm {
             let waypoint_pos = gen_entity_pos(&mut dynamic_rng);
             let mut spawn_rules = SpawnRules::default();
             for site in sim_chunk.sites.iter().map(|site| &index.sites[*site]) {
@@ -715,22 +728,25 @@ impl World {
             }
         }
 
-        // Apply layer supplement
-        layer::wildlife::apply_wildlife_supplement(
-            &mut dynamic_rng,
-            chunk_wpos2d,
-            sample_get,
-            &chunk,
-            index,
-            sim_chunk,
-            &mut supplement,
-            time.as_ref(),
-        );
+        // Apply layer supplement. Hearthwake Reach spawns only its own realm
+        // mobs and bosses, so overworld wildlife and site NPCs are skipped there.
+        if !in_hearthwake_realm {
+            layer::wildlife::apply_wildlife_supplement(
+                &mut dynamic_rng,
+                chunk_wpos2d,
+                sample_get,
+                &chunk,
+                index,
+                sim_chunk,
+                &mut supplement,
+                time.as_ref(),
+            );
 
-        // Apply site supplementary information
-        sim_chunk.sites.iter().for_each(|site| {
-            index.sites[*site].apply_supplement(&mut dynamic_rng, chunk_wpos2d, &mut supplement)
-        });
+            // Apply site supplementary information
+            sim_chunk.sites.iter().for_each(|site| {
+                index.sites[*site].apply_supplement(&mut dynamic_rng, chunk_wpos2d, &mut supplement)
+            });
+        }
 
         // Finally, defragment to minimize space consumption.
         chunk.defragment();

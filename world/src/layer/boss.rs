@@ -914,12 +914,13 @@ fn spawn_boss(
         center.y as f32 + 0.5,
         ground_z(&col) as f32 + 0.1,
     );
-    let entity = EntityInfo::at(pos)
+    let mut entity = EntityInfo::at(pos)
         .with_asset_expect(boss.entity_config, rng, time)
         .with_name(common::bosses::boss_name_content(boss))
         .with_scale(boss.scale)
         .with_no_flee()
         .with_loot_drop(LootSpec::Nothing);
+    entity.overworld_art = Some(boss.id.to_owned());
     canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
 }
 
@@ -970,6 +971,7 @@ pub fn apply_boss_landmarks_to(
 ) {
     let area = canvas.area();
     let chunk_size = Vec2::new(area.size().w as i32, area.size().h as i32);
+    super::hearthwake::apply_hearthwake_places_to(canvas, chunk_wpos2d, rng, time);
 
     for boss in BOSSES {
         let center = Vec2::new(boss.arena_pos[0], boss.arena_pos[1]);
@@ -993,6 +995,7 @@ pub fn apply_boss_landmarks_to(
             build_realm_landmark(canvas, landmark, chunk_wpos2d, chunk_size);
         }
     }
+    super::hearthwake::apply_hearthwake_cleanup_to(canvas, chunk_wpos2d);
 }
 
 #[cfg(test)]
