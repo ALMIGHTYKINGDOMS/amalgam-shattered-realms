@@ -221,6 +221,25 @@ pub fn dungeon_palette(realm_name: &str) -> DungeonPalette {
     }
 }
 
+/// How a dungeon boss dies on the last floor: the body falls, its loot
+/// table drops, the big chest opens, and the realm key item drops where the
+/// boss stood.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DungeonBossDeathPlan {
+    pub dungeon_id: &'static str,
+    pub delve_id: &'static str,
+    pub realm: &'static str,
+    pub floor: usize,
+    pub total_floors: usize,
+    pub body_falls: bool,
+    pub key_item: &'static str,
+    pub key_drop_pos: Vec3<f32>,
+    pub loot_table: &'static str,
+    pub loot_drop_pos: Vec3<f32>,
+    pub big_chest_pos: Option<Vec3<i32>>,
+    pub big_chest_opens: bool,
+}
+
 /// One planned dungeon. The def is a copy of the realm's base row with its
 /// floor count chosen for this world generation.
 #[derive(Clone, Debug)]
@@ -255,6 +274,38 @@ impl DungeonInstance {
         }
         let index = ((floor / DUNGEON_MINI_BOSS_EVERY).saturating_sub(1) + self.index) % rows.len();
         Some(rows[index])
+    }
+
+    /// Death plan for the boss of the bottom floor. Returns None for a floor
+    /// that is not a boss floor.
+    pub fn boss_death_plan(
+        &self,
+        floor: usize,
+        surface_z: i32,
+        death_pos: Vec3<f32>,
+    ) -> Option<DungeonBossDeathPlan> {
+        let layout = dungeon_floor_layout(self, floor, surface_z)?;
+        if !layout.is_boss_floor {
+            return None;
+        }
+        let boss_spawn = layout
+            .spawns
+            .iter()
+            .find(|spawn| spawn.kind == DungeonSpawnKind::Boss)?;
+        Some(DungeonBossDeathPlan {
+            dungeon_id: self.def.id,
+            delve_id: self.def.delve_id,
+            realm: self.def.realm,
+            floor,
+            total_floors: layout.total_floors,
+            body_falls: true,
+            key_item: common::delves::dungeon_boss_key_item(self.def.realm),
+            key_drop_pos: boss_spawn.pos,
+            loot_table: boss_spawn.loot_table.unwrap_or(self.boss().loot_table),
+            loot_drop_pos: death_pos,
+            big_chest_pos: layout.big_chest_pos,
+            big_chest_opens: layout.has_big_chest && layout.big_chest_pos.is_some(),
+        })
     }
 }
 
@@ -316,6 +367,45 @@ impl DungeonPlan {
             (instance.entrance_pos - wpos).map(i64::from).magnitude_squared()
                 <= i64::from(radius) * i64::from(radius)
         })
+    }
+
+    /// Find the dungeon death plan for a boss that died at `death_pos`. The
+    /// floor depth sets the surface height so the plan matches the built
+    /// final floor and its big chest.
+    pub fn boss_death_at(&self, death_pos: Vec3<f32>) -> Option<DungeonBossDeathPlan> {
+        let instance = self
+            .dungeons
+            .iter()
+            .filter(|instance| {
+                let dx = instance.origin.x as f32 - death_pos.x;
+                let dy = instance.origin.y as f32 - death_pos.y;
+                dx * dx + dy * dy <= 256.0 * 256.0
+            })
+            .min_by(|a, b| {
+                let da = (a.origin.x as f32 - death_pos.x).powi(2)
+                    + (a.origin.y as f32 - death_pos.y).powi(2);
+                let db = (b.origin.x as f32 - death_pos.x).powi(2)
+                    + (b.origin.y as f32 - death_pos.y).powi(2);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })?;
+        let floor = instance.total_floors();
+        let base_floor_z = death_pos.z.round() as i32 - 1;
+        let base_surface = base_floor_z + DUNGEON_FLOOR_HEIGHT * floor as i32;
+        let mut best: Option<DungeonBossDeathPlan> = None;
+        for dz in -2..=2 {
+            let Some(plan) = instance.boss_death_plan(floor, base_surface + dz, death_pos) else {
+                continue;
+            };
+            let error = (plan.key_drop_pos.z - death_pos.z).abs();
+            let best_error = best
+                .as_ref()
+                .map(|p| (p.key_drop_pos.z - death_pos.z).abs())
+                .unwrap_or(f32::INFINITY);
+            if error < best_error {
+                best = Some(plan);
+            }
+        }
+        best
     }
 }
 

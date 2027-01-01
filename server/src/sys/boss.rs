@@ -34,19 +34,21 @@ use common::{
     outcome::{BossEventKind, Outcome},
     resources::{ProgramTime, Time},
     tech_era::tech_era_data,
-    terrain::TerrainGrid,
+    terrain::{Block, SpriteKind, TerrainGrid},
     uid::Uid,
     vol::ReadVol,
 };
+use common_state::BlockChange;
 use common_ecs::{Job, Origin, Phase, System};
 use common_net::msg::ServerGeneral;
 use hashbrown::{HashMap, HashSet};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use specs::{
     Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect,
     WriteStorage,
 };
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 
 use crate::client::Client;
 use crate::sys::terrain::SpawnEntityData;
@@ -316,6 +318,7 @@ impl<'a> System<'a> for Sys {
         Read<'a, Time>,
         ReadExpect<'a, ProgramTime>,
         ReadExpect<'a, TerrainGrid>,
+        ReadExpect<'a, Arc<world::World>>,
         Read<'a, EventBus<Outcome>>,
         Read<'a, EventBus<CreateNpcEvent>>,
         ReadStorage<'a, Uid>,
@@ -333,6 +336,7 @@ impl<'a> System<'a> for Sys {
         WriteStorage<'a, TechEra>,
         Write<'a, BossManager>,
         WriteExpect<'a, RealmPortalState>,
+        WriteExpect<'a, BlockChange>,
     );
 
     const NAME: &'static str = "boss";
@@ -347,6 +351,7 @@ impl<'a> System<'a> for Sys {
             time,
             program_time,
             terrain,
+            world,
             outcome_bus,
             npc_bus,
             uids,
@@ -364,6 +369,7 @@ impl<'a> System<'a> for Sys {
             mut tech_eras,
             mut manager,
             mut portal_state,
+            mut block_change,
         ): Self::SystemData,
     ) {
         let now = time.0;
@@ -610,31 +616,47 @@ impl<'a> System<'a> for Sys {
                     // The realm shard drops where the boss plan says, with a
                     // burst and a clear line. The next realm portal opens when
                     // the shard falls.
-                    let death_plan = if overworld_marked {
-                        overworld_boss_death_plan(def, pos)
-                    } else {
-                        overworld_boss_death_plan(def, pos)
-                    };
-                    if let Some(shard) = death_plan.special_item {
-                        let shard_pos = death_plan.special_drop_pos.unwrap_or(pos);
+                    let dungeon_plan = (!overworld_marked)
+                        .then(|| world.dungeons().boss_death_at(pos))
+                        .flatten();
+                    let overworld_plan =
+                        overworld_marked.then(|| overworld_boss_death_plan(def, pos));
+                    let special_item = overworld_plan
+                        .as_ref()
+                        .and_then(|plan| plan.special_item)
+                        .or_else(|| dungeon_plan.as_ref().map(|plan| plan.key_item));
+                    let special_pos = overworld_plan
+                        .as_ref()
+                        .and_then(|plan| plan.special_drop_pos)
+                        .or_else(|| dungeon_plan.as_ref().map(|plan| plan.key_drop_pos))
+                        .unwrap_or(pos);
+                    // A boss drops its shard (overworld) or dungeon key where
+                    // the death plan says, with a burst and a clear line.
+                    if let Some(item_id) = special_item {
                         emitters.emit(CreateItemDropEvent {
-                            pos: Pos(shard_pos + Vec3::unit_z() * 1.0),
+                            pos: Pos(special_pos + Vec3::unit_z() * 1.0),
                             vel: Vel(Vec3::zero()),
                             ori: Ori::default(),
                             item: PickupItem::new(
-                                Item::new_from_asset_expect(shard),
+                                Item::new_from_asset_expect(item_id),
                                 *program_time,
                                 true,
                             ),
                             loot_owner: None,
                         });
-                        outcome_bus.emit_now(Outcome::Transformation { pos: shard_pos });
+                        outcome_bus.emit_now(Outcome::Transformation { pos: special_pos });
+                        let line = if overworld_plan.is_some() {
+                            shard_drop_message(def)
+                        } else {
+                            format!("{} drops its dungeon key.", def.name)
+                        };
                         emitters.emit(ChatEvent {
-                            msg: ChatType::Meta
-                                .into_msg(Content::Plain(shard_drop_message(def))),
+                            msg: ChatType::Meta.into_msg(Content::Plain(line)),
                             from_client: false,
                         });
-                        if let Some(portal) = portal_for_shard(shard) {
+                        if overworld_plan.is_some()
+                            && let Some(portal) = portal_for_shard(item_id)
+                        {
                             let portal_ready = !portal.requires_all_shards
                                 || players_now.iter().any(|(player_entity, _, _)| {
                                     inventories.get(*player_entity).is_some_and(|inventory| {
@@ -656,6 +678,69 @@ impl<'a> System<'a> for Sys {
                                 });
                             }
                         }
+                    }
+                    // The last dungeon floor's big chest opens when its boss
+                    // dies, and drops depth-scaled chest loot at the chest.
+                    if let Some(plan) = &dungeon_plan
+                        && plan.big_chest_opens
+                        && let Some(chest_pos) = plan.big_chest_pos
+                    {
+                        block_change.set(
+                            chest_pos,
+                            Block::air(SpriteKind::DungeonChest5).into_collected(),
+                        );
+                        outcome_bus.emit_now(Outcome::SpriteUnlocked { pos: chest_pos });
+                        if let Some(delve_def) = common::delves::delve(plan.delve_id) {
+                            let mut rng = rand::rng();
+                            let reward = common::delves::roll_dungeon_chest(
+                                delve_def,
+                                plan.floor,
+                                rng.random::<f32>(),
+                                rng.random::<f32>(),
+                            );
+                            let mut entries: Vec<(&'static str, u32)> = reward.items;
+                            if let Some(node) = reward.node_item {
+                                entries.push(node);
+                            }
+                            if reward.coins > 0 {
+                                entries.push((common::delves::DELVE_COIN_ITEM, reward.coins));
+                            }
+                            let center = Vec3::new(
+                                chest_pos.x as f32 + 0.5,
+                                chest_pos.y as f32 + 0.5,
+                                chest_pos.z as f32 + 0.2,
+                            );
+                            let owner = players_now.first().map(|(_, uid, _)| *uid);
+                            for (index, (item_id, amount)) in entries.into_iter().enumerate() {
+                                let mut item = Item::new_from_asset_expect(item_id);
+                                let _ = item.set_amount(amount.max(1));
+                                let offset = Vec3::new(
+                                    (index % 3) as f32 * 0.6 - 0.6,
+                                    (index / 3) as f32 * 0.6,
+                                    0.0,
+                                );
+                                emitters.emit(CreateItemDropEvent {
+                                    pos: Pos(center + offset),
+                                    vel: Vel(Vec3::zero()),
+                                    ori: Ori::default(),
+                                    item: PickupItem::new(item, *program_time, true),
+                                    loot_owner: owner.map(|uid| {
+                                        LootOwner::new(
+                                            LootOwnerKind::Player(uid),
+                                            false,
+                                            ONWERSHIP_TIMEOUT_SLOW,
+                                        )
+                                    }),
+                                });
+                            }
+                        }
+                        emitters.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                                "The big chest of {} opens.",
+                                def.name
+                            ))),
+                            from_client: false,
+                        });
                     }
                     emitters.emit(ChatEvent {
                         msg: ChatType::Meta.into_msg(Content::WithFallback(
