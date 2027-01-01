@@ -7,7 +7,7 @@
 use common::{
     combat::{DamageKind, DamageSource},
     comp::{
-        Stats,
+        Inventory, Stats,
         buff::BuffKind,
         object,
         projectile::{ProjectileAttack, ProjectileConstructor, ProjectileConstructorKind},
@@ -25,6 +25,14 @@ use vek::Vec3;
 /// Look up the mythic beast row for an entity's overworld art id.
 pub fn beast_for_stats(stats: &Stats) -> Option<&'static MythicBeastDef> {
     stats.overworld_art.as_deref().and_then(mythic_beast)
+}
+
+/// True when an inventory holds at least one of the item id.
+pub fn inventory_has_item(inventory: &Inventory, item_id: &str) -> bool {
+    inventory.slots_with_id().any(|(_, slot)| {
+        slot.as_ref()
+            .is_some_and(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+    })
 }
 
 /// Fire damage counts when the hit itself is burning damage or the target is
