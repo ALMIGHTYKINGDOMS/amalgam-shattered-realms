@@ -24,6 +24,7 @@ pub mod lod;
 pub mod login_provider;
 pub mod metrics;
 pub mod mob_runtime;
+pub mod navy;
 pub mod persistence;
 mod pet;
 pub mod presence;
@@ -379,6 +380,7 @@ impl Server {
             data_dir,
             common::kingdom::config().clone(),
         ));
+        state.ecs_mut().insert(navy::NavyManager::new());
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });

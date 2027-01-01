@@ -531,6 +531,29 @@ impl KingdomManager {
 
     pub fn kingdoms(&self) -> &[Kingdom] { &self.kingdoms }
 
+    /// Craft a navy ship for an actor's kingdom at its harbour.
+    pub fn craft_navy_ship(
+        &mut self,
+        actor: Uuid,
+        kind: common::navy::ShipKind,
+        day: u64,
+        fleet_size: usize,
+    ) -> Result<common::navy::Ship, common::navy::ShipyardError> {
+        let kingdom = self
+            .kingdoms
+            .iter_mut()
+            .find(|kingdom| kingdom.is_member(actor))
+            .ok_or(common::navy::ShipyardError::NoHarbour)?;
+        common::navy::craft_ship(kingdom, kind, fleet_size, day)
+    }
+
+    /// Add coins to a kingdom treasury (navy trade payout).
+    pub fn credit_treasury(&mut self, kingdom_id: Uuid, coins: u64) {
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.treasury = kingdom.treasury.saturating_add(coins);
+        }
+    }
+
     pub fn kingdom_by_id(&self, id: Uuid) -> Option<&Kingdom> {
         self.kingdoms.iter().find(|kingdom| kingdom.id == id)
     }
