@@ -177,6 +177,7 @@
     Simple("common.items.weapons.sword.iron_sword"): "voxel.weapon.sword.iron_sword",
     Simple("common.items.weapons.sword.steel_sword"): "voxel.weapon.sword.steel_sword",
     Simple("common.items.weapons.sword.cobalt_sword"): "voxel.weapon.sword.cobalt_sword",
+    Simple("common.items.weapons.sword.velorite_sword"): "voxel.weapon.sword.velorite_sword",
     Simple("common.items.weapons.sword_1h.starter"): "voxel.weapon.sword.starter_1h",
     // Axes
     ModularWeapon(("common.items.modular.weapon.primary.axe.axe", "common.items.mineral.ingot.bronze", Two)): "voxel.weapon.axe.axe.bronze-2h",
