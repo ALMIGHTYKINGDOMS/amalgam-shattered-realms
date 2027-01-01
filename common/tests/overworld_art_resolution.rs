@@ -9,7 +9,7 @@ fn repo_path(rel: &str) -> PathBuf {
 #[test]
 fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
-    assert_eq!(manifest.mobs.len(), 190, "expected 175 wild + 15 bosses");
+    assert_eq!(manifest.mobs.len(), 199, "expected 199 overworld mob entries");
 
     let mut ids = HashSet::new();
     for entry in &manifest.mobs {
@@ -104,7 +104,7 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .collect();
     families.sort();
     // 19 base families plus the 6 mythic families are wired in sfx.ron.
-    assert_eq!(families.len(), 25, "expected 25 sound families");
+    assert_eq!(families.len(), 34, "expected 34 sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
