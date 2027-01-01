@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pressure Suit",
+    legacy_description: "A reinforced diving suit that lets you dive past the diving bell's depth limit.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

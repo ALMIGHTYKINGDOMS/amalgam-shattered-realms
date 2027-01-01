@@ -12073,6 +12073,8 @@ map: {
         Simple("common.items.ocean.dive_finds.vent_worm_meat"): "ocean-life-vent-worm-meat",
         Simple("common.items.ocean.dive_finds.blind_fish"): "ocean-life-blind-fish",
         Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): "ocean-life-abyss-stalker-tooth",
+        Simple("common.items.ocean.tools.pressure_suit"): "ocean-life-pressure-suit",
+        Simple("common.items.ocean.tools.heat_suit"): "ocean-life-heat-suit",
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 

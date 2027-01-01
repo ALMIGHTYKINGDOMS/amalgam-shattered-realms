@@ -18,3 +18,9 @@ ocean-life-blind-fish = Blind Fish
 
 ocean-life-abyss-stalker-tooth = Abyss Stalker Tooth
     .desc = A long glassy fang from the large predator of the trench.
+
+ocean-life-pressure-suit = Pressure Suit
+    .desc = A reinforced diving suit that lets you dive past the diving bell's depth limit.
+
+ocean-life-heat-suit = Heat Suit
+    .desc = A heat-shielded suit that cuts the burn of hot trench vents to a quarter.

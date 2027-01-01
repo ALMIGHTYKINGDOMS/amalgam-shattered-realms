@@ -2865,7 +2865,688 @@
         threshold: 0.0,
         subtitle: None,
     ),
+    OceanLifeSilverHerringSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
     // <<< OCEAN_LIFE
+
+
 
 
 
