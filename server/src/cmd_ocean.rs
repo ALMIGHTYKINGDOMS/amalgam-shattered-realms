@@ -9,14 +9,19 @@ use common::{
             slot::InvSlotId,
         },
     },
+    event::{CreateNpcEvent, EventBus},
+    generation::EntityInfo,
     ocean::{self, VaultOutcome},
     ocean_depths::{self, BaitKind, RodTier},
     ocean_fishing::{self, Catch, NetState, OCEAN_COOKING_RECIPES},
+    ocean_round5::{self, CaveCell, PortRole},
     ocean_trench,
     ocean_villages,
     ocean_weather,
     resources::ProgramTime,
+    terrain::{Block, BlockKind, SpriteKind},
     uid::Uid,
+    vol::ReadVol,
 };
 use common_net::msg::ServerGeneral;
 use common_state::BlockChange;
@@ -25,6 +30,7 @@ use std::num::NonZeroU32;
 use vek::{Rgb, Vec2, Vec3};
 
 use common::cmd::ServerChatCommand;
+use rand::RngExt;
 use crate::{
     Server,
     sys::ocean::{OceanState, PendingCast},
@@ -731,6 +737,50 @@ pub fn handle_use(
     _action: &ServerChatCommand,
 ) -> CmdResult<()> {
     let pos = pos_of(server, target)?;
+    // Carved cave chest check first.
+    let cave_uid = uid_of(server, target)?;
+    let cave = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        state.carved_caves.get(&cave_uid).cloned()
+    };
+    if let Some(plan) = cave {
+        let chest = plan.chest_pos;
+        let dist = Vec2::new(chest.x as f32 - pos.x, chest.y as f32 - pos.y).magnitude();
+        if dist <= 10.0 && (chest.z - pos.z.floor() as i32).abs() <= 8 {
+            let key = format!("cave:{}:{}:{}", cave_uid.0, plan.kind.id(), plan.seed);
+            {
+                let state = server.state.ecs().read_resource::<OceanState>();
+                if state.opened_chests.contains(&key) {
+                    return Err(Content::Plain("This cave chest is already empty.".to_string()));
+                }
+            }
+            let loot = ocean_round5::cave_chest_loot(plan.kind, plan.seed);
+            let mut given = Vec::new();
+            for (id, amount) in loot {
+                if give_item(server, target, id, amount) {
+                    given.push(format!("{} x{}", id.rsplit('.').next().unwrap_or(id), amount));
+                }
+            }
+            if given.is_empty() {
+                return Err(Content::Plain("Your inventory is full.".to_string()));
+            }
+            {
+                let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+                state.opened_chests.insert(key);
+            }
+            server
+                .state
+                .ecs_mut()
+                .write_resource::<BlockChange>()
+                .set(chest, Block::air(SpriteKind::Empty));
+            reply(
+                server,
+                client,
+                format!("Opened the {} cave chest: {}.", plan.kind.name(), given.join(", ")),
+            );
+            return Ok(());
+        }
+    }
     let Some((city_key, layout, base, _variant)) = nearest_city_layout(server, pos) else {
         return Err(Content::Plain("No drowned city feature within reach.".to_string()));
     };
@@ -1360,16 +1410,69 @@ pub fn handle_sky(
         server,
         client,
         format!(
-            "Sky read: {}. Weather now: {} (intensity {:.2}), phase changes in {:.0}s, next storm in {} (cycle {:.0}s).",
+            "Sky read: {}. Weather now: {} (intensity {:.2}), phase changes in {:.0}s, next storm in {} (cycle {:.0}s). Storm hull damage rises with intensity; rogue waves can swamp a small boat. Cave mouths are {}.",
             f.sky_hint,
             f.weather.name(),
             f.intensity,
             f.seconds_left,
             next,
-            ocean_depths::STORM_CYCLE_SECONDS
+            ocean_depths::STORM_CYCLE_SECONDS,
+            ocean_round5::cave_mouth_state(now as f32)
         ),
     );
     Ok(())
+}
+
+fn cave_block(cell: CaveCell) -> Block {
+    let fallback = Block::new(BlockKind::Rock, Rgb::new(74, 106, 116));
+    match cell {
+        CaveCell::Air => Block::air(SpriteKind::Empty),
+        CaveCell::Water => Block::water(SpriteKind::Empty),
+        CaveCell::Wall(id) => ocean::block_for_id(id).unwrap_or(fallback),
+        CaveCell::Ore(id) => ocean::block_for_id(id).unwrap_or(Block::new(BlockKind::Rock, Rgb::new(128, 96, 58))),
+        CaveCell::Light => Block::new(BlockKind::GlowingRock, Rgb::new(255, 230, 150)),
+        CaveCell::Chest => Block::air(SpriteKind::CoralChest),
+    }
+}
+
+fn find_inland_entrance(server: &Server, pos: Vec3<f32>) -> Vec3<i32> {
+    let px = pos.x.floor() as i32;
+    let py = pos.y.floor() as i32;
+    let pz = pos.z.floor() as i32;
+    let terrain = server.state().terrain();
+    for r in (4..=40).step_by(4) {
+        let mut cands = Vec::new();
+        for i in (-r..=r).step_by(4) {
+            cands.push((i, -r));
+            cands.push((i, r));
+            cands.push((-r, i));
+            cands.push((r, i));
+        }
+        for (dx, dy) in cands {
+            let x = px + dx;
+            let y = py + dy;
+            for z in ((pz - 12)..=(pz + 28)).rev() {
+                let Ok(block) = terrain.get(Vec3::new(x, y, z)) else {
+                    continue;
+                };
+                let kind = block.kind();
+                if kind == BlockKind::Water {
+                    break;
+                }
+                if !kind.is_air() && !kind.is_fluid() {
+                    let above = terrain
+                        .get(Vec3::new(x, y, z + 1))
+                        .map(|b| b.kind())
+                        .unwrap_or(BlockKind::Air);
+                    if above.is_air() {
+                        return Vec3::new(x, y, z + 1);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    Vec3::new(px, py, pz + 1)
 }
 
 pub fn handle_cave(
@@ -1379,41 +1482,256 @@ pub fn handle_cave(
     _args: Vec<String>,
     _action: &ServerChatCommand,
 ) -> CmdResult<()> {
-    let _ = target;
+    let uid = uid_of(server, target)?;
     let pos = pos_of(server, target)?;
-    let spot = {
+    let now = server.state().get_program_time();
+    let (entrance, kind) = {
         let terrain = server.state().terrain();
-        ocean_fishing::nearby_sea_water(&terrain, pos)
+        let zone = ocean_fishing::nearby_sea_water(&terrain, pos)
+            .map(|(_, _, zone)| zone)
+            .unwrap_or("temperate");
+        let kind = match zone {
+            "polar" => ocean_depths::CaveKind::FrozenCavern,
+            "deep" => ocean_depths::CaveKind::VolcanicTube,
+            _ => ocean_depths::CaveKind::SunkenGrotto,
+        };
+        (find_inland_entrance(server, pos), kind)
     };
-    let Some((_water_pos, depth, zone)) = spot else {
-        return Err(Content::Plain(
-            "No deep sea water within reach. Stand near deep water to locate a cave.".to_string(),
-        ));
+    let seed = (entrance.x as i64 as u64).wrapping_mul(0x9E37_79B9)
+        ^ (entrance.y as i64 as u64).wrapping_mul(0x1000_0001)
+        ^ (now as u64);
+    let plan = ocean_round5::cave_plan(kind, entrance, seed);
+    let open = ocean_round5::cave_mouth_open(now as f32);
+    let gate = ocean::block_for_id("reef_rock")
+        .unwrap_or(Block::new(BlockKind::Rock, Rgb::new(84, 118, 128)));
+    {
+        let mut bc = server.state.ecs_mut().write_resource::<BlockChange>();
+        for b in &plan.blocks {
+            bc.set(b.pos, cave_block(b.cell));
+        }
+        if !open {
+            for pos in &plan.mouth_blocks {
+                bc.set(*pos, gate);
+            }
+        }
+    }
+    let first = {
+        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+        let first = !state.carved_caves.contains_key(&uid);
+        state.carved_caves.insert(uid, plan.clone());
+        state.cave_mouth_open.insert(uid, open);
+        first
     };
-    let temp = if zone == "polar" { -0.8 } else { 0.15 };
-    let Some(site) = ocean_depths::nearest_cave(pos, depth, temp) else {
-        return Err(Content::Plain(
-            "No underwater cave found within range. Move to deeper, wilder water.".to_string(),
-        ));
-    };
+    if first {
+        for (life_id, life_pos) in &plan.life {
+            let Some(def) = common::ocean_life::life_def(life_id) else {
+                continue;
+            };
+            let mut rng = rand::rng();
+            let out = Vec3::new(
+                life_pos.x as f32 + 0.5,
+                life_pos.y as f32 + 0.5,
+                life_pos.z as f32 + 0.5,
+            );
+            let info = EntityInfo::at(out)
+                .with_asset_expect(&def.entity, &mut rng, None)
+                .with_scale(def.scale);
+            if let crate::sys::terrain::SpawnEntityData::Npc(data) =
+                crate::sys::terrain::SpawnEntityData::from_entity_info(info)
+            {
+                let (npc, p) = data.to_npc_builder();
+                server
+                    .state
+                    .ecs()
+                    .read_resource::<EventBus<CreateNpcEvent>>()
+                    .emit_now(CreateNpcEvent {
+                        pos: p,
+                        ori: comp::Ori::default(),
+                        npc,
+                    });
+            }
+        }
+    }
+    {
+        let mut positions = server.state.ecs_mut().write_storage::<comp::Pos>();
+        if let Some(mut p) = positions.get_mut(target) {
+            p.0 = Vec3::new(
+                entrance.x as f32 + 0.5,
+                entrance.y as f32 + 0.5,
+                entrance.z as f32 + 0.2,
+            );
+        }
+    }
+    {
+        let mut velocities = server.state.ecs_mut().write_storage::<comp::Vel>();
+        if let Some(mut v) = velocities.get_mut(target) {
+            v.0 = Vec3::zero();
+        }
+    }
     reply(
         server,
         client,
         format!(
-            "{} cave near {} (entrance {}, chest {}). Life: {}. Ore: {}. Loot: {}.",
-            site.kind.name(),
-            site.center,
-            site.entrance,
-            site.chest_pos,
-            site.kind.life().join(", "),
-            site.kind
+            "Carved and entered the {} cave at inland entrance {} (center {}). Underwater mouth {} at {}. Chest at {} - use /use near it. Life: {}. Ore: {}. Loot: {}.",
+            plan.kind.name(),
+            plan.inland_entrance,
+            plan.center,
+            ocean_round5::cave_mouth_state(now as f32),
+            plan.underwater_entrance,
+            plan.chest_pos,
+            plan.kind.life().join(", "),
+            plan.kind
                 .ores()
                 .iter()
                 .map(|o| o.rsplit('.').next().unwrap_or(o))
                 .collect::<Vec<_>>()
                 .join(", "),
-            site.kind.loot_table().rsplit('.').next().unwrap_or(site.kind.loot_table())
+            plan.chest_loot_table.rsplit('.').next().unwrap_or(plan.chest_loot_table)
         ),
     );
+    Ok(())
+}
+
+pub fn handle_port(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = pos_of(server, target)?;
+    let Some((village_idx, _)) = nearest_village(server, pos) else {
+        return Err(Content::Plain("No port city within reach.".to_string()));
+    };
+    let port_idx = village_idx % ocean_round5::PORT_COUNT;
+    let port = &ocean_round5::PORTS[port_idx];
+    let day = game_day(server);
+    let topic = args.first().map(|s| s.to_ascii_lowercase());
+    match topic.as_deref() {
+        None => {
+            let roles: Vec<String> = PortRole::ALL
+                .iter()
+                .map(|r| format!("{} ({})", port.names[*r as usize % 4], r.label()))
+                .collect();
+            let prices = ocean_round5::port_price_report(port_idx, day)
+                .into_iter()
+                .take(3)
+                .map(|(fish, p)| format!("{} {}c", fish.replace('_', " "), p))
+                .collect::<Vec<_>>()
+                .join(", ");
+            reply(
+                server,
+                client,
+                format!(
+                    "{} port city (day {}). Staff: {}. Market: {}. Guild jobs (/port jobs). Boat price: {} coins (/port boat buy). Cave mouth: {}.",
+                    port.name,
+                    day,
+                    roles.join(", "),
+                    prices,
+                    ocean_round5::port_boat_price(port_idx, day),
+                    ocean_round5::cave_mouth_state(server.state().get_program_time() as f32)
+                ),
+            );
+        }
+        Some("prices") => {
+            let list = ocean_round5::port_price_report(port_idx, day)
+                .into_iter()
+                .map(|(fish, p)| format!("{} {}c", fish.replace('_', " "), p))
+                .collect::<Vec<_>>()
+                .join(", ");
+            reply(server, client, format!("{} market prices today: {}.", port.name, list));
+        }
+        Some("jobs") => {
+            let list = ocean_round5::port_jobs(port_idx)
+                .iter()
+                .enumerate()
+                .map(|(i, j)| format!("{}. {}: {} x{} -> {} coins", i + 1, j.title, j.goal_item.rsplit('.').next().unwrap_or(j.goal_item), j.goal_count, j.reward_coins))
+                .collect::<Vec<_>>()
+                .join(" | ");
+            reply(server, client, format!("{} guild board: {}. Turn in with /port job <n>.", port.name, list));
+        }
+        Some("job") | Some("turnin") => {
+            let Some(n) = args.get(1).and_then(|s| s.parse::<usize>().ok()) else {
+                return Err(Content::Plain("Use /port job <1-3>.".to_string()));
+            };
+            let Some(job) = ocean_round5::port_jobs(port_idx).get(n.saturating_sub(1)).copied() else {
+                return Err(Content::Plain("Unknown guild job.".to_string()));
+            };
+            let have = {
+                let ecs = server.state.ecs();
+                let inventories = ecs.read_storage::<Inventory>();
+                inventories
+                    .get(target)
+                    .map(|inv| item_count(inv, job.goal_item))
+                    .unwrap_or(0)
+            };
+            if have < job.goal_count {
+                return Err(Content::Plain(format!(
+                    "Job '{}' needs {} x{} (you have {}).",
+                    job.title,
+                    job.goal_count,
+                    job.goal_item.rsplit('.').next().unwrap_or(job.goal_item),
+                    have
+                )));
+            }
+            let out = ocean_round5::port_job_turn_in(port_idx, n.saturating_sub(1), day, |_| have)
+                .map_err(|e| Content::Plain(e.to_string()))?;
+            if !consume_item(server, target, job.goal_item, job.goal_count) {
+                return Err(Content::Plain("Could not take the job catch.".to_string()));
+            }
+            give_item(server, target, ocean_depths::COIN_ITEM_ID, out.0);
+            let mut extra = String::new();
+            if let Some((id, amt)) = out.1 {
+                give_item(server, target, id, amt);
+                extra = format!(" + {} x{}", id.rsplit('.').next().unwrap_or(id), amt);
+            }
+            reply(server, client, format!("Port job '{}' done! Received {} coins{}.", job.title, out.0, extra));
+        }
+        Some("boat") => {
+            let price = ocean_round5::port_boat_price(port_idx, day);
+            let buy = args.get(1).is_some_and(|a| a.eq_ignore_ascii_case("buy"));
+            if !buy {
+                reply(server, client, format!("The {} shipyard sells a fishing boat for {} coins today. Use /port boat buy.", port.name, price));
+            } else {
+                let has_coins = {
+                    let ecs = server.state.ecs();
+                    let inventories = ecs.read_storage::<Inventory>();
+                    inventories
+                        .get(target)
+                        .is_some_and(|inv| item_count(inv, ocean_depths::COIN_ITEM_ID) >= price)
+                };
+                if !has_coins {
+                    return Err(Content::Plain(format!("You need {} coins to buy the boat.", price)));
+                }
+                if !consume_item(server, target, ocean_depths::COIN_ITEM_ID, price) {
+                    return Err(Content::Plain("Could not take the coins.".to_string()));
+                }
+                if !give_item(server, target, ocean_round5::PORT_BOAT_ITEM, 1) {
+                    give_item(server, target, ocean_depths::COIN_ITEM_ID, price);
+                    return Err(Content::Plain("Your inventory is full.".to_string()));
+                }
+                reply(server, client, format!("Bought a fishing boat from {} for {} coins.", port.name, price));
+            }
+        }
+        Some(q) => {
+            let role = if q.contains("harbour") || q.contains("harbor") {
+                Some(PortRole::HarbourMaster)
+            } else if q.contains("market") || q.contains("price") {
+                Some(PortRole::Market)
+            } else if q.contains("guild") {
+                Some(PortRole::FishingGuild)
+            } else if q.contains("ship") || q.contains("boat") {
+                Some(PortRole::Shipwright)
+            } else {
+                PortRole::ALL.into_iter().find(|r| {
+                    port.names[*r as usize % 4].to_ascii_lowercase().contains(q)
+                })
+            };
+            let Some(role) = role else {
+                return Err(Content::Plain("Unknown port topic. Use /port, /port prices, /port jobs, /port job <n>, /port boat, or a role name.".to_string()));
+            };
+            reply(server, client, ocean_round5::port_role_dialogue(port_idx, role, day));
+        }
+    }
     Ok(())
 }

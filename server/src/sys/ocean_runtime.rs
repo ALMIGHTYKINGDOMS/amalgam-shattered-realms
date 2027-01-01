@@ -8,8 +8,10 @@ use common::{
     comp::{self, ChatType, Content, InventoryUpdateEvent, Item, Player},
     event::{CreateNpcEvent, EventBus},
     generation::EntityInfo,
+    ocean::{self},
     ocean_depths,
     ocean_fishing::{self, Catch, CatchContext},
+    ocean_round5,
     ocean_trench,
     ocean_weather::{self, SeaWeather, TsunamiFront},
     outcome::Outcome,
@@ -456,6 +458,28 @@ impl<'a> System<'a> for Sys {
                 vel.0 += wp_drag * dt;
             }
             let fog = ocean_depths::fog_bank_at(p.xy(), now as f32);
+            let weather = weather_grid.get_interpolated(p.xy());
+            let (sea_w, sea_intensity) = sea_weather(&weather);
+            let mut rogue_warning = None;
+            if let Some(wave) = ocean_round5::rogue_wave_at(p.xy(), now as f32, sea_w, sea_intensity)
+                && let (push, dmg) = ocean_round5::rogue_wave_hit(&wave, p)
+                && dmg > 0.0
+            {
+                if let Some(vel) = velocities.get_mut(entity) {
+                    vel.0 += push * dt * 2.0;
+                }
+                if let Some(mut health) = healths.get_mut(entity) {
+                    health.change_by(comp::HealthChange {
+                        amount: -dmg * 0.35,
+                        by: None,
+                        cause: None,
+                        time: common::resources::Time(now),
+                        precise: false,
+                        instance: 0,
+                    });
+                }
+                rogue_warning = Some("A rogue wave slams into you! Small boats can be swamped.".to_string());
+            }
             let siren = ocean_depths::siren_lure(p, now as f32);
             let resist_until = state_ref
                 .player(uid)
@@ -480,7 +504,9 @@ impl<'a> System<'a> for Sys {
                 .player(uid)
                 .and_then(|p| p.last_fog_msg)
                 .is_none_or(|t| now - t > 18.0);
-            let warning = if let Some((_, strength)) = siren {
+            let warning = if let Some(msg) = rogue_warning {
+                Some(msg)
+            } else if let Some((_, strength)) = siren {
                 if resisting {
                     Some(format!("You resist the siren song (strength {:.2}).", strength))
                 } else {
@@ -513,6 +539,39 @@ impl<'a> System<'a> for Sys {
             // Keep a dive marker position fresh for other systems.
             let runtime = state_ref.player_mut(uid);
             runtime.last_pos = Some(p);
+        }
+
+        // Tide gates on carved cave mouths: open at high tide, closed with rock at low tide.
+        {
+            let mouth_open = ocean_round5::cave_mouth_open(now as f32);
+            let gate = ocean::block_for_id("reef_rock")
+                .unwrap_or(Block::new(BlockKind::Rock, Rgb::new(84, 118, 128)));
+            let carved: Vec<(Uid, bool, Vec<Vec3<i32>>)> = state_ref
+                .carved_caves
+                .iter()
+                .map(|(uid, plan)| {
+                    (
+                        *uid,
+                        state_ref.cave_mouth_open.get(uid).copied().unwrap_or(mouth_open),
+                        plan.mouth_blocks.clone(),
+                    )
+                })
+                .collect();
+            for (uid, was_open, mouth_blocks) in carved {
+                if was_open != mouth_open {
+                    for pos in mouth_blocks {
+                        block_change.set(
+                            pos,
+                            if mouth_open {
+                                Block::new(BlockKind::Water, Rgb::new(0, 0, 0))
+                            } else {
+                                gate
+                            },
+                        );
+                    }
+                    state_ref.cave_mouth_open.insert(uid, mouth_open);
+                }
+            }
         }
 
         // Dynamic trench and cave life: spawn from the shared life table.

@@ -256,6 +256,7 @@ fn do_command(
         ServerChatCommand::Use => crate::cmd_ocean::handle_use,
         ServerChatCommand::Version => handle_version,
         ServerChatCommand::Village => crate::cmd_ocean::handle_village,
+        ServerChatCommand::Port => crate::cmd_ocean::handle_port,
         ServerChatCommand::Wiring => handle_spawn_wiring,
         ServerChatCommand::Whitelist => handle_whitelist,
         ServerChatCommand::World => handle_world,
