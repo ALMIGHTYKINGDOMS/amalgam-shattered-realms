@@ -35,6 +35,19 @@ impl<'a> System<'a> for Sys {
         (entities, mut stats, mut positions, is_mounts, is_riders, controllers, id_maps, inventories): Self::SystemData,
     ) {
         const DT: f32 = 0.05;
+        // Lodestone full set slows the wearer's real movement speed.
+        for (entity, inv, st) in (&entities, &inventories, &mut stats).join() {
+            if is_mounts.get(entity).is_none() {
+                let mult = common::combat::equipped_armor_set(inv)
+                    .map(common::combat::set_move_speed_multiplier)
+                    .unwrap_or(1.0);
+                if mult < 1.0 {
+                    st.move_speed_modifier = st.move_speed_modifier.min(mult);
+                } else if (st.move_speed_modifier - 0.85).abs() < 0.001 {
+                    st.move_speed_modifier = 1.0;
+                }
+            }
+        }
         let mut list: Vec<(Entity, AnimalKind)> = Vec::new();
         for (entity, _pos) in (&entities, &positions).join() {
             // Mounted horses tick gallop stamina. Sprinting is read from the rider
