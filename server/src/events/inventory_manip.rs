@@ -686,6 +686,7 @@ impl ServerEvent for InventoryManipEvent {
                                     emitters.emit(TamePetEvent { owner_entity: entity, pet_entity: target });
                                 }
                                 let second = if kind == common::animals::AnimalKind::Horse { None } else {
+                                    (
                                     &data.entities,
                                     &data.positions,
                                     &data.alignments,

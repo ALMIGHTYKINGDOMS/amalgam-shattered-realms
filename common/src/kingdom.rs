@@ -21,6 +21,14 @@ use crate::{
 /// Asset id for the kingdom configuration.
 pub const KINGDOM_CONFIG_PATH: &str = "common.kingdom.config";
 
+/// A kingdom army unit type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UnitKind {
+    Militia,
+    Archer,
+    Knight,
+}
+
 /// Role of a player inside a kingdom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KingdomRole {

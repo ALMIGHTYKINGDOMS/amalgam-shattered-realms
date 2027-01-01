@@ -117,6 +117,7 @@ pub use self::{
 pub use crate::class_path::ClassPath;
 pub use crate::cosmetic::Outfit;
 pub use crate::race::Race;
+pub use crate::tech_era::TechEra;
 pub use common_i18n::{Content, LocalizationArg};
 
 pub use health::{Health, HealthChange, is_downed, is_downed_or_dead};
