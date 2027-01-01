@@ -1,11 +1,13 @@
 use common::{
     animals::{AnimalKind, follow_parent_step, gallop_speed, tick_gallop_stamina},
     comp::{Pos, Stats},
-    mounting::Mount,
+    mounting::{Mount, Rider},
     link::Is,
+    uid::IdMaps,
+    comp::Controller,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use specs::{Entities, Entity, Join, ReadStorage, WriteStorage};
+use specs::{Entities, Entity, Join, Read, ReadExpect, ReadStorage, WriteStorage};
 
 /// Ticks stored animal ages and moves babies toward the nearest adult of the same kind.
 #[derive(Default)]
@@ -17,6 +19,9 @@ impl<'a> System<'a> for Sys {
         WriteStorage<'a, Stats>,
         WriteStorage<'a, Pos>,
         ReadStorage<'a, Is<Mount>>,
+        ReadStorage<'a, Is<Rider>>,
+        ReadStorage<'a, Controller>,
+        ReadExpect<'a, IdMaps>,
     );
 
     const NAME: &'static str = "animals";
@@ -25,7 +30,7 @@ impl<'a> System<'a> for Sys {
 
     fn run(
         _job: &mut Job<Self>,
-        (entities, mut stats, mut positions, is_mounts): Self::SystemData,
+        (entities, mut stats, mut positions, is_mounts, is_riders, controllers, id_maps): Self::SystemData,
     ) {
         const DT: f32 = 0.05;
         let mut list: Vec<(Entity, AnimalKind)> = Vec::new();
@@ -33,7 +38,9 @@ impl<'a> System<'a> for Sys {
             // Mounted horses tick gallop stamina. Sprinting is read from the rider
             // later; for now only mounted horses use the stamina path.
             if is_mounts.get(entity).is_some() {
-                let sprinting = false;
+                let sprinting = (&entities, &is_riders, &controllers).join().any(|(_, r, c)| {
+                    id_maps.uid_entity(r.mount) == Some(entity) && c.inputs.sprinting
+                });
                 if let Some(st) = stats.get_mut(entity) {
                     tick_mounted_horse(st, true, sprinting, DT);
                 }
