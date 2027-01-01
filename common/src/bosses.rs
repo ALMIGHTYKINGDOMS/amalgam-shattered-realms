@@ -2027,7 +2027,7 @@ pub const BOSSES: &[BossDef] = &[
     BossDef {
         id: "ashen_warden",
         name: "Ashen Warden",
-        description: "An armoured knight in grey ash. It holds the Ember Realm Shard.",
+        description: "An armoured knight in grey ash that guards the First Flame Vault. It holds the Ember Realm Shard and its own smouldering heart.",
         kind: BossKind::StoryBoss,
         realm: REALM_HEARTHWAKE,
         level: 12,

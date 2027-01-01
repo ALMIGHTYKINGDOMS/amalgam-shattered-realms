@@ -115,6 +115,10 @@ const RANGED_CONFIG_MARKERS: &[&str] = &[
     "dwarven_quarry.flamekeeper",
     "terracotta.cursekeeper_fake",
     "terracotta.shamanic_spirit",
+    "hearthwake_wolf",
+    "hearthwake_werewolf",
+    "hearthwake_bear",
+    "hearthwake_goblin_chucker",
 ];
 
 fn fnv1a(text: &str) -> u32 {

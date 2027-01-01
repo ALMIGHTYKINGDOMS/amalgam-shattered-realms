@@ -52,6 +52,11 @@ pub enum StoryTask {
     Talk,
     /// Slay a named realm boss and return through the chapter event.
     SlayBoss(&'static str),
+    /// Slay a named realm boss, take its unique drop, and bring it to the giver.
+    SlayBossWithItem {
+        boss_id: &'static str,
+        item: &'static str,
+    },
 }
 
 /// What the giver hands over on chapter completion.
@@ -259,12 +264,15 @@ pub const CHAPTERS: [ChapterDef; 12] = [
         giver_job: VillagerJob::Ruler,
         giver_place: StoryPlace::Capital,
         giver_name: "the Steward of Hearthwake",
-        objective: "Slay the Ashen Warden in the First Flame Vault on Ashen Ridge.",
-        task: StoryTask::SlayBoss("ashen_warden"),
+        objective: "Slay the Ashen Warden on Ashen Ridge and carry its heart to the Steward in Hearthwake Capital.",
+        task: StoryTask::SlayBossWithItem {
+            boss_id: "ashen_warden",
+            item: "common.items.boss_drops.ashen_warden_heart",
+        },
         reward: reward!(200, &[(BAR, 4)]),
-        next_step: "Return to Hearthwake Capital and claim the title Warden-slayer.",
-        completion_line: "Ashen Warden falls! Embers rise from the First Flame Vault and the fires of Hearthwake Reach burn bright again. You are Warden-slayer, and every hearth in the realm is open to you.",
-        waiting_line: "The Ashen Warden waits in the First Flame Vault on Ashen Ridge. End it.",
+        next_step: "Return to Hearthwake Capital, show the Ashen Warden's Heart to the Steward and claim the title Warden-slayer.",
+        completion_line: "You carry the Ashen Warden's Heart! Embers rise from the First Flame Vault and the fires of Hearthwake Reach burn bright again. You are Warden-slayer, and every hearth in the realm is open to you.",
+        waiting_line: "The Ashen Warden waits in the First Flame Vault on Ashen Ridge. End it and bring its heart to me.",
     },
 ];
 
@@ -480,6 +488,34 @@ pub fn advance_on_boss(stage: StoryStage, boss_id: &str) -> Option<StoryStage> {
     }
 }
 
+/// The unique boss drop the current chapter needs before the giver accepts it.
+pub fn required_delivery_item(stage: StoryStage) -> Option<&'static str> {
+    match stage.chapter()?.task {
+        StoryTask::SlayBossWithItem { item, .. } => Some(item),
+        _ => None,
+    }
+}
+
+/// Complete a delivery chapter by talking to its giver while carrying the item.
+pub fn advance_on_delivery(
+    stage: StoryStage,
+    job: VillagerJob,
+    place_id: &str,
+    has_item: bool,
+) -> Option<StoryStage> {
+    let chapter = stage.chapter()?;
+    if !has_item
+        || chapter.giver_job != job
+        || !chapter.giver_place.matches_place_id(place_id)
+    {
+        return None;
+    }
+    match chapter.task {
+        StoryTask::SlayBossWithItem { .. } => Some(stage.next()),
+        _ => None,
+    }
+}
+
 /// Real line spoken by a Hearthwake villager for the current stage. Kept for
 /// callers that only have a generic villager.
 pub fn villager_line(stage: StoryStage) -> StoryLine {
@@ -593,6 +629,15 @@ mod tests {
 
     #[test]
     fn story_chain_walks_twelve_chapters_for_real_givers() {
+        const DELIVERY_ITEM: &str = "common.items.boss_drops.ashen_warden_heart";
+        assert_eq!(
+            match CHAPTERS[11].task {
+                StoryTask::SlayBossWithItem { item, .. } => item,
+                _ => "",
+            },
+            DELIVERY_ITEM
+        );
+        assert!(CHAPTERS[11].objective.contains("heart"));
         let mut stage = StoryStage::NotStarted;
         stage = advance_on_portal_entry(stage);
         assert_eq!(stage, StoryStage::Chapter1);
@@ -618,6 +663,15 @@ mod tests {
                 StoryTask::SlayBoss(boss) => {
                     assert_eq!(advance_on_boss(stage, "not_a_boss"), None);
                     advance_on_boss(stage, boss)
+                }
+                StoryTask::SlayBossWithItem { boss_id, .. } => {
+                    assert_eq!(required_delivery_item(stage), Some(DELIVERY_ITEM));
+                    assert_eq!(advance_on_boss(stage, boss_id), None);
+                    assert_eq!(
+                        advance_on_delivery(stage, chapter.giver_job, &place, false),
+                        None
+                    );
+                    advance_on_delivery(stage, chapter.giver_job, &place, true)
                 }
             };
             assert_eq!(next, Some(stage.next()), "chapter {}", chapter.number);

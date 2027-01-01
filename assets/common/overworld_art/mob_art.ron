@@ -1988,10 +1988,10 @@
             body: "haniwa_general",
             group: "bosses",
             archetype: "biped_large",
-            model: "assets/voxygen/voxel/overworld_mobs/ashen_warden.vox",
-            texture: "assets/voxygen/texture/overworld_mobs/ashen_warden.png",
+            model: "assets/voxygen/voxel/realm_mobs/ashen_warden.vox",
+            texture: "assets/voxygen/texture/realm_mobs/hearthwake_reach/ashen_warden.png",
             animation: "assets/common/realm_art/animations/hearthwake_boss.ron",
-            sound_family: "hearthwake_boss",
+            sound_family: "ashen_warden",
             loot_table: "common.loot_tables.bosses.ashen_warden",
         ),
         (

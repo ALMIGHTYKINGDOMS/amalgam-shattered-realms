@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("batfox"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.realm.hearthwake.hearthwake_batfox"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

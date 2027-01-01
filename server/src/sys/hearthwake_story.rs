@@ -11,8 +11,8 @@ use common::{
     hearthwake_audio::HEARTHWAKE_BOSS_TITLE,
     hearthwake_story::{
         ARRIVAL_LINE, CHAPTER_COUNT, COMPLETION_LINE, StoryLine, StoryPlace, StoryProgress,
-        StoryReward, StorySpeaker, StoryStage, StoryTask, advance_on_boss, advance_on_portal_entry,
-        advance_on_talk,
+        StoryReward, StorySpeaker, StoryStage, StoryTask, advance_on_boss, advance_on_delivery,
+        advance_on_portal_entry, advance_on_talk, required_delivery_item,
     },
     realm_hearthwake::world::hearthwake_contains,
     uid::Uid,
@@ -140,7 +140,13 @@ impl HearthwakeStoryStore {
     /// Talk to a Hearthwake villager or the capital ruler. Only the current
     /// chapter giver advances the chain; other NPCs point the player to the
     /// current giver and show saved progress.
-    pub fn talk(&mut self, uid: Uid, job: VillagerJob, place_id: &str) -> StoryResult {
+    pub fn talk(
+        &mut self,
+        uid: Uid,
+        job: VillagerJob,
+        place_id: &str,
+        has_item: bool,
+    ) -> StoryResult {
         let stage = self.stage(uid);
         let Some(chapter) = stage.chapter() else {
             let line = if stage == StoryStage::Completed {
@@ -177,7 +183,30 @@ impl HearthwakeStoryStore {
                         reward: Some(reward),
                     };
                 }
-                StoryTask::SlayBoss(_) => {
+                StoryTask::SlayBossWithItem { .. } if has_item => {
+                    let next = advance_on_delivery(stage, job, place_id, has_item).unwrap_or(stage);
+                    self.set_stage(uid, next);
+                    let progress = self.progress(uid);
+                    let reward = chapter.reward;
+                    let speaker = if job == VillagerJob::Ruler {
+                        StorySpeaker::Ruler
+                    } else {
+                        StorySpeaker::Villager
+                    };
+                    return StoryResult {
+                        speaker,
+                        message: format!(
+                            "{} Next: {} ({})",
+                            chapter.completion_line,
+                            chapter.next_step,
+                            progress.summary()
+                        ),
+                        stage: next,
+                        advanced_chapter: Some(chapter.number),
+                        reward: Some(reward),
+                    };
+                }
+                StoryTask::SlayBoss(_) | StoryTask::SlayBossWithItem { .. } => {
                     return StoryResult::plain(
                         if job == VillagerJob::Ruler {
                             StorySpeaker::Ruler
@@ -327,12 +356,12 @@ mod tests {
             } else {
                 VillagerJob::Guard
             };
-            let wrong = store.talk(uid, wrong_job, &place);
+            let wrong = store.talk(uid, wrong_job, &place, false);
             assert_eq!(wrong.advanced_chapter, None);
             assert!(wrong.message.contains("Chapter"));
             match chapter.task {
                 StoryTask::Talk => {
-                    let result = store.talk(uid, chapter.giver_job, &place);
+                    let result = store.talk(uid, chapter.giver_job, &place, false);
                     assert_eq!(result.advanced_chapter, Some(chapter.number));
                     assert!(result.reward.is_some());
                     assert!(result.message.contains("Next:"));
@@ -340,7 +369,7 @@ mod tests {
                 StoryTask::SlayBoss(boss) => {
                     assert!(
                         store
-                            .talk(uid, chapter.giver_job, &place)
+                            .talk(uid, chapter.giver_job, &place, false)
                             .advanced_chapter
                             .is_none(),
                         "boss chapter waits for boss"
@@ -349,6 +378,21 @@ mod tests {
                     let result = store.boss_slain(uid, boss).expect("boss advances chapter");
                     assert_eq!(result.advanced_chapter, Some(chapter.number));
                     assert!(result.reward.is_some());
+                }
+                StoryTask::SlayBossWithItem { boss_id, item } => {
+                    assert_eq!(required_delivery_item(store.stage(uid)), Some(item));
+                    assert!(
+                        store
+                            .talk(uid, chapter.giver_job, &place, false)
+                            .advanced_chapter
+                            .is_none(),
+                        "delivery chapter waits for the unique drop"
+                    );
+                    assert!(store.boss_slain(uid, boss_id).is_none());
+                    let result = store.talk(uid, chapter.giver_job, &place, true);
+                    assert_eq!(result.advanced_chapter, Some(chapter.number));
+                    assert!(result.reward.is_some());
+                    assert!(result.message.contains("Heart"));
                 }
             }
             advanced += 1;

@@ -66,6 +66,7 @@
     (1.0, Item("common.items.boss_drops.potions")),
     (1.0, Item("common.items.boss_drops.kiln_wraith_ember")),
     (1.0, Item("common.items.boss_drops.forge_heart_core")),
+    (1.0, Item("common.items.boss_drops.ashen_warden_heart")),
     (1.0, Item("common.items.boss_drops.realm_shard_cinder")),
     (1.0, Item("common.items.boss_drops.realm_shard_crown")),
     (1.0, Item("common.items.boss_drops.realm_shard_dawn")),

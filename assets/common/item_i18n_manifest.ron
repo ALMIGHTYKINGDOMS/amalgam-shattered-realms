@@ -2674,6 +2674,9 @@ map: {
             "common.items.boss_drops.forge_heart_core",
         ): "common-items-boss_drops-forge_heart_core",
         Simple(
+            "common.items.boss_drops.ashen_warden_heart",
+        ): "common-items-boss_drops-ashen_warden_heart",
+        Simple(
             "common.items.boss_drops.realm_shard_ember",
         ): "common-items-boss_drops-realm_shard_ember",
         Simple(

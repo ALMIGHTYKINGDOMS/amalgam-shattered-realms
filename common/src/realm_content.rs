@@ -46,7 +46,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_wolf",
         name: "Ember Archer",
-        entity_config: "common.entity.dungeon.haniwa.archer",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_wolf",
         level: 5,
         roam_radius: 2e+01,
         aggro_radius: 2e+01,
@@ -55,7 +55,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_werewolf",
         name: "Ember Tracker",
-        entity_config: "common.entity.dungeon.adlet.tracker",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_werewolf",
         level: 6,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -64,7 +64,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_bear",
         name: "Ember Marksman",
-        entity_config: "common.entity.dungeon.myrmidon.marksman",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_bear",
         level: 7,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -73,7 +73,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_hyena",
         name: "Meadow Hyena",
-        entity_config: "common.entity.wild.aggressive.hyena",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_hyena",
         level: 8,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -82,7 +82,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_tiger",
         name: "Ember Tiger",
-        entity_config: "common.entity.wild.aggressive.tiger",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_tiger",
         level: 9,
         roam_radius: 2e+01,
         aggro_radius: 2e+01,
@@ -91,7 +91,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_saber",
         name: "Trail Saber",
-        entity_config: "common.entity.wild.aggressive.saber",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_saber",
         level: 10,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -100,7 +100,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_bristleback",
         name: "Oak Bristleback",
-        entity_config: "common.entity.wild.aggressive.bristleback",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_bristleback",
         level: 5,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -109,7 +109,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_maneater",
         name: "Meadow Maneater",
-        entity_config: "common.entity.wild.aggressive.maneater",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_maneater",
         level: 6,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -118,7 +118,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_grolgar",
         name: "Ember Grolgar",
-        entity_config: "common.entity.wild.aggressive.grolgar",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_grolgar",
         level: 7,
         roam_radius: 2e+01,
         aggro_radius: 2e+01,
@@ -127,7 +127,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_tursus",
         name: "Trail Tursus",
-        entity_config: "common.entity.wild.aggressive.tursus",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_tursus",
         level: 8,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -136,7 +136,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_stag_beetle",
         name: "Oak Stag Beetle",
-        entity_config: "common.entity.wild.aggressive.stag_beetle",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_stag_beetle",
         level: 9,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -145,7 +145,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_horn_beetle",
         name: "Meadow Horn Beetle",
-        entity_config: "common.entity.wild.aggressive.horn_beetle",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_horn_beetle",
         level: 10,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -154,7 +154,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_weevil",
         name: "Ember Weevil",
-        entity_config: "common.entity.wild.aggressive.weevil",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_weevil",
         level: 5,
         roam_radius: 2e+01,
         aggro_radius: 2e+01,
@@ -163,7 +163,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_batfox",
         name: "Trail Batfox",
-        entity_config: "common.entity.wild.aggressive.batfox",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_batfox",
         level: 6,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -172,7 +172,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_cockatrice",
         name: "Oak Cockatrice",
-        entity_config: "common.entity.wild.aggressive.cockatrice",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_cockatrice",
         level: 7,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -181,7 +181,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_goblin_ruffian",
         name: "Meadow Goblin Ruffian",
-        entity_config: "common.entity.wild.aggressive.goblin_ruffian",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_goblin_ruffian",
         level: 8,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -190,7 +190,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_goblin_thug",
         name: "Ember Goblin Thug",
-        entity_config: "common.entity.wild.aggressive.goblin_thug",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_goblin_thug",
         level: 11,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -199,7 +199,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_goblin_chucker",
         name: "Trail Goblin Chucker",
-        entity_config: "common.entity.wild.aggressive.goblin_chucker",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_goblin_chucker",
         level: 11,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -208,7 +208,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_mugger",
         name: "Oak Mugger",
-        entity_config: "common.entity.dungeon.gnarling.mugger",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_mugger",
         level: 11,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -217,7 +217,7 @@ pub const HEARTHWAKE_MOBS: [RealmMobDef; 20] = [
     RealmMobDef {
         id: "hearthwake_logger",
         name: "Meadow Logger",
-        entity_config: "common.entity.dungeon.gnarling.logger",
+        entity_config: "common.entity.realm.hearthwake.hearthwake_logger",
         level: 12,
         roam_radius: 3e+01,
         aggro_radius: 2e+01,
@@ -2076,26 +2076,26 @@ pub const REALM_MOB_RANKS: &[RealmMobRankDef] = &[
 ];
 
 pub const REALM_CONTENT_DROPS: &[crate::bosses::RealmMobDropDef] = &[
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_wolf", drops: &["common.items.mineral.ore.iron", "common.items.mineral.ore.coal"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_werewolf", drops: &["common.items.mineral.ore.iron", "common.items.mineral.ore.copper"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_bear", drops: &["common.items.mineral.ore.iron", "common.items.mineral.ore.tin"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_hyena", drops: &["common.items.mineral.ore.iron", "common.items.crafting_ing.leather.thick_leather"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_tiger", drops: &["common.items.mineral.ore.iron", "common.items.crafting_ing.stones"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_saber", drops: &["common.items.mineral.ore.iron", "common.items.consumable.potion_minor"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_bristleback", drops: &["common.items.mineral.ore.coal", "common.items.mineral.ore.copper"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_maneater", drops: &["common.items.mineral.ore.coal", "common.items.mineral.ore.tin"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_grolgar", drops: &["common.items.mineral.ore.coal", "common.items.crafting_ing.leather.thick_leather"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_tursus", drops: &["common.items.mineral.ore.coal", "common.items.crafting_ing.stones"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_stag_beetle", drops: &["common.items.mineral.ore.coal", "common.items.consumable.potion_minor"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_horn_beetle", drops: &["common.items.mineral.ore.copper", "common.items.mineral.ore.tin"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_weevil", drops: &["common.items.mineral.ore.copper", "common.items.crafting_ing.leather.thick_leather"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_batfox", drops: &["common.items.mineral.ore.copper", "common.items.crafting_ing.stones"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_cockatrice", drops: &["common.items.mineral.ore.copper", "common.items.consumable.potion_minor"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_ruffian", drops: &["common.items.mineral.ore.tin", "common.items.crafting_ing.leather.thick_leather"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_thug", drops: &["common.items.mineral.ore.tin", "common.items.crafting_ing.stones"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_chucker", drops: &["common.items.mineral.ore.tin", "common.items.consumable.potion_minor"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_mugger", drops: &["common.items.crafting_ing.leather.thick_leather", "common.items.crafting_ing.stones"] },
-    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_logger", drops: &["common.items.crafting_ing.leather.thick_leather", "common.items.consumable.potion_minor"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_wolf", drops: &["common.items.realm.bars.hearthwake_emberbark_iron_bar", "common.items.realm_crops.hearthwake_reach.hw_glassbarley", "common.items.realm_crops.hearthwake_reach.hw_glassbarley_stew"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_werewolf", drops: &["common.items.realm.bars.hearthwake_hearthstone_copper_bar", "common.items.realm_crops.hearthwake_reach.hw_tideoats", "common.items.realm_crops.hearthwake_reach.hw_tideoats_pie"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_bear", drops: &["common.items.realm.bars.hearthwake_wildwood_coal_bar", "common.items.realm_crops.hearthwake_reach.hw_cliffcabbage", "common.items.realm_crops.hearthwake_reach.hw_cliffcabbage_porridge"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_hyena", drops: &["common.items.realm.bars.hearthwake_trailblazer_tin_bar", "common.items.realm_crops.hearthwake_reach.hw_saltbeet", "common.items.realm_crops.hearthwake_reach.hw_saltbeet_flatbread"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_tiger", drops: &["common.items.realm.bars.hearthwake_greenfield_silver_bar", "common.items.realm_crops.hearthwake_reach.hw_seaglass_pea", "common.items.realm_crops.hearthwake_reach.hw_seaglass_pea_stew"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_saber", drops: &["common.items.realm.bars.hearthwake_sunmeadow_gold_bar", "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry", "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry_pie"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_bristleback", drops: &["common.items.realm.bars.hearthwake_oakheart_lodestone_bar", "common.items.realm_crops.hearthwake_reach.hw_brine_onion", "common.items.realm_crops.hearthwake_reach.hw_brine_onion_porridge"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_maneater", drops: &["common.items.realm.bars.hearthwake_meadow_ruby_bar", "common.items.realm_crops.hearthwake_reach.hw_dune_millet", "common.items.realm_crops.hearthwake_reach.hw_dune_millet_flatbread"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_grolgar", drops: &["common.items.realm.bars.hearthwake_emberbark_iron_bar", "common.items.realm_crops.hearthwake_reach.hw_hearth_wheat", "common.items.realm_crops.hearthwake_reach.hw_hearth_wheat_stew"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_tursus", drops: &["common.items.realm.bars.hearthwake_hearthstone_copper_bar", "common.items.realm_crops.hearthwake_reach.hw_kelp_kale", "common.items.realm_crops.hearthwake_reach.hw_kelp_kale_pie"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_stag_beetle", drops: &["common.items.realm.bars.hearthwake_wildwood_coal_bar", "common.items.realm_crops.hearthwake_reach.hw_lantern_gourd", "common.items.realm_crops.hearthwake_reach.hw_lantern_gourd_porridge"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_horn_beetle", drops: &["common.items.realm.bars.hearthwake_trailblazer_tin_bar", "common.items.realm_crops.hearthwake_reach.hw_harbor_turnip", "common.items.realm_crops.hearthwake_reach.hw_harbor_turnip_flatbread"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_weevil", drops: &["common.items.realm.bars.hearthwake_greenfield_silver_bar", "common.items.realm_crops.hearthwake_reach.hw_glassbarley", "common.items.realm_crops.hearthwake_reach.hw_glassbarley_pie"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_batfox", drops: &["common.items.realm.bars.hearthwake_sunmeadow_gold_bar", "common.items.realm_crops.hearthwake_reach.hw_tideoats", "common.items.realm_crops.hearthwake_reach.hw_tideoats_porridge"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_cockatrice", drops: &["common.items.realm.bars.hearthwake_oakheart_lodestone_bar", "common.items.realm_crops.hearthwake_reach.hw_cliffcabbage", "common.items.realm_crops.hearthwake_reach.hw_cliffcabbage_flatbread"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_ruffian", drops: &["common.items.realm.bars.hearthwake_meadow_ruby_bar", "common.items.realm_crops.hearthwake_reach.hw_saltbeet", "common.items.realm_crops.hearthwake_reach.hw_saltbeet_stew"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_thug", drops: &["common.items.realm.bars.hearthwake_emberbark_iron_bar", "common.items.realm_crops.hearthwake_reach.hw_seaglass_pea", "common.items.realm_crops.hearthwake_reach.hw_seaglass_pea_pie"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_goblin_chucker", drops: &["common.items.realm.bars.hearthwake_hearthstone_copper_bar", "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry", "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry_porridge"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_mugger", drops: &["common.items.realm.bars.hearthwake_wildwood_coal_bar", "common.items.realm_crops.hearthwake_reach.hw_brine_onion", "common.items.realm_crops.hearthwake_reach.hw_brine_onion_flatbread"] },
+    crate::bosses::RealmMobDropDef { mob_id: "hearthwake_logger", drops: &["common.items.realm.bars.hearthwake_trailblazer_tin_bar", "common.items.realm_crops.hearthwake_reach.hw_dune_millet", "common.items.realm_crops.hearthwake_reach.hw_dune_millet_stew"] },
     crate::bosses::RealmMobDropDef { mob_id: "cinderfall_lavadrake", drops: &["common.items.mineral.ore.bloodstone", "common.items.mineral.ore.coal"] },
     crate::bosses::RealmMobDropDef { mob_id: "cinderfall_flamewyvern", drops: &["common.items.mineral.ore.bloodstone", "common.items.mineral.ore.iron"] },
     crate::bosses::RealmMobDropDef { mob_id: "cinderfall_phoenix", drops: &["common.items.mineral.ore.bloodstone", "common.items.mineral.ore.cobalt"] },
@@ -4868,4 +4868,103 @@ pub fn realm_weapon_name_content(weapon: &RealmWeaponDef) -> Content {
 
 pub fn realm_weapon_desc_content(weapon: &RealmWeaponDef) -> Content {
     fallback(realm_weapon_desc_key(weapon), weapon.description.to_owned())
+}
+
+
+#[cfg(test)]
+mod hearthwake_exclusive_tests {
+    use super::*;
+    use crate::bosses::realm_mob_drops;
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    fn assets() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets")
+    }
+
+    #[test]
+    fn hearthwake_mobs_have_own_configs_and_unique_drop_tables() {
+        let mut configs = HashSet::new();
+        let mut drop_tables = HashSet::new();
+        let mut drop_sets = HashSet::new();
+        for mob in &HEARTHWAKE_MOBS {
+            assert!(
+                mob.entity_config.starts_with("common.entity.realm.hearthwake."),
+                "{} uses generic config {}",
+                mob.id,
+                mob.entity_config
+            );
+            assert!(configs.insert(mob.entity_config));
+            let cfg_path = assets().join(
+                "common/entity/"
+                    .to_owned()
+                    + &mob
+                        .entity_config
+                        .trim_start_matches("common.entity.")
+                        .replace('.', "/")
+                    + ".ron",
+            );
+            assert!(cfg_path.is_file(), "missing entity config {}", cfg_path.display());
+            let cfg = std::fs::read_to_string(&cfg_path).unwrap();
+            let loot_id = format!("common.loot_tables.realm.hearthwake.{}", mob.id);
+            assert!(cfg.contains(&loot_id), "{} config must use own loot table", mob.id);
+            assert!(drop_tables.insert(loot_id.clone()));
+            let loot_path = assets().join(
+                "common/loot_tables/"
+                    .to_owned()
+                    + &loot_id
+                        .trim_start_matches("common.loot_tables.")
+                        .replace('.', "/")
+                    + ".ron",
+            );
+            assert!(loot_path.is_file(), "missing loot table {}", loot_path.display());
+            let drops = realm_mob_drops(mob);
+            assert!(!drops.is_empty(), "{} has no drops", mob.id);
+            for item in drops {
+                assert!(
+                    item.starts_with("common.items.realm"),
+                    "{} drops non-Hearthwake item {}",
+                    mob.id,
+                    item
+                );
+                let item_path = assets().join(format!(
+                    "common/items/{}.ron",
+                    item.trim_start_matches("common.items.").replace('.', "/")
+                ));
+                assert!(item_path.is_file(), "missing drop item {}", item_path.display());
+            }
+            assert!(drop_sets.insert(drops.to_vec()), "{} shares a drop list", mob.id);
+            assert!(Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../assets/common/entity/realm/hearthwake")
+                .is_dir());
+        }
+        assert_eq!(HEARTHWAKE_MOBS.len(), 20);
+    }
+
+    #[test]
+    fn hearthwake_has_its_own_crops_food_ores_blocks_and_mobs() {
+        let a = assets();
+        let crop_dir = a.join("common/items/realm_crops/hearthwake_reach");
+        let crops: Vec<String> = std::fs::read_dir(&crop_dir)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+            .collect();
+        assert!(crops.iter().filter(|f| f.starts_with("hw_") && !f.contains("_seed") && !f.contains("_stew") && !f.contains("_pie") && !f.contains("_porridge") && !f.contains("_flatbread")).count() >= 8);
+        assert!(crops.iter().filter(|f| f.contains("_stew")).count() >= 8);
+        assert!(crops.iter().filter(|f| f.contains("_pie")).count() >= 8);
+        for ore in realm_ores_for("Hearthwake Reach") {
+            assert!(ore.id.starts_with("hearthwake_"));
+            assert!(a.join(format!("common/items/realm/ores/{}.ron", ore.id)).is_file());
+            assert!(a.join(format!("common/items/realm/bars/{}_bar.ron", ore.id)).is_file());
+        }
+        assert!(a.join("common/items/realm_blocks/hearthwake_reach/hw_oak_block_raw.ron").is_file());
+        assert!(a.join("common/items/realm_blocks/hearthwake_reach/hw_coast_stone_block_smooth.ron").is_file());
+        assert!(a.join("common/entity/realm/hearthwake/hearthwake_wolf.ron").is_file());
+        assert!(a.join("common/loot_tables/realm/hearthwake/hearthwake_wolf.ron").is_file());
+        // Mobs do not reuse overworld configs.
+        for mob in &HEARTHWAKE_MOBS {
+            assert!(!mob.entity_config.starts_with("common.entity.wild."));
+            assert!(!mob.entity_config.starts_with("common.entity.dungeon."));
+        }
+    }
 }

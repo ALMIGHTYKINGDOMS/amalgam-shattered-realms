@@ -198,8 +198,24 @@ impl ServerEvent for NpcInteractEvent {
                 {
                     // Hearthwake givers speak their chapter line, advance the
                     // twelve-chapter chain and hand over the chapter reward.
-                    let result =
-                        story.talk(interactor_uid, villager.job, &villager.place_id);
+                    let required_item = common::hearthwake_story::required_delivery_item(
+                        story.stage(interactor_uid),
+                    );
+                    let has_item = required_item.is_some_and(|item_id| {
+                        inventories.get(interactor).is_some_and(|inventory| {
+                            inventory.slots().any(|slot| {
+                                slot.as_ref().is_some_and(|item| {
+                                    item.item_definition_id().itemdef_id() == Some(item_id)
+                                })
+                            })
+                        })
+                    });
+                    let result = story.talk(
+                        interactor_uid,
+                        villager.job,
+                        &villager.place_id,
+                        has_item,
+                    );
                     if let Some(reward) = result.reward
                         && let Some(mut inventory) = inventories.get_mut(interactor)
                     {
