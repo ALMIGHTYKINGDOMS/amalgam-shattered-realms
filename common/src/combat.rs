@@ -2550,11 +2550,14 @@ pub fn staff_lifesteal_fraction(staff_id: &str) -> f32 {
 
 /// Lifesteal granted by an equipped emerald staff.
 pub fn equipped_staff_lifesteal(inventory: &Inventory) -> f32 {
-    inventory
-        .equipped_items()
-        .filter_map(|item| item.item_definition_id().itemdef_id())
-        .map(staff_lifesteal_fraction)
-        .fold(0.0, f32::max)
+    let mut best: f32 = 0.0;
+    for item in inventory.equipped_items() {
+        let id = item.item_definition_id().itemdef_id().map(str::to_owned);
+        if let Some(id) = id {
+            best = best.max(staff_lifesteal_fraction(&id));
+        }
+    }
+    best
 }
 
 /// Try to cast a staff firebomb. Returns damage dealt, or None when energy is too low.
