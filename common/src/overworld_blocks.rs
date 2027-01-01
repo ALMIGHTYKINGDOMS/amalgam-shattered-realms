@@ -340,6 +340,17 @@ pub fn content_errors() -> Vec<String> {
         errors.push("recipe group is empty".to_string());
     }
 
+    let texture_manifest = read_text(&repo_path(TEXTURE_MANIFEST_PATH)).unwrap_or_default();
+    let locale_texts: Vec<(String, String)> = locales
+        .iter()
+        .map(|locale| {
+            let path = repo_path(&format!(
+                "assets/voxygen/i18n/{locale}/item/items/overworld_library.ftl"
+            ));
+            (locale.clone(), read_text(&path).unwrap_or_default())
+        })
+        .collect();
+
     let mut ids = HashSet::new();
     let mut colors = HashSet::new();
     let mut texture_paths = HashSet::new();
@@ -378,17 +389,11 @@ pub fn content_errors() -> Vec<String> {
         }
         let key = format!("overworld-library-{}", def.id);
         let mut locale_ok = true;
-        for locale in &locales {
-            let path = repo_path(&format!(
-                "assets/voxygen/i18n/{locale}/item/items/overworld_library.ftl"
-            ));
-            match read_text(&path) {
-                Some(text) if text.contains(&format!("{key} = ")) => {}
-                _ => {
-                    if locale_ok {
-                        errors.push(format!("{} missing locale text in {locale}", def.id));
-                        locale_ok = false;
-                    }
+        for (locale, text) in &locale_texts {
+            if !text.contains(&format!("{key} = ")) {
+                if locale_ok {
+                    errors.push(format!("{} missing locale text in {locale}", def.id));
+                    locale_ok = false;
                 }
             }
         }
@@ -408,7 +413,6 @@ pub fn content_errors() -> Vec<String> {
             }
             Err(_) => errors.push(format!("{} missing icon file", def.id)),
         }
-        let texture_manifest = read_text(&repo_path(TEXTURE_MANIFEST_PATH)).unwrap_or_default();
         for face in ["top", "bottom", "side"] {
             let layer_id = format!("{}_{}_v0", def.id, face);
             if !texture_manifest.contains(&format!("OverworldLayer(id: \"{layer_id}\"")) {

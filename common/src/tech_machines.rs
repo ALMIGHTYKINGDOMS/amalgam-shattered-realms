@@ -925,7 +925,7 @@ impl MachineWorld {
         let cells: Vec<(Pos, MachineRole)> = self
             .cells
             .iter()
-            .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, *r)))
+            .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, r)))
             .collect();
         // Conveyors move loose items one cell when powered.
         for (pos, role) in &cells {
@@ -1029,7 +1029,7 @@ impl MachineWorld {
         let roles: Vec<(Pos, MachineRole)> = self
             .cells
             .iter()
-            .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, *r)))
+            .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, r)))
             .collect();
         let time = self.time;
         for (pos, role) in &roles {
