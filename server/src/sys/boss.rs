@@ -121,6 +121,8 @@ pub enum PortalTurnIn {
     AlreadyOpen,
     Opened,
     MissingShard,
+    /// The realm beyond the gate has no playable content yet.
+    Locked,
 }
 
 /// Turn in one shard from the player's inventory at a portal frame.
@@ -132,6 +134,9 @@ pub fn turn_in_shard(
 ) -> PortalTurnIn {
     if state.is_open(portal.id) {
         return PortalTurnIn::AlreadyOpen;
+    }
+    if !common::realm_portals::portal_opens_playable_realm(portal) {
+        return PortalTurnIn::Locked;
     }
     if portal.requires_all_shards {
         if !portal_requirements_met(portal, inventory) {
@@ -663,7 +668,10 @@ impl<'a> System<'a> for Sys {
                                         inventory_holds_all_story_shards(inventory)
                                     })
                                 });
-                            if portal_ready && portal_state.open(portal.id) {
+                            if portal_ready
+                                && common::realm_portals::portal_opens_playable_realm(portal)
+                                && portal_state.open(portal.id)
+                            {
                                 emitters.emit(ChatEvent {
                                     msg: ChatType::Meta
                                         .into_msg(Content::Plain(portal_open_message(portal))),
@@ -1182,11 +1190,24 @@ mod tests {
         ))
     }
 
+    fn playable_test_portal(shard: &'static str) -> RealmPortalDef {
+        RealmPortalDef {
+            id: "test_hearthwake_gate",
+            name: "Test Hearthwake Gate",
+            realm: "Hearthwake Reach",
+            frame_pos: [0, 0],
+            target_pos: [0, 0],
+            requires_shard: shard,
+            requires_all_shards: false,
+            opens_realm: "Hearthwake Reach",
+        }
+    }
+
     #[test]
     fn shard_turn_in_opens_gate_saves_and_survives_reload() {
         let path = temp_path("turn_in");
         let _ = fs::remove_file(&path);
-        let portal = real_portal("ashen_gate").expect("ashen gate row");
+        let portal = playable_test_portal("common.items.boss_drops.realm_shard_ember");
         let shard = portal.requires_shard;
         let mut inv = Inventory::with_empty();
         inv.push(Item::new_from_asset_expect(shard))
@@ -1220,21 +1241,32 @@ mod tests {
     fn locked_gate_without_shard_keeps_state_and_inventory() {
         let path = temp_path("missing");
         let _ = fs::remove_file(&path);
-        let portal = real_portal("cinder_gate").expect("cinder gate row");
+        let portal = playable_test_portal("common.items.boss_drops.realm_shard_ember");
         let mut inv = Inventory::with_empty();
         let before = inv.slots_with_id().count();
         let mut state = RealmPortalState::load_from(path.clone());
         assert_eq!(
-            turn_in_shard(portal, &mut inv, &mut state),
+            turn_in_shard(&portal, &mut inv, &mut state),
             PortalTurnIn::MissingShard
         );
         assert!(!state.is_open(portal.id));
+        assert_eq!(inv.slots_with_id().count(), before);
+        // Fixed gates to unfinished realms stay locked, shard or not.
+        let locked = real_portal("cinder_gate").expect("cinder gate row");
+        let shard = locked.requires_shard;
+        inv.push(Item::new_from_asset_expect(shard)).expect("shard fits");
+        let before = inv.slots_with_id().count();
+        assert_eq!(
+            turn_in_shard(locked, &mut inv, &mut state),
+            PortalTurnIn::Locked
+        );
+        assert!(!state.is_open(locked.id));
         assert_eq!(inv.slots_with_id().count(), before);
         let _ = fs::remove_file(&path);
     }
 
     #[test]
-    fn final_gate_opens_only_with_all_ten_story_shards() {
+    fn final_gate_stays_coming_soon_with_all_ten_story_shards() {
         let path = temp_path("final_gate");
         let _ = fs::remove_file(&path);
         let portal = final_gate_portal().expect("final gate row");
@@ -1242,24 +1274,16 @@ mod tests {
         assert_eq!(shards.len(), 10);
         let mut inv = Inventory::with_empty();
         let mut state = RealmPortalState::load_from(path.clone());
-        for shard in shards.iter().take(9) {
+        for shard in shards {
             inv.push(Item::new_from_asset_expect(shard))
                 .expect("shard fits");
         }
         assert_eq!(
             turn_in_shard(portal, &mut inv, &mut state),
-            PortalTurnIn::MissingShard
+            PortalTurnIn::Locked
         );
         assert!(!state.is_open(portal.id));
-        inv.push(Item::new_from_asset_expect(shards[9]))
-            .expect("last shard fits");
-        assert_eq!(turn_in_shard(portal, &mut inv, &mut state), PortalTurnIn::Opened);
-        assert!(state.is_open(portal.id));
         assert_eq!(inv.slots_with_id().count(), 10);
-        assert_eq!(
-            turn_in_shard(portal, &mut inv, &mut state),
-            PortalTurnIn::AlreadyOpen
-        );
         let _ = fs::remove_file(&path);
     }
 
