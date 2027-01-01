@@ -1,22 +1,43 @@
-use common::{animals::{AnimalKind, follow_parent_step}, comp::{Pos, Stats}};
+use common::{
+    animals::{AnimalKind, follow_parent_step, gallop_speed, tick_gallop_stamina},
+    comp::{Pos, Stats},
+    mounting::Mount,
+    link::Is,
+};
 use common_ecs::{Job, Origin, Phase, System};
-use specs::{Entities, Entity, Join, WriteStorage};
+use specs::{Entities, Entity, Join, ReadStorage, WriteStorage};
 
 /// Ticks stored animal ages and moves babies toward the nearest adult of the same kind.
 #[derive(Default)]
 pub struct Sys;
 
 impl<'a> System<'a> for Sys {
-    type SystemData = (Entities<'a>, WriteStorage<'a, Stats>, WriteStorage<'a, Pos>);
+    type SystemData = (
+        Entities<'a>,
+        WriteStorage<'a, Stats>,
+        WriteStorage<'a, Pos>,
+        ReadStorage<'a, Is<Mount>>,
+    );
 
     const NAME: &'static str = "animals";
     const ORIGIN: Origin = Origin::Server;
     const PHASE: Phase = Phase::Create;
 
-    fn run(_job: &mut Job<Self>, (entities, mut stats, mut positions): Self::SystemData) {
+    fn run(
+        _job: &mut Job<Self>,
+        (entities, mut stats, mut positions, is_mounts): Self::SystemData,
+    ) {
         const DT: f32 = 0.05;
         let mut list: Vec<(Entity, AnimalKind)> = Vec::new();
         for (entity, _pos) in (&entities, &positions).join() {
+            // Mounted horses tick gallop stamina. Sprinting is read from the rider
+            // later; for now only mounted horses use the stamina path.
+            if is_mounts.get(entity).is_some() {
+                let sprinting = false;
+                if let Some(st) = stats.get_mut(entity) {
+                    tick_mounted_horse(st, true, sprinting, DT);
+                }
+            }
             if let Some(mut st) = stats.get_mut(entity)
                 && st.animal_age.is_some()
             {
@@ -56,5 +77,61 @@ impl<'a> System<'a> for Sys {
                 }
             }
         }
+    }
+}
+
+/// Tick a mounted horse's gallop stamina and set its movement speed modifier.
+/// Returns the speed multiplier applied (1.0 walking, or the gallop boost).
+pub fn tick_mounted_horse(stats: &mut Stats, mounted: bool, sprinting: bool, dt: f32) -> f32 {
+    if !mounted {
+        return 1.0;
+    }
+    let _galloping = tick_gallop_stamina(
+        &mut stats.animal_stamina,
+        &mut stats.animal_gallop_exhausted,
+        sprinting,
+        dt,
+    );
+    let mult = gallop_speed(1.0, stats.animal_stamina, stats.animal_gallop_exhausted, sprinting);
+    stats.move_speed_modifier = mult;
+    mult
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tick_mounted_horse;
+    use common::{animals::{MAX_STAMINA, GALLOP_SPEED_MULTIPLIER}, comp::{Content, Stats, body::Body}};
+
+    fn horse() -> Stats {
+        let mut s = Stats::new(Content::Plain("Horse".into()), Body::default());
+        s.animal_stamina = MAX_STAMINA;
+        s.animal_saddled = true;
+        s
+    }
+
+    #[test]
+    fn mounted_sprinting_drains_stamina_and_boosts_speed() {
+        let mut h = horse();
+        let m = tick_mounted_horse(&mut h, true, true, 1.0);
+        assert!(h.animal_stamina < MAX_STAMINA);
+        assert!((m - GALLOP_SPEED_MULTIPLIER).abs() < 0.001);
+    }
+
+    #[test]
+    fn mounted_walking_restores_stamina() {
+        let mut h = horse();
+        h.animal_stamina = 40.0;
+        let m = tick_mounted_horse(&mut h, true, false, 1.0);
+        assert!(h.animal_stamina > 40.0);
+        assert_eq!(m, 1.0);
+    }
+
+    #[test]
+    fn exhausted_horse_stays_slow() {
+        let mut h = horse();
+        h.animal_stamina = 0.0;
+        h.animal_gallop_exhausted = true;
+        let m = tick_mounted_horse(&mut h, true, true, 0.5);
+        assert_eq!(m, 1.0);
     }
 }
