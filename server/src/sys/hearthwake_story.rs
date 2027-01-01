@@ -6,7 +6,7 @@
 //! progress is saved per player under the server data dir.
 
 use common::{
-    comp::{ChatType, Client, Content, Health, Player, Pos},
+    comp::{ChatType, Content, Health, Player, Pos},
     hearthwake_audio::HEARTHWAKE_BOSS_TITLE,
     hearthwake_story::{
         StoryLine, StoryStage, advance_on_portal_entry, advance_on_realm_boss,
@@ -15,11 +15,12 @@ use common::{
     realm_hearthwake::world::hearthwake_contains,
     uid::Uid,
 };
+use crate::client::Client;
 use common_ecs::{Job, Origin, Phase, System};
 use common_net::msg::ServerGeneral;
 use serde::{Deserialize, Serialize};
-use specs::{Join, Read, ReadStorage, ReadExpect, WriteExpect};
-use std::{collections::HashMap, fs, path::PathBuf, sync::Arc};
+use specs::{Join, ReadStorage, WriteExpect};
+use std::{collections::HashMap, fs, path::PathBuf};
 use tracing::warn;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
