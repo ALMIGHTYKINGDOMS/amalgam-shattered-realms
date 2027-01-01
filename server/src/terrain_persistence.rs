@@ -5,6 +5,7 @@ use bincode::{
     serde::{decode_from_std_read, encode_to_vec},
 };
 use common::{
+    engine::save_io,
     terrain::{Block, TerrainChunk},
     vol::{RectRasterableVol, WriteVol},
 };
@@ -222,25 +223,43 @@ impl TerrainPersistence {
                 data_dir
             });
 
-        fs::create_dir_all(&root).expect("Failed to create terrain persistence directory");
+        fs::create_dir_all(&root).unwrap_or_else(|error| {
+            panic!(
+                "Failed to create terrain persistence directory {}: {error}",
+                root.display()
+            )
+        });
 
         let manifest_path = root.join("world.ron");
         let mut manifest = if manifest_path.exists() {
-            let bytes = fs::read(&manifest_path).expect("Failed to read terrain manifest");
-            ron::de::from_bytes::<TerrainManifest>(&bytes)
-                .expect("Terrain manifest is invalid; refusing to create a different world")
+            let bytes = save_io::read_save(&manifest_path).unwrap_or_else(|error| {
+                panic!("Failed to load terrain manifest: {error}");
+            });
+            ron::de::from_bytes::<TerrainManifest>(&bytes).unwrap_or_else(|error| {
+                panic!(
+                    "Terrain manifest {} is invalid; refusing to create a different world: {error}",
+                    manifest_path.display()
+                )
+            })
         } else {
             let manifest = TerrainManifest {
                 schema_version: MANIFEST_VERSION,
                 world_id: common::uuid::Uuid::new_v4(),
                 legacy_import_complete: false,
             };
-            Self::write_manifest(&manifest_path, &manifest)
-                .expect("Failed to create terrain manifest");
+            Self::write_manifest(&manifest_path, &manifest).unwrap_or_else(|error| {
+                panic!("Failed to create terrain manifest: {error}");
+            });
             manifest
         };
         if manifest.schema_version > MANIFEST_VERSION {
-            panic!("Terrain data was written by a newer schema version");
+            panic!(
+                "Terrain manifest {} has schema version {} but this build only supports {}; \
+                 refusing to change the save",
+                manifest_path.display(),
+                manifest.schema_version,
+                MANIFEST_VERSION
+            );
         }
         // Safe migration: an old manifest keeps its world id and import flag.
         // Missing version numbers are read as version 1 and upgraded in place.
@@ -248,8 +267,9 @@ impl TerrainPersistence {
         if manifest.schema_version < MANIFEST_VERSION {
             let from = manifest.schema_version;
             manifest.schema_version = MANIFEST_VERSION;
-            Self::write_manifest(&manifest_path, &manifest)
-                .expect("Failed to migrate terrain manifest");
+            Self::write_manifest(&manifest_path, &manifest).unwrap_or_else(|error| {
+                panic!("Failed to migrate terrain manifest: {error}");
+            });
             info!(
                 "Migrated terrain manifest from version {} to {}",
                 from, MANIFEST_VERSION
@@ -257,13 +277,20 @@ impl TerrainPersistence {
         }
 
         let path = root.join(manifest.world_id.to_string());
-        fs::create_dir_all(&path).expect("Failed to create world terrain directory");
+        fs::create_dir_all(&path).unwrap_or_else(|error| {
+            panic!(
+                "Failed to create world terrain directory {}: {error}",
+                path.display()
+            )
+        });
         if !manifest.legacy_import_complete {
-            Self::import_legacy_chunks(&root, &path)
-                .expect("Failed to import existing terrain chunk files");
+            Self::import_legacy_chunks(&root, &path).unwrap_or_else(|error| {
+                panic!("Failed to import existing terrain chunk files: {error}");
+            });
             manifest.legacy_import_complete = true;
-            Self::write_manifest(&manifest_path, &manifest)
-                .expect("Failed to mark terrain migration complete");
+            Self::write_manifest(&manifest_path, &manifest).unwrap_or_else(|error| {
+                panic!("Failed to mark terrain migration complete: {error}");
+            });
         }
 
         let journal_path = path.join("edit.journal");
@@ -272,9 +299,18 @@ impl TerrainPersistence {
             .read(true)
             .append(true)
             .open(&journal_path)
-            .expect("Failed to open terrain edit journal");
-        let records = Self::read_journal(&mut journal, manifest.world_id)
-            .expect("Failed to replay terrain edit journal");
+            .unwrap_or_else(|error| {
+                panic!(
+                    "Failed to open terrain edit journal {}: {error}",
+                    journal_path.display()
+                )
+            });
+        let records = Self::read_journal(&mut journal, manifest.world_id).unwrap_or_else(|error| {
+            panic!(
+                "Failed to replay terrain edit journal {}: {error}",
+                journal_path.display()
+            )
+        });
         let next_sequence = records.last().map_or(1, |record| record.sequence + 1);
         let journal_bytes = journal.seek(SeekFrom::End(0)).unwrap_or(0);
 
@@ -298,13 +334,16 @@ impl TerrainPersistence {
 
     fn write_manifest(path: &Path, manifest: &TerrainManifest) -> io::Result<()> {
         let bytes = ron::ser::to_string_pretty(manifest, ron::ser::PrettyConfig::default())
-            .map_err(io::Error::other)?
+            .map_err(|error| {
+                io::Error::other(format!(
+                    "could not encode terrain manifest {}: {error}",
+                    path.display()
+                ))
+            })?
             .into_bytes();
-        AtomicFile::new(path, OverwriteBehavior::AllowOverwrite)
-            .write(|file| file.write_all(&bytes))
-            .map_err(|error| match error {
-                atomicwrites::Error::Internal(error) | atomicwrites::Error::User(error) => error,
-            })
+        // Atomic temp-file write plus a copy of the last manifest as
+        // `world.ron.bak` so a bad migration can be undone.
+        save_io::write_save_atomic(path, &bytes, true)
     }
 
     fn import_legacy_chunks(root: &Path, world_path: &Path) -> io::Result<()> {
