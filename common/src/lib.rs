@@ -63,6 +63,8 @@ pub mod npc;
 pub mod outcome;
 pub mod animals;
 pub mod overworld_art;
+pub mod overworld_blocks;
+pub mod tech_machines;
 pub mod path;
 pub mod player_storage;
 pub mod player_comm;
