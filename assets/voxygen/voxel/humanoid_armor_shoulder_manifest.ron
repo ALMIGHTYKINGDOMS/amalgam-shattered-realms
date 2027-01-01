@@ -451,13 +451,13 @@
                 color: None
             )
         ),
-        "common.items.armor.mail.iron.shoulder": (
+        "common.items.armor.iron.shoulder": (
             left: (
-                vox_spec: ("armor.mail.iron", (-4.0, -3.5, -1.0), 4),
+                vox_spec: ("armor.iron", (-4.0, -3.5, -1.0), 4),
                 color: None
             ),
             right: (
-                vox_spec: ("armor.mail.iron", (-1.0, -3.5, -1.0), 4),
+                vox_spec: ("armor.iron", (-1.0, -3.5, -1.0), 4),
                 color: None
             )
         ),

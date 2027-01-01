@@ -3142,36 +3142,36 @@
         (0.0, 1.0, 0.0), (-120.0, 210.0,15.0), 1.1, 7,
     ),
     //Iron Set
-    Simple("common.items.armor.mail.iron.head"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.head"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 0.9, 0,
     ),
-    Simple("common.items.armor.mail.iron.back"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.back"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 0.9, 1,
     ),
-    Simple("common.items.armor.mail.iron.foot"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.foot"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 0.9, 2,
     ),
-    Simple("common.items.armor.mail.iron.hand"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.hand"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 0.9, 3,
     ),
-    Simple("common.items.armor.mail.iron.shoulder"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.shoulder"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 1.0, 4,
     ),
-    Simple("common.items.armor.mail.iron.belt"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.belt"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 0.0, 0.0), (-120.0, 210.0,15.0), 0.9, 5,
     ),
-    Simple("common.items.armor.mail.iron.pants"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.pants"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 1.0, 0.0), (-120.0, 210.0,15.0), 0.9, 6,
     ),
-    Simple("common.items.armor.mail.iron.chest"): VoxTrans(
-        "voxel.armor.mail.iron",
+    Simple("common.items.armor.iron.chest"): VoxTrans(
+        "voxel.armor.iron",
         (0.0, 1.0, 0.0), (-120.0, 210.0,15.0), 1.1, 7,
     ),
     //Steel Set

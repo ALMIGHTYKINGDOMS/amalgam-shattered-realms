@@ -250,8 +250,8 @@
             vox_spec: ("armor.mail.bronze", (-7.0, -3.5, 2.0), 7),
             color: None
         ),
-        "common.items.armor.mail.iron.chest": (
-            vox_spec: ("armor.mail.iron", (-7.0, -3.5, 2.0), 7),
+        "common.items.armor.iron.chest": (
+            vox_spec: ("armor.iron", (-7.0, -3.5, 2.0), 7),
             color: None
         ),
         "common.items.armor.mail.steel.chest": (

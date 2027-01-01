@@ -172,8 +172,8 @@
             vox_spec: ("armor.mail.bronze", (-4.0, -3.5, 2.0), 5),
             color: None
         ),
-        "common.items.armor.mail.iron.belt":(
-            vox_spec: ("armor.mail.iron", (-4.0, -3.5, 2.0), 5),
+        "common.items.armor.iron.belt":(
+            vox_spec: ("armor.iron", (-4.0, -3.5, 2.0), 5),
             color: None
         ),
         "common.items.armor.mail.steel.belt":(

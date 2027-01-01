@@ -380,13 +380,13 @@
                 color: None
             )
         ),
-        "common.items.armor.mail.iron.hand": (
+        "common.items.armor.iron.hand": (
             left: (
-                vox_spec: ("armor.mail.iron", (-1.5, -1.5, -2.5), 3),
+                vox_spec: ("armor.iron", (-1.5, -1.5, -2.5), 3),
                 color: None
             ),
             right: (
-                vox_spec: ("armor.mail.iron", (-1.5, -1.5, -2.5), 3),
+                vox_spec: ("armor.iron", (-1.5, -1.5, -2.5), 3),
                 color: None
             )
         ),

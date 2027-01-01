@@ -2205,52 +2205,52 @@
             color: None
         ),
         // Iron Helmet
-        (Human, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-4.0, -6.5, -1.0), 0),
+        (Human, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-4.0, -6.5, -1.0), 0),
             color: None
         ),
-        (Human, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-4.0, -5.0, -1.0), 0),
+        (Human, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-4.0, -5.0, -1.0), 0),
             color: None
         ),
-        (Elf, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-3.0, -6.5, -1.0), 0),
+        (Elf, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-3.0, -6.5, -1.0), 0),
             color: None
         ),
-        (Elf, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-3.0, -6.0, -1.0), 0),
+        (Elf, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-3.0, -6.0, -1.0), 0),
             color: None
         ),
-        (Dwarf, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-5.0, -5.5, -1.0), 0),
+        (Dwarf, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-5.0, -5.5, -1.0), 0),
             color: None
         ),
-        (Dwarf, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-5.0, -5.5, -1.0), 0),
+        (Dwarf, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-5.0, -5.5, -1.0), 0),
             color: None
         ),
-        (Danari, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-2.0, -6.0, 1.0), 0),
+        (Danari, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-2.0, -6.0, 1.0), 0),
             color: None
         ),
-        (Danari, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-2.0, -6.0, 1.0), 0),
+        (Danari, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-2.0, -6.0, 1.0), 0),
             color: None
         ),
-        (Draugr, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-6.0, -6.0, 0.5), 0),
+        (Draugr, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-6.0, -6.0, 0.5), 0),
             color: None
         ),
-        (Draugr, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-6.0, -6.0, -1.0), 0),
+        (Draugr, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-6.0, -6.0, -1.0), 0),
             color: None
         ),
-        (Orc, Male, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-3.0, -4.5, 1.0), 0),
+        (Orc, Male, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-3.0, -4.5, 1.0), 0),
             color: None
         ),
-        (Orc, Female, "common.items.armor.mail.iron.head"): (
-            vox_spec: ("armor.mail.iron", (-3.0, -7.5, -1.0), 0),
+        (Orc, Female, "common.items.armor.iron.head"): (
+            vox_spec: ("armor.iron", (-3.0, -7.5, -1.0), 0),
             color: None
         ),
         // Steel Helmet
