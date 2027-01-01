@@ -460,6 +460,7 @@ command-kingdom-need-focused = Need selected. Build at ({ $x }, { $y }, { $z }).
 command-kingdom-usage-host = Usage: /kingdom host <realm>
 command-kingdom-host-raised = { $captain } raised a war host for { $realm } ({ $troops } troops, { $cost } coins). It marches to your realm portal.
 command-kingdom-host-entered = { $captain } entered { $realm } with { $troops } troops.
+command-kingdom-wave-arrived = { $captain } sends wave { $wave } of { $waves } into { $realm } with { $troops } troops.
 command-kingdom-host-locked = { $realm } is coming soon. { $captain } cannot enter.
 command-kingdom-place-claimed = Your war host claimed { $place } in { $realm }. Troops left: { $troops }.
 command-kingdom-host-repelled = Your war host was pushed back at { $place } in { $realm }. Troops left: { $troops }.

@@ -4364,6 +4364,31 @@ impl WarHostPhase {
     }
 }
 
+/// Live battle state of a realm invasion host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RealmBattleState {
+    /// Host has not reached the realm yet.
+    #[default]
+    None,
+    /// Host is fighting waves inside the realm.
+    Battle,
+    /// Host holds the conquered realm as its garrison.
+    Holding,
+    /// Host lost the battle.
+    Defeated,
+}
+
+impl RealmBattleState {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::None => "hud-kingdom-battle-none",
+            Self::Battle => "hud-kingdom-battle-battle",
+            Self::Holding => "hud-kingdom-battle-holding",
+            Self::Defeated => "hud-kingdom-battle-defeated",
+        }
+    }
+}
+
 /// Tax and daily tribute a conquered realm sends to its owner.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RealmTributeTerms {
@@ -4400,6 +4425,15 @@ pub struct WarHost {
     pub locked_warned: bool,
     #[serde(default)]
     pub last_repelled: Option<String>,
+    /// Current invasion wave, 1-based once the host is inside the realm.
+    #[serde(default)]
+    pub wave: u32,
+    /// Total waves in this invasion.
+    #[serde(default)]
+    pub waves_total: u32,
+    /// Live battle state for the HUD and server notices.
+    #[serde(default)]
+    pub battle_state: RealmBattleState,
 }
 
 /// Rule of a conquered realm: owner kingdom, tax, tribute, and defender.
@@ -4430,6 +4464,15 @@ pub enum RealmWarEvent {
         host_id: Uuid,
         realm: String,
         captain: String,
+        troops: u32,
+    },
+    WaveArrived {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        captain: String,
+        wave: u32,
+        waves_total: u32,
         troops: u32,
     },
     RealmLocked {
@@ -4510,6 +4553,14 @@ pub struct WarHostView {
     pub claimed: usize,
     pub places: usize,
     pub pos: Vec3<i32>,
+    #[serde(default)]
+    pub wave: u32,
+    #[serde(default)]
+    pub waves_total: u32,
+    #[serde(default)]
+    pub battle_state: RealmBattleState,
+    #[serde(default)]
+    pub battle_state_key: String,
 }
 
 /// Saved realm war state: owners, tribute, and war hosts.
@@ -4527,6 +4578,10 @@ pub const REALM_DEFENSE_POWER_PER_PLAYER: u32 = 24;
 pub const REALM_DEFENSE_REWARD_COINS: u64 = 60;
 /// Coins paid for a partial defensive step while the host still fights.
 pub const REALM_DEFENSE_PARTIAL_COINS: u64 = 15;
+/// Number of waves in a realm invasion.
+pub const REALM_WAR_WAVES: u32 = 3;
+/// Fresh attackers that join the host when the next wave arrives.
+pub const REALM_WAR_WAVE_REINFORCEMENTS: u32 = 12;
 
 /// Result of a player defending a realm site against a war host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4690,6 +4745,10 @@ impl RealmWars {
                     claimed: host.claimed.len(),
                     places: realm_places(&host.realm).len(),
                     pos: host.pos.map(|value| value.round() as i32),
+                    wave: host.wave,
+                    waves_total: host.waves_total,
+                    battle_state: host.battle_state,
+                    battle_state_key: host.battle_state.key().to_string(),
                 }
             })
             .collect()
@@ -4742,6 +4801,9 @@ impl RealmWars {
             day_conquered: None,
             locked_warned: false,
             last_repelled: None,
+            wave: 0,
+            waves_total: REALM_WAR_WAVES,
+            battle_state: RealmBattleState::None,
         };
         self.hosts.push(host.clone());
         Ok(host)
@@ -4765,8 +4827,10 @@ impl RealmWars {
         let host_defeated = host.troops == 0;
         if host_defeated {
             host.phase = WarHostPhase::Defeated;
+            host.battle_state = RealmBattleState::Defeated;
             host.last_repelled = Some("realm defenders".to_string());
         } else {
+            host.battle_state = RealmBattleState::Battle;
             host.last_repelled = Some("realm defenders".to_string());
         }
         Some(RealmDefenseOutcome {
@@ -4811,6 +4875,7 @@ impl RealmWars {
                 let mut host = host;
                 host.phase = WarHostPhase::Defeated;
                 host.troops = 0;
+                host.battle_state = RealmBattleState::Defeated;
                 if let Some(stored) = self.host_mut(host_id) {
                     *stored = host;
                 }
@@ -4867,11 +4932,23 @@ impl RealmWars {
                     }
                     host.phase = WarHostPhase::InRealm;
                     host.pos = portal.exit;
+                    host.waves_total = REALM_WAR_WAVES;
+                    host.wave = 1;
+                    host.battle_state = RealmBattleState::Battle;
                     events.push(RealmWarEvent::HostEntered {
                         kingdom_id: host.kingdom_id,
                         host_id: host.id,
                         realm: host.realm.clone(),
                         captain: host.captain.clone(),
+                        troops: host.troops,
+                    });
+                    events.push(RealmWarEvent::WaveArrived {
+                        kingdom_id: host.kingdom_id,
+                        host_id: host.id,
+                        realm: host.realm.clone(),
+                        captain: host.captain.clone(),
+                        wave: host.wave,
+                        waves_total: host.waves_total,
                         troops: host.troops,
                     });
                     if let Some(stored) = self.host_mut(host_id) {
@@ -4883,6 +4960,7 @@ impl RealmWars {
                     let Some(realm) = realm_by_id(&host.realm) else {
                         host.phase = WarHostPhase::Defeated;
                         host.troops = 0;
+                        host.battle_state = RealmBattleState::Defeated;
                         if let Some(stored) = self.host_mut(host_id) {
                             *stored = host;
                         }
@@ -4895,6 +4973,7 @@ impl RealmWars {
                         .cloned();
                     let Some(place) = next else {
                         host.phase = WarHostPhase::Garrisoned;
+                        host.battle_state = RealmBattleState::Holding;
                         if let Some(stored) = self.host_mut(host_id) {
                             *stored = host;
                         }
@@ -4942,6 +5021,21 @@ impl RealmWars {
                             place: place.name.clone(),
                             troops: host.troops,
                         });
+                        if !place.is_capital && host.wave < host.waves_total {
+                            host.wave += 1;
+                            host.troops = host.troops
+                                .saturating_add(REALM_WAR_WAVE_REINFORCEMENTS);
+                            host.battle_state = RealmBattleState::Battle;
+                            events.push(RealmWarEvent::WaveArrived {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                captain: host.captain.clone(),
+                                wave: host.wave,
+                                waves_total: host.waves_total,
+                                troops: host.troops,
+                            });
+                        }
                         if place.is_capital {
                             let previous_owner_id = control_before
                                 .as_ref()
@@ -4957,6 +5051,7 @@ impl RealmWars {
                                         {
                                             old_defender.phase = WarHostPhase::Defeated;
                                             old_defender.troops = 0;
+                                            old_defender.battle_state = RealmBattleState::Defeated;
                                             events.push(RealmWarEvent::HostDefeated {
                                                 kingdom_id: old_defender.kingdom_id,
                                                 host_id: old_defender.id,
@@ -4990,6 +5085,11 @@ impl RealmWars {
                                 WarHostPhase::Garrisoned
                             } else {
                                 WarHostPhase::Defeated
+                            };
+                            host.battle_state = if host.troops > 0 {
+                                RealmBattleState::Holding
+                            } else {
+                                RealmBattleState::Defeated
                             };
                             host.day_conquered = Some(day);
                             events.push(RealmWarEvent::RealmConquered {
@@ -5027,6 +5127,7 @@ impl RealmWars {
                         }
                         if host.troops == 0 {
                             host.phase = WarHostPhase::Defeated;
+                            host.battle_state = RealmBattleState::Defeated;
                             events.push(RealmWarEvent::HostDefeated {
                                 kingdom_id: host.kingdom_id,
                                 host_id: host.id,
@@ -5061,6 +5162,7 @@ impl RealmWars {
             if host.kingdom_id == kingdom_id && host.phase != WarHostPhase::Defeated {
                 host.phase = WarHostPhase::Defeated;
                 host.troops = 0;
+                host.battle_state = RealmBattleState::Defeated;
                 defeated.push(host.id);
             }
         }
@@ -5702,6 +5804,9 @@ mod tests {
             day_conquered: None,
             locked_warned: false,
             last_repelled: None,
+            wave: 1,
+            waves_total: REALM_WAR_WAVES,
+            battle_state: RealmBattleState::Battle,
         });
         assert!(wars.defend_realm_site("broken_throne", 24).is_none());
         let first = wars
@@ -5819,7 +5924,7 @@ mod tests {
                 if *kingdom_id == host_a.kingdom_id)));
         let garrison = wars.host(host_a.id).unwrap();
         assert_eq!(garrison.phase, WarHostPhase::Garrisoned);
-        assert!(garrison.troops > 0 && garrison.troops < host_a.start_troops);
+        assert!(garrison.troops > 0 && garrison.troops <= host_a.start_troops + REALM_WAR_WAVES * REALM_WAR_WAVE_REINFORCEMENTS);
 
         // Tribute arrives the next day: coins and goods go to the owner.
         let treasury_before = kingdoms[0].treasury;
@@ -6064,5 +6169,142 @@ mod tests {
         let garrison = wars.host(host_a.id).unwrap();
         assert_eq!(garrison.phase, WarHostPhase::Garrisoned);
         assert!(garrison.troops > 0);
+    }
+
+    #[test]
+    fn realm_invasion_arrives_in_waves_loss_and_retake_path() {
+        let config = test_config();
+        let mut a = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom A".to_string(),
+            Uuid::new_v4(),
+            "Alice".to_string(),
+            LandClaim::new(Vec3::new(0, 0, 64), 24),
+            1,
+        );
+        a.treasury = 500;
+        a.capital = Some(Vec3::new(0, 0, 64));
+        let mut b = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom B".to_string(),
+            Uuid::new_v4(),
+            "Bob".to_string(),
+            LandClaim::new(Vec3::new(500, 0, 64), 24),
+            1,
+        );
+        b.treasury = 500;
+        b.capital = Some(Vec3::new(500, 0, 64));
+        let mut kingdoms = vec![a, b];
+        let mut wars = RealmWars::default();
+        let portals = vec![
+            realm_test_portal(
+                "hearthwake_reach",
+                Vec3::new(10.5, 0.5, 65.0),
+                Vec3::new(104.5, 96.5, 65.0),
+            ),
+            realm_test_portal(
+                "hearthwake_reach",
+                Vec3::new(510.5, 0.5, 65.0),
+                Vec3::new(104.5, 96.5, 65.0),
+            ),
+        ];
+        // A takes the realm. The invasion must arrive in three waves and end
+        // in Holding battle state.
+        let host_a = wars
+            .raise_host(&mut kingdoms[0], "hearthwake_reach", 1)
+            .unwrap();
+        assert_eq!(host_a.battle_state, RealmBattleState::None);
+        assert_eq!(host_a.waves_total, REALM_WAR_WAVES);
+        let mut waves_seen = Vec::new();
+        let mut battle_seen = false;
+        for _ in 0..200 {
+            for event in wars.advance(1, &portals, &kingdoms, &config) {
+                if let RealmWarEvent::WaveArrived { wave, .. } = event {
+                    waves_seen.push(wave);
+                }
+            }
+            if let Some(host) = wars.host(host_a.id) {
+                if host.phase == WarHostPhase::InRealm {
+                    battle_seen = true;
+                    assert_eq!(host.battle_state, RealmBattleState::Battle);
+                }
+            }
+            if wars.control("hearthwake_reach").is_some() {
+                break;
+            }
+        }
+        assert!(battle_seen, "host shows a live battle state in the realm");
+        assert_eq!(waves_seen, vec![1, 2, 3], "three waves arrive in order");
+        assert_eq!(wars.control("hearthwake_reach").unwrap().owner_id, host_a.kingdom_id);
+        let garrison_a = wars.host(host_a.id).unwrap().clone();
+        assert_eq!(garrison_a.phase, WarHostPhase::Garrisoned);
+        assert_eq!(garrison_a.wave, REALM_WAR_WAVES);
+        assert_eq!(garrison_a.battle_state, RealmBattleState::Holding);
+
+        // B invades the owned realm and conquers it: A loses the realm.
+        kingdoms[0].level = 1;
+        wars.host_mut(host_a.id).unwrap().troops = 1;
+        let host_b = wars
+            .raise_host(&mut kingdoms[1], "hearthwake_reach", 2)
+            .unwrap();
+        let mut b_conquered = false;
+        let mut b_prev = None;
+        for _ in 0..200 {
+            for event in wars.advance(2, &portals, &kingdoms, &config) {
+                if let RealmWarEvent::RealmConquered {
+                    kingdom_id,
+                    previous_owner_id,
+                    ..
+                } = event
+                {
+                    if kingdom_id == host_b.kingdom_id {
+                        b_conquered = true;
+                        b_prev = previous_owner_id;
+                    }
+                }
+            }
+            if wars.host(host_b.id).unwrap().phase != WarHostPhase::InRealm
+                && wars.host(host_b.id).unwrap().phase != WarHostPhase::Marching
+            {
+                break;
+            }
+        }
+        assert!(b_conquered, "B must take the owned realm");
+        assert_eq!(b_prev, Some(host_a.kingdom_id), "A loses the realm");
+        let control = wars.control("hearthwake_reach").unwrap();
+        assert_eq!(control.owner_id, host_b.kingdom_id);
+        assert_eq!(wars.host(host_a.id).unwrap().phase, WarHostPhase::Defeated);
+
+        // A raises a new host and retakes its lost realm.
+        let retake = wars
+            .raise_host(&mut kingdoms[0], "hearthwake_reach", 3)
+            .expect("a kingdom can retake a realm it lost");
+        wars.host_mut(host_b.id).unwrap().troops = 1;
+        let mut a_retook = false;
+        let mut a_prev = None;
+        for _ in 0..200 {
+            for event in wars.advance(3, &portals, &kingdoms, &config) {
+                if let RealmWarEvent::RealmConquered {
+                    kingdom_id,
+                    previous_owner_id,
+                    ..
+                } = event
+                {
+                    if kingdom_id == retake.kingdom_id {
+                        a_retook = true;
+                        a_prev = previous_owner_id;
+                    }
+                }
+            }
+            if wars.host(retake.id).unwrap().phase != WarHostPhase::InRealm
+                && wars.host(retake.id).unwrap().phase != WarHostPhase::Marching
+            {
+                break;
+            }
+        }
+        assert!(a_retook, "A must be able to retake the realm");
+        assert_eq!(a_prev, Some(host_b.kingdom_id), "B loses the realm");
+        assert_eq!(wars.control("hearthwake_reach").unwrap().owner_id, retake.kingdom_id);
+        assert_eq!(wars.host(retake.id).unwrap().battle_state, RealmBattleState::Holding);
     }
 }

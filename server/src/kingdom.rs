@@ -4022,6 +4022,30 @@ impl KingdomManager {
                         ),
                     );
                 }
+                RealmWarEvent::WaveArrived {
+                    kingdom_id,
+                    realm,
+                    captain,
+                    wave,
+                    waves_total,
+                    troops,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-wave-arrived",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("captain", captain),
+                                ("wave", wave.to_string()),
+                                ("waves", waves_total.to_string()),
+                                ("troops", troops.to_string()),
+                            ],
+                        ),
+                    );
+                }
                 RealmWarEvent::RealmLocked {
                     kingdom_id,
                     realm,
