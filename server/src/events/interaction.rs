@@ -179,7 +179,7 @@ impl ServerEvent for NpcInteractEvent {
             msm,
             positions,
             uids,
-            villagers,
+            mut villagers,
             mut story,
             chat_events,
             mut sky_state,
@@ -273,7 +273,7 @@ impl ServerEvent for NpcInteractEvent {
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
                 && let Some(default_line) = villagers.talk_line(npc_entity)
             {
-                let line = if let Some(line) = troll_line {
+                let mut line = if let Some(line) = troll_line {
                     line
                 } else if let Some(villager) = villagers.villager_for_entity(npc_entity)
                     && villager.realm == common::villagers::RealmStyle::Hearthwake

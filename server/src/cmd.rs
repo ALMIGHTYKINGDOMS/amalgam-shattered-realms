@@ -7449,6 +7449,65 @@ fn handle_disconnect_all_players(
     Ok(())
 }
 
+fn handle_class(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path) = args.first() else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(path) else {
+        return Err(Content::Plain(format!("Unknown class path '{path}'.")));
+    };
+    let mut class_paths = server
+        .state
+        .ecs_mut()
+        .write_storage::<common::class_path::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Target has no class path.".into()));
+    };
+    *class_path = common::class_path::ClassPath::new(def.id.clone());
+    let msg = Content::Plain(format!("Class path set to {}.", def.name));
+    drop(class_paths);
+    server.notify_client(
+        target,
+        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
+    );
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = args
+        .first()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(1);
+    let mut class_paths = server
+        .state
+        .ecs_mut()
+        .write_storage::<common::class_path::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Target has no class path.".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
+    let points = class_path.points;
+    let msg = Content::Plain(format!("Gave {amount} class points ({points} available)."));
+    drop(class_paths);
+    server.notify_client(
+        target,
+        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
+    );
+    Ok(())
+}
+
 fn handle_skill_point(
     server: &mut Server,
     _client: EcsEntity,

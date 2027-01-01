@@ -392,8 +392,6 @@ pub enum SfxEvent {
     TrainAmbience,
     TrainClack,
     TrainSpeed,
-    ThemeAshenColossus,
-    ThemeStarfallHerald,
     /// Sea sounds from ships, sea monsters, boarding and the Pirate King.
     Navy(NavySfxKind),
 }
@@ -853,6 +851,7 @@ impl SfxMgr {
                 if let Some(event) = event {
                     audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(2.4), SfxTag::Combat);
                 }
+            },
             Outcome::NavySfx { pos, kind } => {
                 let tag = match kind {
                     NavySfxKind::CannonFire
@@ -863,6 +862,7 @@ impl SfxMgr {
                     | NavySfxKind::Rigging
                     | NavySfxKind::WaterLapping => SfxTag::Ambient,
                     _ => SfxTag::Utterance,
+                };
                 let event = SfxEvent::Navy(*kind);
                 audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(1.0), tag);
             }

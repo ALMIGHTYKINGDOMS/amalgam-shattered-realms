@@ -57,7 +57,6 @@ impl Site {
                 | SiteKind::SunkenCity
                 | SiteKind::AbyssalCity
                 | SiteKind::DragonLair
-                | SiteKind::SecretArena,
                 | SiteKind::MythicLair
                 | SiteKind::SecretArena
             )

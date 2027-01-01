@@ -520,7 +520,7 @@ pub fn crew_npc_builder(npc: NavalNpcKind) -> Option<NpcBuilder> {
 pub fn ship_spawn_event(
     kind: ShipKind,
     class: ShipClass,
-    _name: String,
+    name: String,
     pos: Vec2<f32>,
     z: f32,
 ) -> CreateShipEvent {

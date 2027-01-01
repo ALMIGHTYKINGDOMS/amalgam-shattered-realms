@@ -203,11 +203,6 @@ fn runtime_for(block: Block) -> Option<LibraryRuntime> {
         .copied()
 }
 
-/// Library id for a placed overworld block, used by the client terrain shader.
-pub fn id_for_block(block: Block) -> Option<&'static str> {
-    runtime_for(block).map(|runtime| runtime.block_id)
-}
-
 /// Mining rule for a placed overworld library block.
 pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
     let runtime = runtime_for(block)?;

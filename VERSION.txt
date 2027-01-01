@@ -1,0 +1,6 @@
+Amalgam: The Shattered Realms
+Version: 0.1.1
+Build date: 2027-01-01
+Base commit: a10bb14 ("Complete overworld mob art entries, boss animation and texture checks")
+Built from: voxygen-fix plus merged mythic-beasts, sky-caves, hearthwake-wire, navy-pirates and ocean-deep
+Cargo workspace version: 0.18.0
