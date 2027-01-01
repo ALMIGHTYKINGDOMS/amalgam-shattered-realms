@@ -1736,7 +1736,7 @@ pub const REALMS: &[RealmDef] = &[
         name: REALM_HEARTHWAKE,
         tier: 8,
         center: [104, 96],
-        biome_radius: 0,
+        biome_radius: 95,
         palette: RealmPaletteDef {
             floor: [104, 90, 68],
             stone: [124, 110, 90],

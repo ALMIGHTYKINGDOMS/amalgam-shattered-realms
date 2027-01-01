@@ -1,10 +1,9 @@
 //! World content for Hearthwake Reach (realm 1).
 //!
-//! Ten land biomes, four sky islands above Ashen Ridge and four cave biomes
+//! Ten land biomes, four sky islands above Ashen Ridge and five cave biomes
 //! below the realm. Every row is static data so world generation, map markers
-//! and tests share one source of truth. The realm block set hook reads the
-//! realm content modules; a palette fallback keeps the world valid if a block
-//! is missing.
+//! and tests share one source of truth. Every terrain and structure block is a
+//! realm block from the realm content module.
 
 use crate::{
     bosses::{REALM_HEARTHWAKE, REALM_PORTALS, REALMS, RealmDef, RealmPortalDef},
@@ -19,9 +18,108 @@ use vek::Vec2;
 pub const HEARTHWAKE_REALM_ID: &str = "hearthwake_reach";
 pub const HEARTHWAKE_LAND_BIOME_COUNT: usize = 10;
 pub const HEARTHWAKE_SKY_ISLAND_COUNT: usize = 4;
-pub const HEARTHWAKE_CAVE_BIOME_COUNT: usize = 4;
+pub const HEARTHWAKE_CAVE_BIOME_COUNT: usize = 5;
 /// Minimum island span in blocks along each axis.
 pub const SKY_ISLAND_MIN_SPAN: i32 = 150;
+/// The full walkable radius of Hearthwake Reach around its realm centre.
+pub const HEARTHWAKE_REALM_RADIUS: i32 = 95;
+
+/// One of the three settlements in Hearthwake Reach.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HearthPlaceKind {
+    Village,
+    Town,
+    Capital,
+}
+
+impl HearthPlaceKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Village => "village",
+            Self::Town => "town",
+            Self::Capital => "capital",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Village => "Village",
+            Self::Town => "Town",
+            Self::Capital => "Capital",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HearthPlaceDef {
+    pub kind: HearthPlaceKind,
+    pub name: &'static str,
+    pub center: [i32; 2],
+    pub radius: i32,
+}
+
+/// Fixed settlements of Hearthwake Reach, away from bosses, caves and portals.
+pub const HEARTHWAKE_PLACES: [HearthPlaceDef; 3] = [
+    HearthPlaceDef {
+        kind: HearthPlaceKind::Village,
+        name: "Hearthwake Village",
+        center: [45, 44],
+        radius: 12,
+    },
+    HearthPlaceDef {
+        kind: HearthPlaceKind::Town,
+        name: "Hearthwake Town",
+        center: [175, 122],
+        radius: 15,
+    },
+    HearthPlaceDef {
+        kind: HearthPlaceKind::Capital,
+        name: "Hearthwake Capital",
+        center: [115, 172],
+        radius: 18,
+    },
+];
+
+/// True when a world position is inside Hearthwake Reach: the realm circle,
+/// any land biome, any sky island footprint or any cave footprint.
+pub fn hearthwake_contains(pos: Vec2<i32>) -> bool {
+    let center = Vec2::new(realm().center[0], realm().center[1]);
+    if (pos - center).magnitude_squared() <= HEARTHWAKE_REALM_RADIUS * HEARTHWAKE_REALM_RADIUS {
+        return true;
+    }
+    for biome in LAND_BIOMES {
+        let c = Vec2::new(biome.center[0], biome.center[1]);
+        if (pos - c).magnitude_squared() <= (biome.radius + 2) * (biome.radius + 2) {
+            return true;
+        }
+    }
+    for island in SKY_ISLANDS {
+        let c = Vec2::new(island.center[0], island.center[1]);
+        if (pos - c).magnitude_squared() <= (island.radius + 2) * (island.radius + 2) {
+            return true;
+        }
+        let way = Vec2::new(island.way_up_pos[0], island.way_up_pos[1]);
+        if (pos - way).magnitude_squared() <= 8 * 8 {
+            return true;
+        }
+    }
+    for cave in CAVE_BIOMES {
+        let c = Vec2::new(cave.center[0], cave.center[1]);
+        let e = Vec2::new(cave.entrance_pos[0], cave.entrance_pos[1]);
+        if (pos - c).magnitude_squared() <= (cave.radius + 2) * (cave.radius + 2)
+            || (pos - e).magnitude_squared() <= 8 * 8
+        {
+            return true;
+        }
+    }
+    for place in HEARTHWAKE_PLACES {
+        let c = Vec2::new(place.center[0], place.center[1]);
+        if (pos - c).magnitude_squared() <= (place.radius + 2) * (place.radius + 2) {
+            return true;
+        }
+    }
+    false
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HearthTerrainShape {
@@ -497,28 +595,28 @@ pub const SKY_ISLANDS: [SkyIslandDef; HEARTHWAKE_SKY_ISLAND_COUNT] = [
     SkyIslandDef {
         id: "emberforge_isle",
         name: "Emberforge Isle",
-        center: [74, 28],
+        center: [74, 40],
         radius: 92,
         height: 76,
         way_up_pos: [74, 128],
         forge_ruin: "Sunken Hearth Forge",
-        forge_pos: [82, 30],
+        forge_pos: [82, 42],
         ores: &[ITEMS_RUBY, ITEMS_TOPAZ, ITEMS_IRON],
         fire_mobs: &[FIRE_MOBS[0], FIRE_MOBS[1]],
-        marker_pos: [74, 28],
+        marker_pos: [74, 40],
     },
     SkyIslandDef {
         id: "cinder_crown",
         name: "Cinder Crown",
-        center: [128, 20],
+        center: [128, 34],
         radius: 80,
         height: 88,
         way_up_pos: [128, 108],
         forge_ruin: "Crown of Cinders Forge",
-        forge_pos: [134, 22],
+        forge_pos: [134, 36],
         ores: &[ITEMS_TOPAZ, ITEMS_AMETHYST, ITEMS_COPPER],
         fire_mobs: &[FIRE_MOBS[1], FIRE_MOBS[2]],
-        marker_pos: [128, 20],
+        marker_pos: [128, 34],
     },
     SkyIslandDef {
         id: "pyre_rock",
@@ -548,7 +646,7 @@ pub const SKY_ISLANDS: [SkyIslandDef; HEARTHWAKE_SKY_ISLAND_COUNT] = [
     },
 ];
 
-/// Four cave biomes under Hearthwake Reach.
+/// Five cave biomes under Hearthwake Reach.
 pub const CAVE_BIOMES: [CaveBiomeDef; HEARTHWAKE_CAVE_BIOME_COUNT] = [
     CaveBiomeDef {
         id: "root_hollows",
@@ -650,6 +748,33 @@ pub const CAVE_BIOMES: [CaveBiomeDef; HEARTHWAKE_CAVE_BIOME_COUNT] = [
         loot: &[ITEMS_RUBY, ITEMS_AMETHYST, ITEMS_STONES],
         marker_pos: [136, 92],
     },
+    CaveBiomeDef {
+        id: "glassroot_grotto",
+        name: "Glassroot Grotto",
+        center: [66, 112],
+        entrance_pos: [76, 112],
+        radius: 16,
+        depth: 34,
+        floor: [68, 86, 92],
+        wall: [94, 118, 124],
+        accent: [146, 188, 180],
+        light: [180, 244, 232],
+        glow: [142, 236, 218],
+        block_ids: &[
+            "hw_sea_glass_block_raw",
+            "hw_clay_block_raw",
+            "hw_rope_block_raw",
+        ],
+        light_blocks: &["hw_sea_glass_lantern_glowing"],
+        mob_ids: &[
+            "hearthwake_goblin_ruffian",
+            "hearthwake_horn_beetle",
+            "hearthwake_wolf",
+        ],
+        ores: &[ITEMS_TIN, ITEMS_IRON, ITEMS_COPPER],
+        loot: &[ITEMS_TIN, ITEMS_COPPER, ITEMS_STONES],
+        marker_pos: [76, 112],
+    },
 ];
 
 /// Realm definition for Hearthwake Reach from the shared realm table.
@@ -745,24 +870,44 @@ pub enum HearthTerrainLayer {
     Ruin,
 }
 
-/// Terrain block for a biome. Uses the realm block set when the biome block
-/// exists, otherwise falls back to the biome palette.
+/// A named Hearthwake block by its realm block id. Falls back to the realm's
+/// soil block so realm generation never places an overworld block.
+pub fn hearthwake_named_block(id: &str) -> Block {
+    let def = realm_hearthwake::block_by_id(id)
+        .or_else(|| realm_hearthwake::block_by_id("hw_soil_block_raw"))
+        .expect("Hearthwake realm block content");
+    realm_block_from_def(def)
+}
+
+/// Resolve a block that belongs to the same material family as the biome's
+/// terrain block.
+pub fn hearthwake_biome_parts_block(
+    biome: &HearthBiomeDef,
+    shape: &str,
+    finish: &str,
+) -> Block {
+    let material = biome
+        .realm_block_id
+        .strip_prefix("hw_")
+        .and_then(|rest| rest.split('_').next())
+        .unwrap_or("soil");
+    let id = format!("hw_{material}_{shape}_{finish}");
+    hearthwake_named_block(&id)
+}
+
+/// Terrain block for a biome. Every layer resolves to a block id in the
+/// Hearthwake realm block set.
 pub fn hearthwake_terrain_block(biome: &HearthBiomeDef, layer: HearthTerrainLayer) -> Block {
-    if matches!(layer, HearthTerrainLayer::Top | HearthTerrainLayer::Stone)
-        && let Some(def) = realm_hearthwake::block_by_id(biome.realm_block_id)
-    {
-        return realm_block_from_def(def);
-    }
-    let set = hearthwake_block_set(biome);
-    let rgb = |c: [u8; 3]| vek::Rgb::new(c[0], c[1], c[2]);
     match layer {
-        HearthTerrainLayer::Top => Block::new(BlockKind::Earth, rgb(set.floor)),
-        HearthTerrainLayer::Under => Block::new(BlockKind::Earth, rgb(set.dark)),
-        HearthTerrainLayer::Stone => Block::new(BlockKind::Rock, rgb(set.stone)),
-        HearthTerrainLayer::Accent => Block::new(BlockKind::Rock, rgb(set.accent)),
-        HearthTerrainLayer::Glow => Block::new(BlockKind::GlowingRock, rgb(set.glow)),
-        HearthTerrainLayer::Wood => Block::new(BlockKind::Earth, rgb(set.wood)),
-        HearthTerrainLayer::Ruin => Block::new(BlockKind::Rock, rgb(set.ruin)),
+        HearthTerrainLayer::Top => {
+            hearthwake_named_block(biome.realm_block_id)
+        },
+        HearthTerrainLayer::Under => hearthwake_biome_parts_block(biome, "block", "carved"),
+        HearthTerrainLayer::Stone => hearthwake_biome_parts_block(biome, "block", "weathered"),
+        HearthTerrainLayer::Accent => hearthwake_biome_parts_block(biome, "tile", "carved"),
+        HearthTerrainLayer::Glow => hearthwake_biome_parts_block(biome, "lantern", "glowing"),
+        HearthTerrainLayer::Wood => hearthwake_biome_parts_block(biome, "beam", "raw"),
+        HearthTerrainLayer::Ruin => hearthwake_biome_parts_block(biome, "block", "smooth"),
     }
 }
 
@@ -816,6 +961,19 @@ pub fn hearthwake_map_markers() -> Vec<Marker> {
                 cave.name
             )))
             .with_quest_flag(true),
+        );
+    }
+    for place in HEARTHWAKE_PLACES {
+        markers.push(
+            Marker::at(Vec2::new(place.center[0] as f32, place.center[1] as f32))
+                .with_kind(MarkerKind::Town)
+                .with_label(Content::Plain(place.name.to_owned()))
+                .with_desc(Content::Plain(format!(
+                    "{} {} built with Hearthwake materials and Hearthwake folk.",
+                    place.kind.label(),
+                    place.name
+                )))
+                .with_quest_flag(true),
         );
     }
     markers
@@ -1012,13 +1170,14 @@ mod tests {
     }
 
     #[test]
-    fn four_cave_biomes_exist_reachable_with_own_blocks_lights_mobs_ores_loot() {
+    fn five_cave_biomes_exist_reachable_with_own_blocks_lights_mobs_ores_loot() {
         assert_eq!(CAVE_BIOMES.len(), HEARTHWAKE_CAVE_BIOME_COUNT);
         let expected = [
             "Root Hollows",
             "Ember Caves",
             "Underground Springs",
             "Deep Ore Vein Cave",
+            "Glassroot Grotto",
         ];
         let realm_mobs: HashSet<&str> = realm_mob_ids().collect();
         let mut ids = HashSet::new();
