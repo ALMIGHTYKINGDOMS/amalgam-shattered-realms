@@ -2521,16 +2521,20 @@ pub fn select_best_arrow(stacks: &[(&str, u32)]) -> Option<(&'static str, f32)> 
 
 /// Best arrow carried in the inventory, by damage bonus.
 pub fn best_arrow(inventory: &Inventory) -> Option<(&'static str, f32)> {
-    let mut present: Vec<(&str, u32)> = Vec::new();
+    let mut present: Vec<(String, u32)> = Vec::new();
     for (_, slot) in inventory.slots_with_id() {
-        if let Some(item) = slot
-            && let Some(id) = item.item_definition_id().itemdef_id()
-            && arrow_damage_bonus(id).is_some()
-        {
-            present.push((id, item.amount()));
+        if let Some(item) = slot {
+            let id = item.item_definition_id().itemdef_id().map(str::to_owned);
+            let amount = item.amount();
+            if let Some(id) = id
+                && arrow_damage_bonus(&id).is_some()
+            {
+                present.push((id, amount));
+            }
         }
     }
-    select_best_arrow(&present)
+    let present_ref: Vec<(&str, u32)> = present.iter().map(|(id, n)| (id.as_str(), *n)).collect();
+    select_best_arrow(&present_ref)
 }
 
 /// Energy cost of one staff firebomb cast.
