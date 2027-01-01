@@ -391,6 +391,8 @@ pub enum SfxEvent {
     TrainAmbience,
     TrainClack,
     TrainSpeed,
+    ThemeAshenColossus,
+    ThemeStarfallHerald,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Deserialize, Hash, Eq)]
@@ -458,6 +460,9 @@ pub enum VoiceKind {
     MobMossboundColossus,
     MobRimewarden,
     MobMagmaTyrant,
+    MobEmberheartTitan,
+    MobRegrowthHydra,
+    MobAshbornPhoenix,
 }
 
 fn voice_for_family(family: &str) -> Option<VoiceKind> {
@@ -493,6 +498,9 @@ fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "mossboundcolossus" => VoiceKind::MobMossboundColossus,
         "rimewardenboss" => VoiceKind::MobRimewarden,
         "magmatyrantboss" => VoiceKind::MobMagmaTyrant,
+        "emberheart_titan" => VoiceKind::MobEmberheartTitan,
+        "regrowth_hydra" => VoiceKind::MobRegrowthHydra,
+        "ashborn_phoenix" => VoiceKind::MobAshbornPhoenix,
         _ => return None,
     })
 }

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ashborn Phoenix Plume",
+    legacy_description: "A grey-and-gold plume that stays warm even after the ash cools.",
+    kind: Ingredient(
+        descriptor: "Ashborn Phoenix Plume",
+    ),
+    quality: Legendary,
+    tags: [],
+)

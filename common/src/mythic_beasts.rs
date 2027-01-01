@@ -13,7 +13,7 @@
 //! - ember phoenix: rare desert and volcanic bird that rises once when killed.
 //! - ancient titan: very rare roaming world boss, hostile inside its land.
 
-use vek::Vec3;
+use vek::{Vec2, Vec3};
 
 /// Sound family names used by the overworld mob audio manifest and `sfx.ron`.
 /// Each family has its own idle, attack, hurt and death clips.
@@ -25,6 +25,9 @@ pub const SOUND_FAMILY_GRIFFIN: &str = "griffin";
 pub const SOUND_FAMILY_HYDRA: &str = "hydra";
 pub const SOUND_FAMILY_PHOENIX: &str = "phoenix";
 pub const SOUND_FAMILY_TITAN: &str = "titan";
+pub const SOUND_FAMILY_REGROWTH_HYDRA: &str = "regrowth_hydra";
+pub const SOUND_FAMILY_ASHBORN_PHOENIX: &str = "ashborn_phoenix";
+pub const SOUND_FAMILY_EMBERHEART_TITAN: &str = "emberheart_titan";
 
 /// Damage elements that interact with mythic beast rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,7 +276,10 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         entity_config: "common.entity.wild.aggressive.wyrm",
         loot_table: "common.loot_tables.creature.overworld.wyrm",
         biome: "mountains",
-        spawn_sets: &["assets/world/wildlife/spawn/tundra/rock.ron"],
+        spawn_sets: &[
+            "assets/world/wildlife/spawn/tundra/rock.ron",
+            "assets/world/wildlife/spawn/mountains/rock.ron",
+        ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.03,
         signature_drops: &["common.items.crafting_ing.hide.wyrm_scale"],
@@ -298,7 +304,10 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         entity_config: "common.entity.wild.aggressive.elder_dragon",
         loot_table: "common.loot_tables.creature.overworld.elder_dragon",
         biome: "rare lair",
-        spawn_sets: &["assets/world/wildlife/spawn/temperate/rare.ron"],
+        spawn_sets: &[
+            "assets/world/wildlife/spawn/temperate/rare.ron",
+            "assets/world/wildlife/spawn/mountains/rock.ron",
+        ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.008,
         signature_drops: &["common.items.crafting_ing.hide.elder_dragon_scale"],
@@ -353,6 +362,7 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         spawn_sets: &[
             "assets/world/wildlife/spawn/tundra/rock.ron",
             "assets/world/wildlife/spawn/desert/rock.ron",
+            "assets/world/wildlife/spawn/mountains/rock.ron",
         ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.04,
@@ -381,7 +391,10 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         entity_config: "common.entity.wild.aggressive.swamp_hydra",
         loot_table: "common.loot_tables.creature.overworld.swamp_hydra",
         biome: "swamp",
-        spawn_sets: &["assets/world/wildlife/spawn/tropical/river.ron"],
+        spawn_sets: &[
+            "assets/world/wildlife/spawn/tropical/river.ron",
+            "assets/world/wildlife/spawn/swamp/den.ron",
+        ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.02,
         signature_drops: &[
@@ -412,6 +425,7 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         spawn_sets: &[
             "assets/world/wildlife/spawn/desert/hot.ron",
             "assets/world/wildlife/spawn/desert/wasteland.ron",
+            "assets/world/wildlife/spawn/volcanic/ash.ron",
         ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.015,
@@ -443,6 +457,7 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
         spawn_sets: &[
             "assets/world/wildlife/spawn/temperate/rare.ron",
             "assets/world/wildlife/spawn/desert/wasteland.ron",
+            "assets/world/wildlife/spawn/mountains/rock.ron",
         ],
         spawn_weight: 1,
         rare_chance_per_minute: 0.005,
@@ -471,10 +486,11 @@ pub const MERIDIAN_LEVIATHAN: MythicBeastDef = MythicBeastDef {
     name: "Meridian Leviathan",
     entity_config: "common.entity.bosses.meridian_leviathan",
     loot_table: "common.loot_tables.bosses.meridian_leviathan",
-    biome: "deep ocean",
+    biome: "ocean and deep ocean",
     spawn_sets: &[
         "assets/world/wildlife/spawn/temperate/ocean.ron",
         "assets/world/wildlife/spawn/tropical/ocean.ron",
+        "assets/world/wildlife/spawn/ocean/deep.ron",
     ],
     spawn_weight: 1,
     rare_chance_per_minute: 0.004,
@@ -495,11 +511,137 @@ pub const MERIDIAN_LEVIATHAN: MythicBeastDef = MythicBeastDef {
     speed_multiplier: 1.2,
 };
 
+/// The two secret bosses use their own combat rows (not the open-world
+/// spawn list) so the server system treats them as mythic combatants.
+pub const ASHEN_COLOSSUS: MythicBeastDef = MythicBeastDef {
+    id: "ashen_colossus",
+    name: "The Ashen Colossus",
+    entity_config: "common.entity.bosses.ashen_colossus",
+    loot_table: "common.loot_tables.creature.overworld.ashen_colossus",
+    biome: "hidden ash arena",
+    spawn_sets: &[],
+    spawn_weight: 0,
+    rare_chance_per_minute: 0.0,
+    signature_drops: &["common.items.crafting_ing.animal_misc.crown_of_ash"],
+    sound_family: "ashen_colossus",
+    lair: None,
+    lair_features: NO_LAIR,
+    flies: false,
+    has_breath: None,
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 0.0,
+    throws_rocks: true,
+    tameable_mount: false,
+    hydra_heads: 0,
+    rises_once: false,
+    has_fire_trail: true,
+    territory_radius: 0.0,
+    speed_multiplier: 0.9,
+};
+
+pub const STARFALL_HERALD: MythicBeastDef = MythicBeastDef {
+    id: "starfall_herald",
+    name: "The Starfall Herald",
+    entity_config: "common.entity.bosses.starfall_herald",
+    loot_table: "common.loot_tables.creature.overworld.starfall_herald",
+    biome: "hidden starfall arena",
+    spawn_sets: &[],
+    spawn_weight: 0,
+    rare_chance_per_minute: 0.0,
+    signature_drops: &["common.items.crafting_ing.animal_misc.starfall_sigil"],
+    sound_family: "starfall_herald",
+    lair: None,
+    lair_features: NO_LAIR,
+    flies: true,
+    has_breath: None,
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 1.0,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 0,
+    rises_once: false,
+    has_fire_trail: false,
+    territory_radius: 0.0,
+    speed_multiplier: 1.1,
+};
+
+/// Round 7: a five-headed mire hydra whose lost heads regrow weaker until the
+/// last head, and an ash phoenix that burns and is reborn from ash once per fight.
+pub const REGROWTH_HYDRA: MythicBeastDef = MythicBeastDef {
+    id: "regrowth_hydra",
+    name: "Regrowth Hydra",
+    entity_config: "common.entity.wild.aggressive.regrowth_hydra",
+    loot_table: "common.loot_tables.creature.overworld.regrowth_hydra",
+    biome: "deep swamp",
+    spawn_sets: &[
+        "assets/world/wildlife/spawn/swamp/den.ron",
+        "assets/world/wildlife/spawn/tropical/river.ron",
+    ],
+    spawn_weight: 1,
+    rare_chance_per_minute: 0.012,
+    signature_drops: &[
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_gall",
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_venom",
+    ],
+    sound_family: SOUND_FAMILY_REGROWTH_HYDRA,
+    lair: Some(LairKind::SwampDen),
+    lair_features: SWAMP_DEN,
+    flies: false,
+    has_breath: Some(HYDRA_BREATH),
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 1.5,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 5,
+    rises_once: false,
+    has_fire_trail: false,
+    territory_radius: 0.0,
+    speed_multiplier: 1.0,
+};
+
+pub const ASHBORN_PHOENIX: MythicBeastDef = MythicBeastDef {
+    id: "ashborn_phoenix",
+    name: "Ashborn Phoenix",
+    entity_config: "common.entity.wild.aggressive.ashborn_phoenix",
+    loot_table: "common.loot_tables.creature.overworld.ashborn_phoenix",
+    biome: "volcanic ash field",
+    spawn_sets: &[
+        "assets/world/wildlife/spawn/desert/hot.ron",
+        "assets/world/wildlife/spawn/volcanic/ash.ron",
+    ],
+    spawn_weight: 1,
+    rare_chance_per_minute: 0.01,
+    signature_drops: &[
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume",
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_ash",
+    ],
+    sound_family: SOUND_FAMILY_ASHBORN_PHOENIX,
+    lair: None,
+    lair_features: NO_LAIR,
+    flies: true,
+    has_breath: Some(PHOENIX_BREATH),
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 0.0,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 0,
+    rises_once: true,
+    has_fire_trail: true,
+    territory_radius: 0.0,
+    speed_multiplier: 1.5,
+};
+
 pub fn mythic_beast(id: &str) -> Option<&'static MythicBeastDef> {
     if id == "leviathan" || id == "meridian_leviathan" {
         return Some(&MERIDIAN_LEVIATHAN);
     }
-    MYTHIC_BEASTS.iter().find(|beast| beast.id == id)
+    match id {
+        "ashen_colossus" => Some(&ASHEN_COLOSSUS),
+        "starfall_herald" => Some(&STARFALL_HERALD),
+        "regrowth_hydra" => Some(&REGROWTH_HYDRA),
+        "ashborn_phoenix" => Some(&ASHBORN_PHOENIX),
+        _ => MYTHIC_BEASTS.iter().find(|beast| beast.id == id),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +660,8 @@ pub enum AttackAction {
     WyrmBreath,
     ElderBreath,
     TrollRockThrow,
+    AshenFlameNova,
+    StarfallJudgement,
 }
 
 /// Step inside one attack cycle. Big hits always come after a telegraph and
@@ -743,6 +887,72 @@ const ELDER_PHASES: &[PhaseDef] = &[
     },
 ];
 
+const ASHEN_COLOSSUS_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::AshenFlameNova,
+        telegraph_secs: 1.2,
+        strike_secs: 0.4,
+        weakness_secs: 2.0,
+        damage: 30.0,
+        radius: 10.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.66,
+        action: AttackAction::AshenFlameNova,
+        telegraph_secs: 1.0,
+        strike_secs: 0.4,
+        weakness_secs: 2.2,
+        damage: 38.0,
+        radius: 12.0,
+    },
+    PhaseDef {
+        phase: 3,
+        enters_at_fraction: 0.33,
+        action: AttackAction::AshenFlameNova,
+        telegraph_secs: 0.8,
+        strike_secs: 0.35,
+        weakness_secs: 2.5,
+        damage: 46.0,
+        radius: 14.0,
+    },
+];
+
+const STARFALL_HERALD_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::StarfallJudgement,
+        telegraph_secs: 1.1,
+        strike_secs: 0.4,
+        weakness_secs: 2.0,
+        damage: 32.0,
+        radius: 11.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.66,
+        action: AttackAction::StarfallJudgement,
+        telegraph_secs: 0.9,
+        strike_secs: 0.4,
+        weakness_secs: 2.2,
+        damage: 40.0,
+        radius: 13.0,
+    },
+    PhaseDef {
+        phase: 3,
+        enters_at_fraction: 0.33,
+        action: AttackAction::StarfallJudgement,
+        telegraph_secs: 0.7,
+        strike_secs: 0.35,
+        weakness_secs: 2.5,
+        damage: 48.0,
+        radius: 15.0,
+    },
+];
+
 const TROLL_PHASES: &[PhaseDef] = &[
     PhaseDef {
         phase: 1,
@@ -811,6 +1021,26 @@ pub const COMBAT_PATTERNS: &[CombatPatternDef] = &[
         beast_id: "bridge_troll",
         sound_family: "troll",
         phases: TROLL_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "ashen_colossus",
+        sound_family: "ashen_colossus",
+        phases: ASHEN_COLOSSUS_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "starfall_herald",
+        sound_family: "starfall_herald",
+        phases: STARFALL_HERALD_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "regrowth_hydra",
+        sound_family: "regrowth_hydra",
+        phases: HYDRA_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "ashborn_phoenix",
+        sound_family: "ashborn_phoenix",
+        phases: PHOENIX_PHASES,
     },
 ];
 
@@ -887,6 +1117,26 @@ pub const GRIFFIN_GRAB_SECS: f32 = 2.5;
 
 pub fn griffin_can_dive(distance: f32) -> bool {
     (GRIFFIN_DIVE_MIN_RANGE..=GRIFFIN_DIVE_MAX_RANGE).contains(&distance)
+}
+
+/// Velocity for a griffin in the air. It circles its target at a height, then
+/// dives straight at the player when `diving` is true.
+pub fn griffin_circling_velocity(
+    beast_pos: Vec3<f32>,
+    target_pos: Vec3<f32>,
+    time_secs: f32,
+    diving: bool,
+) -> Vec3<f32> {
+    if diving {
+        return target_pos - beast_pos;
+    }
+    let current_rel = beast_pos - target_pos;
+    let radius = 18.0_f32;
+    let angle = time_secs * 0.65;
+    let desired_rel = Vec3::new(angle.cos() * radius, angle.sin() * radius, 8.0);
+    let tangent = Vec3::new(-angle.sin(), angle.cos(), 0.0) * (radius * 0.65);
+    let offset = current_rel - desired_rel;
+    tangent - offset * 0.35
 }
 
 pub const HYDRA_HEAD_REGROW_SECS: f32 = 8.0;
@@ -1125,6 +1375,113 @@ pub fn secret_arena_open(def: &SecretBossDef, has_clue: bool, player_level: u16)
     has_clue && player_level >= def.min_player_level
 }
 
+/// Which hidden arena belongs to a site centre. Matches the world site plot
+/// generator so the clue marker points at the right arena.
+pub fn secret_arena_index(center: Vec2<i32>) -> usize {
+    ((center.x.unsigned_abs() ^ center.y.unsigned_abs()) as usize) % SECRET_BOSSES.len()
+}
+
+/// Resume the secret-boss chain from a picked-up clue to the unique drop.
+/// This is the pure server chain and is walked end to end by the integration
+/// test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SecretChainStep {
+    NeedClue,
+    ClueFound,
+    MarkerSet,
+    ArenaAwake,
+    Phase(u8),
+    Slain,
+    UniqueDropCollected,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SecretChainState {
+    pub boss_id: &'static str,
+    pub clue_item: &'static str,
+    pub unique_drop: &'static str,
+    pub step: SecretChainStep,
+    pub marker: Option<Vec2<i32>>,
+    pub phases_seen: Vec<u8>,
+    pub unique_dropped: bool,
+}
+
+impl SecretChainState {
+    pub fn new(def: &SecretBossDef) -> Self {
+        Self {
+            boss_id: def.id,
+            clue_item: def.clue_item,
+            unique_drop: def.unique_drop,
+            step: SecretChainStep::NeedClue,
+            marker: None,
+            phases_seen: Vec::new(),
+            unique_dropped: false,
+        }
+    }
+
+    /// Clue looted from a ruin or arena chest. Sets the marker to the arena
+    /// site that matches this secret boss.
+    pub fn find_clue(&mut self, marker: Vec2<i32>) -> Result<(), &'static str> {
+        if self.step != SecretChainStep::NeedClue {
+            return Err("clue already found");
+        }
+        self.marker = Some(marker);
+        self.step = SecretChainStep::MarkerSet;
+        Ok(())
+    }
+
+    /// A player with the clue and enough level enters the arena. The dormant
+    /// boss wakes and the fight starts in phase 1.
+    pub fn wake(&mut self, def: &SecretBossDef, has_clue: bool, player_level: u16) -> bool {
+        if self.step != SecretChainStep::MarkerSet
+            || self.marker.is_none()
+            || !secret_arena_open(def, has_clue, player_level)
+        {
+            return false;
+        }
+        self.step = SecretChainStep::ArenaAwake;
+        self.observe_phase(1);
+        true
+    }
+
+    pub fn observe_phase(&mut self, phase: u8) {
+        let fighting = matches!(
+            self.step,
+            SecretChainStep::ArenaAwake | SecretChainStep::Phase(_)
+        );
+        if fighting && !self.phases_seen.contains(&phase) {
+            self.phases_seen.push(phase);
+            self.step = SecretChainStep::Phase(phase);
+        }
+    }
+
+    /// The boss dies. The unique drop is present in its loot table and can be
+    /// collected by the player.
+    pub fn slay(&mut self, unique_in_loot: bool) -> Result<(), &'static str> {
+        if self.step == SecretChainStep::NeedClue || self.marker.is_none() {
+            return Err("arena was never found");
+        }
+        if self.phases_seen.len() < 3 {
+            return Err("boss did not pass through three phases");
+        }
+        if !unique_in_loot {
+            return Err("unique drop missing from loot");
+        }
+        self.unique_dropped = true;
+        self.step = SecretChainStep::Slain;
+        Ok(())
+    }
+
+    pub fn collect_unique(&mut self, picked_up: bool) -> bool {
+        if picked_up && self.unique_dropped && self.step == SecretChainStep::Slain {
+            self.step = SecretChainStep::UniqueDropCollected;
+            true
+        } else {
+            false
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Distribution: level and biome spawn rules, rarity tuned per beast
 // ---------------------------------------------------------------------------
@@ -1198,7 +1555,7 @@ pub const SPAWN_RULES: &[SpawnRuleDef] = &[
     },
     SpawnRuleDef {
         beast_id: "ancient_titan",
-        biomes: &["temperate_rare", "desert_wasteland"],
+        biomes: &["temperate_rare", "desert_wasteland", "mountains"],
         min_level: 25,
         max_level: 60,
         weight: 1,
@@ -1207,6 +1564,22 @@ pub const SPAWN_RULES: &[SpawnRuleDef] = &[
     SpawnRuleDef {
         beast_id: "meridian_leviathan",
         biomes: &["ocean", "deep_ocean"],
+        min_level: 20,
+        max_level: 60,
+        weight: 1,
+        structure: None,
+    },
+    SpawnRuleDef {
+        beast_id: "regrowth_hydra",
+        biomes: &["swamp", "tropical_river"],
+        min_level: 18,
+        max_level: 60,
+        weight: 1,
+        structure: Some("SwampDen"),
+    },
+    SpawnRuleDef {
+        beast_id: "ashborn_phoenix",
+        biomes: &["desert_hot", "volcanic"],
         min_level: 20,
         max_level: 60,
         weight: 1,
@@ -1339,6 +1712,22 @@ pub const BESTIARY: &[BestiaryEntryDef] = &[
         habitat: "A hidden starfall arena on high ground.",
         weakness: "It stays passive without its clue. Break its guard with fire after the staff strike, when its weakness window opens.",
         first_find: "Find the Book of Falling Stars in a ruin or arena chest, then follow it to the hidden starfall arena.",
+    },
+    BestiaryEntryDef {
+        id: "regrowth_hydra",
+        name: "Regrowth Hydra",
+        look: "A five-headed green mire hydra with horned heads, glowing growth cysts and webbed feet.",
+        habitat: "Deep swamps and warm tropical river banks.",
+        weakness: "Each lost head regrows weaker, so keep cutting; the last head cannot regrow. Burn cut necks to stop the weaker heads sooner.",
+        first_find: "Follow the slime trails and trampled reeds into a deep swamp den, then strike the heads one by one.",
+    },
+    BestiaryEntryDef {
+        id: "ashborn_phoenix",
+        name: "Ashborn Phoenix",
+        look: "A grey-and-gold phoenix with ash-crusted wings, a glowing crown of embers and long burial-ash tail streamers.",
+        habitat: "Hot desert and volcanic ash fields.",
+        weakness: "It burns to ash and is reborn once per fight at reduced health. Save a burst for the rebirth; frost cuts its fire short.",
+        first_find: "Look for a drifting grey ember trail above volcanic ash or hot desert sand.",
     },
 ];
 
@@ -1694,6 +2083,8 @@ mod tests {
             "ember_phoenix",
             "leviathan",
             "ancient_titan",
+            "regrowth_hydra",
+            "ashborn_phoenix",
         ] {
             let pattern = combat_pattern(id).unwrap_or_else(|| panic!("{id}: no pattern"));
             assert!(pattern.phases.len() >= 2, "{id}: needs at least two phases");
@@ -1789,7 +2180,7 @@ mod tests {
 
     #[test]
     fn bestiary_covers_every_mythic_creature_and_boss() {
-        assert_eq!(BESTIARY.len(), 11);
+        assert_eq!(BESTIARY.len(), 13);
         for id in [
             "griffin",
             "swamp_hydra",
@@ -1802,6 +2193,8 @@ mod tests {
             "bridge_troll",
             "ashen_colossus",
             "starfall_herald",
+            "regrowth_hydra",
+            "ashborn_phoenix",
         ] {
             let entry = bestiary_entry(id).unwrap_or_else(|| panic!("{id}: no bestiary entry"));
             assert!(!entry.name.is_empty());

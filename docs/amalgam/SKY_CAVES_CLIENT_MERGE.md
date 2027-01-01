@@ -138,3 +138,70 @@ Line numbers are for the `sky-caves` branch after the round 6 push.
 13. After the client lines, run `cargo check -p veloren-voxygen` and check
     that `sky_caves` block textures load, the sky/boss voices play and the
     `SkyWind` ambience loop is audible.
+
+## Round 7 client lines
+
+No new client lines are required for round 7. Airship boarding, steering, cargo,
+passengers and weather damage; sky creature routines, nests, feeding, migration
+and taming; the late Windwright quests and final choice; the Deep Abyss breach
+invasion and seal; and cave lakes, farmable cave plants and night cave
+creatures are all server/data driven and reuse existing client assets and chat.
+If the merge chat adds airship or cave-lake art later, add the new block kinds
+and airship model in the same places listed above.
+
+## Round 8 client lines
+
+Round 8 adds two sky bosses with their own models, textures, animations and sound sets:
+`dusk_stormcaller` (Duskhollow) and `sunspire_abyss_warden` (Sunspire breach).
+The model, texture, animation, entity, loot table and sound files are already in
+`assets/`. The client merge chat must add these sound lines.
+
+1. In `voxygen/src/audio/sfx/mod.rs`, add to `VoiceKind` after `MobMagmaTyrant,`:
+
+```rust
+    MobDuskStormcaller,
+    MobSunspireAbyssWarden,
+```
+
+2. In `voice_for_family`, add:
+
+```rust
+        "duskstormcaller" => VoiceKind::MobDuskStormcaller,
+        "sunspirewarden" => VoiceKind::MobSunspireAbyssWarden,
+```
+
+3. In `assets/voxygen/audio/sfx.ron`, add the same four Utterance blocks
+   (`Calm`, `Angry`, `Hurt`, `Death`) for `MobDuskStormcaller` and
+   `MobSunspireAbyssWarden`, using the files:
+
+```ron
+    Utterance(Calm, MobDuskStormcaller): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobDuskStormcaller): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobDuskStormcaller): (
+        files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_hurt_1"],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobDuskStormcaller): (
+        files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_death_1"],
+        threshold: 0.5,
+    ),
+```
+
+   Repeat the shape for `MobSunspireAbyssWarden` with family `sunspirewarden`.
+
+4. `assets/common/overworld_art/mob_art.ron` already lists both bosses and their
+   sound families (`duskstormcaller`, `sunspirewarden`).
+5. No new block kinds are needed for round 8. The airship use marker, cave plant
+   use marker, shipwright NPC and home plots reuse existing blocks and assets.

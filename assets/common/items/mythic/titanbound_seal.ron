@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Titanbound Seal",
+    legacy_description: "A seal forged when both titan trophies stand on their plinths. It marks a hunter who has felled both titans.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.60,
+                    duration: Some(60),
+                    secondary_duration: Some(15),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

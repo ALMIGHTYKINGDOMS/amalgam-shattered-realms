@@ -1,0 +1,24 @@
+SpawnEntry (
+    name: "Volcanic ash wildlife.",
+    note: "Hot volcanic land: the ember phoenix soars over hot rock.",
+    rules: [
+        Pack(
+            groups: [
+                (2, (1, 1, "common.entity.wild.peaceful.salamander")),
+                (1, (1, 1, "common.entity.wild.aggressive.ashborn_phoenix")),
+                (2, (1, 1, "common.entity.wild.peaceful.gecko")),
+                (1, (1, 1, "common.entity.wild.aggressive.cactid")),
+                (1, (1, 1, "common.entity.wild.aggressive.ember_phoenix")),
+            ],
+            spawn_mode: Land,
+            day_period: [Morning, Noon, Evening],
+        ),
+        Pack(
+            groups: [
+                (1, (1, 1, "common.entity.wild.aggressive.ember_phoenix")),
+            ],
+            spawn_mode: Air(28),
+            day_period: [Night, Morning, Noon, Evening],
+        ),
+    ],
+)

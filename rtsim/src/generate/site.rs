@@ -58,6 +58,8 @@ impl Site {
                 | SiteKind::AbyssalCity
                 | SiteKind::DragonLair
                 | SiteKind::SecretArena,
+                | SiteKind::MythicLair
+                | SiteKind::SecretArena
             )
             | None => None,
         };

@@ -28,8 +28,8 @@ use common::{
     outcome::Outcome,
     resources::{DeltaTime, Secs, Time, TimeOfDay},
     sky_caves::{
-        self, CAVE_BOSSES, CAVE_THEMES, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
-        SKY_LIFE_RULES, SKY_ISLANDS, SkyLifeRole, boss_phase_for_health, cache_plug_blocks,
+        self, CAVE_THEMES, ISLAND_CHAINS, InvasionStage, IslandFeatureKind, MINES, MINE_RAILS,
+        SKY_LIFE_RULES, SKY_ISLANDS, SkyLifeRole, sky_island, cache_plug_blocks,
         cache_puzzle_pillars, cache_puzzle_solved, cave_boss,
         cave_hazard_hurts, feature_pos, island_blessing, island_feature,
         mine_gas_damage_at,
@@ -78,6 +78,24 @@ pub struct SkyCaveState {
     pub docks_built: HashSet<&'static str>,
     /// Lore entry each player reads next from Elder Windrose.
     pub lore_index: HashMap<Entity, usize>,
+    /// Late Windwright quest chain progress per player.
+    pub late_quest_logs: HashMap<Entity, sky_caves::LateQuestLog>,
+    /// The built airship and its route state.
+    pub airship: Option<sky_caves::AirshipState>,
+    airship_target: usize,
+    airship_next_lightning: f64,
+    /// Deep Abyss breach invasion state.
+    pub invasion: sky_caves::InvasionState,
+    invasion_started: bool,
+    lava_next_hit: HashMap<Entity, f64>,
+    /// Players who used the airship and are aboard.
+    pub airship_riders: HashSet<Entity>,
+    /// Tame progress for each skydrifter.
+    pub tame_logs: HashMap<Entity, sky_caves::TameState>,
+    /// Planted cave patch growth timers keyed by the use marker entity.
+    pub plants: HashMap<Entity, Option<f32>>,
+    /// Player sky home claim and buildings.
+    pub homes: HashMap<Entity, sky_caves::HomeState>,
     /// Docks whose finished airship blocks are already placed.
     dock_blocks_placed: HashSet<&'static str>,
 }
@@ -102,7 +120,7 @@ impl<'a> System<'a> for Sys {
         WriteExpect<'a, BlockChange>,
         ReadStorage<'a, Stats>,
         ReadStorage<'a, Health>,
-        ReadStorage<'a, Pos>,
+        WriteStorage<'a, Pos>,
         ReadStorage<'a, Body>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Mass>,
@@ -135,7 +153,7 @@ impl<'a> System<'a> for Sys {
             mut block_change,
             stats,
             health,
-            positions,
+            mut positions,
             bodies,
             players,
             masses,
@@ -517,6 +535,242 @@ impl<'a> System<'a> for Sys {
             state.dock_blocks_placed.insert(island.id);
         }
 
+        // Real airship: after the dock is built the airship boards nearby
+        // players, steers between the six islands, and takes weather damage.
+        if state.docks_built.contains(sky_caves::AIRSHIP_DOCK_ISLAND)
+            && state.airship.is_none()
+            && let Some(home) = sky_island(sky_caves::AIRSHIP_DOCK_ISLAND)
+        {
+            state.airship = Some(sky_caves::AirshipState::new(home));
+        }
+        if let Some(mut ship) = state.airship.take() {
+            let mut target_idx = state.airship_target;
+            let mut next_lightning = state.airship_next_lightning;
+            if !ship.wrecked {
+                let spos = Vec3::new(ship.pos[0], ship.pos[1], ship.pos[2]);
+                let mut aboard = 0u32;
+                for (_pe, ppos, _player) in (&entities, &positions, &players).join() {
+                    if ppos.0.distance(spos) <= 6.0 {
+                        aboard += 1;
+                    }
+                }
+                if aboard > 0 && ship.passengers == 0 {
+                    for _ in 0..aboard.min(sky_caves::AIRSHIP.passenger_cap) {
+                        ship.board();
+                    }
+                    if ship.cargo == 0 {
+                        ship.load_cargo(8);
+                    }
+                }
+                if aboard == 0 {
+                    while ship.passengers > 0 {
+                        ship.leave();
+                    }
+                }
+                if aboard > 0 && ship.docked_at.is_some() {
+                    target_idx = (target_idx + 1) % SKY_ISLANDS.len();
+                }
+                let target = if aboard > 0 {
+                    Some(&SKY_ISLANDS[target_idx])
+                } else {
+                    None
+                };
+                ship.tick(target, dt.0 as f32);
+                // Weather hits the airship: gusts hurt over time, lightning strikes hard.
+                if let Some(hit) = sky_caves::airship_weather_hit(spos, time.0) {
+                    match hit {
+                        sky_caves::SkyWeatherKind::Gust => {
+                            ship.apply_weather(hit, dt.0 as f32);
+                        }
+                        sky_caves::SkyWeatherKind::LightningStorm => {
+                            if time.0 >= next_lightning {
+                                next_lightning = time.0 + 6.0;
+                                ship.apply_weather(hit, dt.0 as f32);
+                                misc_chat.emit(ChatEvent {
+                                    msg: ChatType::Meta.into_msg(Content::Plain(
+                                        "Lightning strikes the airship! Hull damaged.".to_owned(),
+                                    )),
+                                    from_client: false,
+                                });
+                            }
+                        }
+                        sky_caves::SkyWeatherKind::CloudBank => {}
+                    }
+                    if ship.wrecked {
+                        misc_chat.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(
+                                "The airship is wrecked!".to_owned(),
+                            )),
+                            from_client: false,
+                        });
+                    }
+                }
+                // Passengers are carried along with the hull.
+                let spos = Vec3::new(ship.pos[0], ship.pos[1], ship.pos[2]);
+                for (pe, ppos, _player) in (&entities, &positions, &players).join() {
+                    if ppos.0.distance(spos) <= 7.0
+                        && let Some(vel) = velocities.get_mut(pe)
+                    {
+                        let to = spos - ppos.0;
+                        vel.0 += to * (dt.0 as f32) * 2.2;
+                    }
+                }
+            }
+            // Move the use-key airship marker to the real airship position.
+            let spos = Vec3::new(ship.pos[0], ship.pos[1], ship.pos[2]);
+            for (_e, art, pos) in (&entities, &stats, &mut positions).join() {
+                if art.overworld_art.as_deref() == Some("sky_airship") {
+                    pos.0 = spos;
+                }
+            }
+            // Sky harpoon hits a hostile sky or cave mob within range.
+            if ship.harpoon && !ship.wrecked && time.0 >= ship.harpoon_ready_at {
+                let mut target = None;
+                for (e, art, hp, pos) in (&entities, &stats, &health, &positions).join() {
+                    let Some(art_id) = art.overworld_art.as_deref() else { continue };
+                    let is_hostile = sky_caves::sky_mob(art_id)
+                        .is_some_and(|m| !matches!(
+                            m.kind,
+                            sky_caves::SkyMobKind::Village
+                                | sky_caves::SkyMobKind::SkyLife
+                                | sky_caves::SkyMobKind::Guardian
+                        ));
+                    if is_hostile && !hp.is_dead && spos.distance(pos.0) <= sky_caves::AIRSHIP_HARPOON_RANGE {
+                        target = Some((e, pos.0));
+                        break;
+                    }
+                }
+                if let Some((te, tpos)) = target && ship.fire_harpoon(spos, tpos, time.0) {
+                    health_emitter.emit(HealthChangeEvent {
+                        entity: te,
+                        change: HealthChange {
+                            amount: -sky_caves::AIRSHIP_HARPOON_DAMAGE,
+                            by: None,
+                            cause: Some(DamageSource::Other),
+                            time: *time,
+                            precise: false,
+                            instance: 0,
+                        },
+                    });
+                    misc_chat.emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(
+                            "The sky harpoon hits a target!".to_owned(),
+                        )),
+                        from_client: false,
+                    });
+                }
+            }
+            state.airship_target = target_idx;
+            state.airship_next_lightning = next_lightning;
+            state.airship = Some(ship);
+        }
+        // Sky life group behaviour: scatter from the airship and panic at lightning.
+        {
+            let ship_pos = state.airship.map(|sh| Vec3::new(sh.pos[0], sh.pos[1], sh.pos[2]));
+            for (e, art, pos, vel) in (&entities, &stats, &positions, &mut velocities).join() {
+                let Some(art_id) = art.overworld_art.as_deref() else { continue };
+                let Some(group) = sky_caves::sky_group(art_id) else { continue };
+                if let Some(sp) = ship_pos
+                    && let Some(push) = sky_caves::sky_group_scatter(group, pos.0, sp)
+                {
+                    vel.0 += push * dt.0;
+                }
+                if let Some(lightning) = sky_caves::SKY_WEATHER.iter().find(|w| {
+                    w.kind == sky_caves::SkyWeatherKind::LightningStorm
+                        && sky_caves::sky_weather_active(w, time.0)
+                }) && let Some(island) = sky_island(lightning.island)
+                    && sky_caves::sky_group_panic(
+                        group,
+                        pos.0,
+                        Vec3::new(island.center[0] as f32, island.center[1] as f32, pos.0.z),
+                    ).is_some()
+                {
+                    vel.0 += Vec3::new(0.0, 0.0, 6.0) * dt.0;
+                }
+                let _ = e;
+            }
+        }
+        // Deep Abyss breach: the invasion starts when a player walks to the
+        // breach landing, advances in waves and can be sealed by players.
+        let bpos = sky_caves::breach_pos();
+        let breach_w = Vec3::new(bpos[0] as f32 + 0.5, bpos[1] as f32 + 0.5, 0.0);
+        if !state.invasion_started {
+            for (_pe, ppos, _player) in (&entities, &positions, &players).join() {
+                let dx = ppos.0.x - breach_w.x;
+                let dy = ppos.0.y - breach_w.y;
+                if dx * dx + dy * dy <= 20.0 * 20.0 {
+                    if state.invasion.start() {
+                        state.invasion_started = true;
+                        misc_chat.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                                "{}: wave 1 climbs from the deep!",
+                                sky_caves::BREACH_INVASION.name
+                            ))),
+                            from_client: false,
+                        });
+                    }
+                    break;
+                }
+            }
+        }
+        if state.invasion.is_open() {
+            let defenders = (&entities, &stats, &positions)
+                .join()
+                .any(|(_e, s, p)| {
+                    let dx = p.0.x - breach_w.x;
+                    let dy = p.0.y - breach_w.y;
+                    dx * dx + dy * dy <= 20.0 * 20.0
+                        && s.overworld_art
+                            .as_deref()
+                            .and_then(sky_caves::sky_mob)
+                            .is_some()
+                });
+            if let Some(stage) = state.invasion.tick(dt.0 as f32, defenders) {
+                let line = match stage {
+                    sky_caves::InvasionStage::Wave(n) => {
+                        format!("{}: wave {} climbs from the deep!", sky_caves::BREACH_INVASION.name, n)
+                    }
+                    sky_caves::InvasionStage::Vulnerable => {
+                        format!("{}: all waves beaten! Bring cobalt ore to seal the breach.", sky_caves::BREACH_INVASION.name)
+                    }
+                    sky_caves::InvasionStage::Sealed => {
+                        format!("{}: the breach is sealed.", sky_caves::BREACH_INVASION.name)
+                    }
+                    sky_caves::InvasionStage::Dormant => String::new(),
+                };
+                if !line.is_empty() {
+                    misc_chat.emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(line)),
+                        from_client: false,
+                    });
+                }
+            }
+            if let InvasionStage::Wave(_) = state.invasion.stage {
+                for (pe, ppos, _player) in (&entities, &positions, &players).join() {
+                    let dx = ppos.0.x - breach_w.x;
+                    let dy = ppos.0.y - breach_w.y;
+                    if dx * dx + dy * dy <= 10.0 * 10.0 {
+                        let next = state.lava_next_hit.entry(pe).or_insert(0.0);
+                        if time.0 >= *next {
+                            *next = time.0 + 1.5;
+                            health_emitter.emit(HealthChangeEvent {
+                                entity: pe,
+                                change: HealthChange {
+                                    amount: -6.0,
+                                    by: None,
+                                    cause: Some(DamageSource::Other),
+                                    time: *time,
+                                    precise: false,
+                                    instance: 0,
+                                },
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        state.lava_next_hit.retain(|e, _| entities.is_alive(*e));
+
         // Mine gas pockets and depth-level hazards hurt a player who stands in them once per second.
         for (entity, pos, _player) in (&entities, &positions, &players).join() {
             for mine in &MINES {
@@ -638,29 +892,30 @@ impl<'a> System<'a> for Sys {
 
         // Three-phase cave bosses: announce phase changes and strike nearby players.
         for (entity, stats_row, health_row, pos) in (&entities, &stats, &health, &positions).join() {
-            let Some(boss) = stats_row
-                .overworld_art
-                .as_deref()
-                .and_then(cave_boss)
-                .or_else(|| {
-                    stats_row
-                        .overworld_art
-                        .as_deref()
-                        .and_then(|id| CAVE_BOSSES.iter().find(|b| b.mob_id == id))
-                })
-            else {
+            let art = stats_row.overworld_art.as_deref();
+            let (boss_name, phases) = if let Some(boss) = art.and_then(cave_boss) {
+                (boss.name, &boss.phases)
+            } else if let Some(boss) = art.and_then(sky_caves::sky_boss) {
+                (boss.name, &boss.phases)
+            } else {
                 continue;
             };
-            let phase = boss_phase_for_health(boss, health_row.fraction());
+            let phase = if health_row.fraction() > phases[0].health_above {
+                0
+            } else if health_row.fraction() > phases[1].health_above {
+                1
+            } else {
+                2
+            };
             let last = state.boss_phase.entry(entity).or_insert(phase);
             if *last != phase {
                 *last = phase;
                 misc_chat.emit(ChatEvent {
                     msg: ChatType::Meta.into_msg(Content::Plain(format!(
                         "{} enters phase {}: {}!",
-                        boss.name,
+                        boss_name,
                         phase + 1,
-                        boss.phases[phase].name
+                        phases[phase].name
                     ))),
                     from_client: false,
                 });
@@ -682,7 +937,7 @@ impl<'a> System<'a> for Sys {
                 health_emitter.emit(HealthChangeEvent {
                     entity: pe,
                     change: HealthChange {
-                        amount: -boss.phases[phase].damage,
+                        amount: -phases[phase].damage,
                         by: None,
                         cause: Some(DamageSource::Other),
                         time: *time,

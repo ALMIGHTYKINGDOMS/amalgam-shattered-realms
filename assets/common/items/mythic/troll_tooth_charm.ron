@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Troll Tooth Charm",
+    legacy_description: "A river-worn troll tooth on rawhide. It makes the wearer hard to knock down.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.34,
+                    duration: Some(44),
+                    secondary_duration: Some(9),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Epic,
+    tags: [Charm],
+)

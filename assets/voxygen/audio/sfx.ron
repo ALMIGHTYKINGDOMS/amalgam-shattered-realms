@@ -2782,6 +2782,7 @@
     ),
     Utterance(Angry, MobDragon): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_roar_1",
             "voxygen.audio.sfx.overworld_mobs.dragon_attack_1",
             "voxygen.audio.sfx.overworld_mobs.dragon_attack_2",
             "voxygen.audio.sfx.overworld_mobs.dragon_roar_1",
@@ -2811,6 +2812,7 @@
     ),
     Utterance(Angry, MobWyrm): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_roar_1",
             "voxygen.audio.sfx.overworld_mobs.wyrm_attack_1",
             "voxygen.audio.sfx.overworld_mobs.wyrm_attack_2",
             "voxygen.audio.sfx.overworld_mobs.wyrm_roar_1",
@@ -2840,6 +2842,7 @@
     ),
     Utterance(Angry, MobElderDragon): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_roar_1",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_1",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_2",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_roar_1",
@@ -2869,6 +2872,7 @@
     ),
     Utterance(Angry, MobTroll): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_roar_1",
             "voxygen.audio.sfx.overworld_mobs.troll_attack_1",
             "voxygen.audio.sfx.overworld_mobs.troll_attack_2",
             "voxygen.audio.sfx.overworld_mobs.troll_roar_1",
@@ -2898,6 +2902,7 @@
     ),
     Utterance(Angry, MobGriffin): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_roar_1",
             "voxygen.audio.sfx.overworld_mobs.griffin_attack_1",
             "voxygen.audio.sfx.overworld_mobs.griffin_attack_2",
             "voxygen.audio.sfx.overworld_mobs.griffin_roar_1",
@@ -2927,6 +2932,7 @@
     ),
     Utterance(Angry, MobHydra): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_roar_1",
             "voxygen.audio.sfx.overworld_mobs.hydra_attack_1",
             "voxygen.audio.sfx.overworld_mobs.hydra_attack_2",
             "voxygen.audio.sfx.overworld_mobs.hydra_roar_1",
@@ -2956,6 +2962,7 @@
     ),
     Utterance(Angry, MobPhoenix): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_roar_1",
             "voxygen.audio.sfx.overworld_mobs.phoenix_attack_1",
             "voxygen.audio.sfx.overworld_mobs.phoenix_attack_2",
             "voxygen.audio.sfx.overworld_mobs.phoenix_roar_1",
@@ -2985,6 +2992,7 @@
     ),
     Utterance(Angry, MobTitan): (
         files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_roar_1",
             "voxygen.audio.sfx.overworld_mobs.titan_attack_1",
             "voxygen.audio.sfx.overworld_mobs.titan_attack_2",
             "voxygen.audio.sfx.overworld_mobs.titan_roar_1",
@@ -3299,6 +3307,87 @@
         ],
         threshold: 0.5,
     ),
+    Utterance(Calm, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_footfall_1",
+        ],
+        threshold: 2.0,
+    Utterance(Angry, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_phase_change_1",
+        ],
+        threshold: 1.0,
+    Utterance(Hurt, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_hurt_1",
+        ],
+        threshold: 0.5,
+    Utterance(Death, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_death_1",
+        ],
+        threshold: 0.5,
+    Utterance(Calm, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_footfall_1",
+        ],
+        threshold: 2.0,
+    Utterance(Angry, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_phase_change_1",
+        ],
+        threshold: 1.0,
+    Utterance(Hurt, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_hurt_1",
+        ],
+        threshold: 0.5,
+    Utterance(Death, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_death_1",
+        ],
+        threshold: 0.5,
+    Utterance(Calm, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_wingbeat_1",
+        ],
+        threshold: 2.0,
+    Utterance(Angry, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_phase_change_1",
+        ],
+        threshold: 1.0,
+    Utterance(Hurt, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_hurt_1",
+        ],
+        threshold: 0.5,
+    Utterance(Death, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_death_1",
+        ],
+        threshold: 0.5,
+    ThemeAshenColossus: (
+        files: ["voxygen.audio.sfx.overworld_mobs.theme_ashen_colossus"],
+        threshold: 1.0,
+    ThemeStarfallHerald: (
+        files: ["voxygen.audio.sfx.overworld_mobs.theme_starfall_herald"],
+        threshold: 1.0,
     //
     // Material mining impacts
     //

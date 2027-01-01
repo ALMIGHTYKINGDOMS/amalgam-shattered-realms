@@ -2,6 +2,288 @@
         // >>> SURVIVAL_CROPS_FOOD
 map: {
         Simple(
+            "common.items.mythic.master_hunter_seal",
+        ): "mythic-mythic-master-hunter-seal",
+        Simple(
+            "common.items.mythic.titanbound_seal",
+        ): "mythic-mythic-titanbound-seal",
+        Simple(
+            "common.items.crafting_ing.animal_misc.ashborn_phoenix_ash",
+        ): "mythic-crafting-ing-animal-misc-ashborn-phoenix-ash",
+        Simple(
+            "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume",
+        ): "mythic-crafting-ing-animal-misc-ashborn-phoenix-plume",
+        Simple(
+            "common.items.crafting_ing.animal_misc.regrowth_hydra_venom",
+        ): "mythic-crafting-ing-animal-misc-regrowth-hydra-venom",
+        Simple(
+            "common.items.crafting_ing.animal_misc.regrowth_hydra_gall",
+        ): "mythic-crafting-ing-animal-misc-regrowth-hydra-gall",
+        Simple(
+            "common.items.mythic.drake_ember_maul",
+        ): "mythic-mythic-drake-ember-maul",
+        Simple(
+            "common.items.mythic.drake_scale_harness",
+        ): "mythic-mythic-drake-scale-harness",
+        Simple(
+            "common.items.mythic.drake_heart_charm",
+        ): "mythic-mythic-drake-heart-charm",
+        Simple(
+            "common.items.mythic.wyrm_frost_glaive",
+        ): "mythic-mythic-wyrm-frost-glaive",
+        Simple(
+            "common.items.mythic.wyrm_scale_hauberk",
+        ): "mythic-mythic-wyrm-scale-hauberk",
+        Simple(
+            "common.items.mythic.wyrm_fang_pendant",
+        ): "mythic-mythic-wyrm-fang-pendant",
+        Simple(
+            "common.items.mythic.elder_dragon_greatblade",
+        ): "mythic-mythic-elder-dragon-greatblade",
+        Simple(
+            "common.items.mythic.elder_dragon_wing_mail",
+        ): "mythic-mythic-elder-dragon-wing-mail",
+        Simple(
+            "common.items.mythic.elder_dragon_eye",
+        ): "mythic-mythic-elder-dragon-eye",
+        Simple(
+            "common.items.mythic.troll_bridge_club",
+        ): "mythic-mythic-troll-bridge-club",
+        Simple(
+            "common.items.mythic.troll_hide_belt",
+        ): "mythic-mythic-troll-hide-belt",
+        Simple(
+            "common.items.mythic.troll_tooth_charm",
+        ): "mythic-mythic-troll-tooth-charm",
+        Simple(
+            "common.items.mythic.griffin_talon_trinket",
+        ): "mythic-mythic-griffin-talon-trinket",
+        Simple(
+            "common.items.mythic.hydra_venom_flask",
+        ): "mythic-mythic-hydra-venom-flask",
+        Simple(
+            "common.items.mythic.phoenix_feather_mantle",
+        ): "mythic-mythic-phoenix-feather-mantle",
+        Simple(
+            "common.items.mythic.phoenix_ember_ring",
+        ): "mythic-mythic-phoenix-ember-ring",
+        Simple(
+            "common.items.mythic.titan_core_sigil",
+        ): "mythic-mythic-titan-core-sigil",
+        Simple(
+            "common.items.mythic.leviathan_tide_trident",
+        ): "mythic-mythic-leviathan-tide-trident",
+        Simple(
+            "common.items.mythic.leviathan_scale_coat",
+        ): "mythic-mythic-leviathan-scale-coat",
+        Simple(
+            "common.items.mythic.leviathan_pearl_amulet",
+        ): "mythic-mythic-leviathan-pearl-amulet",
+        Simple(
+            "common.items.crafting_ing.animal_misc.dusk_storm_heart",
+        ): "sprite-crafting_ing-animal_misc-dusk_storm_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.sunspire_abyss_eye",
+        ): "sprite-crafting_ing-animal_misc-sunspire_abyss_eye",
+        Simple(
+            "common.items.crafting_ing.animal_misc.colossus_heart",
+        ): "sprite-crafting_ing-animal_misc-colossus_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.rime_core",
+        ): "sprite-crafting_ing-animal_misc-rime_core",
+        Simple(
+            "common.items.crafting_ing.animal_misc.tyrant_ember",
+        ): "sprite-crafting_ing-animal_misc-tyrant_ember",
+        Simple(
+            "common.items.boss_drops.kiln_wraith_ember",
+        ): "common-items-boss_drops-kiln_wraith_ember",
+        Simple(
+            "common.items.boss_drops.forge_heart_core",
+        ): "common-items-boss_drops-forge_heart_core",
+        Simple(
+            "common.items.armor.mail.lodestone.chest",
+        ): "common-items-armor-mail-lodestone-chest",
+        Simple(
+            "common.items.armor.mail.lodestone.foot",
+        ): "common-items-armor-mail-lodestone-foot",
+        Simple(
+            "common.items.armor.mail.lodestone.hand",
+        ): "common-items-armor-mail-lodestone-hand",
+        Simple(
+            "common.items.armor.mail.lodestone.head",
+        ): "common-items-armor-mail-lodestone-head",
+        Simple(
+            "common.items.armor.mail.lodestone.pants",
+        ): "common-items-armor-mail-lodestone-pants",
+        Simple(
+            "common.items.armor.mail.velorite.chest",
+        ): "common-items-armor-mail-velorite-chest",
+        Simple(
+            "common.items.armor.mail.velorite.foot",
+        ): "common-items-armor-mail-velorite-foot",
+        Simple(
+            "common.items.armor.mail.velorite.hand",
+        ): "common-items-armor-mail-velorite-hand",
+        Simple(
+            "common.items.armor.mail.velorite.head",
+        ): "common-items-armor-mail-velorite-head",
+        Simple(
+            "common.items.armor.mail.velorite.pants",
+        ): "common-items-armor-mail-velorite-pants",
+        Simple(
+            "common.items.mineral.ingot.lodestone",
+        ): "common-items-mineral-ingot-lodestone",
+        Simple(
+            "common.items.mineral.ingot.velorite",
+        ): "common-items-mineral-ingot-velorite",
+        Simple(
+            "common.items.recipes.fishing",
+        ): "common-items-recipes-fishing",
+        Simple(
+            "common.items.recipes.overworld_crafting",
+        ): "common-items-recipes-overworld_crafting",
+        Simple(
+            "common.items.recipes.armor.lodestone",
+        ): "common-items-recipes-armor-lodestone",
+        Simple(
+            "common.items.recipes.armor.velorite",
+        ): "common-items-recipes-armor-velorite",
+        Simple(
+            "common.items.weapons.arrow.cobalt_arrow",
+        ): "common-items-weapons-arrow-cobalt_arrow",
+        Simple(
+            "common.items.weapons.arrow.iron_arrow",
+        ): "common-items-weapons-arrow-iron_arrow",
+        Simple(
+            "common.items.weapons.arrow.steel_arrow",
+        ): "common-items-weapons-arrow-steel_arrow",
+        Simple(
+            "common.items.weapons.bow.bloodstone_bow",
+        ): "common-items-weapons-bow-bloodstone_bow",
+        Simple(
+            "common.items.weapons.bow.cobalt_bow",
+        ): "common-items-weapons-bow-cobalt_bow",
+        Simple(
+            "common.items.weapons.bow.iron_bow",
+        ): "common-items-weapons-bow-iron_bow",
+        Simple(
+            "common.items.weapons.bow.lodestone_bow",
+        ): "common-items-weapons-bow-lodestone_bow",
+        Simple(
+            "common.items.weapons.bow.steel_bow",
+        ): "common-items-weapons-bow-steel_bow",
+        Simple(
+            "common.items.weapons.bow.velorite_bow",
+        ): "common-items-weapons-bow-velorite_bow",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_amethyst",
+        ): "common-items-weapons-staff-bloodstone_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_emerald",
+        ): "common-items-weapons-staff-bloodstone_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_ruby",
+        ): "common-items-weapons-staff-bloodstone_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_sapphire",
+        ): "common-items-weapons-staff-bloodstone_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_topaz",
+        ): "common-items-weapons-staff-bloodstone_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_amethyst",
+        ): "common-items-weapons-staff-cobalt_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_emerald",
+        ): "common-items-weapons-staff-cobalt_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_ruby",
+        ): "common-items-weapons-staff-cobalt_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_sapphire",
+        ): "common-items-weapons-staff-cobalt_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_topaz",
+        ): "common-items-weapons-staff-cobalt_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.iron_staff_amethyst",
+        ): "common-items-weapons-staff-iron_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.iron_staff_emerald",
+        ): "common-items-weapons-staff-iron_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.iron_staff_ruby",
+        ): "common-items-weapons-staff-iron_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.iron_staff_sapphire",
+        ): "common-items-weapons-staff-iron_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.iron_staff_topaz",
+        ): "common-items-weapons-staff-iron_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_amethyst",
+        ): "common-items-weapons-staff-lodestone_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_emerald",
+        ): "common-items-weapons-staff-lodestone_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_ruby",
+        ): "common-items-weapons-staff-lodestone_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_sapphire",
+        ): "common-items-weapons-staff-lodestone_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_topaz",
+        ): "common-items-weapons-staff-lodestone_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.steel_staff_amethyst",
+        ): "common-items-weapons-staff-steel_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.steel_staff_emerald",
+        ): "common-items-weapons-staff-steel_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.steel_staff_ruby",
+        ): "common-items-weapons-staff-steel_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.steel_staff_sapphire",
+        ): "common-items-weapons-staff-steel_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.steel_staff_topaz",
+        ): "common-items-weapons-staff-steel_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_amethyst",
+        ): "common-items-weapons-staff-velorite_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_emerald",
+        ): "common-items-weapons-staff-velorite_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_ruby",
+        ): "common-items-weapons-staff-velorite_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_sapphire",
+        ): "common-items-weapons-staff-velorite_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_topaz",
+        ): "common-items-weapons-staff-velorite_staff_topaz",
+        Simple(
+            "common.items.weapons.sword.bloodstone_sword",
+        ): "common-items-weapons-sword-bloodstone_sword",
+        Simple(
+            "common.items.weapons.sword.cobalt_sword",
+        ): "common-items-weapons-sword-cobalt_sword",
+        Simple(
+            "common.items.weapons.sword.iron_sword",
+        ): "common-items-weapons-sword-iron_sword",
+        Simple(
+            "common.items.weapons.sword.lodestone_sword",
+        ): "common-items-weapons-sword-lodestone_sword",
+        Simple(
+            "common.items.weapons.sword.steel_sword",
+        ): "common-items-weapons-sword-steel_sword",
+        Simple(
+            "common.items.weapons.sword.velorite_sword",
+        ): "common-items-weapons-sword-velorite_sword",
+        Simple(
             "common.items.crafting_ing.animal_misc.hydra_scale",
         ): "mythic-crafting-ing-animal-misc-hydra-scale",
         Simple(

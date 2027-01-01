@@ -1193,7 +1193,11 @@ mod tests {
     };
 
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("test-temp");
+        let _ = fs::create_dir_all(&dir);
+        dir.join(format!(
             "amalgam_realm_portals_{}_{}.json",
             tag,
             std::process::id()

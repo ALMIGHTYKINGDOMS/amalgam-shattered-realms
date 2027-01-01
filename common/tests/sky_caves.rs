@@ -909,3 +909,384 @@ fn round6_weather_islands_dungeon_mines_and_bestiary_are_defined() {
     }
     assert!(sky_bestiary_entry("windwright_village").is_some());
 }
+#[test]
+fn round7_airship_skylife_latequests_invasion_and_ecology_work() {
+    // Airship: board, cargo, passenger limit, steer between islands, weather and wreck.
+    let home = sky_island(AIRSHIP_DOCK_ISLAND).unwrap();
+    let mut ship = AirshipState::new(home);
+    assert!(ship.docked_at == Some(AIRSHIP_DOCK_ISLAND));
+    assert!(ship.hull_fraction() == 1.0);
+    for _ in 0..AIRSHIP.passenger_cap {
+        assert!(ship.board());
+    }
+    assert!(!ship.board(), "passenger cap must hold");
+    ship.leave();
+    assert_eq!(ship.load_cargo(100), AIRSHIP.cargo_cap);
+    assert_eq!(ship.unload_cargo(5), 5);
+    let target = sky_island("glass_crown").unwrap();
+    for _ in 0..2000 {
+        ship.tick(Some(target), 0.1);
+        if ship.docked_at == Some("glass_crown") {
+            break;
+        }
+    }
+    assert_eq!(ship.docked_at, Some("glass_crown"), "airship must reach another island");
+    // Gust hurts over time; lightning hurts hard; enough weather wrecks it.
+    let mut hurt = AirshipState::new(home);
+    hurt.apply_weather(SkyWeatherKind::Gust, 2.0);
+    assert!(hurt.hull < AIRSHIP.hull_max && !hurt.wrecked);
+    hurt.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+    assert!(!hurt.wrecked);
+    for _ in 0..10 {
+        hurt.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+        if hurt.wrecked {
+            break;
+        }
+    }
+    assert!(hurt.wrecked && hurt.passengers == 0 && hurt.cargo == 0);
+    assert_eq!(hurt.load_cargo(4), 0);
+    assert!(!hurt.board());
+    // Weather hit detection uses active weather windows near a weather island.
+    let gust_def = SKY_WEATHER.iter().find(|w| w.kind == SkyWeatherKind::Gust).unwrap();
+    let gi = sky_island(gust_def.island).unwrap();
+    let pos = Vec3::new(gi.center[0] as f32, gi.center[1] as f32, gi.altitude as f32 + 5.0);
+    assert_eq!(airship_weather_hit(pos, 1.0), Some(SkyWeatherKind::Gust));
+
+    // Living sky life: routines, feeding, nests, migration and one tameable mount.
+    assert_eq!(SKY_LIFE_ROUTINES.len(), SKY_LIFE_RULES.len());
+    for rule in SKY_LIFE_RULES {
+        let routine = sky_life_routine(rule.mob_id).expect("routine for each sky creature");
+        assert_ne!(routine.day_activity, routine.night_activity);
+        assert!(Item::new_from_asset(routine.feed_item).is_ok());
+        assert!(routine.feed_interval_secs > 0.0 && routine.migration_period_secs > 0.0);
+        assert_eq!(sky_life_activity(rule.mob_id, 12.0), routine.day_activity);
+        assert_eq!(sky_life_activity(rule.mob_id, 23.0), routine.night_activity);
+        assert!(sky_life_feeds(rule.mob_id, 1.0));
+        assert!(!sky_life_feeds(rule.mob_id, routine.feed_interval_secs as f64 + 10.0));
+        assert!(sky_life_migrating(rule.mob_id, 1.0));
+        let nest = sky_life_nest_pos(&SKY_ISLANDS[0]);
+        assert!(region_contains(nest));
+    }
+    let mig = sky_life_migration_target(0, 0.0);
+    assert_ne!(mig, sky_life_migration_target(0, 160.0));
+    assert!(sky_life_migration_target(0, 160.0) < SKY_ISLANDS.len());
+    let mount = SKY_LIFE_ROUTINES.iter().find(|r| r.tameable_mount).expect("tameable mount");
+    assert_eq!(mount.mob_id, TAME_MOUNT_MOB);
+    assert!(sky_mob(TAME_MOUNT_MOB).is_some());
+    assert!(Item::new_from_asset(TAME_MOUNT_ITEM).is_ok());
+    let mut tame = TameState::new();
+    for _ in 0..TAME_MOUNT_FOOD - 1 {
+        assert!(!tame.feed(TAME_MOUNT_MOB));
+    }
+    assert!(tame.feed(TAME_MOUNT_MOB));
+    assert!(tame.can_ride());
+    assert!(!TameState::new().feed("sky_whale"));
+
+    // Late quest chain: four more quests from Elder and Corin, then a real choice.
+    assert_eq!(LATE_ISLAND_QUESTS.len(), 4);
+    let givers: HashSet<_> = LATE_ISLAND_QUESTS.iter().map(|q| q.giver).collect();
+    assert!(givers.contains(&WINDWRIGHT_QUEST_GIVER));
+    assert!(givers.contains(&CORIN_QUEST_GIVER));
+    for q in LATE_ISLAND_QUESTS {
+        assert!(sky_mob(q.giver).is_some());
+        assert!(Item::new_from_asset(q.objective_item).is_ok());
+        if q.reward_item.is_empty() {
+            assert_eq!(q.id, "late_final_choice");
+        } else {
+            assert!(Item::new_from_asset(q.reward_item).is_ok() && q.reward_count > 0);
+        }
+        assert!(q.objective_count > 0);
+    }
+    assert_eq!(LATE_QUEST_CHOICES.len(), 2);
+    assert_ne!(LATE_QUEST_CHOICES[0].reward_item, LATE_QUEST_CHOICES[1].reward_item);
+    for choice in LATE_QUEST_CHOICES {
+        assert!(Item::new_from_asset(choice.reward_item).is_ok() && choice.reward_count > 0);
+        assert!(!choice.label.is_empty() && !choice.description.is_empty());
+    }
+    for choice in 0..2 {
+        let mut log = LateQuestLog::default();
+        for q in LATE_ISLAND_QUESTS.iter().take(3) {
+            assert!(log.turn_in(q.objective_count).is_some());
+        }
+        assert!(!log.turn_in(999).is_some(), "final quest needs a choice");
+        assert!(log.at_choice_point());
+        let reward = log.turn_in_choice(999, choice).expect("final choice reward");
+        assert_eq!(reward, (LATE_QUEST_CHOICES[choice].reward_item, LATE_QUEST_CHOICES[choice].reward_count));
+        assert!(log.is_complete());
+        assert_eq!(log.chosen_reward().unwrap().id, LATE_QUEST_CHOICES[choice].id);
+    }
+
+    // Invasion: waves, defenders, seal.
+    assert_eq!(INVASION_WAVES.len(), 3);
+    let boss_row = sky_mob("magma_tyrant").unwrap();
+    assert!(boss_row.drops.len() >= 2);
+    for wave in INVASION_WAVES {
+        assert!(!wave.mob_ids.is_empty() && !wave.defender_ids.is_empty());
+        assert!(wave.clear_secs > 0.0);
+        for mob in wave.mob_ids.iter().chain(wave.defender_ids.iter()) {
+            assert!(sky_mob(mob).is_some(), "missing invasion mob {mob}");
+        }
+    }
+    assert!(sky_mob(BREACH_INVASION.cave_id).is_none());
+    assert!(cave_theme(BREACH_INVASION.cave_id).is_some());
+    assert!(sky_island(BREACH_INVASION.target_island).is_some());
+    assert!(region_contains(breach_pos()));
+    assert!(cave_theme(BREACH_INVASION.cave_id).is_some());
+    assert!(Item::new_from_asset(BREACH_INVASION.seal_item).is_ok());
+    let mut inv = InvasionState::new();
+    assert!(!inv.is_open());
+    assert!(!inv.try_seal(99));
+    assert!(inv.start());
+    let mut transitions = 0;
+    for _ in 0..500 {
+        if inv.tick(1.0, true).is_some() {
+            transitions += 1;
+        }
+        if inv.stage == InvasionStage::Vulnerable {
+            break;
+        }
+    }
+    assert!(transitions >= 2, "invasion must advance through waves");
+    assert_eq!(inv.stage, InvasionStage::Vulnerable);
+    assert!(!inv.try_seal(BREACH_INVASION.seal_count - 1));
+    assert!(inv.try_seal(BREACH_INVASION.seal_count));
+    assert_eq!(inv.stage, InvasionStage::Sealed);
+    assert!(!inv.is_open());
+
+    // Underground ecology: cave lake fish, farmable plants, night cave mobs.
+    assert!(CAVE_LAKES.len() >= 3);
+    let mut fish = HashSet::new();
+    for lake in CAVE_LAKES {
+        assert!(cave_theme(lake.cave_id).is_some());
+        assert!(lake.radius >= 2 && !lake.fish_name.is_empty());
+        assert!(Item::new_from_asset(lake.fish_item).is_ok(), "missing fish {}", lake.fish_item);
+        assert!(fish.insert(lake.fish_item), "cave fish repeated");
+        let cave = cave_theme(lake.cave_id).unwrap();
+        let lc = [cave.center[0] + lake.offset[0], cave.center[1] + lake.offset[1]];
+        assert!(region_contains(lc));
+    }
+    assert!(CAVE_PLANTS.len() >= 3);
+    for plant in CAVE_PLANTS {
+        assert!(cave_theme(plant.cave_id).is_some());
+        assert!(Item::new_from_asset(plant.seed_item).is_ok());
+        assert!(Item::new_from_asset(plant.produce_item).is_ok());
+        assert!(mining_rule_for_block(themed_block(plant.block, plant.color)).is_some());
+        assert!(plant.grow_secs > 0.0);
+        assert!(!cave_plant_ripe(&plant, plant.grow_secs * 0.5));
+        assert!(cave_plant_ripe(&plant, plant.grow_secs + 1.0));
+    }
+    assert!(CAVE_NIGHT_MOBS.len() >= 3);
+    for def in CAVE_NIGHT_MOBS {
+        assert!(sky_mob(def.mob_id).is_some());
+        assert!(cave_theme(def.cave_id).is_some());
+        assert!(cave_night_mob_active(def.mob_id, 23.0));
+        assert!(!cave_night_mob_active(def.mob_id, 12.0));
+    }
+    assert!(!cave_night_mob_active("sky_whale", 23.0));
+}
+#[test]
+fn round8_use_key_upgrades_homes_sky_bosses_and_groups_work() {
+    // Use key: feed and tame the skydrifter while standing next to it.
+    let mut tame = TameState::new();
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, TAME_MOUNT_MOB, true, SKY_USE_RANGE + 1.0),
+        SkyUseResult::TooFar
+    );
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, TAME_MOUNT_MOB, false, 2.0),
+        SkyUseResult::MissingItem
+    );
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, "sky_whale", true, 2.0),
+        SkyUseResult::WrongTarget
+    );
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, TAME_MOUNT_MOB, true, 2.0),
+        SkyUseResult::Fed
+    );
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, TAME_MOUNT_MOB, true, 2.0),
+        SkyUseResult::Fed
+    );
+    assert_eq!(
+        use_feed_skydrifter(&mut tame, TAME_MOUNT_MOB, true, 2.0),
+        SkyUseResult::Tamed
+    );
+    assert!(tame.tamed && tame.can_ride());
+
+    // Use key: board and leave the airship while standing next to it.
+    let home = sky_island(AIRSHIP_DOCK_ISLAND).unwrap();
+    let mut ship = AirshipState::new(home);
+    assert_eq!(use_board_airship(&mut ship, 20.0), SkyUseResult::TooFar);
+    assert_eq!(use_board_airship(&mut ship, 3.0), SkyUseResult::Boarded);
+    assert_eq!(ship.passengers, 1);
+    assert_eq!(use_leave_airship(&mut ship, 3.0), SkyUseResult::Left);
+    assert_eq!(ship.passengers, 0);
+    assert_eq!(use_leave_airship(&mut ship, 3.0), SkyUseResult::NotReady);
+    let mut wreck = AirshipState::new(home);
+    wreck.wrecked = true;
+    assert_eq!(use_board_airship(&mut wreck, 3.0), SkyUseResult::NotReady);
+
+    // Airship upgrades: each has a cost and a real effect.
+    assert_eq!(AIRSHIP_UPGRADES.len(), 4);
+    let mut up_ship = AirshipState::new(home);
+    let base_cargo = up_ship.cargo_cap();
+    let base_speed = up_ship.speed();
+    let base_hull = up_ship.hull_max();
+    for up in AIRSHIP_UPGRADES {
+        assert!(Item::new_from_asset(up.cost_item).is_ok());
+        assert!(up.cost_count > 0 && !up.name.is_empty() && !up.description.is_empty());
+    }
+    assert!(up_ship.purchase_upgrade("bigger_hold"));
+    assert_eq!(up_ship.cargo_cap(), base_cargo + 8);
+    assert_eq!(up_ship.load_cargo(100), base_cargo + 8);
+    assert!(up_ship.purchase_upgrade("better_lift"));
+    assert_eq!(up_ship.speed(), base_speed + 4.0);
+    assert_eq!(up_ship.hull_max(), base_hull + 15.0);
+    assert!(!up_ship.purchase_upgrade("bigger_hold"), "no double upgrade");
+    // Storm lantern halves weather damage.
+    let mut bare = AirshipState::new(home);
+    let mut lit = AirshipState::new(home);
+    assert!(lit.purchase_upgrade("storm_lantern"));
+    bare.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+    lit.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+    assert!((AIRSHIP.hull_max - bare.hull - 2.0 * (AIRSHIP.hull_max - lit.hull)).abs() < 0.01);
+    // Harpoon hits a target in range with a cooldown.
+    let mut harpoon = AirshipState::new(home);
+    let pos = Vec3::new(harpoon.pos[0], harpoon.pos[1], harpoon.pos[2]);
+    assert!(!harpoon.fire_harpoon(pos, pos + Vec3::new(5.0, 0.0, 0.0), 10.0));
+    assert!(harpoon.purchase_upgrade("sky_harpoon"));
+    assert!(!harpoon.fire_harpoon(pos, pos + Vec3::new(40.0, 0.0, 0.0), 10.0));
+    assert!(harpoon.fire_harpoon(pos, pos + Vec3::new(10.0, 0.0, 0.0), 10.0));
+    assert!(!harpoon.fire_harpoon(pos, pos + Vec3::new(10.0, 0.0, 0.0), 10.5));
+    assert!(harpoon.fire_harpoon(pos, pos + Vec3::new(10.0, 0.0, 0.0), 12.0));
+
+    // Use key: plant and harvest cave plants while standing next to them.
+    let plant = &CAVE_PLANTS[0];
+    let mut patch: Option<f32> = None;
+    assert_eq!(
+        use_plant_cave(plant, &mut patch, true, SKY_USE_RANGE + 1.0),
+        SkyUseResult::TooFar
+    );
+    assert_eq!(
+        use_plant_cave(plant, &mut patch, false, 2.0),
+        SkyUseResult::MissingItem
+    );
+    assert_eq!(use_plant_cave(plant, &mut patch, true, 2.0), SkyUseResult::Planted);
+    assert_eq!(use_plant_cave(plant, &mut patch, true, 2.0), SkyUseResult::NotReady);
+    assert_eq!(use_harvest_cave(plant, &mut patch, 2.0), SkyUseResult::NotReady);
+    tick_cave_plant(&mut patch, plant.grow_secs + 1.0);
+    assert_eq!(
+        use_harvest_cave(plant, &mut patch, 2.0),
+        SkyUseResult::Harvested(plant.produce_item)
+    );
+    assert_eq!(patch, None);
+    assert_eq!(use_harvest_cave(plant, &mut patch, 2.0), SkyUseResult::WrongTarget);
+
+    // Sky homes: claim a plot on each island and build chest, bed and waystone.
+    assert_eq!(SKY_HOME_PLOTS.len(), SKY_ISLANDS.len());
+    for isl in &SKY_ISLANDS {
+        let plot = sky_home_plot(isl.id).expect("home plot for each island");
+        assert!(plot.name.contains(" ") || !plot.name.is_empty());
+        let p = sky_home_plot_pos(isl.id).unwrap();
+        assert!(region_contains(p));
+        for (item, count) in HOME_CLAIM_COST
+            .iter()
+            .chain(HOME_CHEST_COST.iter())
+            .chain(HOME_BED_COST.iter())
+            .chain(HOME_WAYSTONE_COST.iter())
+        {
+            assert!(Item::new_from_asset(item).is_ok());
+            assert!(*count > 0);
+        }
+        let mut home_state = HomeState::default();
+        assert!(!home_state.can_return());
+        assert!(home_state.build_chest() == false, "build needs a claim");
+        assert!(home_state.claim());
+        assert!(!home_state.claim());
+        assert!(home_state.build_chest());
+        assert!(home_state.build_bed());
+        assert!(!home_state.can_return());
+        assert!(home_state.build_waystone());
+        assert!(home_state.is_complete() && home_state.can_return());
+        let ret = sky_home_return_pos(isl.id, &home_state).unwrap();
+        assert_eq!(ret[0], p[0]);
+        assert_eq!(ret[1], p[1]);
+        assert!(ret[2] > 0);
+    }
+
+    // Two sky bosses apart from the Colossus, with own art, sounds and unique drops.
+    assert_eq!(SKY_BOSSES.len(), 2);
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron").expect("mob_art.ron");
+    let mut boss_islands = HashSet::new();
+    let mut drops = HashSet::new();
+    for boss in SKY_BOSSES {
+        assert_ne!(boss.mob_id, "mossbound_colossus");
+        boss_islands.insert(boss.island);
+        assert_eq!(boss.phases.len(), 3);
+        assert!(boss.phases[0].damage < boss.phases[1].damage);
+        assert!(boss.phases[1].damage < boss.phases[2].damage);
+        assert_eq!(sky_boss_phase_for_health(&boss, 1.0), 0);
+        assert_eq!(sky_boss_phase_for_health(&boss, 0.5), 1);
+        assert_eq!(sky_boss_phase_for_health(&boss, 0.1), 2);
+        let spawn = sky_boss_spawn_pos(&boss);
+        assert!(region_contains(spawn));
+        let mob = sky_mob(boss.mob_id).expect("sky boss mob row");
+        assert_eq!(mob.kind, SkyMobKind::SkyBoss);
+        assert!(mob.drops.iter().any(|(item, _, _)| *item == boss.unique_drop));
+        assert!(drops.insert(boss.unique_drop), "sky boss drops must be unique");
+        assert!(Item::new_from_asset(boss.unique_drop).is_ok());
+        let vox = fs::read(repo_path(boss.model)).expect("boss VOX model");
+        assert!(vox.starts_with(b"VOX ") && vox.len() > 2000);
+        let png = fs::read(repo_path(&format!(
+            "assets/voxygen/texture/overworld_mobs/{}.png",
+            boss.mob_id
+        )))
+        .expect("boss PNG texture");
+        assert!(png.starts_with(b"\x89PNG") && png.len() > 5000);
+        let anim = repo_read(&format!(
+            "assets/common/overworld_art/animations/{}.ron",
+            boss.mob_id
+        ))
+        .expect("boss animation");
+        for clip in ["idle", "walk", "attack", "hit", "death", "phase_shift"] {
+            assert!(anim.contains(&format!("\"{clip}\"")), "{anim} missing {clip}");
+        }
+        assert!(manifest.contains(&format!("id: \"{}\"", boss.mob_id)));
+        assert!(manifest.contains(&format!("{}: (", boss.sound_family)));
+        for clip in ["idle_1", "idle_2", "attack_1", "attack_2", "hurt_1", "death_1"] {
+            let rel = format!(
+                "assets/voxygen/audio/sfx/overworld_mobs/{}_{clip}.ogg",
+                boss.sound_family
+            );
+            let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(bytes.starts_with(b"OggS") && bytes.len() > 800);
+        }
+        let loot = repo_read(&format!(
+            "assets/common/loot_tables/creature/sky_caves/{}.ron",
+            boss.mob_id
+        ))
+        .expect("boss loot table");
+        assert!(loot.contains(boss.unique_drop));
+    }
+    assert!(boss_islands.contains("duskhollow"));
+    assert!(boss_islands.contains("sunspire"));
+
+    // Sky groups: herds and flocks move as one, scatter from the airship and panic at lightning.
+    assert_eq!(SKY_GROUPS.len(), 4);
+    for def in SKY_GROUPS {
+        assert!(sky_life_routine(def.mob_id).is_some());
+        assert!(def.spacing > 0.0 && def.cohesion > 0.0);
+        assert!(def.scatter_radius > 0.0 && def.panic_radius > 0.0);
+        let a = sky_group_offset(&def, 0, 0.0);
+        let b = sky_group_offset(&def, 1, 0.0);
+        assert!((a - b).magnitude() > 0.1, "group members need separate offsets");
+        let leader = Vec3::new(10.0, 10.0, 30.0);
+        let member = leader + a;
+        assert!(sky_group_scatter(&def, member, leader).is_some());
+        assert!(sky_group_scatter(&def, member + Vec3::new(200.0, 0.0, 0.0), leader).is_none());
+        assert!(sky_group_panic(&def, member, leader).is_some());
+        assert!(sky_group_panic(&def, member + Vec3::new(200.0, 0.0, 0.0), leader).is_none());
+    }
+    assert!(sky_mob(SKY_SHIPWRIGHT_ID).is_some());
+}

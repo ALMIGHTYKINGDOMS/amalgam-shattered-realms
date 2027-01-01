@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Bridge Troll Club",
+    legacy_description: "A knotted bridge timber studded with river stone. Simple and very heavy.",
+    kind: Tool((
+        kind: Hammer,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.45,
+            power: 2.0,
+            effect_power: 1.05,
+            speed: 0.68,
+            range: 0.95,
+            energy_efficiency: 0.95,
+            buff_strength: 1.2,
+        ),
+    )),
+    quality: Epic,
+    tags: [],
+    ability_spec: None,
+)

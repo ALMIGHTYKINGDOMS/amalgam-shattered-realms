@@ -640,8 +640,8 @@ fn hunt_parts_become_real_gear_food_and_bestiary_lore() {
     }
 
     // Bestiary: one entry per creature and boss, all fields filled.
-    if BESTIARY.len() != 11 {
-        errors.push(format!("bestiary has {} entries, need 11", BESTIARY.len()));
+    if BESTIARY.len() != 13 {
+        errors.push(format!("bestiary has {} entries, need 13", BESTIARY.len()));
     }
     for id in [
         "griffin",
@@ -655,6 +655,8 @@ fn hunt_parts_become_real_gear_food_and_bestiary_lore() {
         "bridge_troll",
         "ashen_colossus",
         "starfall_herald",
+        "regrowth_hydra",
+        "ashborn_phoenix",
     ] {
         match veloren_common::mythic_beasts::bestiary_entry(id) {
             Some(entry) => {
@@ -677,7 +679,7 @@ fn hunt_parts_become_real_gear_food_and_bestiary_lore() {
         }
     }
     let doc = repo_read("docs/amalgam/BESTIARY.md").unwrap_or_default();
-    for name in ["Griffin", "Swamp Hydra", "Ember Phoenix", "Meridian Leviathan", "Ancient Titan", "Wyrm", "Drake", "Elder Dragon", "Bridge Troll", "Ashen Colossus", "Starfall Herald"] {
+    for name in ["Griffin", "Swamp Hydra", "Ember Phoenix", "Meridian Leviathan", "Ancient Titan", "Wyrm", "Drake", "Elder Dragon", "Bridge Troll", "Ashen Colossus", "Starfall Herald", "Regrowth Hydra", "Ashborn Phoenix"] {
         if !doc.contains(name) {
             errors.push(format!("bestiary doc misses {name}"));
         }

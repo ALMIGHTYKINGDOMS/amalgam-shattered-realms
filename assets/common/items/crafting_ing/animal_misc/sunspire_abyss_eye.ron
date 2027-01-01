@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sunspire Abyss Eye",
+    legacy_description: "A gold-rimmed eye from the Abyss Warden that guards the Sunspire breach.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

@@ -317,4 +317,10 @@
     ("common.items.ocean.drops.jellyfish_gel", ForageDrop, "loot:ocean_life/lantern_jellyfish"),
     ("common.items.ocean.blocks.reef_rock", LootDrop, "loot:ocean/caves/sunken_grotto"),
     ("common.items.food.egg", ForageDrop, "loot:creature/overworld/chicken"),
+    // Mythic beast drops and secret boss trophies
+    ("common.items.crafting_ing.animal_misc.crown_of_ash", LootDrop, "loot:bosses/cinder_colossus"),
+    ("common.items.crafting_ing.animal_misc.dragon_egg", LootDrop, "loot:creature/overworld/dragon_lair_hoard"),
+    ("common.items.crafting_ing.animal_misc.hydra_heart", AnimalDrop, "loot:creature/overworld/swamp_hydra"),
+    ("common.items.crafting_ing.animal_misc.phoenix_ash", AnimalDrop, "loot:creature/overworld/ember_phoenix"),
+    ("common.items.crafting_ing.animal_misc.starfall_sigil", LootDrop, "loot:bosses/starfall_archon"),
 ]

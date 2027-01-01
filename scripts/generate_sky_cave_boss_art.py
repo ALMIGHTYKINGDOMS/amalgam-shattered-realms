@@ -84,6 +84,40 @@ BOSSES = [
         "unique_name": "Tyrant Ember",
         "unique_desc": "A hot ember that never cools, torn from the Magma Tyrant.",
     },
+    {
+        "id": "dusk_stormcaller",
+        "name": "Dusk Stormcaller",
+        "body": "dreadhorn",
+        "keywords": "storm dark blue lightning dusk",
+        "sound": "duskstormcaller",
+        "call": "dusk_stormcaller_call",
+        "params": (88, -65, 0.5, 0.4, 0.9),
+        "loot_table": "common.loot_tables.creature.sky_caves.dusk_stormcaller",
+        "drops": [
+            ("common.items.crafting_ing.animal_misc.dusk_storm_heart", 1, 1),
+            ("common.items.mineral.gem.topaz", 2, 4),
+        ],
+        "unique_item": "dusk_storm_heart",
+        "unique_name": "Dusk Storm Heart",
+        "unique_desc": "A humming storm heart from the Dusk Stormcaller above Duskhollow.",
+    },
+    {
+        "id": "sunspire_abyss_warden",
+        "name": "Sunspire Abyss Warden",
+        "body": "tarasque",
+        "keywords": "sun gold void abyss crystal",
+        "sound": "sunspirewarden",
+        "call": "sunspire_abyss_warden_call",
+        "params": (66, -90, 0.45, 0.5, 1.0),
+        "loot_table": "common.loot_tables.creature.sky_caves.sunspire_abyss_warden",
+        "drops": [
+            ("common.items.crafting_ing.animal_misc.sunspire_abyss_eye", 1, 1),
+            ("common.items.mineral.gem.diamond", 2, 4),
+        ],
+        "unique_item": "sunspire_abyss_eye",
+        "unique_name": "Sunspire Abyss Eye",
+        "unique_desc": "A gold-rimmed eye from the Abyss Warden that guards the Sunspire breach.",
+    },
 ]
 
 
@@ -166,7 +200,53 @@ def build_tyrant(p):
     return v
 
 
+def build_stormcaller(p):
+    v = g.Vox(60, 52, 60)
+    v.ellipsoid(28, 26, 24, 16, 13, 16, p["base"])
+    v.ellipsoid(28, 26, 19, 11, 9, 8, p["belly"])
+    # storm crest and wide horns
+    v.ellipsoid(46, 26, 36, 8, 8, 8, p["dark"])
+    v.limb((42, 17, 42), (52, 8, 50), 2.2, 0.7, p["accent"])
+    v.limb((42, 35, 42), (52, 44, 50), 2.2, 0.7, p["accent"])
+    v.put(49, 21, 39, p["glow"])
+    v.put(49, 31, 39, p["glow"])
+    # lightning arms and cloud cloak
+    v.limb((18, 12, 30), (4, 8, 16), 3.0, 1.0, p["dark"])
+    v.limb((18, 40, 30), (4, 44, 16), 3.0, 1.0, p["dark"])
+    for x in range(12, 46, 4):
+        v.put(x, 26, 38, p["glow"])
+    for (x, y) in [(16, 20), (38, 34), (22, 44)]:
+        v.box(x, x + 5, y, y + 4, 4, 12, p["dark"])
+    v.ellipsoid(26, 26, 31, 6, 4, 4, p["glow"])
+    return v
+
+
+def build_sunwarden(p):
+    v = g.Vox(70, 58, 60)
+    # squat gold-rimmed abyss body
+    v.ellipsoid(32, 29, 25, 20, 14, 14, p["base"])
+    v.ellipsoid(32, 29, 19, 14, 10, 8, p["belly"])
+    # crown of sun rays
+    v.ellipsoid(50, 29, 34, 9, 9, 9, p["light"])
+    v.box(57, 66, 25, 33, 32, 38, p["tusk"])
+    for i, y in enumerate(range(20, 40, 4)):
+        v.limb((46, y, 42), (44 + (i % 2) * 6, y, 52 + (i % 3) * 2), 1.8, 0.5, p["glow"])
+    v.put(54, 25, 36, p["glow"])
+    v.put(54, 33, 36, p["glow"])
+    # four pillar legs and claw arms
+    for (x, y) in [(16, 16), (16, 42), (40, 16), (40, 42)]:
+        v.box(x, x + 8, y - 4, y + 4, 4, 17, p["dark"])
+    v.limb((18, 16, 32), (4, 10, 12), 3.4, 1.2, p["base"])
+    v.limb((18, 42, 32), (4, 48, 12), 3.4, 1.2, p["base"])
+    # abyss core
+    v.ellipsoid(32, 29, 31, 7, 5, 5, p["glow"])
+    v.box(12, 16, 22, 36, 34, 37, p["accent"])
+    return v
+
+
 BUILDERS = {
+    "dusk_stormcaller": build_stormcaller,
+    "sunspire_abyss_warden": build_sunwarden,
     "mossbound_colossus": build_colossus,
     "rimewarden": build_rimewarden,
     "magma_tyrant": build_tyrant,

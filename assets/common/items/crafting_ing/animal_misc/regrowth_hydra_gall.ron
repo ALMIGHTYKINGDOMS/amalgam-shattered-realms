@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Regrowth Hydra Gall",
+    legacy_description: "A bitter gall from a regrowth hydra. Each lost neck leaves a weaker echo in it.",
+    kind: Ingredient(
+        descriptor: "Regrowth Hydra Gall",
+    ),
+    quality: Legendary,
+    tags: [],
+)

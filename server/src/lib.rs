@@ -29,6 +29,7 @@ pub mod navy;
 pub mod persistence;
 mod pet;
 pub mod mythic_beasts;
+pub mod hunt;
 pub mod presence;
 pub mod rtsim;
 pub mod settings;
@@ -400,6 +401,7 @@ impl Server {
         state
             .ecs_mut()
             .insert(sys::mythic_beasts::MythicRuntime::default());
+        state.ecs_mut().insert(hunt::HuntRuntime::default());
         state
             .ecs_mut()
             .insert(sys::boss::RealmPortalState::load_from(data_dir.join("realm_portals.json")));

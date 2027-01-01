@@ -1,0 +1,10 @@
+[
+    (1.0, All([
+        Item("common.items.boss_drops.realm_shard_starfall"),
+        Item("common.items.crafting_ing.animal_misc.starfall_sigil"),
+        Item("common.items.mineral.gem.amethyst"),
+        MultiDrop(LootTable("common.loot_tables.armor.hide.rawhide"), 4, 6),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 4, 6),
+        Item("common.items.mineral.gem.diamond"),
+    ])),
+]
