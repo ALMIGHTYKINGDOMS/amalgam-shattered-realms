@@ -190,11 +190,11 @@ impl Trees {
 }
 
 fn scan_chunk(chunk: &TerrainChunk, cpos: Vec2<i32>) -> Vec<TreeSpot> {
-    let mut out = Vec::new();
+    let mut raw = Vec::new();
     let size = TerrainChunk::RECT_SIZE.map(|e| e as i32);
     let origin = cpos * size;
-    let min_z = chunk.get_min_z().max(-256);
-    let max_z = chunk.get_max_z().min(512);
+    let min_z = chunk.get_min_z();
+    let max_z = chunk.get_max_z();
 
     for x in 0..size.x {
         for y in 0..size.y {
@@ -233,13 +233,51 @@ fn scan_chunk(chunk: &TerrainChunk, cpos: Vec2<i32>) -> Vec<TreeSpot> {
                     break;
                 }
             }
-            out.push(TreeSpot {
+            raw.push(TreeSpot {
                 base: Vec3::new(origin.x + x, origin.y + y, base_z),
                 species,
             });
         }
     }
-    out
+    cluster_spots(raw)
+}
+
+/// A wide trunk keeps several marker columns. Merge nearby columns of the same
+/// species on the same ground level into one tree at their average position.
+fn cluster_spots(raw: Vec<TreeSpot>) -> Vec<TreeSpot> {
+    struct Cluster {
+        species: &'static str,
+        sum: Vec3<i64>,
+        count: i64,
+    }
+    let mut clusters: Vec<Cluster> = Vec::new();
+    for spot in raw {
+        let merged = clusters.iter_mut().find(|c| {
+            if c.species != spot.species {
+                return false;
+            }
+            let avg = c.sum.map(|e| e as f32 / c.count as f32);
+            let p = spot.base.map(|e| e as f32);
+            (avg.z - p.z).abs() <= 2.0 && (avg.xy() - p.xy()).magnitude() <= 3.2
+        });
+        if let Some(cluster) = merged {
+            cluster.sum += spot.base.map(|e| e as i64);
+            cluster.count += 1;
+        } else {
+            clusters.push(Cluster {
+                species: spot.species,
+                sum: spot.base.map(|e| e as i64),
+                count: 1,
+            });
+        }
+    }
+    clusters
+        .into_iter()
+        .map(|c| TreeSpot {
+            base: c.sum.map(|e| (e as f32 / c.count as f32).round() as i32),
+            species: c.species,
+        })
+        .collect()
 }
 
 fn rand01(seed: &mut u32) -> f32 {

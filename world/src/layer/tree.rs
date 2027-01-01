@@ -109,6 +109,10 @@ pub fn apply_trees_to(
 
             let modeled_species = match forest_kind {
                 ForestKind::Oak => Some("oak"),
+                ForestKind::Pine => Some("pine"),
+                ForestKind::Birch => Some("birch"),
+                ForestKind::Palm => Some("palm"),
+                ForestKind::Cherry => Some("cherry"),
                 _ => None,
             }
             .filter(|species| common::overworld_trees::has_model(species));
