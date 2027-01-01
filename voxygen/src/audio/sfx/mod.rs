@@ -463,9 +463,11 @@ pub enum VoiceKind {
     MobEmberheartTitan,
     MobRegrowthHydra,
     MobAshbornPhoenix,
+    MobDuskStormcaller,
+    MobSunspireAbyssWarden,
 }
 
-fn voice_for_family(family: &str) -> Option<VoiceKind> {
+pub(crate) fn voice_for_family(family: &str) -> Option<VoiceKind> {
     Some(match family {
         "beast" => VoiceKind::MobBeast,
         "chitin" => VoiceKind::MobChitin,
@@ -501,6 +503,8 @@ fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "emberheart_titan" => VoiceKind::MobEmberheartTitan,
         "regrowth_hydra" => VoiceKind::MobRegrowthHydra,
         "ashborn_phoenix" => VoiceKind::MobAshbornPhoenix,
+        "duskstormcaller" => VoiceKind::MobDuskStormcaller,
+        "sunspirewarden" => VoiceKind::MobSunspireAbyssWarden,
         _ => return None,
     })
 }

@@ -156,6 +156,7 @@ fn color_key(rgb: (u8, u8, u8)) -> u32 {
 struct LibraryRuntime {
     id: &'static str,
     item_id: &'static str,
+    block_id: &'static str,
     glows: bool,
     tool: ToolKind,
     required_hits: u8,
@@ -181,6 +182,7 @@ fn registry() -> &'static hashbrown::HashMap<u32, LibraryRuntime> {
                 LibraryRuntime {
                     id: def.id.as_str(),
                     item_id,
+                    block_id: def.id.as_str(),
                     glows: def.glows,
                     tool: parse_tool(&def.tool),
                     required_hits,
@@ -199,6 +201,11 @@ fn runtime_for(block: Block) -> Option<LibraryRuntime> {
     registry()
         .get(&color_key((color.r, color.g, color.b)))
         .copied()
+}
+
+/// Library id for a placed overworld block, used by the client terrain shader.
+pub fn id_for_block(block: Block) -> Option<&'static str> {
+    runtime_for(block).map(|runtime| runtime.block_id)
 }
 
 /// Mining rule for a placed overworld library block.

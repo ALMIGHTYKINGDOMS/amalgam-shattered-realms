@@ -56,6 +56,8 @@ pub enum ClientChatCommand {
     Naga,
     /// Resets the state of the tutorial
     ResetTutorial,
+    /// Opens the sky interface (shop, home, dock, waystones, pirates)
+    SkyUi,
     /// Unmutes a previously muted player
     Unmute,
     /// Displays the name of the site or biome where the current waypoint is
@@ -114,6 +116,9 @@ impl ClientChatCommand {
                 Content::localized("command-wiki-desc"),
                 None,
             ),
+            ClientChatCommand::SkyUi => {
+                cmd(vec![], Content::localized("command-skyui-desc"), None)
+            },
             ClientChatCommand::ResetTutorial => cmd(
                 vec![],
                 Content::localized("command-reset_tutorial-desc"),
@@ -136,6 +141,7 @@ impl ClientChatCommand {
             ClientChatCommand::Waypoint => "waypoint",
             ClientChatCommand::Wiki => "wiki",
             ClientChatCommand::ResetTutorial => "reset_tutorial",
+            ClientChatCommand::SkyUi => "skyui",
         }
     }
 
@@ -473,6 +479,7 @@ fn run_client_command(
         ClientChatCommand::Waypoint => handle_waypoint,
         ClientChatCommand::Wiki => handle_wiki,
         ClientChatCommand::ResetTutorial => handle_reset_tutorial,
+        ClientChatCommand::SkyUi => handle_skyui,
     };
 
     command(session_state, global_state, args)
@@ -1065,4 +1072,22 @@ fn test_complete_command() {
         "/make_sprite".to_string(),
         "/make_volume".to_string()
     ]);
+}
+
+
+fn handle_skyui(
+    session_state: &mut SessionState,
+    _global_state: &mut GlobalState,
+    args: Vec<String>,
+) -> CommandResult {
+    let tab = match args.first().map(String::as_str) {
+        Some("shop") => crate::sky_caves::SkyTab::Shop,
+        Some("home") => crate::sky_caves::SkyTab::Home,
+        Some("dock") => crate::sky_caves::SkyTab::Dock,
+        Some("waystones") => crate::sky_caves::SkyTab::Waystones,
+        Some("pirates") => crate::sky_caves::SkyTab::Pirates,
+        _ => crate::sky_caves::SkyTab::Shop,
+    };
+    session_state.hud.open_sky_panel(tab);
+    Ok(None)
 }

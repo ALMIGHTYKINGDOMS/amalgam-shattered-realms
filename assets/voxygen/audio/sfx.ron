@@ -4501,4 +4501,40 @@
         threshold: 1.0,
     ),
     // <<< MYTHIC_THEMES
+    Utterance(Calm, MobDuskStormcaller): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_2",
+        ],
+        threshold: 2.0,
+    Utterance(Angry, MobDuskStormcaller): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_2",
+        ],
+        threshold: 1.0,
+    Utterance(Hurt, MobDuskStormcaller): (
+        files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_hurt_1"],
+        threshold: 0.5,
+    Utterance(Death, MobDuskStormcaller): (
+        files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_death_1"],
+        threshold: 0.5,
+    Utterance(Calm, MobSunspireAbyssWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.sunspirewarden_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.sunspirewarden_idle_2",
+        ],
+        threshold: 2.0,
+    Utterance(Angry, MobSunspireAbyssWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.sunspirewarden_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.sunspirewarden_attack_2",
+        ],
+        threshold: 1.0,
+    Utterance(Hurt, MobSunspireAbyssWarden): (
+        files: ["voxygen.audio.sfx.overworld_mobs.sunspirewarden_hurt_1"],
+        threshold: 0.5,
+    Utterance(Death, MobSunspireAbyssWarden): (
+        files: ["voxygen.audio.sfx.overworld_mobs.sunspirewarden_death_1"],
+        threshold: 0.5,
 }

@@ -205,3 +205,56 @@ The model, texture, animation, entity, loot table and sound files are already in
    sound families (`duskstormcaller`, `sunspirewarden`).
 5. No new block kinds are needed for round 8. The airship use marker, cave plant
    use marker, shipwright NPC and home plots reuse existing blocks and assets.
+
+## Round 9 client lines
+
+Round 9 binds the round 8-9 sky content in voxygen and adds the sky screens.
+All of this is now applied on `sky-caves`; the merge chat only needs to keep
+these lines if it resolves conflicts.
+
+1. Boss models and calls. `VoiceKind` now has `MobDuskStormcaller` and
+   `MobSunspireAbyssWarden` (after `MobTitan`, the last existing variant) with
+   `voice_for_family` arms `"duskstormcaller"` and `"sunspirewarden"`. The four
+   `Calm`/`Angry`/`Hurt`/`Death` `Utterance` blocks for both bosses are in
+   `assets/voxygen/audio/sfx.ron`, using the existing `overworld_mobs` OGGs.
+   The models (`assets/voxygen/voxel/overworld_mobs/dusk_stormcaller.vox`,
+   `sunspire_abyss_warden.vox`) and textures are resolved through
+   `voxygen/src/sky_caves.rs`.
+2. Client registry and test. `voxygen/src/sky_caves.rs` is the client path for
+   every sky mob and boss (`sky_mob_client_art`), every sky item
+   (`sky_item_card` reads `assets/common/item_i18n_manifest.ron`) and every
+   screen action (`SkyAction::command_args`). Its tests
+   `every_sky_mob_and_boss_uses_client_art_and_boss_calls_are_bound` and
+   `every_sky_item_manifest_entry_is_used_by_client_cards` fail if a sky mob,
+   boss, boss voice, boss call or sky item manifest entry is not used.
+3. Sky screens. `voxygen/src/hud/sky_panel.rs` (`SkyPanel`) is opened by the
+   client command `/skyui` (`ClientChatCommand::SkyUi`) or
+   `/skyui <shop|home|dock|waystones|pirates>`. It has tabs for:
+   - Shipwright shop (`AIRSHIP_UPGRADES`, cost item and count, Fit action);
+   - Sky home plots (`ISLAND_LOOKS`: ground block, plant, creature set and
+     Claim / Chest / Bed / Waystone actions);
+   - Docks and routes (`TRADE_ROUTES`: from/to, next departure countdown, trip
+     time, cargo item and amount, cargo price, pay coins, Join action);
+   - Waystone travel (each island, travel action);
+   - Sky pirates (`SKY_PIRATES`: route, hull, Attack / Board / Take actions).
+   The panel sends server commands through `Event::SendCommand("sky", args)`;
+   the server handles `/sky` in `server/src/cmd.rs` with actions `shop`,
+   `upgrade <id>`, `home <claim|chest|bed|waystone> <island>`,
+   `waystone <island>`, `run <route>` and `pirate <attack|board|take> <id>`.
+4. Sky pirates. Three pirate airships (`red_keel`, `storm_jackdaw`,
+   `ash_hook`) patrol trade routes. The server ticks them in
+   `server/src/sys/sky_caves.rs`; they chase and damage players in their
+   attack range, and the player can fire from the deck, board a ship below half
+   hull and take its loot and bounty.
+5. Six islands, six looks. Each `ISLAND_LOOKS` row has its own ground block and
+   texture (`moss_stone`, `crystal_stone`, `fungal_stone`, `ice_stone`,
+   `lava_stone`, `abyss_stone`), its own plant texture under
+   `assets/voxygen/texture/sky_islands/<island>_plant.png` and its own disjoint
+   creature set. The world layer places the ground blocks, plants and island
+   creatures (skipping boss mobs, which use their boss spawns).
+6. Moving air and clouds. `common/src/states/glide.rs` applies
+   `apply_vertical_wind` (three updrafts lift, three downdrafts push down).
+   The world layer places four cloud platforms (`CLOUD_PLATFORMS`) to land on.
+7. No new block kinds are needed for round 9. Updates `docs/amalgam/SKY_CAVES_CLIENT_MERGE.md`;
+   merge with `origin/mythic-beasts` and run the full common suite plus
+   `cargo check --release -p veloren-voxygen` and `cargo check --release -p veloren-server`.

@@ -31,7 +31,7 @@ use common::{
         theropod::{self, BodyType as TBodyType, Species as TSpecies},
     },
     figure::{Cell, DynaUnionizer, MatCell, MatSegment, Material, Segment},
-    terrain::Block,
+    terrain::{Block, BlockKind},
     vol::{FilledVox, IntoFullPosIterator, ReadVol, WriteVol},
     volumes::dyna::Dyna,
 };
@@ -6298,6 +6298,10 @@ impl BodySpec for ship::Body {
         manifests: &Self::Manifests,
         _: Self::Extra,
     ) -> [Option<Self::BoneMesh>; anim::MAX_BONE_COUNT] {
+        if let Some(mesh) = navy_ship_mesh(*body) {
+            let mut mesh = Some(mesh);
+            return std::array::from_fn(|i| if i == 0 { mesh.take() } else { None });
+        }
         let spec = manifests.read();
         let spec = &*spec;
         let map = &spec.central.read().0.0;
