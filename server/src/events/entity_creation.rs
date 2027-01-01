@@ -532,7 +532,7 @@ pub fn handle_shoot(server: &mut Server, mut ev: ShootEvent) {
 
     // Bows consume the best arrow the shooter carries. No arrow means no shot.
     let mut arrow_bonus = 0.0;
-    if matches!(ev.body, Body::Object(body::Object::Arrow))
+    if matches!(ev.body, Body::Object(comp::object::Body::Arrow))
         && let Some(owner) = ev.entity
     {
         let best = state
@@ -546,11 +546,17 @@ pub fn handle_shoot(server: &mut Server, mut ev: ShootEvent) {
         let ability_map = state.ecs().read_resource::<AbilityMap>();
         let msm = state.ecs().read_resource::<MaterialStatManifest>();
         let mut inventories = state.ecs().write_storage::<Inventory>();
-        if let Some(inv) = inventories.get_mut(owner) {
-            if let Some((slot_id, _)) = inv
-                .slots_with_id()
-                .find(|(_, slot)| slot.as_ref().and_then(|i| i.item_definition_id().itemdef_id()) == Some(arrow_id))
-            {
+        if let Some(mut inv) = inventories.get_mut(owner) {
+            let slot_id = {
+                inv.slots_with_id()
+                    .find(|(_, slot)| {
+                        slot.as_ref().is_some_and(|item| {
+                            item.item_definition_id().itemdef_id() == Some(arrow_id)
+                        })
+                    })
+                    .map(|(slot_id, _)| slot_id)
+            };
+            if let Some(slot_id) = slot_id {
                 inv.take_amount(
                     slot_id,
                     std::num::NonZeroU32::new(1).unwrap(),

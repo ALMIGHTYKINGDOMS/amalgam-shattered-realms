@@ -720,6 +720,7 @@ impl StateExt for State {
             class_path,
             race,
             outfit,
+            tech_era: _,
         } = components;
 
         if let Some(player_uid) = self.read_component_copied::<Uid>(entity) {

@@ -32,19 +32,28 @@ impl<'a> System<'a> for Sys {
 
     fn run(
         _job: &mut Job<Self>,
-        (entities, mut stats, mut positions, is_mounts, is_riders, controllers, id_maps, inventories): Self::SystemData,
+        (entities, mut stats, mut positions, is_mounts, is_riders, controllers, inventories, id_maps): Self::SystemData,
     ) {
         const DT: f32 = 0.05;
         // Lodestone full set slows the wearer's real movement speed.
-        for (entity, inv, st) in (&entities, &inventories, &mut stats).join() {
+        let mut speed_changes: Vec<(Entity, Option<f32>)> = Vec::new();
+        for (entity, inv, st) in (&entities, &inventories, &stats).join() {
             if is_mounts.get(entity).is_none() {
                 let mult = common::combat::equipped_armor_set(inv)
                     .map(common::combat::set_move_speed_multiplier)
                     .unwrap_or(1.0);
                 if mult < 1.0 {
-                    st.move_speed_modifier = st.move_speed_modifier.min(mult);
+                    speed_changes.push((entity, Some(mult)));
                 } else if (st.move_speed_modifier - 0.85).abs() < 0.001 {
-                    st.move_speed_modifier = 1.0;
+                    speed_changes.push((entity, None));
+                }
+            }
+        }
+        for (entity, mult) in speed_changes {
+            if let Some(mut st) = stats.get_mut(entity) {
+                match mult {
+                    Some(mult) => st.move_speed_modifier = st.move_speed_modifier.min(mult),
+                    None => st.move_speed_modifier = 1.0,
                 }
             }
         }
@@ -68,8 +77,8 @@ impl<'a> System<'a> for Sys {
                         }
                     })
                     .unwrap_or((false, 1.0));
-                if let Some(st) = stats.get_mut(entity) {
-                    tick_mounted_horse_with_recovery(st, true, sprinting, DT, recovery_mult);
+                if let Some(mut st) = stats.get_mut(entity) {
+                    tick_mounted_horse_with_recovery(&mut *st, true, sprinting, DT, recovery_mult);
                 }
             }
             if let Some(mut st) = stats.get_mut(entity)

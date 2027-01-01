@@ -5,14 +5,16 @@
 //! real pickup items.
 
 use common::{
-    comp::{Item, Ori, PickupItem, Player, Pos, ship::Body as ShipBody, agent::Alignment},
+    comp::{Inventory, Item, Ori, PickupItem, Player, Pos, ship::Body as ShipBody, agent::Alignment},
     event::{CreateItemDropEvent, CreateNpcEvent, CreateShipEvent, EventBus},
-    navy::NavalNpcKind,
+    navy::{GHOST_BANE_ITEM, NavalNpcKind, SeaDepth, SeaScout},
     resources::{ProgramTime, Time, TimeOfDay},
+    terrain::{BlockKind, TerrainGrid},
+    vol::ReadVol,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use specs::{Join, Read, ReadExpect, ReadStorage, WriteExpect};
-use vek::Vec3;
+use vek::{Vec2, Vec3};
 
 use crate::{
     kingdom::KingdomManager,
@@ -29,8 +31,10 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, ProgramTime>,
         WriteExpect<'a, NavyManager>,
         WriteExpect<'a, KingdomManager>,
+        ReadExpect<'a, TerrainGrid>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Pos>,
+        ReadStorage<'a, Inventory>,
         Read<'a, EventBus<CreateNpcEvent>>,
         Read<'a, EventBus<CreateShipEvent>>,
         Read<'a, EventBus<CreateItemDropEvent>>,
@@ -48,8 +52,10 @@ impl<'a> System<'a> for Sys {
             program_time,
             mut navy,
             mut kingdoms,
+            terrain,
             players,
             positions,
+            inventories,
             npc_bus,
             ship_bus,
             drop_bus,
@@ -62,6 +68,26 @@ impl<'a> System<'a> for Sys {
             .join()
             .next()
             .map(|(player, pos)| (player.uuid(), pos.0));
+        let ghostbane_in_inventory = (&players, &inventories).join().any(|(_, inventory)| {
+            inventory.slots().flatten().any(|item| {
+                item.item_definition_id().itemdef_id() == Some(GHOST_BANE_ITEM)
+            })
+        });
+        let player_has_ship = player.is_some_and(|(uuid, _)| {
+            kingdoms.kingdom_of(uuid).is_some_and(|kingdom| {
+                navy.state.ships.iter().any(|ship| {
+                    ship.owner == Some(kingdom.id) && ship.is_afloat()
+                })
+            })
+        });
+        let crew_can_ghostbane = ghostbane_in_inventory || player_has_ship;
+        let sea = match player {
+            Some((_, pos)) => sea_scout(&terrain, pos, crew_can_ghostbane),
+            None => SeaScout {
+                crew_can_ghostbane,
+                ..Default::default()
+            },
+        };
         let time_of_day = time_of_day.0.clamp(0.0, 1.0) as f32;
         navy.tick(
             step,
@@ -69,6 +95,7 @@ impl<'a> System<'a> for Sys {
             time_of_day,
             &mut kingdoms,
             player.map(|(uuid, pos)| (uuid, pos.xy())),
+            sea,
         );
 
         let base_z = player.map(|(_, pos)| pos.z).unwrap_or(64.0);
@@ -105,6 +132,57 @@ impl<'a> System<'a> for Sys {
                 });
             }
         }
+    }
+}
+
+/// Sample the sea water depth and nearby rocks around a player position.
+fn sea_scout(terrain: &TerrainGrid, pos: Vec3<f32>, crew_can_ghostbane: bool) -> SeaScout {
+    let base = pos.map(|v| v.floor() as i32);
+    let mut run = 0i32;
+    let mut top_water_z = None;
+    for dz in (-120..=40).rev() {
+        let sample = base + Vec3::new(0, 0, dz);
+        match terrain.get(sample) {
+            Ok(block) if block.kind() == BlockKind::Water => {
+                if top_water_z.is_none() {
+                    top_water_z = Some(sample.z);
+                }
+                run += 1;
+            }
+            Ok(_) => {
+                if run > 0 {
+                    break;
+                }
+            }
+            Err(_) => {}
+        }
+    }
+    let water = run > 0;
+    let depth = SeaDepth::from_water_depth(run).unwrap_or(SeaDepth::Shallows);
+    let mut rocks = false;
+    if water && depth == SeaDepth::Shallows {
+        if let Some(z) = top_water_z {
+            'rock: for dx in -4..=4 {
+                for dy in -4..=4 {
+                    if dx == 0 && dy == 0 {
+                        continue;
+                    }
+                    let sample = Vec2::new(base.x + dx, base.y + dy).with_z(z);
+                    if let Ok(block) = terrain.get(sample) {
+                        if block.is_solid() && block.kind() != BlockKind::Water {
+                            rocks = true;
+                            break 'rock;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SeaScout {
+        depth,
+        rocks,
+        crew_can_ghostbane,
+        water,
     }
 }
 

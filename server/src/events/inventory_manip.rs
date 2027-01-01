@@ -624,7 +624,10 @@ impl ServerEvent for InventoryManipEvent {
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
-                                && inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id()) == Some("common.items.utility.farm_saddle")
+                                && inventory.get(slot).is_some_and(|i| {
+                                    i.item_definition_id().itemdef_id()
+                                        == Some("common.items.utility.farm_saddle")
+                                })
                                 && let Some(horse) = (
                                     &data.entities,
                                     &data.bodies,
