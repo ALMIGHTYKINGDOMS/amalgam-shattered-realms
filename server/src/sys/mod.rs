@@ -17,6 +17,7 @@ pub mod msg;
 pub mod object;
 pub mod ocean;
 pub mod ocean_bosses;
+pub mod ocean_runtime;
 pub mod persistence;
 pub mod pets;
 pub mod sentinel;
@@ -69,6 +70,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<kingdom::Sys>(dispatch_builder, &[]);
     dispatch::<survival::Sys>(dispatch_builder, &[]);
     dispatch::<ocean::Sys>(dispatch_builder, &[]);
+    dispatch::<ocean_runtime::Sys>(dispatch_builder, &[]);
     dispatch::<ocean_bosses::BoatSys>(dispatch_builder, &[]);
     dispatch::<ocean_bosses::BossSys>(dispatch_builder, &[]);
     dispatch::<play::Sys>(dispatch_builder, &[]);

@@ -1,0 +1,510 @@
+//! Player-driven ocean runtime: fishing casts, net catches while sailing,
+//! trench creature spawns, storm/tsunami weather, harbour tides and playable
+//! city chest/vault use. Shared rules live in `common::ocean_*`.
+
+use std::sync::Arc;
+
+use common::{
+    comp::{self, ChatType, Content, InventoryUpdateEvent, Item, Player},
+    event::{CreateNpcEvent, EventBus},
+    generation::EntityInfo,
+    ocean_fishing::{self, Catch, CatchContext},
+    ocean_trench,
+    ocean_weather::{self, SeaWeather, TsunamiFront},
+    outcome::Outcome,
+    resources::ProgramTime,
+    terrain::{Block, BlockKind, TerrainGrid},
+    uid::Uid,
+    vol::ReadVol,
+    weather::{WeatherGrid, WeatherKind},
+};
+use common_ecs::{Job, Origin, Phase, System};
+use common_net::msg::ServerGeneral;
+use common_state::BlockChange;
+use rand::RngExt;
+use specs::{
+    Entities, Join, Read, ReadExpect, ReadStorage, WriteExpect, WriteStorage,
+};
+use vek::{Rgb, Vec2, Vec3};
+use world::World;
+
+use crate::{client::Client, sys::terrain::SpawnEntityData};
+
+use super::ocean::{OceanState, TsunamiRuntime};
+
+fn send(client: Option<&Client>, msg: String) {
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(msg),
+        ));
+    }
+}
+
+fn sea_weather(weather: &common::weather::Weather) -> (SeaWeather, f32) {
+    let kind = match weather.get_kind() {
+        WeatherKind::Storm => SeaWeather::Storm,
+        WeatherKind::Rain => SeaWeather::Rain,
+        WeatherKind::Cloudy => SeaWeather::Fog,
+        WeatherKind::Clear => SeaWeather::Clear,
+    };
+    let intensity = (weather.rain.max(weather.wind.magnitude() / 28.0)).clamp(0.2, 1.0);
+    (kind, intensity)
+}
+
+fn give_item_and_message(
+    entity: specs::Entity,
+    item_id: &str,
+    message: String,
+    inventories: &mut WriteStorage<comp::Inventory>,
+    buffers: &mut WriteStorage<comp::InventoryUpdateBuffer>,
+    clients: &ReadStorage<Client>,
+) -> bool {
+    let Ok(item) = Item::new_from_asset(item_id) else {
+        return false;
+    };
+    let Some(mut inventory) = inventories.get_mut(entity) else {
+        return false;
+    };
+    if inventory.push(item).is_err() {
+        send(clients.get(entity), "Your inventory is full.".to_string());
+        return false;
+    }
+    if let Some(buf) = buffers.get_mut(entity) {
+        buf.push(InventoryUpdateEvent::Craft);
+    }
+    send(clients.get(entity), message);
+    true
+}
+
+fn record_catch(
+    state: &mut OceanState,
+    uid: Uid,
+    entity: specs::Entity,
+    catch: &Catch,
+    inventories: &mut WriteStorage<comp::Inventory>,
+    buffers: &mut WriteStorage<comp::InventoryUpdateBuffer>,
+    clients: &ReadStorage<Client>,
+) -> bool {
+    let name = catch
+        .species
+        .replace('_', " ")
+        .split_whitespace()
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let msg = if catch.trophy {
+        format!("Caught {} {:.1} kg - TROPHY CATCH!", name, catch.weight_kg)
+    } else {
+        format!("Caught {} {:.1} kg", name, catch.weight_kg)
+    };
+    if !give_item_and_message(entity, &catch.item_id, msg, inventories, buffers, clients) {
+        return false;
+    }
+    let runtime = state.player_mut(uid);
+    if runtime.trophies.record(catch) {
+        let best = runtime
+            .trophies
+            .best(&catch.species)
+            .map(|c| c.weight_kg)
+            .unwrap_or(catch.weight_kg);
+        send(
+            clients.get(entity),
+            format!(
+                "New trophy record for {}: {:.1} kg",
+                name, best
+            ),
+        );
+    }
+    state.save();
+    true
+}
+
+#[derive(Default)]
+pub struct Sys;
+
+impl<'a> System<'a> for Sys {
+    type SystemData = (
+        WriteExpect<'a, OceanState>,
+        Entities<'a>,
+        ReadStorage<'a, Player>,
+        ReadStorage<'a, Uid>,
+        ReadStorage<'a, comp::Pos>,
+        WriteStorage<'a, comp::Vel>,
+        ReadStorage<'a, comp::Stats>,
+        ReadStorage<'a, Client>,
+        WriteStorage<'a, comp::Inventory>,
+        WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        WriteStorage<'a, comp::Health>,
+        ReadExpect<'a, TerrainGrid>,
+        ReadExpect<'a, WeatherGrid>,
+        WriteExpect<'a, BlockChange>,
+        ReadExpect<'a, ProgramTime>,
+        ReadExpect<'a, Arc<World>>,
+        Read<'a, EventBus<CreateNpcEvent>>,
+        Read<'a, EventBus<Outcome>>,
+    );
+
+    const NAME: &'static str = "ocean_runtime";
+    const ORIGIN: Origin = Origin::Server;
+    const PHASE: Phase = Phase::Create;
+
+    fn run(
+        _job: &mut Job<Self>,
+        (
+            mut state,
+            entities,
+            players,
+            uids,
+            positions,
+            mut velocities,
+            stats,
+            clients,
+            mut inventories,
+            mut buffers,
+            mut healths,
+            terrain,
+            weather_grid,
+            mut block_change,
+            time,
+            world,
+            npc_bus,
+            _outcomes,
+        ): Self::SystemData,
+    ) {
+        let now = time.0;
+        let dt = state
+            .last_runtime_time
+            .map_or(0.0, |last| (now - last).clamp(0.0, 0.25) as f32);
+        state.last_runtime_time = Some(now);
+        if dt <= 0.0 {
+            return;
+        }
+        let state_ref = &mut *state;
+        let sea_level = world::config::CONFIG.sea_level as f32;
+
+        // Advance tsunami front once per tick.
+        if let Some(mut tsunami) = state_ref.tsunami.take() {
+            let first_target = (&positions, &players)
+                .join()
+                .next()
+                .map(|(pos, _)| pos.0.xy())
+                .unwrap_or(Vec2::zero());
+            let step = tsunami.front.step(first_target, dt);
+            let first_uid = (&uids, &players).join().next().map(|(uid, _)| *uid);
+            let first_entity = (&entities, &uids, &players)
+                .join()
+                .next()
+                .map(|(e, _, _)| e);
+            if step.warned {
+                for (entity, _, _) in (&entities, &players, &positions).join() {
+                    send(
+                        clients.get(entity),
+                        format!(
+                            "Tsunami warning! A wave is heading inland from {}. Move to high ground.",
+                            tsunami.name
+                        ),
+                    );
+                }
+                tsunami.announced = true;
+            }
+            let damage = step.damage_per_sec * dt;
+            if step.push != Vec3::zero() || damage > 0.0 {
+                for (entity, _, pos) in (&entities, &players, &positions).join() {
+                    let rel = pos.0.xy() - tsunami.front.coast;
+                    let along = rel.dot(tsunami.front.dir);
+                    let across = (rel - tsunami.front.dir * along).magnitude();
+                    let in_front = (along - tsunami.front.travelled).abs() <= 8.0
+                        && across <= 48.0
+                        && along >= 0.0;
+                    if in_front {
+                        if let Some(vel) = velocities.get_mut(entity) {
+                            vel.0 += step.push;
+                        }
+                        if damage > 0.0
+                            && let Some(mut health) = healths.get_mut(entity)
+                        {
+                            health.change_by(comp::HealthChange {
+                                amount: -damage,
+                                by: None,
+                                cause: None,
+                                time: common::resources::Time(now),
+                                precise: false,
+                                instance: 0,
+                            });
+                        }
+                    }
+                }
+            }
+            let _ = (first_uid, first_entity);
+            let finished =
+                tsunami.front.warning_left <= 0.0 && tsunami.front.travelled >= tsunami.front.max_distance;
+            if !finished {
+                state_ref.tsunami = Some(tsunami);
+            }
+        }
+
+        // Tsunami trigger: when a player is near a coast or fishing village.
+        if state_ref.tsunami.is_none() {
+            let villages = world.fishing_villages();
+            let mut trigger: Option<TsunamiRuntime> = None;
+            for (_, _, pos) in (&players, &uids, &positions).join() {
+                let p = pos.0;
+                let near_village = villages
+                    .iter()
+                    .any(|v| Vec2::new(v.wpos.x as f32, v.wpos.y as f32).distance(p.xy()) < 120.0);
+                let near_coast = ocean_fishing::nearby_sea_water(&terrain, p).is_some();
+                if !near_village && !near_coast {
+                    continue;
+                }
+                // Find a dry block to push toward, so the wave goes inland.
+                let bp = p.map(|e| e.floor() as i32);
+                let mut land_dir = None;
+                'scan: for dx in (-24..=24).step_by(6) {
+                    for dy in (-24..=24).step_by(6) {
+                        let q = bp + Vec3::new(dx, dy, 0);
+                        if let Ok(block) = terrain.get(q) {
+                            if !matches!(block.kind(), BlockKind::Water | BlockKind::Air) {
+                                let d = Vec2::new(dx as f32, dy as f32);
+                                if d.magnitude_squared() > 1.0 {
+                                    land_dir = Some(d.normalized());
+                                    break 'scan;
+                                }
+                            }
+                        }
+                    }
+                }
+                let dir = land_dir.unwrap_or(Vec2::new(1.0, 0.0));
+                let name = if near_village {
+                    "the harbour".to_string()
+                } else {
+                    "the coast".to_string()
+                };
+                trigger = Some(TsunamiRuntime {
+                    front: TsunamiFront::new(p.xy(), dir, 7.0),
+                    announced: false,
+                    name,
+                });
+                break;
+            }
+            if let Some(t) = trigger {
+                state_ref.tsunami = Some(t);
+            }
+        }
+
+        // Per-player cast resolution, net tick, tide and trench spawns.
+        for (entity, _, uid, pos) in (&entities, &players, &uids, &positions).join() {
+            let uid = *uid;
+            let p = pos.0;
+            let weather = weather_grid.get_interpolated(p.xy());
+            let (sea_w, intensity) = sea_weather(&weather);
+            let tide = ocean_weather::tide_offset(now as f32);
+
+            // Resolve a scheduled fishing cast.
+            let cast = {
+                let runtime = state_ref.player_mut(uid);
+                if runtime
+                    .cast
+                    .as_ref()
+                    .is_some_and(|c| c.ready_at <= now)
+                {
+                    runtime.cast.take()
+                } else {
+                    None
+                }
+            };
+            if let Some(cast) = cast {
+                let ctx = CatchContext {
+                    zone: cast.zone,
+                    depth: cast.depth,
+                    weather: sea_w,
+                    weather_intensity: intensity,
+                    tide,
+                };
+                let mut rng = rand::rng();
+                if let Some(entry) = ocean_fishing::roll_catch(ctx, rng.random()) {
+                    let catch = ocean_fishing::make_catch(&entry, rng.random());
+                    record_catch(
+                        state_ref,
+                        uid,
+                        entity,
+                        &catch,
+                        &mut inventories,
+                        &mut buffers,
+                        &clients,
+                    );
+                } else {
+                    send(clients.get(entity), "The line came back empty.".to_string());
+                }
+            }
+
+            // Tick a deployed net while the player or their boat moves.
+            let near_water = ocean_fishing::nearby_sea_water(&terrain, p);
+            let net = {
+                let runtime = state_ref.player_mut(uid);
+                if runtime.net.deployed {
+                    if let Some((_, depth, zone)) = near_water {
+                        let moved = velocities
+                            .get(entity)
+                            .is_some_and(|v| v.0.xy().magnitude() > 0.5);
+                        let ctx = CatchContext {
+                            zone,
+                            depth,
+                            weather: sea_w,
+                            weather_intensity: intensity,
+                            tide,
+                        };
+                        let mut rng = rand::rng();
+                        runtime.net.tick(dt, ctx, moved, || rng.random())
+                    } else {
+                        Vec::new()
+                    }
+                } else {
+                    Vec::new()
+                }
+            };
+            for catch in net {
+                record_catch(
+                    state_ref,
+                    uid,
+                    entity,
+                    &catch,
+                    &mut inventories,
+                    &mut buffers,
+                    &clients,
+                );
+            }
+
+            // Tides move the water surface around harbours where the player is.
+            if let Some((water_pos, _, _)) = near_water {
+                let villages = world.fishing_villages();
+                let near_village = villages.iter().any(|v| {
+                    Vec2::new(v.wpos.x as f32, v.wpos.y as f32).distance(p.xy()) < 96.0
+                });
+                if near_village || (water_pos.z as f32 - sea_level).abs() <= 4.0 {
+                    let target_z = ocean_weather::harbour_water_level(sea_level, now as f32).round() as i32;
+                    let runtime = state_ref.player_mut(uid);
+                    if runtime.tide_z != Some(target_z) {
+                        runtime.tide_z = Some(target_z);
+                        let base_z = sea_level.round() as i32;
+                        let cx = p.x.floor() as i32;
+                        let cy = p.y.floor() as i32;
+                        for dx in -6..=6 {
+                            for dy in -6..=6 {
+                                let col = Vec3::new(cx + dx, cy + dy, 0);
+                                let water_col = terrain
+                                    .get(Vec3::new(col.x, col.y, base_z - 2))
+                                    .ok()
+                                    .is_some_and(|b| b.kind() == BlockKind::Water);
+                                if !water_col {
+                                    continue;
+                                }
+                                if target_z > base_z {
+                                    for z in (base_z - 1)..=target_z {
+                                        let q = Vec3::new(col.x, col.y, z);
+                                        let air = terrain
+                                            .get(q)
+                                            .ok()
+                                            .is_some_and(|b| b.kind() == BlockKind::Air);
+                                        if air || z >= base_z {
+                                            block_change.set(q, Block::new(BlockKind::Water, Rgb::new(0, 0, 0)));
+                                        }
+                                    }
+                                } else if target_z < base_z {
+                                    for z in (target_z + 1)..=(base_z - 1) {
+                                        let q = Vec3::new(col.x, col.y, z);
+                                        let water = terrain
+                                            .get(q)
+                                            .ok()
+                                            .is_some_and(|b| b.kind() == BlockKind::Water);
+                                        if water {
+                                            block_change.set(q, Block::air(common::terrain::SpriteKind::Empty));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        let msg = if target_z >= base_z {
+                            "The tide is rising in the harbour.".to_string()
+                        } else {
+                            "The tide is falling in the harbour.".to_string()
+                        };
+                        send(clients.get(entity), msg);
+                    }
+                }
+            }
+
+            // Keep a dive marker position fresh for other systems.
+            let runtime = state_ref.player_mut(uid);
+            runtime.last_pos = Some(p);
+        }
+
+        // Dynamic trench life: if a player is in a deep trench chunk with no
+        // trench creatures nearby, spawn one from the shared life table.
+        state_ref.trench_spawn_timer -= dt;
+        if state_ref.trench_spawn_timer <= 0.0 {
+            state_ref.trench_spawn_timer = 8.0;
+            let player_data: Vec<(Vec3<f32>, Uid)> = (&players, &uids, &positions)
+                .join()
+                .map(|(_, uid, pos)| (pos.0, *uid))
+                .collect();
+            for (p, _) in player_data {
+                let Some((water_pos, depth, _)) = ocean_fishing::nearby_sea_water(&terrain, p) else {
+                    continue;
+                };
+                if depth < ocean_trench::TRENCH_MIN_DEPTH {
+                    continue;
+                }
+                let chunk_pos = Vec2::new(water_pos.x.div_euclid(32), water_pos.y.div_euclid(32));
+                let Some(site) = ocean_trench::trench_for_chunk(chunk_pos, depth, 0.2) else {
+                    continue;
+                };
+                let already: Vec<(String, Vec3<f32>)> = (&positions, &stats)
+                    .join()
+                    .filter_map(|(pos, stats)| {
+                        stats
+                            .overworld_art
+                            .as_deref()
+                            .filter(|id| ocean_trench::TRENCH_LIFE.contains(id))
+                            .map(|id| (id.to_owned(), pos.0))
+                    })
+                    .collect();
+                let mut rng = rand::rng();
+                for id in &site.life {
+                    if already
+                        .iter()
+                        .any(|(mid, mpos)| mid == id && mpos.distance(p) <= 48.0)
+                    {
+                        continue;
+                    }
+                    let Some(def) = common::ocean_life::life_def(id) else {
+                        continue;
+                    };
+                    let out = Vec3::new(
+                        water_pos.x as f32 + rng.random_range(-6.0..6.0),
+                        water_pos.y as f32 + rng.random_range(-6.0..6.0),
+                        (water_pos.z as f32 - depth * 0.5).max(1.0),
+                    );
+                    let info = EntityInfo::at(out)
+                        .with_asset_expect(&def.entity, &mut rng, None)
+                        .with_scale(def.scale);
+                    if let SpawnEntityData::Npc(data) = SpawnEntityData::from_entity_info(info) {
+                        let (npc, pos) = data.to_npc_builder();
+                        npc_bus.emit_now(CreateNpcEvent {
+                            pos,
+                            ori: comp::Ori::default(),
+                            npc,
+                        });
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
