@@ -193,3 +193,41 @@ pub fn kind_for_body(body: &crate::comp::Body) -> Option<AnimalKind> {
         _ => None,
     }
 }
+
+/// Horse gallop tuning.
+pub const MAX_STAMINA: f32 = 100.0;
+pub const GALLOP_DRAIN_PER_SEC: f32 = 20.0;
+pub const STAMINA_RECOVER_PER_SEC: f32 = 10.0;
+/// After exhaustion, stamina must recover to this value before gallop works again.
+pub const GALLOP_RECOVER_THRESHOLD: f32 = 15.0;
+/// Gallop speed multiplier: about half again the walk speed.
+pub const GALLOP_SPEED_MULTIPLIER: f32 = 1.5;
+
+/// Tick horse stamina. Galloping drains it; resting recovers it.
+/// Returns true if the horse is galloping this tick.
+pub fn tick_gallop_stamina(stamina: &mut f32, exhausted: &mut bool, sprinting: bool, dt: f32) -> bool {
+    let dt = dt.max(0.0);
+    if sprinting && !*exhausted && *stamina > 0.0 {
+        *stamina = (*stamina - GALLOP_DRAIN_PER_SEC * dt).max(0.0);
+        if *stamina <= 0.0 {
+            *exhausted = true;
+        }
+        true
+    } else {
+        *stamina = (*stamina + STAMINA_RECOVER_PER_SEC * dt).min(MAX_STAMINA);
+        if *exhausted && *stamina >= GALLOP_RECOVER_THRESHOLD {
+            *exhausted = false;
+        }
+        false
+    }
+}
+
+/// Speed for a mount. A gallop gives the boost only when stamina is left and
+/// the horse is not exhausted.
+pub fn gallop_speed(walk_speed: f32, stamina: f32, exhausted: bool, sprinting: bool) -> f32 {
+    if sprinting && !exhausted && stamina > 0.0 {
+        walk_speed * GALLOP_SPEED_MULTIPLIER
+    } else {
+        walk_speed
+    }
+}

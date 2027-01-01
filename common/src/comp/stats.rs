@@ -87,6 +87,10 @@ pub struct Stats {
     pub animal_fed: bool,
     #[serde(default)]
     pub animal_saddled: bool,
+    #[serde(default = "default_animal_stamina")]
+    pub animal_stamina: f32,
+    #[serde(default)]
+    pub animal_gallop_exhausted: bool,
     /// Level assigned when this mob spawned. `None` for players and unscaled
     /// NPCs. Once set, the level is kept for the mob's whole life and across
     /// saves so a reload does not reroll it.
@@ -146,6 +150,8 @@ impl Stats {
             animal_age: None,
             animal_fed: false,
             animal_saddled: false,
+            animal_stamina: default_animal_stamina(),
+            animal_gallop_exhausted: false,
             mob_level: None,
             original_body: body,
             damage_reduction: StatsSplit::default(),
@@ -203,3 +209,5 @@ impl Stats {
 impl Component for Stats {
     type Storage = DerefFlaggedStorage<Self, specs::VecStorage<Self>>;
 }
+
+fn default_animal_stamina() -> f32 { crate::animals::MAX_STAMINA }
