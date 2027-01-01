@@ -1,0 +1,139 @@
+# Engine night
+
+Branch: `engine-night`, based on `origin/amalgam-rebrand` at `8b40019`.
+Worktree: separate git worktree, so the main build/repair worktree was not touched.
+All work was batch and headless.
+
+## Commits
+
+| Commit | What it does |
+|---|---|
+| `a0970c7` | Server baseline compile fixes for amalgam-rebrand (see list below). |
+| `40fe6b0` | New engine modules: `panic_guard`, `perf`, `save_io`, with unit tests. |
+| `31ac88f` | Wired the tick panic guard and perf scopes into server, server-cli, singleplayer and the chunk mesh worker. |
+| `43cacf3` | Terrain manifest save uses atomic write + `world.ron.bak` backup; clearer save/load errors. |
+| `a95ce1e` | Voxygen engine compile fixes: `id_for_block`, local crack stages, figure join arity, `voice` module. |
+| `61adc8a` | Worldgen perf scope, fixed-seed timing test, removed duplicate dry-land check, content validation test. |
+| `96c1a69` | Content validation test: correct item id mapping and wider placeholder texture scan. |
+
+## Baseline server compile fixes (`a0970c7`)
+
+These errors blocked `veloren-server` on `origin/amalgam-rebrand` at `8b40019`:
+
+- `server/src/events/mounting.rs`: removed the duplicate `MountRefusal` and `mount_decision` definitions; imported `ReadVol`; used an empty block fallback for terrain lookups.
+- `server/src/events/comm.rs`: made the emote action a no-op while `CharacterState::Emote` is not wired into common.
+- `server/src/events/entity_creation.rs`: fixed the arrow body path (`body::object::Body::Arrow`) and the arrow slot lookup borrow; added the missing `tech_era` field.
+- `server/src/events/inventory_manip.rs`: fixed the farm saddle item id check borrow.
+- `server/src/sys/animals.rs`: fixed the system data order and `Stats` mutable access.
+- `server/src/persistence/mod.rs`, `server/src/persistence/character/mod.rs`, `server/src/character_creator.rs`, `server/src/state_ext.rs`: added `tech_era: comp::TechEra` to `PersistedComponents`, default it on load/create, and insert it when character data loads. TechEra is not yet stored in the database, so it resets to the default era on relog.
+- `server/src/cmd.rs`: added `/class` and `/class_point` handlers.
+
+To cherry-pick only that commit into another branch or worktree:
+
+```
+git cherry-pick a0970c7
+```
+
+If that branch also needs the new engine helpers, cherry-pick this range in order:
+
+```
+git cherry-pick a0970c7^..96c1a69
+```
+
+## New engine modules (`common/src/engine/`)
+
+- `panic_guard.rs`: `guard_tick` runs one tick inside `std::panic::catch_unwind` and returns `Err(message)` when the tick panics. `guard_tick_counted` also counts ticks and caught panics with `GuardStats`. Tests cover normal ticks, panics and mutable state.
+- `perf.rs`: lightweight atomic timing counters. `Counter::record` / `record_ns`, `scope(&counter)` times a block on drop, `report()` gives a one-line-per-counter text report. Built-in counters: `CHUNK_MESH`, `ENTITY_TICK`, `AI_TICK`, `WORLD_GEN`. Wired into `voxygen/src/scene/terrain/mod.rs` (`mesh_worker`), `server/src/lib.rs` (state tick), `server/src/sys/agent/mod.rs` (AI system) and `world/src/lib.rs` (`World::generate`).
+  Note: the repo `.gitignore` has a `perf.*` rule, so `perf.rs` was added with `git add -f`. If you apply commits with `git format-patch`/`git am` or cherry-pick, the file is included because it is tracked.
+- `save_io.rs`: `write_save_atomic(path, bytes, keep_backup)` writes a temp file, flushes it (`sync_all`) and renames it over the target. With `keep_backup = true` it copies the previous file to `<name>.bak` first. `read_save` and the write errors include the file path and the OS error. Tests cover create, backup and missing-file error text.
+
+## Atomic save with backup
+
+`server/src/terrain_persistence.rs`:
+- `write_manifest` now goes through `save_io::write_save_atomic(..., keep_backup = true)`. The last world manifest is kept as `world.ron.bak`.
+- Directory, manifest read/parse, migration, legacy import, journal open and journal replay failures now name the path and the error.
+- Already present before this work and kept: `MANIFEST_VERSION` (schema version field, missing = version 1), `AtomicFile` writes for chunk snapshots and journal compaction, `.backup.N` snapshot rotation, corrupt snapshot preservation, and `common/src/engine/save_version.rs` save envelope migrator.
+
+## Tick guard and release-mode caveat
+
+`server-cli/src/main.rs` and `voxygen/src/singleplayer/mod.rs` wrap `server.tick(...)` in `guard_tick`. A panic is logged with the tick number and the loop continues with the next tick. A returned `Err` is logged the same way.
+
+Caveat: the workspace release profile sets `panic = "abort"`. In an abort build a panic stops the process immediately, so `catch_unwind` cannot catch it. The guard only catches panics in unwind builds (tests, or a build with `panic = "unwind"`). Do not claim panic survival in release until that profile setting is changed.
+
+## Content validation test
+
+`common/tests/amalgam_content_validation.rs` walks:
+- every item file under `assets/common/items` (item registry),
+- the recipe RON files (`component_recipe_book`, `overworld_crafting_recipes`, `overworld_library_recipes`, `realm_block_recipes`, `realm_portal_recipes`, `recipe_book_manifest`, `animals_recipes`, `fishing_recipes`, crafting material files): every `common.items.*` reference outside comments must exist,
+- every loot table file under `assets/common/loot_tables`: every item reference must exist,
+- every entity file under `assets/common/entity`: wild mobs and bosses must have a `LootTable(...)`, and every referenced loot table file must exist,
+- textures under `assets`: names containing "placeholder" fail; PNGs under `assets/common` or `assets/voxygen/texture` smaller than 16x16 fail.
+
+Result on `engine-night` (`cargo test -p veloren-common --release --test amalgam_content_validation -- --nocapture`):
+
+```
+amalgam content validation: items=5298 recipe_refs=4166 missing_recipe_items=0
+loot_tables=454 loot_item_refs=1875 missing_loot_items=0 mobs=315
+wild_or_boss_without_loot=0 missing_loot_tables=0 common_pngs=17651
+placeholder_textures=0 known_missing_items=3
+```
+
+The 3 known missing item references are in `assets/common/recipe_book_manifest.ron`: `common.items.blocks.locker`, `common.items.blocks.small_crate`, `common.items.blocks.vault`. They are allowlisted in `KNOWN_MISSING_ITEMS` because block content is owned by another chat. Remove them from the list when those block items land. Any new missing reference fails the test.
+
+## Worldgen timing
+
+Test: `world/tests/worldgen_timing.rs`, fixed seed `130626853`, 4 rayon threads.
+Command: `cargo test -p veloren-world --release --test worldgen_timing -- --nocapture`.
+
+Measured on a shared machine that was running several other Rust builds:
+
+- Before: 34297.8 ms.
+- After: 34786.3 ms.
+
+This difference is within noise; the change did not make world generation measurably faster. The stage breakdown shows most time is in civ generation, while the place planner (where the duplicate `footprint_is_dry_land` check was removed) is a small part. The edit is kept because it is safe and removes duplicate work, not because a speedup was measured.
+
+Also measured in the engine test run: parallel chunk meshing 96 chunks, sequential 4.6353 ms, parallel 797 us, 5.82x on 16 reported threads.
+
+## Check and test results
+
+- `cargo check --release -p veloren-common -p veloren-server -p veloren-server-cli` -> passed (`EXIT=0`).
+- `cargo test -p veloren-common --release --lib engine::` -> 90 passed, 0 failed.
+- `cargo test -p veloren-common --release --test amalgam_content_validation` -> 1 passed.
+- `cargo test -p veloren-world --release --test worldgen_timing` -> 1 passed.
+- `cargo check --release -p veloren-voxygen` -> still fails, 36 errors. They are in other chats' in-progress files (UI, input, emote/tutorial, crafting event, figure key and particle fields). Engine-side errors in `voxygen/src/mesh/overworld_materials.rs`, `voxygen/src/scene/particle.rs` (crack stages), `voxygen/src/scene/figure/mod.rs` (join tuple) and `voxygen/src/voice.rs` were fixed here. The remaining UI files were not changed.
+
+## Files touched
+
+- New: `common/src/engine/panic_guard.rs`, `common/src/engine/perf.rs`, `common/src/engine/save_io.rs`, `common/tests/amalgam_content_validation.rs`, `world/tests/worldgen_timing.rs`, `docs/amalgam/ENGINE_NIGHT.md`.
+- Changed: `common/src/engine/mod.rs`, `common/src/overworld_blocks.rs`, `server/src/events/mounting.rs`, `server/src/events/comm.rs`, `server/src/events/entity_creation.rs`, `server/src/events/inventory_manip.rs`, `server/src/sys/animals.rs`, `server/src/sys/agent/mod.rs`, `server/src/persistence/mod.rs`, `server/src/persistence/character/mod.rs`, `server/src/character_creator.rs`, `server/src/state_ext.rs`, `server/src/cmd.rs`, `server/src/lib.rs`, `server/src/terrain_persistence.rs`, `server-cli/src/main.rs`, `voxygen/src/singleplayer/mod.rs`, `voxygen/src/lib.rs`, `voxygen/src/scene/particle.rs`, `voxygen/src/scene/figure/mod.rs`, `voxygen/src/scene/terrain/mod.rs`, `world/src/lib.rs`, `world/src/layer/overworld_places.rs`.
+
+## How to merge in the morning
+
+Option A, cherry-pick the whole set onto the latest `amalgam-rebrand`:
+
+```
+git fetch origin
+git switch amalgam-rebrand
+git pull --ff-only
+git cherry-pick a0970c7^..96c1a69
+```
+
+Option B, merge the branch:
+
+```
+git fetch origin engine-night
+git switch amalgam-rebrand
+git pull --ff-only
+git merge --no-ff origin/engine-night
+```
+
+Option C, take only the baseline server compile fix (other chats are blocked on these same errors):
+
+```
+git cherry-pick a0970c7
+```
+
+Notes for merge:
+- `a0970c7` touches `server/src/cmd.rs`, `server/src/state_ext.rs`, `server/src/persistence/*`, `server/src/character_creator.rs`, `server/src/lib.rs`. Resolve conflicts in favour of the latest `amalgam-rebrand` work if the repair chat already fixed the same errors.
+- The 3 allowlisted missing block item recipes in the content test will disappear once the block chat lands those items; the test still passes.
+- After merging, run `cargo check --release -p veloren-common -p veloren-server` and the two new tests.
