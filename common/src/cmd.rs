@@ -454,6 +454,7 @@ pub enum ServerChatCommand {
     Site,
     SkillPoint,
     SkillPreset,
+    Sky,
     Spawn,
     Spot,
     Sudo,
@@ -1020,6 +1021,15 @@ impl ServerChatCommand {
                 Content::localized("command-skill_preset-desc"),
                 Some(Admin),
             ),
+            ServerChatCommand::Sky => cmd(
+                vec![
+                    Any("action", Required),
+                    Any("arg", Optional),
+                    Any("extra", Optional),
+                ],
+                Content::localized("command-sky-desc"),
+                None,
+            ),
             ServerChatCommand::Spawn => cmd(
                 vec![
                     Enum("alignment", ALIGNMENTS.clone(), Required),
@@ -1286,6 +1296,7 @@ impl ServerChatCommand {
             ServerChatCommand::Site => "site",
             ServerChatCommand::SkillPoint => "skill_point",
             ServerChatCommand::SkillPreset => "skill_preset",
+            ServerChatCommand::Sky => "sky",
             ServerChatCommand::Spawn => "spawn",
             ServerChatCommand::Spot => "spot",
             ServerChatCommand::Sudo => "sudo",

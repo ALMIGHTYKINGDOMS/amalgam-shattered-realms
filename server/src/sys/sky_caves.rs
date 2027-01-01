@@ -98,6 +98,10 @@ pub struct SkyCaveState {
     pub homes: HashMap<Entity, sky_caves::HomeState>,
     /// Docks whose finished airship blocks are already placed.
     dock_blocks_placed: HashSet<&'static str>,
+    /// Sky pirate ships that hunt the trade routes.
+    pub pirates: HashMap<&'static str, sky_caves::SkyPirateState>,
+    /// The scheduled trade run the player airship is on.
+    pub trade_run: Option<sky_caves::TradeRunState>,
 }
 
 #[derive(Default)]
@@ -128,6 +132,7 @@ impl<'a> System<'a> for Sys {
         WriteStorage<'a, Vel>,
         WriteStorage<'a, LightEmitter>,
         WriteStorage<'a, Buffs>,
+        WriteStorage<'a, common::comp::Inventory>,
         WriteExpect<'a, SkyCaveState>,
     );
 
@@ -161,6 +166,7 @@ impl<'a> System<'a> for Sys {
             mut velocities,
             mut light_emitters,
             mut buffs_storage,
+            mut inventories,
             mut state,
         ): Self::SystemData,
     ) {
@@ -576,6 +582,38 @@ impl<'a> System<'a> for Sys {
                     None
                 };
                 ship.tick(target, dt.0 as f32);
+                // Moving air also pushes the airship up or down.
+                let wind = sky_caves::vertical_wind_at(Vec3::new(ship.pos[0], ship.pos[1], ship.pos[2]));
+                ship.pos[2] += wind.z * dt.0 as f32;
+                // Sky pirates attack the airship when it flies near their route.
+                let ship_now = Vec3::new(ship.pos[0], ship.pos[1], ship.pos[2]);
+                let mut pirate_damage = 0.0;
+                for def in sky_caves::SKY_PIRATES {
+                    let pirate = state
+                        .pirates
+                        .entry(def.id)
+                        .or_insert_with(|| sky_caves::sky_pirate_state(&def));
+                    let spawn = sky_caves::sky_pirate_spawn_pos(&def);
+                    let near_route = (ship_now - Vec3::from(spawn)).magnitude() < 110.0;
+                    pirate_damage += sky_caves::sky_pirate_tick(
+                        &def,
+                        pirate,
+                        near_route.then_some(ship_now),
+                        dt.0 as f32,
+                    );
+                }
+                if pirate_damage > 0.0 && !ship.wrecked {
+                    ship.hull = (ship.hull - pirate_damage).max(0.0);
+                    if ship.hull <= 0.0 {
+                        ship.wrecked = true;
+                        misc_chat.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(
+                                "Sky pirates wrecked the airship!".to_owned(),
+                            )),
+                            from_client: false,
+                        });
+                    }
+                }
                 // Weather hits the airship: gusts hurt over time, lightning strikes hard.
                 if let Some(hit) = sky_caves::airship_weather_hit(spos, time.0) {
                     match hit {
@@ -663,6 +701,27 @@ impl<'a> System<'a> for Sys {
             state.airship_target = target_idx;
             state.airship_next_lightning = next_lightning;
             state.airship = Some(ship);
+        }
+        // Scheduled trade run: pay the crew when the airship reaches the destination.
+        if let Some(mut run) = state.trade_run {
+            if let Some(coins) = sky_caves::collect_trade_run_pay(&mut run, time.0) {
+                for (pe, _ppos, _player) in (&entities, &positions, &players).join() {
+                    if let Some(mut inv) = inventories.get_mut(pe)
+                        && let Ok(mut item) = common::comp::Item::new_from_asset("common.items.utility.coins")
+                    {
+                        let _ = item.set_amount(coins);
+                        let _ = inv.push(item);
+                    }
+                }
+                misc_chat.emit(ChatEvent {
+                    msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                        "Trade run {} arrived! Paid {} coins.",
+                        run.route_id, coins
+                    ))),
+                    from_client: false,
+                });
+            }
+            state.trade_run = Some(run);
         }
         // Sky life group behaviour: scatter from the airship and panic at lightning.
         {

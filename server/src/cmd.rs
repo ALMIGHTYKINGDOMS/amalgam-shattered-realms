@@ -43,7 +43,7 @@ use common::{
         aura::{AuraKindVariant, AuraTarget},
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo, MiscBuffData},
         inventory::{
-            item::{ItemKind, MaterialStatManifest, Quality, all_items_expect, tool::AbilityMap},
+            item::{ItemDef, ItemKind, MaterialStatManifest, Quality, all_items_expect, tool::AbilityMap},
             slot::Slot,
         },
         invite::InviteKind,
@@ -231,6 +231,7 @@ fn do_command(
         ServerChatCommand::Site => handle_site,
         ServerChatCommand::SkillPoint => handle_skill_point,
         ServerChatCommand::SkillPreset => handle_skill_preset,
+        ServerChatCommand::Sky => handle_sky,
         ServerChatCommand::Spawn => handle_spawn,
         ServerChatCommand::Spot => handle_spot,
         ServerChatCommand::Sudo => handle_sudo,
@@ -7909,4 +7910,292 @@ fn handle_spot(
     _: &ServerChatCommand,
 ) -> CmdResult<()> {
     Err(Content::localized("command-spot-world_feature"))
+}
+
+
+fn sky_take_items(server: &mut Server, target: EcsEntity, items: &[(&str, u32)]) -> CmdResult<()> {
+    {
+        let ecs = server.state.ecs();
+        let invs = ecs.read_storage::<Inventory>();
+        let inv = invs
+            .get(target)
+            .ok_or_else(|| Content::Plain("No inventory.".to_owned()))?;
+        for (item, count) in items {
+            let have: u64 = inv
+                .slots()
+                .flatten()
+                .filter(|i| i.item_definition_id().itemdef_id() == Some(*item))
+                .map(|i| u64::from(i.amount()))
+                .sum();
+            if have < u64::from(*count) {
+                return Err(Content::Plain(format!("Need {} x{}.", item, count)));
+            }
+        }
+    }
+    let ecs = server.state.ecs();
+    let ability_map = ecs.read_resource::<AbilityMap>();
+    let msm = ecs.read_resource::<MaterialStatManifest>();
+    let mut invs = ecs.write_storage::<Inventory>();
+    let mut inv = invs
+        .get_mut(target)
+        .ok_or_else(|| Content::Plain("No inventory.".to_owned()))?;
+    for (item, count) in items {
+        let def = Arc::<ItemDef>::load_expect_cloned(item);
+        let _ = inv.remove_item_amount(&def, *count, &ability_map, &msm);
+    }
+    Ok(())
+}
+
+fn sky_give_items(server: &mut Server, target: EcsEntity, items: &[(&str, u32)]) {
+    for (item_id, count) in items {
+        if let Ok(mut item) = Item::new_from_asset(item_id) {
+            let _ = item.set_amount(*count);
+            let _ = server
+                .state
+                .ecs()
+                .write_storage::<Inventory>()
+                .get_mut(target)
+                .map(|mut inv| inv.push(item));
+        }
+    }
+}
+
+fn handle_sky(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    no_sudo(client, target)?;
+    can_send_message(target, server)?;
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    let time_now = server.state.ecs().read_resource::<Time>().0;
+    match sub {
+        "shop" => {
+            let state = server.state.ecs().read_resource::<crate::sys::sky_caves::SkyCaveState>();
+            let ship = state
+                .airship
+                .ok_or_else(|| Content::Plain("Build the dock and board the airship first.".to_owned()))?;
+            let mut lines = Vec::new();
+            for upg in common::sky_caves::AIRSHIP_UPGRADES {
+                let owned = match upg.id {
+                    "bigger_hold" => ship.hold,
+                    "better_lift" => ship.lift,
+                    "storm_lantern" => ship.lantern,
+                    "sky_harpoon" => ship.harpoon,
+                    _ => false,
+                };
+                lines.push(format!("{} [{}] costs {} x{}", upg.name, if owned { "owned" } else { "for sale" }, upg.cost_count, upg.cost_item));
+            }
+            server.notify_client(
+                target,
+                ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(lines.join("; "))),
+            );
+            Ok(())
+        }
+        "upgrade" => {
+            let id = args.get(1).map(String::as_str).unwrap_or("");
+            let upg = common::sky_caves::airship_upgrade(id)
+                .ok_or_else(|| Content::Plain("Unknown airship upgrade.".to_owned()))?;
+            let has_ship = server
+                .state
+                .ecs()
+                .read_resource::<crate::sys::sky_caves::SkyCaveState>()
+                .airship
+                .is_some();
+            if !has_ship {
+                return Err(Content::Plain("Build the dock and board the airship first.".to_owned()));
+            }
+            sky_take_items(server, target, &[(upg.cost_item, upg.cost_count)])?;
+            let changed = {
+                let mut state = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::sys::sky_caves::SkyCaveState>();
+                state
+                    .airship
+                    .as_mut()
+                    .is_some_and(|ship| ship.purchase_upgrade(upg.id))
+            };
+            if !changed {
+                return Err(Content::Plain("That upgrade is already fitted or the airship is wrecked.".to_owned()));
+            }
+            server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(format!("Fitted {} to the airship.", upg.name))));
+            Ok(())
+        }
+        "home" => {
+            let stage = args.get(1).map(String::as_str).unwrap_or("claim");
+            let island_id = args.get(2).map(String::as_str).unwrap_or("");
+            let island = common::sky_caves::sky_island(island_id)
+                .ok_or_else(|| Content::Plain("Unknown sky island.".to_owned()))?;
+            let costs: &[(&str, u32)] = match stage {
+                "claim" => &common::sky_caves::HOME_CLAIM_COST,
+                "chest" => &common::sky_caves::HOME_CHEST_COST,
+                "bed" => &common::sky_caves::HOME_BED_COST,
+                "waystone" => &common::sky_caves::HOME_WAYSTONE_COST,
+                _ => return Err(Content::Plain("Unknown home build stage.".to_owned())),
+            };
+            sky_take_items(server, target, costs)?;
+            let (ok, returned) = {
+                let mut state = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::sys::sky_caves::SkyCaveState>();
+                let home = state.homes.entry(target).or_default();
+                let ok = match stage {
+                    "claim" => home.claim(),
+                    "chest" => home.build_chest(),
+                    "bed" => home.build_bed(),
+                    _ => home.build_waystone(),
+                };
+                let pos = common::sky_caves::sky_home_return_pos(island.id, home);
+                (ok, pos)
+            };
+            if !ok {
+                return Err(Content::Plain("Build the earlier home stages first.".to_owned()));
+            }
+            if let Some(pos) = returned {
+                let _ = pos;
+            }
+            let msg = match stage {
+                "claim" => format!("Claimed the {} home plot.", island.name),
+                "chest" => format!("Built a chest on the {} home plot.", island.name),
+                "bed" => format!("Built a bed on the {} home plot.", island.name),
+                _ => format!("Built a waystone on the {} home plot. Travel there with /sky waystone {}.", island.name, island.id),
+            };
+            server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(msg)));
+            Ok(())
+        }
+        "waystone" => {
+            let island_id = args.get(1).map(String::as_str).unwrap_or("");
+            let island = common::sky_caves::sky_island(island_id)
+                .ok_or_else(|| Content::Plain("Unknown sky island.".to_owned()))?;
+            let home_pos = {
+                let state = server.state.ecs().read_resource::<crate::sys::sky_caves::SkyCaveState>();
+                state.homes.get(&target).and_then(|home| {
+                    home.can_return()
+                        .then(|| common::sky_caves::sky_home_return_pos(island.id, home))
+                        .flatten()
+                })
+            };
+            let mut used_home = home_pos.is_some();
+            if home_pos.is_none() {
+                sky_take_items(server, target, &[(common::sky_caves::WAYSTONE_ITEM, 1)])?;
+                used_home = false;
+            }
+            let pos = home_pos.unwrap_or([
+                island.waystone_pos[0],
+                island.waystone_pos[1],
+                island.altitude + 2,
+            ]);
+            server.state.position_mut_reposition(
+                target,
+                true,
+                |current_pos| current_pos.0 = Vec3::new(pos[0] as f32 + 0.5, pos[1] as f32 + 0.5, pos[2] as f32),
+                true,
+                false,
+            )?;
+            let _ = used_home;
+            server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(format!("Waystone travel to {}.", island.name))));
+            Ok(())
+        }
+        "run" => {
+            let route_id = args.get(1).map(String::as_str).unwrap_or("");
+            let route = common::sky_caves::trade_route(route_id)
+                .ok_or_else(|| Content::Plain("Unknown trade route.".to_owned()))?;
+            let (at_dock, cargo) = {
+                let state = server.state.ecs().read_resource::<crate::sys::sky_caves::SkyCaveState>();
+                let at_dock = state.airship.is_some_and(|ship| ship.docked_at == Some(route.from) || ship.target.is_none());
+                (at_dock, true)
+            };
+            if at_dock {
+                sky_take_items(server, target, &[(route.cargo_item, route.cargo_amount)])?;
+            }
+            let mut state = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::sys::sky_caves::SkyCaveState>();
+            let run = common::sky_caves::join_trade_run(route, time_now, at_dock, cargo, state.trade_run.is_some())
+                .map_err(|e| Content::Plain(format!("Cannot join run: {:?}", e)))?;
+            state.trade_run = Some(run);
+            drop(state);
+            let msg = format!("Joined {} for {} coins on arrival.", route.name, route.pay_coins);
+            server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(msg)));
+            Ok(())
+        }
+        "pirate" => {
+            let what = args.get(1).map(String::as_str).unwrap_or("attack");
+            let id = args.get(2).map(String::as_str).unwrap_or("");
+            let def = common::sky_caves::sky_pirate(id)
+                .ok_or_else(|| Content::Plain("Unknown sky pirate.".to_owned()))?;
+            let player_pos = server
+                .state
+                .ecs()
+                .read_storage::<comp::Pos>()
+                .get(target)
+                .map(|p| p.0);
+            let ship_pos = server
+                .state
+                .ecs()
+                .read_resource::<crate::sys::sky_caves::SkyCaveState>()
+                .airship
+                .map(|s| Vec3::new(s.pos[0], s.pos[1], s.pos[2]));
+            let result = {
+                let mut state = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::sys::sky_caves::SkyCaveState>();
+                let st = state
+                    .pirates
+                    .entry(def.id)
+                    .or_insert_with(|| common::sky_caves::sky_pirate_state(&def));
+                match what {
+                    "attack" => {
+                        let from = ship_pos.or(player_pos);
+                        from.and_then(|p| common::sky_caves::sky_pirate_deck_fire(&def, st, p, 30.0, 18.0))
+                            .map(|d| format!("Hit {} for {} hull damage (hull {:.0}).", def.name, d, st.hull))
+                            .ok_or_else(|| Content::Plain("Get in airship or deck range, or the pirate is already taken.".to_owned()))
+                    }
+                    "board" => {
+                        let pos = ship_pos.or(player_pos).ok_or_else(|| Content::Plain("No player position.".to_owned()))?;
+                        if common::sky_caves::sky_pirate_board(&def, st, pos) {
+                            Ok(format!("Boarded {}! Take it with /sky pirate take {}.", def.name, def.id))
+                        } else {
+                            Err(Content::Plain("Get close and break its hull below half first.".to_owned()))
+                        }
+                    }
+                    "take" => match common::sky_caves::sky_pirate_take(&def, st) {
+                        Some(reward) => Ok(format!("Took {}! Loot {} x{} and {} coins.", def.name, reward.item, reward.count, reward.coins)),
+                        None => Err(Content::Plain("Board the pirate ship first.".to_owned())),
+                    },
+                    _ => Err(Content::Plain("Use /sky pirate attack|board|take <id>.".to_owned())),
+                }
+            };
+            let msg = result?;
+            if what == "take" {
+                if let Some(def) = common::sky_caves::sky_pirate(id) {
+                    let reward = {
+                        let state = server.state.ecs().read_resource::<crate::sys::sky_caves::SkyCaveState>();
+                        state.pirates.get(def.id).and_then(|st| {
+                            st.taken.then_some(common::sky_caves::PirateReward {
+                                item: def.loot_item,
+                                count: def.loot_count,
+                                coins: def.bounty_coins,
+                            })
+                        })
+                    };
+                    if let Some(reward) = reward {
+                        sky_give_items(server, target, &[
+                            (reward.item, reward.count),
+                            ("common.items.utility.coins", reward.coins),
+                        ]);
+                    }
+                }
+            }
+            server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(msg)));
+            Ok(())
+        }
+        _ => Err(action.help_content()),
+    }
 }
