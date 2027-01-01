@@ -24,7 +24,7 @@ Line numbers below are from this branch before the merge.
 
 3. `SfxEvent` enum, after `OceanBossMegalodonDeath,` at line 133, add the
    generated species clip events. The exact keys are in
-   `assets/voxygen/audio/sfx.ron` lines 2776-3658 inside the
+   `assets/voxygen/audio/sfx.ron` lines 2779-3662 inside the
    `// >>> OCEAN_LIFE` ... `// <<< OCEAN_LIFE` block. There are 31 species
    (including the four legendary fish `EmberKoi`, `FrostWhaleFry`,
    `AbyssKing`, `TideOracle`) with keys in this shape:
@@ -34,7 +34,7 @@ Line numbers below are from this branch before the merge.
     OceanLifeSilverHerringTurn,
     OceanLifeSilverHerringDeath,
     OceanLifeSilverHerringAttack,
-    // ... repeat for every species key listed in sfx.ron lines 2776-3658
+    // ... repeat for every species key listed in sfx.ron lines 2779-3662
     OceanLifeTideOracleAttack,
 ```
 
@@ -53,7 +53,7 @@ Line numbers below are from this branch before the merge.
 ## 2. Sound map: `assets/voxygen/audio/sfx.ron`
 
 5. The generator writes the `// >>> OCEAN_LIFE` ... `// <<< OCEAN_LIFE`
-   block at lines 2776-3658 (closing `}` at line 3660). It contains one event block per species clip with
+   block at lines 2779-3662 (closing `}` at line 3664). It contains one event block per species clip with
    the matching file under `voxygen.audio.sfx.ocean_life.<species>_<clip>`.
    This round adds 4 legendary fish species and their sound files, and
    rewrites the block so it sits inside the top-level map (before the closing
