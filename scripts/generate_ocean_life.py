@@ -92,6 +92,12 @@ DROPS = [
     ("common.items.ocean.dive_finds.siren_pearl", "Siren Pearl", "A deep pearl that hums with a tide-song. Found only in drowned shrines and coral chests.", "Epic"),
     ("common.items.ocean.dive_finds.sun_coral", "Sun Coral", "Living coral that keeps a golden glow even in the dark water of the abyss.", "Rare"),
     ("common.items.ocean.dive_finds.ancient_coin", "Ancient Drowned Coin", "A minted coin from a city that sank beneath the waves long ago.", "Rare"),
+    ("common.items.ocean.dive_finds.cell_key", "Drowned Cell Key", "A heavy iron key from a prison cell in the drowned city.", "Uncommon"),
+    ("common.items.ocean.dive_finds.vent_worm_meat", "Vent Worm Meat", "Rich red meat from a worm that lives by a volcanic vent.", "Common"),
+    ("common.items.ocean.dive_finds.blind_fish", "Blind Fish", "A pale blind fish from the deep trench water.", "Common"),
+    ("common.items.ocean.dive_finds.abyss_stalker_tooth", "Abyss Stalker Tooth", "A long glassy fang from the large predator of the trench.", "Rare"),
+    ("common.items.ocean.tools.pressure_suit", "Pressure Suit", "A reinforced diving suit that lets you dive past the diving bell's depth limit.", "High"),
+    ("common.items.ocean.tools.heat_suit", "Heat Suit", "A heat-shielded suit that cuts the burn of hot trench vents to a quarter.", "High"),
 ]
 
 # id, name, kind, zone, biome text, body, palette, scale, school_min, school_max, health, damage, depth_min, depth_max, drops, spawn rule
@@ -124,6 +130,10 @@ LIFE = [
     # sea birds
     ("gull", "Salt Gull", "bird", "coast", "clownfish", ((214, 218, 222), (246, 248, 250), (130, 138, 148), (238, 172, 42)), 1.0, 2, 6, 4.0, 0.0, 0, 0, ["common.items.ocean.drops.fish_scale"], "coastal_water"),
     ("tern", "Kelp Tern", "bird", "coast", "clownfish", ((164, 176, 188), (224, 232, 238), (72, 86, 102), (224, 78, 44)), 0.85, 2, 5, 4.0, 0.0, 0, 0, ["common.items.ocean.drops.fish_scale"], "coastal_water"),
+    # deep trench life: lives only around vents and trenches
+    ("vent_worm", "Vent Worm", "plant", "deep", "clownfish", ((116, 34, 28), (176, 58, 42), (64, 16, 16), (252, 176, 86)), 0.9, 2, 5, 14.0, 2.0, 22, 64, ["common.items.ocean.dive_finds.vent_worm_meat"], "hydrothermal_vent"),
+    ("blind_fish", "Blind Fish", "fish", "deep", "clownfish", ((196, 190, 178), (232, 226, 214), (124, 120, 114), (56, 52, 50)), 0.55, 2, 4, 8.0, 0.0, 22, 64, ["common.items.ocean.dive_finds.blind_fish"], "trench_only"),
+    ("abyss_stalker", "Abyss Stalker", "fish", "deep", "sandshark", ((30, 28, 42), (58, 52, 76), (14, 12, 22), (232, 86, 74)), 2.0, 1, 1, 80.0, 24.0, 24, 64, ["common.items.ocean.dive_finds.abyss_stalker_tooth", "common.items.ocean.dive_finds.blind_fish"], "trench_predator"),
 ]
 
 VILLAGES = [
@@ -175,6 +185,27 @@ def make_model(lid, kind, palette, extra=0):
                 vox[(10 + t, 4, 6 + t // 2)] = dark
             vox[(15, 4, 5)] = glow
             vox[(15, 5, 5)] = deep
+            # Species-specific silhouette details so no two fish share a body.
+            fseed = int(hashlib.sha256(lid.encode()).hexdigest()[:8], 16)
+            for t in range(2 + fseed % 5):
+                vox[(2 + (fseed + t * 3) % 12, 3 + (fseed + t) % 3, 5 + (fseed + t) % 3)] = glow if t % 2 else dark
+            if "shark" in lid or "stalker" in lid or "marlin" in lid or "gulper" in lid or "pike" in lid:
+                for t in range(4):
+                    vox[(12 + t, 4, 6 + t % 2)] = glow
+                vox[(14, 4, 3)] = dark
+                vox[(14, 4, 1)] = dark
+            elif fseed % 3 == 0:
+                for t in range(4):
+                    vox[(4, 4, 7 + t // 2)] = dark
+                    vox[(4, 3, 3)] = mid
+            elif fseed % 3 == 1:
+                for t in range(3):
+                    vox[(12 + t, 2, 3)] = glow
+                    vox[(8 + t, 6, 6)] = deep
+            else:
+                ellipsoid(vox, 7, 4, 4, 3, 3, 2, mid)
+                for t in range(6):
+                    vox[(1, 4, 1 + t)] = dark
         elif kind == "whale":
             for t in range(10):
                 vox[(2, 12 + t, 10)] = dark
@@ -205,7 +236,18 @@ def make_model(lid, kind, palette, extra=0):
                 vox[(15, 9, 8 + t)] = glow
             vox[(12, 9, 8)] = deep
     elif kind == "plant":
-        if "kelp" in lid:
+        if lid == "vent_worm":
+            for t in range(7):
+                cx = 3 + (t * 3) % 8
+                cy = 3 + (t * 5) % 8
+                h = 6 + t % 6
+                for z in range(1, h + 1):
+                    vox[(cx, cy, z)] = mid if z % 3 else dark
+                    if z > h - 2:
+                        vox[(cx, cy, z)] = glow
+                vox[(cx, cy, h + 1)] = deep
+            ellipsoid(vox, 7, 7, 1, 6, 6, 1, deep)
+        elif "kelp" in lid:
             h = 28 if lid == "giant_kelp" else 20
             for z in range(1, h + 1):
                 x = 6 + int(math.sin(z * .45) * 2)
@@ -357,6 +399,8 @@ def make_texture(lid, palette):
     img.save(TEX_DIR / f"{lid}.png")
 
 def write_animation(family, kind, clip_specs, bones):
+    seed = int(hashlib.sha256(f"anim:{family}".encode()).hexdigest()[:8], 16)
+    amp_scale = 0.7 + (seed % 70) / 100.0
     lines = [
         f"// Generated ocean life animation set for {family}. Do not edit by hand.",
         "(",
@@ -376,7 +420,7 @@ def write_animation(family, kind, clip_specs, bones):
             f = k / 4.0
             t = dur * f
             bone = bones[(ci + k) % len(bones)]
-            amp = 1.6 if clip in ("call", "sting", "flee", "scatter") else 0.6
+            amp = (1.6 if clip in ("call", "sting", "flee", "scatter", "attack", "death") else 0.6) * amp_scale
             lines += [
                 "                (",
                 f"                    time: {round(t, 3)},",
@@ -484,6 +528,124 @@ def append_manifest(path, entries, close_marker):
     text = text[:pos] + block + "\n" + text[pos:]
     write_lf(path, text)
 
+PROP_DIR = VOX_DIR / "props"
+PROP_TEX_DIR = TEX_DIR / "props"
+
+def make_prop_assets(name, kind, palette, seed):
+    dark, mid, deep, glow = palette
+    vox = {}
+    h = 6 + seed % 5
+    if kind == "brazier":
+        ellipsoid(vox, 6, 6, 1, 4, 4, 1, deep)
+        for z in range(2, 2 + h):
+            vox[(5, 5, z)] = mid
+            vox[(7, 7, z)] = dark
+        ellipsoid(vox, 6, 6, 2 + h, 3, 3, 2, glow)
+    elif kind == "mural":
+        for x in range(12):
+            for z in range(9):
+                if (x + z + seed) % 3 != 0:
+                    vox[(x, 0, z)] = mid if (x * z + seed) % 4 else glow
+                if (x + seed) % 4 == 0:
+                    vox[(x, 1, z)] = dark
+    elif kind == "statue":
+        ellipsoid(vox, 5, 5, 2, 3, 3, 2, deep)
+        for z in range(4, 10 + seed % 4):
+            for x, y in [(4, 5), (6, 5), (5, 4), (5, 6)]:
+                vox[(x, y, z)] = mid if z % 2 else dark
+        ellipsoid(vox, 5, 5, 3 + h, 2, 2, 2, glow if seed % 2 else mid)
+    elif kind == "throne":
+        for x in range(3, 9):
+            for z in range(1, 5):
+                vox[(x, 4, z)] = dark
+        for z in range(5, 10 + seed % 3):
+            vox[(3, 4, z)] = mid
+            vox[(8, 4, z)] = mid
+        vox[(5, 4, 8)] = glow
+    elif kind == "altar":
+        ellipsoid(vox, 6, 6, 1, 6, 6, 1, deep)
+        for x in range(2, 11):
+            for y in range(2, 11):
+                if (x + y + seed) % 4 == 0:
+                    vox[(x, y, 2)] = glow
+                vox[(x, y, 3)] = mid if (x + seed) % 2 else dark
+    elif kind == "pillar":
+        for z in range(1, 13 + seed % 5):
+            for x in range(3, 7):
+                for y in range(3, 7):
+                    vox[(x, y, z)] = mid if (z + seed) % 3 else dark
+        ellipsoid(vox, 5, 5, 3 + h, 3, 3, 2, glow)
+    elif kind == "lever":
+        ellipsoid(vox, 5, 5, 1, 4, 4, 1, deep)
+        for z in range(2, 8):
+            vox[(5, 5, z)] = mid
+        for t in range(4):
+            vox[(5 + t, 5, 7 + t)] = glow if t == 3 else dark
+    elif kind == "house":
+        for z in range(1, 9):
+            for x in range(1, 12):
+                for y in range(1, 10):
+                    if z in (1, 8) or x in (1, 11) or y in (1, 9):
+                        vox[(x, y, z)] = mid if (x + y + z + seed) % 3 else dark
+        for z in range(9, 13):
+            for x in range(2 + z - 9, 11 - (z - 9)):
+                vox[(x, 5, z)] = deep
+    elif kind == "dock":
+        for x in range(1, 16):
+            for y in range(2, 8):
+                if (x + seed) % 3:
+                    vox[(x, y, 2)] = mid if (x + y) % 2 else dark
+                if x % 5 == 0:
+                    for z in range(0, 3):
+                        vox[(x, 2, z)] = deep
+    elif kind == "market":
+        for x in range(2, 13):
+            for y in range(2, 10):
+                for z in range(1, 6):
+                    if z in (1, 5) or x in (2, 12) or y in (2, 9):
+                        vox[(x, y, z)] = glow if (x + y + z + seed) % 5 == 0 else mid
+        vox[(6, 5, 7)] = dark
+    elif kind == "net_rack":
+        for x in range(2, 12):
+            vox[(x, 5, 2)] = dark
+            for z in range(3, 7):
+                if (x + z + seed) % 2:
+                    vox[(x, 5, z)] = mid
+    elif kind == "drying_rack":
+        for x in range(2, 12):
+            vox[(x, 5, 2)] = dark
+            for z in range(3, 6):
+                vox[(x, 5, z)] = glow if (x + seed) % 3 else mid
+    elif kind == "lighthouse":
+        for z in range(1, 18 + seed % 4):
+            r = 4 - z // 6
+            for x in range(5 - r, 6 + r):
+                for y in range(5 - r, 6 + r):
+                    if (x - 5) ** 2 + (y - 5) ** 2 <= r * r + 1:
+                        vox[(x, y, z)] = glow if z % 5 == 0 else (mid if (z + seed) % 2 else dark)
+        ellipsoid(vox, 5, 5, 19 + seed % 3, 2, 2, 2, glow)
+    else:
+        ellipsoid(vox, 6, 6, 4, 4 + seed % 3, 4, 3 + seed % 2, mid)
+        vox[(6, 6, 8)] = glow
+    if not vox:
+        ellipsoid(vox, 5, 5, 4, 3, 3, 3, mid)
+    write_vox(PROP_DIR / f"{name}.vox", vox)
+    PROP_TEX_DIR.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(hashlib.sha256(f"prop:{name}".encode()).hexdigest())
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    base_c = (mid[0], mid[1], mid[2], 255)
+    for y in range(64):
+        for x in range(64):
+            if (x // 8 + y // 8 + seed) % 3 == 0:
+                n = rng.randint(-18, 18)
+                img.putpixel((x, y), (clamp(mid[0] + n), clamp(mid[1] + n), clamp(mid[2] + n), 255))
+            elif (x + y + seed) % 17 == 0:
+                img.putpixel((x, y), (glow[0], glow[1], glow[2], 255))
+    d.rectangle((2, 2, 61, 61), outline=(dark[0], dark[1], dark[2], 255), width=2)
+    img.save(PROP_TEX_DIR / f"{name}.png")
+
+
 def main():
     # Items + icons
     i18n_lines = []
@@ -491,7 +653,10 @@ def main():
     ftl_lines = []
     for iid, name, desc, quality in DROPS:
         leaf = iid.rsplit(".", 1)[1]
-        write_lf(ITEM_DIR / f"{leaf}.ron", item_ron(name, desc, quality))
+        sub = iid.split(".")[-2]
+        target_dir = COMMON / "items" / "ocean" / sub
+        target_dir.mkdir(parents=True, exist_ok=True)
+        write_lf(target_dir / f"{leaf}.ron", item_ron(name, desc, quality))
         key = "ocean-life-" + leaf.replace("_", "-")
         i18n_lines.append(f'        Simple({ron_str(iid)}): {ron_str(key)},')
         ftl_lines.append(f"{key} = {name}\n    .desc = {desc}\n")
@@ -537,21 +702,32 @@ def main():
          dmin, dmax, drops, rule) = entry
         write_vox(VOX_DIR / f"{lid}.vox", make_model(lid, kind, palette))
         make_texture(lid, palette)
+        seed = int(hashlib.sha256(f"anim:{lid}".encode()).hexdigest()[:8], 16)
+        speed = 0.75 + (seed % 60) / 100.0
         if kind == "fish":
-            clips = [("idle", 2.0, True), ("swim", 1.0, True), ("flee", 0.6, True), ("scatter", 0.45, False)]
-            bones = ["root", "head", "tail", "fin"]
+            clips = [("idle", round(2.0 * speed, 3), True), ("swim", round(0.9 * speed, 3), True),
+                     ("turn", round(0.55 * speed, 3), False), ("attack", round(0.5 * speed, 3), False),
+                     ("death", round(1.1 * speed, 3), False)]
+            bones = ["root", "head", "jaw", "tail", "fin"]
         elif kind == "plant":
-            clips = [("idle", 3.0, True), ("sway", 2.4, True)]
-            bones = ["root", "stalk", "leaf"]
+            clips = [("idle", round(3.0 * speed, 3), True), ("swim", round(2.4 * speed, 3), True),
+                     ("sway", round(2.1 * speed, 3), True), ("death", round(1.2 * speed, 3), False)]
+            bones = ["root", "stalk", "leaf", "frond"]
         elif kind == "jellyfish":
-            clips = [("idle", 2.6, True), ("drift", 3.4, True), ("sting", 0.5, False)]
-            bones = ["root", "bell", "tentacle_a", "tentacle_b"]
+            clips = [("idle", round(2.6 * speed, 3), True), ("swim", round(2.0 * speed, 3), True),
+                     ("turn", round(1.0 * speed, 3), False), ("attack", round(0.5 * speed, 3), False),
+                     ("death", round(1.3 * speed, 3), False)]
+            bones = ["root", "bell", "tentacle_a", "tentacle_b", "tentacle_c"]
         elif kind == "whale":
-            clips = [("idle", 3.6, True), ("swim", 2.2, True), ("surface", 1.8, False), ("call", 2.4, False)]
-            bones = ["root", "head", "spine", "tail", "fin"]
+            clips = [("idle", round(3.6 * speed, 3), True), ("swim", round(2.1 * speed, 3), True),
+                     ("turn", round(1.7 * speed, 3), False), ("attack", round(1.2 * speed, 3), False),
+                     ("death", round(2.2 * speed, 3), False)]
+            bones = ["root", "head", "jaw", "spine", "tail", "fluke"]
         else:
-            clips = [("idle", 1.8, True), ("glide", 2.2, True), ("flap", 0.8, True), ("cry", 0.7, False)]
-            bones = ["root", "head", "wing_l", "wing_r"]
+            clips = [("idle", round(1.8 * speed, 3), True), ("swim", round(1.5 * speed, 3), True),
+                     ("turn", round(0.8 * speed, 3), False), ("attack", round(0.6 * speed, 3), False),
+                     ("death", round(1.0 * speed, 3), False)]
+            bones = ["root", "head", "beak", "wing_l", "wing_r"]
         write_animation(lid, kind, clips, bones)
         loot_id = f"common.loot_tables.ocean_life.{lid}"
         loot_entries = []
@@ -573,13 +749,25 @@ def main():
                  "    inventory: (\n        loadout: FromBody,\n    ),\n"
                  f"    scale: {scale},\n"
                  "    meta: [],\n)\n")
-        sound_keys = {
-            "fish": ["fish_swim", "fish_flee", "fish_scatter"],
-            "plant": ["kelp_sway", "coral_bubble"],
-            "jellyfish": ["jelly_drift", "jelly_sting"],
-            "whale": ["whale_call", "whale_surface"],
-            "bird": ["bird_cry", "fish_flee"],
-        }[kind]
+        # Every species has its own sound files, tuned from its id hash.
+        sound_keys = [f"{lid}_swim", f"{lid}_turn", f"{lid}_death"]
+        if kind != "plant":
+            sound_keys.append(f"{lid}_attack")
+        base_hz = 70.0 + (seed % 520)
+        for snd in sound_keys:
+            noisy = "swim" in snd or "attack" in snd
+            hz = base_hz * (0.75 if "swim" in snd else 1.15 if "attack" in snd else 1.0)
+            make_sound(snd, hz, noisy, dur=0.5 + (seed % 5) * 0.12)
+            variant = "OceanLife" + "".join(p.capitalize() for p in snd.split("_"))
+            sfx_lines += [
+                f"    {variant}: (",
+                "        files: [",
+                f'            "voxygen.audio.sfx.ocean_life.{snd}",',
+                "        ],",
+                "        threshold: 0.0,",
+                "        subtitle: None,",
+                "    ),",
+            ]
         sounds = [f"voxygen.audio.sfx.ocean_life.{s}" for s in sound_keys]
         line = (
             "    (\n"
@@ -718,6 +906,66 @@ def main():
         pos = group_text.find("        ],")
         group_text = group_text[:pos] + f'            "{rid}",\n' + group_text[pos:]
     write_lf(RECIPE_GROUP, group_text)
+
+    # Prison cell loot table for drowned city keys.
+    write_lf(
+        COMMON / "loot_tables" / "ocean" / "chests" / "prison_cell.ron",
+        loot_ron([
+            ("common.items.ocean.dive_finds.cell_key", 1, 1, 1.0),
+            ("common.items.ocean.drops.drowned_guard_token", 1, 2, 0.5),
+        ]),
+    )
+    # Cooking recipes for deep trench and market catch.
+    cook_recipes = [
+        ("ocean_life_vent_worm_skillet", "common.items.food.fish.blue_mackerel_cooked",
+         [("common.items.ocean.dive_finds.vent_worm_meat", 1), ("common.items.food.fish.blue_mackerel", 1)]),
+        ("ocean_life_blind_fish_stew", "common.items.food.fish.sea_sprat_cooked",
+         [("common.items.ocean.dive_finds.blind_fish", 1), ("common.items.food.fish.sea_sprat", 1)]),
+        ("ocean_life_abyss_stalker_steak", "common.items.food.fish.storm_marlin_cooked",
+         [("common.items.ocean.dive_finds.abyss_stalker_tooth", 1), ("common.items.food.fish.storm_marlin", 1)]),
+    ]
+    recipe_map = RECIPE_MAP.read_text(encoding="utf-8")
+    for rid, out_id, inputs in cook_recipes:
+        if f'"{rid}":' in recipe_map:
+            continue
+        block = (
+            f'    "{rid}": (\n'
+            f'        output: ("{out_id}", 1),\n'
+            "        inputs: [\n"
+            + "\n".join(f'            (Item("{i}"), {n}, false),' for i, n in inputs) + "\n"
+            "        ],\n"
+            "        era: Stone,\n"
+            "        craft_sprite: Some(CookingPot),\n"
+            "    ),\n"
+        )
+        pos = recipe_map.rstrip().rfind("}")
+        recipe_map = recipe_map[:pos] + block + recipe_map[pos:]
+    write_lf(RECIPE_MAP, recipe_map)
+    group_text = RECIPE_GROUP.read_text(encoding="utf-8")
+    for rid, _, _ in cook_recipes:
+        if f'"{rid}"' in group_text:
+            continue
+        pos = group_text.find("        ],")
+        group_text = group_text[:pos] + f'            "{rid}",\n' + group_text[pos:]
+    write_lf(RECIPE_GROUP, group_text)
+
+    # City props and unique per-village building models/textures.
+    prop_kinds = [
+        ("prop_brazier", "brazier"), ("prop_mural_tide", "mural"),
+        ("prop_statue_guardian", "statue"), ("prop_throne", "throne"),
+        ("prop_altar", "altar"), ("prop_pillar", "pillar"),
+        ("prop_lever", "lever"), ("prop_chest", "chest"),
+    ]
+    for i, (pname, pkind) in enumerate(prop_kinds):
+        seed = int(hashlib.sha256(pname.encode()).hexdigest()[:8], 16)
+        palette = ((46 + i * 7, 82 + i * 3, 96), (96 + i * 11, 144, 150), (24, 46, 66), (120, 232, 222))
+        make_prop_assets(pname, pkind, palette, seed)
+    for vi, (vid, _vname, _zone, _workers) in enumerate(VILLAGES):
+        for part_i, part_kind in enumerate(["house", "dock", "market", "net_rack", "drying_rack", "lighthouse"]):
+            pname = f"village_{vid}_{part_kind}"
+            seed = int(hashlib.sha256(pname.encode()).hexdigest()[:8], 16) + vi * 97 + part_i * 13
+            palette = ((44 + vi * 21, 74 + vi * 13, 70 + part_i * 8), (116 + vi * 17, 136, 112), (30 + part_i * 4, 42, 54), (232, 196, 96))
+            make_prop_assets(pname, part_kind, palette, seed)
 
     append_marker(MOB_ART, "    // >>> OCEAN_LIFE", "    // <<< OCEAN_LIFE", art_lines, "]")
     append_marker(SFX_RON, "    // >>> OCEAN_LIFE", "    // <<< OCEAN_LIFE", sfx_lines, "}")

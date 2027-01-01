@@ -2735,12 +2735,15 @@ impl Site {
             min: Vec2::broadcast(-size),
             max: Vec2::broadcast(size),
         };
+        let variant = ((origin.x.unsigned_abs() + origin.y.unsigned_abs())
+            % common::ocean::CITY_VARIANTS as u32) as u8;
         let city = plot::SunkenCity::generate(
             land,
             &mut reseed(&mut rng),
             &site,
             aabr,
             city_id,
+            variant,
         );
         let city_alt = city.alt;
         let plot = site.create_plot(Plot {

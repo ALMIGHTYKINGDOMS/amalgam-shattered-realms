@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Heat Suit",
+    legacy_description: "A heat-shielded suit that cuts the burn of hot trench vents to a quarter.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

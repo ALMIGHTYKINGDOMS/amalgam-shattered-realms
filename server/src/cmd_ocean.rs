@@ -1,0 +1,801 @@
+//! Player commands for ocean play until dedicated UI exists: `/fish`, `/net`,
+//! `/dive`, `/trophy`, `/recipes`, `/cook`, `/use` and `/lever`.
+
+use common::{
+    comp::{
+        self, ChatType, Content, Inventory, InventoryUpdateBuffer, InventoryUpdateEvent, Item,
+        inventory::{
+            item::{AbilityMap, MaterialStatManifest},
+            slot::InvSlotId,
+        },
+    },
+    ocean::{self, VaultOutcome},
+    ocean_fishing::{self, Catch, NetState, OCEAN_COOKING_RECIPES},
+    ocean_trench,
+    ocean_weather,
+    resources::ProgramTime,
+    uid::Uid,
+};
+use common_net::msg::ServerGeneral;
+use common_state::BlockChange;
+use specs::{Join, WorldExt};
+use std::num::NonZeroU32;
+use vek::{Rgb, Vec2, Vec3};
+
+use common::cmd::ServerChatCommand;
+use crate::{
+    Server,
+    sys::ocean::{OceanState, PendingCast},
+};
+
+type CmdResult<T> = Result<T, Content>;
+
+fn reply(server: &mut Server, client: specs::Entity, msg: impl Into<String>) {
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(msg.into())),
+    );
+}
+
+fn uid_of(server: &Server, target: specs::Entity) -> CmdResult<Uid> {
+    server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(target)
+        .copied()
+        .ok_or_else(|| Content::Plain("This command needs a player entity.".to_string()))
+}
+
+fn pos_of(server: &Server, target: specs::Entity) -> CmdResult<Vec3<f32>> {
+    server
+        .state
+        .ecs()
+        .read_storage::<comp::Pos>()
+        .get(target)
+        .map(|p| p.0)
+        .ok_or_else(|| Content::Plain("This command needs a position.".to_string()))
+}
+
+fn has_item(inv: &Inventory, id: &str) -> bool {
+    inv.slots()
+        .flatten()
+        .any(|item| item.item_definition_id().itemdef_id() == Some(id))
+}
+
+fn item_count(inv: &Inventory, id: &str) -> u32 {
+    inv.slots()
+        .flatten()
+        .filter(|item| item.item_definition_id().itemdef_id() == Some(id))
+        .map(|item| item.amount())
+        .sum()
+}
+
+fn take_items(
+    inv: &mut Inventory,
+    id: &str,
+    mut need: u32,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) -> bool {
+    if item_count(inv, id) < need {
+        return false;
+    }
+    let ids: Vec<InvSlotId> = inv
+        .slots_with_id()
+        .filter_map(|(sid, slot)| {
+            slot.as_ref()
+                .filter(|item| item.item_definition_id().itemdef_id() == Some(id))
+                .map(|_| sid)
+        })
+        .collect();
+    for sid in ids {
+        if need == 0 {
+            break;
+        }
+        let amount = inv
+            .slots_with_id()
+            .find_map(|(sid2, slot)| {
+                (sid2 == sid)
+                    .then(|| slot.as_ref().map(|item| item.amount()))
+                    .flatten()
+            })
+            .unwrap_or(0);
+        if amount == 0 {
+            continue;
+        }
+        let take = need.min(amount);
+        if let Some(nz) = NonZeroU32::new(take)
+            && inv.take_amount(sid, nz, ability_map, msm).is_some()
+        {
+            need -= take;
+        }
+    }
+    need == 0
+}
+
+fn give_item(server: &mut Server, target: specs::Entity, id: &str, amount: u32) -> bool {
+    let Ok(mut item) = Item::new_from_asset(id) else {
+        return false;
+    };
+    if item.set_amount(amount).is_err() {
+        // Non-stackable item: push copies one at a time.
+        let mut all = true;
+        for _ in 0..amount {
+            let Ok(copy) = Item::new_from_asset(id) else {
+                return false;
+            };
+            let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+            let Some(mut inv) = storages.get_mut(target) else {
+                return false;
+            };
+            if inv.push(copy).is_err() {
+                all = false;
+                break;
+            }
+        }
+        if all {
+            if let Some(buf) = server
+                .state
+                .ecs_mut()
+                .write_storage::<InventoryUpdateBuffer>()
+                .get_mut(target)
+            {
+                buf.push(InventoryUpdateEvent::Craft);
+            }
+        }
+        return all;
+    }
+    let ok = {
+        let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+        let Some(mut inv) = storages.get_mut(target) else {
+            return false;
+        };
+        inv.push(item).is_ok()
+    };
+    if ok {
+        if let Some(buf) = server
+            .state
+            .ecs_mut()
+            .write_storage::<InventoryUpdateBuffer>()
+            .get_mut(target)
+        {
+            buf.push(InventoryUpdateEvent::Craft);
+        }
+    }
+    ok
+}
+
+fn record_and_give(server: &mut Server, client: specs::Entity, target: specs::Entity, catch: Catch) {
+    let uid = match uid_of(server, target) {
+        Ok(uid) => uid,
+        Err(_) => return,
+    };
+    if !give_item(server, target, &catch.item_id, 1) {
+        reply(server, client, "Your inventory is full.".to_string());
+        return;
+    }
+    let name = catch.species.replace('_', " ");
+    let msg = if catch.trophy {
+        format!("Caught {} {:.1} kg - TROPHY CATCH!", name, catch.weight_kg)
+    } else {
+        format!("Caught {} {:.1} kg", name, catch.weight_kg)
+    };
+    reply(server, client, msg);
+    let new_record = {
+        let mut state = server
+            .state
+            .ecs_mut()
+            .write_resource::<OceanState>();
+        let new_record = state.player_mut(uid).trophies.record(&catch);
+        state.save();
+        new_record
+    };
+    if new_record {
+        reply(
+            server,
+            client,
+            format!("New trophy record for {}: {:.1} kg", name, catch.weight_kg),
+        );
+    }
+}
+
+pub fn handle_fish(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let pos = pos_of(server, target)?;
+    let now = server.state().get_program_time();
+    {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        if state.player(uid).is_some_and(|p| p.cast.is_some()) {
+            return Err(Content::Plain("You already have a line in the water.".to_string()));
+        }
+    }
+    let spot = {
+        let terrain = server.state().terrain();
+        ocean_fishing::nearby_sea_water(&terrain, pos)
+    };
+    let Some((water_pos, depth, zone)) = spot else {
+        return Err(Content::Plain(
+            "No sea water within reach. Stand near the coast, a dock or a boat.".to_string(),
+        ));
+    };
+    if depth < 1.0 {
+        return Err(Content::Plain("The water is too shallow to fish here.".to_string()));
+    }
+    {
+        let mut state = server
+            .state
+            .ecs_mut()
+            .write_resource::<OceanState>();
+        state.player_mut(uid).cast = Some(PendingCast {
+            ready_at: now + 2.0,
+            zone,
+            depth,
+        });
+    }
+    reply(
+        server,
+        client,
+        format!(
+            "Cast your line into the {} water ({:.0} blocks deep at {}). Wait for the bite...",
+            zone.replace('_', " "),
+            depth,
+            water_pos
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_net(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let action = args.first().map(|s| s.to_ascii_lowercase());
+    let mode = action.as_deref().unwrap_or("toggle");
+    let mut hauled = Vec::new();
+    let mut deployed_state = None;
+    {
+        let mut state = server
+            .state
+            .ecs_mut()
+            .write_resource::<OceanState>();
+        let runtime = state.player_mut(uid);
+        match mode {
+            "haul" => {
+                hauled = runtime.net.haul();
+                deployed_state = Some(false);
+            }
+            "deploy" => {
+                runtime.net = NetState::default();
+                runtime.net.deploy();
+                deployed_state = Some(true);
+            }
+            "status" => {
+                deployed_state = Some(runtime.net.deployed);
+            }
+            _ => {
+                if runtime.net.deployed {
+                    hauled = runtime.net.haul();
+                    deployed_state = Some(false);
+                } else {
+                    runtime.net = NetState::default();
+                    runtime.net.deploy();
+                    deployed_state = Some(true);
+                }
+            }
+        }
+    }
+    if let Some(deployed) = deployed_state {
+        let msg = if !hauled.is_empty() {
+            format!("Hauled your net with {} catch(es).", hauled.len())
+        } else if deployed {
+            "Net deployed. Sail or move to fill it; it catches every 8 seconds.".to_string()
+        } else {
+            "Net hauled in and empty.".to_string()
+        };
+        reply(server, client, msg);
+    }
+    for catch in hauled {
+        record_and_give(server, client, target, catch);
+    }
+    Ok(())
+}
+
+pub fn handle_dive(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let mut dive = false;
+    {
+        let mut state = server
+            .state
+            .ecs_mut()
+            .write_resource::<OceanState>();
+        let runtime = state.player_mut(uid);
+        runtime.dive_mode = !runtime.dive_mode;
+        dive = runtime.dive_mode;
+    }
+    let (has_bell, has_suit, has_heat) = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        let inv = inventories.get(target);
+        inv.map(|inv| {
+            (
+                has_item(inv, ocean::DIVING_BELL_ITEM_ID),
+                has_item(inv, "common.items.ocean.tools.pressure_suit"),
+                has_item(inv, "common.items.ocean.tools.heat_suit"),
+            )
+        })
+        .unwrap_or((false, false, false))
+    };
+    let safe_depth = if has_suit {
+        128.0
+    } else if has_bell {
+        ocean::BELL_MAX_DEPTH
+    } else {
+        ocean::SAFE_DIVE_DEPTH
+    };
+    let tide = ocean_weather::tide_offset(server.state().get_program_time() as f32);
+    reply(
+        server,
+        client,
+        format!(
+            "Dive mode {}. Gear: bell={}, pressure suit={}, heat suit={}. Safe depth: {:.0}. Tide offset: {:+.1} blocks. Hot vents hurt without a heat suit; past {:.0} needs a pressure suit.",
+            if dive { "ON" } else { "OFF" },
+            has_bell,
+            has_suit,
+            has_heat,
+            safe_depth,
+            tide,
+            ocean::BELL_MAX_DEPTH
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_trophy(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let lines: Option<Vec<String>> = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        state.player(uid).map(|runtime| {
+            let mut list: Vec<&Catch> = runtime.trophies.all();
+            list.sort_by(|a, b| {
+                b.weight_kg
+                    .partial_cmp(&a.weight_kg)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+            list.into_iter()
+                .map(|c| {
+                    format!(
+                        "{} {:.1} kg{}",
+                        c.species.replace('_', " "),
+                        c.weight_kg,
+                        if c.trophy { " [TROPHY]" } else { "" }
+                    )
+                })
+                .collect()
+        })
+    };
+    let Some(lines) = lines else {
+        reply(server, client, "Trophy record: no catches yet.".to_string());
+        return Ok(());
+    };
+    if lines.is_empty() {
+        reply(
+            server,
+            client,
+            "Trophy record: no catches yet. Use /fish near sea water or /net on a boat.",
+        );
+        return Ok(());
+    }
+    reply(
+        server,
+        client,
+        format!(
+            "Trophy record ({} species): {}",
+            lines.len(),
+            lines.join(", ")
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_recipes(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let _ = target;
+    let lines: Vec<String> = OCEAN_COOKING_RECIPES
+        .iter()
+        .map(|r| {
+            let inputs = r
+                .inputs
+                .iter()
+                .map(|(id, n)| {
+                    format!("{}x{}", id.rsplit('.').next().unwrap_or(id), n)
+                })
+                .collect::<Vec<_>>()
+                .join(" + ");
+            format!("{} -> {}", r.id, inputs)
+        })
+        .collect();
+    reply(
+        server,
+        client,
+        format!("Ocean cooking recipes: {}", lines.join("; ")),
+    );
+    Ok(())
+}
+
+pub fn handle_cook(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(recipe_id) = args.first() else {
+        return handle_recipes(server, client, target, args, &ServerChatCommand::Recipes);
+    };
+    let recipe = ocean_fishing::ocean_recipe(recipe_id)
+        .ok_or_else(|| Content::Plain(format!("Unknown ocean recipe '{}'. Use /recipes.", recipe_id)))?;
+    let (ability_map, msm) = {
+        let ecs = server.state.ecs();
+        (
+            (&*ecs.read_resource::<AbilityMap>()).clone(),
+            (&*ecs.read_resource::<MaterialStatManifest>()).clone(),
+        )
+    };
+    {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        let inv = inventories
+            .get(target)
+            .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
+        for (id, need) in recipe.inputs {
+            if item_count(inv, id) < *need {
+                return Err(Content::Plain(format!(
+                    "Missing {} x{} for {}.",
+                    id.rsplit('.').next().unwrap_or(id),
+                    need,
+                    recipe.id
+                )));
+            }
+        }
+    }
+    {
+        let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+        let mut inv = storages
+            .get_mut(target)
+            .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
+        for (id, need) in recipe.inputs {
+            if !take_items(&mut inv, id, *need, &ability_map, &msm) {
+                return Err(Content::Plain(format!("Could not take {} from your inventory.", id)));
+            }
+        }
+    }
+    if !give_item(server, target, recipe.output, 1) {
+        return Err(Content::Plain("Your inventory is full.".to_string()));
+    }
+    reply(
+        server,
+        client,
+        format!(
+            "Cooked {} ({}).",
+            recipe.id,
+            recipe.output.rsplit('.').next().unwrap_or(recipe.output)
+        ),
+    );
+    Ok(())
+}
+
+fn city_base(city_id: &str, variant: u8, wpos: Vec2<i32>) -> Option<(ocean::SunkenCityLayout, Vec3<i32>)> {
+    let layout = ocean::generate_city_variant(city_id, variant)?;
+    let floor_z = world::config::CONFIG.sea_level as i32
+        - ocean::city_by_id(city_id).map_or(16, |d| d.depth);
+    let base = Vec3::new(
+        wpos.x - layout.bounds.x / 2,
+        wpos.y - layout.bounds.y / 2,
+        floor_z,
+    );
+    Some((layout, base))
+}
+
+fn nearest_city_layout(
+    server: &Server,
+    pos: Vec3<f32>,
+) -> Option<(String, ocean::SunkenCityLayout, Vec3<i32>, u8)> {
+    let mut best: Option<(f32, String, ocean::SunkenCityLayout, Vec3<i32>, u8)> = None;
+    for city in server.world().ocean_cities() {
+        for variant in 0..ocean::CITY_VARIANTS {
+            if let Some((layout, base)) = city_base(city.city_id, variant, city.wpos) {
+                let center = base.map(|e| e as f32) + Vec3::new(layout.bounds.x as f32 / 2.0, layout.bounds.y as f32 / 2.0, 0.0);
+                let dist = Vec2::new(pos.x - center.x, pos.y - center.y).magnitude();
+                if best.as_ref().is_none_or(|(bd, _, _, _, _)| dist < *bd) {
+                    best = Some((
+                        dist,
+                        format!("{}:v{}", city.city_id, variant),
+                        layout,
+                        base,
+                        variant,
+                    ));
+                }
+            }
+        }
+    }
+    best.and_then(|(dist, key, layout, base, variant)| {
+        (dist < 120.0).then_some((key, layout, base, variant))
+    })
+}
+
+fn city_vault_state(server: &mut Server, city_key: &str, layout: &ocean::SunkenCityLayout) -> VaultOutcomeCheck {
+    let Some(vault) = &layout.vault else {
+        return VaultOutcomeCheck::None;
+    };
+    let mut state = server
+        .state
+        .ecs_mut()
+        .write_resource::<OceanState>();
+    let entry = state
+        .vaults
+        .entry(city_key.to_owned())
+        .or_insert_with(|| ocean::VaultState::new(vault.sequence.clone()));
+    VaultOutcomeCheck::Vault(entry.clone())
+}
+
+enum VaultOutcomeCheck {
+    None,
+    Vault(ocean::VaultState),
+}
+
+pub fn handle_lever(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = pos_of(server, target)?;
+    let Some((city_key, layout, base, variant)) = nearest_city_layout(server, pos) else {
+        return Err(Content::Plain("No drowned city vault within reach.".to_string()));
+    };
+    let Some(vault) = &layout.vault else {
+        return Err(Content::Plain("This city has no sealed vault.".to_string()));
+    };
+    let lever_index = if let Some(index) = args.first().and_then(|s| s.parse::<usize>().ok()) {
+        index
+    } else {
+        // Pick the lever nearest the player.
+        vault
+            .levers
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                let pa = base + **a;
+                let pb = base + **b;
+                let da = Vec2::new(pos.x - pa.x as f32, pos.y - pa.y as f32).magnitude();
+                let db = Vec2::new(pos.x - pb.x as f32, pos.y - pb.y as f32).magnitude();
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(i, _)| i)
+            .unwrap_or(0)
+    };
+    if lever_index >= vault.levers.len() {
+        return Err(Content::Plain(format!("Lever index must be 0..{}.", vault.levers.len() - 1)));
+    }
+    let lever_pos = base + vault.levers[lever_index];
+    let dist = Vec2::new(pos.x - lever_pos.x as f32, pos.y - lever_pos.y as f32).magnitude();
+    if dist > 12.0 {
+        return Err(Content::Plain("Move closer to the vault levers.".to_string()));
+    }
+    let outcome = {
+        let mut state = server
+            .state
+            .ecs_mut()
+            .write_resource::<OceanState>();
+        let vault_state = state
+            .vaults
+            .entry(city_key.clone())
+            .or_insert_with(|| ocean::VaultState::new(vault.sequence.clone()));
+        vault_state.pull(lever_index)
+    };
+    let msg = match outcome {
+        VaultOutcome::Progress => "The lever clicks. The vault mechanism moves.".to_string(),
+        VaultOutcome::Open => {
+            let door = base + vault.door_pos;
+            server
+                .state
+                .ecs_mut()
+                .write_resource::<BlockChange>()
+                .set(door, common::terrain::Block::air(common::terrain::SpriteKind::Empty));
+            server
+                .state
+                .ecs_mut()
+                .write_resource::<BlockChange>()
+                .set(door + Vec3::unit_z(), common::terrain::Block::air(common::terrain::SpriteKind::Empty));
+            format!("The vault opens! Use /use at the treasury chest in this city ({variant}) to loot it.")
+        }
+        VaultOutcome::Reset => "The wrong lever resets the vault sequence.".to_string(),
+    };
+    reply(server, client, msg);
+    Ok(())
+}
+
+pub fn handle_use(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = pos_of(server, target)?;
+    let Some((city_key, layout, base, _variant)) = nearest_city_layout(server, pos) else {
+        return Err(Content::Plain("No drowned city feature within reach.".to_string()));
+    };
+    let p2 = Vec2::new(pos.x, pos.y);
+    let dist2 = |p: Vec3<i32>| {
+        Vec2::new(p.x as f32 - p2.x, p.y as f32 - p2.y).magnitude()
+    };
+    // Levers before chests, so standing at a lever pulls it.
+    if let Some(vault) = &layout.vault {
+        if let Some((idx, lever)) = vault
+            .levers
+            .iter()
+            .enumerate()
+            .map(|(i, l)| (i, base + *l))
+            .filter(|(_, p)| dist2(*p) <= 8.0)
+            .min_by(|(_, a), (_, b)| {
+                dist2(*a)
+                    .partial_cmp(&dist2(*b))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+        {
+            return handle_lever(
+                server,
+                client,
+                target,
+                vec![idx.to_string()],
+                &ServerChatCommand::Lever,
+            );
+        }
+    }
+    // Prison cell / key.
+    if let Some(cell) = layout
+        .prison_cells
+        .iter()
+        .find(|c| dist2(base + c.pos) <= 8.0 || dist2(base + c.key_chest_pos) <= 8.0)
+    {
+        let has_key = {
+            let ecs = server.state.ecs();
+            ecs.read_storage::<Inventory>()
+                .get(target)
+                .is_some_and(|inv| has_item(inv, "common.items.ocean.dive_finds.cell_key"))
+        };
+        if !has_key {
+            return Err(Content::Plain(
+                "The cell is locked. Find a Drowned Cell Key in a prison key chest.".to_string(),
+            ));
+        }
+        let (ability_map, msm) = {
+            let ecs = server.state.ecs();
+            (
+                (&*ecs.read_resource::<AbilityMap>()).clone(),
+                (&*ecs.read_resource::<MaterialStatManifest>()).clone(),
+            )
+        };
+        {
+            let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+            if let Some(mut inv) = storages.get_mut(target) {
+                take_items(&mut inv, "common.items.ocean.dive_finds.cell_key", 1, &ability_map, &msm);
+            }
+        }
+        reply(server, client, "You unlock the prison cell with the Drowned Cell Key.");
+        return Ok(());
+    }
+    // Chests.
+    if let Some((chest, position)) = layout
+        .chests
+        .iter()
+        .map(|c| (c, base + c.pos))
+        .filter(|(_, p)| dist2(*p) <= 12.0)
+        .min_by(|(_, a), (_, b)| {
+            dist2(*a)
+                .partial_cmp(&dist2(*b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+    {
+        let key = format!("{}:{}:{}:{}:{}", city_key, chest.pos.x, chest.pos.y, chest.pos.z, chest.loot_table);
+        if chest.room_id.starts_with("treasury") {
+            let open = {
+                let state = server.state.ecs().read_resource::<OceanState>();
+                state
+                    .vaults
+                    .get(&city_key)
+                    .is_some_and(|v| v.open)
+            };
+            if !open {
+                return Err(Content::Plain(
+                    "The treasury chest is behind the sealed vault. Pull the three levers in the right order."
+                        .to_string(),
+                ));
+            }
+        }
+        {
+            let state = server.state.ecs().read_resource::<OceanState>();
+            if state.opened_chests.contains(&key) {
+                return Err(Content::Plain("This chest is already empty.".to_string()));
+            }
+        }
+        let roll = {
+            use rand::RngExt;
+            rand::rng().random::<f32>()
+        };
+        let loot = ocean::roll_city_chest(&chest.loot_table, roll);
+        let mut given = Vec::new();
+        for (id, amount) in loot {
+            if give_item(server, target, &id, amount) {
+                given.push(format!("{} x{}", id.rsplit('.').next().unwrap_or(&id), amount));
+            }
+        }
+        if given.is_empty() {
+            return Err(Content::Plain("Your inventory is full.".to_string()));
+        }
+        {
+            let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+            state.opened_chests.insert(key);
+            state.save();
+        }
+        reply(
+            server,
+            client,
+            format!("Opened the {} chest: {}.", chest.room_id, given.join(", ")),
+        );
+        return Ok(());
+    }
+    // Arena altar.
+    if let Some(arena) = &layout.arena {
+        let center = base + arena.center;
+        if dist2(center) <= (arena.radius + 6) as f32 {
+            reply(
+                server,
+                client,
+                "The glow-coral altar hums. The Leviathan guardian rises in the sanctum arena - be ready to fight!"
+                    .to_string(),
+            );
+            return Ok(());
+        }
+    }
+    Err(Content::Plain(
+        "Nothing to use here. Stand near a chest, prison cell, lever or altar in a drowned city."
+            .to_string(),
+    ))
+}
+
+// Keep the import used when the city layout has no vault.
+#[allow(dead_code)]
+fn _unused_vault_state(server: &mut Server, key: &str, layout: &ocean::SunkenCityLayout) {
+    let _ = city_vault_state(server, key, layout);
+}

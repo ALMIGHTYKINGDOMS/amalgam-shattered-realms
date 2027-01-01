@@ -69,7 +69,7 @@ impl<'a> System<'a> for Sys {
             outfits,
             tech_eras,
             creations,
-            _terrain_persistence,
+            terrain_persistence,
             mut updater,
             mut scheduler,
         ): Self::SystemData,

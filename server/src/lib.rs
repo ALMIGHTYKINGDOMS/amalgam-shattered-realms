@@ -13,6 +13,7 @@ pub mod chunk_generator;
 mod chunk_serialize;
 pub mod client;
 pub mod cmd;
+mod cmd_ocean;
 pub mod connection_handler;
 mod data_dir;
 pub mod error;
@@ -420,7 +421,7 @@ impl Server {
             common::survival::SurvivalStore::load_from(data_dir.join("survival.json")),
         );
         state.ecs_mut().insert(sys::play::PlayStore::default());
-        state.ecs_mut().insert(sys::ocean::OceanState::default());
+        state.ecs_mut().insert(sys::ocean::OceanState::load_from(data_dir.join("ocean_runtime.json")));
         state
             .ecs_mut()
             .insert(sys::villagers::VillagerStore::load_from(data_dir.join("villagers.json")));

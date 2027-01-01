@@ -17,6 +17,7 @@ pub struct SunkenCity {
     pub(crate) city_id: &'static str,
     pub(crate) depth: i32,
     pub(crate) alt: i32,
+    pub(crate) variant: u8,
 }
 
 impl SunkenCity {
@@ -26,6 +27,7 @@ impl SunkenCity {
         site: &Site,
         tile_aabr: Aabr<i32>,
         city_id: &'static str,
+        variant: u8,
     ) -> Self {
         let bounds = Aabr {
             min: site.tile_wpos(tile_aabr.min),
@@ -41,10 +43,13 @@ impl SunkenCity {
             city_id,
             depth,
             alt: floor_z,
+            variant,
         }
     }
 
-    pub fn layout(&self) -> Option<SunkenCityLayout> { ocean::generate_city(self.city_id) }
+    pub fn layout(&self) -> Option<SunkenCityLayout> {
+        ocean::generate_city_variant(self.city_id, self.variant)
+    }
 
     pub fn base_pos(&self, layout: &SunkenCityLayout) -> Vec3<i32> {
         Vec3::new(
@@ -114,11 +119,21 @@ impl Structure for SunkenCity {
                     .with_scale(mob.scale),
             );
         }
-        // The deep city wakes its Leviathan guardian.
+        // Lit brazier markers make the braziers easy to read from a distance.
+        for brazier in &layout.braziers {
+            painter.sprite(base + *brazier, SpriteKind::SeashellLantern);
+        }
+        // The deep city wakes its Leviathan guardian in its arena.
         if self.city_id == "abyssal_city" {
             let boss_pos = layout
-                .room("inner_sanctum")
-                .map(|room| room.origin + Vec3::new(room.size.x / 2, room.size.y / 2, 2))
+                .arena
+                .as_ref()
+                .map(|arena| arena.leviathan_spawn)
+                .or_else(|| {
+                    layout
+                        .room("inner_sanctum")
+                        .map(|room| room.origin + Vec3::new(room.size.x / 2, room.size.y / 2, 2))
+                })
                 .unwrap_or(Vec3::new(layout.bounds.x / 2, layout.bounds.y / 2, 2));
             let pos = base + boss_pos;
             let pos = Vec3::new(pos.x as f32 + 0.5, pos.y as f32 + 0.5, pos.z as f32 + 0.1);

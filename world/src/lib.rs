@@ -703,6 +703,8 @@ impl World {
         if index.features.spots {
             layer::apply_spots_to(&mut canvas, &mut dynamic_rng);
         }
+        // Deep trenches: volcanic chimneys and glowing vents on the sea floor.
+        layer::ocean_trench::apply_ocean_trench_to(&mut canvas, chunk_wpos2d, sim_chunk, chunk_pos);
         // layer::apply_coral_to(&mut canvas);
 
         // Apply site generation

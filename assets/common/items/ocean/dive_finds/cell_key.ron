@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Drowned Cell Key",
+    legacy_description: "A heavy iron key from a prison cell in the drowned city.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Uncommon,
+    tags: [],
+)

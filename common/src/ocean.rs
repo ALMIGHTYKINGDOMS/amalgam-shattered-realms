@@ -376,15 +376,97 @@ pub struct CityBlock {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityMural {
+    pub pos: Vec3<i32>,
+    pub room_id: String,
+    pub motif: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityPrisonCell {
+    pub pos: Vec3<i32>,
+    pub key_chest_pos: Vec3<i32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityVault {
+    pub door_pos: Vec3<i32>,
+    pub levers: Vec<Vec3<i32>>,
+    /// Pull order needed to open the vault, as indices into `levers`.
+    pub sequence: Vec<usize>,
+    pub loot_table: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityArena {
+    pub center: Vec3<i32>,
+    pub radius: i32,
+    pub leviathan_spawn: Vec3<i32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VaultOutcome {
+    Progress,
+    Open,
+    Reset,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VaultState {
+    pub sequence: Vec<usize>,
+    pub pulled: Vec<usize>,
+    pub open: bool,
+}
+
+impl VaultState {
+    pub fn new(sequence: Vec<usize>) -> Self {
+        Self {
+            sequence,
+            pulled: Vec::new(),
+            open: false,
+        }
+    }
+
+    /// Pull a lever. A wrong lever resets the sequence.
+    pub fn pull(&mut self, lever: usize) -> VaultOutcome {
+        if self.open {
+            return VaultOutcome::Open;
+        }
+        let expected = self.sequence.get(self.pulled.len()).copied();
+        if expected == Some(lever) {
+            self.pulled.push(lever);
+            if self.pulled.len() == self.sequence.len() {
+                self.open = true;
+                VaultOutcome::Open
+            } else {
+                VaultOutcome::Progress
+            }
+        } else {
+            self.pulled.clear();
+            VaultOutcome::Reset
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SunkenCityLayout {
     pub city_id: String,
     pub name: String,
     pub depth: i32,
+    pub variant: u8,
     pub bounds: Vec3<i32>,
     pub rooms: Vec<CityRoom>,
     pub chests: Vec<CityChest>,
     pub spawns: Vec<CitySpawn>,
     pub blocks: Vec<CityBlock>,
+    pub braziers: Vec<Vec3<i32>>,
+    pub murals: Vec<CityMural>,
+    pub statues: Vec<Vec3<i32>>,
+    pub throne: Option<Vec3<i32>>,
+    pub altar: Option<Vec3<i32>>,
+    pub prison_cells: Vec<CityPrisonCell>,
+    pub vault: Option<CityVault>,
+    pub arena: Option<CityArena>,
 }
 
 impl SunkenCityLayout {
@@ -410,11 +492,23 @@ fn next_rand(state: &mut u64) -> u64 {
     *state >> 16
 }
 
-/// Generate a deterministic sunken city layout with rooms, blocks, chests and
-/// mob spawns.
+/// Number of layout variants for each drowned city type.
+pub const CITY_VARIANTS: u8 = 2;
+
+/// Generate the default deterministic sunken city layout (variant 0) with
+/// rooms, blocks, chests, mob spawns and interior dressing.
 pub fn generate_city(city_id: &str) -> Option<SunkenCityLayout> {
+    generate_city_variant(city_id, 0)
+}
+
+fn generate_city_base(city_id: &str, variant: u8) -> Option<SunkenCityLayout> {
     let def = city_by_id(city_id)?;
-    let mut rng = id_rng(city_id);
+    let seed = if variant == 0 {
+        city_id.to_owned()
+    } else {
+        format!("{city_id}:v{variant}")
+    };
+    let mut rng = id_rng(&seed);
     let (sx, sy) = def.size;
     let mut rooms = Vec::new();
     let mut blocks = Vec::new();
@@ -538,12 +632,228 @@ pub fn generate_city(city_id: &str) -> Option<SunkenCityLayout> {
         city_id: def.id.clone(),
         name: def.name.clone(),
         depth: def.depth,
+        variant: 0,
         bounds,
         rooms,
         chests,
         spawns,
         blocks,
+        braziers: Vec::new(),
+        murals: Vec::new(),
+        statues: Vec::new(),
+        throne: None,
+        altar: None,
+        prison_cells: Vec::new(),
+        vault: None,
+        arena: None,
     })
+}
+
+fn mirror_x(pos: Vec3<i32>, sx: i32) -> Vec3<i32> {
+    Vec3::new(sx - 1 - pos.x, pos.y, pos.z)
+}
+
+fn set_dressing_block(layout: &mut SunkenCityLayout, pos: Vec3<i32>, block: &'static str) {
+    layout.blocks.retain(|b| b.pos != pos);
+    layout.blocks.push(CityBlock { pos, block });
+}
+
+fn dress_city(layout: &mut SunkenCityLayout) {
+    let variant = layout.variant;
+    let rooms = layout.rooms.clone();
+    let mut extra_chests = Vec::new();
+    for room in &rooms {
+        let w = room.size.x;
+        let d = room.size.y;
+        if w < 7 || d < 7 {
+            continue;
+        }
+        let origin = room.origin;
+        // Lit braziers in the corners of every room (glow coral blocks).
+        for (bx, by) in [(2, 2), (w - 3, d - 3)] {
+            let pos = origin + Vec3::new(bx, by, 1);
+            set_dressing_block(layout, pos, "brine_crystal_ore");
+            layout.braziers.push(pos);
+        }
+        // A mural across the north wall with a motif that varies by variant.
+        let motif = match (variant + (room.origin.x.unsigned_abs() as u8) % 2 + (room.origin.y.unsigned_abs() as u8) % 2) % 4 {
+            0 => "tide",
+            1 => "kraken",
+            2 => "drowned_king",
+            _ => "leviathan",
+        };
+        let mural_x = w / 2;
+        for dx in -1..=1 {
+            let pos = origin + Vec3::new(mural_x + dx, d - 1, 2);
+            let block = if dx == 0 { "brain_coral_block" } else { "tube_coral_block" };
+            set_dressing_block(layout, pos, block);
+            layout.murals.push(CityMural {
+                pos,
+                room_id: room.id.clone(),
+                motif: motif.to_owned(),
+            });
+        }
+        // Statues flank the far wall, and guard the gatehouse door.
+        let statue_positions = if room.kind == "gatehouse" {
+            vec![
+                origin + Vec3::new(w / 2 - 2, 1, 1),
+                origin + Vec3::new(w / 2 + 2, 1, 1),
+            ]
+        } else {
+            vec![
+                origin + Vec3::new(2, d - 2, 1),
+                origin + Vec3::new(w - 3, d - 2, 1),
+            ]
+        };
+        for pos in statue_positions {
+            set_dressing_block(layout, pos, "sanctum_stone");
+            set_dressing_block(layout, pos + Vec3::unit_z(), "sanctum_stone");
+            layout.statues.push(pos);
+        }
+        match room.kind.as_str() {
+            "temple" => {
+                let altar = origin + Vec3::new(w / 2, d - 2, 1);
+                set_dressing_block(layout, altar, "sanctum_stone");
+                set_dressing_block(layout, altar + Vec3::unit_z(), "brine_crystal_ore");
+                layout.altar = Some(altar);
+            },
+            "barracks" => {
+                // Two prisoner cells with bars and a key chest in each.
+                for cell in 0..2 {
+                    let cx = origin.x + 2 + cell * 4;
+                    let cy = origin.y + 2;
+                    let cell_pos = Vec3::new(cx, cy, 1);
+                    for dx in 0..3 {
+                        for dz in 1..=2 {
+                            let bar = Vec3::new(cx + dx, cy, 1 + dz);
+                            if dx == 0 || dx == 2 || dz == 2 {
+                                set_dressing_block(layout, bar, "sunken_brick");
+                            }
+                        }
+                    }
+                    let key_pos = Vec3::new(cx + 3, cy + 2, 1);
+                    extra_chests.push(CityChest {
+                        pos: key_pos,
+                        loot_table: "common.loot_tables.ocean.chests.prison_cell".to_owned(),
+                        room_id: room.id.clone(),
+                    });
+                    layout.prison_cells.push(CityPrisonCell {
+                        pos: cell_pos,
+                        key_chest_pos: key_pos,
+                    });
+                }
+            },
+            "treasury" => {
+                let door_pos = origin + Vec3::new(w - 2, d / 2, 1);
+                set_dressing_block(layout, door_pos, "sanctum_stone");
+                set_dressing_block(layout, door_pos + Vec3::unit_z(), "sanctum_stone");
+                let mut levers = Vec::new();
+                for i in 0..3 {
+                    let pos = origin + Vec3::new(w / 2 - 2 + i, d - 1, 2);
+                    set_dressing_block(layout, pos, "brine_crystal_ore");
+                    levers.push(pos);
+                }
+                let sequence = if variant % 2 == 0 {
+                    vec![2, 0, 1]
+                } else {
+                    vec![1, 2, 0]
+                };
+                layout.vault = Some(CityVault {
+                    door_pos,
+                    levers,
+                    sequence,
+                    loot_table: "common.loot_tables.ocean.chests.treasury".to_owned(),
+                });
+            },
+            "inner_sanctum" => {
+                let center = origin + Vec3::new(w / 2, d / 2, 1);
+                let radius = 5;
+                for dx in -radius..=radius {
+                    for dy in -radius..=radius {
+                        if dx * dx + dy * dy <= radius * radius {
+                            let pos = origin + Vec3::new(w / 2 + dx, d / 2 + dy, 0);
+                            let block = if (dx + dy).rem_euclid(2) == 0 {
+                                "sanctum_stone"
+                            } else {
+                                "drowned_tile"
+                            };
+                            set_dressing_block(layout, pos, block);
+                        }
+                    }
+                }
+                let throne = origin + Vec3::new(w / 2, d - 2, 1);
+                set_dressing_block(layout, throne, "sanctum_stone");
+                set_dressing_block(layout, throne + Vec3::unit_z(), "sanctum_stone");
+                set_dressing_block(layout, throne + Vec3::unit_z() * 2, "brine_crystal_ore");
+                layout.throne = Some(throne);
+                // Built arena: a ring of carved pillars with glow-coral caps,
+                // a central altar stone and glow-coral light around the ring.
+                for step in 0..8 {
+                    let angle = step as f32 * std::f32::consts::TAU / 8.0;
+                    let px = (w / 2) + (angle.cos() * (radius + 1) as f32).round() as i32;
+                    let py = (d / 2) + (angle.sin() * (radius + 1) as f32).round() as i32;
+                    for dz in 1..=3 {
+                        let block = if dz == 3 { "brine_crystal_ore" } else { "sanctum_stone" };
+                        let pos = origin + Vec3::new(px, py, dz);
+                        set_dressing_block(layout, pos, block);
+                        if dz == 3 {
+                            layout.braziers.push(pos);
+                        }
+                    }
+                }
+                let arena_altar = origin + Vec3::new(w / 2, d / 2, 1);
+                set_dressing_block(layout, arena_altar, "sanctum_stone");
+                set_dressing_block(layout, arena_altar + Vec3::unit_z(), "brine_crystal_ore");
+                layout.braziers.push(arena_altar + Vec3::unit_z());
+                if layout.altar.is_none() {
+                    layout.altar = Some(arena_altar);
+                }
+                layout.arena = Some(CityArena {
+                    center,
+                    radius,
+                    leviathan_spawn: center,
+                });
+            },
+            _ => {},
+        }
+    }
+    layout.chests.extend(extra_chests);
+}
+
+/// Generate a city layout variant (0 or 1). Variant 1 mirrors the base layout
+/// and changes the mural motifs and vault lever order, so two cities of the
+/// same type never look the same.
+pub fn generate_city_variant(city_id: &str, variant: u8) -> Option<SunkenCityLayout> {
+    let mut layout = generate_city_base(city_id, variant % CITY_VARIANTS)?;
+    let variant = variant % CITY_VARIANTS;
+    layout.variant = variant;
+    if variant == 1 {
+        let sx = layout.bounds.x;
+        for room in &mut layout.rooms {
+            room.origin = Vec3::new(
+                sx - room.origin.x - room.size.x,
+                room.origin.y,
+                room.origin.z,
+            );
+            for spawn in &mut room.spawns {
+                spawn.pos = mirror_x(spawn.pos, sx);
+            }
+            if let Some(chest) = &mut room.chest {
+                chest.pos = mirror_x(chest.pos, sx);
+            }
+        }
+        for chest in &mut layout.chests {
+            chest.pos = mirror_x(chest.pos, sx);
+        }
+        for spawn in &mut layout.spawns {
+            spawn.pos = mirror_x(spawn.pos, sx);
+        }
+        for block in &mut layout.blocks {
+            block.pos = mirror_x(block.pos, sx);
+        }
+    }
+    dress_city(&mut layout);
+    Some(layout)
 }
 
 // ---------------------------------------------------------------------------
@@ -1076,6 +1386,55 @@ fn content_hash(bytes: &[u8]) -> u64 {
 }
 
 /// Full content check for ocean blocks, drops, mobs, cities and boats.
+/// Loot from a drowned city chest. `roll` is in `0..1`; each entry is
+/// `(item_id, amount)`. Keeps chest opening playable on the server without
+/// needing the full client loot UI.
+pub fn roll_city_chest(loot_table: &str, roll: f32) -> Vec<(String, u32)> {
+    let r = roll.clamp(0.0, 0.9999);
+    let mut out = Vec::new();
+    let push = |out: &mut Vec<(String, u32)>, id: &str, n: u32| {
+        out.push((id.to_owned(), n.max(1)));
+    };
+    match loot_table {
+        "common.loot_tables.ocean.chests.prison_cell" => {
+            push(&mut out, "common.items.ocean.dive_finds.cell_key", 1);
+            if r < 0.5 {
+                push(&mut out, "common.items.ocean.drops.drowned_guard_token", 1 + (r * 3.0) as u32);
+            }
+        },
+        "common.loot_tables.ocean.chests.treasury" => {
+            if r < 0.6 {
+                push(&mut out, "common.items.ocean.drops.clam_pearl", 1);
+            }
+            if r < 0.2 {
+                push(&mut out, "common.items.ocean.drops.guardian_core", 1);
+            }
+            if r < 0.5 {
+                push(&mut out, "common.items.ocean.drops.brine_crystal", 1);
+            }
+            if out.is_empty() {
+                push(&mut out, "common.items.ocean.dive_finds.ancient_coin", 1);
+            }
+        },
+        "common.loot_tables.ocean.chests.inner_sanctum" => {
+            push(&mut out, "common.items.ocean.drops.guardian_core", 1);
+            push(&mut out, "common.items.ocean.dive_finds.siren_pearl", 1);
+        },
+        _ => {
+            if r < 0.5 {
+                push(&mut out, "common.items.ocean.dive_finds.ancient_coin", 1);
+            }
+            if r < 0.35 {
+                push(&mut out, "common.items.ocean.drops.brine_crystal", 1);
+            }
+            if out.is_empty() {
+                push(&mut out, "common.items.ocean.drops.clam_pearl", 1);
+            }
+        },
+    }
+    out
+}
+
 pub fn content_errors() -> Vec<String> {
     let mut errors = Vec::new();
     let blocks = all_blocks();
@@ -1382,6 +1741,116 @@ mod tests {
         assert!(sanctum.spawns.iter().any(|spawn| spawn.mob_id == "drowned_guardian"));
         assert!(city.chests.len() > generate_city("sunken_city").unwrap().chests.len());
         assert!(city.blocks.len() > 800);
+    }
+
+    #[test]
+    fn city_variants_are_dressed_with_thrones_altars_cells_vaults_and_arena() {
+        for city_id in ["sunken_city", "abyssal_city"] {
+            let v0 = generate_city_variant(city_id, 0).expect("variant 0");
+            let v1 = generate_city_variant(city_id, 1).expect("variant 1");
+            assert_eq!(v0.variant, 0);
+            assert_eq!(v1.variant, 1);
+            assert_ne!(v0, v1, "{city_id} variants must differ");
+            assert_ne!(v0.blocks, v1.blocks, "{city_id} variants need different block layouts");
+            assert!(!v0.braziers.is_empty(), "{city_id} needs lit braziers");
+            assert!(!v1.braziers.is_empty(), "{city_id} variant 1 needs lit braziers");
+            assert!(!v0.murals.is_empty(), "{city_id} needs murals");
+            assert!(!v0.statues.is_empty(), "{city_id} needs statues");
+            assert!(!v0.prison_cells.is_empty(), "{city_id} needs prisoner cells");
+            let vault = v0.vault.as_ref().expect("treasury vault");
+            assert_eq!(vault.levers.len(), 3);
+            assert_eq!(vault.sequence.len(), 3);
+            assert!(loot_asset_path(&vault.loot_table).is_some_and(|p| p.is_file()));
+            for cell in &v0.prison_cells {
+                let chest = v0
+                    .chests
+                    .iter()
+                    .find(|c| c.pos == cell.key_chest_pos)
+                    .expect("prison cell key chest");
+                assert_eq!(chest.loot_table, "common.loot_tables.ocean.chests.prison_cell");
+                assert!(loot_asset_path(&chest.loot_table).is_some_and(|p| p.is_file()));
+            }
+            if city_id == "sunken_city" {
+                assert!(v0.altar.is_some(), "sunken temple has an altar");
+            } else {
+                assert!(v0.throne.is_some(), "abyssal sanctum has a throne");
+                let arena = v0.arena.as_ref().expect("leviathan arena");
+                assert!(arena.radius >= 4);
+                assert_eq!(arena.leviathan_spawn, arena.center);
+            }
+            for block in &v0.blocks {
+                assert!(block_for_id(block.block).is_some(), "unknown city block {}", block.block);
+            }
+            assert_eq!(v0, generate_city(city_id).unwrap(), "generate_city stays deterministic variant 0");
+        }
+        assert!(item_asset_path("common.items.ocean.dive_finds.cell_key")
+            .is_some_and(|p| p.is_file()));
+        assert!(item_asset_path("common.items.ocean.dive_finds.vent_worm_meat")
+            .is_some_and(|p| p.is_file()));
+    }
+
+    #[test]
+    fn vault_lever_sequence_opens_and_wrong_lever_resets() {
+        let city = generate_city("abyssal_city").expect("abyssal layout");
+        let vault = city.vault.as_ref().expect("vault");
+        let mut state = VaultState::new(vault.sequence.clone());
+        let wrong = (0..vault.levers.len())
+            .find(|&i| i != vault.sequence[0])
+            .expect("wrong lever");
+        assert_eq!(state.pull(wrong), VaultOutcome::Reset);
+        assert!(!state.open);
+        for (i, &lever) in vault.sequence.iter().enumerate() {
+            let outcome = state.pull(lever);
+            if i + 1 == vault.sequence.len() {
+                assert_eq!(outcome, VaultOutcome::Open);
+            } else {
+                assert_eq!(outcome, VaultOutcome::Progress);
+            }
+        }
+        assert!(state.open);
+        assert_eq!(state.pull(wrong), VaultOutcome::Open, "open vault stays open");
+        let v1 = generate_city_variant("abyssal_city", 1).unwrap();
+        assert_ne!(
+            vault.sequence,
+            v1.vault.as_ref().unwrap().sequence,
+            "vault lever order changes with the layout variant"
+        );
+    }
+
+    #[test]
+    fn city_variants_differ_beyond_a_mirror_and_arena_is_built() {
+        for city_id in ["sunken_city", "abyssal_city"] {
+            let v0 = generate_city_variant(city_id, 0).unwrap();
+            let v1 = generate_city_variant(city_id, 1).unwrap();
+            assert_ne!(v0.variant, v1.variant);
+            // Undo the mirror on v1 rooms and confirm the underlying layout still differs.
+            let sx = v1.bounds.x;
+            let unmirrored: Vec<Vec3<i32>> = v1
+                .rooms
+                .iter()
+                .map(|r| Vec3::new(sx - r.origin.x - r.size.x, r.origin.y, r.origin.z))
+                .collect();
+            let original: Vec<Vec3<i32>> = v0.rooms.iter().map(|r| r.origin).collect();
+            assert!(
+                unmirrored != original || v0.blocks.len() != v1.blocks.len(),
+                "{city_id} variants must differ beyond a flip"
+            );
+            // The inner sanctum has a built arena: ring pillars, altar and glow coral.
+            let glow = v1.blocks.iter().filter(|b| b.block == "brine_crystal_ore").count();
+            assert!(glow >= 8, "{city_id} arena and rooms need glow coral light");
+            assert!(v1.altar.is_some(), "{city_id} has an altar");
+            let base_glow = v0.blocks.iter().filter(|b| b.block == "brine_crystal_ore").count();
+            assert!(base_glow >= 8);
+            if city_id == "abyssal_city" {
+                let arena = v1.arena.as_ref().expect("arena");
+                assert!(arena.radius >= 5);
+            }
+        }
+        let prison = roll_city_chest("common.loot_tables.ocean.chests.prison_cell", 0.1);
+        assert!(prison.iter().any(|(id, _)| id.ends_with("cell_key")));
+        let treasury = roll_city_chest("common.loot_tables.ocean.chests.treasury", 0.1);
+        assert!(treasury.iter().any(|(id, _)| id.ends_with("guardian_core")));
+        assert!(!roll_city_chest("unknown", 0.2).is_empty());
     }
 
     #[test]

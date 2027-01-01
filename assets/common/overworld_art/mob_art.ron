@@ -2276,6 +2276,11 @@
 
 
 
+
+
+
+
+
     // >>> OCEAN_LIFE
         (
             id: "silver_herring",
@@ -2564,6 +2569,42 @@
             animation: "assets/common/ocean_life/animations/tern.ron",
             sound_family: "ocean_life",
             loot_table: "common.loot_tables.ocean_life.tern",
+        ),
+        (
+            id: "vent_worm",
+            name: "Vent Worm",
+            body: "clownfish",
+            group: "ocean_life",
+            archetype: "plant",
+            model: "assets/voxygen/voxel/ocean_life/vent_worm.vox",
+            texture: "assets/voxygen/texture/ocean_life/vent_worm.png",
+            animation: "assets/common/ocean_life/animations/vent_worm.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.vent_worm",
+        ),
+        (
+            id: "blind_fish",
+            name: "Blind Fish",
+            body: "clownfish",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/blind_fish.vox",
+            texture: "assets/voxygen/texture/ocean_life/blind_fish.png",
+            animation: "assets/common/ocean_life/animations/blind_fish.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.blind_fish",
+        ),
+        (
+            id: "abyss_stalker",
+            name: "Abyss Stalker",
+            body: "sandshark",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/abyss_stalker.vox",
+            texture: "assets/voxygen/texture/ocean_life/abyss_stalker.png",
+            animation: "assets/common/ocean_life/animations/abyss_stalker.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.abyss_stalker",
         ),
         (
             id: "saltmere_fisher",

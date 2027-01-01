@@ -4,17 +4,57 @@
 use common::{
     comp::{self, HealthChange, Player},
     ocean::{self, Salinity},
+    ocean_fishing::{NetState, TrophyBook},
+    ocean_trench,
+    ocean_weather::{self, TsunamiFront},
     resources::{ProgramTime, Time},
     terrain::{BlockKind, TerrainGrid},
     uid::Uid,
     vol::ReadVol,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
+use serde::{Deserialize, Serialize};
 use specs::{Entities, Join, ReadExpect, ReadStorage, WriteStorage};
-use vek::Vec3;
+use std::{
+    fs,
+    path::PathBuf,
+};
+use vek::{Vec2, Vec3};
 
-/// Runtime swim state kept per player. Not saved.
+/// Runtime fishing cast waiting to resolve.
+pub struct PendingCast {
+    pub ready_at: f64,
+    pub zone: &'static str,
+    pub depth: f32,
+}
+
+/// Playable ocean state for one player. Trophies are saved; cast/net/dive
+/// state is session state.
+#[derive(Default)]
+pub struct PlayerOceanRuntime {
+    pub cast: Option<PendingCast>,
+    pub net: NetState,
+    pub dive_mode: bool,
+    pub trophies: TrophyBook,
+    pub last_pos: Option<Vec3<f32>>,
+    pub tide_z: Option<i32>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct OceanSave {
+    #[serde(default)]
+    trophies: HashMap<String, TrophyBook>,
+}
+
+/// A running tsunami warning and front.
+pub struct TsunamiRuntime {
+    pub front: TsunamiFront,
+    pub announced: bool,
+    pub name: String,
+}
+
+/// Runtime ocean state shared by systems and player commands.
 #[derive(Default)]
 pub struct OceanState {
     swimmers: HashMap<Uid, ocean::SwimState>,
@@ -25,6 +65,57 @@ pub struct OceanState {
     pub last_boat_time: Option<f64>,
     pub last_boss_time: Option<f64>,
     pub boss_spawn_timer: f32,
+    pub players: HashMap<Uid, PlayerOceanRuntime>,
+    pub opened_chests: HashSet<String>,
+    pub vaults: HashMap<String, ocean::VaultState>,
+    pub last_runtime_time: Option<f64>,
+    pub trench_spawn_timer: f32,
+    pub tsunami: Option<TsunamiRuntime>,
+    save_path: Option<PathBuf>,
+    saved_trophies: HashMap<String, TrophyBook>,
+}
+
+impl OceanState {
+    pub fn load_from(path: PathBuf) -> Self {
+        let save = fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<OceanSave>(&text).ok())
+            .unwrap_or_default();
+        Self {
+            save_path: Some(path),
+            saved_trophies: save.trophies,
+            ..Default::default()
+        }
+    }
+
+    pub fn player_mut(&mut self, uid: Uid) -> &mut PlayerOceanRuntime {
+        if !self.players.contains_key(&uid) {
+            let mut runtime = PlayerOceanRuntime::default();
+            if let Some(trophies) = self.saved_trophies.remove(&uid.0.to_string()) {
+                runtime.trophies = trophies;
+            }
+            self.players.insert(uid, runtime);
+        }
+        self.players.get_mut(&uid).expect("player runtime inserted")
+    }
+
+    pub fn player(&self, uid: Uid) -> Option<&PlayerOceanRuntime> {
+        self.players.get(&uid)
+    }
+
+    pub fn save(&self) {
+        let Some(path) = &self.save_path else { return };
+        let mut trophies = self.saved_trophies.clone();
+        for (uid, runtime) in &self.players {
+            if !runtime.trophies.is_empty() {
+                trophies.insert(uid.0.to_string(), runtime.trophies.clone());
+            }
+        }
+        let save = OceanSave { trophies };
+        if let Ok(text) = serde_json::to_string_pretty(&save) {
+            let _ = fs::write(path, text);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -92,7 +183,7 @@ impl<'a> System<'a> for Sys {
             // Count water blocks from the head to the surface.
             let mut depth = 0.0f32;
             if submerged {
-                for dz in 1..=64 {
+                for dz in 1..=100 {
                     let sample = head_block + Vec3::unit_z() * dz;
                     if terrain
                         .get(sample)
@@ -105,14 +196,40 @@ impl<'a> System<'a> for Sys {
                     }
                 }
             }
+            // Find the sea floor below the head to get total depth and height
+            // above the floor for trench vents and pressure.
+            let mut floor_z = head_block.z;
+            let mut below = 0.0f32;
+            if submerged {
+                for dz in 1..=80 {
+                    let sample = head_block - Vec3::unit_z() * dz;
+                    if terrain
+                        .get(sample)
+                        .ok()
+                        .is_some_and(|block| block.kind() == BlockKind::Water)
+                    {
+                        below += 1.0;
+                    } else {
+                        floor_z = head_block.z - dz;
+                        break;
+                    }
+                }
+            }
+            let total_depth = depth + below + if submerged { 1.0 } else { 0.0 };
             let fresh_water = ocean::water_at(&terrain, pos.map(|e| e.floor() as i32))
                 .is_some_and(|(_, salinity)| salinity == Salinity::Fresh);
             let has_bell = inventory.slots().flatten().any(|item| {
                 item.item_definition_id().itemdef_id() == Some(ocean::DIVING_BELL_ITEM_ID)
             });
+            let has_suit = inventory.slots().flatten().any(|item| {
+                item.item_definition_id().itemdef_id() == Some("common.items.ocean.tools.pressure_suit")
+            });
+            let has_heat_gear = inventory.slots().flatten().any(|item| {
+                item.item_definition_id().itemdef_id() == Some("common.items.ocean.tools.heat_suit")
+            });
             let ctx = ocean::SwimContext {
                 submerged,
-                depth,
+                depth: total_depth,
                 has_diving_bell: has_bell,
                 fresh_water,
                 pos,
@@ -120,12 +237,39 @@ impl<'a> System<'a> for Sys {
             };
             let swim = state.swimmers.entry(*uid).or_default();
             let step = ocean::step_swimming(swim, &ctx, dt);
+            let dive_mode = state.players.get(uid).is_some_and(|p| p.dive_mode);
             if submerged
                 && let Some(vel) = velocities.get_mut(entity)
             {
                 vel.0 = ocean::apply_swim_motion(vel.0, &step, dt);
+                if dive_mode {
+                    vel.0.z -= 3.0 * dt;
+                }
             }
-            let damage = step.drowning_damage + step.pressure_damage;
+            // Trench pressure replaces the generic rule so gear gating is real.
+            let pressure = if submerged {
+                ocean_trench::trench_pressure_damage(total_depth, has_bell, has_suit, dt)
+            } else {
+                0.0
+            };
+            let mut plume = 0.0f32;
+            if submerged && total_depth >= ocean_trench::TRENCH_MIN_DEPTH {
+                let chunk_pos = Vec2::new(
+                    head_block.x.div_euclid(32),
+                    head_block.y.div_euclid(32),
+                );
+                if let Some(site) = ocean_trench::trench_for_chunk(chunk_pos, total_depth, 0.2) {
+                    let local = Vec2::new(
+                        pos.x - (chunk_pos.x * 32) as f32,
+                        pos.y - (chunk_pos.y * 32) as f32,
+                    );
+                    let height = (head_block.z - floor_z) as f32;
+                    for vent in &site.vents {
+                        plume += ocean_trench::plume_damage(vent, local, height, has_heat_gear);
+                    }
+                }
+            }
+            let damage = step.drowning_damage + pressure + plume * dt;
             if damage > 0.0
                 && let Some(mut health) = healths.get_mut(entity)
             {

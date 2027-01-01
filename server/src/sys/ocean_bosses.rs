@@ -10,6 +10,8 @@ use common::{
     event::{CreateNpcEvent, EventBus},
     mounting::VolumeRiders,
     ocean::{self, BoatHull, BoatInput},
+    ocean_weather::{self, SeaWeather},
+    weather::{WeatherGrid, WeatherKind},
     ocean_bosses::{
         self, BossEffectKind, BossEvent, KrakenState, LeviathanState, MegalodonState,
         SpawnContext,
@@ -24,7 +26,9 @@ use common_ecs::{Job, Origin, Phase, System};
 use rand::RngExt;
 use specs::WriteExpect;
 use specs::{Entities, Join, Read, ReadExpect, ReadStorage, WriteStorage};
+use std::sync::Arc;
 use vek::Vec3;
+use world::World;
 
 use super::ocean::OceanState;
 
@@ -102,6 +106,7 @@ impl<'a> System<'a> for BoatSys {
         WriteStorage<'a, comp::Health>,
         ReadExpect<'a, TerrainGrid>,
         ReadExpect<'a, ProgramTime>,
+        ReadExpect<'a, WeatherGrid>,
     );
 
     const NAME: &'static str = "ocean_boats";
@@ -123,6 +128,7 @@ impl<'a> System<'a> for BoatSys {
             mut healths,
             terrain,
             time,
+            weather_grid,
         ): Self::SystemData,
     ) {
         let now = time.0;
@@ -173,17 +179,27 @@ impl<'a> System<'a> for BoatSys {
                 .boats
                 .entry(*uid)
                 .or_insert_with(|| BoatHull::for_ship(*ship_body));
+            let weather = weather_grid.get_interpolated(ship_pos.xy());
+            let sea_w = match weather.get_kind() {
+                WeatherKind::Storm => SeaWeather::Storm,
+                WeatherKind::Rain => SeaWeather::Rain,
+                WeatherKind::Cloudy => SeaWeather::Fog,
+                WeatherKind::Clear => SeaWeather::Clear,
+            };
+            let intensity = (weather.rain.max(weather.wind.magnitude() / 28.0)).clamp(0.2, 1.0);
             let step = ocean::step_boat(hull, input, current, forward3, rough, near_dock, dt);
+            let weather_damage = ocean_weather::apply_weather_to_boat(hull, sea_w, intensity, dt);
             if step.accel != 0.0
                 && let Some(vel) = velocities.get_mut(entity)
             {
                 vel.0 += forward3 * step.accel * dt;
             }
             let _ = step.turn;
-            if step.hull_damage > 0.0
+            let hull_damage = step.hull_damage + weather_damage;
+            if hull_damage > 0.0
                 && let Some(mut health) = healths.get_mut(entity)
             {
-                damage_health(&mut health, step.hull_damage, now);
+                damage_health(&mut health, hull_damage, now);
             }
             if hull.is_sunk()
                 && let Some(mut health) = healths.get_mut(entity)
@@ -247,6 +263,7 @@ impl<'a> System<'a> for BossSys {
         ReadExpect<'a, ProgramTime>,
         Read<'a, EventBus<Outcome>>,
         Read<'a, EventBus<CreateNpcEvent>>,
+        ReadExpect<'a, Arc<World>>,
     );
 
     const NAME: &'static str = "ocean_bosses";
@@ -268,6 +285,7 @@ impl<'a> System<'a> for BossSys {
             time,
             outcomes,
             npc_bus,
+            world,
         ): Self::SystemData,
     ) {
         let now = time.0;
@@ -437,11 +455,17 @@ impl<'a> System<'a> for BossSys {
                 let boat_near = boat_positions
                     .iter()
                     .any(|boat| boat.distance(pos) <= 28.0);
+                let sunken_city = world.ocean_cities().iter().any(|city| {
+                    city.city_id == "abyssal_city"
+                        && vek::Vec2::new(city.wpos.x as f32, city.wpos.y as f32)
+                            .distance(pos.xy())
+                            < 180.0
+                });
                 let ctx = SpawnContext {
                     salt_water: salt,
                     water_depth: depth,
                     flooded_cave: false,
-                    sunken_city: false,
+                    sunken_city,
                     reef_or_bay: (3.0..=20.0).contains(&depth),
                     boat_near,
                     blood: 0.3,

@@ -5,7 +5,7 @@
 use crate::{CONFIG, sim::{SimChunk, WorldSim}};
 use common::{
     generation::{ChunkSupplement, EntityInfo, EntitySpawn},
-    ocean_life,
+    ocean_life, ocean_trench,
 };
 use rand::prelude::*;
 use vek::{Vec2, Vec3};
@@ -104,6 +104,36 @@ pub fn apply_ocean_life_supplement<R: Rng>(
             let z = floor_z + (surface_z - floor_z) * rng.random_range(0.3..0.75);
             let center = rand_pos(rng, z);
             spawn_group(def, members, center, rng, supplement);
+        }
+
+        // Trench-only life gathers around vents and chimneys.
+        let chunk_pos = Vec2::new(wpos2d.x.div_euclid(32), wpos2d.y.div_euclid(32));
+        if let Some(trench) = ocean_trench::trench_for_chunk(chunk_pos, depth, sim_chunk.temp) {
+            let anchor = trench
+                .vents
+                .first()
+                .map(|v| v.pos)
+                .unwrap_or(trench.local_center);
+            for id in &trench.life {
+                let Some(def) = ocean_life::life_def(id) else {
+                    continue;
+                };
+                if *id == "abyss_stalker" && !rng.random_bool(0.65) {
+                    continue;
+                }
+                let members = if def.kind == "fish" {
+                    ocean_life::school_size(def, rng.random::<f32>())
+                } else {
+                    1
+                };
+                let z = floor_z + 2.0 + rng.random_range(0.0..4.0);
+                let center = Vec3::new(
+                    wpos2d.x as f32 + anchor.x as f32 + 0.5,
+                    wpos2d.y as f32 + anchor.y as f32 + 0.5,
+                    z,
+                );
+                spawn_group(def, members, center, rng, supplement);
+            }
         }
 
         // Whales are rare, large and peaceful, surfacing over deep open water.

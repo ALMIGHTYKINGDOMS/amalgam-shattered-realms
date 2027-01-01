@@ -12504,6 +12504,12 @@
     Simple("common.items.ocean.dive_finds.siren_pearl"): Png("texture.ocean_life.icon_siren_pearl"),
     Simple("common.items.ocean.dive_finds.sun_coral"): Png("texture.ocean_life.icon_sun_coral"),
     Simple("common.items.ocean.dive_finds.ancient_coin"): Png("texture.ocean_life.icon_ancient_coin"),
+    Simple("common.items.ocean.dive_finds.cell_key"): Png("texture.ocean_life.icon_cell_key"),
+    Simple("common.items.ocean.dive_finds.vent_worm_meat"): Png("texture.ocean_life.icon_vent_worm_meat"),
+    Simple("common.items.ocean.dive_finds.blind_fish"): Png("texture.ocean_life.icon_blind_fish"),
+    Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): Png("texture.ocean_life.icon_abyss_stalker_tooth"),
+    Simple("common.items.ocean.tools.pressure_suit"): Png("texture.ocean_life.icon_pressure_suit"),
+    Simple("common.items.ocean.tools.heat_suit"): Png("texture.ocean_life.icon_heat_suit"),
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 
