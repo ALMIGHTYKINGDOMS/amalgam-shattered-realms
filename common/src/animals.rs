@@ -223,11 +223,13 @@ pub fn tick_gallop_stamina_with_multiplier(
             *exhausted = true;
         }
         true
-    } else {
+    } else if !sprinting {
         *stamina = (*stamina + STAMINA_RECOVER_PER_SEC * recovery_multiplier * dt).min(MAX_STAMINA);
         if *exhausted && *stamina >= GALLOP_RECOVER_THRESHOLD {
             *exhausted = false;
         }
+        false
+    } else {
         false
     }
 }
