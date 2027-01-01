@@ -110,6 +110,42 @@
         threshold: 7.0,
         subtitle: "subtitle-lavapool",
     ),
+    CaveMoss: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss",
+        ],
+        threshold: 9.0,
+    ),
+    CaveCrystal: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal",
+        ],
+        threshold: 9.0,
+    ),
+    CaveFungal: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal",
+        ],
+        threshold: 9.0,
+    ),
+    CaveIce: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice",
+        ],
+        threshold: 9.0,
+    ),
+    CaveLava: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava",
+        ],
+        threshold: 9.0,
+    ),
+    CaveAbyss: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss",
+        ],
+        threshold: 9.0,
+    ),
     SplashSmall: (
         files: [
             "voxygen.audio.sfx.footsteps.splash_small",

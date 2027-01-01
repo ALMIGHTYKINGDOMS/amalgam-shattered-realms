@@ -37,6 +37,19 @@ pub struct BlockEventMapper {
     history: HashMap<Vec3<i32>, PreviousBlockState>,
 }
 
+/// Themed cave ambient loops are 3D, low, and only play underground.
+fn is_cave_loop(sfx: &SfxEvent) -> bool {
+    matches!(
+        sfx,
+        SfxEvent::CaveMoss
+            | SfxEvent::CaveCrystal
+            | SfxEvent::CaveFungal
+            | SfxEvent::CaveIce
+            | SfxEvent::CaveLava
+            | SfxEvent::CaveAbyss
+    )
+}
+
 impl EventMapper for BlockEventMapper {
     fn maintain(
         &mut self,
@@ -105,6 +118,48 @@ impl EventMapper for BlockEventMapper {
                     volume: 1.8,
                     cond: |_| true,
                 },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_moss,
+                    range: 1,
+                    sfx: SfxEvent::CaveMoss,
+                    volume: 1.2,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_crystal,
+                    range: 1,
+                    sfx: SfxEvent::CaveCrystal,
+                    volume: 1.2,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_fungal,
+                    range: 1,
+                    sfx: SfxEvent::CaveFungal,
+                    volume: 1.2,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_ice,
+                    range: 1,
+                    sfx: SfxEvent::CaveIce,
+                    volume: 1.2,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_lava,
+                    range: 1,
+                    sfx: SfxEvent::CaveLava,
+                    volume: 1.5,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_abyss,
+                    range: 1,
+                    sfx: SfxEvent::CaveAbyss,
+                    volume: 1.2,
+                    cond: |_| true,
+                },
                 //BlockSounds {
                 //    blocks: |boi| &boi.embers,
                 //    range: 1,
@@ -162,7 +217,8 @@ impl EventMapper for BlockEventMapper {
                 // If the timing condition is false, continue
                 // TODO Address bird hack properly. See TODO below
                 if !(sounds.cond)(state)
-                    || (!(sounds.sfx == SfxEvent::Lavapool) && player_pos.0.z < (terrain_alt - 30.0))
+                    || (!(sounds.sfx == SfxEvent::Lavapool || is_cave_loop(&sounds.sfx))
+                        && player_pos.0.z < (terrain_alt - 30.0))
                     || (sounds.sfx == SfxEvent::Birdcall && (rng.random_bool(0.9925) || client.weather_at_player().rain >= 0.07))
                     || (sounds.sfx == SfxEvent::Owl && (rng.random_bool(0.997) || client.weather_at_player().rain >= 0.14))
                     || (sounds.sfx == SfxEvent::Frog && rng.random_bool(0.95))
@@ -189,6 +245,7 @@ impl EventMapper for BlockEventMapper {
                         // Replace all RunningWater blocks with just one random one per tick
                         let blocks = if sounds.sfx == SfxEvent::RunningWaterSlow
                             || sounds.sfx == SfxEvent::Lavapool
+                            || is_cave_loop(&sounds.sfx)
                         {
                             blocks
                                 .choose(&mut rng)
@@ -230,6 +287,7 @@ impl EventMapper for BlockEventMapper {
                                     SfxEvent::RunningWaterSlow | SfxEvent::Lavapool => {
                                         SfxTag::Ambient
                                     },
+                                    ref sfx if is_cave_loop(sfx) => SfxTag::Ambient,
                                     _ => SfxTag::Blocksound,
                                 };
                                 // If the camera is within SFX distance

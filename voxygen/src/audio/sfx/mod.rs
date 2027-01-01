@@ -131,6 +131,13 @@ pub enum SfxEvent {
     Bees,
     RunningWaterSlow,
     Lavapool,
+    /// Themed cave ambient loops, played at cave wall blocks in 3D.
+    CaveMoss,
+    CaveCrystal,
+    CaveFungal,
+    CaveIce,
+    CaveLava,
+    CaveAbyss,
     Idle,
     Swim,
     SplashSmall,
