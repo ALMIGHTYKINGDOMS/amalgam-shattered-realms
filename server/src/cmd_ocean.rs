@@ -917,7 +917,7 @@ pub fn handle_skill(
         let rod = inventories.get(target).and_then(best_rod);
         (skill, rod)
     };
-    let next = skill.xp_for_next(skill.level);
+    let next = ocean_depths::FishingSkill::xp_for_next(skill.level);
     let rods: Vec<&str> = RodTier::ALL
         .iter()
         .filter(|r| skill.level >= r.level_req())
@@ -1276,7 +1276,7 @@ pub fn handle_map(
         let runtime = state.player_mut(uid);
         let fresh = runtime.treasure.is_none();
         if fresh {
-            let seed = uid.0.wrapping_mul(0x9E37_79B9)
+            let seed = uid.0.get().wrapping_mul(0x9E37_79B9)
                 ^ (now as u64).wrapping_mul(0x1000_0001);
             runtime.treasure = Some(ocean_depths::TreasureSpot::new(seed, pos));
         }

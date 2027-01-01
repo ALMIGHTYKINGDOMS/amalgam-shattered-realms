@@ -195,7 +195,7 @@ impl<'a> System<'a> for BoatSys {
             let reef = terrain
                 .get(block_pos - Vec3::new(0, 0, 1))
                 .ok()
-                .and_then(ocean::mining_rule_for_block)
+                .and_then(|b| ocean::mining_rule_for_block(*b))
                 .is_some();
             let mut section_damage = 0.0;
             if reef && hull_speed > 2.5 {
