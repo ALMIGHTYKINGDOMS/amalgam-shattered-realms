@@ -8,6 +8,9 @@
 use crate::{
     comp::inventory::item::tool::ToolKind,
     mythic_beasts::{mythic_beast, MythicBeastDef},
+    mythic_round7::{
+        PlacedTrophy, make_placed_trophy, titan_unlock, trophy_territory_for,
+    },
 };
 use vek::Vec3;
 
@@ -18,6 +21,9 @@ pub const TRAIL_REACH_RANGE: f32 = 7.0;
 pub const BAIT_RANGE: f32 = 140.0;
 pub const SKIN_RANGE: f32 = 10.0;
 pub const BAIT_ITEM: &str = "common.items.food.meat.tough_raw";
+pub const GUILD_COIN_ITEM: &str = "common.items.utility.coins";
+pub const MASTER_HUNT_ID: &str = "master_hunt";
+pub const MASTER_HUNT_REQUIRED_TROPHIES: usize = 3;
 
 /// One part gained from skinning a named beast.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,9 +149,131 @@ pub const HUNT_CONTRACTS: &[HuntContractDef] = &[
     },
 ];
 
+/// Hunter's guild paid contracts. The guild pays a gold reward on skinning;
+/// a small entry fee is taken when the contract is accepted.
+pub const GUILD_CONTRACTS: &[HuntContractDef] = &[
+    HuntContractDef {
+        id: "guild_hydra",
+        name: "Guild Bounty: The Regrowing Five",
+        beast_id: "regrowth_hydra",
+        trophy: "common.items.crafting_ing.animal_misc.regrowth_hydra_gall",
+        trophy_worth: 420,
+        parts: &[
+            part!("common.items.crafting_ing.animal_misc.regrowth_hydra_gall", 2),
+            part!("common.items.crafting_ing.animal_misc.regrowth_hydra_venom", 2),
+        ],
+        hint: "Deep swamp and tropical river banks. Cut the heads; each regrows weaker until the last.",
+        bait_item: "common.items.food.meat.tough_raw",
+        trap_item: "common.items.crafting_ing.animal_misc.venom_sac",
+        story: "The guild paid well for the five-headed mire terror. Its last head was lighter than the first.",
+    },
+    HuntContractDef {
+        id: "guild_phoenix",
+        name: "Guild Bounty: The Second Burning",
+        beast_id: "ashborn_phoenix",
+        trophy: "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume",
+        trophy_worth: 480,
+        parts: &[
+            part!("common.items.crafting_ing.animal_misc.ashborn_phoenix_plume", 2),
+            part!("common.items.crafting_ing.animal_misc.ashborn_phoenix_ash", 2),
+        ],
+        hint: "Hot desert and volcanic ash fields. It burns to ash and rises once per fight.",
+        bait_item: "common.items.food.meat.beast_large_raw",
+        trap_item: "common.items.crafting_ing.animal_misc.ember",
+        story: "The second burning is the one that counts. The guild paid for the ash, not the first death.",
+    },
+    HuntContractDef {
+        id: "guild_griffin",
+        name: "Guild Bounty: Stormwing's Kin",
+        beast_id: "griffin",
+        trophy: "common.items.crafting_ing.animal_misc.griffin_feather",
+        trophy_worth: 300,
+        parts: &[
+            part!("common.items.crafting_ing.animal_misc.griffin_feather", 3),
+            part!("common.items.crafting_ing.animal_misc.griffin_talon", 2),
+        ],
+        hint: "Mountain and tundra rock ledges. Follow the screech and bring a sharp blade.",
+        bait_item: "common.items.food.meat.bird_raw",
+        trap_item: "common.items.crafting_ing.leather.leather_strips",
+        story: "The guild's ledger is one feather heavier and one mountain quieter.",
+    },
+    HuntContractDef {
+        id: "guild_wyrm",
+        name: "Guild Bounty: Frostspine Scale",
+        beast_id: "wyrm",
+        trophy: "common.items.crafting_ing.hide.wyrm_scale",
+        trophy_worth: 360,
+        parts: &[
+            part!("common.items.crafting_ing.hide.wyrm_scale", 2),
+            part!("common.items.mineral.ore.cobalt", 2),
+        ],
+        hint: "Cold mountain and frozen peaks. Break its long frost breath with fire.",
+        bait_item: "common.items.food.meat.beast_large_raw",
+        trap_item: "common.items.mineral.ore.coal",
+        story: "The frost scale went into the guild vault, and the mountain pass opened again.",
+    },
+    HuntContractDef {
+        id: "guild_elder",
+        name: "Guild Bounty: Crown of Cinders",
+        beast_id: "elder_dragon",
+        trophy: "common.items.crafting_ing.hide.elder_dragon_scale",
+        trophy_worth: 560,
+        parts: &[
+            part!("common.items.crafting_ing.hide.elder_dragon_scale", 2),
+            part!("common.items.mineral.ore.dragonfire", 1),
+        ],
+        hint: "Deep mountain and badlands lairs. Use the narrow entrance for cover.",
+        bait_item: "common.items.food.meat.beast_large_raw",
+        trap_item: "common.items.mineral.ore.dragonfire",
+        story: "The elder dragon's hoard is lighter. The guild's vault is heavier.",
+    },
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuildPayDef {
+    pub contract_id: &'static str,
+    pub fee_gold: u32,
+    pub reward_gold: u32,
+}
+
+pub const GUILD_PAY: &[GuildPayDef] = &[
+    GuildPayDef { contract_id: "guild_hydra", fee_gold: 25, reward_gold: 240 },
+    GuildPayDef { contract_id: "guild_phoenix", fee_gold: 30, reward_gold: 280 },
+    GuildPayDef { contract_id: "guild_griffin", fee_gold: 20, reward_gold: 180 },
+    GuildPayDef { contract_id: "guild_wyrm", fee_gold: 25, reward_gold: 220 },
+    GuildPayDef { contract_id: "guild_elder", fee_gold: 40, reward_gold: 340 },
+];
+
+pub fn guild_pay(contract_id: &str) -> Option<&'static GuildPayDef> {
+    GUILD_PAY.iter().find(|p| p.contract_id == contract_id)
+}
+
+/// The master hunt opens only after the player has three different mythic
+/// trophies in the trophy book. It targets the elder dragon for a master seal.
+pub const MASTER_HUNT: HuntContractDef = HuntContractDef {
+    id: MASTER_HUNT_ID,
+    name: "The Grand Master Hunt",
+    beast_id: "elder_dragon",
+    trophy: "common.items.mythic.master_hunter_seal",
+    trophy_worth: 1200,
+    parts: &[
+        part!("common.items.mythic.master_hunter_seal", 1),
+        part!("common.items.crafting_ing.hide.elder_dragon_scale", 3),
+        part!("common.items.mineral.ore.dragonfire", 1),
+    ],
+    hint: "Open only with three different mythic trophies. Follow the master trail to the elder dragon.",
+    bait_item: "common.items.food.meat.beast_large_raw",
+    trap_item: "common.items.mineral.ore.dragonfire",
+    story: "Three trophies opened the guild's master board. The master hunter seal is the proof.",
+};
+
 pub fn hunt_contract(id: &str) -> Option<&'static HuntContractDef> {
     let id = id.to_ascii_lowercase();
-    HUNT_CONTRACTS.iter().find(|c| c.id == id)
+    HUNT_CONTRACTS
+        .iter()
+        .chain(GUILD_CONTRACTS.iter())
+        .chain(std::iter::once(&MASTER_HUNT))
+        .find(|c| c.id == id)
 }
 
 pub fn hunt_contract_for_beast(beast_id: &str) -> Option<&'static HuntContractDef> {
@@ -251,6 +379,8 @@ pub struct SkinResult {
     pub trophy: TrophyRecord,
     pub total_worth: u32,
     pub story: &'static str,
+    pub gold_reward: u32,
+    pub master: bool,
 }
 
 /// Per-player hunt state. The server holds one for each player with a contract.
@@ -264,11 +394,34 @@ pub struct HuntState {
     pub trap_set_at: Option<Vec3<f32>>,
     pub weakened: bool,
     pub trophies: Vec<TrophyRecord>,
+    pub placed_trophies: Vec<PlacedTrophy>,
+    pub titan_unlocked: bool,
+    pub guild_completed: Vec<&'static str>,
+    pub master_completed: bool,
 }
 
 impl HuntState {
     pub fn contract(&self) -> Option<&'static HuntContractDef> {
         self.contract_id.and_then(hunt_contract)
+    }
+
+    /// Number of different mythic trophies in the book.
+    pub fn trophy_kinds(&self) -> usize {
+        self.trophies.iter().filter(|t| t.count > 0).count()
+    }
+
+    /// The master hunt needs three different mythic trophies to open.
+    pub fn master_hunt_open(&self) -> bool {
+        self.trophy_kinds() >= MASTER_HUNT_REQUIRED_TROPHIES
+    }
+
+    pub fn is_guild_contract(&self) -> bool {
+        self.contract_id
+            .is_some_and(|id| GUILD_CONTRACTS.iter().any(|c| c.id == id))
+    }
+
+    pub fn is_master_contract(&self) -> bool {
+        self.contract_id == Some(MASTER_HUNT_ID)
     }
 
     /// Accept a contract and lay out a fresh trail from the player's position.
@@ -280,6 +433,13 @@ impl HuntState {
     ) -> Result<&'static HuntContractDef, String> {
         let contract = hunt_contract(contract_id)
             .ok_or_else(|| format!("Unknown hunt contract '{contract_id}'. Use /hunt board."))?;
+        if contract.id == MASTER_HUNT_ID && !self.master_hunt_open() {
+            return Err(format!(
+                "The master hunt needs {} different mythic trophies. You have {}.",
+                MASTER_HUNT_REQUIRED_TROPHIES,
+                self.trophy_kinds()
+            ));
+        }
         if contract_beast(contract).is_none() {
             return Err(format!(
                 "Contract '{}' has no beast row.",
@@ -468,6 +628,14 @@ impl HuntState {
             .map(|(item, amount)| part_worth(item).saturating_mul(*amount))
             .sum::<u32>()
             + trophy.worth;
+        let gold_reward = guild_pay(contract.id).map_or(0, |p| p.reward_gold);
+        let master = contract.id == MASTER_HUNT_ID;
+        if master {
+            self.master_completed = true;
+        }
+        if guild_pay(contract.id).is_some() && !self.guild_completed.contains(&contract.id) {
+            self.guild_completed.push(contract.id);
+        }
         Ok(SkinResult {
             contract_id: contract.id,
             name: contract.name,
@@ -475,7 +643,34 @@ impl HuntState {
             trophy,
             total_worth,
             story: contract.story,
+            gold_reward,
+            master,
         })
+    }
+
+    /// Place a trophy at the player's position. Requires the matching trophy.
+    /// When both titan trophies are placed the titan unlock becomes active.
+    pub fn place_trophy(
+        &mut self,
+        beast_id: &str,
+        pos: Vec3<f32>,
+        has_trophy: bool,
+    ) -> Result<PlacedTrophy, String> {
+        let placed = make_placed_trophy(beast_id, pos)
+            .ok_or_else(|| format!("No trophy or territory for '{beast_id}'."))?;
+        if !has_trophy {
+            return Err(format!(
+                "You have no {} trophy to place. Skin the beast first.",
+                trophy_territory_for(beast_id).unwrap_or(beast_id)
+            ));
+        }
+        if !self.placed_trophies.iter().any(|p| p.beast_id == placed.beast_id) {
+            self.placed_trophies.push(placed);
+        }
+        if titan_unlock(&self.placed_trophies).is_some() {
+            self.titan_unlocked = true;
+        }
+        Ok(placed)
     }
 
     pub fn trophy_worth(&self) -> u32 {
@@ -502,6 +697,14 @@ pub fn part_worth(item: &str) -> u32 {
         "common.items.crafting_ing.animal_misc.phoenix_ember" => 220,
         "common.items.boss_drops.realm_shard_tide" => 400,
         "common.items.mineral.gem.sapphire" => 90,
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_gall" => 180,
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_venom" => 120,
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume" => 210,
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_ash" => 150,
+        "common.items.crafting_ing.hide.wyrm_scale" => 130,
+        "common.items.crafting_ing.hide.elder_dragon_scale" => 240,
+        "common.items.mineral.ore.dragonfire" => 300,
+        "common.items.mythic.master_hunter_seal" => 900,
         _ => 10,
     }
 }

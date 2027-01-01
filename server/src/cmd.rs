@@ -56,9 +56,13 @@ use common::{
         GroupManipEvent, InitiateInviteEvent, PermanentChange, TamePetEvent,
     },
     generation::{EntityConfig, EntityInfo, SpecialEntity},
-    hunt::{HUNT_CONTRACTS, SKIN_RANGE, SkinResult, contract_beast, is_skinning_tool},
+    hunt::{
+        GUILD_CONTRACTS, GUILD_COIN_ITEM, HUNT_CONTRACTS, MASTER_HUNT, MASTER_HUNT_ID,
+        SKIN_RANGE, SkinResult, contract_beast, guild_pay, is_skinning_tool,
+    },
     link::Is,
     mythic_beasts::SECRET_BOSSES,
+    mythic_round7::{lair_for_territory, titan_unlock, trophy_buff_for, trophy_item_for},
     mythic_content::{
         gear_pieces_for, nearest_territory, set_bonus_for, territory_for, titan_for,
     },
@@ -1880,6 +1884,109 @@ fn set_hunt_marker(server: &mut Server, client: EcsEntity, target: EcsEntity, po
     Ok(())
 }
 
+fn accept_hunt_contract(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    player_uid: Uid,
+    player_pos: Vec3<f32>,
+    id: &str,
+) -> CmdResult<()> {
+    let angle = rand::random::<f32>() * std::f32::consts::TAU;
+    let dir = Vec3::new(angle.cos(), angle.sin(), 0.0);
+    let (contract, trail, first) = {
+        let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+        let state = rt.sessions.entry(player_uid).or_default();
+        let contract = state.accept(id, player_pos, dir).map_err(Content::Plain)?;
+        let trail = state.trail.clone();
+        let first = trail[0];
+        (contract, trail, first)
+    };
+    let trail_end = *trail.last().unwrap();
+    let beast = contract_beast(contract)
+        .ok_or_else(|| Content::Plain("Contract beast missing.".to_string()))?;
+    let spawned = spawn_hunt_beast(
+        server,
+        beast.entity_config,
+        trail_end + Vec3::new(0.0, 0.0, 1.0),
+    )?;
+    let spawned_uid = {
+        let uids = server.state.ecs().read_storage::<Uid>();
+        uids.get(spawned).copied()
+    };
+    if let Some(uid) = spawned_uid {
+        server
+            .state
+            .ecs_mut()
+            .write_resource::<HuntRuntime>()
+            .targets
+            .insert(player_uid, uid);
+    }
+    set_hunt_marker(server, client, target, first)?;
+    let extra = guild_pay(contract.id)
+        .map(|p| format!(" Guild reward: {} coins on skinning.", p.reward_gold))
+        .unwrap_or_default();
+    hunt_tell(
+        server,
+        client,
+        format!(
+            "Contract accepted: {} ({}). Follow the tracks: /hunt track. First tracks are {:.0}m away; marker set.{}",
+            contract.name,
+            contract.beast_id,
+            player_pos.distance(first),
+            extra
+        ),
+    );
+    Ok(())
+}
+
+fn remove_inventory_item(server: &mut Server, target: EcsEntity, item_id: &str, amount: u32) -> bool {
+    let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+    let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+    let mut invs = server.state.ecs().write_storage::<Inventory>();
+    let Some(mut inv) = invs.get_mut(target) else {
+        return false;
+    };
+    for _ in 0..amount {
+        let Some(slot) = inv
+            .slots_with_id()
+            .find(|(_, slot)| {
+                slot.as_ref()
+                    .is_some_and(|item| item.item_definition_id().itemdef_id() == Some(item_id))
+            })
+            .map(|(id, _)| id)
+        else {
+            return false;
+        };
+        inv.take_amount(slot, NonZeroU32::new(1).unwrap(), &ability_map, &msm);
+    }
+    true
+}
+
+fn give_inventory_item(server: &mut Server, target: EcsEntity, item_id: &str, amount: u32) -> CmdResult<()> {
+    let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+    let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+    let mut invs = server.state.ecs().write_storage::<Inventory>();
+    let Some(mut inv) = invs.get_mut(target) else {
+        return Err(Content::Plain("No inventory to hold the reward.".to_string()));
+    };
+    let mut item = Item::new_from_asset(item_id)
+        .map_err(|_| Content::Plain(format!("Reward item missing: {item_id}")))?;
+    if item.is_stackable() {
+        item.set_amount(amount).ok();
+        if inv.push(item).is_err() {
+            return Err(Content::Plain("Inventory full; could not store the reward.".to_string()));
+        }
+    } else {
+        for _ in 0..amount {
+            if inv.push(item.duplicate(&ability_map, &msm)).is_err() {
+                return Err(Content::Plain("Inventory full; could not store the reward.".to_string()));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn spawn_hunt_beast(server: &mut Server, entity_config: &str, pos: Vec3<f32>) -> CmdResult<EcsEntity> {
     let config = Ron::<EntityConfig>::load_expect_cloned(entity_config).into_inner();
     let mut loadout_rng = rng();
@@ -1950,7 +2057,9 @@ fn handle_hunt(
                     c.id, c.name, c.beast_id, c.trophy_worth, c.hint
                 ));
             }
-            lines.push("Use /hunt accept <id>, /hunt track, /hunt bait, /hunt trap, /hunt skin (needs dagger/knife in hand), /hunt trophies, /hunt territory [beast], /hunt gear [beast].".to_string());
+            lines.push("Guild paid contracts: /hunt guild, /hunt guild accept <id> (fee in coins, gold reward on skinning).".to_string());
+            lines.push(format!("Master hunt: /hunt master (needs 3 different mythic trophies), /hunt master accept. /hunt place <beast> places a trophy in its territory for a buff."));
+            lines.push("Use /hunt accept <id>, /hunt track, /hunt bait, /hunt trap, /hunt skin (needs dagger/knife in hand), /hunt trophies, /hunt place <beast>, /hunt lair [beast], /hunt buff, /hunt territory [beast], /hunt gear [beast].".to_string());
             hunt_tell(server, client, lines.join("\n"));
             Ok(())
         }
@@ -1958,49 +2067,148 @@ fn handle_hunt(
             let Some(id) = arg else {
                 return Err(Content::Plain("Use /hunt accept <contract id>. See /hunt board.".to_string()));
             };
-            let angle = rand::random::<f32>() * std::f32::consts::TAU;
-            let dir = Vec3::new(angle.cos(), angle.sin(), 0.0);
-            let (contract, trail, first) = {
+            accept_hunt_contract(server, client, target, player_uid, player_pos, &id)
+        }
+        "guild" => {
+            if arg.as_deref().map(|s| s.to_ascii_lowercase()).as_deref() == Some("accept") {
+                let Some(id) = args.get(2).map(|s| s.to_ascii_lowercase()) else {
+                    return Err(Content::Plain("Use /hunt guild accept <contract id>. See /hunt guild.".to_string()));
+                };
+                let Some(pay) = guild_pay(&id) else {
+                    return Err(Content::Plain(format!("'{}' is not a guild paid contract. Use /hunt guild.", id)));
+                };
+                if !remove_inventory_item(server, target, GUILD_COIN_ITEM, pay.fee_gold) {
+                    return Err(Content::Plain(format!("Guild fee is {} coins; you do not have enough.", pay.fee_gold)));
+                }
+                accept_hunt_contract(server, client, target, player_uid, player_pos, &id)?;
+                hunt_tell(server, client, format!("Guild fee paid: {} coins. Reward on skinning: {} coins.", pay.fee_gold, pay.reward_gold));
+                Ok(())
+            } else {
+                let mut lines = vec!["== Hunter's guild paid contracts ==".to_string()];
+                for c in GUILD_CONTRACTS {
+                    let pay = guild_pay(c.id);
+                    lines.push(format!(
+                        "/hunt guild accept {} - {} ({}). Fee {} coins, reward {} coins. Worth {} gold. {}",
+                        c.id, c.name, c.beast_id,
+                        pay.map_or(0, |p| p.fee_gold), pay.map_or(0, |p| p.reward_gold),
+                        c.trophy_worth, c.hint
+                    ));
+                }
+                hunt_tell(server, client, lines.join("\n"));
+                Ok(())
+            }
+        }
+        "master" => {
+            let (open, kinds, done) = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                rt.sessions.get(&player_uid).map_or((false, 0, false), |s| {
+                    (s.master_hunt_open(), s.trophy_kinds(), s.master_completed)
+                })
+            };
+            if arg.as_deref().map(|s| s.to_ascii_lowercase()).as_deref() == Some("accept") {
+                if !open {
+                    return Err(Content::Plain(format!(
+                        "The master hunt needs {} different mythic trophies to open. You have {}.",
+                        common::hunt::MASTER_HUNT_REQUIRED_TROPHIES, kinds
+                    )));
+                }
+                accept_hunt_contract(server, client, target, player_uid, player_pos, MASTER_HUNT_ID)
+            } else {
+                hunt_tell(server, client, format!(
+                    "== Master hunt == {}\n{} - target {}, trophy {}. Needs {} different mythic trophies; you have {}. {}Use /hunt master accept to open it. {}",
+                    MASTER_HUNT.name, MASTER_HUNT.beast_id, MASTER_HUNT.beast_id, MASTER_HUNT.trophy,
+                    common::hunt::MASTER_HUNT_REQUIRED_TROPHIES, kinds,
+                    if open { "OPEN. " } else { "LOCKED. " },
+                    if done { "Already completed." } else { "Reward: master hunter seal." }
+                ));
+                Ok(())
+            }
+        }
+        "place" => {
+            let Some(beast_id) = arg else {
+                return Err(Content::Plain("Use /hunt place <beast>. You need that beast's trophy item.".to_string()));
+            };
+            let item = trophy_item_for(&beast_id)
+                .ok_or_else(|| Content::Plain(format!("No placeable trophy for '{}'.", beast_id)))?;
+            let has_trophy = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .is_some_and(|inv| crate::mythic_beasts::inventory_has_item(inv, item));
+            let (placed, unlocked_now, placed_count) = {
                 let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
                 let state = rt.sessions.entry(player_uid).or_default();
-                let contract = state
-                    .accept(&id, player_pos, dir)
-                    .map_err(Content::Plain)?;
-                let trail = state.trail.clone();
-                let first = trail[0];
-                (contract, trail, first)
+                let unlocked_before = titan_unlock(&state.placed_trophies).is_some();
+                let placed = state.place_trophy(&beast_id, player_pos, has_trophy).map_err(Content::Plain)?;
+                let unlocked_now = !unlocked_before && titan_unlock(&state.placed_trophies).is_some();
+                let placed_count = state.placed_trophies.len();
+                (placed, unlocked_now, placed_count)
             };
-            let trail_end = *trail.last().unwrap();
-            let beast = contract_beast(contract)
-                .ok_or_else(|| Content::Plain("Contract beast missing.".to_string()))?;
-            let spawned = spawn_hunt_beast(
-                server,
-                beast.entity_config,
-                trail_end + Vec3::new(0.0, 0.0, 1.0),
-            )?;
-            let spawned_uid = {
-                let uids = server.state.ecs().read_storage::<Uid>();
-                uids.get(spawned).copied()
-            };
-            if let Some(uid) = spawned_uid {
-                server
-                    .state
-                    .ecs_mut()
-                    .write_resource::<HuntRuntime>()
-                    .targets
-                    .insert(player_uid, uid);
+            // Make the placed trophy visible in the world as a real item drop.
+            if let Ok(item_obj) = Item::new_from_asset(placed.item) {
+                let drop_pos = player_pos + Vec3::new(0.0, 0.0, 0.6);
+                server.state.create_item_drop(
+                    comp::Pos(drop_pos),
+                    comp::Ori::default(),
+                    comp::Vel(Vec3::zero()),
+                    comp::PickupItem::new(item_obj, ProgramTime(server.state.get_program_time()), true),
+                    None,
+                );
             }
-            set_hunt_marker(server, client, target, first)?;
-            hunt_tell(
-                server,
-                client,
-                format!(
-                    "Contract accepted: {} ({}). Follow the tracks: /hunt track. First tracks are {:.0}m away; marker set.",
-                    contract.name,
-                    contract.beast_id,
-                    player_pos.distance(first)
-                ),
-            );
+            let mut lines = vec![format!(
+                "Placed {} trophy ({}) at ({:.0}, {:.0}) in {} territory. Placed trophies: {}.",
+                placed.beast_id, placed.item, placed.pos.x, placed.pos.y, placed.territory_beast, placed_count
+            )];
+            let buff = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                rt.sessions.get(&player_uid).and_then(|s| trophy_buff_for(&s.placed_trophies, player_pos)).copied()
+            };
+            if let Some(buff) = buff {
+                lines.push(format!("Active territory buff: {} (+{:.0}% damage, +{:.1} armour). {}", buff.buff_name, (buff.damage_mult - 1.0) * 100.0, buff.armour_bonus, buff.description));
+            }
+            if unlocked_now {
+                let unlock = titan_unlock(&{
+                    let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                    rt.sessions.get(&player_uid).map(|s| s.placed_trophies.clone()).unwrap_or_default()
+                });
+                if let Some(u) = unlock {
+                    give_inventory_item(server, target, u.item, 1)?;
+                    lines.push(format!("TITAN UNLOCK: both titan trophies placed. Unlocked {} and {}", u.item, u.effect));
+                }
+            }
+            hunt_tell(server, client, lines.join("\n"));
+            Ok(())
+        }
+        "lair" => {
+            let territory = arg
+                .as_deref()
+                .and_then(territory_for)
+                .or_else(|| {
+                    let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                    rt.sessions.get(&player_uid).and_then(|s| s.contract()).and_then(|c| territory_for(c.beast_id))
+                })
+                .or_else(|| nearest_territory(player_pos).map(|(t, _)| t))
+                .ok_or_else(|| Content::Plain("No lair found for that beast.".to_string()))?;
+            let lair = lair_for_territory(territory)
+                .ok_or_else(|| Content::Plain("No lair interior for that territory.".to_string()))?;
+            set_hunt_marker(server, client, target, Vec3::new(territory.center.x as f32, territory.center.y as f32, player_pos.z))?;
+            hunt_tell(server, client, format!(
+                "{} ({} territory, entrance {}).\n  Hazard: {} - {:.0} damage. {}\n  Altar: {}\n  Trophy plinth: {}\n  Lair site marker set at territory centre ({}, {}).",
+                lair.name, territory.beast_id, lair.entrance_side, lair.hazard_kind, lair.hazard_damage,
+                lair.hazard_text, lair.altar, lair.plinth, territory.center.x, territory.center.y
+            ));
+            Ok(())
+        }
+        "buff" => {
+            let buff = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                rt.sessions.get(&player_uid).and_then(|s| trophy_buff_for(&s.placed_trophies, player_pos)).copied()
+            };
+            match buff {
+                Some(buff) => hunt_tell(server, client, format!("Active trophy buff: {} (+{:.0}% damage, +{:.1} armour). {}", buff.buff_name, (buff.damage_mult - 1.0) * 100.0, buff.armour_bonus, buff.description)),
+                None => hunt_tell(server, client, "No trophy buff here. Place a matching trophy in this territory with /hunt place <beast>.".to_string()),
+            }
             Ok(())
         }
         "track" => {
@@ -2385,6 +2593,7 @@ fn handle_hunt(
                     .iter()
                     .copied()
                     .chain(std::iter::once((skin.trophy.item, 1)))
+                    .chain((skin.gold_reward > 0).then_some((GUILD_COIN_ITEM, skin.gold_reward)))
                 {
                     let mut item = Item::new_from_asset(item_id)
                         .map_err(|_| Content::Plain(format!("Hunt yield item missing: {item_id}")))?;
@@ -2436,6 +2645,12 @@ fn handle_hunt(
                 },
                 skin.total_worth
             ));
+            if skin.gold_reward > 0 {
+                lines.push(format!("Guild reward paid: +{} coins. Use /hunt guild for more paid contracts.", skin.gold_reward));
+            }
+            if skin.master {
+                lines.push("Master hunt complete: the master hunter seal is yours. Trophy kind count now counts toward /hunt master.".to_string());
+            }
             hunt_tell(server, client, lines.join("\n"));
             Ok(())
         }
@@ -2457,6 +2672,12 @@ fn handle_hunt(
                             name, t.count, t.name, t.worth, t.worth * t.count
                         ));
                     }
+                    lines.push(format!(
+                        "Distinct trophy kinds: {} (master hunt needs {}). Master hunt open: {}. Placed trophies: {}. Titan unlocked: {}. Guild contracts completed: {}.",
+                        state.trophy_kinds(), common::hunt::MASTER_HUNT_REQUIRED_TROPHIES,
+                        state.master_hunt_open(), state.placed_trophies.len(), state.titan_unlocked,
+                        state.guild_completed.len()
+                    ));
                     lines.join("\n")
                 })
             };
@@ -2507,7 +2728,7 @@ fn handle_hunt(
             Ok(())
         }
         _ => Err(Content::Plain(
-            "Unknown hunt subcommand. Use /hunt board, accept <id>, track, bait, trap, skin, trophies, territory, gear.".to_string(),
+            "Unknown hunt subcommand. Use /hunt board, accept <id>, track, bait, trap, skin, trophies, guild, master, place <beast>, lair [beast], buff, territory, gear.".to_string(),
         )),
     }
 }

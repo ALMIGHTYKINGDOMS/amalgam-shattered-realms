@@ -177,7 +177,7 @@ fn at_least_two_titans_need_a_group_with_phases_and_a_readable_lair_hazard() {
 fn every_mythic_mob_crop_and_breakable_block_has_its_own_drop_table() {
     let owners = all_drop_table_owners();
     assert_eq!(owners.len(), MYTHIC_MOB_DROPS.len() + CROP_IDS.len() + BREAKABLE_BLOCK_IDS.len());
-    assert_eq!(MYTHIC_MOB_DROPS.len(), 12);
+    assert_eq!(MYTHIC_MOB_DROPS.len(), 14);
     assert_eq!(CROP_IDS.len(), 8);
     assert_eq!(BREAKABLE_BLOCK_IDS.len(), 43);
     let mut tables = HashSet::new();
@@ -221,7 +221,7 @@ fn every_mythic_mob_crop_and_breakable_block_has_its_own_drop_table() {
             }
         }
     }
-    assert_eq!(mob_count, 12);
+    assert_eq!(mob_count, 14);
     assert_eq!(crop_count, 8);
     assert_eq!(block_count, 43);
     // Every open-world table in the manifest matches its beast row.

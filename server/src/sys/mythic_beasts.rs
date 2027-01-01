@@ -21,6 +21,7 @@ use common::{
         secret_arena_index, secret_arena_open, secret_boss_for_art, titan_is_hostile,
         weakness_damage_multiplier,
     },
+    mythic_round7::trophy_buff_for,
     resources::{Secs, Time},
     uid::Uid,
     util::Dir,
@@ -157,15 +158,78 @@ impl<'a> System<'a> for Sys {
                     beast_for_stats(stats).map(|def| (entity, *uid, def, pos.0))
                 })
                 .collect();
-        if beasts.is_empty() {
-            return;
-        }
         let player_targets: Vec<(EcsEntity, Uid, Vec3<f32>)> =
             (&entities, &uids, &positions, &players)
                 .join()
                 .map(|(entity, uid, pos, _)| (entity, *uid, pos.0))
                 .collect();
         if player_targets.is_empty() {
+            return;
+        }
+        // Round 7 placeable trophies: a placed trophy grants a small real buff
+        // inside its territory. Placing both titan trophies unlocks the
+        // permanent Titanbound edge while it stays unlocked.
+        for (player_entity, player_uid, player_pos) in &player_targets {
+            let Some(state) = hunt_runtime.sessions.get(player_uid) else {
+                continue;
+            };
+            let trophy_buff = trophy_buff_for(&state.placed_trophies, *player_pos);
+            let titan_unlocked = state.titan_unlocked;
+            let Some(mut target_buffs) = buffs_storage.get_mut(*player_entity) else {
+                continue;
+            };
+            if let Some(buff) = trophy_buff {
+                if !target_buffs.contains(BuffKind::Reckless) {
+                    let b = Buff::new(
+                        BuffKind::Reckless,
+                        BuffData::new((buff.damage_mult - 1.0).max(0.01), Some(Secs(4.0))),
+                        Vec::new(),
+                        BuffSource::Character { by: *player_uid, tool_kind: None },
+                        Time(now),
+                        DestInfo {
+                            stats: stats_storage.get(*player_entity),
+                            mass: masses.get(*player_entity),
+                        },
+                        None,
+                        Some(*player_uid),
+                    );
+                    target_buffs.insert(b, Time(now));
+                }
+                if !target_buffs.contains(BuffKind::ProtectingWard) {
+                    let b = Buff::new(
+                        BuffKind::ProtectingWard,
+                        BuffData::new((buff.armour_bonus * 0.05).max(0.02), Some(Secs(4.0))),
+                        Vec::new(),
+                        BuffSource::Character { by: *player_uid, tool_kind: None },
+                        Time(now),
+                        DestInfo {
+                            stats: stats_storage.get(*player_entity),
+                            mass: masses.get(*player_entity),
+                        },
+                        None,
+                        Some(*player_uid),
+                    );
+                    target_buffs.insert(b, Time(now));
+                }
+            }
+            if titan_unlocked && !target_buffs.contains(BuffKind::Reckless) {
+                let b = Buff::new(
+                    BuffKind::Reckless,
+                    BuffData::new(0.05, Some(Secs(4.0))),
+                    Vec::new(),
+                    BuffSource::Character { by: *player_uid, tool_kind: None },
+                    Time(now),
+                    DestInfo {
+                        stats: stats_storage.get(*player_entity),
+                        mass: masses.get(*player_entity),
+                    },
+                    None,
+                    Some(*player_uid),
+                );
+                target_buffs.insert(b, Time(now));
+            }
+        }
+        if beasts.is_empty() {
             return;
         }
 
