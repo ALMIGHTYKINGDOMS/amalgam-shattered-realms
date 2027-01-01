@@ -2067,6 +2067,16 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "bloodstone_bow": (
+        output: ("common.items.weapons.bow.bloodstone_bow", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.crafting_ing.leather.leather_strips"), 4, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "steel_chest": (
         output: ("common.items.armor.mail.steel.chest", 1),
         inputs: [

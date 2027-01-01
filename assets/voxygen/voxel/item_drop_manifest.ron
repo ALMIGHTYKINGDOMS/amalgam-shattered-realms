@@ -52,6 +52,7 @@
     Simple("common.items.weapons.bow.cobalt_bow"): "voxel.weapon.bow.cobalt_bow",
     Simple("common.items.weapons.bow.velorite_bow"): "voxel.weapon.bow.velorite_bow",
     Simple("common.items.weapons.bow.lodestone_bow"): "voxel.weapon.bow.lodestone_bow",
+    Simple("common.items.weapons.bow.bloodstone_bow"): "voxel.weapon.bow.bloodstone_bow",
     Simple("common.items.weapons.bow.starter"): "voxel.weapon.bow.starter",
     Simple("common.items.weapons.bow.velorite"): "voxel.weapon.bow.velorite",
     Simple("common.items.debug.velorite_bow_debug"): "voxel.weapon.bow.velorite",
