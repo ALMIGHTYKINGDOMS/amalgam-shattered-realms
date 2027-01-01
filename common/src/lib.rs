@@ -45,6 +45,7 @@ pub mod cmd;
 pub mod depot;
 pub mod effect;
 pub mod engine;
+pub mod faith;
 pub mod event;
 pub mod explosion;
 pub mod figure;

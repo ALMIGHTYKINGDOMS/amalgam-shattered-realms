@@ -1,0 +1,8 @@
+[
+    (1.0, Item("common.items.faith.relic_sun")),
+    (1.0, Item("common.items.faith.relic_storm")),
+    (1.0, Item("common.items.faith.relic_harvest")),
+    (1.0, Item("common.items.faith.relic_death")),
+    (1.0, Item("common.items.faith.relic_forge")),
+    (1.0, Item("common.items.faith.relic_sea")),
+]

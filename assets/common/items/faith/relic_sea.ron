@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Sea",
+    legacy_description: "A rare holy relic of Sea. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 3.0,
+                    duration: Some(120),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

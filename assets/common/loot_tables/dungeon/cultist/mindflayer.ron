@@ -12,6 +12,8 @@
             (1.0, Item("common.items.boss_drops.lantern")),
             (1.0, Item("common.items.glider.skullgrin")),
             (0.1, Item("common.items.armor.misc.neck.ankh_of_life")),
+            // Rare holy relic
+            (0.2, LootTable("common.loot_tables.faith.relics")),
             // Legendary weapons
             (0.5, Item("common.items.weapons.staff.laevateinn")),
             // Crafting material

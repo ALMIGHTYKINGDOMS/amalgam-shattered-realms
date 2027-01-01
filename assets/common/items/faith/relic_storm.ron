@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Storm",
+    legacy_description: "A rare holy relic of Storm. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: Hastened,
+                data: (
+                    strength: 0.225,
+                    duration: Some(90),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

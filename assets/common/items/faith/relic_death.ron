@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Death",
+    legacy_description: "A rare holy relic of Death. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: Lifesteal,
+                data: (
+                    strength: 0.18,
+                    duration: Some(90),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

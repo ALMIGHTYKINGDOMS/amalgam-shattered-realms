@@ -6,4 +6,6 @@
     // Weapons
     (0.5, LootTable("common.loot_tables.weapons.cultist")),
     (0.5, LootTable("common.loot_tables.weapons.cave")),
+    // Rare holy relic
+    (0.2, LootTable("common.loot_tables.faith.relics")),
 ]

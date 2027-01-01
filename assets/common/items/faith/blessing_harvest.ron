@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Harvest",
+    legacy_description: "A temple blessing sold by the priests of Harvest.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 2.0,
+                    duration: Some(60),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

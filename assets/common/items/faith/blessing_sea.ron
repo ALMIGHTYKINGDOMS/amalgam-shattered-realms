@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Sea",
+    legacy_description: "A temple blessing sold by the priests of Sea.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: EnergyRegen,
+                data: (
+                    strength: 2.0,
+                    duration: Some(60),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

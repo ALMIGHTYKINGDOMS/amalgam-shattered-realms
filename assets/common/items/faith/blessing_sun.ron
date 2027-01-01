@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Sun",
+    legacy_description: "A temple blessing sold by the priests of Sun.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 1.5,
+                    duration: Some(60),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

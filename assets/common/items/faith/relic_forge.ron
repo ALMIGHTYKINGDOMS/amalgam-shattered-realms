@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Forge",
+    legacy_description: "A rare holy relic of Forge. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.375,
+                    duration: Some(120),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

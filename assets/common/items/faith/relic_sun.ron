@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Sun",
+    legacy_description: "A rare holy relic of Sun. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 2.25,
+                    duration: Some(120),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

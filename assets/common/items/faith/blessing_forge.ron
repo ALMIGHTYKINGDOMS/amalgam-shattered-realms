@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Forge",
+    legacy_description: "A temple blessing sold by the priests of Forge.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.25,
+                    duration: Some(60),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

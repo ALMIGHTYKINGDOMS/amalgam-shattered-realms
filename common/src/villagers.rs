@@ -12,7 +12,7 @@ use strum::IntoEnumIterator;
 use vek::{Vec2, Vec3};
 
 /// How many villager jobs exist and the order used to fill a settlement.
-pub const VILLAGER_JOBS: [VillagerJob; 12] = [
+pub const VILLAGER_JOBS: [VillagerJob; 14] = [
     VillagerJob::Farmer,
     VillagerJob::Blacksmith,
     VillagerJob::Guard,
@@ -25,6 +25,8 @@ pub const VILLAGER_JOBS: [VillagerJob; 12] = [
     VillagerJob::TownCrier,
     VillagerJob::Priest,
     VillagerJob::Fisherman,
+    VillagerJob::Acolyte,
+    VillagerJob::Paladin,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -41,10 +43,12 @@ pub enum VillagerJob {
     Innkeeper,
     Priest,
     TownCrier,
+    Acolyte,
+    Paladin,
 }
 
 impl VillagerJob {
-    pub const ALL: [Self; 12] = VILLAGER_JOBS;
+    pub const ALL: [Self; 14] = VILLAGER_JOBS;
 
     pub fn id(self) -> &'static str {
         match self {
@@ -60,6 +64,8 @@ impl VillagerJob {
             Self::Innkeeper => "innkeeper",
             Self::Priest => "priest",
             Self::TownCrier => "town_crier",
+            Self::Acolyte => "acolyte",
+            Self::Paladin => "paladin",
         }
     }
 
@@ -77,6 +83,8 @@ impl VillagerJob {
             Self::Innkeeper => "Innkeeper",
             Self::Priest => "Priest",
             Self::TownCrier => "Town Crier",
+            Self::Acolyte => "Acolyte",
+            Self::Paladin => "Paladin",
         }
     }
 
@@ -90,8 +98,9 @@ impl VillagerJob {
             Self::Fisherman | Self::Miner => "common.loadout.village.mountaineer",
             Self::Guard => "common.loadout.village.guard",
             Self::Merchant => "common.loadout.village.merchant",
-            Self::Priest => "common.loadout.village.alchemist",
+            Self::Priest | Self::Acolyte => "common.loadout.village.alchemist",
             Self::TownCrier => "common.loadout.village.villager",
+            Self::Paladin => "common.loadout.village.guard",
         }
     }
 
@@ -110,6 +119,8 @@ impl VillagerJob {
             Self::Innkeeper => "Rest your feet. A bed and a hot meal are ready.",
             Self::Priest => "May the light keep you on the road.",
             Self::TownCrier => "Hear the news of the realm!",
+            Self::Acolyte => "The light hears every prayer. Visit the temple for a blessing.",
+            Self::Paladin => "Stand fast. The temple guards this town and its people.",
         }
     }
 
@@ -164,8 +175,26 @@ impl VillagerJob {
                 TradeOffer { item: "common.items.food.apple_mushroom_curry", stock: 6, price: 12 },
             ],
             Self::Priest => &[
+                TradeOffer { item: "common.items.faith.holy_water", stock: 10, price: 18 },
                 TradeOffer { item: "common.items.consumable.potion_minor", stock: 6, price: 12 },
                 TradeOffer { item: "common.items.consumable.potion_med", stock: 2, price: 28 },
+                TradeOffer { item: "common.items.faith.blessing_sun", stock: 2, price: 24 },
+                TradeOffer { item: "common.items.faith.blessing_storm", stock: 2, price: 24 },
+                TradeOffer { item: "common.items.faith.blessing_harvest", stock: 2, price: 24 },
+                TradeOffer { item: "common.items.faith.blessing_death", stock: 2, price: 24 },
+                TradeOffer { item: "common.items.faith.blessing_forge", stock: 2, price: 24 },
+                TradeOffer { item: "common.items.faith.blessing_sea", stock: 2, price: 24 },
+            ],
+            Self::Acolyte => &[
+                TradeOffer { item: "common.items.faith.holy_water", stock: 8, price: 16 },
+                TradeOffer { item: "common.items.faith.blessing_sun", stock: 3, price: 22 },
+                TradeOffer { item: "common.items.faith.blessing_harvest", stock: 3, price: 22 },
+            ],
+            Self::Paladin => &[
+                TradeOffer { item: "common.items.faith.holy_water", stock: 4, price: 20 },
+                TradeOffer { item: "common.items.faith.blessing_storm", stock: 2, price: 26 },
+                TradeOffer { item: "common.items.faith.blessing_forge", stock: 2, price: 26 },
+                TradeOffer { item: "common.items.faith.blessing_death", stock: 1, price: 30 },
             ],
             Self::Guard | Self::TownCrier => &[],
         }
@@ -258,6 +287,8 @@ impl RealmStyle {
                 | VillagerJob::Butcher
                 | VillagerJob::Innkeeper
                 | VillagerJob::Priest
+                | VillagerJob::Acolyte
+                | VillagerJob::Paladin
         )
     }
 }
@@ -504,7 +535,9 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Guard => Vec2::new(0, 0),
             VillagerJob::Merchant => well + Vec2::new(-4, 0),
             VillagerJob::Innkeeper => well + Vec2::new(-3, 3),
-            VillagerJob::Priest => well + Vec2::new(3, -2),
+            VillagerJob::Priest | VillagerJob::Acolyte | VillagerJob::Paladin => {
+                well + Vec2::new(3, -2)
+            }
             VillagerJob::TownCrier => Vec2::new(2, 2),
         },
         PlaceKind::Town => match job {
@@ -518,7 +551,9 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Guard => Vec2::new(0, 12),
             VillagerJob::Merchant => Vec2::new(-6, -6),
             VillagerJob::Innkeeper => Vec2::new(27, 27),
-            VillagerJob::Priest => Vec2::new(-27, -27),
+            VillagerJob::Priest | VillagerJob::Acolyte | VillagerJob::Paladin => {
+                Vec2::new(-27, -27)
+            }
             VillagerJob::TownCrier => Vec2::new(0, -4),
         },
         PlaceKind::City | PlaceKind::Capital => match job {
@@ -534,7 +569,9 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             },
             VillagerJob::Merchant => Vec2::new(-12, -12),
             VillagerJob::Innkeeper => Vec2::new(12, 12),
-            VillagerJob::Priest => Vec2::new(-46, -46),
+            VillagerJob::Priest | VillagerJob::Acolyte | VillagerJob::Paladin => {
+                Vec2::new(-46, -46)
+            }
             VillagerJob::TownCrier => Vec2::new(0, -6),
         },
         PlaceKind::Farmstead => match job {
@@ -546,7 +583,9 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             _ => Vec2::new(0, 0) - dir * 6 + Vec2::new(0, -5),
         },
         PlaceKind::Shrine => match job {
-            VillagerJob::Priest => Vec2::new(0, 2),
+            VillagerJob::Priest | VillagerJob::Acolyte | VillagerJob::Paladin => {
+                Vec2::new(0, 2)
+            }
             _ => Vec2::new(0, -3),
         },
         PlaceKind::Watchtower => match job {
@@ -571,7 +610,7 @@ fn job_roster(info: &PlaceInfo, count: usize) -> Vec<VillagerJob> {
             ]);
         },
         PlaceKind::Shrine => {
-            jobs.extend([VillagerJob::Priest, VillagerJob::Priest]);
+            jobs.extend([VillagerJob::Priest, VillagerJob::Acolyte]);
         },
         PlaceKind::Watchtower => {
             jobs.extend([VillagerJob::Guard, VillagerJob::Guard]);

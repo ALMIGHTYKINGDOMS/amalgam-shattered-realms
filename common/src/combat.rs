@@ -409,6 +409,21 @@ impl Attack {
         let damage_modifier = attacker
             .and_then(|a| a.stats)
             .map_or(1.0, |s| s.attack_damage_modifier);
+        // Holy relics burn undead and shadow mobs harder.
+        let target_identity = target
+            .stats
+            .and_then(|s| s.overworld_art.as_deref())
+            .unwrap_or_else(|| {
+                target
+                    .stats
+                    .map_or("", |s| s.name.hacky_descriptor())
+            });
+        let holy_damage_multiplier = crate::faith::relic_holy_damage_multiplier(
+            attacker
+                .and_then(|a| a.inventory)
+                .and_then(crate::faith::equipped_relic_god),
+            target_identity,
+        );
         for damage in self
             .damages
             .iter()
@@ -425,7 +440,10 @@ impl Attack {
             let damage_reduction =
                 Attack::compute_damage_reduction(attacker.as_ref(), target, damage.damage, msm);
 
-            let damage_with_modifier = damage.damage.value * strength_modifier * damage_modifier;
+            let damage_with_modifier = damage.damage.value
+                * strength_modifier
+                * damage_modifier
+                * holy_damage_multiplier;
             let damage_with_precision = damage_with_modifier
                 * (1.0 + precision_mult.unwrap_or(0.0) * (precision_power - 1.0));
 

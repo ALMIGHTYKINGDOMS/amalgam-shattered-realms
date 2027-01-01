@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Storm Shrine",
+    legacy_description: "A shrine to the god of Storm. It blesses the settlement that holds it.",
+    kind: Block((
+        block: (kind: Rock, data: (120, 150, 220)),
+        require_replaceable_target: true,
+    )),
+    quality: High,
+    tags: [],
+)

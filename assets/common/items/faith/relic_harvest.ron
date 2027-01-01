@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Relic of Harvest",
+    legacy_description: "A rare holy relic of Harvest. Its light burns undead and shadow foes.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 3.0,
+                    duration: Some(120),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

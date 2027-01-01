@@ -1,0 +1,28 @@
+ItemDef(
+    legacy_name: "Holy Water",
+    legacy_description: "Blessed water from a temple. It heals the faithful and burns the unholy.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Potion,
+                data: (
+                    strength: 35.0,
+                    duration: Some(1),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 2.0,
+                    duration: Some(20),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+        container: Some(Simple("common.items.crafting_ing.empty_vial")),
+    ),
+    quality: High,
+    tags: [Potion],
+)

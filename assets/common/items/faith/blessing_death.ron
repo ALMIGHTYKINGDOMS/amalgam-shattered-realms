@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Death",
+    legacy_description: "A temple blessing sold by the priests of Death.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Lifesteal,
+                data: (
+                    strength: 0.12,
+                    duration: Some(45),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

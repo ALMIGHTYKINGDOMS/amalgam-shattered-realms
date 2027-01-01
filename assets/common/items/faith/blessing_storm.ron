@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Blessing of Storm",
+    legacy_description: "A temple blessing sold by the priests of Storm.",
+    kind: Consumable(
+        kind: Drink,
+        effects: All([
+            Buff((
+                kind: Hastened,
+                data: (
+                    strength: 0.15,
+                    duration: Some(45),
+                ),
+                cat_ids: [],
+            )),
+        ]),
+    ),
+    quality: Moderate,
+    tags: [Potion],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sea Shrine",
+    legacy_description: "A shrine to the god of Sea. It blesses the settlement that holds it.",
+    kind: Block((
+        block: (kind: Rock, data: (70, 150, 180)),
+        require_replaceable_target: true,
+    )),
+    quality: High,
+    tags: [],
+)

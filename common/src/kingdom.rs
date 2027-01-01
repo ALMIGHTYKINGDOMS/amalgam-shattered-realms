@@ -19,6 +19,7 @@ use crate::{
         ability::CharacterAbility,
         melee::{MeleeConstructor, MeleeConstructorKind},
     },
+    faith::{self, God, PatronBonus},
     terrain::{Block, BlockKind},
 };
 
@@ -2124,6 +2125,12 @@ pub struct Kingdom {
     /// Appointed kingdom offices and their holders.
     #[serde(default)]
     pub offices: BTreeMap<KingdomOffice, Uuid>,
+    /// Patron god this kingdom is dedicated to, if any.
+    #[serde(default)]
+    pub patron_god: Option<God>,
+    /// Day the kingdom dedicated itself to its patron god.
+    #[serde(default)]
+    pub patron_since_day: Option<u64>,
     /// Terrain block changes queued for the world system (scaffold -> final).
     #[serde(skip)]
     pub pending_world_blocks: Vec<(Vec3<i32>, Block)>,
@@ -2190,10 +2197,32 @@ impl Kingdom {
             trade_active: false,
             ledger: Vec::new(),
             offices: BTreeMap::new(),
+            patron_god: None,
+            patron_since_day: None,
             pending_world_blocks: Vec::new(),
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
         kingdom
+    }
+
+    /// Dedicate the kingdom to a god. Returns true when the patron changed.
+    pub fn dedicate_to_god(&mut self, god: God, day: u64) -> bool {
+        let changed = self.patron_god != Some(god);
+        self.patron_god = Some(god);
+        if changed || self.patron_since_day.is_none() {
+            self.patron_since_day = Some(day);
+        }
+        changed
+    }
+
+    /// Town bonus from the patron god, or no bonus without a patron.
+    pub fn patron_bonus(&self) -> PatronBonus {
+        self.patron_god.map(God::town_bonus).unwrap_or_default()
+    }
+
+    /// Relation change with another kingdom from both patron gods.
+    pub fn patron_relation_delta(&self, other: &Kingdom) -> i32 {
+        faith::patron_relation_delta(self.patron_god, other.patron_god)
     }
 
     pub fn push_log(&mut self, day: u64, kind: KingdomLogKind, detail: String) {
@@ -4185,6 +4214,8 @@ pub enum KingdomAction {
     Abdicate,
     /// Set the tax rate in percent.
     SetTaxRate(u32),
+    /// Dedicate the kingdom to a patron god.
+    DedicateGod(God),
     /// Deliver goods for a town-hall contract.
     DeliverContract(Uuid),
     /// Found a kingdom from the panel with a chosen name.
