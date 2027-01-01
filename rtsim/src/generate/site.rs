@@ -28,6 +28,7 @@ impl Site {
                 | SiteKind::DesertCity
                 | SiteKind::SavannahTown
                 | SiteKind::CoastalTown
+                | SiteKind::FishingVillage
                 | SiteKind::Citadel,
             ) => Some(true),
             // Evil
@@ -49,9 +50,14 @@ impl Site {
                 | SiteKind::DwarvenMine,
             ) => Some(false),
             // Neutral
-            Some(SiteKind::GiantTree | SiteKind::GliderCourse | SiteKind::Bridge(..)) | None => {
-                None
-            },
+            Some(
+                SiteKind::GiantTree
+                | SiteKind::GliderCourse
+                | SiteKind::Bridge(..)
+                | SiteKind::SunkenCity
+                | SiteKind::AbyssalCity,
+            )
+            | None => None,
         };
 
         Self {
