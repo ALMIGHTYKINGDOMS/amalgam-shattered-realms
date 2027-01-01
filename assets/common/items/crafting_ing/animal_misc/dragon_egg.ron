@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dragon Egg",
+    legacy_description: "Warm to the touch and faintly scaled. Only a dragon lair hoard keeps such a prize.",
+    kind: Ingredient(
+        descriptor: "Dragon Egg",
+    ),
+    quality: Legendary,
+    tags: [],
+)

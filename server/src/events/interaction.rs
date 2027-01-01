@@ -153,6 +153,12 @@ impl ServerEvent for SetLanternEvent {
 impl ServerEvent for NpcInteractEvent {
     type SystemData<'a> = (
         WriteStorage<'a, comp::Agent>,
+        WriteStorage<'a, comp::Alignment>,
+        ReadStorage<'a, comp::Stats>,
+        WriteStorage<'a, comp::Inventory>,
+        WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, MaterialStatManifest>,
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
@@ -161,7 +167,19 @@ impl ServerEvent for NpcInteractEvent {
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut agents, positions, uids, villagers, chat_events): Self::SystemData<'_>,
+        (
+            mut agents,
+            mut alignments,
+            stats,
+            mut inventories,
+            mut inventory_update_buffers,
+            ability_map,
+            msm,
+            positions,
+            uids,
+            villagers,
+            chat_events,
+        ): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
             let within_range = {
@@ -174,9 +192,82 @@ impl ServerEvent for NpcInteractEvent {
                     })
             };
 
+            // Bridge trolls ask a toll in dialogue. Payment lets the player
+            // cross in peace; refusal turns the troll hostile.
+            let troll_line = if within_range
+                && stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+                    == Some("bridge_troll")
+            {
+                let can_pay = inventories.get(interactor).is_some_and(|inv| {
+                    inv.slots_with_id()
+                        .filter_map(|(_, slot)| slot.as_ref())
+                        .filter(|item| {
+                            item.item_definition_id().itemdef_id()
+                                == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                        })
+                        .map(|item| item.amount())
+                        .sum::<u32>()
+                        >= common::mythic_beasts::TROLL_TOLL_AMOUNT
+                });
+                let mut paid = false;
+                if can_pay && let Some(mut inv) = inventories.get_mut(interactor) {
+                    let slots: Vec<_> = inv
+                        .slots_with_id()
+                        .filter(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id()
+                                    == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                            })
+                        })
+                        .map(|(id, _)| id)
+                        .collect();
+                    let mut left = common::mythic_beasts::TROLL_TOLL_AMOUNT;
+                    for slot in slots {
+                        while left > 0 {
+                            let Some(item) = inv.take_amount(
+                                slot,
+                                NonZeroU32::new(1).expect("1 is non-zero"),
+                                &ability_map,
+                                &msm,
+                            ) else {
+                                break;
+                            };
+                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                            }
+                            left -= 1;
+                        }
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                    paid = left == 0;
+                }
+                if paid {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Wild;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.target = None;
+                    }
+                } else {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Enemy;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.awareness.set_maximally_aware();
+                    }
+                }
+                Some(common::mythic_beasts::troll_toll_dialogue(paid, can_pay).to_string())
+            } else {
+                villagers.talk_line(npc_entity)
+            };
+
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && let Some(line) = villagers.talk_line(npc_entity)
+                && let Some(line) = troll_line
             {
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
@@ -1562,11 +1653,12 @@ impl ServerEvent for SoundEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, comp::Stats>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (outcomes, mut agents, positions): Self::SystemData<'_>,
+        (outcomes, mut agents, positions, stats): Self::SystemData<'_>,
     ) {
         let mut outcome_emitter = outcomes.emitter();
         for SoundEvent { sound } in events {
@@ -1592,11 +1684,19 @@ impl ServerEvent for SoundEvent {
 
             // Attempt to turn this sound into an outcome to be received by frontends.
             if let Some(outcome) = match sound.kind {
-                SoundKind::Utterance(kind, body) => Some(Outcome::Utterance {
-                    kind,
-                    pos: sound.pos,
-                    body,
-                }),
+                SoundKind::Utterance(kind, body) => {
+                    let art = (&positions, &stats).join().find_map(|(pos, stats)| {
+                        (pos.0.distance_squared(sound.pos) < 1.0)
+                            .then(|| stats.overworld_art.clone())
+                            .flatten()
+                    });
+                    Some(Outcome::Utterance {
+                        kind,
+                        pos: sound.pos,
+                        body,
+                        art,
+                    })
+                },
                 _ => None,
             } {
                 outcome_emitter.emit(outcome);

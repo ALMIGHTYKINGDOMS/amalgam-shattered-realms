@@ -110,6 +110,9 @@ sprite-crafting_ing-hide-serpent_scale = Serpent Scale
     .desc = Razor sharp scales that cut those who dare touch it.
 
 sprite-crafting_ing-hide-dragon_scale = Dragon Scale
+sprite-crafting_ing-hide-drake_scale = Drake Scale
+sprite-crafting_ing-hide-wyrm_scale = Wyrm Scale
+sprite-crafting_ing-hide-elder_dragon_scale = Elder Dragon Scale
     .desc = Tough scale from a legendary beast, hot to the touch.
 
 sprite-crafting_ing-hide-troll_hide = Troll Hide
@@ -149,6 +152,20 @@ sprite-crafting_ing-animal_misc-lively_vine = Lively Vine
     .desc = I think it just moved...
 
 sprite-crafting_ing-animal_misc-phoenix_feather = Phoenix Feather
+sprite-crafting_ing-animal_misc-griffin_feather = Griffin Feather
+sprite-crafting_ing-animal_misc-griffin_talon = Griffin Talon
+sprite-crafting_ing-animal_misc-hydra_venom = Hydra Venom
+sprite-crafting_ing-animal_misc-hydra_heart = Hydra Heart
+sprite-crafting_ing-animal_misc-troll_heart = Troll Heart
+sprite-crafting_ing-animal_misc-phoenix_ash = Phoenix Ash
+sprite-crafting_ing-animal_misc-titan_core = Titan Core
+sprite-crafting_ing-animal_misc-bridge_warden = Bridge Warden
+sprite-mineral-ore-dragonfire = Dragonfire Ore
+sprite-crafting_ing-animal_misc-dragon_egg = Dragon Egg
+sprite-crafting_ing-animal_misc-clue_ashen_map = Ashen Map Fragment
+sprite-crafting_ing-animal_misc-clue_starfall_book = Book of Falling Stars
+sprite-crafting_ing-animal_misc-crown_of_ash = Crown of Ash
+sprite-crafting_ing-animal_misc-starfall_sigil = Starfall Sigil
     .desc = Said to have magical properties.
 
 sprite-crafting_ing-animal_misc-sharp_fang = Sharp Fang

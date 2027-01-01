@@ -1,0 +1,15 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.crafting_ing.hide.elder_dragon_scale"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.hide.dragon_scale"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.elegant_crest"), 1, 2),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 1, 2),
+        Lottery([
+            (0.35, Item("common.items.mineral.gem.diamond")),
+            (0.25, Item("common.items.mineral.gem.ruby")),
+            (0.20, Item("common.items.mineral.gem.emerald")),
+            (0.20, Nothing),
+        ]),
+    ])),
+]

@@ -5,6 +5,8 @@ SpawnEntry (
         Pack(
             groups: [
                 (1, (1, 1, "common.entity.wild.aggressive.ogre")),
+                (1, (1, 1, "common.entity.wild.aggressive.elder_dragon")),
+                (1, (1, 1, "common.entity.wild.aggressive.ancient_titan")),
             ],
             spawn_mode: Land,
             day_period: [Morning, Noon, Evening],
@@ -12,6 +14,8 @@ SpawnEntry (
         Pack(
             groups: [
                 (1, (1, 1, "common.entity.wild.aggressive.ogre")),
+                (1, (1, 1, "common.entity.wild.aggressive.elder_dragon")),
+                (1, (1, 1, "common.entity.wild.aggressive.ancient_titan")),
             ],
             spawn_mode: Land,
             day_period: [Night],

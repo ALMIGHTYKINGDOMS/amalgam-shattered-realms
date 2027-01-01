@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Griffin: a peak-nesting hunter that dives at players and can be tamed late game.
+(
+    name: Translate("name-custom-mythic-griffin"),
+    body: RandomWith("roc"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.5,
+        idle_wander_factor: 0.6,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.griffin"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 1.5,
+)

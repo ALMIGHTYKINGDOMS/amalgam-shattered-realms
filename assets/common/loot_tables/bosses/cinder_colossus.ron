@@ -1,6 +1,7 @@
 [
     (1.0, All([
         Item("common.items.boss_drops.realm_shard_cinder"),
+        Item("common.items.crafting_ing.animal_misc.crown_of_ash"),
         MultiDrop(LootTable("common.loot_tables.armor.hide.rawhide"), 2, 3),
         MultiDrop(Item("common.items.consumable.potion_minor"), 2, 4),
         Item("common.items.crafting_ing.leather.thick_leather"),

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Griffin Talon",
+    legacy_description: "A hooked talon strong enough to carry off a horse.",
+    kind: Ingredient(
+        descriptor: "Griffin Talon",
+    ),
+    quality: High,
+    tags: [],
+)

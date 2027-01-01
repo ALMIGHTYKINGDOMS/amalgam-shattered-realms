@@ -5,6 +5,7 @@ SpawnEntry (
         Pack(
             groups: [
                 (3, (3, 4, "common.entity.wild.peaceful.marlin")),
+                (1, (1, 1, "common.entity.bosses.meridian_leviathan")),
             ],
             spawn_mode: Water,
             day_period: [Night, Morning, Noon, Evening],

@@ -1,0 +1,9 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.mineral.ore.dragonfire"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.dragon_egg"), 1, 2),
+        MultiDrop(Item("common.items.mineral.ore.gold"), 3, 8),
+        MultiDrop(Item("common.items.mineral.gem.diamond"), 1, 2),
+        MultiDrop(Item("common.items.mineral.gem.ruby"), 1, 3),
+    ])),
+]

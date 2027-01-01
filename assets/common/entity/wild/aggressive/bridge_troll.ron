@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Bridge troll: slow, strong, throws rocks and lives under bridges and in caves.
+(
+    name: Translate("name-custom-mythic-bridge-troll"),
+    body: RandomWith("troll_cave"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.1,
+        idle_wander_factor: 0.25,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.bridge_troll"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 1.35,
+)

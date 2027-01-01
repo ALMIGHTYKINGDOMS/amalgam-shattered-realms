@@ -77,6 +77,14 @@ impl Structure for TrollCave {
         painter.spawn(
             EntityInfo::at(center.with_z(base - 15).as_()).with_asset_expect(troll, &mut rng, None),
         );
+        // A bridge troll keeps this den and guards the nearby crossing.
+        painter.spawn(
+            EntityInfo::at((center + 3).with_z(base - 15).as_()).with_asset_expect(
+                "common.entity.wild.aggressive.bridge_troll",
+                &mut rng,
+                None,
+            ),
+        );
         // bat
         painter.spawn(
             EntityInfo::at((center - 2).with_z(base + 5).as_()).with_asset_expect(

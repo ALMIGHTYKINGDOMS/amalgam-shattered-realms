@@ -64,6 +64,18 @@ ARCHETYPE = {
     "humanoid": "biped_large",
 }
 
+# Mythic beasts get their own sound family, so each beast has an own 3D voice set.
+MYTHIC_SOUND_FAMILY = {
+    "drake": "dragon",
+    "wyrm": "wyrm",
+    "elder_dragon": "elder_dragon",
+    "bridge_troll": "troll",
+    "griffin": "griffin",
+    "swamp_hydra": "hydra",
+    "ember_phoenix": "phoenix",
+    "ancient_titan": "titan",
+}
+
 SOUND_FAMILY = {
     "quadruped_small": "critter",
     "quadruped_medium": "beast",
@@ -815,6 +827,15 @@ SOUND_PARAMS = {
     "crab": (360, 80, 0.7, 0.5, 0.28),
     "goblin": (620, -180, 0.35, 0.4, 0.35),
     "giant": (72, -18, 0.45, 0.5, 0.9),
+    # Mythic beast voices: low roars, harsh screeches and deep titan tones.
+    "dragon": (120, 90, 0.5, 0.5, 0.85),
+    "elder_dragon": (58, 70, 0.45, 0.65, 1.15),
+    "wyrm": (82, 55, 0.5, 0.5, 1.0),
+    "troll": (64, -22, 0.4, 0.55, 0.8),
+    "griffin": (540, 260, 0.3, 0.2, 0.55),
+    "hydra": (175, -95, 0.6, 0.35, 0.7),
+    "phoenix": (760, 340, 0.25, 0.15, 0.7),
+    "titan": (46, 18, 0.5, 0.6, 1.3),
 }
 
 CLIPS = {
@@ -880,7 +901,7 @@ def write_ogg(path: Path, samples: np.ndarray):
 
 def generate_sounds():
     manifest = {}
-    for family in sorted(set(SOUND_FAMILY.values())):
+    for family in sorted(set(list(SOUND_FAMILY.values()) + list(MYTHIC_SOUND_FAMILY.values()))):
         clips = {}
         for clip in ("idle", "attack", "hurt", "death"):
             variants = 2 if clip in ("idle", "attack") else 1
@@ -976,7 +997,133 @@ def loot_items(mob, p):
     return out
 
 
+MYTHIC_LOOT = {
+    "drake": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.tough_raw"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.hide.drake_scale"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.sharp_fang"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.venom_sac"), 1, 2),
+        Lottery([
+            (0.20, Item("common.items.mineral.gem.ruby")),
+            (0.80, Nothing),
+        ]),
+    ])),
+]
+''',
+    "wyrm": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.tough_raw"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.hide.wyrm_scale"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.hide.scales"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.icy_fang"), 1, 2),
+        Lottery([
+            (0.25, Item("common.items.mineral.gem.sapphire")),
+            (0.75, Nothing),
+        ]),
+    ])),
+]
+''',
+    "elder_dragon": '''[
+    (1, All([
+        MultiDrop(Item("common.items.crafting_ing.hide.elder_dragon_scale"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.hide.dragon_scale"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.elegant_crest"), 1, 2),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 1, 2),
+        Lottery([
+            (0.35, Item("common.items.mineral.gem.diamond")),
+            (0.25, Item("common.items.mineral.gem.ruby")),
+            (0.20, Item("common.items.mineral.gem.emerald")),
+            (0.20, Nothing),
+        ]),
+    ])),
+]
+''',
+    "bridge_troll": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.beast_large_raw"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.hide.leather_troll"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.hide.rugged_hide"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.troll_heart"), 1, 1),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.stones"), 1, 3),
+        Lottery([
+            (0.15, Item("common.items.mineral.gem.amethyst")),
+            (0.85, Nothing),
+        ]),
+    ])),
+]
+''',
+    "griffin": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.bird_large_raw"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.griffin_feather"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.griffin_talon"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.claw"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 3),
+        Lottery([
+            (0.22, Item("common.items.mineral.gem.topaz")),
+            (0.78, Nothing),
+        ]),
+    ])),
+]
+''',
+    "swamp_hydra": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.tough_raw"), 3, 6),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.hydra_venom"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.hydra_heart"), 1, 1),
+        MultiDrop(Item("common.items.crafting_ing.hide.dragon_scale"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.sharp_fang"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.venom_sac"), 1, 3),
+        Lottery([
+            (0.30, Item("common.items.mineral.gem.emerald")),
+            (0.70, Nothing),
+        ]),
+    ])),
+]
+''',
+    "ember_phoenix": '''[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.bird_large_raw"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_feather"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_ash"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.ember"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.elegant_crest"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 0, 2),
+        Lottery([
+            (0.30, Item("common.items.mineral.gem.ruby")),
+            (0.70, Nothing),
+        ]),
+    ])),
+]
+''',
+    "ancient_titan": '''[
+    (1, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.titan_core"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.stones"), 3, 6),
+        MultiDrop(Item("common.items.mineral.ore.cobalt"), 2, 4),
+        MultiDrop(Item("common.items.mineral.ore.velorite"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.leather.thick_leather"), 1, 3),
+        MultiDrop(Item("common.items.consumable.potion_minor"), 2, 3),
+        Lottery([
+            (0.40, Item("common.items.mineral.gem.diamond")),
+            (0.30, Item("common.items.mineral.gem.amethyst")),
+            (0.30, Nothing),
+        ]),
+    ])),
+]
+''',
+}
+
+
 def loot_table_ron(mob, p):
+    if mob["id"] in MYTHIC_LOOT:
+        return MYTHIC_LOOT[mob["id"]]
     items = loot_items(mob, p)
     lines = []
     for weight, item_id, lo, hi in items:
@@ -1113,6 +1260,14 @@ NAME_FIX = {
     "mire_crone": "Mire Crone",
     "slag_hound": "Slag Hound",
     "ember_tusk": "Ember Tusk",
+    "drake": "Drake",
+    "wyrm": "Wyrm",
+    "elder_dragon": "Elder Dragon",
+    "bridge_troll": "Bridge Troll",
+    "griffin": "Griffin",
+    "swamp_hydra": "Swamp Hydra",
+    "ember_phoenix": "Ember Phoenix",
+    "ancient_titan": "Ancient Titan",
 }
 
 
@@ -1129,7 +1284,7 @@ def name_of(mid: str) -> str:
 
 def write_manifest(entries, sound_manifest):
     lines = [
-        "// Overworld mob art manifest: 178 overworld mobs and bosses.",
+        f"// Overworld mob art manifest: {len(entries)} overworld mobs and bosses.",
         "// Generated by scripts/generate_overworld_art.py, seeded by mob name.",
         "(",
         "    mobs: [",
@@ -1139,6 +1294,7 @@ def write_manifest(entries, sound_manifest):
             "        (",
             f'            id: "{e["id"]}",',
             f'            name: "{e["name"]}",',
+            f'            body: "{e["body"]}",',
             f'            group: "{e["group"]}",',
             f'            archetype: "{e["archetype"]}",',
             f'            model: "{e["model"]}",',
@@ -1189,7 +1345,7 @@ def write_doc(mobs, sound_manifest):
         "",
         "Generated by `scripts/generate_overworld_art.py`. Last generated: 2026-12-31.",
         "",
-        "Scope: the 165 wild creatures (`assets/common/entity/wild/`) and the 13 bosses",
+        "Scope: the wild creatures (`assets/common/entity/wild/`) and the bosses",
         "(`assets/common/entity/bosses/`). Realm mobs, kingdom and seamcraft files are",
         "owned by other chats and are not part of this audit.",
         "",
@@ -1352,7 +1508,7 @@ def main():
             "model": model_rel,
             "texture": tex_rel,
             "animation": f"assets/common/overworld_art/animations/{mob['archetype']}.ron",
-            "sound_family": SOUND_FAMILY[mob["archetype"]],
+            "sound_family": MYTHIC_SOUND_FAMILY.get(mob["id"], SOUND_FAMILY[mob["archetype"]]),
             "loot_table": mob["loot_table"],
         })
     print(f"Wrote {len(entries)} models, {len(entries)} textures, {len(archetypes)} animation sets, "
