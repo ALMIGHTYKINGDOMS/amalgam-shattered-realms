@@ -12,6 +12,8 @@ SpawnEntry (
                 (1, (1, 1, "common.entity.wild.aggressive.archaeos")),
                 (1, (1, 1, "common.entity.wild.aggressive.ntouka")),
                 (7, (1, 1, "common.entity.wild.aggressive.ogre")),
+                (1, (1, 1, "common.entity.wild.aggressive.ember_phoenix")),
+                (1, (1, 1, "common.entity.wild.aggressive.ancient_titan")),
             ],
             spawn_mode: Land,
             day_period: [Night, Morning, Noon, Evening],

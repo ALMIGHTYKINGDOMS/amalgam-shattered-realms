@@ -1560,11 +1560,12 @@ impl ServerEvent for SoundEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, comp::Stats>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (outcomes, mut agents, positions): Self::SystemData<'_>,
+        (outcomes, mut agents, positions, stats): Self::SystemData<'_>,
     ) {
         let mut outcome_emitter = outcomes.emitter();
         for SoundEvent { sound } in events {
@@ -1590,11 +1591,19 @@ impl ServerEvent for SoundEvent {
 
             // Attempt to turn this sound into an outcome to be received by frontends.
             if let Some(outcome) = match sound.kind {
-                SoundKind::Utterance(kind, body) => Some(Outcome::Utterance {
-                    kind,
-                    pos: sound.pos,
-                    body,
-                }),
+                SoundKind::Utterance(kind, body) => {
+                    let art = (&positions, &stats).join().find_map(|(pos, stats)| {
+                        (pos.0.distance_squared(sound.pos) < 1.0)
+                            .then(|| stats.overworld_art.clone())
+                            .flatten()
+                    });
+                    Some(Outcome::Utterance {
+                        kind,
+                        pos: sound.pos,
+                        body,
+                        art,
+                    })
+                },
                 _ => None,
             } {
                 outcome_emitter.emit(outcome);

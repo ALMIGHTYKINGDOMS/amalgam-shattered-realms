@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Mountain wyrm: a long winged dragon that circles high rock and dives on prey.
+(
+    name: Translate("name-custom-mythic-wyrm"),
+    body: RandomWith("wyvern_frost"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.4,
+        idle_wander_factor: 0.5,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.wyrm"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 1.5,
+)

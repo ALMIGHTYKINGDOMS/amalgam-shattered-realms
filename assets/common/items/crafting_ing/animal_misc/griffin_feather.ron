@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Griffin Feather",
+    legacy_description: "A stiff storm-grey feather from a high peak griffin.",
+    kind: Ingredient(
+        descriptor: "Griffin Feather",
+    ),
+    quality: High,
+    tags: [],
+)

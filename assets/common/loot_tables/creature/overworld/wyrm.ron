@@ -1,0 +1,13 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.tough_raw"), 2, 5),
+        MultiDrop(Item("common.items.crafting_ing.hide.wyrm_scale"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.hide.scales"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.icy_fang"), 1, 2),
+        Lottery([
+            (0.25, Item("common.items.mineral.gem.sapphire")),
+            (0.75, Nothing),
+        ]),
+    ])),
+]
