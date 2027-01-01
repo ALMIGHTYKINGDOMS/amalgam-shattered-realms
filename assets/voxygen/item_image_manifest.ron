@@ -291,6 +291,10 @@
         "voxel.weapon.arrow.cobalt_arrow",
         (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.0,
     ),
+    Simple("common.items.weapons.bow.steel_bow"): VoxTrans(
+        "voxel.weapon.bow.steel_bow",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
     Simple("common.items.weapons.bow.starter"): VoxTrans(
         "voxel.weapon.bow.starter",
         (0.0, 0.0, 0.0), (90.0, 90.0, 0.0), 1.0,
