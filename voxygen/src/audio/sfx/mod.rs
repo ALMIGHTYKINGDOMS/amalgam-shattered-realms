@@ -74,7 +74,7 @@
 //! ```
 
 mod event_mapper;
-use specs::WorldExt;
+use specs::{Join, WorldExt};
 
 use crate::{
     audio::{
@@ -1158,21 +1158,24 @@ impl SfxMgr {
                     let sfx_trigger_item =
                         triggers.0.get_key_value(&SfxEvent::Utterance(*kind, voice));
                     if let Some(sfx_trigger_item) = sfx_trigger_item {
+                        let pitch = mob_utterance_pitch(client, *pos, body);
                         // TODO: Dirty hack to turn down the volume of one creature. Need another
                         // way to do this.
                         if matches!(voice, VoiceKind::Wolf) {
-                            audio.emit_sfx(
+                            audio.emit_sfx_with_pitch(
                                 Some(sfx_trigger_item),
                                 *pos,
                                 Some(0.75),
                                 SfxTag::Combat,
+                                pitch,
                             );
                         } else {
-                            audio.emit_sfx(
+                            audio.emit_sfx_with_pitch(
                                 Some(sfx_trigger_item),
                                 *pos,
                                 Some(1.5),
                                 SfxTag::Utterance,
+                                pitch,
                             );
                         }
                     } else {
@@ -1394,6 +1397,32 @@ mod tests {
                 buffer.push(dir.as_ref().unwrap().path());
             }
         }
+    }
+}
+
+/// Baby overworld mobs use a smaller scale than their adult. Find the entity
+/// that made the sound and raise its pitch when it is a baby.
+fn mob_utterance_pitch(client: &Client, pos: Vec3<f32>, body: &Body) -> f32 {
+    if overworld_voice(body).is_none() {
+        return 1.0;
+    }
+    let ecs = client.state().ecs();
+    let positions = ecs.read_storage::<common::comp::Pos>();
+    let bodies = ecs.read_storage::<Body>();
+    let scales = ecs.read_storage::<common::comp::Scale>();
+    let mut best: Option<(f32, f32)> = None;
+    for (entity_pos, entity_body, scale) in (&positions, &bodies, &scales).join() {
+        if entity_body != body {
+            continue;
+        }
+        let dist_sq = entity_pos.0.distance_squared(pos);
+        if dist_sq < 4.0 && best.is_none_or(|(best_dist, _)| dist_sq < best_dist) {
+            best = Some((dist_sq, scale.0));
+        }
+    }
+    match best {
+        Some((_, scale)) if scale < 0.9 => (1.0 + (1.0 - scale) * 0.85).clamp(1.0, 1.5),
+        _ => 1.0,
     }
 }
 

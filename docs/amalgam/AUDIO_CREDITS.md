@@ -15,7 +15,7 @@ These files already exist in the repository. Their authors and licences are in
 | Block break / mining | `assets/voxygen/audio/sfx/footsteps/stone_step_1.ogg`, `assets/voxygen/audio/sfx/abilities/pickaxe_*.ogg` | Veloren upstream asset set | See `assets/credits.ron` |
 | Seam forge craft | `assets/voxygen/audio/sfx/crafting/hammer.ogg` | Veloren upstream asset set | See `assets/credits.ron` |
 | Fishing splash | `assets/voxygen/audio/sfx/footsteps/splash_small.ogg`, `splash_medium.ogg` | Veloren upstream asset set | See `assets/credits.ron` |
-| Overworld mob calls, hurt, death | `assets/voxygen/audio/sfx/overworld_mobs/*.ogg` | Amalgam project, generated from scratch by `scripts/generate_overworld_art.py` | CC0-1.0 (original procedural synthesis, no third-party samples) |
+| Overworld mob calls, hurt, death | `assets/voxygen/audio/sfx/overworld_mobs/*.ogg` | Amalgam project, generated from scratch by `scripts/generate_overworld_art.py` | CC0-1.0 (original procedural synthesis, no third-party samples). Baby mobs play the same family clips at a higher pitch (scale below 0.9 raises playback rate up to 1.5x). |
 
 ## 2. Place ambience and weather loops
 

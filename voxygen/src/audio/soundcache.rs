@@ -73,6 +73,15 @@ impl AnySoundData {
         }
     }
 
+    /// Change the playback rate (pitch) of the sound. Values above 1.0 are
+    /// higher and shorter, which lets babies sound higher than adults.
+    pub fn playback_rate(self, rate: f64) -> Self {
+        match self {
+            AnySoundData::Static(d) => AnySoundData::Static(d.playback_rate(rate)),
+            AnySoundData::Streaming(d) => AnySoundData::Streaming(d.playback_rate(rate)),
+        }
+    }
+
     pub fn loop_region(self, loop_region: impl IntoOptionalRegion) -> Self {
         match self {
             AnySoundData::Static(d) => AnySoundData::Static(d.loop_region(loop_region)),

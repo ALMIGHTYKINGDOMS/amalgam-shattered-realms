@@ -659,6 +659,19 @@ impl AudioFrontend {
         volume: Option<f32>,
         tag: SfxTag,
     ) -> Option<SfxHandle> {
+        self.emit_sfx_with_pitch(trigger_item, emitter_pos, volume, tag, 1.0)
+    }
+
+    /// Play a positional sfx with a pitch multiplier (1.0 is normal, above 1.0
+    /// is higher). Used so baby mobs sound higher than adults.
+    pub fn emit_sfx_with_pitch(
+        &mut self,
+        trigger_item: Option<(&SfxEvent, &SfxTriggerItem)>,
+        emitter_pos: Vec3<f32>,
+        volume: Option<f32>,
+        tag: SfxTag,
+        pitch: f32,
+    ) -> Option<SfxHandle> {
         if let Some((sfx_file, dur, subtitle)) = Self::get_sfx_file(trigger_item) {
             self.emit_subtitle(subtitle, Some(emitter_pos), dur);
             // Play sound in empty channel at given position
@@ -676,7 +689,9 @@ impl AudioFrontend {
                 let ratio = calculate_player_attenuation(inner.player_pos, emitter_pos);
 
                 let source_volume = volume.unwrap_or(1.0);
-                let source = sound.volume(to_decibels(source_volume * 5.0 * ratio));
+                let source = sound
+                    .volume(to_decibels(source_volume * 5.0 * ratio))
+                    .playback_rate((pitch as f64).clamp(0.5, 2.0));
 
                 let is_instrument = matches!(trigger_item, Some((SfxEvent::Music(_, _), _)));
 
