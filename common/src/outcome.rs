@@ -240,6 +240,11 @@ pub enum Outcome {
         pos: Vec3<f32>,
         kind: SurvivalSfxKind,
     },
+    /// Ocean boss roar, splash, wake, bite or death sound.
+    OceanBossSfx {
+        pos: Vec3<f32>,
+        sound: String,
+    },
 }
 
 /// Survival sound events sent to frontends.
@@ -330,7 +335,8 @@ impl Outcome {
             | Outcome::HitFeedback { pos, .. }
             | Outcome::RealmSpecialWindup { pos, .. }
             | Outcome::RealmSpecialHit { pos, .. }
-            | Outcome::SurvivalSfx { pos, .. } => Some(*pos),
+            | Outcome::SurvivalSfx { pos, .. }
+            | Outcome::OceanBossSfx { pos, .. } => Some(*pos),
             Outcome::BreakBlock { pos, .. }
             | Outcome::DamagedBlock { pos, .. }
             | Outcome::SpriteUnlocked { pos }

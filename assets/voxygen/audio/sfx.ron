@@ -2707,4 +2707,69 @@
         ],
         threshold: 0.15,
     ),
+    // >>> OCEAN_DEEP_BOSSES
+    OceanBossKrakenRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossKrakenSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_splash",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossKrakenDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_wake",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_bite",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< OCEAN_DEEP_BOSSES
 }

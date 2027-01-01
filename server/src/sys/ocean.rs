@@ -20,6 +20,11 @@ pub struct OceanState {
     swimmers: HashMap<Uid, ocean::SwimState>,
     thirst: HashMap<Uid, ocean::Thirst>,
     last_time: Option<f64>,
+    pub boats: HashMap<Uid, ocean::BoatHull>,
+    pub bosses: HashMap<Uid, super::ocean_bosses::OceanBossRuntime>,
+    pub last_boat_time: Option<f64>,
+    pub last_boss_time: Option<f64>,
+    pub boss_spawn_timer: f32,
 }
 
 #[derive(Default)]

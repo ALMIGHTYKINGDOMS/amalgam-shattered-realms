@@ -2138,6 +2138,45 @@
             sound_family: "giant",
             loot_table: "common.loot_tables.bosses.unmade_avatar",
         ),
+
+    // >>> OCEAN_DEEP_BOSSES
+        (
+            id: "kraken",
+            name: "Kraken",
+            body: "sandshark",
+            group: "ocean_bosses",
+            archetype: "kraken",
+            model: "assets/voxygen/voxel/ocean_bosses/kraken.vox",
+            texture: "assets/voxygen/texture/ocean_bosses/kraken.png",
+            animation: "assets/common/ocean_bosses/animations/kraken.ron",
+            sound_family: "giant",
+            loot_table: "common.loot_tables.ocean_bosses.kraken",
+        ),
+        (
+            id: "leviathan",
+            name: "Leviathan",
+            body: "sandshark",
+            group: "ocean_bosses",
+            archetype: "leviathan",
+            model: "assets/voxygen/voxel/ocean_bosses/leviathan.vox",
+            texture: "assets/voxygen/texture/ocean_bosses/leviathan.png",
+            animation: "assets/common/ocean_bosses/animations/leviathan.ron",
+            sound_family: "giant",
+            loot_table: "common.loot_tables.ocean_bosses.leviathan",
+        ),
+        (
+            id: "megalodon",
+            name: "Megalodon",
+            body: "sandshark",
+            group: "ocean_bosses",
+            archetype: "megalodon",
+            model: "assets/voxygen/voxel/ocean_bosses/megalodon.vox",
+            texture: "assets/voxygen/texture/ocean_bosses/megalodon.png",
+            animation: "assets/common/ocean_bosses/animations/megalodon.ron",
+            sound_family: "giant",
+            loot_table: "common.loot_tables.ocean_bosses.megalodon",
+        ),
+    // <<< OCEAN_DEEP_BOSSES
     ],
     sounds: {
         beast: (
