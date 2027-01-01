@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Cobalt Ore",
-    legacy_description: "A blue, shiny ore.",
+    legacy_description: "A blue, shiny ore. Rare tier ore. Pairs with silver to refine Rare gear.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

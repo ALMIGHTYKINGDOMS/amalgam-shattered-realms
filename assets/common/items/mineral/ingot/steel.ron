@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Steel Ingot",
-    legacy_description: "An alloy of iron and coal that is much tougher than its components.\n\nThis can be used when crafting metal weapons.",
+    legacy_description: "An alloy of iron and coal that is much tougher than its components.\n\nUncommon tier metal. Pairs with iron ore to refine Uncommon gear.",
     kind: Ingredient(
         descriptor: "Steel",
     ),

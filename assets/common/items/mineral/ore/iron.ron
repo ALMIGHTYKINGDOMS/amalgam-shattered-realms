@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Iron Ore",
-    legacy_description: "An incredibly common but incredibly versatile metal.",
+    legacy_description: "An incredibly common but incredibly versatile metal. Uncommon tier ore. Pairs with steel to refine Uncommon gear.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Tin Ore",
-    legacy_description: "A silvery metal. One of the components of bronze.",
+    legacy_description: "A silvery metal. Common tier ore. Pairs with copper to refine Common gear and make bronze.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

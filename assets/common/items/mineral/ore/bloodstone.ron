@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Bloodstone Ore",
-    legacy_description: "A deep red ore, it reminds you of blood.",
+    legacy_description: "A deep red ore, it reminds you of blood. Mythic tier ore. Refines Mythic gear at an anvil.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

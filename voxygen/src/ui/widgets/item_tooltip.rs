@@ -499,6 +499,18 @@ impl Widget for ItemTooltip<'_> {
             }
         }
 
+        if let (Some(tier), Some(level)) = (item.gear_tier(), item.gear_level()) {
+            let mut gear_text = format!("\n\nTier: {}  |  Item Level: {}", tier.name(), level);
+            for slot in 0..item.gear_bonus_slot_count() {
+                let bonus_text = item.gear_bonus_roll(slot).map_or_else(
+                    || "empty".to_string(),
+                    |bonus| format!("{} +{:.0}%", bonus.bonus.name(), bonus.value * 100.0),
+                );
+                gear_text.push_str(&format!("\nBonus {}: {}", slot + 1, bonus_text));
+            }
+            desc.push_str(&gear_text);
+        }
+
         let item_kind = util::kind_text(item_kind, i18n).to_string();
 
         let material = item

@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Copper Ore",
-    legacy_description: "A brown metal. Key part of bronze.",
+    legacy_description: "A brown metal. Common tier ore. Pairs with tin to refine Common gear and make bronze.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

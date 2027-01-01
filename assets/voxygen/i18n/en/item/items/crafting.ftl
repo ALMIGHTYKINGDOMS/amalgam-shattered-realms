@@ -270,40 +270,40 @@ object-strong_pincer = Strong Pincer
         Has power-enhancing effects when crafting weapons.
 
 sprite-mineral-ore-bloodstone = Bloodstone Ore
-    .desc = A deep red ore, it reminds you of blood.
+    .desc = A deep red ore, it reminds you of blood. Mythic tier ore. Refines Mythic gear at an anvil.
 
 sprite-mineral-ore-coal = Coal
-    .desc = A dark, combustible energy source.
+    .desc = A dark, combustible energy source. Fuel for smelting; not a gear tier.
 
 sprite-mineral-ore-cobalt = Cobalt Ore
-    .desc = A blue, shiny ore.
+    .desc = A blue, shiny ore. Rare tier ore. Pairs with silver to refine Rare gear.
 
 sprite-mineral-ore-copper = Copper Ore
-    .desc = A brown metal. Key part of bronze.
+    .desc = A brown metal. Common tier ore. Pairs with tin to refine Common gear and make bronze.
 
 sprite-mineral-ore-gold = Gold Ore
-    .desc = A precious yellow metal.
+    .desc = A precious yellow metal. Magic ore for magic gear; not a gear tier.
 
 sprite-mineral-ore-iron = Iron Ore
-    .desc = An incredibly common but incredibly versatile metal.
+    .desc = An incredibly common but incredibly versatile metal. Uncommon tier ore. Pairs with steel to refine Uncommon gear.
 
 sprite-mineral-ore-silver = Silver Ore
-    .desc = A precious shiny greyish-white metal.
+    .desc = A precious shiny greyish-white metal. Rare tier ore. Pairs with cobalt to refine Rare gear.
 
 sprite-mineral-ore-tin = Tin Ore
-    .desc = A silvery metal. One of the components of bronze.
+    .desc = A silvery metal. Common tier ore. Pairs with copper to refine Common gear and make bronze.
 
 sprite-mineral-ore-ancient_gold = Ancient Gold
     .desc = Ancient ingot of gold, soaked in magical energies.
 
 sprite-velorite-velorite_ore = Velorite
-    .desc = A bizarre, oddly shimmering ore, its origin seems to be shrouded in mystery.
+    .desc = A bizarre, oddly shimmering ore, its origin seems to be shrouded in mystery. Epic tier ore. Refines Epic gear at an anvil.
 
 sprite-velorite-velorite = Velorite Fragment
     .desc = Small runes sparkle on its surface, though you don't know what it means.
 
 sprite-velorite-lodestone = Lodestone
-    .desc = A crystalline rock that seems to be slightly magnetic.
+    .desc = A crystalline rock that seems to be slightly magnetic. Legendary tier ore. Refines Legendary gear at an anvil.
 
 sprite-mineral-ingot-bloodsteel = Bloodsteel Ingot
     .desc =
@@ -347,6 +347,8 @@ sprite-mineral-ingot-silver = Silver Ingot
 sprite-mineral-ingot-steel = Steel Ingot
     .desc =
         An alloy of iron and coal that is much tougher than its components.
+
+        Uncommon tier metal. Pairs with iron ore to refine Uncommon gear.
 
         This can be used when crafting metal weapons.
 

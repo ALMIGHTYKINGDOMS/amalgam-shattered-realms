@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Gold Ore",
-    legacy_description: "A precious yellow metal.",
+    legacy_description: "A precious yellow metal. Magic ore for magic gear; not a gear tier.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

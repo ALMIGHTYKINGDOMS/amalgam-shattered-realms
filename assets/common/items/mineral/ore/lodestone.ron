@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Lodestone",
-    legacy_description: "description.txt",
+    legacy_description: "A crystalline rock that seems to be slightly magnetic. Legendary tier ore. Refines Legendary gear at an anvil.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",

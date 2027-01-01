@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Silver Ore",
-    legacy_description: "A precious shiny greyish-white metal.",
+    legacy_description: "A precious shiny greyish-white metal. Rare tier ore. Pairs with cobalt to refine Rare gear.",
     kind: Ingredient(
         // Descriptor not needed
         descriptor: "",
