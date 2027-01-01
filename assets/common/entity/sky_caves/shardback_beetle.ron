@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("stag_beetle"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.shardback_beetle"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

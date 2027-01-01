@@ -1,10 +1,10 @@
 ItemDef(
     legacy_name: "Locker",
-    legacy_description: "A bronze-banded storage locker. Holds more stacks of goods.",
+    legacy_description: "A 24-slot locker. Private to its owner unless set to shared.",
     kind: Block((
         block: (kind: Air, data: (2, 0, 213)),
         require_replaceable_target: true,
     )),
-    quality: Moderate,
+    quality: Common,
     tags: [],
 )

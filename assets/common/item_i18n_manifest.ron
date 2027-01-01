@@ -2534,6 +2534,9 @@ map: {
             "common.items.utility.coins",
         ): "object-v-coin",
         Simple(
+            "common.items.utility.waystone",
+        ): "object-waystone",
+        Simple(
             "common.items.utility.collar",
         ): "object-collar",
         Simple(

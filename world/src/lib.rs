@@ -760,6 +760,16 @@ impl World {
         // Final Hearthwake cleanup after every other layer has drawn, so
         // delves, dungeons and overworld places cannot leave foreign blocks.
         layer::hearthwake::apply_hearthwake_cleanup_to(&mut canvas, chunk_wpos2d);
+        // Sky islands, themed caves, mines, lakes and shafts draw last so the
+        // Hearthwake entity cleanup does not drop their mobs. The layer skips
+        // the Hearthwake footprint, so it never leaves foreign blocks there.
+        layer::sky_caves::apply_sky_caves_to(
+            &mut canvas,
+            chunk_wpos2d,
+            TerrainChunkSize::RECT_SIZE.map(|e| e as i32),
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
 
         let mut rtsim_resource_blocks = std::mem::take(&mut canvas.rtsim_resource_blocks);
         let mut supplement = ChunkSupplement {

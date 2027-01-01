@@ -5289,4 +5289,14 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "waystone": (
+        output: ("common.items.utility.waystone", 1),
+        inputs: [
+            (Item("common.items.mineral.gem.topaz"), 2, false),
+            (Item("common.items.crafting_ing.stones"), 8, false),
+            (Item("common.items.mineral.ore.iron"), 4, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(CraftingBench),
+    ),
 }

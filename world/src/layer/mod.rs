@@ -11,6 +11,7 @@ pub mod realm_portals;
 pub mod rock;
 pub mod scatter;
 pub mod shrub;
+pub mod sky_caves;
 pub mod spot;
 pub mod tree;
 pub mod wildlife;
