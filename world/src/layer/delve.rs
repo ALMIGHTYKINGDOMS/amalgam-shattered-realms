@@ -7,7 +7,6 @@
 //! story shard.
 
 use common::{
-    bosses::realm_def,
     calendar::Calendar,
     comp::misc::PortalData,
     delves::{
@@ -18,7 +17,7 @@ use common::{
     },
     generation::{EntityInfo, EntitySpawn, SpecialEntity},
     resources::{Secs, TimeOfDay},
-    terrain::{Block, BlockKind, SpriteKind},
+    terrain::{Block, SpriteKind},
 };
 use rand::Rng;
 use vek::{Rgb, Vec2, Vec3};

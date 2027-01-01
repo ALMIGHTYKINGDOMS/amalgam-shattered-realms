@@ -492,7 +492,7 @@ pub fn floors_for_rank(rank: usize, total: usize) -> (DungeonSize, usize) {
 
 fn base_def_for(
     realm_name: &str,
-    delve_id: &str,
+    delve_id: &'static str,
     size: DungeonSize,
     floors: usize,
 ) -> DungeonDef {
