@@ -6,7 +6,8 @@
 use common::{
     combat::{DamageContributor, DamageSource},
     comp::{
-        Agent, Alignment, Body, Buffs, Health, HealthChange, Inventory, Mass, Player, Pos, Stats,
+        Agent, Alignment, Body, Buffs, ChatType, Content, Health, HealthChange, Inventory,
+        MapMarker, MapMarkerChange, MapMarkerUpdate, Mass, Player, Pos, SkillSet, Stats, Vel,
         agent::Target,
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo},
     },
@@ -14,24 +15,44 @@ use common::{
     event_emitters,
     outcome::{BossEventKind, Outcome},
     mythic_beasts::{
-        AttackAction, AttackStep, BreathDef, DamageElement, MythicBeastDef,
-        TROLL_FIRE_REGEN_BLOCK_SECS, TROLL_ROCK_COOLDOWN_SECS, attack_cycle_secs,
-        attack_step_at, combat_pattern, phase_for_health, secret_arena_open, secret_boss_for_art,
-        titan_is_hostile, weakness_damage_multiplier,
+        AttackAction, AttackStep, BreathDef, DamageElement, MythicBeastDef, SECRET_BOSSES,
+        SecretBossDef, TROLL_FIRE_REGEN_BLOCK_SECS, TROLL_ROCK_COOLDOWN_SECS, attack_cycle_secs,
+        attack_step_at, combat_pattern, griffin_circling_velocity, phase_for_health,
+        secret_arena_index, secret_arena_open, secret_boss_for_art, titan_is_hostile,
+        weakness_damage_multiplier,
     },
     resources::{Secs, Time},
     uid::Uid,
     util::Dir,
 };
 use common_ecs::{Job, Origin, Phase, System};
+use common_net::msg::ServerGeneral;
 use hashbrown::{HashMap, HashSet};
-use specs::{Entities, Entity as EcsEntity, Join, Read, ReadStorage, Write, WriteStorage};
-use vek::Vec3;
-
-use crate::mythic_beasts::{
-    beast_for_stats, breath_affects, fire_weakness_correction, inventory_has_item,
-    regeneration_heal, rock_object_body, rock_projectile, rock_throw_dir,
+use specs::{
+    Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, Write, WriteStorage,
 };
+use std::sync::Arc;
+use vek::{Vec2, Vec3};
+
+use crate::{
+    client::Client,
+    hunt::HuntRuntime,
+    mob_runtime::player_level_from_skills,
+    mythic_beasts::{
+        beast_for_stats, breath_affects, fire_weakness_correction, inventory_has_item,
+        regeneration_heal, rock_object_body, rock_projectile, rock_throw_dir,
+    },
+};
+
+fn secret_arena_marker(world: &world::World, def: &SecretBossDef) -> Option<Vec2<i32>> {
+    let wanted = SECRET_BOSSES.iter().position(|d| d.id == def.id)?;
+    world
+        .civs()
+        .sites()
+        .filter(|site| site.kind == world::site::SiteKind::SecretArena)
+        .find(|site| secret_arena_index(site.center) == wanted)
+        .map(|site| site.center)
+}
 
 #[derive(Default)]
 pub struct MythicRuntime {
@@ -80,10 +101,16 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Player>,
         ReadStorage<'a, Inventory>,
         ReadStorage<'a, Mass>,
+        ReadStorage<'a, SkillSet>,
+        ReadStorage<'a, Client>,
+        ReadExpect<'a, Arc<world::World>>,
         WriteStorage<'a, Agent>,
         WriteStorage<'a, Alignment>,
         WriteStorage<'a, Buffs>,
+        WriteStorage<'a, Vel>,
+        WriteStorage<'a, MapMarker>,
         Write<'a, MythicRuntime>,
+        Write<'a, HuntRuntime>,
     );
 
     const NAME: &'static str = "mythic_beasts";
@@ -104,10 +131,16 @@ impl<'a> System<'a> for Sys {
             players,
             inventories,
             masses,
+            skill_sets,
+            clients,
+            world,
             mut agents,
             mut alignments,
             mut buffs_storage,
+            mut velocities,
+            mut map_markers,
             mut runtime,
+            mut hunt_runtime,
         ): Self::SystemData,
     ) {
         let now = time.0;
@@ -141,6 +174,7 @@ impl<'a> System<'a> for Sys {
                 continue;
             };
             if health.current() <= 0.0 {
+                hunt_runtime.record_carcass(*uid, def.id, *pos);
                 continue;
             }
             let burning = buffs_storage
@@ -177,7 +211,9 @@ impl<'a> System<'a> for Sys {
                 }
             }
 
-            // Secret bosses stay passive unless a player with the clue comes near.
+            // Secret bosses stay passive unless a player with the clue comes
+            // near. A carried clue sets the map marker to the matching arena,
+            // and entering the arena wakes the boss into phase 1.
             if let Some(secret) = stats_storage
                 .get(*entity)
                 .and_then(|stats| stats.overworld_art.as_deref())
@@ -186,18 +222,126 @@ impl<'a> System<'a> for Sys {
                 let nearest_player = player_targets.iter().min_by(|(_, _, a), (_, _, b)| {
                     pos.distance_squared(*a).total_cmp(&pos.distance_squared(*b))
                 });
-                if let Some((player_entity, _, _)) = nearest_player {
-                    let has_clue = inventories
-                        .get(*player_entity)
-                        .is_some_and(|inv| inventory_has_item(inv, secret.clue_item));
-                    if !secret_arena_open(secret, has_clue, secret.min_player_level) {
-                        if let Some(mut alignment) = alignments.get_mut(*entity) {
-                            *alignment = Alignment::Wild;
+                let Some((player_entity, player_uid, player_pos)) = nearest_player else {
+                    continue;
+                };
+                let has_clue = inventories
+                    .get(*player_entity)
+                    .is_some_and(|inv| inventory_has_item(inv, secret.clue_item));
+                let player_level = skill_sets
+                    .get(*player_entity)
+                    .map_or(1, player_level_from_skills);
+                if !secret_arena_open(secret, has_clue, player_level) {
+                    if let Some(mut alignment) = alignments.get_mut(*entity) {
+                        *alignment = Alignment::Wild;
+                    }
+                    if let Some(agent) = agents.get_mut(*entity) {
+                        agent.target = None;
+                    }
+                    continue;
+                }
+                // Set the arena marker once when the clue is first carried.
+                if !hunt_runtime.marker_sent.contains(player_uid)
+                    && let Some(marker) = secret_arena_marker(&world, secret)
+                {
+                    hunt_runtime.marker_sent.insert(*player_uid);
+                    let _ = map_markers.insert(*player_entity, MapMarker(marker));
+                    if let Some(client) = clients.get(*player_entity) {
+                        let _ = client.send_fallible(ServerGeneral::MapMarker(
+                            MapMarkerUpdate::Owned(MapMarkerChange::Update(marker)),
+                        ));
+                        let _ = client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::Plain(format!(
+                                "{} points to {} arena at ({}, {}).",
+                                match secret.clue_kind {
+                                    common::mythic_beasts::ClueKind::MapFragment => "The Ashen Map Fragment",
+                                    common::mythic_beasts::ClueKind::Book => "The Book of Falling Stars",
+                                },
+                                secret.name,
+                                marker.x,
+                                marker.y
+                            )),
+                        ));
+                    }
+                }
+                let already_awake = hunt_runtime.secret_awake.contains(uid);
+                let near_arena = pos.distance(*player_pos) <= 70.0;
+                if already_awake || near_arena {
+                    if let Some(mut alignment) = alignments.get_mut(*entity) {
+                        *alignment = Alignment::Enemy;
+                    }
+                    let awake_now = hunt_runtime.secret_awake.insert(*uid);
+                    if let Some(agent) = agents.get_mut(*entity) {
+                        agent.target = Some(Target::new(
+                            *player_entity,
+                            true,
+                            now,
+                            true,
+                            Some(*player_pos),
+                        ));
+                        agent.awareness.set_maximally_aware();
+                    }
+                    if awake_now {
+                        runtime.phase.remove(uid);
+                        runtime.cycle_start.insert(*uid, now);
+                        if let Some(client) = clients.get(*player_entity) {
+                            let _ = client.send_fallible(ServerGeneral::server_msg(
+                                ChatType::CommandInfo,
+                                Content::Plain(format!(
+                                    "The arena wakes! {} rises in the first of three phases.",
+                                    secret.name
+                                )),
+                            ));
                         }
-                        if let Some(agent) = agents.get_mut(*entity) {
-                            agent.target = None;
+                        if let Some(stats) = stats_storage.get(*entity) {
+                            outcome_bus.emit_now(Outcome::Utterance {
+                                pos: *pos,
+                                body: stats.original_body,
+                                kind: common::comp::UtteranceKind::Angry,
+                                art: stats.overworld_art.clone(),
+                            });
                         }
-                        continue;
+                    }
+                } else {
+                    if let Some(mut alignment) = alignments.get_mut(*entity) {
+                        *alignment = Alignment::Wild;
+                    }
+                    if let Some(agent) = agents.get_mut(*entity) {
+                        agent.target = None;
+                    }
+                    continue;
+                }
+            }
+
+            // Griffin air behaviour: circle the nearest player on the wing, then
+            // dive straight at them when the dive-grab strike is due.
+            if def.id == "griffin"
+                && let Some((player_entity, _, player_pos)) = player_targets
+                    .iter()
+                    .min_by(|(_, _, a), (_, _, b)| {
+                        pos.distance_squared(*a).total_cmp(&pos.distance_squared(*b))
+                    })
+                && pos.distance(*player_pos) <= 80.0
+            {
+                let start = runtime.cycle_start.get(uid).copied().unwrap_or(now);
+                let diving = pattern.zip(phase_def).is_some_and(|(p, pd)| {
+                    attack_step_at(pd, (now - start) as f32) == AttackStep::Strike
+                        || attack_step_at(pd, (now - start) as f32) == AttackStep::Telegraph
+                });
+                if let Some(mut vel) = velocities.get_mut(*entity) {
+                    vel.0 = griffin_circling_velocity(*pos, *player_pos, now as f32, diving);
+                }
+                if let Some(agent) = agents.get_mut(*entity) {
+                    if agent.target.is_none() {
+                        agent.target = Some(Target::new(
+                            *player_entity,
+                            true,
+                            now,
+                            true,
+                            Some(*player_pos),
+                        ));
+                        agent.awareness.set_maximally_aware();
                     }
                 }
             }
@@ -333,6 +477,8 @@ impl<'a> System<'a> for Sys {
                         | AttackAction::PhoenixRebirth
                         | AttackAction::LeviathanWakeDive
                         | AttackAction::TitanGroundSlam
+                        | AttackAction::AshenFlameNova
+                        | AttackAction::StarfallJudgement
                 );
                 if special
                     && step == AttackStep::Strike
@@ -343,6 +489,8 @@ impl<'a> System<'a> for Sys {
                         AttackAction::HydraHeadRegrow => Some(BuffKind::Poisoned),
                         AttackAction::PhoenixRebirth => Some(BuffKind::Burning),
                         AttackAction::LeviathanWakeDive => Some(BuffKind::Chilled),
+                        AttackAction::AshenFlameNova => Some(BuffKind::Burning),
+                        AttackAction::StarfallJudgement => Some(BuffKind::Chilled),
                         _ => None,
                     };
                     for (player_entity, player_uid, player_pos) in &player_targets {
@@ -391,10 +539,21 @@ impl<'a> System<'a> for Sys {
                             );
                             target_buffs.insert(buff, Time(now));
                         }
+                        // Dive-grab: the griffin hauls the caught player toward it.
+                        if pd.action == AttackAction::GriffinDiveGrab
+                            && let Some(mut player_vel) = velocities.get_mut(*player_entity)
+                        {
+                            let pull = (*pos - *player_pos).try_normalized().unwrap_or(Vec3::zero());
+                            player_vel.0 = pull * 16.0;
+                        }
                         outcome_bus.emit_now(Outcome::HitFeedback {
                             pos: *player_pos,
                             target: *player_uid,
-                            sound: "hit_fire".to_owned(),
+                            sound: if pd.action == AttackAction::GriffinDiveGrab {
+                                "griffin_grab".to_owned()
+                            } else {
+                                "hit_fire".to_owned()
+                            },
                             effect: None,
                         });
                     }
