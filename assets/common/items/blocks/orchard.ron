@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Orchard",
+    legacy_description: "An orchard. It grows fruit for the town.",
+    kind: Block((
+        block: (kind: Earth, data: (90, 140, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

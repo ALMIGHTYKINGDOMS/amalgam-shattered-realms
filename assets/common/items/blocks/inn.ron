@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Inn",
+    legacy_description: "An inn. It sells food and drink and raises happiness.",
+    kind: Block((
+        block: (kind: Wood, data: (160, 110, 80)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

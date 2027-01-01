@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Gate",
+    legacy_description: "A defensive gate inside a claim. It blocks movement and can be broken in a siege.",
+    kind: Block((
+        block: (kind: Wood, data: (95, 60, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

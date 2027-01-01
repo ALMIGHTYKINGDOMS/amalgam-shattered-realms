@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Healer's Clinic",
+    legacy_description: "A healer's clinic. It keeps villagers healthy and raises happiness.",
+    kind: Block((
+        block: (kind: Rock, data: (210, 220, 220)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

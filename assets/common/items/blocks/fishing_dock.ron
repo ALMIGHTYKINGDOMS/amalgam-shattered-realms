@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Fishing Dock",
+    legacy_description: "A fishing dock. A place for villagers to catch fish from the water.",
+    kind: Block((
+        block: (kind: Wood, data: (90, 120, 140)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

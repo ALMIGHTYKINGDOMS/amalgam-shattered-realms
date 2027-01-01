@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Quarry",
+    legacy_description: "A quarry building. A villager assigned here cuts stone each day.",
+    kind: Block((
+        block: (kind: Rock, data: (105, 110, 125)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

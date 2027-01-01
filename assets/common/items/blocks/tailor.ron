@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Tailor",
+    legacy_description: "A tailor shop. It sells cloth and clothes and pays tax.",
+    kind: Block((
+        block: (kind: Wood, data: (140, 90, 150)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

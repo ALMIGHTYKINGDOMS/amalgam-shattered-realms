@@ -1545,7 +1545,7 @@ impl PlayState for SessionState {
                                                         )
                                                     },
                                                     BlockInteraction::Kingdom => {
-                                                        self.hud.open_kingdom_panel();
+                                                        self.hud.open_kingdom_panel_at(volume_pos.pos);
                                                     },
                                                     BlockInteraction::Mine(_)
                                                     | BlockInteraction::Mount => {},

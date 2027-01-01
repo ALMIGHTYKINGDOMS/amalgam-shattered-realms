@@ -333,6 +333,8 @@ pub struct DatabaseItemProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     seam: Option<common::seamcraft::SeamState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    kingdom_enchantment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     smith_quality: Option<common::smithing::BladeQuality>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     gear_tier: Option<common::gear_tier::GearTier>,
@@ -351,6 +353,7 @@ pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties 
         durability: item.persistence_durability(),
         durability_drain_progress: item.persistence_durability_drain_progress(),
         seam: item.seam().copied(),
+        kingdom_enchantment: item.kingdom_enchantment().map(str::to_string),
         smith_quality: item.smith_quality(),
         gear_tier: item.persistence_gear_tier(),
         gear_level: item.persistence_gear_level(),
@@ -364,6 +367,7 @@ pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItem
         durability,
         durability_drain_progress,
         seam,
+        kingdom_enchantment,
         smith_quality,
         gear_tier,
         gear_level,
@@ -374,6 +378,9 @@ pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItem
     item.persistence_set_durability_drain_progress(*durability_drain_progress);
     if let Some(seam) = seam {
         item.set_seam(*seam);
+    }
+    if let Some(ability) = kingdom_enchantment {
+        item.set_kingdom_enchantment(Some(ability.clone()));
     }
     if let Some(smith_quality) = smith_quality {
         item.set_smith_quality(Some(*smith_quality));

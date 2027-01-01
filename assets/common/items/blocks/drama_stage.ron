@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Drama Stage",
+    legacy_description: "A drama stage. The town puts on short plays about real town events.",
+    kind: Block((
+        block: (kind: Wood, data: (180, 70, 80)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

@@ -1773,6 +1773,15 @@ impl Hud {
         }
     }
 
+    pub fn open_kingdom_panel_at(&mut self, pos: vek::Vec3<i32>) {
+        self.show.open_kingdom_panel();
+        if self.show.kingdom {
+            self.events.push(Event::KingdomAction(
+                common::kingdom::KingdomAction::RequestAt(pos),
+            ));
+        }
+    }
+
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
     }
@@ -4739,6 +4748,57 @@ impl Hud {
                     )),
                     kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RallyArmy,
+                    )),
+                    kingdom_panel::Event::OfferTradePact(target) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::OfferTradePact(target),
+                    )),
+                    kingdom_panel::Event::AcceptTradePact(offer) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::AcceptTradePact(offer),
+                    )),
+                    kingdom_panel::Event::SetHeir(heir) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetHeir(heir),
+                    )),
+                    kingdom_panel::Event::Abdicate => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::Abdicate,
+                    )),
+                    kingdom_panel::Event::SetTaxRate(rate) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetTaxRate(rate),
+                    )),
+                    kingdom_panel::Event::DeliverContract(contract) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::DeliverContract(contract),
+                    )),
+                    kingdom_panel::Event::FoundKingdom(name) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::FoundKingdom(name),
+                    )),
+                    kingdom_panel::Event::UpgradeBuilding(kind) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeBuilding(kind),
+                    )),
+                    kingdom_panel::Event::StartExpansion => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::StartExpansion,
+                    )),
+                    kingdom_panel::Event::CancelBuildJob(job) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::CancelBuildJob(job),
+                    )),
+                    kingdom_panel::Event::UpgradeTownBuilding(pos) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
+                    )),
+                    kingdom_panel::Event::PutOnPlay => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::PutOnPlay,
+                    )),
+                    kingdom_panel::Event::HoldFestival => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::HoldFestival,
+                    )),
+                    kingdom_panel::Event::EnchantGear => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::EnchantGear,
+                    )),
+                    kingdom_panel::Event::AssignOffice(office) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::AssignOffice(office, None),
+                    )),
+                    kingdom_panel::Event::UnassignOffice(office) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UnassignOffice(office),
+                    )),
+                    kingdom_panel::Event::FocusNeed(need) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::FocusNeed(need),
                     )),
                 }
             }

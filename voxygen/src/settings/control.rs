@@ -244,6 +244,7 @@ impl ControlSettings {
             GameInput::Social => char("O"),
             GameInput::Crafting => Key::Named(NamedKey::F9),
             GameInput::Diary => char("P"),
+            GameInput::Kingdom => char("]"),
             GameInput::Settings => Key::Named(NamedKey::F10),
             GameInput::Controls => Key::Named(NamedKey::F1),
             GameInput::ToggleInterface => Key::Named(NamedKey::F2),
