@@ -529,6 +529,6 @@ mod tests {
         assert!(layout.palisade.contains_point((layout.fort.max.xy() - Vec2::one())));
         // Jetty starts on the island and ends in the cove water.
         let cove_dist = (layout.jetty_end - layout.cove_center).as_::<f32>().magnitude();
-        assert!(cove_dist <= layout.cove_radius);
+        assert!(cove_dist <= layout.cove_radius as f32);
     }
 }
