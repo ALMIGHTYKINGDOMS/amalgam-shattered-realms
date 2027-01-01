@@ -472,9 +472,14 @@ pub fn delve_room_enemy_count(def: &DelveDef, room_index: usize) -> usize {
     DELVE_MIN_ENEMIES + (roll as usize % (DELVE_MAX_ENEMIES - DELVE_MIN_ENEMIES + 1))
 }
 
-/// The realm's mini-boss row used at the end of a delve. The Hearthwake
-/// tier 50 delve uses the Forge-Heart Warden, its own delve-end boss.
+/// The boss row used at the end of a delve. Every Hearthwake delve has its
+/// own named boss from `HEARTHWAKE_DELVE_BOSSES`, matched by `boss_name`.
 fn delve_boss_row(def: &DelveDef) -> &'static crate::bosses::BossDef {
+    if def.realm == crate::bosses::REALM_HEARTHWAKE
+        && let Some(boss) = crate::bosses::hearthwake_delve_boss_for_name(def.boss_name)
+    {
+        return boss;
+    }
     if def.realm == crate::bosses::REALM_HEARTHWAKE
         && dungeon_for_delve(def.id).is_some_and(|row| row.floors == 50)
         && let Some(boss) = BOSSES.iter().find(|boss| boss.id == "forge_heart_warden")
@@ -485,6 +490,25 @@ fn delve_boss_row(def: &DelveDef) -> &'static crate::bosses::BossDef {
         .iter()
         .find(|boss| boss.realm == def.realm && boss.kind == crate::bosses::BossKind::MiniBoss)
         .expect("every delve realm must have a mini-boss")
+}
+
+/// Why a player should return to this delve after clearing it. Every
+/// Hearthwake delve has its own rare dish/boss reward and reset timer.
+pub fn delve_return_reason(def: &DelveDef) -> &'static str {
+    match def.id {
+        "hearthwake_meadows" => "Ashborn Crypt resets after 30 minutes. Its chest holds Glass Barley Porridge and a chance at Hearthwake meadow ore.",
+        "hearthwake_emberwood" => "Emberroot Warren resets after 30 minutes. The Emberroot Matron guards Tide Oats Stew and emberbark-iron caches.",
+        "hearthwake_oldgrowth" => "Hearthstone Cellar resets after 30 minutes. The Oldgrowth Keeper drops Cliff Cabbage Flatbread and old-growth silver.",
+        "hearthwake_farmlands" => "Old Mill Undercroft resets after 30 minutes. The Mill Revenant yields Salt Beet Pie and mill stores of copper bars.",
+        "hearthwake_riverbend" => "Warden's Deep Keep resets after 30 minutes. The Deep Keep Gatekeeper holds Sea-Glass Pea Stew and river-worn bars.",
+        "hearthwake_hollow" => "Hearthwake Hollow resets after 30 minutes. The Hollow Warden guards Breakwater Berry Pie and deep ore.",
+        "hearthwake_mistfen" => "Sunken Granary resets after 30 minutes. The Granary Boglight carries Hearth Wheat Porridge and bog iron.",
+        "hearthwake_wildwood" => "Hollow Bell Tower resets after 30 minutes. The Bell Tower Ravager drops Dune Millet Flatbread and wildwood bars.",
+        "hearthwake_ashen_ridge" => "First Flame Vault resets after 30 minutes. The First Flame Sentinel yields Kelp Kale Stew and ridge gold.",
+        "hearthwake_tideglass" => "Hearthwake Abyss resets after 30 minutes. The Tideglass Abyss Walker holds Harbour Turnip Pie and tideglass lodestone.",
+        "cinderfall_crypt" => "Cinderfall Crypt resets after 30 minutes. Its boss guards rare realm dishes and deep ores.",
+        _ => "The delve resets after 30 minutes. Clear it again for realm loot and its node item.",
+    }
 }
 
 /// Build the enemies for one room. Regular enemies fit the realm mob table;
@@ -844,7 +868,8 @@ pub fn delve_boss_display_content(def: &DelveDef) -> Content {
 /// Check a delve row's boss exists in the boss table.
 pub fn delve_boss_asset_ok(def: &DelveDef) -> bool {
     let boss_row = delve_boss_row(def);
-    boss(boss_row.id).is_some()
+    (boss(boss_row.id).is_some()
+        || crate::bosses::hearthwake_delve_boss(boss_row.id).is_some())
         && Item::new_from_asset(boss_row.entity_config).is_err()
         && !boss_row.entity_config.is_empty()
 }
@@ -1483,6 +1508,34 @@ pub fn delve_block_set(def: &DelveDef) -> DelveBlockSet {
         wood: p.wood,
         glow: p.glow,
         ruin: p.ruin,
+    }
+}
+
+/// Dressing counts for one delve room. Used by world generation so every
+/// Hearthwake delve has lit, dressed rooms with its own layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DelveRoomDressing {
+    pub room: usize,
+    pub lights: u8,
+    pub pillars: u8,
+    pub ceiling_beams: u8,
+    pub props: u8,
+    pub chest_variant: u8,
+}
+
+/// Deterministic room dressing for a delve. The boss room gets extra lights,
+/// beams and props; room layouts differ between delve ids.
+pub fn delve_room_dressing(def: &DelveDef, room_index: usize) -> DelveRoomDressing {
+    let room = room_index.min(DELVE_ROOM_COUNT - 1);
+    let seed = hash_u32(text_seed(def.id) ^ (room as u32 + 1).wrapping_mul(0x9e37_79b9));
+    let boss = room == DELVE_NORMAL_ROOMS;
+    DelveRoomDressing {
+        room,
+        lights: if boss { 6 } else { 4 + (seed & 1) as u8 },
+        pillars: 4,
+        ceiling_beams: if boss { 7 } else { 4 + ((seed >> 4) & 3) as u8 },
+        props: if boss { 8 } else { 4 + ((seed >> 8) & 3) as u8 },
+        chest_variant: ((seed >> 12) % 5) as u8 + 1,
     }
 }
 
@@ -2128,6 +2181,59 @@ mod tests {
                 delve_boss_for_content(&delve_boss_name_content(def)).map(|d| d.id),
                 Some(def.id)
             );
+        }
+    }
+
+    #[test]
+    fn hearthwake_delves_have_own_boss_loot_return_reason_and_dressing() {
+        let heartwake: Vec<_> = DELVES
+            .iter()
+            .filter(|def| def.realm == crate::bosses::REALM_HEARTHWAKE)
+            .collect();
+        assert!(heartwake.len() >= 3, "at least three Hearthwake delves");
+        assert_eq!(heartwake.len(), 10);
+        let mut boss_ids = HashSet::new();
+        let mut boss_names = HashSet::new();
+        let mut loot_tables = HashSet::new();
+        let mut reasons = HashSet::new();
+        for def in &heartwake {
+            let boss = delve_boss_def(def);
+            assert_eq!(boss.name, def.boss_name, "{} boss name", def.id);
+            assert!(boss_ids.insert(boss.id), "duplicate boss id {}", boss.id);
+            assert!(boss_names.insert(boss.name), "duplicate boss {}", boss.name);
+            assert!(loot_tables.insert(boss.loot_table), "{} shares loot table", def.id);
+            assert!(crate::bosses::hearthwake_delve_boss(boss.id).is_some());
+            assert!(delve_boss_asset_ok(def), "{} boss asset invalid", def.id);
+            assert!(
+                crate::lottery::LootSpec::LootTable(boss.loot_table.to_owned())
+                    .to_items()
+                    .is_some(),
+                "{} boss loot table does not load",
+                def.id
+            );
+            let reason = delve_return_reason(def);
+            assert!(reason.contains(&def.name), "{} reason names the delve", def.id);
+            assert!(reason.contains("resets"), "{} reason explains reset", def.id);
+            assert!(reasons.insert(reason), "{} shares a return reason", def.id);
+            for room in 0..DELVE_ROOM_COUNT {
+                let dressing = delve_room_dressing(def, room);
+                assert_eq!(dressing.room, room);
+                assert!(dressing.lights >= 4);
+                assert!(dressing.pillars >= 4);
+                assert!(dressing.ceiling_beams >= 4);
+                assert!(dressing.props >= 4);
+                assert!((1..=5).contains(&dressing.chest_variant));
+            }
+            // The boss room gets extra dressing over a normal room.
+            assert!(delve_room_dressing(def, DELVE_NORMAL_ROOMS).props
+                > delve_room_dressing(def, 0).props);
+        }
+        // Boss spawns use each delve's own boss row.
+        for def in &heartwake {
+            let spawns = delve_room_spawns(def, DELVE_NORMAL_ROOMS);
+            let boss = spawns.iter().find(|spawn| spawn.is_boss).expect("boss spawn");
+            assert_eq!(boss.mob_id, delve_boss_def(def).id);
+            assert_eq!(boss.entity_config, delve_boss_def(def).entity_config);
         }
     }
 }
