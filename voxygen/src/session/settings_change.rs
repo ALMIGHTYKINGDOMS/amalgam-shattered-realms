@@ -10,7 +10,7 @@ use crate::{
     render::RenderMode,
     settings::{
         AudioSettings, ChatSettings, ControlSettings, ControllerSettings, Fps, GameplaySettings,
-        GraphicsSettings, HudPositionSettings, InterfaceSettings, audio::AudioVolume,
+        GraphicsSettings, HudPositionSettings, InterfaceSettings, LookMode, audio::AudioVolume,
     },
     window::{FullScreenSettings, MenuInput, Window},
 };
@@ -134,6 +134,7 @@ pub enum Graphics {
     ChangeAmbiance(f32),
 
     ChangeRenderMode(Box<RenderMode>),
+    ChangeLookMode(LookMode),
 
     ChangeFullscreenMode(FullScreenSettings),
     ToggleParticlesEnabled(bool),
@@ -659,6 +660,18 @@ impl SettingsChange {
                     },
                     Graphics::ChangeRenderMode(new_render_mode) => {
                         change_render_mode(*new_render_mode, &mut global_state.window, settings);
+                    },
+                    Graphics::ChangeLookMode(look_mode) => {
+                        settings.graphics.look_mode = look_mode;
+                        let lighting = match look_mode {
+                            LookMode::Classic => crate::render::LightingMode::BlinnPhong,
+                            LookMode::Realistic => crate::render::LightingMode::Ashikhmin,
+                        };
+                        let new_render_mode = RenderMode {
+                            lighting,
+                            ..settings.graphics.render_mode.clone()
+                        };
+                        change_render_mode(new_render_mode, &mut global_state.window, settings);
                     },
                     Graphics::ChangeFullscreenMode(new_fullscreen_settings) => {
                         global_state

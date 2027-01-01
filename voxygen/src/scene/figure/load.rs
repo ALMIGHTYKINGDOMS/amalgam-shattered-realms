@@ -31,8 +31,8 @@ use common::{
         theropod::{self, BodyType as TBodyType, Species as TSpecies},
     },
     figure::{Cell, DynaUnionizer, MatCell, MatSegment, Material, Segment},
-    terrain::Block,
-    vol::{FilledVox, IntoFullPosIterator, ReadVol},
+    terrain::{Block, BlockKind},
+    vol::{FilledVox, IntoFullPosIterator, ReadVol, WriteVol},
     volumes::dyna::Dyna,
 };
 use hashbrown::HashMap;
@@ -508,6 +508,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -3698,6 +3699,7 @@ make_vox_spec!(
          body: _,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -4833,6 +4835,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -6221,6 +6224,59 @@ fn segment_center(segment: &Segment) -> Option<Vec3<f32>> {
 
 pub type ShipBoneMeshes = (Dyna<Block, ()>, Vec3<f32>);
 
+/// Load one navy ship hull and its sail, cannon and figurehead art layers
+/// from the original VOX files. The layers share one voxel mesh per ship.
+fn navy_ship_mesh(body: ship::Body) -> Option<ShipBoneMeshes> {
+    let layers = crate::scene::navy_art::ship_layers(body);
+    if layers.is_empty() {
+        return None;
+    }
+    let loaded: Vec<_> = layers
+        .iter()
+        .filter_map(|(id, offset)| {
+            let entry = crate::scene::navy_art::art(id)?;
+            let key = crate::scene::navy_art::model_key(entry);
+            let vox = graceful_load_vox(&key);
+            let vox = vox.read();
+            let model = vox.0.models.first()?;
+            Some((
+                Vec3::new(model.size.x as i32, model.size.y as i32, model.size.z as i32),
+                model.voxels.clone(),
+                vox.0.palette.clone(),
+                Vec3::from(*offset),
+            ))
+        })
+        .collect();
+    if loaded.is_empty() {
+        return None;
+    }
+    let mut max = Vec3::<i32>::zero();
+    for (size, _, _, offset) in &loaded {
+        max = Vec3::new(
+            max.x.max(size.x + offset.x),
+            max.y.max(size.y + offset.y),
+            max.z.max(size.z + offset.z),
+        );
+    }
+    let size = max.map(|n| (n.max(1)) as u32);
+    let mut dyna = Dyna::filled(size, Block::empty(), ());
+    for (_, voxels, palette, offset) in loaded {
+        for voxel in voxels {
+            let Some(col) = palette.get(voxel.i as usize) else {
+                continue;
+            };
+            let pos = Vec3::new(voxel.x as i32, voxel.y as i32, voxel.z as i32) + offset;
+            if pos.x >= 0 && pos.y >= 0 && pos.z >= 0 {
+                let block = Block::new(BlockKind::Misc, Rgb::new(col.r, col.g, col.b));
+                let _ = dyna.set(pos, block);
+            }
+        }
+    }
+    let translation = -Vec3::new(size.x as f32, size.y as f32, size.z as f32) / 2.0;
+    Some((dyna, translation))
+}
+
+
 fn mesh_ship_bone<'a, K: fmt::Debug + Eq + Hash, V, F: Fn(&V) -> Option<&'a VoxelCollider>>(
     map: &HashMap<K, V>,
     obj: &K,
@@ -6255,6 +6311,10 @@ impl BodySpec for ship::Body {
         manifests: &Self::Manifests,
         _: Self::Extra,
     ) -> [Option<Self::BoneMesh>; anim::MAX_BONE_COUNT] {
+        if let Some(mesh) = navy_ship_mesh(*body) {
+            let mut mesh = Some(mesh);
+            return std::array::from_fn(|i| if i == 0 { mesh.take() } else { None });
+        }
         let spec = manifests.read();
         let spec = &*spec;
         let map = &spec.central.read().0.0;

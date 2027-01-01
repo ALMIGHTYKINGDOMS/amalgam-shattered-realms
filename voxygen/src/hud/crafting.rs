@@ -45,6 +45,7 @@ use conrod_core::{
 use hashbrown::{HashMap, HashSet};
 use i18n::Localization;
 use itertools::Either;
+use specs::WorldExt;
 use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 use strum::{EnumIter, IntoEnumIterator};
 use tracing::{error, warn};
@@ -109,6 +110,9 @@ widget_ids! {
         seam_temper_btns[],
         seam_preview,
         seam_fuse_btn,
+        recipe_lock_txt,
+        research_text,
+        research_btn,
     }
 }
 
@@ -133,6 +137,7 @@ pub enum Event {
         second_trait: SeamTrait,
         temper: Temper,
     },
+    ResearchEra,
     ChangeCraftingTab(CraftingTab),
     Close,
     Focus(widget::Id),
@@ -597,6 +602,7 @@ impl Widget for Crafting<'_> {
             ),
             inputs: Vec::new(),
             craft_sprite: Some(craft_sprite),
+            era: common::tech_era::EraId::Stone,
         };
 
         let weapon_recipe = make_pseudo_recipe(SpriteKind::CraftingBench);
@@ -715,6 +721,34 @@ impl Widget for Crafting<'_> {
             .available_recipes_iter(self.rbm)
             .map(|r| r.0.as_str())
             .collect::<HashSet<_>>();
+        let (current_era, race_id) = {
+            let ecs = self.client.state().ecs();
+            let current = ecs
+                .read_storage::<common::comp::TechEra>()
+                .get(self.client.entity())
+                .map(|era| era.current)
+                .unwrap_or_default();
+            let race_id = ecs
+                .read_storage::<common::comp::Race>()
+                .get(self.client.entity())
+                .and_then(|race| race.race.clone());
+            (current, race_id)
+        };
+        let recipe_lock_note = |name: &str, recipe: &Recipe| -> String {
+            let mut parts = Vec::new();
+            if recipe.era > current_era {
+                let era_name = self.localized_strings.get_msg(&recipe.era.name_key());
+                let unlock = self.localized_strings.get_msg(&recipe.era.unlock_key());
+                parts.push(format!("{} - {}", era_name, unlock));
+            }
+            if let Some(req) = common::tech_era::race_recipe(name) {
+                let marker = self
+                    .localized_strings
+                    .get_msg(&common::tech_era::race_marker_key(&req.race));
+                parts.push(marker.into_owned());
+            }
+            parts.join(" | ")
+        };
         let recipe_source = if self.settings.gameplay.show_all_recipes {
             Either::Left(
                 self.rbm
@@ -747,16 +781,23 @@ impl Widget for Crafting<'_> {
                 SearchFilter::Nonexistent => false,
             })
             .map(|((name, recipe), known)| {
+                let unlocked = common::tech_era::can_use_recipe(
+                    name,
+                    recipe.era,
+                    current_era,
+                    race_id.as_deref(),
+                );
                 let has_materials = self.client.available_recipes().get(name.as_str()).is_some();
-                let is_craftable = self
-                    .client
-                    .available_recipes()
-                    .get(name.as_str())
-                    .is_some_and(|cs| {
-                        cs.is_none_or(|cs| {
-                            Some(cs) == self.show.crafting_fields.craft_sprite.map(|(_, s)| s)
-                        })
-                    });
+                let is_craftable = unlocked
+                    && self
+                        .client
+                        .available_recipes()
+                        .get(name.as_str())
+                        .is_some_and(|cs| {
+                            cs.is_none_or(|cs| {
+                                Some(cs) == self.show.crafting_fields.craft_sprite.map(|(_, s)| s)
+                            })
+                        });
                 (name, recipe, is_craftable, has_materials, known)
             })
             .chain(
@@ -881,7 +922,13 @@ impl Widget for Crafting<'_> {
                     &title
                 };
 
-            let text = Text::new(recipe_name)
+            let lock_note = recipe_lock_note(name, recipe);
+            let display_name = if lock_note.is_empty() {
+                recipe_name.to_string()
+            } else {
+                format!("{}\n{}", recipe_name, lock_note)
+            };
+            let text = Text::new(&display_name)
                 .color(if is_craftable {
                     TEXT_COLOR
                 } else {
@@ -1425,6 +1472,63 @@ impl Widget for Crafting<'_> {
                     state.update(|s| s.seam_traits = [None, None]);
                 }
             }
+
+            // Tech-era research step at this Seamforge.
+            let current_name = self
+                .localized_strings
+                .get_msg(&current_era.name_key());
+            let mut research_text = format!(
+                "{} {}\n",
+                self.localized_strings.get_msg("hud-tech_era-current"),
+                current_name
+            );
+            let next_def = common::tech_era::next_research(current_era);
+            if let Some(def) = next_def {
+                let next_name = self.localized_strings.get_msg(&def.id.name_key());
+                let cost = common::tech_era::research_cost_text(def);
+                research_text.push_str(&format!(
+                    "{} {}\n{} {}",
+                    self.localized_strings.get_msg("hud-tech_era-next-era"),
+                    next_name,
+                    self.localized_strings.get_msg("hud-tech_era-research-cost"),
+                    cost
+                ));
+                if let Some(boss) = def.boss_name.as_deref() {
+                    research_text.push_str(&format!(
+                        "\n{} {}",
+                        self.localized_strings.get_msg("hud-tech_era-boss-line"),
+                        boss
+                    ));
+                }
+            } else {
+                research_text.push_str(&self.localized_strings.get_msg("hud-tech_era-max-era"));
+            }
+            Text::new(&research_text)
+                .top_left_with_margins_on(state.ids.align_ing, 10.0, 205.0)
+                .w(250.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(TEXT_COLOR)
+                .wrap_by_word()
+                .parent(state.ids.align_ing)
+                .set(state.ids.research_text, ui);
+            if next_def.is_some()
+                && Button::image(self.imgs.button)
+                    .w_h(140.0, 25.0)
+                    .hover_image(self.imgs.button_hover)
+                    .press_image(self.imgs.button_press)
+                    .label(&self.localized_strings.get_msg("hud-tech_era-research-button"))
+                    .label_y(conrod_core::position::Relative::Scalar(1.0))
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(12))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .top_left_with_margins_on(state.ids.align_ing, 10.0, 285.0)
+                    .parent(state.ids.align_ing)
+                    .set(state.ids.research_btn, ui)
+                    .was_clicked()
+            {
+                events.push(Event::ResearchEra);
+            }
         } else if let Some((recipe_name, recipe)) = match state.selected_recipe.as_deref() {
             Some(selected_recipe) => {
                 if let Some((modular_recipe, _pseudo_name, _filter_tab)) =
@@ -1463,6 +1567,17 @@ impl Widget for Crafting<'_> {
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_ing, ui);
+
+            let lock_note = recipe_lock_note(&recipe_name, recipe);
+            Text::new(&lock_note)
+                .top_left_with_margins_on(state.ids.align_ing, 10.0, 24.0)
+                .w(250.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(TEXT_DULL_RED_COLOR)
+                .wrap_by_word()
+                .parent(state.ids.align_ing)
+                .set(state.ids.recipe_lock_txt, ui);
 
             #[derive(Clone, Copy, Debug)]
             enum RecipeKind {
@@ -1966,7 +2081,13 @@ impl Widget for Crafting<'_> {
                     (
                         None,
                         None,
-                        self.client
+                        common::tech_era::can_use_recipe(
+                            &recipe_name,
+                            recipe.era,
+                            current_era,
+                            race_id.as_deref(),
+                        ) && self
+                            .client
                             .available_recipes()
                             .get(&recipe_name)
                             .is_some_and(|cs| {

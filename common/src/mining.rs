@@ -284,6 +284,9 @@ pub fn bonus_drop_roll(
     roll.is_finite() && roll >= 0.0 && roll < bonus_drop_chance(profile, tool, quality)
 }
 
+/// Number of crack overlay stages used by the client particle overlay.
+pub const CRACK_STAGES: u8 = 4;
+
 /// Crack overlay stage from 0 (no crack) to 4 (about to break).
 pub fn crack_stage(hit: u8, required: u8) -> u8 {
     if hit == 0 || required == 0 {

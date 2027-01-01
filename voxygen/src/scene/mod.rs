@@ -3,6 +3,7 @@ pub mod debug;
 pub mod figure;
 pub mod lod;
 pub mod math;
+pub mod navy_art;
 pub mod particle;
 pub mod simple;
 pub mod smoke_cycle;

@@ -19,7 +19,6 @@ mod group;
 mod hotbar;
 mod kingdom_panel;
 mod storage;
-mod shipyard_panel;
 mod survival;
 mod fishing_smithing;
 mod loot_scroller;
@@ -73,7 +72,6 @@ use kingdom_panel::KingdomPanel;
 use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
-use shipyard_panel::ShipyardPanel;
 use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
 use fishing_smithing::FishingSmithingHud;
 use loot_scroller::LootScroller;
@@ -350,7 +348,6 @@ widget_ids! {
         quest,
         diary,
         kingdom_panel,
-        shipyard_panel,
         mods_panel,
         storage_panel,
         storage_look,
@@ -1031,7 +1028,6 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
-    shipyard: bool,
     storage: bool,
     survival_cooking: bool,
     mods: bool,
@@ -1082,7 +1078,6 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
-            shipyard: false,
             storage: false,
             survival_cooking: false,
             mods: false,
@@ -1352,7 +1347,6 @@ impl Show {
             || self.crafting
             || self.diary
             || self.kingdom
-            || self.shipyard
             || self.storage
             || self.survival_cooking
             || self.mods
@@ -1377,7 +1371,6 @@ impl Show {
             self.quest = false;
             self.diary = false;
             self.kingdom = false;
-            self.shipyard = false;
             self.storage = false;
             self.mods = false;
             self.emote_wheel = false;
@@ -1579,8 +1572,6 @@ pub struct Hud {
     outfit_choice_selected: usize,
     class_tree_pending: Vec<ClassTreeKey>,
     kingdom_view: Option<common::kingdom::KingdomView>,
-    shipyard_view: Option<common::navy::ShipyardView>,
-    shipyard_look: Option<Vec3<i32>>,
     storage_view: Option<common::player_storage::StorageView>,
     storage_look: Option<common::player_storage::StorageInfo>,
     survival_view: common::survival::SurvivalSnapshot,
@@ -1730,8 +1721,6 @@ impl Hud {
             outfit_choice_selected: 0,
             class_tree_pending: Vec::new(),
             kingdom_view: None,
-            shipyard_view: None,
-            shipyard_look: None,
             storage_view: None,
             storage_look: None,
             survival_view: common::survival::SurvivalSnapshot::default(),
@@ -1795,46 +1784,9 @@ impl Hud {
 
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
-        if self.show.shipyard {
-            self.refresh_shipyard_view();
-        }
     }
 
-    pub fn set_shipyard_look(&mut self, pos: Option<Vec3<i32>>) {
-        self.shipyard_look = pos;
-    }
-
-    fn refresh_shipyard_view(&mut self) {
-        let view = match self.kingdom_view.as_ref() {
-            Some(kingdom) => common::navy::shipyard_view_from_parts(
-                Some(&kingdom.name),
-                kingdom.treasury,
-                &kingdom.storehouse,
-                0,
-                true,
-            ),
-            None => common::navy::shipyard_view_from_parts(
-                None,
-                0,
-                &std::collections::BTreeMap::new(),
-                0,
-                false,
-            ),
-        };
-        self.shipyard_view = Some(view);
-    }
-
-    pub fn open_shipyard_panel(&mut self) {
-        self.refresh_shipyard_view();
-        self.show.storage = false;
-        self.show.kingdom = false;
-        self.show.shipyard = true;
-        self.show.want_grab = false;
-        self.events
-            .push(Event::KingdomAction(common::kingdom::KingdomAction::Request));
-    }
-
-    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+    fn load_mods_for_ui(prefs: &common::mods::ModPreferences) -> common::mods::ModLoadResult {
         let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
         for message in &result.skipped {
             tracing::warn!("{}", message);
@@ -1845,7 +1797,11 @@ impl Hud {
             tracing::info!("Mod hook {key} fired for UI build ({} UI elements loaded)", result.tables.ui.len());
             let _ = hook;
         }
-        self.mods_result = Some(result);
+        result
+    }
+
+    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+        self.mods_result = Some(Self::load_mods_for_ui(prefs));
     }
 
     pub fn close_storage(&mut self) {
@@ -4232,7 +4188,9 @@ impl Hud {
                             HubAction::OpenMods => {
                                 self.show.toggle_mods();
                                 if self.show.mods {
-                                    self.refresh_mods(&global_state.settings.mods);
+                                    self.mods_result = Some(Self::load_mods_for_ui(
+                                        &global_state.settings.mods,
+                                    ));
                                 }
                             },
                             HubAction::OpenSettings => {
@@ -4847,29 +4805,6 @@ impl Hud {
                     )),
                     kingdom_panel::Event::FocusNeed(need) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::FocusNeed(need),
-                    )),
-                }
-            }
-        }
-        // Shipyard build menu
-        if self.show.shipyard {
-            let view = self.shipyard_view.clone();
-            for event in ShipyardPanel::new(
-                &self.imgs,
-                &self.fonts,
-                i18n,
-                view.as_ref(),
-            )
-            .set(self.ids.shipyard_panel, ui_widgets)
-            {
-                match event {
-                    shipyard_panel::Event::Close => {
-                        self.show.shipyard = false;
-                        self.show.want_grab = !self.show.any_window_requires_cursor();
-                    },
-                    shipyard_panel::Event::Build(kind) => events.push(Event::SendCommand(
-                        "ship".to_string(),
-                        vec!["build".to_string(), kind.id().to_string()],
                     )),
                 }
             }
@@ -6143,9 +6078,6 @@ impl Hud {
                 } else if self.show.emote_wheel {
                     self.show.emote_wheel = false;
                     self.show.want_grab = !self.show.any_window_requires_cursor();
-                } else if self.show.shipyard {
-                    self.show.shipyard = false;
-                    self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.storage {
                     self.close_storage();
                 } else if self.show.survival_cooking {
@@ -6385,15 +6317,6 @@ impl Hud {
                                 action: common::player_storage::StorageAction::QuickSortBag,
                             });
                         }
-                        true
-                    },
-                    GameInput::Interact
-                        if state
-                            && self.shipyard_look.is_some()
-                            && !self.show.shipyard
-                            && !self.show.storage =>
-                    {
-                        self.open_shipyard_panel();
                         true
                     },
                     GameInput::Interact

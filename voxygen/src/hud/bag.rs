@@ -600,6 +600,8 @@ pub enum BagEvent {
     ChangeInventorySortOrder(InventorySortOrder),
     SortInventory(InventorySortOrder),
     SwapEquippedWeapons,
+    HubAction(super::inventory_tabs::HubAction),
+    QuickAction(super::inventory_tabs::QuickAction),
 }
 
 #[derive(WidgetCommon)]
