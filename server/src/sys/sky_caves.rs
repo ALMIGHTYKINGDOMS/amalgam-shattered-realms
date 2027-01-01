@@ -106,7 +106,7 @@ impl<'a> System<'a> for Sys {
             sound_events,
             outcome_events,
             chat_events,
-            buff_events,
+            _buff_events,
             health_events,
             knockback_events,
             terrain,
@@ -179,7 +179,7 @@ impl<'a> System<'a> for Sys {
                     });
                 entity
             });
-            if let Some(emitter) = light_emitters.get_mut(light_entity) {
+            if let Some(mut emitter) = light_emitters.get_mut(light_entity) {
                 emitter.strength = lamp_strength;
                 emitter.dir = Some(beam);
             }
@@ -263,7 +263,7 @@ impl<'a> System<'a> for Sys {
                 None,
                 None,
             );
-            if let Some(buffs) = buffs_storage.get_mut(entity) {
+            if let Some(mut buffs) = buffs_storage.get_mut(entity) {
                 buffs.insert(buff, *time);
             }
         }
