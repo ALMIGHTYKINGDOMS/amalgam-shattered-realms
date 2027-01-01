@@ -2329,6 +2329,17 @@ pub fn set_lifesteal_fraction(set: ArmorSetBonus) -> f32 {
     }
 }
 
+pub fn set_move_speed_multiplier(set: ArmorSetBonus) -> f32 {
+    match set {
+        ArmorSetBonus::Lodestone => 0.85,
+        _ => 1.0,
+    }
+}
+
+pub fn lifesteal_heal_amount(damage: f32, set: Option<ArmorSetBonus>) -> f32 {
+    damage.max(0.0) * set.map_or(0.0, set_lifesteal_fraction)
+}
+
 pub fn compute_protection(
     inventory: Option<&Inventory>,
     msm: &MaterialStatManifest,
@@ -2479,4 +2490,23 @@ pub fn get_equip_slot_by_block_priority(inventory: Option<&Inventory>) -> EquipS
                 (None, None) => EquipSlot::ActiveMainhand,
             },
         )
+}
+
+
+#[cfg(test)]
+mod armor_set_bonus_tests {
+    use super::*;
+
+    #[test]
+    fn bloodstone_lifesteal_heals_five_percent_of_damage() {
+        assert_eq!(lifesteal_heal_amount(100.0, Some(ArmorSetBonus::Bloodstone)), 5.0);
+        assert_eq!(lifesteal_heal_amount(100.0, Some(ArmorSetBonus::Lodestone)), 0.0);
+        assert_eq!(lifesteal_heal_amount(-10.0, Some(ArmorSetBonus::Bloodstone)), 0.0);
+    }
+
+    #[test]
+    fn lodestone_set_slows_movement() {
+        assert_eq!(set_move_speed_multiplier(ArmorSetBonus::Lodestone), 0.85);
+        assert_eq!(set_move_speed_multiplier(ArmorSetBonus::Velorite), 1.0);
+    }
 }

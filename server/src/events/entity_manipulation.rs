@@ -208,7 +208,6 @@ pub struct HealthChangeEventData<'a> {
     rtsim: WriteExpect<'a, RtSim>,
     events: HealthChangeEvents<'a>,
     time: Read<'a, Time>,
-    #[cfg(feature = "worldgen")]
     id_maps: Read<'a, IdMaps>,
     #[cfg(feature = "worldgen")]
     world: ReadExpect<'a, Arc<World>>,
@@ -231,6 +230,28 @@ impl ServerEvent for HealthChangeEvent {
         let mut emitters = data.events.get_emitters();
         let mut rng = rand::rng();
         for ev in events {
+            // Bloodstone full set: heal the attacker for 5% of damage dealt.
+            if ev.change.amount < 0.0
+                && let Some(by) = ev.change.by
+                && let Some(attacker) = data.id_maps.uid_entity(by.uid())
+                && attacker != ev.entity
+                && let Some(inv) = data.inventories.get(attacker)
+                && let Some(set) = combat::equipped_armor_set(inv)
+            {
+                let heal = combat::lifesteal_heal_amount(-ev.change.amount, Some(set));
+                if heal > 0.0
+                    && let Some(mut attacker_health) = data.healths.get_mut(attacker)
+                {
+                    attacker_health.change_by(common::comp::HealthChange {
+                        amount: heal,
+                        by: None,
+                        cause: None,
+                        time: ev.change.time,
+                        precise: false,
+                        instance: ev.change.instance,
+                    });
+                }
+            }
             if let Some((mut health, inventory, pos, uid, heads)) = (
                 &mut data.healths,
                 data.inventories.maybe(),
