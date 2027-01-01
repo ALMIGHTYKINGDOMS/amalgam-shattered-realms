@@ -538,6 +538,20 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
                 IslandFeatureKind::WindwrightVillage
                 | IslandFeatureKind::DungeonEntrance
                 | IslandFeatureKind::TreasureCache => {}
+                IslandFeatureKind::AirshipDock => {
+                    assert!(
+                        block_at(&chunks, Vec3::new(p[0], p[1], top + 7)).kind()
+                            == BlockKind::GlowingCrystal,
+                        "{}: airship dock mast lamp missing",
+                        feature.id
+                    );
+                    assert!(
+                        block_at(&chunks, Vec3::new(p[0] + 2, p[1], top - 1)).kind()
+                            == BlockKind::Wood,
+                        "{}: airship dock deck missing",
+                        feature.id
+                    );
+                }
             }
         }
 
@@ -594,6 +608,37 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         for pillar in cache_puzzle_pillars(island, cache) {
             let top = block_at(&chunks, Vec3::new(pillar[0], pillar[1], island.altitude + 2));
             assert!(top.is_solid(), "{}: cache rune pillar missing", island.id);
+        }
+        // Sky dungeon: three stacked floors, linked shaft, boss on the bottom floor.
+        for floor in common::sky_caves::SKY_DUNGEON_FLOORS {
+            let fz = common::sky_caves::sky_dungeon_floor_z(island, floor.level);
+            assert!(
+                block_at(&chunks, Vec3::new(room.x, room.y, fz)).get_sprite()
+                    == Some(SpriteKind::DungeonChest0),
+                "{}: dungeon floor {} chest missing",
+                island.id,
+                floor.level
+            );
+            assert!(
+                block_at(&chunks, Vec3::new(room.x + 2, room.y, fz + 2)).is_air(),
+                "{}: dungeon floor {} not open",
+                island.id,
+                floor.level
+            );
+        }
+        let bottom = common::sky_caves::sky_dungeon_floor_z(island, 3);
+        if let Some(boss) = common::sky_caves::sky_dungeon_boss() {
+            let boss_spawns = spawn_names(&chunks, room, 8);
+            assert!(
+                boss_spawns.iter().any(|(name, _)| name == &boss.name),
+                "{}: dungeon bottom boss {} missing",
+                island.id,
+                boss.id
+            );
+        }
+        let _ = bottom;
+        if let Some(ruin) = common::sky_caves::island_ruin(island.id) {
+            assert!(!ruin.style.id().is_empty());
         }
 
         // ---- 2. Sky life spawns above the island.
@@ -785,6 +830,21 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
             }
         });
         assert!(plug_blocks >= 4, "{}: collapsed plug missing", mine.id);
+        // Three depth levels: each lower level has its own ore tier and hazard.
+        for level in common::sky_caves::MINE_LEVELS.iter().skip(1) {
+            let mut level_ore = 0usize;
+            let mut level_hazard = 0usize;
+            scan_chunks(&chunks, center, mine.tunnel_length + 2, |_pos, block| {
+                if block.kind() == level.ore_block {
+                    level_ore += 1;
+                }
+                if block.kind() == level.hazard_block {
+                    level_hazard += 1;
+                }
+            });
+            assert!(level_ore >= 4, "{}: level {} ore tier missing ({level_ore})", mine.id, level.level);
+            assert!(level_hazard >= 4, "{}: level {} hazard missing ({level_hazard})", mine.id, level.level);
+        }
     }
 }
 

@@ -371,6 +371,71 @@ impl ServerEvent for NpcInteractEvent {
                 };
                 use std::sync::Arc;
                 if let Some(worker) = common::sky_caves::windwright_worker(art) {
+                    // The carpenter builds the merchant airship dock on Duskhollow.
+                    if worker.id == "windwright_carpenter"
+                        && !sky_state.docks_built.contains(common::sky_caves::AIRSHIP_DOCK_ISLAND)
+                    {
+                        let near_dock = positions.get(interactor).is_some_and(|p| {
+                            common::sky_caves::airship_dock_site().is_some_and(|site| {
+                                let dx = p.0.x - site[0] as f32;
+                                let dy = p.0.y - site[1] as f32;
+                                dx * dx + dy * dy <= 32.0 * 32.0
+                            })
+                        });
+                        if near_dock {
+                            let mut emitter = chat_events.emitter();
+                            let mut can_build = true;
+                            for (cost_item, cost_count) in common::sky_caves::AIRSHIP_DOCK_COST {
+                                let def = Arc::<ItemDef>::load_expect_cloned(cost_item);
+                                let have = inventories
+                                    .get(interactor)
+                                    .map(|inv| inv.item_count(&def))
+                                    .unwrap_or(0);
+                                if have < u64::from(cost_count) {
+                                    can_build = false;
+                                }
+                            }
+                            if can_build {
+                                for (cost_item, cost_count) in common::sky_caves::AIRSHIP_DOCK_COST {
+                                    let def = Arc::<ItemDef>::load_expect_cloned(cost_item);
+                                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                        inv.remove_item_amount(&def, cost_count, &ability_map, &msm)
+                                    });
+                                    if let Some(removed) = removed {
+                                        let mut buffer = inventory_update_buffers.get_mut(interactor);
+                                        for item in removed {
+                                            if let Some(buf) = buffer.as_deref_mut() {
+                                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                            }
+                                        }
+                                    }
+                                }
+                                sky_state
+                                    .docks_built
+                                    .insert(common::sky_caves::AIRSHIP_DOCK_ISLAND);
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(
+                                            "Corin Beamwright: The airship dock is built! Trade can start.".to_owned(),
+                                        ),
+                                    ),
+                                    from_client: false,
+                                });
+                            } else {
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(
+                                            "Corin Beamwright: To build the airship dock, bring 8 wood and 4 linen.".to_owned(),
+                                        ),
+                                    ),
+                                    from_client: false,
+                                });
+                            }
+                            continue;
+                        }
+                    }
                     let wants = Arc::<ItemDef>::load_expect_cloned(worker.wants_item);
                     let have = inventories
                         .get(interactor)
@@ -507,6 +572,21 @@ impl ServerEvent for NpcInteractEvent {
                             from_client: false,
                         });
                     }
+                    // Each talk also reads the next sky bestiary entry.
+                    let idx = sky_state.lore_index.entry(interactor).or_insert(0);
+                    let entry = &common::sky_caves::SKY_BESTIARY
+                        [*idx % common::sky_caves::SKY_BESTIARY.len()];
+                    *idx += 1;
+                    emitter.emit(ChatEvent {
+                        msg: UnresolvedChatMsg::npc_say(
+                            npc_uid,
+                            Content::Plain(format!(
+                                "Elder Windrose's lore: {} ({}): {}. {}. First find: {}",
+                                entry.name, entry.kind, entry.look, entry.behavior, entry.first_find
+                            )),
+                        ),
+                        from_client: false,
+                    });
                 }
             }
 

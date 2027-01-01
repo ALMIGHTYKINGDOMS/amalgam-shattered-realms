@@ -72,6 +72,14 @@ pub struct SkyCaveState {
     hazard_next_hit: HashMap<Entity, f64>,
     boss_next_hit: HashMap<Entity, f64>,
     boss_phase: HashMap<Entity, usize>,
+    next_lightning: f64,
+    cloud_warned: HashSet<Entity>,
+    /// Merchant airship docks the player has built.
+    pub docks_built: HashSet<&'static str>,
+    /// Lore entry each player reads next from Elder Windrose.
+    pub lore_index: HashMap<Entity, usize>,
+    /// Docks whose finished airship blocks are already placed.
+    dock_blocks_placed: HashSet<&'static str>,
 }
 
 #[derive(Default)]
@@ -286,6 +294,76 @@ impl<'a> System<'a> for Sys {
             .shrine_claimed
             .retain(|entity, _| entities.is_alive(*entity));
 
+        // Sky weather: gust winds and the void wind push gliders and walkers;
+        // lightning strikes the highest point of a storm island; a cloud bank
+        // hides the landing and warns once per entry.
+        let mut weather_chat = chat_events.emitter();
+        let mut weather_damage = Vec::new();
+        for (entity, pos, _player) in (&entities, &positions, &players).join() {
+            let gliding = character_states
+                .get(entity)
+                .is_some_and(|state| state.is_glide() || state.is_glide_wielded());
+            if pos.0.z > sky_caves::CLOUD_ALTITUDE as f32 - 20.0 {
+                let push = sky_caves::sky_weather_push(pos.0, time.0);
+                if push != Vec3::zero()
+                    && let Some(vel) = velocities.get_mut(entity)
+                {
+                    // Gusts can throw a walker off a bridge; gliders feel the full push.
+                    let scale = if gliding { 1.0 } else { 0.55 };
+                    vel.0 += push * dt.0 as f32 * scale;
+                }
+            }
+            let mut in_cloud = false;
+            for island in &SKY_ISLANDS {
+                if sky_caves::cloud_bank_covers(island, pos.0) {
+                    in_cloud = true;
+                    break;
+                }
+            }
+            if in_cloud {
+                if state.cloud_warned.insert(entity) {
+                    weather_chat.emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(
+                            "A cloud bank hides the landing. Watch your step.".to_owned(),
+                        )),
+                        from_client: false,
+                    });
+                }
+            } else {
+                state.cloud_warned.remove(&entity);
+            }
+        }
+        state.cloud_warned.retain(|e| entities.is_alive(*e));
+        // Lightning strikes the highest point of an active storm island.
+        if time.0 >= state.next_lightning {
+            for island in &SKY_ISLANDS {
+                if !sky_caves::lightning_strike_due(island, time.0, 6.0) {
+                    continue;
+                }
+                let top = Vec3::new(
+                    island.center[0] as f32 + 0.5,
+                    island.center[1] as f32 + 0.5,
+                    (island.altitude + 9) as f32,
+                );
+                for (pe, ppos, _player) in (&entities, &positions, &players).join() {
+                    let dx = ppos.0.x - top.x;
+                    let dy = ppos.0.y - top.y;
+                    if dx * dx + dy * dy <= 9.0 && ppos.0.z >= island.altitude as f32 - 1.0 {
+                        weather_damage.push(pe);
+                    }
+                }
+                weather_chat.emit(ChatEvent {
+                    msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                        "Lightning strikes the highest point of {}!",
+                        island.name
+                    ))),
+                    from_client: false,
+                });
+                state.next_lightning = time.0 + 6.0;
+                break;
+            }
+        }
+
         // Mine carts: roll along the rail when a player pushes or rides them.
         let cart_block = Block::new(BlockKind::Minecart, Rgb::new(152, 112, 70));
         for rail in &MINE_RAILS {
@@ -408,10 +486,44 @@ impl<'a> System<'a> for Sys {
         let mut knockback_emitter = knockback_events.emitter();
         let mut misc_chat = chat_events.emitter();
 
-        // Mine gas pockets hurt a player who stands in them once per second.
+        for pe in weather_damage {
+            health_emitter.emit(HealthChangeEvent {
+                entity: pe,
+                change: HealthChange {
+                    amount: -sky_caves::LIGHTNING_DAMAGE,
+                    by: None,
+                    cause: Some(DamageSource::Other),
+                    time: *time,
+                    precise: false,
+                    instance: 0,
+                },
+            });
+        }
+        // Built airship docks: place the finished airship beside the dock mast.
+        for island in &SKY_ISLANDS {
+            if !state.docks_built.contains(island.id) || state.dock_blocks_placed.contains(island.id) {
+                continue;
+            }
+            let Some(feature) = island_feature(island.id, IslandFeatureKind::AirshipDock) else {
+                continue;
+            };
+            let fp = feature_pos(island, feature);
+            for (dx, dy, dz, kind, color) in sky_caves::AIRSHIP_SHIP_BLOCKS {
+                block_change.set(
+                    Vec3::new(fp[0] + dx + 3, fp[1] + dy, island.altitude + dz),
+                    Block::new(kind, Rgb::new(color[0], color[1], color[2])),
+                );
+            }
+            state.dock_blocks_placed.insert(island.id);
+        }
+
+        // Mine gas pockets and depth-level hazards hurt a player who stands in them once per second.
         for (entity, pos, _player) in (&entities, &positions, &players).join() {
             for mine in &MINES {
-                let Some(dps) = mine_gas_damage_at(mine, pos.0) else {
+                let dps = mine_gas_damage_at(mine, pos.0).or_else(|| {
+                    sky_caves::mine_level_hazard_at(mine, pos.0).map(|level| level.hazard_damage)
+                });
+                let Some(dps) = dps else {
                     continue;
                 };
                 let next = state.gas_next_hit.entry(entity).or_insert(0.0);

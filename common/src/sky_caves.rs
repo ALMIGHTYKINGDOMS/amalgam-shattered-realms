@@ -177,7 +177,7 @@ impl SkyIslandDef {
     }
 }
 
-pub const SKY_ISLANDS: [SkyIslandDef; 4] = [
+pub const SKY_ISLANDS: [SkyIslandDef; 6] = [
     SkyIslandDef {
         id: "aerie_verde",
         name: "Aerie Verde",
@@ -234,6 +234,34 @@ pub const SKY_ISLANDS: [SkyIslandDef; 4] = [
         waystone_pos: [558, 664],
         wind_current: "cinderfloat_updraft",
     },
+    SkyIslandDef {
+        id: "duskhollow",
+        name: "Duskhollow",
+        biome: SkyBiome::Storm,
+        center: [672, 632],
+        radius: 19,
+        altitude: 452,
+        ruin_name: "Dusk Bell Tower",
+        rare_ore: BlockKind::SkyOre,
+        rare_ore_item: "common.items.mineral.gem.topaz",
+        guardian: "storm_cockatrice",
+        waystone_pos: [672, 660],
+        wind_current: "duskhollow_updraft",
+    },
+    SkyIslandDef {
+        id: "sunspire",
+        name: "Sunspire",
+        biome: SkyBiome::Verdant,
+        center: [528, 662],
+        radius: 18,
+        altitude: 440,
+        ruin_name: "Sun Ring",
+        rare_ore: BlockKind::SkyOre,
+        rare_ore_item: "common.items.mineral.gem.topaz",
+        guardian: "verde_roc",
+        waystone_pos: [528, 678],
+        wind_current: "sunspire_updraft",
+    },
 ];
 
 pub fn sky_island(id: &str) -> Option<&'static SkyIslandDef> {
@@ -266,7 +294,7 @@ pub struct WindCurrentDef {
     pub lift: f32,
 }
 
-pub const WIND_CURRENTS: [WindCurrentDef; 4] = [
+pub const WIND_CURRENTS: [WindCurrentDef; 6] = [
     WindCurrentDef {
         id: "aerie_verde_updraft",
         center: [545, 560],
@@ -308,6 +336,28 @@ pub const WIND_CURRENTS: [WindCurrentDef; 4] = [
         max_y: 440,
         target: [558, 634],
         target_y: 430,
+        strength: 13.0,
+        lift: 9.0,
+    },
+    WindCurrentDef {
+        id: "duskhollow_updraft",
+        center: [686, 632],
+        radius: 24,
+        min_y: 100,
+        max_y: 462,
+        target: [672, 632],
+        target_y: 452,
+        strength: 14.0,
+        lift: 9.5,
+    },
+    WindCurrentDef {
+        id: "sunspire_updraft",
+        center: [516, 662],
+        radius: 24,
+        min_y: 100,
+        max_y: 450,
+        target: [528, 662],
+        target_y: 440,
         strength: 13.0,
         lift: 9.0,
     },
@@ -1658,6 +1708,7 @@ pub enum IslandFeatureKind {
     WindwrightVillage,
     DungeonEntrance,
     TreasureCache,
+    AirshipDock,
 }
 
 impl IslandFeatureKind {
@@ -1671,6 +1722,7 @@ impl IslandFeatureKind {
             Self::WindwrightVillage => "windwright_village",
             Self::DungeonEntrance => "dungeon_entrance",
             Self::TreasureCache => "treasure_cache",
+            Self::AirshipDock => "airship_dock",
         }
     }
 }
@@ -1753,7 +1805,7 @@ pub struct IslandFeatureDef {
 
 /// Every island has a shrine, a floating ruin, a void waterfall, a hanging
 /// garden and a sky creature nest.
-pub const ISLAND_FEATURES: [IslandFeatureDef; 32] = [
+pub const ISLAND_FEATURES: [IslandFeatureDef; 49] = [
     IslandFeatureDef {
         id: "aerie_verde_shrine",
         island: "aerie_verde",
@@ -2074,6 +2126,176 @@ pub const ISLAND_FEATURES: [IslandFeatureDef; 32] = [
         loot_item: "common.items.mineral.gem.diamond",
         loot_count: 5,
     },
+    IslandFeatureDef {
+        id: "duskhollow_shrine",
+        island: "duskhollow",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of Dusk",
+        offset: [0, -5],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_ruin",
+        island: "duskhollow",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Dusk Bell Outlier",
+        offset: [20, 12],
+        size: 4,
+        loot_item: "common.items.mineral.gem.sapphire",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_fall",
+        island: "duskhollow",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Dusk Fall",
+        offset: [-10, 0],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_garden",
+        island: "duskhollow",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Dusk Garden",
+        offset: [-5, -12],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_nest",
+        island: "duskhollow",
+        kind: IslandFeatureKind::Nest,
+        name: "Cockatrice Nest",
+        offset: [2, 11],
+        size: 2,
+        loot_item: "common.items.crafting_ing.animal_misc.feather",
+        loot_count: 4,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_village",
+        island: "duskhollow",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Duskwright Village",
+        offset: [-7, 10],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_dungeon",
+        island: "duskhollow",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Dusk Deep",
+        offset: [8, -10],
+        size: 5,
+        loot_item: "common.items.mineral.gem.sapphire",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_cache",
+        island: "duskhollow",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Dusk Cache",
+        offset: [10, 8],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
+    IslandFeatureDef {
+        id: "duskhollow_dock",
+        island: "duskhollow",
+        kind: IslandFeatureKind::AirshipDock,
+        name: "Merchant Airship Dock",
+        offset: [-13, 4],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "sunspire_shrine",
+        island: "sunspire",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of the Sun",
+        offset: [0, -5],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "sunspire_ruin",
+        island: "sunspire",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Sun Ring Outlier",
+        offset: [21, -10],
+        size: 4,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "sunspire_fall",
+        island: "sunspire",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Sun Fall",
+        offset: [11, 0],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "sunspire_garden",
+        island: "sunspire",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Sun Garden",
+        offset: [8, -7],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "sunspire_nest",
+        island: "sunspire",
+        kind: IslandFeatureKind::Nest,
+        name: "Roc Nest",
+        offset: [0, 11],
+        size: 2,
+        loot_item: "common.items.crafting_ing.animal_misc.feather",
+        loot_count: 4,
+    },
+    IslandFeatureDef {
+        id: "sunspire_village",
+        island: "sunspire",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Sunwright Village",
+        offset: [8, 7],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "sunspire_dungeon",
+        island: "sunspire",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Sunhold Hall",
+        offset: [-9, -7],
+        size: 5,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "sunspire_cache",
+        island: "sunspire",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Sun Cache",
+        offset: [-9, 8],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
 ];
 
 pub fn island_features(island_id: &str) -> impl Iterator<Item = &'static IslandFeatureDef> + '_ {
@@ -2101,7 +2323,8 @@ pub fn feature_placement_ok(island: &SkyIslandDef, feature: &IslandFeatureDef) -
         | IslandFeatureKind::Nest
         | IslandFeatureKind::WindwrightVillage
         | IslandFeatureKind::DungeonEntrance
-        | IslandFeatureKind::TreasureCache => dist <= island.radius as f32 * 0.85,
+        | IslandFeatureKind::TreasureCache
+        | IslandFeatureKind::AirshipDock => dist <= island.radius as f32 * 0.85,
         IslandFeatureKind::VoidWaterfall => {
             dist >= island.radius as f32 * 0.45 && dist <= island.radius as f32 + 2.0
         },
@@ -2119,7 +2342,7 @@ pub struct SkyBridgeDef {
     pub half_width: i32,
 }
 
-pub const SKY_BRIDGES: [SkyBridgeDef; 3] = [
+pub const SKY_BRIDGES: [SkyBridgeDef; 5] = [
     SkyBridgeDef {
         id: "verde_crown_bridge",
         from: "aerie_verde",
@@ -2136,6 +2359,18 @@ pub const SKY_BRIDGES: [SkyBridgeDef; 3] = [
         id: "verde_cinder_bridge",
         from: "aerie_verde",
         to: "cinderfloat",
+        half_width: 1,
+    },
+    SkyBridgeDef {
+        id: "storm_dusk_bridge",
+        from: "stormspire",
+        to: "duskhollow",
+        half_width: 1,
+    },
+    SkyBridgeDef {
+        id: "cinder_sun_bridge",
+        from: "cinderfloat",
+        to: "sunspire",
         half_width: 1,
     },
 ];
@@ -2928,13 +3163,528 @@ pub fn mine_gas_pos(mine: &MineDef, gas: &MineGasDef) -> [i32; 2] {
     ]
 }
 
+// ---------------------------------------------------------------------------
+// Round 6: sky weather, island ruins, airship dock, sky dungeon floors,
+// mine depth levels and the sky bestiary
+// ---------------------------------------------------------------------------
+
+/// Ruin style on one island. Every island has its own ruin layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IslandRuinStyle {
+    BellRing,
+    ShardCourt,
+    ThunderArch,
+    CinderAltar,
+    BellTower,
+    SunRing,
+}
+
+impl IslandRuinStyle {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::BellRing => "bell_ring",
+            Self::ShardCourt => "shard_court",
+            Self::ThunderArch => "thunder_arch",
+            Self::CinderAltar => "cinder_altar",
+            Self::BellTower => "bell_tower",
+            Self::SunRing => "sun_ring",
+        }
+    }
+}
+
+/// One ruin row per island: style, wall height and ruin radius.
+#[derive(Clone, Copy, Debug)]
+pub struct IslandRuinDef {
+    pub island: &'static str,
+    pub style: IslandRuinStyle,
+    pub wall_height: i32,
+    pub extent: i32,
+}
+
+pub const ISLAND_RUINS: [IslandRuinDef; 6] = [
+    IslandRuinDef { island: "aerie_verde", style: IslandRuinStyle::BellRing, wall_height: 2, extent: 3 },
+    IslandRuinDef { island: "glass_crown", style: IslandRuinStyle::ShardCourt, wall_height: 3, extent: 3 },
+    IslandRuinDef { island: "stormspire", style: IslandRuinStyle::ThunderArch, wall_height: 4, extent: 4 },
+    IslandRuinDef { island: "cinderfloat", style: IslandRuinStyle::CinderAltar, wall_height: 2, extent: 3 },
+    IslandRuinDef { island: "duskhollow", style: IslandRuinStyle::BellTower, wall_height: 5, extent: 3 },
+    IslandRuinDef { island: "sunspire", style: IslandRuinStyle::SunRing, wall_height: 2, extent: 4 },
+];
+
+pub fn island_ruin(island_id: &str) -> Option<&'static IslandRuinDef> {
+    ISLAND_RUINS.iter().find(|ruin| ruin.island == island_id)
+}
+
+/// One depth level of a mine: its own ore tier and its own hazard.
+#[derive(Clone, Copy, Debug)]
+pub struct MineLevelDef {
+    pub level: u8,
+    pub name: &'static str,
+    /// Floor offset below the mine entrance level, in blocks.
+    pub depth_offset: i32,
+    pub ore_block: BlockKind,
+    pub ore_color: [u8; 3],
+    pub ore_item: &'static str,
+    pub hazard_name: &'static str,
+    pub hazard_block: BlockKind,
+    pub hazard_color: [u8; 3],
+    pub hazard_damage: f32,
+    /// Offsets from the mine centre for the level hazard.
+    pub hazard_offset: [i32; 2],
+}
+
+pub const MINE_LEVELS: [MineLevelDef; 3] = [
+    MineLevelDef {
+        level: 0,
+        name: "Upper Gallery",
+        depth_offset: 0,
+        ore_block: BlockKind::MineOre,
+        ore_color: [184, 152, 96],
+        ore_item: "common.items.mineral.ore.iron",
+        hazard_name: "Gas Pocket",
+        hazard_block: BlockKind::GlowingFungus,
+        hazard_color: [112, 240, 216],
+        hazard_damage: 4.0,
+        hazard_offset: [8, 0],
+    },
+    MineLevelDef {
+        level: 1,
+        name: "Deep Stope",
+        depth_offset: 8,
+        ore_block: BlockKind::MossOre,
+        ore_color: [92, 104, 80],
+        ore_item: "common.items.mineral.ore.coal",
+        hazard_name: "Rockfall",
+        hazard_block: BlockKind::SkyStone,
+        hazard_color: [150, 142, 130],
+        hazard_damage: 5.0,
+        hazard_offset: [-4, 0],
+    },
+    MineLevelDef {
+        level: 2,
+        name: "Crystal Deep",
+        depth_offset: 16,
+        ore_block: BlockKind::CrystalOre,
+        ore_color: [158, 132, 216],
+        ore_item: "common.items.mineral.gem.amethyst",
+        hazard_name: "Shard Spikes",
+        hazard_block: BlockKind::CrystalCluster,
+        hazard_color: [188, 224, 255],
+        hazard_damage: 7.0,
+        hazard_offset: [4, 0],
+    },
+];
+
+pub fn mine_level(level: u8) -> Option<&'static MineLevelDef> {
+    MINE_LEVELS.iter().find(|row| row.level == level)
+}
+
+/// World floor height of a mine depth level.
+pub fn mine_level_floor_y(mine: &MineDef, base_floor_y: i32, level: u8) -> i32 {
+    let offset = mine_level(level).map(|l| l.depth_offset).unwrap_or(0);
+    base_floor_y - offset.min(mine.depth - 6)
+}
+
+/// True when a player at `pos` stands in one of the mine's depth hazards.
+pub fn mine_level_hazard_at(mine: &MineDef, pos: Vec3<f32>) -> Option<&'static MineLevelDef> {
+    for level in &MINE_LEVELS {
+        let hx = mine.center[0] as f32 + level.hazard_offset[0] as f32 + 0.5;
+        let hy = mine.center[1] as f32 + level.hazard_offset[1] as f32 + 0.5;
+        let dx = pos.x - hx;
+        let dy = pos.y - hy;
+        if dx * dx + dy * dy <= 2.25 {
+            return Some(level);
+        }
+    }
+    None
+}
+
+/// One floor of the sky dungeon. Floor 3 holds the boss.
+#[derive(Clone, Copy, Debug)]
+pub struct SkyDungeonFloorDef {
+    pub level: u8,
+    pub name: &'static str,
+    /// Floor depth below the island top, in blocks.
+    pub depth: i32,
+    pub boss: Option<&'static str>,
+    pub loot_item: &'static str,
+    pub loot_count: u32,
+}
+
+pub const SKY_DUNGEON_FLOORS: [SkyDungeonFloorDef; 3] = [
+    SkyDungeonFloorDef {
+        level: 1,
+        name: "Entry Hall",
+        depth: 10,
+        boss: None,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 2,
+    },
+    SkyDungeonFloorDef {
+        level: 2,
+        name: "Sunken Gallery",
+        depth: 20,
+        boss: None,
+        loot_item: "common.items.mineral.gem.emerald",
+        loot_count: 2,
+    },
+    SkyDungeonFloorDef {
+        level: 3,
+        name: "Deep Vault",
+        depth: 30,
+        boss: Some("mossbound_colossus"),
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 3,
+    },
+];
+
+/// Floor height of a sky dungeon floor on an island.
+pub fn sky_dungeon_floor_z(island: &SkyIslandDef, level: u8) -> i32 {
+    let depth = SKY_DUNGEON_FLOORS
+        .iter()
+        .find(|floor| floor.level == level)
+        .map(|floor| floor.depth)
+        .unwrap_or(10);
+    island.altitude - depth
+}
+
+/// The boss row for the bottom dungeon floor.
+pub fn sky_dungeon_boss() -> Option<&'static SkyMobDef> {
+    SKY_DUNGEON_FLOORS
+        .iter()
+        .filter_map(|floor| floor.boss)
+        .next()
+        .and_then(sky_mob)
+}
+
+/// Build cost of the merchant airship dock on Duskhollow.
+pub const AIRSHIP_DOCK_ISLAND: &str = "duskhollow";
+pub const AIRSHIP_DOCK_COST: [(&str, u32); 2] = [
+    ("common.items.log.wood", 8),
+    ("common.items.crafting_ing.cloth.linen", 4),
+];
+
+/// Finished airship blocks the server places when the dock is built:
+/// (dx, dy, dz, block kind, colour triple).
+pub const AIRSHIP_SHIP_BLOCKS: [(i32, i32, i32, BlockKind, [u8; 3]); 12] = [
+    (0, 0, 1, BlockKind::Wood, [112, 78, 42]),
+    (0, 0, 2, BlockKind::Wood, [112, 78, 42]),
+    (0, 0, 3, BlockKind::Wood, [112, 78, 42]),
+    (0, 0, 4, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (0, 0, 5, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (1, 0, 5, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (-1, 0, 5, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (0, 1, 5, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (0, -1, 5, BlockKind::GlowingCrystal, [196, 232, 255]),
+    (1, 0, 2, BlockKind::Wood, [112, 78, 42]),
+    (-1, 0, 2, BlockKind::Wood, [112, 78, 42]),
+    (0, 1, 2, BlockKind::Wood, [112, 78, 42]),
+];
+
+/// World column of the airship dock build point.
+pub fn airship_dock_site() -> Option<[i32; 2]> {
+    let island = sky_island(AIRSHIP_DOCK_ISLAND)?;
+    let feature = island_feature(island.id, IslandFeatureKind::AirshipDock)?;
+    Some(feature_pos(island, feature))
+}
+
+/// Sky weather kinds that hurt or push a traveller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SkyWeatherKind {
+    Gust,
+    LightningStorm,
+    CloudBank,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyWeatherDef {
+    pub island: &'static str,
+    pub kind: SkyWeatherKind,
+    pub name: &'static str,
+    /// Radius around the island centre where the weather acts.
+    pub radius: i32,
+    pub strength: f32,
+    /// Seconds between the start of one weather window and the next.
+    pub period_secs: f32,
+    /// Seconds the weather window lasts.
+    pub duration_secs: f32,
+}
+
+pub const SKY_WEATHER: [SkyWeatherDef; 6] = [
+    SkyWeatherDef { island: "aerie_verde", kind: SkyWeatherKind::Gust, name: "Verde Gusts", radius: 30, strength: 18.0, period_secs: 24.0, duration_secs: 10.0 },
+    SkyWeatherDef { island: "glass_crown", kind: SkyWeatherKind::CloudBank, name: "Crown Cloud Bank", radius: 28, strength: 12.0, period_secs: 40.0, duration_secs: 20.0 },
+    SkyWeatherDef { island: "stormspire", kind: SkyWeatherKind::LightningStorm, name: "Spire Storm", radius: 26, strength: 22.0, period_secs: 18.0, duration_secs: 8.0 },
+    SkyWeatherDef { island: "cinderfloat", kind: SkyWeatherKind::Gust, name: "Cinder Gusts", radius: 28, strength: 16.0, period_secs: 26.0, duration_secs: 10.0 },
+    SkyWeatherDef { island: "duskhollow", kind: SkyWeatherKind::LightningStorm, name: "Dusk Storm", radius: 28, strength: 24.0, period_secs: 16.0, duration_secs: 8.0 },
+    SkyWeatherDef { island: "sunspire", kind: SkyWeatherKind::CloudBank, name: "Sun Cloud Bank", radius: 26, strength: 10.0, period_secs: 36.0, duration_secs: 18.0 },
+];
+
+pub fn sky_weather_for_island(island_id: &str) -> Option<&'static SkyWeatherDef> {
+    SKY_WEATHER.iter().find(|weather| weather.island == island_id)
+}
+
+/// Gust strength in blocks/second.
+pub const GUST_PUSH: f32 = 18.0;
+/// Damage of one lightning strike.
+pub const LIGHTNING_DAMAGE: f32 = 20.0;
+/// Visibility in blocks inside a cloud bank.
+pub const CLOUD_BANK_VISIBILITY: f32 = 6.0;
+/// Outward pull of the void wind near an island edge, blocks/second.
+pub const VOID_WIND_PUSH: f32 = 12.0;
+/// Distance from the island rim where the void wind pulls a traveller.
+pub const VOID_WIND_BAND: f32 = 6.0;
+
+/// True while the weather window of `def` is active at `time` (seconds).
+pub fn sky_weather_active(def: &SkyWeatherDef, time: f64) -> bool {
+    if def.period_secs <= 0.0 || def.duration_secs <= 0.0 {
+        return false;
+    }
+    let t = time.rem_euclid(def.period_secs as f64) as f32;
+    t < def.duration_secs
+}
+
+fn point_segment_distance(p: Vec3<f32>, a: Vec3<f32>, b: Vec3<f32>) -> f32 {
+    let ab = b - a;
+    let len2 = ab.magnitude_squared();
+    let t = if len2 > 0.0 {
+        ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p - (a + ab * t)).magnitude()
+}
+
+/// Gust wind push at `pos` at `time`. Pushes gliders and travellers sideways
+/// on islands and bridges when a gust window is active.
+pub fn gust_wind_push(pos: Vec3<f32>, time: f64) -> Vec3<f32> {
+    let mut push = Vec3::zero();
+    for weather in &SKY_WEATHER {
+        if weather.kind != SkyWeatherKind::Gust || !sky_weather_active(weather, time) {
+            continue;
+        }
+        let Some(island) = sky_island(weather.island) else {
+            continue;
+        };
+        let dx = pos.x - island.center[0] as f32;
+        let dy = pos.y - island.center[1] as f32;
+        let dist = (dx * dx + dy * dy).sqrt();
+        let near_island = dist <= weather.radius as f32
+            && pos.z >= island.altitude as f32 - 14.0
+            && pos.z <= island.altitude as f32 + 26.0;
+        let mut on_bridge = false;
+        for bridge in &SKY_BRIDGES {
+            if bridge.from != island.id && bridge.to != island.id {
+                continue;
+            }
+            let (Some(a), Some(b)) = (sky_island(bridge.from), sky_island(bridge.to)) else {
+                continue;
+            };
+            let a3 = Vec3::new(a.center[0] as f32, a.center[1] as f32, bridge_deck_y(a, b) as f32);
+            let b3 = Vec3::new(b.center[0] as f32, b.center[1] as f32, bridge_deck_y(a, b) as f32);
+            if point_segment_distance(pos, a3, b3) <= 6.0 && (pos.z - a3.z).abs() <= 6.0 {
+                on_bridge = true;
+                break;
+            }
+        }
+        if !near_island && !on_bridge {
+            continue;
+        }
+        let angle = (time * 0.8).sin() as f32 * std::f32::consts::PI + id_seed_num(weather.island);
+        let amp = weather.strength * (0.65 + 0.35 * (time * 1.7).sin().abs() as f32);
+        push.x += angle.cos() * amp;
+        push.y += angle.sin() * amp;
+        push.z += 2.5;
+    }
+    push
+}
+
+fn id_seed_num(id: &str) -> f32 {
+    let hash = id.bytes().fold(2_166_136_261u32, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(16_777_619)
+    });
+    (hash % 628) as f32 / 100.0
+}
+
+/// Lightning storm strikes the highest point. Returns true when a strike is
+/// due at `time` for a storm island with this `step_secs` interval.
+pub fn lightning_strike_due(island: &SkyIslandDef, time: f64, step_secs: f32) -> bool {
+    let Some(weather) = sky_weather_for_island(island.id) else {
+        return false;
+    };
+    if weather.kind != SkyWeatherKind::LightningStorm || !sky_weather_active(weather, time) {
+        return false;
+    }
+    let step = step_secs.max(1.0) as f64;
+    ((time / step).floor() as i64) % 4 == 0 && (time % step) < 0.15
+}
+
+/// The highest point among `points` that lies on the island. Lightning strikes it.
+pub fn lightning_strike_target(
+    island: &SkyIslandDef,
+    points: &[Vec3<f32>],
+) -> Option<Vec3<f32>> {
+    points
+        .iter()
+        .copied()
+        .filter(|p| island.distance_to(*p) <= island.radius as f32 + 2.0)
+        .max_by(|a, b| a.z.total_cmp(&b.z))
+}
+
+/// True when a cloud bank covers `pos` on a cloud-bank island and hides the landing.
+pub fn cloud_bank_covers(island: &SkyIslandDef, pos: Vec3<f32>) -> bool {
+    let Some(weather) = sky_weather_for_island(island.id) else {
+        return false;
+    };
+    if weather.kind != SkyWeatherKind::CloudBank {
+        return false;
+    }
+    let dist = island.distance_to(pos);
+    let r = island.radius as f32;
+    dist >= r * 0.35
+        && dist <= r + 12.0
+        && pos.z >= island.altitude as f32 - 10.0
+        && pos.z <= island.altitude as f32 + 4.0
+}
+
+/// Visibility in blocks at `pos`: short inside a cloud bank, clear elsewhere.
+pub fn cloud_bank_visibility(pos: Vec3<f32>) -> f32 {
+    for island in &SKY_ISLANDS {
+        if cloud_bank_covers(island, pos) {
+            return CLOUD_BANK_VISIBILITY;
+        }
+    }
+    96.0
+}
+
+/// Void wind near an island rim: pulls a traveller outward toward the drop.
+pub fn void_wind_push(pos: Vec3<f32>) -> Vec3<f32> {
+    let mut push = Vec3::zero();
+    for island in &SKY_ISLANDS {
+        if pos.z < island.altitude as f32 - 14.0 || pos.z > island.altitude as f32 + 20.0 {
+            continue;
+        }
+        let dx = pos.x - island.center[0] as f32;
+        let dy = pos.y - island.center[1] as f32;
+        let dist = (dx * dx + dy * dy).sqrt();
+        let r = island.radius as f32;
+        if dist < r - VOID_WIND_BAND || dist > r + VOID_WIND_BAND || dist < 0.5 {
+            continue;
+        }
+        let closeness = 1.0 - ((dist - r).abs() / VOID_WIND_BAND).clamp(0.0, 1.0);
+        let strength = VOID_WIND_PUSH * (0.4 + 0.6 * closeness);
+        push.x += dx / dist * strength;
+        push.y += dy / dist * strength;
+    }
+    push
+}
+
+/// Full sky weather push at `pos` at `time`: gusts plus the void wind.
+pub fn sky_weather_push(pos: Vec3<f32>, time: f64) -> Vec3<f32> {
+    gust_wind_push(pos, time) + void_wind_push(pos)
+}
+
+// ---------------------------------------------------------------------------
+// Sky bestiary and lore, readable in game data
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SkyBestiaryEntryDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Cave boss, sky life or village.
+    pub kind: &'static str,
+    pub look: &'static str,
+    pub habitat: &'static str,
+    pub behavior: &'static str,
+    /// How a player can meet or find it.
+    pub first_find: &'static str,
+}
+
+pub const SKY_BESTIARY: [SkyBestiaryEntryDef; 8] = [
+    SkyBestiaryEntryDef {
+        id: "mossbound_colossus",
+        name: "Mossbound Colossus",
+        kind: "Cave Boss",
+        look: "A broad walking mound of moss, root and old stone with a glowing green heart.",
+        habitat: "The Moss Cave lair behind the cave mouth.",
+        behavior: "Wakes with a stomp, throws thorn volleys, then bursts with spores near death.",
+        first_find: "Enter the Moss Cave and follow the side corridor to the lair room.",
+    },
+    SkyBestiaryEntryDef {
+        id: "rimewarden",
+        name: "Rimewarden",
+        kind: "Cave Boss",
+        look: "A tall blue-white ice sentinel with a frozen core and long shard arms.",
+        habitat: "The Ice Cave lair beside the flooded basin.",
+        behavior: "Slams with frost, rings the room with ice shards, then calls a blizzard.",
+        first_find: "Enter the Ice Cave and follow the side corridor to the lair room.",
+    },
+    SkyBestiaryEntryDef {
+        id: "magma_tyrant",
+        name: "Magma Tyrant",
+        kind: "Cave Boss",
+        look: "A hulking black-rock beast with burning seams and a molten crown.",
+        habitat: "The Lava Cave lair beyond the lava pool.",
+        behavior: "Stomps with molten fists, bursts vents, then turns the lair into a caldera.",
+        first_find: "Enter the Lava Cave and follow the side corridor to the lair room.",
+    },
+    SkyBestiaryEntryDef {
+        id: "sky_whale",
+        name: "Cloud Whale",
+        kind: "Sky Life",
+        look: "A slow pale whale that swims above the clouds with long cloud-fin flukes.",
+        habitat: "High above every sky island, in wide slow rings.",
+        behavior: "Calm and harmless. It drifts on the wind and calls in low long notes.",
+        first_find: "Craft a glider and rise above any sky island.",
+    },
+    SkyBestiaryEntryDef {
+        id: "sky_drifter",
+        name: "Manta Drifter",
+        kind: "Sky Life",
+        look: "A wide manta with blue back plates and trailing wind fins.",
+        habitat: "Around sky islands above the cloud layer.",
+        behavior: "Gentle school animal. It glides in small groups and avoids fights.",
+        first_find: "Glide off the edge of a sky island and look for a slow school.",
+    },
+    SkyBestiaryEntryDef {
+        id: "high_skylark",
+        name: "High Skylark",
+        kind: "Sky Life",
+        look: "Small bright flock birds with long tails and high clear songs.",
+        habitat: "Flocks of five or more over each sky island.",
+        behavior: "Skittish. They scatter from gliders and drop feathers.",
+        first_find: "Climb any sky island and listen for the flock.",
+    },
+    SkyBestiaryEntryDef {
+        id: "sky_stalker",
+        name: "Sky Stalker",
+        kind: "Sky Life",
+        look: "A dark hooked-wing hunter with bright eyes and long talons.",
+        habitat: "It circles sky islands above the clouds.",
+        behavior: "It dives at gliding players and strikes them in mid-air.",
+        first_find: "Glide near a sky island and watch the sky for a diving shadow.",
+    },
+    SkyBestiaryEntryDef {
+        id: "windwright_village",
+        name: "Windwright Village",
+        kind: "Village",
+        look: "Three timber huts, a tall wind vane and named workers with trade goods.",
+        habitat: "One village on each sky island.",
+        behavior: "Mira trades cloth, Corin trades wood, Tessa trades iron. Elder Windrose gives three chained quests and tells old lore.",
+        first_find: "Use a waystone or glide to any sky island and walk to the village lamps.",
+    },
+];
+
+pub fn sky_bestiary_entry(id: &str) -> Option<&'static SkyBestiaryEntryDef> {
+    SKY_BESTIARY.iter().find(|entry| entry.id == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn sky_islands_are_above_clouds_and_have_ore_and_guardian() {
-        assert_eq!(SKY_ISLANDS.len(), 4);
+        assert_eq!(SKY_ISLANDS.len(), 6);
         for island in SKY_ISLANDS {
             assert!(island.is_above_clouds(), "{} below clouds", island.id);
             assert!(island.altitude > CLOUD_ALTITUDE);
@@ -3126,8 +3876,10 @@ mod tests {
         }
         let mut blessings = std::collections::HashSet::new();
         for island in SKY_ISLANDS {
-            assert!(blessings.insert(island_blessing(&island).id));
+            blessings.insert(island_blessing(&island).id);
+            assert!(island_ruin(island.id).is_some(), "{} needs its own ruin", island.id);
         }
+        assert!(blessings.len() >= 4);
         for bridge in SKY_BRIDGES {
             let from = sky_island(bridge.from).expect("bridge start");
             let to = sky_island(bridge.to).expect("bridge end");

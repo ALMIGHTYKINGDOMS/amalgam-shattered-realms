@@ -185,26 +185,126 @@ fn build_sky_island(
         canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
     }
 
-    // Small ruin on the island top.
+    // Small ruin on the island top. Every island has its own ruin style.
     let ruin = Vec2::new(center.x + island.radius / 2, center.y);
-    if overlaps_chunk(ruin, 4, chunk_wpos2d, chunk_size) {
-        for dx in -3..=3 {
-            for dy in -3..=3 {
+    let ruin_def = common::sky_caves::island_ruin(island.id);
+    let style = ruin_def
+        .map(|r| r.style)
+        .unwrap_or(common::sky_caves::IslandRuinStyle::BellRing);
+    let extent = ruin_def.map(|r| r.extent).unwrap_or(3);
+    let wall_h = ruin_def.map(|r| r.wall_height).unwrap_or(2);
+    if overlaps_chunk(ruin, extent + 2, chunk_wpos2d, chunk_size) {
+        for dx in -extent..=extent {
+            for dy in -extent..=extent {
                 let p = ruin + Vec2::new(dx, dy);
-                let edge = dx.abs() == 3 || dy.abs() == 3;
+                if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                    continue;
+                }
                 canvas.set(Vec3::new(p.x, p.y, top_z - 1), accent);
-                if edge && (dx + dy).rem_euclid(2) == 0 {
-                    for h in 0..2 {
-                        canvas.set(Vec3::new(p.x, p.y, top_z + h), soil);
+                canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
+            }
+        }
+        let mut pillar = |dx: i32, dy: i32, h: i32| {
+            let p = ruin + Vec2::new(dx, dy);
+            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                return;
+            }
+            for dz in 0..h {
+                canvas.set(Vec3::new(p.x, p.y, top_z + dz), soil);
+            }
+        };
+        match style {
+            common::sky_caves::IslandRuinStyle::BellRing => {
+                for (dx, dy) in [(-2, -2), (2, -2), (-2, 2), (2, 2)] {
+                    pillar(dx, dy, wall_h);
+                }
+                let p = ruin + Vec2::new(0, -extent);
+                canvas.set(Vec3::new(p.x, p.y, top_z), soil);
+                canvas.set(Vec3::new(p.x, p.y, top_z + 1), glow);
+            }
+            common::sky_caves::IslandRuinStyle::ShardCourt => {
+                for dx in -extent..=extent {
+                    for dy in -extent..=extent {
+                        if (dx + dy).rem_euclid(2) == 0 && (dx.abs() == extent || dy.abs() == extent) {
+                            pillar(dx, dy, wall_h);
+                        }
+                    }
+                }
+            }
+            common::sky_caves::IslandRuinStyle::ThunderArch => {
+                for dy in -extent..=extent {
+                    if dy.abs() == extent {
+                        pillar(0, dy, wall_h);
+                    }
+                }
+                for dx in -extent..=extent {
+                    pillar(dx, 0, 1);
+                }
+                pillar(0, 0, wall_h);
+            }
+            common::sky_caves::IslandRuinStyle::CinderAltar => {
+                for (dx, dy) in [(-extent, 0), (extent, 0), (0, -extent), (0, extent)] {
+                    pillar(dx, dy, wall_h);
+                }
+                pillar(0, 0, 1);
+            }
+            common::sky_caves::IslandRuinStyle::BellTower => {
+                for (dx, dy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                    pillar(dx, dy, wall_h);
+                }
+                pillar(0, 0, wall_h + 2);
+            }
+            common::sky_caves::IslandRuinStyle::SunRing => {
+                let r = extent;
+                for (dx, dy) in [(-r, 0), (r, 0), (0, -r), (0, r), (-r + 1, -r + 1), (r - 1, -r + 1), (-r + 1, r - 1), (r - 1, r - 1)] {
+                    pillar(dx, dy, wall_h + 1);
+                }
+            }
+        }
+        if in_chunk(ruin, chunk_wpos2d, chunk_size) {
+            canvas.set(Vec3::new(ruin.x, ruin.y, top_z), glow);
+            canvas.set(
+                Vec3::new(ruin.x + 1, ruin.y, top_z),
+                Block::air(SpriteKind::DungeonChest0),
+            );
+        }
+    }
+
+    // Weather dressing: a lightning rod on storm islands and a cloud bank
+    // shelf on cloud-bank islands.
+    if let Some(weather) = common::sky_caves::sky_weather_for_island(island.id) {
+        let rod = center + Vec2::new(6, -2);
+        if matches!(weather.kind, common::sky_caves::SkyWeatherKind::LightningStorm)
+            && in_chunk(rod, chunk_wpos2d, chunk_size)
+        {
+            for dz in 0..8 {
+                canvas.set(Vec3::new(rod.x, rod.y, top_z + dz), dark);
+            }
+            canvas.set(Vec3::new(rod.x, rod.y, top_z + 8), glow);
+        }
+        if matches!(weather.kind, common::sky_caves::SkyWeatherKind::CloudBank) {
+            let cloud = themed_block(BlockKind::SkyStone, [236, 240, 248]);
+            for dy in 0..chunk_size.y {
+                for dx in 0..chunk_size.x {
+                    let wpos = chunk_wpos2d + Vec2::new(dx, dy);
+                    let dist = (wpos - center).map(|e| e as f32).magnitude();
+                    let r = island.radius as f32;
+                    if dist < r * 0.45 || dist > r + 8.0 {
+                        continue;
+                    }
+                    let hash = hash_u32(
+                        (wpos.x as u32).wrapping_mul(73_856_093)
+                            ^ (wpos.y as u32).wrapping_mul(19_349_663)
+                            ^ id_seed(island.id),
+                    );
+                    if hash % 11 == 0 {
+                        for dz in 0..2 {
+                            canvas.set(Vec3::new(wpos.x, wpos.y, top_z - 6 + dz), cloud);
+                        }
                     }
                 }
             }
         }
-        canvas.set(Vec3::new(ruin.x, ruin.y, top_z), glow);
-        canvas.set(
-            Vec3::new(ruin.x + 1, ruin.y, top_z),
-            Block::air(SpriteKind::DungeonChest0),
-        );
     }
 
     // Waystone pad on the ground below the island.
@@ -484,66 +584,133 @@ fn build_island_features(
                 }
             },
             IslandFeatureKind::DungeonEntrance => {
-                // A stair from the island top down into a real stone room below.
-                let floor_z = top_z - 10;
+                // Three stacked dungeon floors, linked by a stair shaft, with a
+                // boss on the bottom floor.
                 let room = pos + Vec2::new(0, 2);
-                for dx in -4..=4 {
-                    for dy in -4..=4 {
-                        let p = room + Vec2::new(dx, dy);
+                for floor in common::sky_caves::SKY_DUNGEON_FLOORS {
+                    let floor_z = top_z - floor.depth;
+                    for dx in -4..=4 {
+                        for dy in -4..=4 {
+                            let p = room + Vec2::new(dx, dy);
+                            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                                continue;
+                            }
+                            let edge = dx.abs() == 4 || dy.abs() == 4;
+                            for z in floor_z - 1..=floor_z + 5 {
+                                let block = if edge || z == floor_z - 1 || z == floor_z + 5 {
+                                    dark
+                                } else {
+                                    Block::empty()
+                                };
+                                canvas.set(Vec3::new(p.x, p.y, z), block);
+                            }
+                        }
+                    }
+                    if in_chunk(room, chunk_wpos2d, chunk_size) {
+                        canvas.set(
+                            Vec3::new(room.x, room.y, floor_z),
+                            Block::air(SpriteKind::DungeonChest0),
+                        );
+                        canvas.set(Vec3::new(room.x - 2, room.y - 2, floor_z), glow);
+                        canvas.set(Vec3::new(room.x + 2, room.y + 2, floor_z), glow);
+                    }
+                    // Stair shaft in the room corner links floor N down to floor N+1.
+                    if floor.level < 3 {
+                        let shaft = room + Vec2::new(-3, 0);
+                        if in_chunk(shaft, chunk_wpos2d, chunk_size) {
+                            for z in floor_z - 10..=floor_z + 4 {
+                                canvas.set(Vec3::new(shaft.x, shaft.y, z), Block::empty());
+                            }
+                            for step in 0..=9i32 {
+                                let p = shaft + Vec2::new(0, step % 2);
+                                let z = floor_z - step;
+                                if in_chunk(p, chunk_wpos2d, chunk_size) {
+                                    canvas.set(Vec3::new(p.x, p.y, z - 1), dark);
+                                    canvas.set(Vec3::new(p.x, p.y, z), Block::empty());
+                                    canvas.set(Vec3::new(p.x, p.y, z + 1), Block::empty());
+                                }
+                            }
+                        }
+                    }
+                    // Floor 1 entrance stair from the island top.
+                    if floor.level == 1 {
+                        for step in 0..=9i32 {
+                            let p = pos + Vec2::new(0, -4 + step);
+                            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                                continue;
+                            }
+                            let z = top_z - step;
+                            canvas.set(Vec3::new(p.x, p.y, z - 1), dark);
+                            for dz in 0..=1 {
+                                canvas.set(Vec3::new(p.x, p.y, z + dz), Block::empty());
+                            }
+                        }
+                    }
+                    // Floor mobs: two guards on the upper floors, boss on floor 3.
+                    if let Some(boss_id) = floor.boss {
+                        let bp = room + Vec2::new(0, -1);
+                        if in_chunk(bp, chunk_wpos2d, chunk_size)
+                            && let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == boss_id)
+                        {
+                            spawn_sky_mob(
+                                canvas,
+                                mob,
+                                Vec3::new(bp.x as f32 + 0.5, bp.y as f32 + 0.5, floor_z as f32 + 0.1),
+                                rng,
+                                time,
+                            );
+                        }
+                    } else {
+                        let cave = match island.biome {
+                            SkyBiome::Verdant => &CAVE_THEMES[0],
+                            SkyBiome::Crystal => &CAVE_THEMES[1],
+                            SkyBiome::Storm => &CAVE_THEMES[3],
+                            SkyBiome::Ashen => &CAVE_THEMES[4],
+                        };
+                        for (index, mob_id) in cave.mobs.iter().enumerate() {
+                            let p = room + Vec2::new(if index == 0 { -2 } else { 2 }, index as i32);
+                            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                                continue;
+                            }
+                            if let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == *mob_id) {
+                                spawn_sky_mob(
+                                    canvas,
+                                    mob,
+                                    Vec3::new(p.x as f32 + 0.5, p.y as f32 + 0.5, floor_z as f32 + 0.1),
+                                    rng,
+                                    time,
+                                );
+                            }
+                        }
+                    }
+                }
+            },
+            IslandFeatureKind::AirshipDock => {
+                // Timber landing deck, corner posts and a tall mooring mast.
+                for dx in -5..=5 {
+                    for dy in -5..=5 {
+                        let p = pos + Vec2::new(dx, dy);
                         if !in_chunk(p, chunk_wpos2d, chunk_size) {
                             continue;
                         }
-                        let edge = dx.abs() == 4 || dy.abs() == 4;
-                        for z in floor_z - 1..=floor_z + 5 {
-                            let block = if edge || z == floor_z - 1 || z == floor_z + 5 {
-                                dark
-                            } else {
-                                Block::empty()
-                            };
-                            canvas.set(Vec3::new(p.x, p.y, z), block);
-                        }
+                        canvas.set(Vec3::new(p.x, p.y, top_z - 1), wood);
+                        canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
                     }
                 }
-                for step in 0..=9i32 {
-                    let p = pos + Vec2::new(0, -4 + step);
+                for (dx, dy) in [(-4i32, -4i32), (4, -4), (-4, 4), (4, 4)] {
+                    let p = pos + Vec2::new(dx, dy);
                     if !in_chunk(p, chunk_wpos2d, chunk_size) {
                         continue;
                     }
-                    let z = top_z - step;
-                    canvas.set(Vec3::new(p.x, p.y, z - 1), dark);
-                    for dz in 0..=1 {
-                        canvas.set(Vec3::new(p.x, p.y, z + dz), Block::empty());
+                    for h in 0..3 {
+                        canvas.set(Vec3::new(p.x, p.y, top_z + h), wood);
                     }
                 }
-                if in_chunk(room, chunk_wpos2d, chunk_size) {
-                    canvas.set(
-                        Vec3::new(room.x, room.y, floor_z),
-                        Block::air(SpriteKind::DungeonChest0),
-                    );
-                    canvas.set(Vec3::new(room.x - 2, room.y - 2, floor_z), glow);
-                    canvas.set(Vec3::new(room.x + 2, room.y + 2, floor_z), glow);
-                }
-                // Two dungeon guards inside the room.
-                let cave = match island.biome {
-                    SkyBiome::Verdant => &CAVE_THEMES[0],
-                    SkyBiome::Crystal => &CAVE_THEMES[1],
-                    SkyBiome::Storm => &CAVE_THEMES[3],
-                    SkyBiome::Ashen => &CAVE_THEMES[4],
-                };
-                for (index, mob_id) in cave.mobs.iter().enumerate() {
-                    let p = room + Vec2::new(if index == 0 { -2 } else { 2 }, index as i32);
-                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
-                        continue;
+                if in_chunk(pos, chunk_wpos2d, chunk_size) {
+                    for h in 0..7 {
+                        canvas.set(Vec3::new(pos.x, pos.y, top_z + h), wood);
                     }
-                    if let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == *mob_id) {
-                        spawn_sky_mob(
-                            canvas,
-                            mob,
-                            Vec3::new(p.x as f32 + 0.5, p.y as f32 + 0.5, floor_z as f32 + 0.1),
-                            rng,
-                            time,
-                        );
-                    }
+                    canvas.set(Vec3::new(pos.x, pos.y, top_z + 7), glow);
                 }
             },
             IslandFeatureKind::TreasureCache => {
@@ -639,7 +806,7 @@ fn build_sky_bridges(
         }
         let perp = Vec2::new(-unit.y, unit.x);
         let deck = bridge_deck_y(from, &to);
-        let ramp = 16i32;
+        let ramp = 16i32.min((steps / 2).max(1));
         for i in 0..=steps {
             let c = start + unit * (i as f32);
             let y = if from.altitude > deck && i < ramp {
@@ -1309,6 +1476,87 @@ fn build_mine(
             }
         }
     }
+    // Lower mine depth levels: own ore tier and own hazard on each level.
+    for level in common::sky_caves::MINE_LEVELS.iter().skip(1) {
+        let ly = common::sky_caves::mine_level_floor_y(mine, floor_y, level.level);
+        let lhalf = (half - 2).max(4);
+        let l_ore = Block::new(level.ore_block, rgb(level.ore_color));
+        let l_hazard = Block::new(level.hazard_block, rgb(level.hazard_color));
+        for dx in -lhalf..=lhalf {
+            for dy in -1..=1 {
+                let p = center + Vec2::new(dx, dy);
+                if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                    continue;
+                }
+                for z in ly - 2..ly {
+                    canvas.set(Vec3::new(p.x, p.y, z), rock);
+                }
+                canvas.set(Vec3::new(p.x, p.y, ly - 1), rock);
+                for z in ly..ly + 3 {
+                    canvas.set(Vec3::new(p.x, p.y, z), Block::empty());
+                }
+                for z in ly + 3..=ly + 4 {
+                    canvas.set(Vec3::new(p.x, p.y, z), rock);
+                }
+            }
+            if dx.rem_euclid(5) == 0 {
+                for dy in [-1i32, 1] {
+                    let p = center + Vec2::new(dx, dy);
+                    if in_chunk(p, chunk_wpos2d, chunk_size) {
+                        for z in ly..=ly + 3 {
+                            canvas.set(Vec3::new(p.x, p.y, z), timber);
+                        }
+                    }
+                }
+            }
+            // Ore of this level's tier.
+            for dy in [-1i32, 1] {
+                if (dx + dy).rem_euclid(5).abs() == 0 {
+                    let p = center + Vec2::new(dx, dy);
+                    if in_chunk(p, chunk_wpos2d, chunk_size) {
+                        for dz in 0..2 {
+                            canvas.set(Vec3::new(p.x, p.y, ly + dz), l_ore);
+                        }
+                    }
+                }
+            }
+        }
+        // Level lamps.
+        for dx in [-lhalf / 2, 0, lhalf / 2] {
+            let p = center + Vec2::new(dx, 0);
+            if in_chunk(p, chunk_wpos2d, chunk_size) {
+                canvas.set(Vec3::new(p.x, p.y, ly + 2), glow);
+            }
+        }
+        // Level hazard cluster on the floor near its offset.
+        let hp = center + Vec2::new(level.hazard_offset[0], level.hazard_offset[1]);
+        for (dx, dy) in [(0i32, 0i32), (1, 0), (0, 1), (-1, 0), (0, -1)] {
+            let p = hp + Vec2::new(dx, dy);
+            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                continue;
+            }
+            canvas.set(Vec3::new(p.x, p.y, ly), l_hazard);
+        }
+        // A visible vent marker on both walls at the hazard.
+        for side in [-1i32, 1] {
+            let p = Vec2::new(hp.x, center.y + side);
+            if in_chunk(p, chunk_wpos2d, chunk_size) {
+                canvas.set(Vec3::new(p.x, p.y, ly + 1), l_hazard);
+            }
+        }
+    }
+    // Vertical ladder shaft from level 0 down to level 2.
+    {
+        let sx = center.x - half + 1;
+        let bottom = common::sky_caves::mine_level_floor_y(mine, floor_y, 2);
+        for z in bottom..=floor_y {
+            let p = Vec2::new(sx, center.y + 1);
+            if in_chunk(p, chunk_wpos2d, chunk_size) {
+                canvas.set(Vec3::new(p.x, p.y, z), Block::empty());
+            }
+        }
+    }
+
     // Stepped entrance from the surface to the tunnel start.
     let tunnel_start = center.x - half;
     let steps = (surface - floor_y).max(0);
