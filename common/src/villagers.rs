@@ -304,6 +304,166 @@ impl RealmStyle {
     }
 }
 
+/// A fixed, named Hearthwake resident. Every settlement has its own named
+/// shopkeepers and workers, including three master smiths in the capital forge
+/// district.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HearthwakeNamedNpc {
+    pub place: &'static str,
+    pub job: VillagerJob,
+    pub name: &'static str,
+}
+
+pub const HEARTHWAKE_NAMED_NPCS: &[HearthwakeNamedNpc] = &[
+    HearthwakeNamedNpc { place: "village", job: VillagerJob::Hearthkeeper, name: "Edda Hearthstone" },
+    HearthwakeNamedNpc { place: "village", job: VillagerJob::Blacksmith, name: "Haldor Ironbell" },
+    HearthwakeNamedNpc { place: "village", job: VillagerJob::Merchant, name: "Brina Emberly" },
+    HearthwakeNamedNpc { place: "village", job: VillagerJob::Baker, name: "Orla Kettle" },
+    HearthwakeNamedNpc { place: "village", job: VillagerJob::Innkeeper, name: "Pell Thatch" },
+    HearthwakeNamedNpc { place: "town", job: VillagerJob::Merchant, name: "Cael Ridge" },
+    HearthwakeNamedNpc { place: "town", job: VillagerJob::Innkeeper, name: "Mira Lantern" },
+    HearthwakeNamedNpc { place: "town", job: VillagerJob::Blacksmith, name: "Rurik Smoke" },
+    HearthwakeNamedNpc { place: "town", job: VillagerJob::Priest, name: "Sela Warmwell" },
+    HearthwakeNamedNpc { place: "town", job: VillagerJob::Guard, name: "Torval Oakhand" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Ruler, name: "Steward of Hearthwake" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Blacksmith, name: "Dagna Cinder" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Blacksmith, name: "Varek Ashford" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Blacksmith, name: "Fenn Ironbell" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Merchant, name: "Wilda Emberly" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Innkeeper, name: "Galra Lantern" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Priest, name: "Jorun Wick" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Hearthkeeper, name: "Ilsa Hearthstone" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Baker, name: "Una Thatch" },
+    HearthwakeNamedNpc { place: "capital", job: VillagerJob::Guard, name: "Lorne Cinder" },
+];
+
+impl PlaceInfo {
+    pub fn hearthwake_suffix(&self) -> &'static str {
+        if self.id.ends_with("-village") { "village" }
+        else if self.id.ends_with("-town") { "town" }
+        else if self.id.ends_with("-capital") { "capital" }
+        else { "" }
+    }
+}
+
+const HW_FARMER_VILLAGE: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley", stock: 18, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_tideoats", stock: 16, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_cliffcabbage", stock: 16, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley_seed", stock: 12, price: 2 },
+];
+const HW_FARMER_TOWN: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_saltbeet", stock: 18, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_seaglass_pea", stock: 16, price: 4 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_hearth_wheat", stock: 16, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_dune_millet_seed", stock: 10, price: 2 },
+];
+const HW_FARMER_CAPITAL: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_hearth_wheat", stock: 20, price: 3 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_kelp_kale", stock: 16, price: 4 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry", stock: 16, price: 4 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_lantern_gourd_seed", stock: 10, price: 2 },
+];
+const HW_BLACKSMITH_VILLAGE: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm.bars.hearthwake_emberbark_iron_bar", stock: 10, price: 12 },
+    TradeOffer { item: "common.items.realm.tools.hearthwake_pickaxe", stock: 2, price: 35 },
+];
+const HW_BLACKSMITH_TOWN: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm.bars.hearthwake_hearthstone_copper_bar", stock: 12, price: 12 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_wildwood_coal_bar", stock: 10, price: 14 },
+    TradeOffer { item: "common.items.realm.weapons.hearthwake_blade", stock: 2, price: 48 },
+];
+const HW_BLACKSMITH_CAPITAL: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm.bars.hearthwake_emberbark_iron_bar", stock: 16, price: 11 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_greenfield_silver_bar", stock: 12, price: 16 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_sunmeadow_gold_bar", stock: 10, price: 20 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_meadow_ruby_bar", stock: 8, price: 26 },
+    TradeOffer { item: "common.items.realm.weapons.hearthwake_maul", stock: 2, price: 64 },
+];
+const HW_BAKER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley_flatbread", stock: 12, price: 5 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley_porridge", stock: 12, price: 6 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_tideoats_pie", stock: 8, price: 8 },
+];
+const HW_BUTCHER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_saltbeet_stew", stock: 10, price: 8 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_breakwater_berry_porridge", stock: 10, price: 7 },
+];
+const HW_INNKEEPER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.survival.hearthwake_reach.hearthwake_long_ale", stock: 14, price: 7 },
+    TradeOffer { item: "common.items.survival.hearthwake_reach.hearth_salt_bread", stock: 16, price: 5 },
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_kelp_kale_stew", stock: 8, price: 9 },
+];
+const HW_MERCHANT: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley_pie", stock: 8, price: 8 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_hearthstone_copper_bar", stock: 10, price: 13 },
+    TradeOffer { item: "common.items.realm_blocks.hearthwake_reach.hw_oak_block_raw", stock: 24, price: 4 },
+];
+const HW_MERCHANT_CAPITAL: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_crops.hearthwake_reach.hw_glassbarley_pie", stock: 10, price: 8 },
+    TradeOffer { item: "common.items.realm.bars.hearthwake_trailblazer_tin_bar", stock: 12, price: 15 },
+    TradeOffer { item: "common.items.realm_blocks.hearthwake_reach.hw_coast_stone_block_smooth", stock: 24, price: 5 },
+    TradeOffer { item: "common.items.realm.weapons.hearthwake_shortbow", stock: 2, price: 54 },
+];
+const HW_MINER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm.ores.hearthwake_greenfield_silver", stock: 16, price: 8 },
+    TradeOffer { item: "common.items.realm.ores.hearthwake_sunmeadow_gold", stock: 12, price: 10 },
+];
+const HW_MINER_CAPITAL: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm.ores.hearthwake_oakheart_lodestone", stock: 14, price: 12 },
+    TradeOffer { item: "common.items.realm.ores.hearthwake_meadow_ruby", stock: 10, price: 18 },
+    TradeOffer { item: "common.items.realm.ores.hearthwake_emberbark_iron", stock: 18, price: 6 },
+];
+const HW_WOODCUTTER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.realm_blocks.hearthwake_reach.hw_oak_block_raw", stock: 32, price: 4 },
+    TradeOffer { item: "common.items.realm_blocks.hearthwake_reach.hw_thatch_roof_raw", stock: 24, price: 4 },
+];
+const HW_PRIEST: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.consumable.potion_minor", stock: 6, price: 12 },
+    TradeOffer { item: "common.items.consumable.potion_med", stock: 2, price: 28 },
+];
+const HW_FISHER: &[TradeOffer] = &[
+    TradeOffer { item: "common.items.survival.hearthwake_reach.coastal_chowder", stock: 8, price: 9 },
+    TradeOffer { item: "common.items.survival.hearthwake_reach.hearth_harvest_platter", stock: 6, price: 12 },
+];
+
+/// Realm-only shop stock for a Hearthwake worker. Village, town and capital
+/// each sell different Hearthwake crops, dishes, ores, bars, blocks and tools.
+pub fn hearthwake_goods(place_id: &str, job: VillagerJob) -> &'static [TradeOffer] {
+    let place = if place_id.ends_with("-capital") {
+        "capital"
+    } else if place_id.ends_with("-town") {
+        "town"
+    } else {
+        "village"
+    };
+    match job {
+        VillagerJob::Farmer => match place {
+            "capital" => HW_FARMER_CAPITAL,
+            "town" => HW_FARMER_TOWN,
+            _ => HW_FARMER_VILLAGE,
+        },
+        VillagerJob::Blacksmith => match place {
+            "capital" => HW_BLACKSMITH_CAPITAL,
+            "town" => HW_BLACKSMITH_TOWN,
+            _ => HW_BLACKSMITH_VILLAGE,
+        },
+        VillagerJob::Baker | VillagerJob::Hearthkeeper => HW_BAKER,
+        VillagerJob::Butcher => HW_BUTCHER,
+        VillagerJob::Innkeeper => HW_INNKEEPER,
+        VillagerJob::Merchant => {
+            if place == "capital" { HW_MERCHANT_CAPITAL } else { HW_MERCHANT }
+        }
+        VillagerJob::Miner => {
+            if place == "capital" { HW_MINER_CAPITAL } else { HW_MINER }
+        }
+        VillagerJob::Woodcutter | VillagerJob::TownCrier => HW_WOODCUTTER,
+        VillagerJob::Priest => HW_PRIEST,
+        VillagerJob::Fisherman => HW_FISHER,
+        VillagerJob::Guard | VillagerJob::Ruler => &[],
+    }
+}
+
 /// The three Hearthwake Reach settlements as villager places. `base_z` gives
 /// the ground height for a settlement centre.
 pub fn hearthwake_place_infos<F: Fn(Vec2<i32>) -> i32>(base_z: F) -> Vec<PlaceInfo> {
@@ -438,7 +598,11 @@ impl Villager {
     }
 
     pub fn goods(&self) -> &'static [TradeOffer] {
-        self.job.goods()
+        if self.realm == RealmStyle::Hearthwake {
+            hearthwake_goods(&self.place_id, self.job)
+        } else {
+            self.job.goods()
+        }
     }
 
     pub fn trades(&self) -> bool {
@@ -605,16 +769,40 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
         // cleared settlement pad.
         let r = info.radius.max(8);
         let q = |num: i32, den: i32| (r * num) / den;
+        if info.kind == PlaceKind::Capital {
+            // Capital work spots sit at the real shops: great hall, market,
+            // temple, tavern, forge district and farms.
+            return match job {
+                VillagerJob::Farmer => Vec2::new(0, -8),
+                VillagerJob::Blacksmith => match index % 3 {
+                    0 => Vec2::new(-10, 5),
+                    1 => Vec2::new(-12, 10),
+                    _ => Vec2::new(10, 11),
+                },
+                VillagerJob::Baker => Vec2::new(-3, 2),
+                VillagerJob::Butcher => Vec2::new(3, 2),
+                VillagerJob::Fisherman => Vec2::new(5, 12),
+                VillagerJob::Miner => Vec2::new(-13, 12),
+                VillagerJob::Woodcutter => Vec2::new(13, 9),
+                VillagerJob::Guard => Vec2::new(-3, 15),
+                VillagerJob::Merchant => Vec2::new(3, 2),
+                VillagerJob::Innkeeper => Vec2::new(-10, -3),
+                VillagerJob::Priest => Vec2::new(10, 5),
+                VillagerJob::TownCrier => Vec2::new(0, 3),
+                VillagerJob::Hearthkeeper => Vec2::new(-5, 12),
+                VillagerJob::Ruler => Vec2::new(0, -11),
+            };
+        }
         return match job {
             VillagerJob::Farmer => Vec2::new(0, -q(2, 3)),
-            VillagerJob::Blacksmith => Vec2::new(q(1, 2), -q(1, 2)),
+            VillagerJob::Blacksmith => if info.kind == PlaceKind::Village { Vec2::new(0, 5) } else { Vec2::new(0, 5) },
             VillagerJob::Baker => Vec2::new(-q(1, 2), -q(1, 2)),
             VillagerJob::Butcher => Vec2::new(q(1, 2), q(1, 2)),
             VillagerJob::Fisherman => Vec2::new(q(1, 4), q(1, 4)),
             VillagerJob::Miner => Vec2::new(-q(3, 4), 0),
             VillagerJob::Woodcutter => Vec2::new(q(3, 4), 0),
             VillagerJob::Guard => Vec2::new(0, q(2, 5)),
-            VillagerJob::Merchant => Vec2::new(-q(1, 4), 0),
+            VillagerJob::Merchant => if info.kind == PlaceKind::Town { Vec2::new(-6, 0) } else { Vec2::new(5, 0) },
             VillagerJob::Innkeeper => Vec2::new(q(1, 4), 0),
             VillagerJob::Priest => Vec2::new(0, -q(1, 4)),
             VillagerJob::TownCrier => Vec2::new(0, q(1, 8) + (index as i32 % 2)),
@@ -761,9 +949,25 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
     let jobs = job_roster(info, count);
     let realm = info.realm;
     let mut used_names = std::collections::HashSet::new();
+    let mut named_names: Vec<Option<&'static str>> = vec![None; count];
+    if realm == RealmStyle::Hearthwake {
+        let suffix = info.hearthwake_suffix();
+        let mut named_left: Vec<&HearthwakeNamedNpc> = HEARTHWAKE_NAMED_NPCS
+            .iter()
+            .filter(|npc| npc.place == suffix && npc.job != VillagerJob::Ruler)
+            .collect();
+        for (i, &job) in jobs.iter().enumerate() {
+            if let Some(pos) = named_left.iter().position(|npc| npc.job == job) {
+                named_names[i] = Some(named_left.remove(pos).name);
+            }
+        }
+    }
+    for name in named_names.iter().flatten() {
+        used_names.insert((*name).to_owned());
+    }
     jobs.into_iter()
         .enumerate()
-        .map(|(i, job)| {
+        .map(move |(i, job)| {
             let mut home_off = home_offset(info, i, seed);
             let max_home = (info.radius - 2).max(4) as f32;
             let dist = (home_off.x as f32).hypot(home_off.y as f32);
@@ -774,7 +978,15 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 );
             }
             let home = info.voxel(home_off);
-            let work = info.voxel(work_offset(info, job, i));
+            let work_off = work_offset(info, job, i);
+            let mut work = info.voxel(work_off);
+            if work == home {
+                let alt = work_off + Vec2::new(1, 1);
+                work = info.voxel(alt);
+                if work == home {
+                    work = info.voxel(work_off + Vec2::new(-1, 1));
+                }
+            }
             let (first_pool, last_pool) = if realm == RealmStyle::Hearthwake {
                 (HEARTHWAKE_FIRST_NAMES, HEARTHWAKE_LAST_NAMES)
             } else {
@@ -782,11 +994,16 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
             };
             let first = first_pool[mix(seed, i as u32 * 13 + 1) as usize % first_pool.len()];
             let last = last_pool[mix(seed, i as u32 * 29 + 7) as usize % last_pool.len()];
-            let mut name = format!("{first} {last}");
-            if !used_names.insert(name.clone()) {
-                name = format!("{first} {last} {}", i + 1);
-                used_names.insert(name.clone());
-            }
+            let mut name = if let Some(named) = named_names[i] {
+                named.to_owned()
+            } else {
+                let mut generated = format!("{first} {last}");
+                if !used_names.insert(generated.clone()) {
+                    generated = format!("{first} {last} {}", i + 1);
+                    used_names.insert(generated.clone());
+                }
+                generated
+            };
             if job == VillagerJob::Ruler {
                 name = "Steward of Hearthwake".to_owned();
             }
@@ -1082,6 +1299,57 @@ mod tests {
         let rulers: Vec<_> = capital_people.iter().filter(|p| p.is_ruler()).collect();
         assert_eq!(rulers.len(), 1, "capital has one ruler");
         assert_eq!(rulers[0].name, crate::hearthwake_story::CAPITAL_RULER_TITLE);
+    }
+
+    #[test]
+    fn hearthwake_named_npcs_and_realm_only_shops() {
+        use crate::realm_hearthwake::world::{HEARTHWAKE_PLACES, HearthPlaceKind};
+        let infos = hearthwake_place_infos(|_| 40);
+        assert_eq!(infos.len(), HEARTHWAKE_PLACES.len());
+        let expected_suffixes = ["-village", "-town", "-capital"];
+        for (info, suffix) in infos.iter().zip(expected_suffixes) {
+            assert!(info.id.ends_with(suffix), "{}", info.id);
+            let people = plan_residents(info);
+            let names: Vec<&str> = people.iter().map(|p| p.name.as_str()).collect();
+            for named in HEARTHWAKE_NAMED_NPCS.iter().filter(|n| info.id.ends_with(&format!("-{}", n.place))) {
+                assert!(names.contains(&named.name), "{} missing from {}", named.name, info.id);
+            }
+            // Every Hearthwake shop sells Hearthwake realm goods, never overworld stock.
+            for person in &people {
+                for offer in person.goods() {
+                    assert!(
+                        offer.item.starts_with("common.items.realm")
+                            || offer.item.starts_with("common.items.survival.hearthwake_reach")
+                            || offer.item.starts_with("common.items.consumable.potion"),
+                        "{} sold overworld good {}",
+                        person.name,
+                        offer.item
+                    );
+                }
+            }
+        }
+        let capital = infos.iter().find(|i| i.id.ends_with("-capital")).unwrap();
+        let smiths: Vec<_> = plan_residents(capital)
+            .into_iter()
+            .filter(|p| p.job == VillagerJob::Blacksmith)
+            .collect();
+        assert!(smiths.len() >= 3, "capital forge district has three smiths");
+        for name in ["Dagna Cinder", "Varek Ashford", "Fenn Ironbell"] {
+            assert!(smiths.iter().any(|s| s.name == name), "missing forge smith {name}");
+        }
+        let village = infos.iter().find(|i| i.id.ends_with("-village")).unwrap();
+        let town = infos.iter().find(|i| i.id.ends_with("-town")).unwrap();
+        let village_farmer = plan_residents(village)
+            .into_iter()
+            .find(|p| p.job == VillagerJob::Farmer)
+            .unwrap();
+        let town_farmer = plan_residents(town)
+            .into_iter()
+            .find(|p| p.job == VillagerJob::Farmer)
+            .unwrap();
+        assert_ne!(village_farmer.goods(), town_farmer.goods(), "village and town stock differ");
+        assert!(!village_farmer.goods().is_empty());
+        let _ = HearthPlaceKind::Capital;
     }
 
     #[test]
