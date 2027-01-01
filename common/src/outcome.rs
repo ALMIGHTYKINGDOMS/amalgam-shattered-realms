@@ -197,6 +197,10 @@ pub enum Outcome {
     TeleportedByPortal {
         pos: Vec3<f32>,
     },
+    /// Low hum from an open player-built realm portal.
+    PortalHum {
+        pos: Vec3<f32>,
+    },
     FromTheAshes {
         pos: Vec3<f32>,
     },
@@ -315,6 +319,7 @@ impl Outcome {
             | Outcome::GroundDig { pos }
             | Outcome::PortalActivated { pos }
             | Outcome::TeleportedByPortal { pos}
+            | Outcome::PortalHum { pos }
             | Outcome::FromTheAshes { pos }
             | Outcome::ClayGolemDash { pos }
             | Outcome::Glider { pos, .. }

@@ -1,0 +1,11 @@
+ItemDef(
+    legacy_name: "",
+    legacy_description: "",
+    kind: RecipeGroup(
+        recipes: [
+            "realm_portal_frame_hearthwake_reach", "realm_portal_frame_cinderfall_marches", "realm_portal_frame_broken_throne", "realm_portal_frame_new_dawn", "realm_portal_frame_drowned_meridian", "realm_portal_frame_stormfall_crags", "realm_portal_frame_frostmere_expanse", "realm_portal_frame_emberwaste_caldera", "realm_portal_frame_starfall_steppe", "realm_portal_frame_the_unmade",
+        ],
+    ),
+    quality: Common,
+    tags: [],
+)

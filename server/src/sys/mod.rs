@@ -4,6 +4,7 @@ pub mod boss;
 pub mod chunk_send;
 pub mod delves;
 pub mod realm_combat;
+pub mod realm_portals;
 pub mod chunk_serialize;
 pub mod class_path;
 pub mod entity_sync;
@@ -48,6 +49,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);
     dispatch::<realm_combat::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
+    dispatch::<realm_portals::Sys>(dispatch_builder, &[]);
     dispatch::<tech_era::Sys>(dispatch_builder, &[]);
     dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);
     dispatch::<waypoint::Sys>(dispatch_builder, &[]);

@@ -11948,6 +11948,18 @@ map: {
         Simple("common.items.overworld_library.sulfur_brick_stair"): "overworld-library-sulfur_brick_stair",
         Simple("common.items.overworld_library.sulfur_brick_wall"): "overworld-library-sulfur_brick_wall",
     // <<< OVERWORLD_LIBRARY
+        Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
+        Simple("common.items.realm_portals.cinderfall_marches_frame"): "realm-portals-cinderfall_marches-frame",
+        Simple("common.items.realm_portals.broken_throne_frame"): "realm-portals-broken_throne-frame",
+        Simple("common.items.realm_portals.new_dawn_frame"): "realm-portals-new_dawn-frame",
+        Simple("common.items.realm_portals.drowned_meridian_frame"): "realm-portals-drowned_meridian-frame",
+        Simple("common.items.realm_portals.stormfall_crags_frame"): "realm-portals-stormfall_crags-frame",
+        Simple("common.items.realm_portals.frostmere_expanse_frame"): "realm-portals-frostmere_expanse-frame",
+        Simple("common.items.realm_portals.emberwaste_caldera_frame"): "realm-portals-emberwaste_caldera-frame",
+        Simple("common.items.realm_portals.starfall_steppe_frame"): "realm-portals-starfall_steppe-frame",
+        Simple("common.items.realm_portals.the_unmade_frame"): "realm-portals-the_unmade-frame",
+        Simple("common.items.realm_portals.rune_stone"): "realm-portals-rune_stone",
+        Simple("common.items.recipes.realm_portals"): "recipe-realm-portals",
 },
 )
         Simple("common.items.food.milk"): "animal-milk",

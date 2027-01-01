@@ -1915,6 +1915,13 @@
         threshold: 0.8,
         subtitle: "subtitle-portal-teleported",
     ),
+    PortalHum: (
+        files: [
+            "voxygen.audio.sfx.ambient.portal_1",
+        ],
+        threshold: 0.8,
+        subtitle: "subtitle-portal-activated",
+    ),
     FromTheAshes: (
         files: [
             "voxygen.audio.sfx.abilities.heal",

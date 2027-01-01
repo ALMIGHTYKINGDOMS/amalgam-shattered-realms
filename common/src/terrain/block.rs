@@ -64,6 +64,8 @@ make_case_elim!(
         RealmBlock = 0x50,
         /// Generated realm building block that lights its area.
         GlowingRealmBlock = 0x51,
+        /// Rune stone ore block mined for realm portal recipes.
+        RuneStone = 0x52,
         // Covers all other cases (we sometimes have bizarrely coloured misc blocks, and also we
         // often want to experiment with new kinds of block without allocating them a
         // dedicated block kind.
@@ -434,6 +436,7 @@ impl Block {
             BlockKind::RealmBlock | BlockKind::GlowingRealmBlock => {
                 crate::realm_blocks::glow_for_block(*self)?
             },
+            BlockKind::RuneStone => crate::realm_portals::glow_for_block(*self)?,
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
                 SpriteKind::Ember | SpriteKind::FireBlock | SpriteKind::Seamforge => 20,
@@ -695,7 +698,8 @@ impl Block {
             | BlockKind::Ice
             | BlockKind::GlowingWeakRock
             | BlockKind::RealmBlock
-            | BlockKind::GlowingRealmBlock => Some(ToolKind::Pick),
+            | BlockKind::GlowingRealmBlock
+            | BlockKind::RuneStone => Some(ToolKind::Pick),
             _ => self.get_sprite().and_then(|s| s.mine_tool()),
         }
     }
@@ -706,6 +710,9 @@ impl Block {
     /// return `None`; sprites keep their existing `SpriteKind` mining rules.
     #[inline]
     pub fn mining_rule(&self) -> Option<BlockMiningRule> {
+        if let Some(rule) = crate::realm_portals::mining_rule_for_block(*self) {
+            return Some(rule);
+        }
         let rule = match self.kind() {
             BlockKind::Earth => BlockMiningRule {
                 tool: ToolKind::Shovel,

@@ -6,6 +6,7 @@ pub mod hearthwake;
 pub mod overworld;
 pub mod overworld_places;
 pub mod realm;
+pub mod realm_portals;
 pub mod rock;
 pub mod scatter;
 pub mod shrub;

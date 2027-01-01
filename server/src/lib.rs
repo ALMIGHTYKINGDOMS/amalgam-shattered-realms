@@ -397,6 +397,9 @@ impl Server {
             .insert(sys::boss::RealmPortalState::load_from(data_dir.join("realm_portals.json")));
         state
             .ecs_mut()
+            .insert(sys::realm_portals::PlayerPortalState::load_from(data_dir.join("player_realm_portals.json")));
+        state
+            .ecs_mut()
             .insert(sys::delves::DelveState::load_from(data_dir.join("delve_lockouts.json")));
         state.ecs_mut().insert(
             common::player_storage::StorageStore::load_from(data_dir.join("player_storage.json")),

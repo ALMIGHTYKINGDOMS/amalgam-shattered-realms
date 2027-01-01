@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Emberwaste Caldera Portal Frame",
+    legacy_description: "A frame block for a Emberwaste Caldera realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (240, 112, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

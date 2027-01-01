@@ -3511,6 +3511,7 @@ impl ServerEvent for StartTeleportingEvent {
         WriteStorage<'a, Inventory>,
         ReadStorage<'a, Client>,
         WriteExpect<'a, crate::sys::boss::RealmPortalState>,
+        WriteExpect<'a, crate::sys::realm_portals::PlayerPortalState>,
         Read<'a, EventBus<ChatEvent>>,
         Read<'a, EventBus<Outcome>>,
     );
@@ -3525,6 +3526,7 @@ impl ServerEvent for StartTeleportingEvent {
             mut inventories,
             clients,
             mut portal_state,
+            mut player_portals,
             chat_events,
             outcome_bus,
         ): Self::SystemData<'_>,
@@ -3533,11 +3535,67 @@ impl ServerEvent for StartTeleportingEvent {
             PortalTurnIn, portal_at_pos, portal_closed_message, portal_open_message,
             turn_in_shard,
         };
+        use crate::sys::realm_portals::use_frame;
         use common::comp::{ChatType, Content};
+        use common::realm_portals::{PortalUseOutcome, realm_display_name};
         let mut chat_emitter = chat_events.emitter();
         for ev in events {
             let portal_pos = positions.get(ev.portal).map(|pos| pos.0);
-            if let Some(portal) = portal_pos.and_then(portal_at_pos)
+            let mut built_portal = false;
+            if let Some(portal_pos) = portal_pos {
+                if let Some((frame, exit, open)) = player_portals.frame_at_entry(portal_pos) {
+                    built_portal = true;
+                    if !open {
+                        let result = inventories.get_mut(ev.entity).map_or(
+                            PortalUseOutcome::MissingShard {
+                                realm: frame.realm.clone(),
+                                shard: String::new(),
+                                message: common::realm_portals::missing_shard_message(
+                                    &frame.realm,
+                                    "realm shard",
+                                ),
+                            },
+                            |mut inventory| use_frame(&frame, exit, &mut inventory, &mut player_portals),
+                        );
+                        match result {
+                            PortalUseOutcome::Incomplete => continue,
+                            PortalUseOutcome::Opened { record, message } => {
+                                chat_emitter.emit(ChatEvent {
+                                    msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                                    from_client: false,
+                                });
+                                outcome_bus.emit_now(Outcome::BossEvent {
+                                    pos: portal_pos,
+                                    kind: BossEventKind::PortalOpened {
+                                        portal: realm_display_name(&record.realm).to_owned(),
+                                        realm: realm_display_name(&record.realm).to_owned(),
+                                    },
+                                });
+                            },
+                            PortalUseOutcome::Locked { realm, message }
+                            | PortalUseOutcome::MissingShard { realm, message, .. } => {
+                                outcome_bus.emit_now(Outcome::BossEvent {
+                                    pos: portal_pos,
+                                    kind: BossEventKind::PortalSealed {
+                                        portal: realm_display_name(&realm).to_owned(),
+                                    },
+                                });
+                                if let Some(client) = clients.get(ev.entity) {
+                                    client.send_fallible(ServerGeneral::server_msg(
+                                        ChatType::CommandError,
+                                        Content::Plain(message),
+                                    ));
+                                }
+                                continue;
+                            },
+                        }
+                    }
+                } else if player_portals.record_at_exit(portal_pos).is_some() {
+                    built_portal = true;
+                }
+            }
+            if !built_portal
+                && let Some(portal) = portal_pos.and_then(portal_at_pos)
                 && !portal_state.is_open(portal.id)
             {
                 let result = inventories.get_mut(ev.entity).map_or(

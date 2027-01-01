@@ -390,6 +390,7 @@ pub fn profile_for_block(block: &Block) -> MiningProfile {
         | BlockKind::GlowingWeakRock
         | BlockKind::RealmBlock
         | BlockKind::GlowingRealmBlock
+        | BlockKind::RuneStone
         | BlockKind::Misc
         | BlockKind::Air
         | BlockKind::Water
