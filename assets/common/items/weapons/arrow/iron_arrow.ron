@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Iron Arrow",
+    legacy_description: "A bundle of iron-headed arrows.",
+    kind: Ingredient(
+        descriptor: "Iron Arrow",
+    ),
+    quality: Common,
+    tags: [Material(Iron)],
+)
