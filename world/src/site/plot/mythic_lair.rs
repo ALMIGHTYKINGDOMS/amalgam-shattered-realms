@@ -114,7 +114,7 @@ impl Structure for MythicLair {
                     min: (center - (radius - 2)).with_z(floor_z - 1),
                     max: (center + (radius - 2)).with_z(floor_z),
                 })
-                .fill(floor);
+                .fill(floor.clone());
             // A walkable inlay line from the door to the altar.
             for dx in -(radius - 3)..=(radius - 3) {
                 painter
