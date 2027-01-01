@@ -2782,7 +2782,6 @@
     ),
     Utterance(Angry, MobDragon): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.dragon_roar_1",
             "voxygen.audio.sfx.overworld_mobs.dragon_attack_1",
             "voxygen.audio.sfx.overworld_mobs.dragon_attack_2",
             "voxygen.audio.sfx.overworld_mobs.dragon_roar_1",
@@ -2812,7 +2811,6 @@
     ),
     Utterance(Angry, MobWyrm): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.wyrm_roar_1",
             "voxygen.audio.sfx.overworld_mobs.wyrm_attack_1",
             "voxygen.audio.sfx.overworld_mobs.wyrm_attack_2",
             "voxygen.audio.sfx.overworld_mobs.wyrm_roar_1",
@@ -2842,7 +2840,6 @@
     ),
     Utterance(Angry, MobElderDragon): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.elder_dragon_roar_1",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_1",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_2",
             "voxygen.audio.sfx.overworld_mobs.elder_dragon_roar_1",
@@ -2872,7 +2869,6 @@
     ),
     Utterance(Angry, MobTroll): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.troll_roar_1",
             "voxygen.audio.sfx.overworld_mobs.troll_attack_1",
             "voxygen.audio.sfx.overworld_mobs.troll_attack_2",
             "voxygen.audio.sfx.overworld_mobs.troll_roar_1",
@@ -2902,7 +2898,6 @@
     ),
     Utterance(Angry, MobGriffin): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.griffin_roar_1",
             "voxygen.audio.sfx.overworld_mobs.griffin_attack_1",
             "voxygen.audio.sfx.overworld_mobs.griffin_attack_2",
             "voxygen.audio.sfx.overworld_mobs.griffin_roar_1",
@@ -2932,7 +2927,6 @@
     ),
     Utterance(Angry, MobHydra): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.hydra_roar_1",
             "voxygen.audio.sfx.overworld_mobs.hydra_attack_1",
             "voxygen.audio.sfx.overworld_mobs.hydra_attack_2",
             "voxygen.audio.sfx.overworld_mobs.hydra_roar_1",
@@ -2962,7 +2956,6 @@
     ),
     Utterance(Angry, MobPhoenix): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.phoenix_roar_1",
             "voxygen.audio.sfx.overworld_mobs.phoenix_attack_1",
             "voxygen.audio.sfx.overworld_mobs.phoenix_attack_2",
             "voxygen.audio.sfx.overworld_mobs.phoenix_roar_1",
@@ -2992,7 +2985,6 @@
     ),
     Utterance(Angry, MobTitan): (
         files: [
-            "voxygen.audio.sfx.overworld_mobs.titan_roar_1",
             "voxygen.audio.sfx.overworld_mobs.titan_attack_1",
             "voxygen.audio.sfx.overworld_mobs.titan_attack_2",
             "voxygen.audio.sfx.overworld_mobs.titan_roar_1",
@@ -3307,87 +3299,6 @@
         ],
         threshold: 0.5,
     ),
-    Utterance(Calm, MobEmberheartTitan): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_1",
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_2",
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_footfall_1",
-        ],
-        threshold: 2.0,
-    Utterance(Angry, MobEmberheartTitan): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_roar_1",
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_1",
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_2",
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_phase_change_1",
-        ],
-        threshold: 1.0,
-    Utterance(Hurt, MobEmberheartTitan): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_hurt_1",
-        ],
-        threshold: 0.5,
-    Utterance(Death, MobEmberheartTitan): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_death_1",
-        ],
-        threshold: 0.5,
-    Utterance(Calm, MobRegrowthHydra): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_1",
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_2",
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_footfall_1",
-        ],
-        threshold: 2.0,
-    Utterance(Angry, MobRegrowthHydra): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_roar_1",
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_1",
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_2",
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_phase_change_1",
-        ],
-        threshold: 1.0,
-    Utterance(Hurt, MobRegrowthHydra): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_hurt_1",
-        ],
-        threshold: 0.5,
-    Utterance(Death, MobRegrowthHydra): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_death_1",
-        ],
-        threshold: 0.5,
-    Utterance(Calm, MobAshbornPhoenix): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_1",
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_2",
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_wingbeat_1",
-        ],
-        threshold: 2.0,
-    Utterance(Angry, MobAshbornPhoenix): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_roar_1",
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_1",
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_2",
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_phase_change_1",
-        ],
-        threshold: 1.0,
-    Utterance(Hurt, MobAshbornPhoenix): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_hurt_1",
-        ],
-        threshold: 0.5,
-    Utterance(Death, MobAshbornPhoenix): (
-        files: [
-            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_death_1",
-        ],
-        threshold: 0.5,
-    ThemeAshenColossus: (
-        files: ["voxygen.audio.sfx.overworld_mobs.theme_ashen_colossus"],
-        threshold: 1.0,
-    ThemeStarfallHerald: (
-        files: ["voxygen.audio.sfx.overworld_mobs.theme_starfall_herald"],
-        threshold: 1.0,
     //
     // Material mining impacts
     //
@@ -4500,118 +4411,520 @@
         files: ["voxygen.audio.sfx.overworld_mobs.theme_starfall_herald"],
         threshold: 1.0,
     ),
-    // <<< MYTHIC_THEMES
+    Utterance(Calm, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobEmberheartTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.emberheart_titan_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobRegrowthHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.regrowth_hydra_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_wingbeat_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobAshbornPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashborn_phoenix_death_1",
+        ],
+        threshold: 0.5,
+    ),
     Utterance(Calm, MobDuskStormcaller): (
         files: [
             "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_1",
             "voxygen.audio.sfx.overworld_mobs.duskstormcaller_idle_2",
         ],
         threshold: 2.0,
+    ),
     Utterance(Angry, MobDuskStormcaller): (
         files: [
             "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_1",
             "voxygen.audio.sfx.overworld_mobs.duskstormcaller_attack_2",
         ],
         threshold: 1.0,
+    ),
     Utterance(Hurt, MobDuskStormcaller): (
         files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_hurt_1"],
         threshold: 0.5,
+    ),
     Utterance(Death, MobDuskStormcaller): (
         files: ["voxygen.audio.sfx.overworld_mobs.duskstormcaller_death_1"],
         threshold: 0.5,
+    ),
     Utterance(Calm, MobSunspireAbyssWarden): (
         files: [
             "voxygen.audio.sfx.overworld_mobs.sunspirewarden_idle_1",
             "voxygen.audio.sfx.overworld_mobs.sunspirewarden_idle_2",
         ],
         threshold: 2.0,
+    ),
     Utterance(Angry, MobSunspireAbyssWarden): (
         files: [
             "voxygen.audio.sfx.overworld_mobs.sunspirewarden_attack_1",
             "voxygen.audio.sfx.overworld_mobs.sunspirewarden_attack_2",
         ],
         threshold: 1.0,
+    ),
     Utterance(Hurt, MobSunspireAbyssWarden): (
         files: ["voxygen.audio.sfx.overworld_mobs.sunspirewarden_hurt_1"],
         threshold: 0.5,
+    ),
     Utterance(Death, MobSunspireAbyssWarden): (
         files: ["voxygen.audio.sfx.overworld_mobs.sunspirewarden_death_1"],
         threshold: 0.5,
+    ),
+    // Navy sea sound: fired from Outcome::NavySfx through the normal sound table.
     Navy(CannonFire): (
         files: ["voxygen.audio.sfx.navy.cannon_fire"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(CannonReload): (
         files: ["voxygen.audio.sfx.navy.cannon_reload"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(HullHit): (
         files: ["voxygen.audio.sfx.navy.hull_hit"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(HullCreak): (
         files: ["voxygen.audio.sfx.navy.creak_wood"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(SailFlap): (
         files: ["voxygen.audio.sfx.navy.sail_flap"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(WaveWash): (
         files: ["voxygen.audio.sfx.navy.wave_wash"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(Rigging): (
         files: ["voxygen.audio.sfx.navy.rigging"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(WaterLapping): (
         files: ["voxygen.audio.sfx.navy.water_lapping"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(CrewShout): (
         files: ["voxygen.audio.sfx.navy.crew_shout"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(BoardingClash): (
         files: ["voxygen.audio.sfx.navy.boarding_clash"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(PirateKingVoice): (
         files: ["voxygen.audio.sfx.navy.pirate_king_voice"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(GhostShipBell): (
         files: ["voxygen.audio.sfx.navy.ghost_ship_bell"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(MermaidSong): (
         files: ["voxygen.audio.sfx.navy.mermaid_song"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(SeaSerpentRoar): (
         files: ["voxygen.audio.sfx.navy.serpent_roar"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(GhostWhisper): (
         files: ["voxygen.audio.sfx.navy.ghost_whisper"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(KrakenCall): (
         files: ["voxygen.audio.sfx.navy.kraken_call"],
         threshold: 1.0,
         subtitle: None,
+    ),
     Navy(LeviathanCall): (
         files: ["voxygen.audio.sfx.navy.leviathan_call"],
         threshold: 1.0,
         subtitle: None,
+    ),
+    Utterance(Calm, MobHearthwakeDelveAshbornWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveAshbornWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveAshbornWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveAshbornWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_ashborn_warden_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveEmberrootMatron): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveEmberrootMatron): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveEmberrootMatron): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveEmberrootMatron): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_emberroot_matron_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveOldgrowthKeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveOldgrowthKeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveOldgrowthKeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveOldgrowthKeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_oldgrowth_keeper_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveMillRevenant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveMillRevenant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveMillRevenant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveMillRevenant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_mill_revenant_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveDeepKeepGatekeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveDeepKeepGatekeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveDeepKeepGatekeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveDeepKeepGatekeeper): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_deep_keep_gatekeeper_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveHollowWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveHollowWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveHollowWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveHollowWarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_hollow_warden_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveGranaryBoglight): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveGranaryBoglight): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveGranaryBoglight): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveGranaryBoglight): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_granary_boglight_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveBellTowerRavager): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveBellTowerRavager): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveBellTowerRavager): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveBellTowerRavager): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_bell_tower_ravager_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveFirstFlameSentinel): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveFirstFlameSentinel): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveFirstFlameSentinel): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveFirstFlameSentinel): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_first_flame_sentinel_death_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Calm, MobHearthwakeDelveTideglassAbyssWalker): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_idle_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Angry, MobHearthwakeDelveTideglassAbyssWalker): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_attack_2",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Hurt, MobHearthwakeDelveTideglassAbyssWalker): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+
+    Utterance(Death, MobHearthwakeDelveTideglassAbyssWalker): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_delve_tideglass_abyss_walker_death_1",
+        ],
+        threshold: 0.5,
+    ),
 }
-
-
-
-
-
-
-
-
-

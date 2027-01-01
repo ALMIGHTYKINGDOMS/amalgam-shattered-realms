@@ -31,8 +31,6 @@ fish-lake_roach_cooked = Roasted Lake Roach
     .desc = Simple lake food.
 
 fish-golden_carp = Golden Carp
-fish-ice_cod = Ice Cod
-fish-ice_cod_cooked = Frost-Seared Ice Cod
     .desc = A bright carp said to bring luck.
 
 fish-golden_carp_cooked = Honey-Glazed Carp
@@ -92,5 +90,8 @@ fish-abyssal_eel = Abyssal Eel
 fish-abyssal_eel_cooked = Abyssal Eel Fillet
     .desc = Dark, rich meat for a master angler.
 
-fish-ice_cod_cooked = Cooked Ice Cod
+fish-ice_cod = Ice Cod
+    .desc = A cold-water cod with firm, pale flesh.
+
+fish-ice_cod_cooked = Frost-Seared Ice Cod
     .desc = Warm, flaky fillet from a polar catch.

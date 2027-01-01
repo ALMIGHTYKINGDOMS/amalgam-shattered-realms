@@ -82,7 +82,7 @@ fn overworld_mobs_complete() {
         entries.sort();
         mob_ids.extend(entries);
     }
-    assert_eq!(mob_ids.len(), 191, "expected 173 wild + 18 bosses");
+    assert_eq!(mob_ids.len(), 203, "expected 175 wild + 28 bosses");
 
     let mut errors: Vec<String> = Vec::new();
     let mut textures = HashSet::new();

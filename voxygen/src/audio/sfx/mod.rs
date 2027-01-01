@@ -466,6 +466,16 @@ pub enum VoiceKind {
     MobAshbornPhoenix,
     MobDuskStormcaller,
     MobSunspireAbyssWarden,
+    MobHearthwakeDelveAshbornWarden,
+    MobHearthwakeDelveEmberrootMatron,
+    MobHearthwakeDelveOldgrowthKeeper,
+    MobHearthwakeDelveMillRevenant,
+    MobHearthwakeDelveDeepKeepGatekeeper,
+    MobHearthwakeDelveHollowWarden,
+    MobHearthwakeDelveGranaryBoglight,
+    MobHearthwakeDelveBellTowerRavager,
+    MobHearthwakeDelveFirstFlameSentinel,
+    MobHearthwakeDelveTideglassAbyssWalker,
 }
 
 pub(crate) fn voice_for_family(family: &str) -> Option<VoiceKind> {
@@ -506,6 +516,16 @@ pub(crate) fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "ashborn_phoenix" => VoiceKind::MobAshbornPhoenix,
         "duskstormcaller" => VoiceKind::MobDuskStormcaller,
         "sunspirewarden" => VoiceKind::MobSunspireAbyssWarden,
+        "hearthwake_delve_ashborn_warden" => VoiceKind::MobHearthwakeDelveAshbornWarden,
+        "hearthwake_delve_emberroot_matron" => VoiceKind::MobHearthwakeDelveEmberrootMatron,
+        "hearthwake_delve_oldgrowth_keeper" => VoiceKind::MobHearthwakeDelveOldgrowthKeeper,
+        "hearthwake_delve_mill_revenant" => VoiceKind::MobHearthwakeDelveMillRevenant,
+        "hearthwake_delve_deep_keep_gatekeeper" => VoiceKind::MobHearthwakeDelveDeepKeepGatekeeper,
+        "hearthwake_delve_hollow_warden" => VoiceKind::MobHearthwakeDelveHollowWarden,
+        "hearthwake_delve_granary_boglight" => VoiceKind::MobHearthwakeDelveGranaryBoglight,
+        "hearthwake_delve_bell_tower_ravager" => VoiceKind::MobHearthwakeDelveBellTowerRavager,
+        "hearthwake_delve_first_flame_sentinel" => VoiceKind::MobHearthwakeDelveFirstFlameSentinel,
+        "hearthwake_delve_tideglass_abyss_walker" => VoiceKind::MobHearthwakeDelveTideglassAbyssWalker,
         _ => return None,
     })
 }

@@ -11,8 +11,8 @@ fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
     assert_eq!(
         manifest.mobs.len(),
-        250,
-        "expected overworld wild, boss, ocean life, village, navy, mythic and sky life mobs"
+        264,
+        "expected overworld wild, boss, ocean life, village, navy, mythic, sky life and delve boss mobs"
     );
 
     let mut ids = HashSet::new();
@@ -67,7 +67,7 @@ fn every_mob_id_resolves_to_a_new_model() {
             }
         }
     }
-    assert_eq!(files, 191);
+    assert_eq!(files, 203);
 }
 
 #[test]
@@ -122,17 +122,17 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    assert_eq!(families.len(), 32, "expected 32 sound families");
+    assert_eq!(families.len(), 47, "expected 47 sound families");
     let ambient_only = ["ocean_life", "worker"];
     let voiced: Vec<_> = families
         .iter()
         .filter(|family| !ambient_only.contains(&family.as_str()))
         .collect();
-    assert_eq!(voiced.len(), 30, "expected 30 voiced sound families");
+    assert_eq!(voiced.len(), 45, "expected 45 voiced sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            30,
+            45,
             "missing {kind} utterance for a family"
         );
     }
@@ -152,7 +152,7 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
             );
         }
     }
-    assert_eq!(checked, 120);
+    assert_eq!(checked, 180);
     let ocean_clips = [
         "bird_cry", "coral_bubble", "dock_creak", "fish_flee", "fish_scatter", "fish_swim",
         "jelly_drift", "jelly_sting", "kelp_sway", "market_coin", "whale_call",
