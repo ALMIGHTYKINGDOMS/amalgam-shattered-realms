@@ -1,9 +1,10 @@
 //! Audio hooks for Hearthwake Reach.
 //!
 //! The tracks live in the existing voxygen audio system: the ambient loop is
-//! an ambience track, and the village, capital and boss tracks are soundtrack
-//! entries. The server/client audio layers use the zone rules below so the
-//! Hearthwake tracks play inside the realm and its settlements.
+//! an ambience track, and the village, capital, exploration, night and boss
+//! tracks are soundtrack entries. The server/client audio layers use the zone
+//! rules below so the Hearthwake tracks play inside the realm and its
+//! settlements. Every Hearthwake file is a synthesised, seamless loop.
 
 use crate::realm_hearthwake::world::{HEARTHWAKE_PLACES, HearthPlaceKind, hearthwake_contains};
 use vek::Vec2;
@@ -12,6 +13,17 @@ pub const HEARTHWAKE_AMBIENT_LOOP_TITLE: &str = "Hearthwake Reach Ambient Loop";
 pub const HEARTHWAKE_AMBIENT_LOOP_PATH: &str = "voxygen.audio.ambience.hearthwake_ambient_loop";
 pub const HEARTHWAKE_AMBIENT_LOOP_FILE: &str =
     "assets/voxygen/audio/ambience/hearthwake_ambient_loop.ogg";
+
+pub const HEARTHWAKE_EXPLORATION_TITLE: &str = "Hearthwake Exploration";
+pub const HEARTHWAKE_EXPLORATION_PATH: &str =
+    "voxygen.audio.soundtrack.hearthwake.exploration";
+pub const HEARTHWAKE_EXPLORATION_FILE: &str =
+    "assets/voxygen/audio/soundtrack/hearthwake/exploration.ogg";
+
+pub const HEARTHWAKE_NIGHT_TITLE: &str = "Hearthwake Night";
+pub const HEARTHWAKE_NIGHT_PATH: &str = "voxygen.audio.soundtrack.hearthwake.night";
+pub const HEARTHWAKE_NIGHT_FILE: &str =
+    "assets/voxygen/audio/soundtrack/hearthwake/night.ogg";
 
 pub const HEARTHWAKE_VILLAGE_TITLE: &str = "Hearthwake Village Hearthsong";
 pub const HEARTHWAKE_VILLAGE_PATH: &str = "voxygen.audio.soundtrack.hearthwake.village";
@@ -23,10 +35,9 @@ pub const HEARTHWAKE_CAPITAL_PATH: &str = "voxygen.audio.soundtrack.hearthwake.c
 pub const HEARTHWAKE_CAPITAL_FILE: &str =
     "assets/voxygen/audio/soundtrack/hearthwake/capital.ogg";
 
-pub const HEARTHWAKE_BOSS_TITLE: &str = "Ashen Warden Boss Theme (Stub)";
-pub const HEARTHWAKE_BOSS_PATH: &str = "voxygen.audio.soundtrack.hearthwake.boss_stub";
-pub const HEARTHWAKE_BOSS_FILE: &str =
-    "assets/voxygen/audio/soundtrack/hearthwake/boss_stub.ogg";
+pub const HEARTHWAKE_BOSS_TITLE: &str = "Hearthwake Boss Theme";
+pub const HEARTHWAKE_BOSS_PATH: &str = "voxygen.audio.soundtrack.hearthwake.boss";
+pub const HEARTHWAKE_BOSS_FILE: &str = "assets/voxygen/audio/soundtrack/hearthwake/boss.ogg";
 
 /// Which Hearthwake track should play for a player position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,13 +55,24 @@ pub enum HearthwakeAudioZone {
 }
 
 impl HearthwakeAudioZone {
-    /// Soundtrack title for this zone, or `None` for the ambient loop only.
+    /// Soundtrack title for this zone when the realm is in daylight.
     pub fn soundtrack_title(self) -> Option<&'static str> {
         match self {
-            Self::None | Self::Ambient => None,
+            Self::None => None,
+            Self::Ambient => Some(HEARTHWAKE_EXPLORATION_TITLE),
             Self::Village => Some(HEARTHWAKE_VILLAGE_TITLE),
             Self::Capital => Some(HEARTHWAKE_CAPITAL_TITLE),
             Self::Boss => Some(HEARTHWAKE_BOSS_TITLE),
+        }
+    }
+
+    /// Soundtrack title for this zone. The open realm switches to its night
+    /// variant when it is dark; settlements and fights keep their own tracks.
+    pub fn soundtrack_title_for(self, night: bool) -> Option<&'static str> {
+        if night && self == Self::Ambient {
+            Some(HEARTHWAKE_NIGHT_TITLE)
+        } else {
+            self.soundtrack_title()
         }
     }
 
@@ -59,7 +81,7 @@ impl HearthwakeAudioZone {
             Self::None => None,
             Self::Ambient | Self::Village | Self::Capital | Self::Boss => {
                 Some(HEARTHWAKE_AMBIENT_LOOP_PATH)
-            },
+            }
         }
     }
 }
@@ -88,6 +110,8 @@ pub fn hearthwake_audio_zone(pos: Vec2<i32>, in_combat: bool) -> HearthwakeAudio
 /// Audio assets and RON paths that must exist for the Hearthwake hooks.
 pub const HEARTHWAKE_AUDIO_FILES: &[(&str, &str)] = &[
     (HEARTHWAKE_AMBIENT_LOOP_PATH, HEARTHWAKE_AMBIENT_LOOP_FILE),
+    (HEARTHWAKE_EXPLORATION_PATH, HEARTHWAKE_EXPLORATION_FILE),
+    (HEARTHWAKE_NIGHT_PATH, HEARTHWAKE_NIGHT_FILE),
     (HEARTHWAKE_VILLAGE_PATH, HEARTHWAKE_VILLAGE_FILE),
     (HEARTHWAKE_CAPITAL_PATH, HEARTHWAKE_CAPITAL_FILE),
     (HEARTHWAKE_BOSS_PATH, HEARTHWAKE_BOSS_FILE),
@@ -97,6 +121,8 @@ pub const HEARTHWAKE_AUDIO_FILES: &[(&str, &str)] = &[
 pub fn hearthwake_audio_hook_list() -> &'static [&'static str] {
     &[
         HEARTHWAKE_AMBIENT_LOOP_PATH,
+        HEARTHWAKE_EXPLORATION_PATH,
+        HEARTHWAKE_NIGHT_PATH,
         HEARTHWAKE_VILLAGE_PATH,
         HEARTHWAKE_CAPITAL_PATH,
         HEARTHWAKE_BOSS_PATH,
@@ -119,7 +145,9 @@ mod tests {
         let ambience = std::fs::read_to_string(project_file("assets/voxygen/audio/ambience.ron"))
             .expect("ambience.ron");
         for (path, file) in HEARTHWAKE_AUDIO_FILES {
-            assert!(project_file(file).is_file(), "missing audio asset {file}");
+            let meta = std::fs::metadata(project_file(file))
+                .unwrap_or_else(|_| panic!("missing audio asset {file}"));
+            assert!(meta.len() > 10_000, "audio asset {file} is too small");
             let wired = if *path == HEARTHWAKE_AMBIENT_LOOP_PATH {
                 ambience.contains(path)
             } else {
@@ -127,11 +155,15 @@ mod tests {
             };
             assert!(wired, "audio path {path} is not in its RON config");
         }
+        assert!(soundtrack.contains(HEARTHWAKE_EXPLORATION_TITLE));
+        assert!(soundtrack.contains(HEARTHWAKE_NIGHT_TITLE));
         assert!(soundtrack.contains(HEARTHWAKE_VILLAGE_TITLE));
         assert!(soundtrack.contains(HEARTHWAKE_CAPITAL_TITLE));
         assert!(soundtrack.contains(HEARTHWAKE_BOSS_TITLE));
+        assert!(!soundtrack.contains("boss_stub"));
+        assert!(!soundtrack.contains("(Stub)"));
         assert!(ambience.contains("HearthwakeAmbient"));
-        assert_eq!(hearthwake_audio_hook_list().len(), 4);
+        assert_eq!(hearthwake_audio_hook_list().len(), 6);
     }
 
     #[test]
@@ -177,6 +209,22 @@ mod tests {
         assert_eq!(
             HearthwakeAudioZone::Boss.soundtrack_title(),
             Some(HEARTHWAKE_BOSS_TITLE)
+        );
+        assert_eq!(
+            HearthwakeAudioZone::Ambient.soundtrack_title(),
+            Some(HEARTHWAKE_EXPLORATION_TITLE)
+        );
+        assert_eq!(
+            HearthwakeAudioZone::Ambient.soundtrack_title_for(false),
+            Some(HEARTHWAKE_EXPLORATION_TITLE)
+        );
+        assert_eq!(
+            HearthwakeAudioZone::Ambient.soundtrack_title_for(true),
+            Some(HEARTHWAKE_NIGHT_TITLE)
+        );
+        assert_eq!(
+            HearthwakeAudioZone::Village.soundtrack_title_for(true),
+            Some(HEARTHWAKE_VILLAGE_TITLE)
         );
         assert_eq!(
             HearthwakeAudioZone::Ambient.ambience_path(),

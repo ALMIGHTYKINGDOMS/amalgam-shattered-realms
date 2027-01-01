@@ -1169,11 +1169,34 @@
         //     ],
         //     artist: ("Alfredo Pompa D & Rodriogo Plata", None),
         // ),
-        // Hearthwake Reach tracks. The Hearthwake realm uses these in music.rs by title.
+        // Hearthwake Reach tracks. All six Hearthwake files are original
+        // synthesised loops. music.rs picks the title for the player's zone.
+        Individual((
+            title: "Hearthwake Exploration",
+            path: "voxygen.audio.soundtrack.hearthwake.exploration",
+            length: 36.0,
+            timing: None,
+            weather: None,
+            biomes: [],
+            sites: [Void],
+            music_state: Activity(Explore),
+            artist: ("Hearthwake Reach", None),
+        )),
+        Individual((
+            title: "Hearthwake Night",
+            path: "voxygen.audio.soundtrack.hearthwake.night",
+            length: 40.0,
+            timing: None,
+            weather: None,
+            biomes: [],
+            sites: [Void],
+            music_state: Activity(Explore),
+            artist: ("Hearthwake Reach", None),
+        )),
         Individual((
             title: "Hearthwake Village Hearthsong",
             path: "voxygen.audio.soundtrack.hearthwake.village",
-            length: 101.0,
+            length: 30.0,
             timing: None,
             weather: None,
             biomes: [],
@@ -1184,7 +1207,7 @@
         Individual((
             title: "Hearthwake Capital Steward's Hall",
             path: "voxygen.audio.soundtrack.hearthwake.capital",
-            length: 155.0,
+            length: 40.0,
             timing: None,
             weather: None,
             biomes: [],
@@ -1193,9 +1216,9 @@
             artist: ("Hearthwake Reach", None),
         )),
         Individual((
-            title: "Ashen Warden Boss Theme (Stub)",
-            path: "voxygen.audio.soundtrack.hearthwake.boss_stub",
-            length: 206.0,
+            title: "Hearthwake Boss Theme",
+            path: "voxygen.audio.soundtrack.hearthwake.boss",
+            length: 29.090909,
             timing: None,
             weather: None,
             biomes: [],
