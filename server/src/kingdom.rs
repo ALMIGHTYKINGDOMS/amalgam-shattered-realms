@@ -17,11 +17,14 @@ use common::{
         ClaimDefense, ClaimError, ContractKind, DiplomacyState, DiplomacyView, DramaReport,
         EnchantAbility, EnchantReport, FarmYieldReport, FestivalReport, Kingdom, KingdomConfig,
         KingdomContract, KingdomLogKind, KingdomOffice, KingdomRole, KingdomSuccession,
-        KingdomTown, KingdomView, KingdomWar, LandClaim, LedgerEntry, RoleRaidReport,
+        KingdomTown, KingdomView, KingdomWar, LandClaim, LedgerEntry, PortalTarget,
+        REALM_WAR_HOST_COST, RealmWarEvent, RealmWarView, RealmWars, RoleRaidReport,
         StructureKind, TownBuildingKind, TownNeedKind, TownNeedTargetView, TradeOffer,
         TradeOfferView, TradePact, TradePactView, TradeTargetView, UnitKind, UnitTypeConfig,
-        VillagerRole, WarTargetView, WarView,
+        VillagerRole, WarHost, WarHostPhase, WarHostView, WarTargetView, WarView,
+        realm_id_from_arg,
     },
+    realm_portals::realm_display_name,
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
 use serde::{Deserialize, Serialize};
@@ -89,6 +92,8 @@ struct PersistedKingdoms {
     trade_offers: Vec<TradeOffer>,
     #[serde(default)]
     trade_pacts: Vec<TradePact>,
+    #[serde(default)]
+    realm_wars: RealmWars,
 }
 
 impl Default for PersistedKingdoms {
@@ -100,6 +105,7 @@ impl Default for PersistedKingdoms {
             wars: Vec::new(),
             trade_offers: Vec::new(),
             trade_pacts: Vec::new(),
+            realm_wars: RealmWars::default(),
         }
     }
 }
@@ -129,6 +135,13 @@ pub struct PendingUnitSpawn {
     pub kind: UnitKind,
     pub pos: Vec3<i32>,
     pub owner: Uuid,
+}
+
+/// A war host captain that still needs a spawn event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingWarHostSpawn {
+    pub host_id: Uuid,
+    pub pos: Vec3<i32>,
 }
 
 /// A claim attack that the nearest units should answer.
@@ -340,6 +353,14 @@ pub struct KingdomManager {
     last_raid_roles: HashMap<Uuid, RoleRaidReport>,
     /// Runtime game-time deadline for post-damage enchantment effects per player.
     enchant_combat_until: HashMap<Uuid, f64>,
+    /// Realm war state: realm owners, tribute, and war hosts. Persisted.
+    realm_wars: RealmWars,
+    /// Live war host captain NPCs, keyed by host id. Runtime only.
+    war_host_entities: HashMap<Uuid, Uid>,
+    /// War host captains that still need a spawn event.
+    pending_war_host_spawns: Vec<PendingWarHostSpawn>,
+    /// War host captains waiting to be removed from the world.
+    pending_war_host_despawns: Vec<Uid>,
 }
 
 impl KingdomManager {
@@ -401,6 +422,10 @@ impl KingdomManager {
             pending_war_notices: Vec::new(),
             last_raid_roles: HashMap::new(),
             enchant_combat_until: HashMap::new(),
+            realm_wars: RealmWars::default(),
+            war_host_entities: HashMap::new(),
+            pending_war_host_spawns: Vec::new(),
+            pending_war_host_despawns: Vec::new(),
         };
         if path.exists() {
             match fs::read_to_string(&path)
@@ -418,6 +443,7 @@ impl KingdomManager {
                         manager.wars = state.wars;
                         manager.trade_offers = state.trade_offers;
                         manager.trade_pacts = state.trade_pacts;
+                        manager.realm_wars = state.realm_wars;
                         manager.last_processed_day = state.last_processed_day;
                         manager.recompute_levels();
                         let config = manager.config.clone();
@@ -489,6 +515,17 @@ impl KingdomManager {
             })
             .collect();
         self.pending_unit_spawns.extend(units);
+        let hosts: Vec<_> = self
+            .realm_wars
+            .hosts
+            .iter()
+            .filter(|host| host.phase != WarHostPhase::Defeated)
+            .map(|host| PendingWarHostSpawn {
+                host_id: host.id,
+                pos: host.pos.map(|value| value.floor() as i32),
+            })
+            .collect();
+        self.pending_war_host_spawns.extend(hosts);
     }
 
     pub fn config(&self) -> &KingdomConfig { &self.config }
@@ -510,6 +547,7 @@ impl KingdomManager {
             wars: self.wars.clone(),
             trade_offers: self.trade_offers.clone(),
             trade_pacts: self.trade_pacts.clone(),
+            realm_wars: self.realm_wars.clone(),
         };
         let encoded = ron::ser::to_string_pretty(&state, ron::ser::PrettyConfig::default())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
@@ -681,6 +719,8 @@ impl KingdomManager {
         let kingdom = self.kingdom_of(player)?;
         let mut view = KingdomView::from_kingdom(kingdom, &self.config, player);
         view.diplomacy = self.diplomacy_views_for(kingdom.id);
+        view.realm_wars = self.realm_wars.realm_views();
+        view.war_hosts = self.realm_wars.host_views();
         view.war = self
             .active_war_for(kingdom.id)
             .map(|war| self.war_view_for(war, kingdom.id));
@@ -755,6 +795,8 @@ impl KingdomManager {
         }
         let mut view = KingdomView::from_kingdom(target, &self.config, player);
         view.diplomacy = self.diplomacy_views_for(target.id);
+        view.realm_wars = self.realm_wars.realm_views();
+        view.war_hosts = self.realm_wars.host_views();
         view.is_foreign = true;
         view.can_offer_trade = self.kingdom_of(player).is_some_and(|own| {
             own.id != target.id
@@ -1678,6 +1720,7 @@ impl KingdomManager {
             .retain(|_, invite| invite.kingdom_id != kingdom.id);
         self.army_orders.remove(&kingdom.id);
         self.cleanup_trade_for_kingdom(kingdom.id);
+        self.cleanup_realm_wars_for_kingdom(kingdom.id);
         let old_wars = self.wars.clone();
         self.wars.retain(|war| war.attacker_id != kingdom.id && war.defender_id != kingdom.id);
         for war in &old_wars {
@@ -3548,6 +3591,7 @@ impl KingdomManager {
         if defender_removed {
             self.kingdoms.retain(|kingdom| kingdom.id != war.defender_id);
             self.cleanup_trade_for_kingdom(war.defender_id);
+            self.cleanup_realm_wars_for_kingdom(war.defender_id);
         }
         let mut recipients = attacker_members;
         recipients.extend(defender_members.iter().copied());
@@ -3748,6 +3792,380 @@ impl KingdomManager {
     }
 
     pub fn pending_unit_spawn_count(&self) -> usize { self.pending_unit_spawns.len() }
+
+    pub fn realm_wars(&self) -> &RealmWars { &self.realm_wars }
+
+    pub fn realm_war_views(&self) -> Vec<RealmWarView> { self.realm_wars.realm_views() }
+
+    pub fn war_host_views(&self) -> Vec<WarHostView> { self.realm_wars.host_views() }
+
+    /// Raise a war host for the actor's kingdom. The host appears in the claim
+    /// and marches toward an open portal to the realm.
+    pub fn raise_realm_war_host(
+        &mut self,
+        actor: Uuid,
+        realm_arg: &str,
+        day: u64,
+    ) -> Result<WarHost, ClaimError> {
+        let realm_id = realm_id_from_arg(realm_arg).ok_or(ClaimError::UnknownRealm)?;
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let index = self
+            .kingdoms
+            .iter()
+            .position(|kingdom| kingdom.id == kingdom_id)
+            .ok_or(ClaimError::NoKingdom)?;
+        let host = {
+            let kingdom = &mut self.kingdoms[index];
+            self.realm_wars.raise_host(kingdom, realm_id, day)?
+        };
+        let realm_name = realm_display_name(realm_id).to_string();
+        if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+            kingdom.push_log(day, KingdomLogKind::WarHostRaised, realm_name.clone());
+        }
+        self.queue_war_host_spawn(&host);
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::localized_with_args(
+                "command-kingdom-host-raised",
+                [
+                    ("realm", realm_name),
+                    ("captain", host.captain.clone()),
+                    ("troops", host.troops.to_string()),
+                    ("cost", REALM_WAR_HOST_COST.to_string()),
+                ],
+            ),
+        );
+        self.save_best_effort();
+        Ok(host)
+    }
+
+    /// Queue a captain spawn for an active war host.
+    fn queue_war_host_spawn(&mut self, host: &WarHost) {
+        if host.phase == WarHostPhase::Defeated {
+            return;
+        }
+        self.pending_war_host_spawns.push(PendingWarHostSpawn {
+            host_id: host.id,
+            pos: host.pos.map(|value| value.floor() as i32),
+        });
+    }
+
+    pub fn queue_war_host_spawn_for(&mut self, host_id: Uuid) {
+        if let Some(host) = self.realm_wars.host(host_id).cloned() {
+            self.queue_war_host_spawn(&host);
+        }
+    }
+
+    pub fn take_pending_war_host_spawns(&mut self) -> Vec<PendingWarHostSpawn> {
+        std::mem::take(&mut self.pending_war_host_spawns)
+    }
+
+    pub fn push_pending_war_host_spawn(&mut self, spawn: PendingWarHostSpawn) {
+        self.pending_war_host_spawns.push(spawn);
+    }
+
+    pub fn take_pending_war_host_despawns(&mut self) -> Vec<Uid> {
+        std::mem::take(&mut self.pending_war_host_despawns)
+    }
+
+    /// Track a spawned captain NPC for a living war host.
+    pub fn register_war_host_entity(&mut self, host_id: Uuid, uid: Uid) {
+        if self
+            .realm_wars
+            .host(host_id)
+            .is_some_and(|host| host.phase != WarHostPhase::Defeated)
+        {
+            self.war_host_entities.insert(host_id, uid);
+        } else {
+            self.pending_war_host_despawns.push(uid);
+        }
+    }
+
+    pub fn tracked_war_host_entities(&self) -> Vec<(Uuid, Uid)> {
+        self.war_host_entities
+            .iter()
+            .map(|(host_id, uid)| (*host_id, *uid))
+            .collect()
+    }
+
+    pub fn untrack_war_host_entity(&mut self, host_id: Uuid) -> Option<Uid> {
+        self.war_host_entities.remove(&host_id)
+    }
+
+    pub fn war_host_deployments(&self) -> Vec<(Uid, Vec3<f32>)> {
+        self.realm_wars
+            .hosts
+            .iter()
+            .filter(|host| host.phase != WarHostPhase::Defeated)
+            .filter_map(|host| {
+                self.war_host_entities
+                    .get(&host.id)
+                    .map(|uid| (*uid, host.pos))
+            })
+            .collect()
+    }
+
+    /// Drop captain tracking for hosts that ended and queue their NPCs for
+    /// removal.
+    fn reconcile_war_host_entities(&mut self) {
+        let active: HashSet<Uuid> = self
+            .realm_wars
+            .hosts
+            .iter()
+            .filter(|host| host.phase != WarHostPhase::Defeated)
+            .map(|host| host.id)
+            .collect();
+        let ended: Vec<(Uuid, Uid)> = self
+            .war_host_entities
+            .iter()
+            .filter(|(host_id, _)| !active.contains(host_id))
+            .map(|(host_id, uid)| (*host_id, *uid))
+            .collect();
+        for (host_id, uid) in ended {
+            self.war_host_entities.remove(&host_id);
+            self.pending_war_host_despawns.push(uid);
+        }
+    }
+
+    /// Advance every marching and fighting war host. Applies logs, notices,
+    /// and saves when anything changed, including march movement.
+    pub fn advance_realm_war_hosts(&mut self, day: u64, portals: &[PortalTarget]) -> bool {
+        let config = self.config.clone();
+        let before: Vec<(Uuid, Vec3<f32>)> = self
+            .realm_wars
+            .hosts
+            .iter()
+            .map(|host| (host.id, host.pos))
+            .collect();
+        let events = self
+            .realm_wars
+            .advance(day, portals, &self.kingdoms, &config);
+        let moved = self.realm_wars.hosts.iter().any(|host| {
+            before
+                .iter()
+                .any(|(id, pos)| *id == host.id && *pos != host.pos)
+        });
+        if events.is_empty() && !moved {
+            return false;
+        }
+        self.apply_realm_war_events(day, events);
+        self.reconcile_war_host_entities();
+        self.save_best_effort();
+        true
+    }
+
+    /// Drop realm war state for a kingdom that disbanded or lost its last claim.
+    fn cleanup_realm_wars_for_kingdom(&mut self, kingdom_id: Uuid) {
+        for host_id in self.realm_wars.remove_kingdom(kingdom_id) {
+            if let Some(uid) = self.war_host_entities.remove(&host_id) {
+                self.pending_war_host_despawns.push(uid);
+            }
+        }
+    }
+
+    /// Log realm war events and queue notices for the affected kingdoms.
+    fn apply_realm_war_events(&mut self, day: u64, events: Vec<RealmWarEvent>) {
+        for event in events {
+            match event {
+                RealmWarEvent::HostEntered {
+                    kingdom_id,
+                    realm,
+                    captain,
+                    troops,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-host-entered",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("captain", captain),
+                                ("troops", troops.to_string()),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::RealmLocked {
+                    kingdom_id,
+                    realm,
+                    captain,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-host-locked",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("captain", captain),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::PlaceClaimed {
+                    kingdom_id,
+                    realm,
+                    place,
+                    troops,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-place-claimed",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("place", place),
+                                ("troops", troops.to_string()),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::HostRepelled {
+                    kingdom_id,
+                    realm,
+                    place,
+                    troops,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-host-repelled",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("place", place),
+                                ("troops", troops.to_string()),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::HostDefeated {
+                    kingdom_id,
+                    realm,
+                    captain,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-host-defeated",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("captain", captain),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::RealmConquered {
+                    kingdom_id,
+                    realm,
+                    previous_owner_id,
+                    troops,
+                    ..
+                } => {
+                    let realm_id = realm.clone();
+                    let realm_name = realm_display_name(&realm_id).to_string();
+                    let attacker_name = self
+                        .kingdom_by_id(kingdom_id)
+                        .map(|kingdom| kingdom.name.clone())
+                        .unwrap_or_default();
+                    if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                        kingdom.push_log(day, KingdomLogKind::RealmConquered, realm_name.clone());
+                    }
+                    if let Some(previous_owner_id) = previous_owner_id {
+                        if previous_owner_id != kingdom_id {
+                            if let Some(previous) = self.kingdom_by_id_mut(previous_owner_id) {
+                                previous.push_log(
+                                    day,
+                                    KingdomLogKind::RealmLost,
+                                    attacker_name.clone(),
+                                );
+                            }
+                            let recipients = self.member_uuids(previous_owner_id);
+                            self.push_notice(
+                                recipients,
+                                Content::localized_with_args(
+                                    "command-kingdom-realm-lost",
+                                    [
+                                        ("realm", realm_name.clone()),
+                                        ("attacker", attacker_name.clone()),
+                                    ],
+                                ),
+                            );
+                        }
+                    }
+                    let (coins, goods_item, goods, tax) = self
+                        .realm_wars
+                        .control(&realm_id)
+                        .map(|control| {
+                            (
+                                control.tribute.coins_per_day,
+                                control.tribute.goods_item.clone(),
+                                control.tribute.goods_per_day,
+                                control.tribute.tax_percent,
+                            )
+                        })
+                        .unwrap_or_else(|| (0, String::new(), 0, 0));
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-realm-conquered",
+                            [
+                                ("realm", realm_name),
+                                ("troops", troops.to_string()),
+                                ("coins", coins.to_string()),
+                                ("goods", goods.to_string()),
+                                ("item", goods_item),
+                                ("tax", tax.to_string()),
+                            ],
+                        ),
+                    );
+                }
+                RealmWarEvent::TributePaid {
+                    kingdom_id,
+                    realm,
+                    coins,
+                    goods_item,
+                    goods,
+                } => {
+                    let realm_name = realm_display_name(&realm).to_string();
+                    let detail =
+                        format!("{realm_name}: +{coins} coins, +{goods} {goods_item}");
+                    if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                        kingdom.push_log(day, KingdomLogKind::RealmTribute, detail);
+                    }
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-tribute",
+                            [
+                                ("realm", realm_name),
+                                ("coins", coins.to_string()),
+                                ("goods", goods.to_string()),
+                                ("item", goods_item),
+                            ],
+                        ),
+                    );
+                }
+            }
+        }
+    }
 
     pub fn take_pending_defenses(&mut self) -> Vec<PendingDefense> {
         std::mem::take(&mut self.pending_defenses)
@@ -4100,6 +4518,10 @@ impl KingdomManager {
                 successions.push((kingdom.id, succession));
             }
         }
+        let tribute_events = self
+            .realm_wars
+            .collect_tribute(day, &mut self.kingdoms, &config);
+        self.apply_realm_war_events(day, tribute_events);
         for (kingdom_id, succession) in successions {
             let recipients = self.member_uuids(kingdom_id);
             self.push_notice(
@@ -4203,6 +4625,9 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::FestivalUnavailable => "command-kingdom-error-festival_unavailable",
         ClaimError::EnchantUnavailable => "command-kingdom-error-enchant_unavailable",
         ClaimError::InvalidUpgrade => "command-kingdom-error-invalid_upgrade",
+        ClaimError::RealmAlreadyOwned => "command-kingdom-error-realm_owned",
+        ClaimError::WarHostExists => "command-kingdom-error-war_host_exists",
+        ClaimError::UnknownRealm => "command-kingdom-error-unknown_realm",
     })
 }
 

@@ -15,10 +15,12 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::{
     assets::{AssetExt, AssetHandle, Ron},
+    bosses::{BOSSES, REALMS, realm_by_id},
     comp::{
         ability::CharacterAbility,
         melee::{MeleeConstructor, MeleeConstructorKind},
     },
+    realm_portals::realm_has_content,
     terrain::{Block, BlockKind},
 };
 
@@ -923,6 +925,10 @@ pub enum KingdomLogKind {
     DramaPlayed,
     FestivalHeld,
     Enchanted,
+    WarHostRaised,
+    RealmConquered,
+    RealmLost,
+    RealmTribute,
 }
 
 impl KingdomLogKind {
@@ -953,6 +959,10 @@ impl KingdomLogKind {
             KingdomLogKind::DramaPlayed => "hud-kingdom-log-drama_played",
             KingdomLogKind::FestivalHeld => "hud-kingdom-log-festival_held",
             KingdomLogKind::Enchanted => "hud-kingdom-log-enchanted",
+            KingdomLogKind::WarHostRaised => "hud-kingdom-log-war_host_raised",
+            KingdomLogKind::RealmConquered => "hud-kingdom-log-realm_conquered",
+            KingdomLogKind::RealmLost => "hud-kingdom-log-realm_lost",
+            KingdomLogKind::RealmTribute => "hud-kingdom-log-realm_tribute",
         }
     }
 }
@@ -2219,6 +2229,23 @@ impl Kingdom {
             self.role_of(uuid),
             Some(KingdomRole::Owner | KingdomRole::Officer)
         )
+    }
+
+    /// Defense power this kingdom adds to the capital of a realm it rules.
+    pub fn realm_defense_power(&self, config: &KingdomConfig) -> u32 {
+        let units = self
+            .units
+            .iter()
+            .filter_map(|kind| config.unit_config(*kind))
+            .fold(0u32, |total, unit| {
+                total.saturating_add(unit.defense.saturating_add(unit.attack / 2))
+            });
+        let walls = (self.walls.len().min(24) as u32) / 4;
+        let capital = if self.capital.is_some() { 2 } else { 0 };
+        8u32.saturating_add(self.level.saturating_mul(2))
+            .saturating_add(units)
+            .saturating_add(walls)
+            .saturating_add(capital)
     }
 
     pub fn add_member(&mut self, uuid: Uuid, alias: String) -> bool {
@@ -3920,6 +3947,12 @@ pub struct KingdomView {
     pub diplomacy: Vec<DiplomacyView>,
     #[serde(default)]
     pub town_need_targets: Vec<TownNeedTargetView>,
+    /// Realms ruled by a kingdom, with their tax and tribute.
+    #[serde(default)]
+    pub realm_wars: Vec<RealmWarView>,
+    /// War hosts that are marching, fighting, or defending a realm.
+    #[serde(default)]
+    pub war_hosts: Vec<WarHostView>,
 }
 
 impl KingdomView {
@@ -4152,6 +4185,8 @@ impl KingdomView {
             offices: kingdom.roster_offices(),
             diplomacy: Vec::new(),
             town_need_targets: kingdom.town_need_targets(config),
+            realm_wars: Vec::new(),
+            war_hosts: Vec::new(),
         }
     }
 }
@@ -4209,6 +4244,8 @@ pub enum KingdomAction {
     UnassignOffice(KingdomOffice),
     /// Select a town need and point at its exact build spot.
     FocusNeed(TownNeedKind),
+    /// Raise a war host to march on a realm portal and invade that realm.
+    RaiseWarHost(String),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -4262,6 +4299,763 @@ pub enum ClaimError {
     FestivalUnavailable,
     EnchantUnavailable,
     InvalidUpgrade,
+    RealmAlreadyOwned,
+    WarHostExists,
+    UnknownRealm,
+}
+
+/// Cost in treasury coins to raise a realm war host.
+pub const REALM_WAR_HOST_COST: u64 = 40;
+/// Base troop count of a war host before the kingdom level bonus.
+pub const REALM_WAR_HOST_BASE_TROOPS: u32 = 48;
+/// Maximum extra troops a kingdom level adds to a new host.
+pub const REALM_WAR_HOST_LEVEL_TROOPS: u32 = 12;
+/// Distance a marching host moves per advance step, in blocks.
+pub const REALM_WAR_MARCH_STEP: f32 = 128.0;
+/// Attack power of one war host troop.
+pub const REALM_WAR_ATTACK_PER_TROOP: u32 = 6;
+/// Defense power of one defending host troop.
+pub const REALM_WAR_DEFENDER_PER_TROOP: u32 = 4;
+/// Divisor for attacker losses when a place falls.
+pub const REALM_WAR_LOSS_DIVISOR: u32 = 12;
+/// Divisor for attacker losses when a place holds.
+pub const REALM_WAR_REPEL_DIVISOR: u32 = 8;
+/// Share of realm income taken as tax, in percent.
+pub const REALM_TAX_PERCENT: u32 = 20;
+
+/// One place inside a realm that a war host can claim. Boss arenas come
+/// first, then the realm capital at the realm centre.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealmPlace {
+    pub name: String,
+    pub pos: Vec3<i32>,
+    pub is_capital: bool,
+}
+
+/// One open player-built realm portal, as seen by a marching host.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PortalTarget {
+    pub realm: String,
+    pub entry: Vec3<f32>,
+    pub exit: Vec3<f32>,
+}
+
+/// What a war host is doing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WarHostPhase {
+    /// Marching on the overworld to a realm portal.
+    Marching,
+    /// Inside the realm, fighting mobs and defenders and claiming places.
+    InRealm,
+    /// The realm is taken; the host defends its capital.
+    Garrisoned,
+    /// The host lost all troops.
+    Defeated,
+}
+
+impl WarHostPhase {
+    pub fn key(self) -> &'static str {
+        match self {
+            WarHostPhase::Marching => "hud-kingdom-war-host-marching",
+            WarHostPhase::InRealm => "hud-kingdom-war-host-in_realm",
+            WarHostPhase::Garrisoned => "hud-kingdom-war-host-garrisoned",
+            WarHostPhase::Defeated => "hud-kingdom-war-host-defeated",
+        }
+    }
+}
+
+/// Tax and daily tribute a conquered realm sends to its owner.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealmTributeTerms {
+    pub tax_percent: u32,
+    pub coins_per_day: u64,
+    pub goods_item: String,
+    pub goods_per_day: u64,
+}
+
+/// A war host raised by a kingdom, led by a captain. It marches to a realm
+/// portal, enters the realm, claims places, and garrisons the capital on a win.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WarHost {
+    pub id: Uuid,
+    pub kingdom_id: Uuid,
+    pub kingdom_name: String,
+    pub captain: String,
+    /// Realm id the host attacks.
+    pub realm: String,
+    pub phase: WarHostPhase,
+    pub troops: u32,
+    pub start_troops: u32,
+    pub pos: Vec3<f32>,
+    #[serde(default)]
+    pub entry: Option<Vec3<f32>>,
+    #[serde(default)]
+    pub exit: Option<Vec3<f32>>,
+    #[serde(default)]
+    pub claimed: Vec<String>,
+    pub day_raised: u64,
+    #[serde(default)]
+    pub day_conquered: Option<u64>,
+    #[serde(default)]
+    pub locked_warned: bool,
+    #[serde(default)]
+    pub last_repelled: Option<String>,
+}
+
+/// Rule of a conquered realm: owner kingdom, tax, tribute, and defender.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealmControl {
+    pub realm: String,
+    pub owner_id: Uuid,
+    pub owner_name: String,
+    pub day_conquered: u64,
+    pub tribute: RealmTributeTerms,
+    #[serde(default)]
+    pub defender_host_id: Option<Uuid>,
+    #[serde(default)]
+    pub claimed_places: Vec<String>,
+    #[serde(default)]
+    pub capital_held: bool,
+    #[serde(default)]
+    pub last_tribute_day: Option<u64>,
+    #[serde(default)]
+    pub tribute_paid_total: u64,
+}
+
+/// One realm war change for logs and player notices.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RealmWarEvent {
+    HostEntered {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        captain: String,
+        troops: u32,
+    },
+    RealmLocked {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        captain: String,
+    },
+    PlaceClaimed {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        place: String,
+        troops: u32,
+    },
+    HostRepelled {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        place: String,
+        troops: u32,
+    },
+    HostDefeated {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        captain: String,
+    },
+    RealmConquered {
+        kingdom_id: Uuid,
+        host_id: Uuid,
+        realm: String,
+        previous_owner_id: Option<Uuid>,
+        troops: u32,
+    },
+    TributePaid {
+        kingdom_id: Uuid,
+        realm: String,
+        coins: u64,
+        goods_item: String,
+        goods: u64,
+    },
+}
+
+/// Panel view of one ruled realm.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RealmWarView {
+    pub realm: String,
+    pub name: String,
+    pub owner_id: Uuid,
+    pub owner_name: String,
+    pub tax_percent: u32,
+    pub tribute_coins: u64,
+    pub tribute_item: String,
+    pub tribute_amount: u64,
+    pub tribute_paid_total: u64,
+    pub defender_host_id: Option<Uuid>,
+    pub defender_captain: String,
+    pub defender_troops: u32,
+    pub places_total: usize,
+    pub places_claimed: usize,
+    pub capital_held: bool,
+}
+
+/// Panel view of one war host.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarHostView {
+    pub id: Uuid,
+    pub kingdom_id: Uuid,
+    pub kingdom_name: String,
+    pub captain: String,
+    pub realm: String,
+    pub realm_name: String,
+    pub phase: WarHostPhase,
+    pub phase_key: String,
+    pub troops: u32,
+    pub start_troops: u32,
+    pub claimed: usize,
+    pub places: usize,
+    pub pos: Vec3<i32>,
+}
+
+/// Saved realm war state: owners, tribute, and war hosts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RealmWars {
+    #[serde(default)]
+    pub hosts: Vec<WarHost>,
+    #[serde(default)]
+    pub controls: Vec<RealmControl>,
+}
+
+/// Find a realm id from a command word, realm id, or display name.
+pub fn realm_id_from_arg(arg: &str) -> Option<&'static str> {
+    let trimmed = arg.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let underscored = lower.replace([' ', '-'], "_");
+    REALMS
+        .iter()
+        .find(|realm| {
+            realm.id.eq_ignore_ascii_case(trimmed)
+                || realm.id == underscored
+                || realm.name.eq_ignore_ascii_case(trimmed)
+        })
+        .map(|realm| realm.id)
+}
+
+/// Boss arenas and the capital of one realm.
+pub fn realm_places(realm_id: &str) -> Vec<RealmPlace> {
+    let Some(realm) = realm_by_id(realm_id) else {
+        return Vec::new();
+    };
+    let mut places: Vec<RealmPlace> = Vec::new();
+    for boss in BOSSES.iter().filter(|boss| boss.realm == realm.name) {
+        if places.iter().any(|place| place.name == boss.arena_place) {
+            continue;
+        }
+        places.push(RealmPlace {
+            name: boss.arena_place.to_string(),
+            pos: Vec3::new(boss.arena_pos[0], boss.arena_pos[1], 0),
+            is_capital: false,
+        });
+    }
+    places.push(RealmPlace {
+        name: format!("{} Capital", realm.name),
+        pos: Vec3::new(realm.center[0], realm.center[1], 0),
+        is_capital: true,
+    });
+    places
+}
+
+/// Defense of one realm place from its own mobs.
+pub fn realm_place_mob_defense(tier: u16, is_capital: bool) -> u32 {
+    if is_capital {
+        16 + u32::from(tier) * 2
+    } else {
+        8 + u32::from(tier)
+    }
+}
+
+/// Tax and daily tribute terms for a realm of `tier`.
+pub fn realm_tribute_terms(tier: u16, config: &KingdomConfig) -> RealmTributeTerms {
+    let base = 20 + u64::from(tier) * 2;
+    let coins_per_day = base + base * u64::from(REALM_TAX_PERCENT) / 100;
+    let goods_per_day = 2 + u64::from(tier) / 8;
+    let goods_item = if config.founding_goods_item.is_empty() {
+        "common.items.log.wood".to_string()
+    } else {
+        config.founding_goods_item.clone()
+    };
+    RealmTributeTerms {
+        tax_percent: REALM_TAX_PERCENT,
+        coins_per_day,
+        goods_item,
+        goods_per_day,
+    }
+}
+
+impl RealmWars {
+    pub fn host(&self, host_id: Uuid) -> Option<&WarHost> {
+        self.hosts.iter().find(|host| host.id == host_id)
+    }
+
+    pub fn host_mut(&mut self, host_id: Uuid) -> Option<&mut WarHost> {
+        self.hosts.iter_mut().find(|host| host.id == host_id)
+    }
+
+    pub fn control(&self, realm: &str) -> Option<&RealmControl> {
+        self.controls.iter().find(|control| control.realm == realm)
+    }
+
+    fn control_mut(&mut self, realm: &str) -> Option<&mut RealmControl> {
+        self.controls.iter_mut().find(|control| control.realm == realm)
+    }
+
+    /// Troops a new host starts with at a kingdom level.
+    pub fn host_troops_for(level: u32) -> u32 {
+        REALM_WAR_HOST_BASE_TROOPS + level.min(REALM_WAR_HOST_LEVEL_TROOPS)
+    }
+
+    /// View of every ruled realm with owner, tax, tribute, and defender.
+    pub fn realm_views(&self) -> Vec<RealmWarView> {
+        let mut views = Vec::new();
+        for realm in REALMS.iter() {
+            let Some(control) = self.control(realm.id) else {
+                continue;
+            };
+            let defender = control
+                .defender_host_id
+                .and_then(|id| self.host(id))
+                .or_else(|| {
+                    self.hosts.iter().find(|host| {
+                        host.realm == realm.id && host.phase == WarHostPhase::Garrisoned
+                    })
+                });
+            views.push(RealmWarView {
+                realm: realm.id.to_string(),
+                name: realm.name.to_string(),
+                owner_id: control.owner_id,
+                owner_name: control.owner_name.clone(),
+                tax_percent: control.tribute.tax_percent,
+                tribute_coins: control.tribute.coins_per_day,
+                tribute_item: control.tribute.goods_item.clone(),
+                tribute_amount: control.tribute.goods_per_day,
+                tribute_paid_total: control.tribute_paid_total,
+                defender_host_id: control.defender_host_id,
+                defender_captain: defender
+                    .map(|host| host.captain.clone())
+                    .unwrap_or_default(),
+                defender_troops: defender.map(|host| host.troops).unwrap_or(0),
+                places_total: realm_places(realm.id).len(),
+                places_claimed: control.claimed_places.len(),
+                capital_held: control.capital_held,
+            });
+        }
+        views
+    }
+
+    /// View of every war host.
+    pub fn host_views(&self) -> Vec<WarHostView> {
+        self.hosts
+            .iter()
+            .map(|host| {
+                let realm_name = realm_by_id(&host.realm)
+                    .map(|realm| realm.name)
+                    .unwrap_or(host.realm.as_str());
+                WarHostView {
+                    id: host.id,
+                    kingdom_id: host.kingdom_id,
+                    kingdom_name: host.kingdom_name.clone(),
+                    captain: host.captain.clone(),
+                    realm: host.realm.clone(),
+                    realm_name: realm_name.to_string(),
+                    phase: host.phase,
+                    phase_key: host.phase.key().to_string(),
+                    troops: host.troops,
+                    start_troops: host.start_troops,
+                    claimed: host.claimed.len(),
+                    places: realm_places(&host.realm).len(),
+                    pos: host.pos.map(|value| value.round() as i32),
+                }
+            })
+            .collect()
+    }
+
+    /// Raise a host from a kingdom claim. It starts marching toward a realm
+    /// portal to the target realm.
+    pub fn raise_host(
+        &mut self,
+        kingdom: &mut Kingdom,
+        realm_id: &str,
+        day: u64,
+    ) -> Result<WarHost, ClaimError> {
+        let Some(realm) = realm_by_id(realm_id) else {
+            return Err(ClaimError::UnknownRealm);
+        };
+        if self
+            .controls
+            .iter()
+            .any(|control| control.realm == realm_id && control.owner_id == kingdom.id)
+        {
+            return Err(ClaimError::RealmAlreadyOwned);
+        }
+        if self.hosts.iter().any(|host| {
+            host.kingdom_id == kingdom.id
+                && host.realm == realm_id
+                && host.phase != WarHostPhase::Defeated
+        }) {
+            return Err(ClaimError::WarHostExists);
+        }
+        if kingdom.treasury < REALM_WAR_HOST_COST {
+            return Err(ClaimError::InsufficientTreasury);
+        }
+        kingdom.treasury -= REALM_WAR_HOST_COST;
+        let troops = Self::host_troops_for(kingdom.level);
+        let host = WarHost {
+            id: Uuid::new_v4(),
+            kingdom_id: kingdom.id,
+            kingdom_name: kingdom.name.clone(),
+            captain: format!("Captain {}", kingdom.name),
+            realm: realm.id.to_string(),
+            phase: WarHostPhase::Marching,
+            troops,
+            start_troops: troops,
+            pos: kingdom.claim.center.map(|value| value as f32) + Vec3::new(0.5, 0.5, 1.0),
+            entry: None,
+            exit: None,
+            claimed: Vec::new(),
+            day_raised: day,
+            day_conquered: None,
+            locked_warned: false,
+            last_repelled: None,
+        };
+        self.hosts.push(host.clone());
+        Ok(host)
+    }
+
+    /// Advance every marching and fighting host by one step. Marching hosts
+    /// walk to the open portal of their realm; hosts in a realm fight the next
+    /// unclaimed place, then the capital. Returns events for logs and notices.
+    pub fn advance(
+        &mut self,
+        day: u64,
+        portals: &[PortalTarget],
+        kingdoms: &[Kingdom],
+        config: &KingdomConfig,
+    ) -> Vec<RealmWarEvent> {
+        let mut events = Vec::new();
+        let host_ids: Vec<Uuid> = self
+            .hosts
+            .iter()
+            .filter(|host| matches!(host.phase, WarHostPhase::Marching | WarHostPhase::InRealm))
+            .map(|host| host.id)
+            .collect();
+        for host_id in host_ids {
+            let Some(host) = self.host(host_id).cloned() else {
+                continue;
+            };
+            if !kingdoms
+                .iter()
+                .any(|kingdom| kingdom.id == host.kingdom_id)
+            {
+                let mut host = host;
+                host.phase = WarHostPhase::Defeated;
+                host.troops = 0;
+                if let Some(stored) = self.host_mut(host_id) {
+                    *stored = host;
+                }
+                continue;
+            }
+            match host.phase {
+                WarHostPhase::Marching => {
+                    let Some(portal) = portals.iter().find(|portal| portal.realm == host.realm)
+                    else {
+                        // A coming soon realm has no open portal. Warn once so
+                        // the owner knows why the host waits at home.
+                        if !realm_has_content(&host.realm) && !host.locked_warned {
+                            let mut host = host;
+                            host.locked_warned = true;
+                            events.push(RealmWarEvent::RealmLocked {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                captain: host.captain.clone(),
+                            });
+                            if let Some(stored) = self.host_mut(host_id) {
+                                *stored = host;
+                            }
+                        }
+                        continue;
+                    };
+                    let mut host = host;
+                    host.entry = Some(portal.entry);
+                    host.exit = Some(portal.exit);
+                    let delta = portal.entry - host.pos;
+                    let distance = delta.magnitude();
+                    if distance > REALM_WAR_MARCH_STEP {
+                        host.pos += delta.normalized() * REALM_WAR_MARCH_STEP;
+                        if let Some(stored) = self.host_mut(host_id) {
+                            *stored = host;
+                        }
+                        continue;
+                    }
+                    host.pos = portal.entry;
+                    if !realm_has_content(&host.realm) {
+                        if !host.locked_warned {
+                            host.locked_warned = true;
+                            events.push(RealmWarEvent::RealmLocked {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                captain: host.captain.clone(),
+                            });
+                        }
+                        if let Some(stored) = self.host_mut(host_id) {
+                            *stored = host;
+                        }
+                        continue;
+                    }
+                    host.phase = WarHostPhase::InRealm;
+                    host.pos = portal.exit;
+                    events.push(RealmWarEvent::HostEntered {
+                        kingdom_id: host.kingdom_id,
+                        host_id: host.id,
+                        realm: host.realm.clone(),
+                        captain: host.captain.clone(),
+                        troops: host.troops,
+                    });
+                    if let Some(stored) = self.host_mut(host_id) {
+                        *stored = host;
+                    }
+                }
+                WarHostPhase::InRealm => {
+                    let mut host = host;
+                    let Some(realm) = realm_by_id(&host.realm) else {
+                        host.phase = WarHostPhase::Defeated;
+                        host.troops = 0;
+                        if let Some(stored) = self.host_mut(host_id) {
+                            *stored = host;
+                        }
+                        continue;
+                    };
+                    let places = realm_places(&host.realm);
+                    let next = places
+                        .iter()
+                        .find(|place| !host.claimed.contains(&place.name))
+                        .cloned();
+                    let Some(place) = next else {
+                        host.phase = WarHostPhase::Garrisoned;
+                        if let Some(stored) = self.host_mut(host_id) {
+                            *stored = host;
+                        }
+                        continue;
+                    };
+                    let control_before = self.control(&host.realm).cloned();
+                    let owner_kingdom = control_before.as_ref().and_then(|control| {
+                        kingdoms
+                            .iter()
+                            .find(|kingdom| kingdom.id == control.owner_id)
+                    });
+                    let mut defense = realm_place_mob_defense(realm.tier, place.is_capital);
+                    if place.is_capital {
+                        if let Some(control) = control_before.as_ref() {
+                            if let Some(owner) = owner_kingdom {
+                                defense = defense
+                                    .saturating_add(owner.realm_defense_power(config));
+                            }
+                            let defender_troops = control
+                                .defender_host_id
+                                .and_then(|id| self.host(id))
+                                .filter(|defender| defender.phase == WarHostPhase::Garrisoned)
+                                .map(|defender| defender.troops)
+                                .unwrap_or(0);
+                            defense = defense.saturating_add(
+                                defender_troops.saturating_mul(REALM_WAR_DEFENDER_PER_TROOP),
+                            );
+                        }
+                    }
+                    let attack = host.troops.saturating_mul(REALM_WAR_ATTACK_PER_TROOP);
+                    if attack > defense {
+                        let losses = defense / REALM_WAR_LOSS_DIVISOR + 1;
+                        host.troops = host.troops.saturating_sub(losses);
+                        host.claimed.push(place.name.clone());
+                        host.last_repelled = None;
+                        host.pos = Vec3::new(
+                            place.pos.x as f32 + 0.5,
+                            place.pos.y as f32 + 0.5,
+                            host.pos.z,
+                        );
+                        events.push(RealmWarEvent::PlaceClaimed {
+                            kingdom_id: host.kingdom_id,
+                            host_id: host.id,
+                            realm: host.realm.clone(),
+                            place: place.name.clone(),
+                            troops: host.troops,
+                        });
+                        if place.is_capital {
+                            let previous_owner_id = control_before
+                                .as_ref()
+                                .map(|control| control.owner_id);
+                            if let Some(old_defender_id) = control_before
+                                .as_ref()
+                                .and_then(|control| control.defender_host_id)
+                            {
+                                if old_defender_id != host.id {
+                                    if let Some(old_defender) = self.host_mut(old_defender_id) {
+                                        if old_defender.kingdom_id != host.kingdom_id
+                                            && old_defender.phase == WarHostPhase::Garrisoned
+                                        {
+                                            old_defender.phase = WarHostPhase::Defeated;
+                                            old_defender.troops = 0;
+                                            events.push(RealmWarEvent::HostDefeated {
+                                                kingdom_id: old_defender.kingdom_id,
+                                                host_id: old_defender.id,
+                                                realm: old_defender.realm.clone(),
+                                                captain: old_defender.captain.clone(),
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                            let tribute = realm_tribute_terms(realm.tier, config);
+                            let control = RealmControl {
+                                realm: host.realm.clone(),
+                                owner_id: host.kingdom_id,
+                                owner_name: host.kingdom_name.clone(),
+                                day_conquered: day,
+                                tribute,
+                                defender_host_id: if host.troops > 0 {
+                                    Some(host.id)
+                                } else {
+                                    None
+                                },
+                                claimed_places: host.claimed.clone(),
+                                capital_held: true,
+                                last_tribute_day: Some(day),
+                                tribute_paid_total: 0,
+                            };
+                            self.controls.retain(|existing| existing.realm != host.realm);
+                            self.controls.push(control);
+                            host.phase = if host.troops > 0 {
+                                WarHostPhase::Garrisoned
+                            } else {
+                                WarHostPhase::Defeated
+                            };
+                            host.day_conquered = Some(day);
+                            events.push(RealmWarEvent::RealmConquered {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                previous_owner_id,
+                                troops: host.troops,
+                            });
+                            if host.troops == 0 {
+                                events.push(RealmWarEvent::HostDefeated {
+                                    kingdom_id: host.kingdom_id,
+                                    host_id: host.id,
+                                    realm: host.realm.clone(),
+                                    captain: host.captain.clone(),
+                                });
+                            }
+                        }
+                    } else {
+                        let losses = (defense.saturating_sub(attack)
+                            / REALM_WAR_REPEL_DIVISOR)
+                            .max(1);
+                        host.troops = host.troops.saturating_sub(losses);
+                        let first_repel =
+                            host.last_repelled.as_deref() != Some(place.name.as_str());
+                        host.last_repelled = Some(place.name.clone());
+                        if first_repel || host.troops == 0 {
+                            events.push(RealmWarEvent::HostRepelled {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                place: place.name.clone(),
+                                troops: host.troops,
+                            });
+                        }
+                        if host.troops == 0 {
+                            host.phase = WarHostPhase::Defeated;
+                            events.push(RealmWarEvent::HostDefeated {
+                                kingdom_id: host.kingdom_id,
+                                host_id: host.id,
+                                realm: host.realm.clone(),
+                                captain: host.captain.clone(),
+                            });
+                            let host_realm = host.realm.clone();
+                            let host_id_value = host.id;
+                            if let Some(control) = self.control_mut(&host_realm) {
+                                if control.defender_host_id == Some(host_id_value) {
+                                    control.defender_host_id = None;
+                                }
+                            }
+                        }
+                    }
+                    if let Some(stored) = self.host_mut(host_id) {
+                        *stored = host;
+                    }
+                }
+                _ => {}
+            }
+        }
+        events
+    }
+
+    /// Remove all realm war state of a kingdom that left the game. Its realm
+    /// controls are released and its living hosts are defeated. Returns the
+    /// ids of hosts that changed to Defeated.
+    pub fn remove_kingdom(&mut self, kingdom_id: Uuid) -> Vec<Uuid> {
+        let mut defeated = Vec::new();
+        for host in &mut self.hosts {
+            if host.kingdom_id == kingdom_id && host.phase != WarHostPhase::Defeated {
+                host.phase = WarHostPhase::Defeated;
+                host.troops = 0;
+                defeated.push(host.id);
+            }
+        }
+        self.controls
+            .retain(|control| control.owner_id != kingdom_id);
+        defeated
+    }
+
+    /// Pay one day of tribute from every ruled realm to its owner kingdom.
+    /// Coins go to the treasury. Goods go to the storehouse up to free space.
+    pub fn collect_tribute(
+        &mut self,
+        day: u64,
+        kingdoms: &mut [Kingdom],
+        config: &KingdomConfig,
+    ) -> Vec<RealmWarEvent> {
+        let mut events = Vec::new();
+        for control in &mut self.controls {
+            if control.last_tribute_day == Some(day) {
+                continue;
+            }
+            let Some(kingdom) = kingdoms
+                .iter_mut()
+                .find(|kingdom| kingdom.id == control.owner_id)
+            else {
+                continue;
+            };
+            let coins = control.tribute.coins_per_day;
+            let goods_want = control.tribute.goods_per_day;
+            let goods_item = control.tribute.goods_item.clone();
+            kingdom.treasury = kingdom.treasury.saturating_add(coins);
+            let free = kingdom.storehouse_space_left(config);
+            let goods = goods_want.min(free);
+            if goods > 0 && !goods_item.is_empty() {
+                let entry = kingdom.storehouse.entry(goods_item.clone()).or_default();
+                *entry = entry.saturating_add(goods);
+            }
+            control.last_tribute_day = Some(day);
+            control.tribute_paid_total = control.tribute_paid_total.saturating_add(coins);
+            events.push(RealmWarEvent::TributePaid {
+                kingdom_id: control.owner_id,
+                realm: control.realm.clone(),
+                coins,
+                goods_item,
+                goods,
+            });
+        }
+        events
+    }
 }
 
 #[cfg(test)]
@@ -4823,5 +5617,357 @@ mod tests {
         assert_eq!(kingdom.town_building_at(pos).unwrap().level, 2);
         let changes = kingdom.take_world_block_changes();
         assert_eq!(changes, vec![(pos, TownBuildingKind::GrainFarm.block_for_level(2))]);
+    }
+
+    fn realm_test_portal(realm: &str, entry: Vec3<f32>, exit: Vec3<f32>) -> PortalTarget {
+        PortalTarget {
+            realm: realm.to_string(),
+            entry,
+            exit,
+        }
+    }
+
+    #[test]
+    fn realm_invasion_headless_two_kingdoms_save_reload() {
+        let config = test_config();
+        assert!(realm_has_content("hearthwake_reach"));
+        assert!(!realm_has_content("broken_throne"));
+        assert_eq!(realm_id_from_arg("Hearthwake Reach"), Some("hearthwake_reach"));
+        assert_eq!(
+            realm_id_from_arg("cinderfall_marches"),
+            Some("cinderfall_marches")
+        );
+        assert_eq!(realm_id_from_arg(""), None);
+        let places = realm_places("hearthwake_reach");
+        assert!(places.len() >= 3);
+        assert!(places.last().unwrap().is_capital);
+        assert!(places.iter().filter(|p| !p.is_capital).all(|p| !p.name.is_empty()));
+
+        // Two kingdoms, one realm.
+        let owner_a = Uuid::new_v4();
+        let owner_b = Uuid::new_v4();
+        let mut a = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom A".to_string(),
+            owner_a,
+            "Alice".to_string(),
+            LandClaim::new(Vec3::new(0, 0, 64), 24),
+            1,
+        );
+        a.treasury = 500;
+        a.capital = Some(Vec3::new(0, 0, 64));
+        let mut b = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom B".to_string(),
+            owner_b,
+            "Bob".to_string(),
+            LandClaim::new(Vec3::new(500, 0, 64), 24),
+            1,
+        );
+        b.treasury = 500;
+        b.capital = Some(Vec3::new(500, 0, 64));
+        let mut kingdoms = vec![a, b];
+        let mut wars = RealmWars::default();
+        let portal_a = realm_test_portal(
+            "hearthwake_reach",
+            Vec3::new(10.5, 0.5, 65.0),
+            Vec3::new(104.5, 96.5, 65.0),
+        );
+        let portal_b = realm_test_portal(
+            "hearthwake_reach",
+            Vec3::new(510.5, 0.5, 65.0),
+            Vec3::new(104.5, 96.5, 65.0),
+        );
+        let portals = vec![portal_a, portal_b];
+
+        // Kingdom A raises a host, marches to a player-built portal, and enters.
+        let host_a = wars
+            .raise_host(&mut kingdoms[0], "hearthwake_reach", 1)
+            .unwrap();
+        assert_eq!(kingdoms[0].treasury, 500 - REALM_WAR_HOST_COST);
+        assert_eq!(host_a.phase, WarHostPhase::Marching);
+        assert_eq!(host_a.troops, RealmWars::host_troops_for(1));
+        assert_eq!(
+            wars.raise_host(&mut kingdoms[0], "hearthwake_reach", 1),
+            Err(ClaimError::WarHostExists)
+        );
+        let mut events = Vec::new();
+        let mut entered = false;
+        for _ in 0..200 {
+            for event in wars.advance(1, &portals, &kingdoms, &config) {
+                if matches!(event, RealmWarEvent::HostEntered { kingdom_id, .. }
+                    if kingdom_id == host_a.kingdom_id)
+                {
+                    entered = true;
+                }
+                events.push(event);
+            }
+            if entered && wars.control("hearthwake_reach").is_some() {
+                break;
+            }
+        }
+        assert!(entered, "host must enter the open portal");
+        let control = wars
+            .control("hearthwake_reach")
+            .cloned()
+            .expect("realm control");
+        assert_eq!(control.owner_id, host_a.kingdom_id);
+        assert_eq!(control.owner_name, "Kingdom A");
+        assert_eq!(control.tribute, realm_tribute_terms(8, &config));
+        assert_eq!(control.tribute.tax_percent, REALM_TAX_PERCENT);
+        assert!(control.tribute.coins_per_day > 0 && control.tribute.goods_per_day > 0);
+        assert_eq!(control.defender_host_id, Some(host_a.id));
+        assert!(control.capital_held);
+        assert_eq!(control.claimed_places.len(), places.len());
+        assert!(events.iter().any(|event| matches!(event,
+            RealmWarEvent::RealmConquered { previous_owner_id: None, kingdom_id, .. }
+                if *kingdom_id == host_a.kingdom_id)));
+        let garrison = wars.host(host_a.id).unwrap();
+        assert_eq!(garrison.phase, WarHostPhase::Garrisoned);
+        assert!(garrison.troops > 0 && garrison.troops < host_a.start_troops);
+
+        // Tribute arrives the next day: coins and goods go to the owner.
+        let treasury_before = kingdoms[0].treasury;
+        let goods_before = *kingdoms[0]
+            .storehouse
+            .get(&control.tribute.goods_item)
+            .unwrap_or(&0);
+        let tribute_events = wars.collect_tribute(2, &mut kingdoms, &config);
+        assert!(tribute_events.iter().any(|event| matches!(event,
+            RealmWarEvent::TributePaid { coins, goods, .. }
+                if *coins == control.tribute.coins_per_day && *goods > 0)));
+        assert_eq!(
+            kingdoms[0].treasury,
+            treasury_before + control.tribute.coins_per_day
+        );
+        assert_eq!(
+            *kingdoms[0]
+                .storehouse
+                .get(&control.tribute.goods_item)
+                .unwrap_or(&0),
+            goods_before + control.tribute.goods_per_day
+        );
+        let paid_total = wars.control("hearthwake_reach").unwrap().tribute_paid_total;
+        assert_eq!(paid_total, control.tribute.coins_per_day);
+        assert!(wars.collect_tribute(2, &mut kingdoms, &config).is_empty());
+        // The owner cannot raise a host against its own realm.
+        assert_eq!(
+            wars.raise_host(&mut kingdoms[0], "hearthwake_reach", 2),
+            Err(ClaimError::RealmAlreadyOwned)
+        );
+
+        // Kingdom B attacks later. The owner loses it when the capital falls.
+        let host_b = wars
+            .raise_host(&mut kingdoms[1], "hearthwake_reach", 2)
+            .unwrap();
+        let mut owner_changed = false;
+        for _ in 0..200 {
+            for event in wars.advance(2, &portals, &kingdoms, &config) {
+                if let RealmWarEvent::RealmConquered {
+                    previous_owner_id,
+                    kingdom_id,
+                    ..
+                } = &event
+                {
+                    if *kingdom_id == host_b.kingdom_id
+                        && *previous_owner_id == Some(host_a.kingdom_id)
+                    {
+                        owner_changed = true;
+                    }
+                }
+            }
+            if owner_changed {
+                break;
+            }
+        }
+        assert!(owner_changed, "second kingdom must take the realm");
+        let control = wars.control("hearthwake_reach").expect("realm control");
+        assert_eq!(control.owner_id, host_b.kingdom_id);
+        assert_eq!(control.owner_name, "Kingdom B");
+        assert_eq!(control.defender_host_id, Some(host_b.id));
+        assert_eq!(wars.host(host_a.id).unwrap().phase, WarHostPhase::Defeated);
+        assert_eq!(wars.host(host_a.id).unwrap().troops, 0);
+        let garrison_b = wars.host(host_b.id).unwrap();
+        assert_eq!(garrison_b.phase, WarHostPhase::Garrisoned);
+        assert!(garrison_b.troops > 0, "attacker must keep a surviving host");
+        let surviving_b = garrison_b.troops;
+
+        // B collects tribute the next day.
+        let treasury_b_before = kingdoms[1].treasury;
+        assert!(!wars.collect_tribute(3, &mut kingdoms, &config).is_empty());
+        assert!(kingdoms[1].treasury > treasury_b_before);
+
+        // Save and reload keep the owner, tribute, and surviving host.
+        let encoded = ron::ser::to_string(&wars).unwrap();
+        let loaded: RealmWars = ron::from_str(&encoded).unwrap();
+        assert_eq!(loaded, wars);
+        let control = loaded.control("hearthwake_reach").unwrap();
+        assert_eq!(control.owner_id, host_b.kingdom_id);
+        assert_eq!(control.owner_name, "Kingdom B");
+        assert_eq!(control.tribute, realm_tribute_terms(8, &config));
+        assert_eq!(control.last_tribute_day, Some(3));
+        assert!(control.tribute_paid_total >= control.tribute.coins_per_day);
+        let loaded_host = loaded.host(host_b.id).unwrap();
+        assert_eq!(loaded_host.phase, WarHostPhase::Garrisoned);
+        assert_eq!(loaded_host.troops, surviving_b);
+        let view = loaded
+            .realm_views()
+            .into_iter()
+            .find(|view| view.realm == "hearthwake_reach")
+            .unwrap();
+        assert_eq!(view.owner_name, "Kingdom B");
+        assert_eq!(view.defender_troops, surviving_b);
+        assert_eq!(view.places_claimed, places.len());
+    }
+
+    #[test]
+    fn realm_host_does_not_enter_coming_soon_realm() {
+        let config = test_config();
+        let owner = Uuid::new_v4();
+        let mut kingdom = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom A".to_string(),
+            owner,
+            "Alice".to_string(),
+            LandClaim::new(Vec3::new(0, 0, 64), 24),
+            1,
+        );
+        kingdom.treasury = 500;
+        let mut wars = RealmWars::default();
+        assert_eq!(
+            wars.raise_host(&mut kingdom, "not_a_realm", 1),
+            Err(ClaimError::UnknownRealm)
+        );
+        assert!(!realm_has_content("broken_throne"));
+        let host = wars
+            .raise_host(&mut kingdom, "broken_throne", 1)
+            .unwrap();
+        let portal = realm_test_portal(
+            "broken_throne",
+            Vec3::new(10.5, 0.5, 65.0),
+            Vec3::new(272.5, 224.5, 65.0),
+        );
+        let kingdoms = vec![kingdom];
+        let mut events = Vec::new();
+        for _ in 0..20 {
+            events.extend(wars.advance(1, &[portal.clone()], &kingdoms, &config));
+        }
+        let stored = wars.host(host.id).unwrap();
+        assert_eq!(stored.phase, WarHostPhase::Marching);
+        assert!(stored.locked_warned);
+        assert!(wars.controls.is_empty(), "a coming soon realm cannot be conquered");
+        assert!(wars.host_views().iter().all(|view| view.phase == WarHostPhase::Marching));
+        let locked = events
+            .iter()
+            .filter(|event| matches!(event, RealmWarEvent::RealmLocked { .. }))
+            .count();
+        assert_eq!(locked, 1);
+        assert!(!events.iter().any(|event| matches!(
+            event,
+            RealmWarEvent::HostEntered { .. } | RealmWarEvent::RealmConquered { .. }
+        )));
+
+        // Without any open portal the host still warns once, and never enters.
+        let mut no_portal = RealmWars::default();
+        let mut lone = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom B".to_string(),
+            Uuid::new_v4(),
+            "Bob".to_string(),
+            LandClaim::new(Vec3::new(500, 0, 64), 24),
+            1,
+        );
+        lone.treasury = 500;
+        let lone_host = no_portal.raise_host(&mut lone, "broken_throne", 1).unwrap();
+        let lone_kingdoms = vec![lone];
+        let mut lock_events = 0;
+        for _ in 0..5 {
+            lock_events += no_portal
+                .advance(1, &[], &lone_kingdoms, &config)
+                .iter()
+                .filter(|event| matches!(event, RealmWarEvent::RealmLocked { .. }))
+                .count();
+        }
+        assert_eq!(lock_events, 1);
+        assert_eq!(no_portal.host(lone_host.id).unwrap().phase, WarHostPhase::Marching);
+        assert!(no_portal.controls.is_empty());
+    }
+
+    #[test]
+    fn realm_owner_keeps_realm_when_attacker_fails() {
+        let config = test_config();
+        let owner_a = Uuid::new_v4();
+        let owner_b = Uuid::new_v4();
+        let mut a = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom A".to_string(),
+            owner_a,
+            "Alice".to_string(),
+            LandClaim::new(Vec3::new(0, 0, 64), 24),
+            1,
+        );
+        a.treasury = 500;
+        a.capital = Some(Vec3::new(0, 0, 64));
+        let mut b = Kingdom::new(
+            Uuid::new_v4(),
+            "Kingdom B".to_string(),
+            owner_b,
+            "Bob".to_string(),
+            LandClaim::new(Vec3::new(500, 0, 64), 24),
+            1,
+        );
+        b.treasury = 500;
+        b.capital = Some(Vec3::new(500, 0, 64));
+        let mut kingdoms = vec![a, b];
+        let mut wars = RealmWars::default();
+        let portal_a = realm_test_portal(
+            "hearthwake_reach",
+            Vec3::new(10.5, 0.5, 65.0),
+            Vec3::new(104.5, 96.5, 65.0),
+        );
+        let portal_b = realm_test_portal(
+            "hearthwake_reach",
+            Vec3::new(510.5, 0.5, 65.0),
+            Vec3::new(104.5, 96.5, 65.0),
+        );
+        let portals = vec![portal_a, portal_b];
+        let host_a = wars
+            .raise_host(&mut kingdoms[0], "hearthwake_reach", 1)
+            .unwrap();
+        for _ in 0..200 {
+            wars.advance(1, &portals, &kingdoms, &config);
+            if wars.control("hearthwake_reach").is_some() {
+                break;
+            }
+        }
+        assert_eq!(
+            wars.control("hearthwake_reach").unwrap().defender_host_id,
+            Some(host_a.id)
+        );
+        // Make the owner too strong for a fresh enemy host to defeat.
+        kingdoms[0].level = 200;
+        let host_b = wars
+            .raise_host(&mut kingdoms[1], "hearthwake_reach", 2)
+            .unwrap();
+        let mut conquered = false;
+        for _ in 0..200 {
+            for event in wars.advance(2, &portals, &kingdoms, &config) {
+                if matches!(event, RealmWarEvent::RealmConquered { .. }) {
+                    conquered = true;
+                }
+            }
+            if wars.host(host_b.id).unwrap().phase == WarHostPhase::Defeated {
+                break;
+            }
+        }
+        assert!(!conquered, "a failed attack must not change the owner");
+        assert_eq!(wars.host(host_b.id).unwrap().phase, WarHostPhase::Defeated);
+        assert_eq!(wars.host(host_b.id).unwrap().troops, 0);
+        let control = wars.control("hearthwake_reach").unwrap();
+        assert_eq!(control.owner_id, host_a.kingdom_id);
+        assert_eq!(control.defender_host_id, Some(host_a.id));
+        let garrison = wars.host(host_a.id).unwrap();
+        assert_eq!(garrison.phase, WarHostPhase::Garrisoned);
+        assert!(garrison.troops > 0);
     }
 }

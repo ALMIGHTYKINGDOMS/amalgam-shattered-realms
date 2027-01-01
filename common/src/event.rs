@@ -401,6 +401,13 @@ pub struct CreateKingdomCaravanEvent {
     pub goods_amount: u32,
 }
 
+/// Spawns the captain NPC of a kingdom war host.
+pub struct CreateKingdomWarHostEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub host_id: crate::uuid::Uuid,
+}
+
 pub struct CreateNpcGroupEvent {
     pub npcs: Vec<CreateNpcEvent>,
 }

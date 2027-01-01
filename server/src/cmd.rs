@@ -4652,6 +4652,76 @@ fn handle_kingdom(
             broadcast_kingdoms(server);
             Ok(())
         },
+        "host" => {
+            let realm = args
+                .get(1)
+                .ok_or_else(|| Content::localized("command-kingdom-usage-host"))?
+                .clone();
+            server.state.emit_event_now(common::event::KingdomActionEvent {
+                entity: target,
+                action: common::kingdom::KingdomAction::RaiseWarHost(realm),
+            });
+            Ok(())
+        }
+        "realms" => {
+            let ecs = server.state.ecs();
+            let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+            let mut lines = Vec::new();
+            for realm in common::bosses::REALMS.iter() {
+                let coming_soon = !common::realm_portals::realm_has_content(realm.id);
+                let line = if let Some(control) = kingdoms.realm_wars().control(realm.id) {
+                    let defender = control
+                        .defender_host_id
+                        .and_then(|id| kingdoms.realm_wars().host(id));
+                    Content::localized("command-kingdom-realm-line-owned")
+                        .with_arg("realm", realm.name.to_string())
+                        .with_arg("owner", control.owner_name.clone())
+                        .with_arg("tax", u64::from(control.tribute.tax_percent))
+                        .with_arg("coins", control.tribute.coins_per_day)
+                        .with_arg("goods", control.tribute.goods_per_day)
+                        .with_arg("item", control.tribute.goods_item.clone())
+                        .with_arg(
+                            "captain",
+                            defender
+                                .map(|host| host.captain.clone())
+                                .unwrap_or_default(),
+                        )
+                        .with_arg(
+                            "troops",
+                            u64::from(defender.map(|host| host.troops).unwrap_or(0)),
+                        )
+                } else if coming_soon {
+                    Content::localized("command-kingdom-realm-line-coming_soon")
+                        .with_arg("realm", realm.name.to_string())
+                } else {
+                    Content::localized("command-kingdom-realm-line-free")
+                        .with_arg("realm", realm.name.to_string())
+                        .with_arg("id", realm.id.to_string())
+                };
+                lines.push(line);
+            }
+            let host_lines: Vec<Content> = kingdoms
+                .war_host_views()
+                .into_iter()
+                .filter(|host| host.phase != common::kingdom::WarHostPhase::Defeated)
+                .map(|host| {
+                    Content::localized("command-kingdom-host-line")
+                        .with_arg("kingdom", host.kingdom_name)
+                        .with_arg("captain", host.captain)
+                        .with_arg("realm", host.realm_name)
+                        .with_arg("troops", u64::from(host.troops))
+                        .with_arg("phase", Content::localized(host.phase_key))
+                })
+                .collect();
+            drop(kingdoms);
+            for line in lines {
+                send_kingdom_info(server, target, line);
+            }
+            for line in host_lines {
+                send_kingdom_info(server, target, line);
+            }
+            Ok(())
+        }
         _ => Err(Content::localized("command-kingdom-hint")),
     }
 }
