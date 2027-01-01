@@ -44,6 +44,7 @@ fn sky_islands_generate_at_right_height_with_ore_and_guardian() {
         assert!(guardian.drops.len() >= 2, "{} drops", guardian.id);
         assert!(island_reachable_by_glider(&island));
         assert!(Item::new_from_asset(SKY_GLIDER_ITEM).is_ok());
+        assert!(Item::new_from_asset(WAYSTONE_ITEM).is_ok());
         for (item, amount) in WAYSTONE_RECIPE {
             assert!(amount > 0);
             assert!(Item::new_from_asset(item).is_ok(), "missing {item}");

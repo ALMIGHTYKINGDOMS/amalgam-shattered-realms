@@ -220,6 +220,9 @@ object-v-coin = Coins
 object-collar = Collar
     .desc = Tames neutral wild animals within 5 blocks.
 
+object-waystone = Waystone
+    .desc = A humming stone linked to the sky island waystone pads. Use it to return to a pad.
+
 object-training_dummy = Training Dummy
     .desc = His name is William. Fire at will.
 
