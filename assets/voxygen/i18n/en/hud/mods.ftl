@@ -1,0 +1,15 @@
+hud-mods-title = Mods
+hud-mods-order_note = Higher rows load first. Use the arrows to change the order.
+hud-mods-empty = No mods found.
+hud-mods-row = { $order }. { $name } (version { $version })
+hud-mods-by = by { $author }
+hud-mods-loaded = Loaded: { $blocks } blocks, { $items } items, { $recipes } recipes, { $mobs } mobs, { $loot } loot tables, { $text } text entries
+hud-mods-off_status = Disabled
+hud-mods-broken = Broken: { $reason }
+hud-mods-on = On
+hud-mods-off = Off
+hud-mods-up = Up
+hud-mods-down = Down
+hud-mods-more = { $count } more mods are not shown.
+hud-mods-reload = Reload
+hud-mods-close = Close
