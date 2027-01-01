@@ -87,3 +87,41 @@ one unique item.
 `SPAWN_RULES` sets biome, level band, weight and structure for each beast. Rarer
 beasts have smaller weights so they stay special. Leviathan joins the temperate and
 tropical ocean spawn sets.
+
+## Finished art, animation and sound
+
+`scripts/generate_mythic_assets.py` builds the finished look and sound:
+
+- Every creature owns a VOX model, a 512x512 texture and an animation set with
+  idle, move, attack, hit, death and phase-change clips. Models, textures and
+  animations are not shared with other creatures.
+- Every creature owns a synthesized sound family with idle, roar, wingbeat or
+  footfall, attack, hurt/hit, death and phase-change clips.
+- The dragon lair has a wind and bone-rattle ambience loop.
+- The Ashen Colossus and Starfall Herald each have their own theme sting.
+- Lair and arena props (hoard pile, egg clutch, bone field, perch, pillars, ring,
+  warning mural) have own VOX models and textures in
+  `assets/common/overworld_art/mythic_props.ron`.
+- `assets/common/overworld_art/mythic_audio.ron` lists every audio clip and its
+  event use.
+
+## Gear from the hunt
+
+`scripts/generate_mythic_gear.py` adds Hydra Scale, Phoenix Ember and Titan Plate
+to the beast loot tables. Seventeen recipes in
+`assets/common/overworld_crafting_recipes.ron` turn hunt parts into real gear and
+food: weapons, chest armour, leggings, pauldrons, helmet, ring, charm and two
+complex foods. Every recipe has real item stats and item text.
+
+## Lair and arena dressing
+
+Dragon lairs have a dressed entrance path, warning bones along the path, carved
+warning murals, fire bowls and glowing lights, and a gold sight line from the door
+to the hoard. Secret arenas have a gate gap and path, star-cut floor rings and
+spokes, bones along the approach, pillar fire bowls, street lamps and wall murals.
+
+## Bestiary
+
+The player-readable lore lives in `BESTIARY` in `common/src/mythic_beasts.rs` and
+in `docs/amalgam/BESTIARY.md`. Each entry gives look, habitat, weakness and the
+first way to find the creature.
