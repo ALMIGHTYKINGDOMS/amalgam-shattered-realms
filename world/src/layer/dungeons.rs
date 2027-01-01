@@ -13,7 +13,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use common::{
-    bosses::{BOSSES, BossDef, BossKind, RealmDef, realm_def},
+    bosses::{BOSSES, BossDef, BossKind, REALM_HEARTHWAKE, RealmDef, realm_def},
     calendar::Calendar,
     comp::Content,
     delves::{
@@ -34,8 +34,9 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::Canvas;
 
-/// One dungeon per realm in this pass.
-pub const DUNGEON_COUNT: usize = 10;
+/// One dungeon per delve site: ten Hearthwake biome delves and one site
+/// for each of the other nine realms.
+pub const DUNGEON_COUNT: usize = 19;
 /// Rooms are 11 wide and 9 deep inside the walls.
 pub const ROOM_HALF_X: i32 = 5;
 pub const ROOM_HALF_Y: i32 = 4;
@@ -489,18 +490,32 @@ pub fn floors_for_rank(rank: usize, total: usize) -> (DungeonSize, usize) {
     }
 }
 
-fn base_def_for(realm_name: &str, size: DungeonSize, floors: usize) -> DungeonDef {
-    let rows: Vec<&'static DungeonDef> = DUNGEONS
+fn base_def_for(
+    realm_name: &str,
+    delve_id: &str,
+    size: DungeonSize,
+    floors: usize,
+) -> DungeonDef {
+    // Each delve site hosts its own dungeon row, so ten Hearthwake biome
+    // sites keep ten distinct names, themes and loot focuses.
+    let site_rows: Vec<&'static DungeonDef> = DUNGEONS
         .iter()
-        .filter(|def| def.realm == realm_name && def.size == size)
+        .filter(|def| def.realm == realm_name && def.delve_id == delve_id)
         .collect();
-    let base = rows
+    let base = site_rows
         .iter()
         .min_by_key(|def| (def.floors as i32 - floors as i32).abs())
         .copied()
+        .or_else(|| {
+            DUNGEONS
+                .iter()
+                .filter(|def| def.realm == realm_name && def.size == size)
+                .min_by_key(|def| (def.floors as i32 - floors as i32).abs())
+        })
         .or_else(|| DUNGEONS.iter().find(|def| def.realm == realm_name))
         .expect("every realm has dungeon rows");
     let mut def = *base;
+    def.delve_id = delve_id;
     def.size = size;
     def.floors = floors;
     def
@@ -581,8 +596,18 @@ pub fn plan_dungeons(seed: u32, spawn_wpos: Vec2<i32>) -> DungeonPlan {
     let mut placed: Vec<(Vec2<i32>, Vec2<i32>)> = Vec::new();
     let mut dungeons = Vec::with_capacity(total);
     for (rank, (realm, delve, score)) in rows.into_iter().enumerate() {
-        let (size, floors) = floors_for_rank(rank, total);
-        let def = base_def_for(realm.name, size, floors);
+        let (mut size, mut floors) = floors_for_rank(rank, total);
+        // Hearthwake's ten biome delves use their own tiers: 3, 10, 20, 50
+        // and 200 floors, so every tier is present in every world.
+        if realm.name == REALM_HEARTHWAKE
+            && let Some(row) = DUNGEONS
+                .iter()
+                .find(|def| def.realm == realm.name && def.delve_id == delve.id)
+        {
+            size = row.size;
+            floors = row.floors;
+        }
+        let def = base_def_for(realm.name, delve.id, size, floors);
         let site = Vec2::new(delve.site_pos[0], delve.site_pos[1]);
         let origin = place_origin(site, &placed);
         placed.push(aabb(origin));
@@ -1363,6 +1388,42 @@ pub fn emit_floor_blocks(
         floor_z,
         palette,
     );
+
+    // Room dressing: carved corner pillars, wood ceiling beams and a
+    // purpose-marked floor inlay give every room the look of a built
+    // Hearthwake hall instead of a bare stone box. Every block is from the
+    // realm palette.
+    for room in &layout.rooms {
+        for cx in [room.min.x + 1, room.max.x - 1] {
+            for cy in [room.min.y + 1, room.max.y - 1] {
+                for z in floor_z + 1..=floor_z + ROOM_AIR_HEIGHT {
+                    emitter.set(Vec3::new(cx, cy, z), palette.accent);
+                }
+                emitter.set(Vec3::new(cx, cy, floor_z), palette.accent);
+            }
+        }
+        // Wooden ceiling beams span the short axis of each room.
+        for x in room.min.x + 2..=room.max.x - 2 {
+            if (x - room.min.x) % 3 == 0 {
+                emitter.set(Vec3::new(x, room.center.y, floor_z + ROOM_AIR_HEIGHT), palette.wood);
+            }
+        }
+        // A small floor inlay marks the centre of the room.
+        emitter.set(Vec3::new(room.center.x, room.center.y, floor_z), palette.accent);
+        emitter.set(Vec3::new(room.center.x - 1, room.center.y, floor_z), palette.accent);
+        emitter.set(Vec3::new(room.center.x + 1, room.center.y, floor_z), palette.accent);
+        // Purpose-specific wall niches: alcoves with accent shelves.
+        let shelf = match room.purpose {
+            RoomPurpose::Library => palette.wood,
+            RoomPurpose::Treasure | RoomPurpose::Shrine => palette.glow,
+            RoomPurpose::Crypt | RoomPurpose::Prison => palette.dark,
+            _ => palette.accent,
+        };
+        for dx in [-3, 3] {
+            emitter.set(Vec3::new(room.center.x + dx, room.max.y, floor_z + 3), shelf);
+        }
+        emitter.set(Vec3::new(room.center.x, room.min.y, floor_z + 3), shelf);
+    }
 
     // Lights in every room ceiling and one wall lantern per room, plus a
     // lantern by the stairwell.

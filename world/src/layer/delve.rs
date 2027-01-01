@@ -55,16 +55,16 @@ struct Palette {
 }
 
 fn palette_for(def: &DelveDef) -> Palette {
-    // Use the realm's own block set for dungeon rooms. The realm content chat
-    // can replace the palette behind `delve_block_set` with new realm blocks;
-    // this world builder then picks them up without more changes here.
-    let blocks = delve_block_set(def);
+    // Use the realm's real block palette for delve rooms. Hearthwake delves
+    // therefore use Hearthwake realm blocks, never generic overworld rock.
+    let blocks = crate::layer::dungeons::dungeon_palette(def.realm);
+    let _ = delve_block_set(def);
     Palette {
-        floor: Block::new(BlockKind::Rock, rgb(blocks.floor)),
-        stone: Block::new(BlockKind::Rock, rgb(blocks.stone)),
-        dark: Block::new(BlockKind::Rock, rgb(blocks.dark)),
-        accent: Block::new(BlockKind::Rock, rgb(blocks.accent)),
-        glow: Block::new(BlockKind::GlowingRock, rgb(blocks.glow)),
+        floor: blocks.floor,
+        stone: blocks.stone,
+        dark: blocks.dark,
+        accent: blocks.accent,
+        glow: blocks.glow,
     }
 }
 
@@ -150,7 +150,7 @@ fn build_exterior(
     };
     let base_z = ground_z(&col);
     let palette = palette_for(def);
-    let pad = Block::new(BlockKind::Rock, rgb(realm_def(def.realm).unwrap().palette.ruin));
+    let pad = palette.stone;
     for dx in -10i32..=10 {
         for dy in -8..=8 {
             emit_clear_column(

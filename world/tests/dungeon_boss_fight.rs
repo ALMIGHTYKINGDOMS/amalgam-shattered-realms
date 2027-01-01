@@ -1,6 +1,8 @@
 use common::{comp::Item, delves::dungeon_boss_key_item};
 use vek::Vec2;
-use veloren_world::layer::dungeons::{DungeonSpawnKind, dungeon_floor_layout, plan_dungeons};
+use veloren_world::layer::dungeons::{
+    DUNGEON_COUNT, DungeonSpawnKind, dungeon_floor_layout, plan_dungeons,
+};
 
 #[test]
 fn dungeon_boss_death_plan_opens_big_chest_and_drops_realm_key() {
@@ -60,7 +62,7 @@ fn dungeon_boss_death_plan_opens_big_chest_and_drops_realm_key() {
 #[test]
 fn every_tenth_floor_keeps_mini_boss_and_every_realm_has_a_real_key() {
     let plan = plan_dungeons(42, Vec2::zero());
-    assert_eq!(plan.dungeons.len(), 10);
+    assert_eq!(plan.dungeons.len(), DUNGEON_COUNT);
     for instance in &plan.dungeons {
         let key = common::delves::dungeon_boss_key_item(instance.def.realm);
         let _ = Item::new_from_asset_expect(key);
