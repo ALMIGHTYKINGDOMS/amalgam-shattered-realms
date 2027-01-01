@@ -103,6 +103,7 @@ pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
     overworld_features: std::sync::Arc<layer::overworld::OverworldPlan>,
+    overworld_places: std::sync::Arc<layer::overworld_places::PlacesPlan>,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +128,7 @@ impl World {
                 sim: sim::WorldSim::empty(),
                 civs: civ::Civs::default(),
                 overworld_features: std::sync::Arc::new(layer::overworld::OverworldPlan::default()),
+                overworld_places: std::sync::Arc::new(layer::overworld_places::PlacesPlan::default()),
             },
             IndexOwned::new(index),
         )
@@ -172,12 +174,21 @@ impl World {
                     &site_centers,
                 ),
             );
+            let overworld_places = std::sync::Arc::new(
+                layer::overworld_places::plan_overworld_places(
+                    seed,
+                    &Land::from_sim(&sim),
+                    &site_centers,
+                    &overworld_features,
+                ),
+            );
 
             (
                 Self {
                     sim,
                     civs,
                     overworld_features,
+                    overworld_places,
                 },
                 IndexOwned::new(index),
             )
@@ -190,6 +201,10 @@ impl World {
 
     pub fn overworld_features(&self) -> &layer::overworld::OverworldPlan {
         &self.overworld_features
+    }
+
+    pub fn overworld_places(&self) -> &layer::overworld_places::PlacesPlan {
+        &self.overworld_places
     }
 
     pub fn tick(&self, _dt: Duration) {
@@ -296,6 +311,7 @@ impl World {
                             .map(|delve| common::delves::delve_marker(delve, false)),
                     )
                     .chain(self.overworld_features.markers())
+                    .chain(self.overworld_places.markers())
                     .collect(),
                 possible_starting_sites: {
                     const STARTING_SITE_COUNT: usize = 5;
@@ -615,6 +631,11 @@ impl World {
             &mut dynamic_rng,
             time.as_ref(),
             &self.overworld_features,
+        );
+        layer::overworld_places::apply_overworld_places_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &self.overworld_places,
         );
         layer::boss::apply_boss_landmarks_to(
             &mut canvas,
