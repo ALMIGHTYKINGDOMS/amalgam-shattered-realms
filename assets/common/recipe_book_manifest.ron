@@ -2007,6 +2007,26 @@
         era: Iron,
         craft_sprite: Some(Anvil),
     ),
+    "steel_arrow": (
+        output: ("common.items.weapons.arrow.steel_arrow", 12),
+        inputs: [
+            (Item("common.items.mineral.ingot.steel"), 1, false),
+            (Item("common.items.log.hardwood"), 1, false),
+            (Item("common.items.crafting_ing.animal_misc.feather"), 2, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "cobalt_arrow": (
+        output: ("common.items.weapons.arrow.cobalt_arrow", 12),
+        inputs: [
+            (Item("common.items.mineral.ingot.cobalt"), 1, false),
+            (Item("common.items.log.hardwood"), 1, false),
+            (Item("common.items.crafting_ing.animal_misc.feather"), 2, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "steel_chest": (
         output: ("common.items.armor.mail.steel.chest", 1),
         inputs: [

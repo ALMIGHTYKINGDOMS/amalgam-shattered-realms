@@ -166,6 +166,13 @@ impl Attack {
         self
     }
 
+    /// Add flat damage to every damage component of this attack (used for arrow bonuses).
+    pub fn add_flat_damage(&mut self, bonus: f32) {
+        for d in &mut self.damages {
+            d.damage.value += bonus;
+        }
+    }
+
     #[must_use]
     pub fn with_combo_requirement(self, combo: i32, requirement: CombatRequirement) -> Self {
         self.with_effect(
@@ -2288,9 +2295,9 @@ pub enum ArmorSetBonus {
 
 /// Returns the full five-piece set the player is wearing, if any.
 pub fn equipped_armor_set(inventory: &Inventory) -> Option<ArmorSetBonus> {
-    let ids: Vec<&str> = inventory
+    let ids: Vec<String> = inventory
         .equipped_items()
-        .filter_map(|item| item.item_definition_id().itemdef_id())
+        .filter_map(|item| item.item_definition_id().itemdef_id().map(str::to_owned))
         .collect();
     for (tier, bonus) in [
         ("velorite", ArmorSetBonus::Velorite),
@@ -2493,6 +2500,39 @@ pub fn get_equip_slot_by_block_priority(inventory: Option<&Inventory>) -> EquipS
 }
 
 
+pub const ARROW_ITEMS: [(&str, f32); 3] = [
+    ("common.items.weapons.arrow.iron_arrow", 0.1),
+    ("common.items.weapons.arrow.steel_arrow", 0.2),
+    ("common.items.weapons.arrow.cobalt_arrow", 0.3),
+];
+
+pub fn arrow_damage_bonus(id: &str) -> Option<f32> {
+    ARROW_ITEMS.iter().find(|(name, _)| *name == id).map(|(_, b)| *b)
+}
+
+/// Select the best arrow from (item id, count) stacks. Zero-count stacks are ignored.
+pub fn select_best_arrow(stacks: &[(&str, u32)]) -> Option<(&'static str, f32)> {
+    ARROW_ITEMS
+        .iter()
+        .filter(|(id, _)| stacks.iter().any(|(sid, n)| *sid == *id && *n > 0))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .copied()
+}
+
+/// Best arrow carried in the inventory, by damage bonus.
+pub fn best_arrow(inventory: &Inventory) -> Option<(&'static str, f32)> {
+    let mut present: Vec<(&str, u32)> = Vec::new();
+    for (_, slot) in inventory.slots_with_id() {
+        if let Some(item) = slot
+            && let Some(id) = item.item_definition_id().itemdef_id()
+            && arrow_damage_bonus(id).is_some()
+        {
+            present.push((id, item.amount()));
+        }
+    }
+    select_best_arrow(&present)
+}
+
 #[cfg(test)]
 mod armor_set_bonus_tests {
     use super::*;
@@ -2502,6 +2542,45 @@ mod armor_set_bonus_tests {
         assert_eq!(lifesteal_heal_amount(100.0, Some(ArmorSetBonus::Bloodstone)), 5.0);
         assert_eq!(lifesteal_heal_amount(100.0, Some(ArmorSetBonus::Lodestone)), 0.0);
         assert_eq!(lifesteal_heal_amount(-10.0, Some(ArmorSetBonus::Bloodstone)), 0.0);
+    }
+
+    #[test]
+    fn bow_shot_with_arrows_uses_best_and_adds_bonus() {
+        let mut stacks = vec![("common.items.weapons.arrow.iron_arrow", 12u32)];
+        let (id, bonus) = select_best_arrow(&stacks).expect("iron arrows are present");
+        assert_eq!(id, "common.items.weapons.arrow.iron_arrow");
+        assert_eq!(bonus, 0.1);
+        let mut attack = Attack::new(None).with_damage(AttackDamage::new(
+            Damage { kind: DamageKind::Piercing, value: 7.0 },
+            None,
+            1,
+        ));
+        attack.add_flat_damage(bonus);
+        assert_eq!(attack.damages[0].damage.value, 7.1);
+        for _ in 0..12 {
+            assert!(select_best_arrow(&stacks).is_some());
+            stacks[0].1 -= 1;
+        }
+        assert_eq!(stacks[0].1, 0);
+        assert!(select_best_arrow(&stacks).is_none());
+    }
+
+    #[test]
+    fn bow_shot_with_no_arrows_does_nothing() {
+        assert!(select_best_arrow(&[]).is_none());
+        let stacks = [("common.items.weapons.arrow.iron_arrow", 0u32)];
+        assert!(select_best_arrow(&stacks).is_none());
+        assert_eq!(lifesteal_heal_amount(0.0, None), 0.0);
+    }
+
+    #[test]
+    fn best_arrow_prefers_higher_tier() {
+        let stacks = [
+            ("common.items.weapons.arrow.iron_arrow", 3),
+            ("common.items.weapons.arrow.cobalt_arrow", 1),
+            ("common.items.weapons.arrow.steel_arrow", 5),
+        ];
+        assert_eq!(select_best_arrow(&stacks).unwrap().1, 0.3);
     }
 
     #[test]

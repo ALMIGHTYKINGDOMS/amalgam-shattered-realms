@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cobalt Arrow",
+    legacy_description: "A bundle of cobalt-headed arrows.",
+    kind: Ingredient(
+        descriptor: "Cobalt Arrow",
+    ),
+    quality: Moderate,
+    tags: [Material(Cobalt)],
+)

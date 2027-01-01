@@ -92,6 +92,7 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         class_path,
         race,
         outfit,
+        tech_era,
     ) = ev.components;
     #[cfg(feature = "persistent_world")]
     if let Err(error) = reconcile_terrain_inventory(
@@ -123,6 +124,7 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         class_path: class_path.clone(),
         race: race.clone(),
         outfit: outfit.clone(),
+        tech_era: tech_era.clone(),
     };
     let needs_race_pick = race.race.is_none();
     let needs_class_pick = !needs_race_pick && class_path.path.is_none();
@@ -525,8 +527,47 @@ pub fn handle_create_ship(server: &mut Server, ev: CreateShipEvent) {
     */
 }
 
-pub fn handle_shoot(server: &mut Server, ev: ShootEvent) {
+pub fn handle_shoot(server: &mut Server, mut ev: ShootEvent) {
     let state = server.state_mut();
+
+    // Bows consume the best arrow the shooter carries. No arrow means no shot.
+    let mut arrow_bonus = 0.0;
+    if matches!(ev.body, Body::Object(body::Object::Arrow))
+        && let Some(owner) = ev.entity
+    {
+        let best = state
+            .ecs()
+            .read_storage::<Inventory>()
+            .get(owner)
+            .and_then(common::combat::best_arrow);
+        let Some((arrow_id, bonus)) = best else {
+            return;
+        };
+        let ability_map = state.ecs().read_resource::<AbilityMap>();
+        let msm = state.ecs().read_resource::<MaterialStatManifest>();
+        let mut inventories = state.ecs().write_storage::<Inventory>();
+        if let Some(inv) = inventories.get_mut(owner) {
+            if let Some((slot_id, _)) = inv
+                .slots_with_id()
+                .find(|(_, slot)| slot.as_ref().and_then(|i| i.item_definition_id().itemdef_id()) == Some(arrow_id))
+            {
+                inv.take_amount(
+                    slot_id,
+                    std::num::NonZeroU32::new(1).unwrap(),
+                    &ability_map,
+                    &msm,
+                );
+            }
+            arrow_bonus = bonus;
+        }
+    }
+    if arrow_bonus > 0.0 {
+        for effect in &mut ev.projectile.hit_entity {
+            if let common::comp::projectile::Effect::Attack(attack) = effect {
+                attack.add_flat_damage(arrow_bonus);
+            }
+        }
+    }
 
     let pos = ev.pos.0;
 
