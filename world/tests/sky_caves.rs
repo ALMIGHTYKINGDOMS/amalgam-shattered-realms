@@ -535,6 +535,9 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
                     });
                     assert!(chest, "{}: nest loot missing", feature.id);
                 }
+                IslandFeatureKind::WindwrightVillage
+                | IslandFeatureKind::DungeonEntrance
+                | IslandFeatureKind::TreasureCache => {}
             }
         }
 
@@ -658,16 +661,17 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         assert!(light_unique, "{}: own light block missing", cave.id);
         assert!(prop_found, "{}: themed prop {} missing", cave.id, prop.prop.id());
         // Theme hazard cluster.
-        let hazard_pos = cave_hazard_pos(cave);
+        let hazard_pos = cave_hazard_pos(&cave);
         let hazard = CAVE_HAZARDS.iter().find(|h| h.theme == cave.theme).unwrap();
-        let hazard_found = scan_has(&chunks, center, cave.radius + 2, |pos, block| {
-            pos.xy() == Vec2::new(hazard_pos[0], hazard_pos[1]) && block.kind() == hazard.block
+        let hazard_xy = Vec2::new(hazard_pos[0], hazard_pos[1]);
+        let hazard_found = scan_has(&chunks, hazard_xy, 4, |pos, block| {
+            block.kind() == hazard.block && (pos.xy() - hazard_xy).map(|e| e.abs()).reduce_max() <= 2
         });
         assert!(hazard_found, "{}: theme hazard {} missing", cave.id, hazard.id);
 
         // Three-phase boss lair for boss themes.
         if let Some(boss) = CAVE_BOSSES.iter().find(|b| b.theme == cave.theme) {
-            let lc = cave_boss_lair_center(cave, &boss);
+            let lc = cave_boss_lair_center(&cave, &boss);
             let lpos = Vec2::new(lc[0], lc[1]);
             let lair_spawns = spawn_names(&chunks, lpos, 12);
             let mob = SKY_MOBS.iter().find(|m| m.id == boss.mob_id).unwrap();

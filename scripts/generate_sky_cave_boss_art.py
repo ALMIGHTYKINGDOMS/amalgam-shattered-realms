@@ -271,6 +271,12 @@ def write_entity(boss):
         f'    body: RandomWith("{boss["body"]}"),\n'
         "    alignment: Alignment(Enemy),\n"
         f'    loot: LootTable("{boss["loot_table"]}"),\n'
+        "    inventory: (\n"
+        "        loadout: Inline((\n"
+        '            inherit: Asset("common.loadout.world.traveler0.linen"),\n'
+        "            active_hands: None,\n"
+        "        )),\n"
+        "    ),\n"
         "    meta: [],\n)\n"
     )
     (ENTITY / f'{boss["id"]}.ron').write_text(body, encoding="utf-8", newline="\n")

@@ -2723,7 +2723,7 @@ pub const CAVE_BOSSES: [CaveBossDef; 3] = [
         name: "Mossbound Colossus",
         mob_id: "mossbound_colossus",
         theme: CaveThemeId::Moss,
-        lair_offset: [30, 0],
+        lair_offset: [-22, 16],
         lair_radius: 7,
         phases: [
             CaveBossPhaseDef { name: "Rooted Wake", health_above: 0.66, ability: "stomp", damage: 8.0 },
@@ -2738,7 +2738,7 @@ pub const CAVE_BOSSES: [CaveBossDef; 3] = [
         name: "Rimewarden",
         mob_id: "rimewarden",
         theme: CaveThemeId::Ice,
-        lair_offset: [0, 24],
+        lair_offset: [-22, 16],
         lair_radius: 7,
         phases: [
             CaveBossPhaseDef { name: "Cold Grip", health_above: 0.66, ability: "frost_slam", damage: 9.0 },
@@ -2753,7 +2753,7 @@ pub const CAVE_BOSSES: [CaveBossDef; 3] = [
         name: "Magma Tyrant",
         mob_id: "magma_tyrant",
         theme: CaveThemeId::Lava,
-        lair_offset: [-30, 0],
+        lair_offset: [12, 22],
         lair_radius: 7,
         phases: [
             CaveBossPhaseDef { name: "Molten Step", health_above: 0.66, ability: "lava_stomp", damage: 10.0 },

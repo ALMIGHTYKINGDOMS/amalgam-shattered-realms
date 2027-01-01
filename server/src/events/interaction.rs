@@ -338,34 +338,23 @@ impl ServerEvent for NpcInteractEvent {
                     break;
                 }
                 if !paid {
-                    let job = &common::sky_caves::FOREMAN_HANDINS[0];
-                    let need = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
-                    let have = inventories
-                        .get(interactor)
-                        .map(|inv| inv.item_count(&need))
-                        .unwrap_or(0);
+                    let jobs = common::sky_caves::FOREMAN_HANDINS
+                        .iter()
+                        .map(|j| {
+                            format!(
+                                "{}: {} x{} -> {} x{}",
+                                j.title, j.gather_count, j.gather_item, j.reward_count, j.reward_item
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; ");
                     emitter.emit(ChatEvent {
                         msg: UnresolvedChatMsg::npc_say(
                             npc_uid,
-                            Content::Plain(format!(
-                                "Foreman Harel: Bring me {} ({} of {}: {}, {} of {}: {}, {} of {}: {}).",
-                                job.title,
-                                common::sky_caves::FOREMAN_HANDINS[0].gather_count,
-                                common::sky_caves::FOREMAN_HANDINS[0].gather_item,
-                                common::sky_caves::FOREMAN_HANDINS[0].reward_count,
-                                common::sky_caves::FOREMAN_HANDINS[1].title,
-                                common::sky_caves::FOREMAN_HANDINS[1].gather_count,
-                                common::sky_caves::FOREMAN_HANDINS[1].gather_item,
-                                common::sky_caves::FOREMAN_HANDINS[1].reward_count,
-                                common::sky_caves::FOREMAN_HANDINS[2].title,
-                                common::sky_caves::FOREMAN_HANDINS[2].gather_count,
-                                common::sky_caves::FOREMAN_HANDINS[2].gather_item,
-                                common::sky_caves::FOREMAN_HANDINS[2].reward_count
-                            )),
+                            Content::Plain(format!("Foreman Harel: Hand-in jobs: {jobs}")),
                         ),
                         from_client: false,
                     });
-                    let _ = have;
                 }
             }
 

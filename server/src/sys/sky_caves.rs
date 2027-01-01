@@ -490,25 +490,28 @@ impl<'a> System<'a> for Sys {
                 let Some(index) = touched else {
                     continue;
                 };
-                let order = state.cache_order.entry(entity).or_default();
                 let index = index as u8;
-                if order.last().copied() == Some(index) {
-                    continue;
-                }
-                if order.len() <= index as usize {
-                    order.push(index);
-                } else {
-                    order.clear();
-                    if index == 0 {
-                        order.push(0);
+                let solved = {
+                    let order = state.cache_order.entry(entity).or_default();
+                    if order.last().copied() == Some(index) {
+                        continue;
                     }
-                }
-                if cache_puzzle_solved(order) {
+                    if order.len() <= index as usize {
+                        order.push(index);
+                    } else {
+                        order.clear();
+                        if index == 0 {
+                            order.push(0);
+                        }
+                    }
+                    cache_puzzle_solved(order)
+                };
+                if solved {
                     for plug in cache_plug_blocks(island, feature) {
                         block_change.set(Vec3::new(plug[0], plug[1], plug[2]), Block::empty());
                     }
                     state.cache_done.insert(entity);
-                    order.clear();
+                    state.cache_order.remove(&entity);
                     misc_chat.emit(ChatEvent {
                         msg: ChatType::Meta.into_msg(Content::Plain(format!(
                             "The {} unlocks. The treasure vault is open.", feature.name

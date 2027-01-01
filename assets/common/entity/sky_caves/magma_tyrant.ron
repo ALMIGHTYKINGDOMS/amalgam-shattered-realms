@@ -4,5 +4,11 @@
     body: RandomWith("dreadhorn"),
     alignment: Alignment(Enemy),
     loot: LootTable("common.loot_tables.creature.sky_caves.magma_tyrant"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.world.traveler0.linen"),
+            active_hands: None,
+        )),
+    ),
     meta: [],
 )
