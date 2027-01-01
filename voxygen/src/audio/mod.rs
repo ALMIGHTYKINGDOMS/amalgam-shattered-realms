@@ -6,7 +6,6 @@ pub mod music;
 pub mod sfx;
 pub mod soundcache;
 
-use anim::vek::Quaternion;
 use channel::{
     AmbienceChannel, AmbienceChannelTag, LoopPoint, MusicChannel, MusicChannelTag, SfxChannel,
     UiChannel,
@@ -35,7 +34,7 @@ use tracing::{debug, error, info, warn};
 
 use common::{
     assets::{AssetExt, AssetHandle, Ron},
-    comp::Ori,
+    engine::audio::listener_orientation,
 };
 use vek::*;
 
@@ -839,11 +838,10 @@ impl AudioFrontend {
 
             inner.listener.handle.set_position(pos, tween);
 
-            let ori_quat = Ori::from(ori).to_quat();
             inner
                 .listener
                 .handle
-                .set_orientation(ori_quat.normalized(), tween);
+                .set_orientation(listener_orientation(ori), tween);
         }
     }
 

@@ -98,6 +98,7 @@ use common::{
         quadruped_low, quadruped_medium, quadruped_small,
     },
     outcome::{BossEventKind, Outcome, SurvivalSfxKind},
+    fishing::FishingResultView,
     mining::{self, MiningMaterial, MiningSound, ToolClass},
     terrain::{BlockKind, SpriteKind, TerrainChunk},
     uid::Uid,
@@ -474,6 +475,7 @@ pub struct SfxMgr {
     /// when the manifest is edited.
     pub triggers: AssetHandle<SfxTriggers>,
     event_mapper: SfxEventMapper,
+    last_fishing_result: Option<FishingResultView>,
 }
 
 impl Default for SfxMgr {
@@ -481,6 +483,7 @@ impl Default for SfxMgr {
         Self {
             triggers: Self::load_sfx_items(),
             event_mapper: SfxEventMapper::new(),
+            last_fishing_result: None,
         }
     }
 }
@@ -523,6 +526,30 @@ impl SfxMgr {
         }
 
         let player_pos = client.position().unwrap_or_default();
+
+        // Fishing splash plays in the world in front of the player, so it is
+        // positioned and panned like any other world sound.
+        let fishing_result = client.fishing_view().result.clone();
+        if fishing_result != self.last_fishing_result {
+            self.last_fishing_result = fishing_result.clone();
+            if let Some(result) = fishing_result {
+                let splash_event = match result {
+                    FishingResultView::Caught { .. } => Some(SfxEvent::SplashMedium),
+                    FishingResultView::Spooked => Some(SfxEvent::SplashSmall),
+                    FishingResultView::Missed => None,
+                };
+                if let Some(event) = splash_event {
+                    let triggers = self.triggers.read();
+                    let splash_pos = cam_pos + camera.dependents().cam_dir * 3.0;
+                    audio.emit_sfx(
+                        triggers.0.get_key_value(&event),
+                        splash_pos,
+                        Some(0.9),
+                        SfxTag::Interaction,
+                    );
+                }
+            }
+        }
 
         // Update continuing sounds with player position
         if let Some(inner) = audio.inner.as_mut() {
