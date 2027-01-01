@@ -126,6 +126,7 @@
     (1.0, Item("common.items.mineral.ore.dragonfire")),
     (1.0, Item("common.items.ocean.blocks.abyssal_ore")),
     (1.0, Item("common.items.ocean.blocks.brine_crystal_ore")),
+    (1.0, Item("common.items.ocean.blocks.reef_rock")),
     (1.0, Item("common.items.ocean.dive_finds.abyss_stalker_tooth")),
     (1.0, Item("common.items.ocean.dive_finds.ancient_coin")),
     (1.0, Item("common.items.ocean.dive_finds.blind_fish")),

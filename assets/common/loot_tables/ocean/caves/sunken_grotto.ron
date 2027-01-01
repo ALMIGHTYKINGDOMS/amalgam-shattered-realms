@@ -12,5 +12,9 @@
             (0.7, MultiDrop(Item("common.items.ocean.blocks.abyssal_ore"), 1, 2)),
             (0.3, Nothing),
         ]),
+        Lottery([
+            (0.6, MultiDrop(Item("common.items.ocean.blocks.reef_rock"), 1, 2)),
+            (0.4, Nothing),
+        ]),
     ])),
 ]
