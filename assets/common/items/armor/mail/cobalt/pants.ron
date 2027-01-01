@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Cobalt Leggings",
-    legacy_description: "Ornamental and impenetrable, the metal will never dull.",
+    legacy_description: "Cobalt plate armour forged for battle.",
     kind: Armor((
         kind: Pants,
         stats: FromSet("Cobalt"),
