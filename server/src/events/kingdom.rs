@@ -18,7 +18,7 @@ use common::{
     },
     generation::{EntityConfig, EntityInfo},
     kingdom::{
-        KingdomAction, UnitTypeConfig, primary_ability_hit_damage, unit_armor_reduction,
+        KingdomAction, UnitKind, UnitTypeConfig, primary_ability_hit_damage, unit_armor_reduction,
         unit_damage_modifier_for_hit,
     },
     resources::{Time, TimeOfDay},
