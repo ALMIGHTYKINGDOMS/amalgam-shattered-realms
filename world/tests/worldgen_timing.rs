@@ -65,5 +65,8 @@ fn worldgen_fixed_seed_timing() {
         sample.average_ms(),
         sample.max_ms()
     );
+    for line in perf::report_nonzero().lines() {
+        println!("  perf {line}");
+    }
     perf::reset_all();
 }

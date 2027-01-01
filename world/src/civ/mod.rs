@@ -2,6 +2,7 @@
 
 pub mod airship_travel;
 mod econ;
+mod nearest_site;
 
 #[cfg(feature = "airship_maps")]
 pub mod airship_route_map;
@@ -17,6 +18,7 @@ use crate::{
 use common::{
     astar::Astar,
     calendar::Calendar,
+    engine::perf,
     path::Path,
     spiral::Spiral2d,
     store::{Id, Store},
@@ -256,6 +258,7 @@ impl Civs {
 
         info!("starting civilisation creation");
         prof_span!(guard, "create civs");
+        let _perf_create = perf::scope(&perf::CIV_CREATE);
         for i in 0..initial_civ_count {
             prof_span!("create civ");
             debug!("Creating civilisation...");
@@ -264,11 +267,13 @@ impl Civs {
             }
             report_stage(WorldCivStage::CivCreation(i, initial_civ_count));
         }
+        drop(_perf_create);
         drop(guard);
         info!(?initial_civ_count, "all civilisations created");
 
         report_stage(WorldCivStage::SiteGeneration);
         prof_span!(guard, "find locations and establish sites");
+        let _perf_sites = perf::scope(&perf::CIV_SITES);
         let world_dims = ctx.sim.get_aabr();
         for _ in 0..initial_civ_count * 3 {
             attempt(5, || {
@@ -463,6 +468,7 @@ impl Civs {
                 }))
             });
         }
+        drop(_perf_sites);
         drop(guard);
 
         // Tick
@@ -470,6 +476,7 @@ impl Civs {
 
         // Place sites in world
         prof_span!(guard, "Place sites in world");
+        let _perf_place = perf::scope(&perf::CIV_PLACE);
         let mut cnt = 0;
         let mut gen_meta = SitesGenMeta::new(seed);
         for sim_site in this.sites.values_mut() {
@@ -648,6 +655,7 @@ impl Civs {
             }
             debug!(?sim_site.center, "Placed site at location");
         }
+        drop(_perf_place);
         drop(guard);
         info!(?cnt, "all sites placed");
         gen_meta.log();
@@ -682,33 +690,45 @@ impl Civs {
         this.airships.generate_airship_routes(ctx.sim, index);
         drop(guard);
 
-        // TODO: this looks optimizable
-
-        // collect natural resources
+        // Collect natural resources. Every chunk belongs to its nearest site
+        // (ties pick the first site in site order, same as `min_by_key` over
+        // the site list). A coarse grid finds that exact nearest site without
+        // scanning every site for every chunk.
         prof_span!(guard, "collect natural resources");
+        let _perf_resources = perf::scope(&perf::CIV_RESOURCES);
         let sites = &mut index.sites;
+        let mut order: Vec<(Id<WorldSite>, Vec2<i64>)> = Vec::new();
+        for (id, s) in sites.iter() {
+            if !matches!(s.kind, Some(crate::site::SiteKind::Myrmidon)) {
+                order.push((id, s.origin.map(|e| e as i64)));
+            }
+        }
+        let origins: Vec<Vec2<i64>> = order.iter().map(|(_, origin)| *origin).collect();
+        let nearest_sites = nearest_site::NearestSiteIndex::new(origins, 512);
         (0..ctx.sim.map_size_lg().chunks_len()).for_each(|posi| {
             let chpos = uniform_idx_as_vec2(ctx.sim.map_size_lg(), posi);
             let wpos = chpos.map(|e| e as i64) * TerrainChunkSize::RECT_SIZE.map(|e| e as i64);
-            let closest_site = (*sites)
-                .iter_mut()
-                .filter(|s| !matches!(s.1.kind, Some(crate::site::SiteKind::Myrmidon)))
-                .min_by_key(|(_id, s)| s.origin.map(|e| e as i64).distance_squared(wpos));
-            if let Some((_id, s)) = closest_site
-                && s.do_economic_simulation()
-            {
-                let distance_squared = s.origin.map(|e| e as i64).distance_squared(wpos);
+            let Some(site_index) = nearest_sites.nearest(wpos) else {
+                return;
+            };
+            let (id, origin) = order[site_index];
+            let distance_squared = origin.distance_squared(wpos);
+            let s = sites.get_mut(id);
+            if s.do_economic_simulation() {
                 s.economy_mut()
                     .add_chunk(ctx.sim.get(chpos).unwrap(), distance_squared);
             }
         });
+        drop(_perf_resources);
         drop(guard);
 
+        let _perf_econ = perf::scope(&perf::CIV_ECON);
         sites.iter_mut().for_each(|(_, s)| {
             if let Some(econ) = s.economy.as_mut() {
                 econ.cache_economy()
             }
         });
+        drop(_perf_econ);
 
         this
     }
@@ -1587,8 +1607,11 @@ fn find_site_loc(
             )
         });
 
-        let is_suitable_loc = site_kind.is_suitable_loc(test_loc, ctx.sim);
-        if is_suitable_loc && proximity_reqs.satisfied_by(test_loc) {
+        // Cheap proximity rules first: a rejected point then never pays for
+        // the terrain suitability test.
+        let is_suitable_loc = proximity_reqs.satisfied_by(test_loc)
+            && site_kind.is_suitable_loc(test_loc, ctx.sim);
+        if is_suitable_loc {
             if site_kind.exclusion_radius_clear(ctx.sim, test_loc) {
                 return Some(test_loc);
             }
@@ -1604,7 +1627,15 @@ fn find_site_loc(
 }
 
 fn town_attributes_of_site(loc: Vec2<i32>, sim: &WorldSim) -> Option<TownSiteAttributes> {
-    sim.get(loc).map(|chunk| {
+    sim.get(loc).map(|chunk| town_attributes_with_chunk(loc, chunk, sim))
+}
+
+fn town_attributes_with_chunk(
+    loc: Vec2<i32>,
+    chunk: &crate::sim::SimChunk,
+    sim: &WorldSim,
+) -> TownSiteAttributes {
+    {
         const RESOURCE_RADIUS: i32 = 1;
         let mut river_chunks = 0;
         let mut lake_chunks = 0;
@@ -1696,7 +1727,7 @@ fn town_attributes_of_site(loc: Vec2<i32>, sim: &WorldSim) -> Option<TownSiteAtt
             building_materials: has_building_materials,
             aquifer: has_many_rocks,
         }
-    })
+    }
 }
 
 pub struct TownSiteAttributes {
@@ -1764,19 +1795,19 @@ impl fmt::Display for Site {
 
 impl SiteKind {
     pub fn is_suitable_loc(&self, loc: Vec2<i32>, sim: &WorldSim) -> bool {
+        // Look the chunk up once and reuse it for all cheap checks below.
+        let Some(chunk) = sim.get(loc) else {
+            return false;
+        };
         let on_land = || -> bool {
-            if let Some(chunk) = sim.get(loc) {
-                !chunk.river.is_ocean()
-                    && !chunk.river.is_lake()
-                    && !chunk.river.is_river()
-                    && !chunk.is_underwater()
-                    && !matches!(
-                        chunk.get_biome(),
-                        common::terrain::BiomeKind::Lake | common::terrain::BiomeKind::Ocean
-                    )
-            } else {
-                false
-            }
+            !chunk.river.is_ocean()
+                && !chunk.river.is_lake()
+                && !chunk.river.is_river()
+                && !chunk.is_underwater()
+                && !matches!(
+                    chunk.get_biome(),
+                    common::terrain::BiomeKind::Lake | common::terrain::BiomeKind::Ocean
+                )
         };
         let on_flat_terrain = || -> bool {
             sim.get_gradient_approx(loc)
@@ -1784,17 +1815,18 @@ impl SiteKind {
                 .unwrap_or(false)
         };
 
-        sim.get(loc).is_some_and(|chunk| {
+        {
             let suitable_for_town = || -> bool {
-                let attributes = town_attributes_of_site(loc, sim);
-                attributes.is_some_and(|attributes| {
-                    // aquifer and has_many_rocks was added to make mesa clifftowns suitable for towns
-                    (attributes.potable_water || (attributes.aquifer && matches!(self, SiteKind::CliffTown)))
-                        && attributes.building_materials
-                        && attributes.heating
-                        // Because of how the algorithm for site towns work, they have to start on land.
-                        && on_land()
-                })
+                // Cheap land check first: most ocean, lake and river spots are
+                // rejected without reading any neighbour chunk.
+                if !on_land() {
+                    return false;
+                }
+                let attributes = town_attributes_with_chunk(loc, chunk, sim);
+                // aquifer and has_many_rocks was added to make mesa clifftowns suitable for towns
+                (attributes.potable_water || (attributes.aquifer && matches!(self, SiteKind::CliffTown)))
+                    && attributes.building_materials
+                    && attributes.heating
             };
             match self {
                 SiteKind::Gnarling => {
@@ -1891,7 +1923,7 @@ impl SiteKind {
                 SiteKind::Refactor => suitable_for_town(),
                 SiteKind::Bridge(_, _) => true,
             }
-        })
+        }
     }
 
     pub fn exclusion_radius(&self) -> i32 {
