@@ -47,6 +47,14 @@ pub fn block_type(block: &Block) -> u8 {
             (0x40, 175, 135, 75) => return 45,
             _ => {}
         }
+        // Worldgen leaf colours are interpolated from the species palettes in
+        // assets/world/style/colors.ron. Match each palette exactly so every
+        // leaf species gets its own layer.
+        if kind == 0x41 || kind == 0x44 {
+            if let Some(t) = leaf_palette_type(r, g, b) {
+                return t;
+            }
+        }
     }
     // Exact kind fallback for blocks that carry no type colour or item entry.
     match kind {
@@ -65,4 +73,97 @@ pub fn block_type(block: &Block) -> u8 {
         0xFE => 27,
         _ => NO_TYPE,
     }
+}
+
+#[inline]
+fn leaf_palette_type(r: u8, g: u8, b: u8) -> Option<u8> {
+    let c = [r as i32, g as i32, b as i32];
+    let mut best: Option<(i32, u8)> = None;
+    {
+        let (s, e) = ([20, 100, 40], [60, 120, 0]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 46)); }
+    }
+    {
+        let (s, e) = ([30, 80, 0], [50, 120, 0]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 46)); }
+    }
+    {
+        let (s, e) = ([50, 100, 40], [50, 90, 0]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 46)); }
+    }
+    {
+        let (s, e) = ([0, 60, 50], [30, 80, 10]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 47)); }
+    }
+    {
+        let (s, e) = ([24, 89, 85], [67, 22, 82]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 51)); }
+    }
+    {
+        let (s, e) = ([70, 140, 43], [55, 140, 32]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 48)); }
+    }
+    {
+        let (s, e) = ([60, 130, 38], [30, 130, 65]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 48)); }
+    }
+    {
+        let (s, e) = ([35, 70, 0], [100, 120, 30]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 48)); }
+    }
+    {
+        let (s, e) = ([20, 60, 0], [40, 90, 30]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 52)); }
+    }
+    {
+        let (s, e) = ([0, 125, 107], [0, 155, 129]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 52)); }
+    }
+    {
+        let (s, e) = ([210, 109, 116], [217, 102, 102]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 49)); }
+    }
+    {
+        let (s, e) = ([191, 128, 151], [206, 113, 123]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 49)); }
+    }
+    {
+        let (s, e) = ([198, 87, 24], [184, 57, 15]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 50)); }
+    }
+    {
+        let (s, e) = ([230, 151, 27], [213, 130, 20]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 50)); }
+    }
+    {
+        let (s, e) = ([131, 23, 31], [115, 5, 31]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 50)); }
+    }
+    {
+        let (s, e) = ([103, 32, 21], [131, 24, 26]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 50)); }
+    }
+    {
+        let (s, e) = ([96, 30, 44], [92, 9, 46]);
+        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();
+        if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, 50)); }
+    }
+    // Only accept a close palette match; otherwise use the kind default.
+    best.and_then(|(d, t)| (d <= 900).then_some(t))
 }

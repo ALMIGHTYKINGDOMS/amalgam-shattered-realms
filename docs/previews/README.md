@@ -1,4 +1,6 @@
 - `realm_mobs_sheet.png`: all 200 realm mobs in a named grid on a dark backdrop; `realm_items_sheet.png`: all 460 realm item icons in a named grid on a dark backdrop; `realm_art_closeup.png`: selected realm mobs and items shown large on a simple scene background.
-- `overworld_textures_preview.png`: the 75 overworld block types on a 3D block grid, exact per-face top/bottom/side mapping, 8 position-picked variants per layer (2 textures x rotation/mirror), game-style sun, sky, normal and roughness lighting.
-- `overworld_scene_preview.png`: an eye-height scene with grass, dirt, stone, path, crops, an oak trunk, leaf clusters and crossed plant models.
-- `overworld_closeup_preview.png`: a grass block, stone block, dirt, planks, stone bricks and a leaf cluster shown at one block distance so the normal-map bumps are visible.
+- `overworld_textures_preview.png`: the 75 overworld block types on a 3D block grid, exact per-face top/bottom/side mapping, position-picked variants, game-style sun, sky, normal and roughness lighting.
+- `overworld_scene_preview.png`: an eye-height view of a small grove with oak, pine, birch, palm and cherry trees (trunk, branches and leaf clusters as crossed cards), turf, path, crops and crossed plant models.
+- `overworld_closeup_preview.png`: a grass block, stone block, dirt, planks, stone bricks and a leaf cluster shown at one block distance so the normal-map bumps, stone cracks, brick moss, plank grain and turf detail are visible.
+- `assets/voxygen/texture/overworld/trees.ron`: tree model catalog: oak, pine, birch, palm and cherry, 3 sizes each (small, medium, large), full and low detail past 30 m.
+- `assets/voxygen/texture/overworld/plants/`: crossed plant textures (grass, flower, reed, crop).

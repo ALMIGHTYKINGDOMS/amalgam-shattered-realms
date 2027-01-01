@@ -426,21 +426,65 @@ def make_soil(m: dict, seed: int):
 
 
 def make_grass_top(m: dict, seed: int):
+    """Real turf: clumps of short blades of mixed length, tiny flowers and
+    bare soil patches showing through."""
     base = rgb(m["base"])
     accent = rgb(m["accent"])
-    blades = fbm(seed + 2, 8, 4, cells_y=8) * 0.35
-    strands = abs(2 * value_noise(seed + 4, 128, 40) - 1)
-    clumps = fbm(seed + 6, 10, 3)
-    h = np.clip(0.35 + 0.3 * clumps + 0.35 * (1 - strands), 0, 1)
-    t = norm01(fbm(seed + 9, 14, 3))
-    albedo = mix(base[None, None, :] * np.ones((SIZE, SIZE, 1), np.float32), accent, t * 0.8)
-    albedo *= (0.78 + 0.42 * h)[..., None]
-    dry = smoothstep(0.62, 0.86, fbm(seed + 12, 6, 2))
-    albedo = mix(albedo, (0.62, 0.58, 0.28), dry * 0.35)
-    fine = (fbm(seed + 15, 96, 1) - 0.5)
-    albedo *= (1 + 0.25 * fine)[..., None]
-    rough = m.get("rough", 0.86) + 0.05 * (h - 0.5)
-    return h, np.clip(albedo, 0, 1), np.clip(rough, 0, 1)
+    xx = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+
+    # Clump layout: rounded tufts of different size.
+    clump_big = smoothstep(0.72, 0.2, worley(seed + 3, 7, 0.95))
+    clump_small = smoothstep(0.65, 0.15, worley(seed + 5, 17, 0.9))
+    clumps = np.clip(0.55 * clump_big + 0.45 * clump_small, 0, 1)
+
+    # Blades: many short strands with varied length, leaning in clumps.
+    strand_a = abs(2 * value_noise(seed + 7, 160, 34) - 1)
+    strand_b = abs(2 * value_noise(seed + 9, 110, 20) - 1)
+    blade_len = 0.45 + 0.55 * fbm(seed + 11, 9, 3)
+    blades = np.maximum(smoothstep(0.36, 0.06, strand_a), smoothstep(0.45, 0.08, strand_b) * blade_len)
+    blades *= smoothstep(0.25, 0.55, clumps + 0.25 * fbm(seed + 13, 12, 2))
+    # Dark gaps between clumps and under the canopy.
+    gaps = smoothstep(0.45, 0.85, 1.0 - clumps) * 0.75
+
+    # Bare soil patches with ragged edges, with pebbles in them.
+    soil_n = fbm(seed + 15, 4, 3) + 0.12 * value_noise(seed + 17, 40, 10)
+    soil = smoothstep(0.64, 0.7, soil_n)
+    soil_detail = norm01(fbm(seed + 19, 30, 2))
+    peb_cell = smoothstep(0.28, 0.12, worley(seed + 21, 16, 0.9)) * (fbm(seed + 23, 12, 2) > 0.5)
+    soil_col = np.array([0.31, 0.23, 0.15], np.float32)[None, None, :] * (0.72 + 0.5 * soil_detail)[..., None]
+    soil_col = mix(soil_col, (0.47, 0.44, 0.40), peb_cell * 0.8)
+
+    # Blade colour: deep green roots to brighter tips, clump tone variation.
+    t = norm01(fbm(seed + 25, 12, 3))
+    col = mix(base[None, None, :] * np.ones((SIZE, SIZE, 1), np.float32), accent, np.clip(t * 0.6 + blades * 0.55, 0, 1))
+    col *= (0.58 + 0.75 * blades * (0.45 + 0.55 * clump_small))[..., None]
+    col *= (0.82 + 0.36 * clumps)[..., None]
+    dry = smoothstep(0.6, 0.86, fbm(seed + 27, 7, 2))
+    col = mix(col, (0.6, 0.55, 0.27), dry * 0.3)
+    col = mix(col, (0.06, 0.1, 0.04), gaps * 0.45 * (1 - soil))
+    col = mix(col, soil_col, soil)
+    col *= (0.86 + 0.24 * fbm(seed + 29, 110, 1))[..., None]
+
+    # Tiny flowers: small 5-petal dots in white, yellow and pink.
+    rng = np.random.default_rng(seed_for(f"flowerdots:{seed}"))
+    for _ in range(26):
+        cx, cy = rng.uniform(0.05, 0.95), rng.uniform(0.05, 0.95)
+        if soil[int(cy * (SIZE - 1)), int(cx * (SIZE - 1))] > 0.5:
+            continue
+        r = rng.uniform(0.008, 0.015)
+        petal = [np.array([0.94, 0.92, 0.82], np.float32), np.array([0.95, 0.82, 0.25], np.float32), np.array([0.86, 0.5, 0.62], np.float32)][int(rng.integers(0, 3))]
+        d2 = ((xx - cx) / r) ** 2 + ((yy - cy) / r) ** 2
+        dot = smoothstep(1.15, 0.55, d2)
+        col = mix(col, petal[None, None, :], dot * 0.92)
+        core = smoothstep(0.35, 0.1, d2)
+        col = mix(col, np.array([0.85, 0.66, 0.15], np.float32)[None, None, :], core * 0.8)
+
+    # Height: tufts stand up, soil is low, tiny flowers lift a little.
+    h = np.clip(0.18 + 0.42 * clumps + 0.4 * blades * (0.4 + 0.6 * clump_small), 0, 1)
+    h = h * (1 - soil) + soil * (0.12 + 0.2 * soil_detail + 0.25 * peb_cell)
+    rough = m.get("rough", 0.86) + 0.06 * (h - 0.5) + 0.08 * soil
+    return h, np.clip(col, 0, 1), np.clip(rough, 0, 1)
 
 
 def make_grass_side(m: dict, seed: int):
@@ -594,10 +638,16 @@ def make_stone(m: dict, seed: int):
     albedo = mix(albedo, albedo * 1.28 + 0.06, fleck * 0.5)
     darkfleck = (fbm(seed + 23, 80, 1) > 0.82).astype(np.float32)
     albedo = mix(albedo, albedo * 0.62, darkfleck * 0.6)
+    # Close-range detail: two scales of hairline cracks and fine pitting.
+    ridge1 = abs(fbm(seed + 31, 9, 3) - 0.5) * 2
+    ridge2 = abs(fbm(seed + 33, 26, 2) - 0.5) * 2
+    fine_cracks = np.maximum(smoothstep(0.035, 0.0, ridge1), smoothstep(0.03, 0.0, ridge2) * 0.7)
+    h = np.clip(h - 0.16 * fine_cracks + 0.05 * (fbm(seed + 35, 120, 1) - 0.5), 0, 1)
+    albedo *= (1 - 0.38 * fine_cracks)[..., None]
     # Darken pits and cracks.
     dark = smoothstep(0.45, 0.2, h)
     albedo *= (1 - 0.28 * dark)[..., None]
-    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.07 * (h - 0.5), 0, 1)
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.07 * (h - 0.5) - 0.06 * fine_cracks, 0, 1)
 
 
 def make_granite(m: dict, seed: int):
@@ -717,7 +767,18 @@ def make_stone_bricks(m: dict, seed: int):
     albedo = mix(albedo, (0.62, 0.58, 0.52), chip * 0.5)
     fine = fbm(seed + 9, 64, 2)
     albedo *= (0.92 + 0.16 * fine)[..., None]
-    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.06 * (h - 0.5), 0, 1)
+    # Close-range detail: moss in the mortar gaps and hairline stone cracks.
+    moss_gap = smoothstep(0.45, 0.75, fbm(seed + 21, 8, 3)) * smoothstep(0.25, 0.85, mortar)
+    moss_fine = norm01(fbm(seed + 23, 90, 1))
+    moss_col = mix(np.array([0.16, 0.28, 0.1], np.float32)[None, None, :] * np.ones((SIZE, SIZE, 1), np.float32),
+                   (0.34, 0.46, 0.16), moss_fine * 0.6)
+    albedo = mix(albedo, moss_col, moss_gap * 0.8)
+    moss_mask = moss_gap * 0.6
+    ridge = abs(fbm(seed + 25, 22, 2) - 0.5) * 2
+    hair = smoothstep(0.03, 0.0, ridge) * (1 - mortar)
+    albedo *= (1 - 0.3 * hair)[..., None]
+    h = np.clip(h + 0.16 * moss_gap - 0.12 * hair + 0.04 * (moss_fine - 0.5) * moss_gap, 0, 1)
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.06 * (h - 0.5) + 0.08 * moss_mask, 0, 1)
 
 
 def make_bricks(m: dict, seed: int):
@@ -979,7 +1040,12 @@ def make_planks(m: dict, seed: int):
     knot = smoothstep(0.72, 0.84, knot_n)
     albedo = mix(albedo, (0.28, 0.18, 0.10), knot * 0.6)
     albedo = mix(albedo, (0.5, 0.48, 0.44), smoothstep(0.75, 0.9, fine) * 0.15)
-    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.07 * (h - 0.5), 0, 1)
+    # Close-range detail: hairline grain lines and small splits along the boards.
+    lines = abs(2 * value_noise(seed + 31, 5, 150) - 1)
+    fine_lines = smoothstep(0.07, 0.0, lines) * (1 - gap)
+    albedo *= (1 - 0.28 * fine_lines)[..., None]
+    h = np.clip(h - 0.14 * fine_lines + 0.05 * (fbm(seed + 33, 6, 2, cells_y=120) - 0.5), 0, 1)
+    return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.07 * (h - 0.5) + 0.05 * fine_lines, 0, 1)
 
 
 def make_leaves(m: dict, seed: int):
@@ -1509,6 +1575,14 @@ def write_rust_module() -> None:
     lines += [
         "            _ => {}",
         "        }",
+        "        // Worldgen leaf colours are interpolated from the species palettes in",
+        "        // assets/world/style/colors.ron. Match each palette exactly so every",
+        "        // leaf species gets its own layer.",
+        "        if kind == 0x41 || kind == 0x44 {",
+        "            if let Some(t) = leaf_palette_type(r, g, b) {",
+        "                return t;",
+        "            }",
+        "        }",
         "    }",
         "    // Exact kind fallback for blocks that carry no type colour or item entry.",
         "    match kind {",
@@ -1527,6 +1601,35 @@ def write_rust_module() -> None:
         f"        0xFE => {BLOCK_INDEX['stone_bricks']},",
         "        _ => NO_TYPE,",
         "    }",
+        "}",
+        "",
+    ]
+    leaf_palettes = [
+        ("leaves_oak", 0x20, [((20, 100, 40), (60, 120, 0)), ((30, 80, 0), (50, 120, 0)), ((50, 100, 40), (50, 90, 0))]),
+        ("leaves_pine", 0x20, [((0, 60, 50), (30, 80, 10))]),
+        ("leaves_frostpine", 0x20, [((24, 89, 85), (67, 22, 82))]),
+        ("leaves_palm", 0x20, [((70, 140, 43), (55, 140, 32)), ((60, 130, 38), (30, 130, 65)), ((35, 70, 0), (100, 120, 30))]),
+        ("leaves_mangrove", 0x20, [((20, 60, 0), (40, 90, 30)), ((0, 125, 107), (0, 155, 129))]),
+        ("leaves_cherry", 0x20, [((210, 109, 116), (217, 102, 102)), ((191, 128, 151), (206, 113, 123))]),
+        ("leaves_autumn", 0x20, [((198, 87, 24), (184, 57, 15)), ((230, 151, 27), (213, 130, 20)), ((131, 23, 31), (115, 5, 31)), ((103, 32, 21), (131, 24, 26)), ((96, 30, 44), (92, 9, 46))]),
+    ]
+    lines += [
+        "#[inline]",
+        "fn leaf_palette_type(r: u8, g: u8, b: u8) -> Option<u8> {",
+        "    let c = [r as i32, g as i32, b as i32];",
+        "    let mut best: Option<(i32, u8)> = None;",
+    ]
+    for name, _, ranges in leaf_palettes:
+        idx = BLOCK_INDEX[name]
+        for (s, e) in ranges:
+            lines.append("    {")
+            lines.append(f"        let (s, e) = ([{s[0]}, {s[1]}, {s[2]}], [{e[0]}, {e[1]}, {e[2]}]);")
+            lines.append("        let d: i32 = (0..3).map(|i| { let le = (e[i] - s[i]) as f32; let t = if le.abs() > 1e-3 { ((c[i] - s[i]) as f32 / le).clamp(0.0, 1.0) } else { 0.0 }; let p = s[i] as f32 + le * t; ((c[i] as f32 - p).powi(2)) as i32 }).sum();")
+            lines.append(f"        if best.map_or(true, |(bd, _)| d < bd) {{ best = Some((d, {idx})); }}")
+            lines.append("    }")
+    lines += [
+        "    // Only accept a close palette match; otherwise use the kind default.",
+        "    best.and_then(|(d, t)| (d <= 900).then_some(t))",
         "}",
         "",
     ]
@@ -1581,7 +1684,8 @@ def plant_dir() -> Path:
 
 
 def make_plant_texture(kind: str) -> np.ndarray:
-    """Return a 256x256 RGBA crossed-plant texture with real blade shapes."""
+    """Return a 256x256 RGBA crossed-plant texture: 6 to 10 thick blades with
+    a taper, real leaf shapes and fuller flower heads."""
     S = 256
     img = np.zeros((S, S, 4), dtype=np.float32)
     rng = np.random.default_rng(seed_for("plant:" + kind))
@@ -1589,79 +1693,111 @@ def make_plant_texture(kind: str) -> np.ndarray:
     u = xx / (S - 1)
     v = 1.0 - yy / (S - 1)  # v=0 bottom, 1 top
 
-    def blade(x0, x1, width, base_col, tip_col, seed_rng):
-        # A tapered curved blade from bottom to top.
-        t = v
-        center = x0 + (x1 - x0) * (t ** 1.4)
-        half_w = width * (1.0 - 0.85 * t) * (0.35 + 0.65 * np.clip(t * 6.0, 0, 1))
+    def blade(x0, x1, width, base_col, tip_col, top_h, curve=1.6, leaf=False):
+        # Thick tapered blade: broad base, gentle curve, pointed tip.
+        t = np.clip(v / max(top_h, 1e-3), 0.0, 1.0)
+        center = x0 + (x1 - x0) * (t ** curve)
+        if leaf:
+            # Wide oval leaf shape along the blade.
+            profile = np.sin(np.pi * np.clip(t * 1.15, 0, 1)) ** 0.7 * (1.0 - 0.35 * t)
+        else:
+            profile = (1.0 - t) ** 0.75 * 0.85 + 0.15 * (1.0 - t)
+        half_w = width * profile
         d = np.abs(u - center)
-        cov = np.clip((half_w - d) / 0.004 + 0.5, 0, 1) * (v > 0.0)
-        col = base_col[None, None, :] * (1 - t[..., None] * 0.3) + tip_col[None, None, :] * (t[..., None] * 0.3)
-        col = col * (0.82 + 0.3 * seed_rng.random((S, S, 1)).astype(np.float32) * 0.15)
+        cov = np.clip((half_w - d) / 0.0035 + 0.5, 0, 1) * (v >= 0) * (v <= top_h)
+        if not np.any(cov > 0):
+            return
+        col = base_col[None, None, :] * (1 - t[..., None] * 0.45) + tip_col[None, None, :] * (t[..., None] * 0.45)
+        col = col * (0.84 + 0.26 * rng.random((S, S, 1)).astype(np.float32))
         img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col * cov[..., None]
         img[..., 3] = np.maximum(img[..., 3], cov)
-        # midrib shadow
-        rib = np.clip((half_w * 0.18 - d) / 0.003 + 0.5, 0, 1) * cov
-        img[..., :3] *= (1 - 0.25 * rib[..., None])
+        # Midrib and side veins.
+        rib = np.clip((half_w * 0.16 - d) / 0.003 + 0.5, 0, 1) * cov
+        img[..., :3] *= (1 - 0.22 * rib[..., None])
+        if leaf:
+            for k in range(1, 6):
+                fy = k / 6.0
+                band = np.clip((0.012 - np.abs(t - fy)) / 0.004 + 0.5, 0, 1) * cov * (d > half_w * 0.2)
+                img[..., :3] *= (1 - 0.12 * band[..., None])
 
     def ellipse(cx, cy, rx, ry, col):
         d = ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2
-        cov = np.clip((1.0 - d) * 6.0 + 0.5, 0, 1)
+        cov = np.clip((1.0 - d) * 5.0 + 0.5, 0, 1)
         img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col[None, None, :] * cov[..., None]
         img[..., 3] = np.maximum(img[..., 3], cov)
 
-    def stem(xc, width, col, top=1.0):
-        d = np.abs(u - (xc + 0.02 * np.sin(v * 5)))
-        cov = np.clip((width - d) / 0.004 + 0.5, 0, 1) * (v < top)
+    def thick_stem(xc, width, col, top=1.0, lean=0.03):
+        d = np.abs(u - (xc + lean * np.sin(v * 4.0)))
+        cov = np.clip((width - d) / 0.0035 + 0.5, 0, 1) * (v < top)
         img[..., :3] = img[..., :3] * (1 - cov[..., None]) + col[None, None, :] * cov[..., None]
         img[..., 3] = np.maximum(img[..., 3], cov)
 
+    def grass_palette():
+        g = rng.uniform(0.0, 1.0)
+        base = np.array([0.11 + 0.1 * g, 0.3 + 0.16 * g, 0.06 + 0.07 * g], np.float32)
+        return base, base * np.array([1.55, 1.35, 1.0], np.float32)
+
+    n_blades = int(rng.integers(7, 11))
     if kind == "grass":
-        for i in range(11):
-            x0 = rng.uniform(0.16, 0.84)
-            x1 = x0 + rng.uniform(-0.22, 0.22)
-            w = rng.uniform(0.014, 0.03)
-            base = np.array([rng.uniform(0.16, 0.32), rng.uniform(0.38, 0.56), rng.uniform(0.08, 0.2)], np.float32)
-            tip = base * np.array([1.35, 1.25, 1.05], np.float32)
-            blade(x0, x1, w, base, tip, rng)
+        # 7 to 10 thick tapered blades of different heights, fanning out.
+        order = rng.permutation(n_blades)
+        for i in order:
+            frac = (i + 0.5) / n_blades
+            x0 = 0.5 + (frac - 0.5) * 0.62 + rng.uniform(-0.04, 0.04)
+            lean = (frac - 0.5) * 0.55 + rng.uniform(-0.12, 0.12)
+            base, tip = grass_palette()
+            blade(x0, x0 + lean, rng.uniform(0.034, 0.058), base, tip, top_h=rng.uniform(0.55, 0.98), curve=1.5)
     elif kind == "flower":
-        for i in range(6):
-            x0 = rng.uniform(0.2, 0.8)
-            x1 = x0 + rng.uniform(-0.18, 0.18)
-            base = np.array([0.14, 0.36, 0.1], np.float32)
-            tip = np.array([0.34, 0.56, 0.16], np.float32)
-            blade(x0, x1, rng.uniform(0.015, 0.028), base, tip, rng)
-        for fx in (0.3, 0.52, 0.72):
-            stem(fx, 0.011, np.array([0.2, 0.42, 0.14], np.float32), top=0.82)
-            col = np.array([0.92, 0.82, 0.3], np.float32) if fx == 0.52 else np.array([0.86, 0.36, 0.42], np.float32)
-            for k in range(5):
-                a = k * math.tau / 5
-                ellipse(fx + math.cos(a) * 0.042, 0.84 + math.sin(a) * 0.042, 0.032, 0.032, col)
-            ellipse(fx, 0.84, 0.018, 0.018, np.array([0.5, 0.34, 0.08], np.float32))
-            ellipse(fx - 0.03, 0.55, 0.045, 0.018, np.array([0.2, 0.44, 0.14], np.float32))
-            ellipse(fx + 0.03, 0.47, 0.045, 0.018, np.array([0.2, 0.44, 0.14], np.float32))
+        # 6 to 8 broad leaves plus 3 stems with full flower heads.
+        for i in range(int(rng.integers(7, 9))):
+            frac = (i + 0.5) / 8.0
+            x0 = 0.5 + (frac - 0.5) * 0.56 + rng.uniform(-0.03, 0.03)
+            base, tip = grass_palette()
+            blade(x0, x0 + (frac - 0.5) * 0.5, rng.uniform(0.045, 0.068), base, tip, top_h=rng.uniform(0.42, 0.62), curve=1.2, leaf=True)
+        for fi, fx in enumerate((0.28, 0.5, 0.72)):
+            top = rng.uniform(0.78, 0.94)
+            thick_stem(fx, 0.017, np.array([0.2, 0.42, 0.14], np.float32), top=top)
+            col = [np.array([0.92, 0.36, 0.42], np.float32), np.array([0.95, 0.82, 0.3], np.float32), np.array([0.86, 0.58, 0.84], np.float32)][fi]
+            for k in range(6):
+                a = k * math.tau / 6 + fi
+                ellipse(fx + math.cos(a) * 0.055, top + math.sin(a) * 0.05, 0.043, 0.042, col)
+            for k in range(3):
+                a = k * math.tau / 3
+                ellipse(fx + math.cos(a) * 0.02, top + math.sin(a) * 0.02, 0.022, 0.022, col * 0.78)
+            ellipse(fx, top, 0.026, 0.026, np.array([0.55, 0.36, 0.07], np.float32))
+            for lf in range(2):
+                ly = top - 0.22 - lf * 0.14
+                ellipse(fx - 0.05, ly, 0.065, 0.024, np.array([0.18, 0.44, 0.14], np.float32))
+                ellipse(fx + 0.05, ly - 0.05, 0.065, 0.024, np.array([0.2, 0.47, 0.15], np.float32))
     elif kind == "reed":
-        for i in range(6):
-            x = rng.uniform(0.25, 0.75)
-            top = rng.uniform(0.78, 0.98)
-            stem(x, rng.uniform(0.012, 0.02), np.array([0.34, 0.42, 0.16], np.float32), top=top)
-            ellipse(x, top - 0.08, 0.026, 0.075, np.array([0.36, 0.24, 0.12], np.float32))
-        for i in range(4):
-            blade(rng.uniform(0.2, 0.8), rng.uniform(0.2, 0.8), 0.02,
-                  np.array([0.2, 0.36, 0.12], np.float32), np.array([0.42, 0.52, 0.2], np.float32), rng)
+        # 7 to 9 tall thick stalks with long leaves and fuller seed heads.
+        for i in range(int(rng.integers(7, 10))):
+            x = 0.16 + (i + 0.5) / 9.0 * 0.68 + rng.uniform(-0.025, 0.025)
+            top = rng.uniform(0.74, 0.99)
+            thick_stem(x, rng.uniform(0.019, 0.028), np.array([0.33, 0.42, 0.16], np.float32), top=top, lean=0.02)
+            if i % 2 == 0:
+                ellipse(x, top - 0.1, 0.042, 0.115, np.array([0.37, 0.25, 0.12], np.float32))
+                ellipse(x - 0.012, top - 0.12, 0.026, 0.09, np.array([0.48, 0.34, 0.16], np.float32))
+            for lf in range(2):
+                ly = 0.25 + 0.25 * lf + rng.uniform(0, 0.1)
+                lx = x + (0.1 if lf == 0 else -0.1)
+                base, tip = grass_palette()
+                blade(x, lx, rng.uniform(0.03, 0.045), base, tip, top_h=ly + 0.16, curve=1.1, leaf=True)
     else:  # crop (wheat)
-        for i in range(9):
-            x = 0.2 + i * 0.075 + rng.uniform(-0.015, 0.015)
-            top = rng.uniform(0.86, 0.97)
-            stem(x, 0.014, np.array([0.6, 0.52, 0.22], np.float32), top=top - 0.12)
-            st = np.array([0.8, 0.68, 0.3], np.float32)
-            for k in range(7):
-                cy = top - 0.03 - k * 0.04
-                ellipse(x - 0.02, cy, 0.024, 0.026, st)
-                ellipse(x + 0.02, cy - 0.015, 0.024, 0.026, st * 0.9)
+        for i in range(int(rng.integers(9, 11))):
+            x = 0.14 + (i + 0.5) / 10.0 * 0.72 + rng.uniform(-0.018, 0.018)
+            top = rng.uniform(0.86, 0.98)
+            thick_stem(x, rng.uniform(0.016, 0.023), np.array([0.62, 0.52, 0.22], np.float32), top=top - 0.1, lean=0.015)
+            st = np.array([0.82, 0.69, 0.3], np.float32)
+            for k in range(8):
+                cy = top - 0.02 - k * 0.038
+                ellipse(x - 0.028, cy, 0.034, 0.034, st)
+                ellipse(x + 0.028, cy - 0.016, 0.034, 0.034, st * 0.9)
+            ellipse(x, top + 0.012, 0.022, 0.04, st * 1.08)
         for i in range(4):
-            blade(rng.uniform(0.2, 0.8), rng.uniform(0.25, 0.75), 0.016,
-                  np.array([0.3, 0.4, 0.14], np.float32), np.array([0.6, 0.58, 0.26], np.float32), rng)
+            base, tip = grass_palette()
+            blade(rng.uniform(0.18, 0.82), rng.uniform(0.2, 0.8), rng.uniform(0.024, 0.036), base,
+                  np.array([0.6, 0.58, 0.26], np.float32), top_h=rng.uniform(0.4, 0.65), curve=1.3, leaf=True)
 
     out = (np.clip(img, 0, 1) * 255.0 + 0.5).astype(np.uint8)
     return out
@@ -1727,6 +1863,7 @@ def render_voxels(
     fog_density: float = 0.006,
     ambient: float = 0.46,
     plants=None,
+    cards=None,
 ) -> np.ndarray:
     """Raycast a voxel grid. types: int [nx,ny,nz] with -1 for air, else block type id."""
     eye, f, r, u = look_at(eye, target)
@@ -2058,6 +2195,92 @@ def render_voxels(
                 out[idx] = np.clip(lit, 0, 1)
                 pix_t[idx] = t_cur
 
+    # Crossed cards: tree trunks, branches and leaf clusters.
+    if cards:
+        tan_half = math.tan(math.radians(fov_deg) * 0.5)
+        aspect = width / height
+
+        def proj_card(p):
+            dv = p - eye
+            zc = float(np.dot(dv, f))
+            if zc <= 0.05:
+                return None
+            xs = float(np.dot(dv, r)) / (zc * aspect * tan_half)
+            ys = -float(np.dot(dv, u)) / (zc * tan_half)
+            return (int((xs + 1.0) * 0.5 * width), int((ys + 1.0) * 0.5 * height))
+
+        for card in cards:
+            c = card["c"]
+            a = card["a"]
+            b = card["b"]
+            tex = card["tex"]
+            alpha = card.get("alpha", True)
+            shade = card.get("shade", 1.0)
+            nrm = np.cross(a, b)
+            ln = float(np.linalg.norm(nrm))
+            if ln < 1e-6:
+                continue
+            nrm = nrm / ln
+            corners = [c - a - b, c + a - b, c - a - b + b * 2, c + a + b]
+            corners = [c - a - b, c + a - b, c - a + b, c + a + b]
+            proj = [proj_card(q) for q in corners]
+            if any(q is None for q in proj):
+                continue
+            x0 = max(0, min(q[0] for q in proj) - 2)
+            x1 = min(width - 1, max(q[0] for q in proj) + 2)
+            y0 = max(0, min(q[1] for q in proj) - 2)
+            y1 = min(height - 1, max(q[1] for q in proj) + 2)
+            if x1 < x0 or y1 < y0:
+                continue
+            yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+            sub = (yy * width + xx).reshape(-1)
+            dsub = dirs[sub]
+            osub = origins[sub]
+            denom = dsub @ nrm
+            valid_ray = np.abs(denom) > 1e-5
+            t = ((c[None, :] - osub) @ nrm) / np.where(valid_ray, denom, 1.0)
+            good = valid_ray & (t > 1e-3) & (t < pix_t[sub])
+            if not np.any(good):
+                continue
+            idx = sub[good]
+            t_cur = t[good]
+            p = origins[idx] + dirs[idx] * t_cur[:, None]
+            aa = float(np.dot(a, a))
+            bb = float(np.dot(b, b))
+            if aa < 1e-8 or bb < 1e-8:
+                continue
+            uu = ((p - c[None, :]) @ a) / aa * 0.5 + 0.5
+            vv = ((p - c[None, :]) @ b) / bb * 0.5 + 0.5
+            inside = (uu >= 0) & (uu <= 1) & (vv >= 0) & (vv <= 1)
+            if not np.any(inside):
+                continue
+            idx = idx[inside]
+            t_cur = t_cur[inside]
+            uu = uu[inside]
+            vv = vv[inside]
+            tx = np.clip((uu * (tex.shape[1] - 1)).astype(np.int32), 0, tex.shape[1] - 1)
+            ty = np.clip((vv * (tex.shape[0] - 1)).astype(np.int32), 0, tex.shape[0] - 1)
+            sample = tex[ty, tx].astype(np.float32) / 255.0
+            if alpha:
+                keep = sample[:, 3] >= 0.45
+                if not np.any(keep):
+                    continue
+                idx = idx[keep]
+                t_cur = t_cur[keep]
+                sample = sample[keep]
+            p = origins[idx] + dirs[idx] * t_cur[:, None]
+            # Soft two-sided lighting from the sun and sky.
+            side = np.clip(np.abs(nrm[None, :] @ sun), 0.0, 1.0) * 0.65 + 0.35
+            lit = sample[:, :3] * (
+                ambient * 0.85 * np.array([0.62, 0.76, 0.92], np.float32)[None, :]
+                + sun_col[None, :] * (side * shade * 0.92)[:, None]
+            )
+            dist = np.linalg.norm(p - eye[None, :], axis=1)
+            fog = 1 - np.exp(-dist * fog_density)
+            lit = lit * (1 - fog[:, None]) + np.asarray(sky_horizon, np.float32)[None, :] * fog[:, None]
+            out[idx] = np.clip(lit, 0, 1)
+            pix_t[idx] = t_cur
+
     return (np.clip(out.reshape(height, width, 3), 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
@@ -2071,6 +2294,189 @@ def _title(img_arr, text):
     draw.rectangle([0, 0, out.width, 40], fill=(18, 20, 26))
     draw.text((16, 9), text, fill=(236, 232, 222), font=font)
     return out
+
+
+
+# ---------------------------------------------------------------------------
+# Trees: trunk, branches and leaf clusters as crossed cards. Three sizes per
+# species, with a low detail version used past 30 m.
+# ---------------------------------------------------------------------------
+TREE_SPECIES = {
+    "oak": {"trunk": "log_oak", "leaves": "leaves_oak", "shape": "round", "height": (5.0, 7.5), "radius": (0.34, 0.5), "branches": 5, "clusters": 9},
+    "pine": {"trunk": "log_pine", "leaves": "leaves_pine", "shape": "cone", "height": (8.0, 12.0), "radius": (0.3, 0.44), "branches": 0, "clusters": 11},
+    "birch": {"trunk": "log_birch", "leaves": "leaves_oak", "shape": "slim", "height": (6.0, 9.0), "radius": (0.24, 0.34), "branches": 4, "clusters": 7},
+    "palm": {"trunk": "log_palm", "leaves": "leaves_palm", "shape": "palm", "height": (6.5, 9.0), "radius": (0.26, 0.36), "branches": 0, "clusters": 8},
+    "cherry": {"trunk": "log_oak", "leaves": "leaves_cherry", "shape": "round", "height": (4.5, 6.5), "radius": (0.3, 0.42), "branches": 4, "clusters": 8},
+}
+TREE_SIZES = [("small", 0.72), ("medium", 1.0), ("large", 1.35)]
+TREE_LOD_DISTANCE = 30.0
+
+
+def build_tree(species: str, size_name: str, lod_low: bool = False) -> dict:
+    """Procedural tree model: vertical trunk segments, branches and leaf clusters."""
+    spec = TREE_SPECIES[species]
+    size_scale = dict(TREE_SIZES)[size_name]
+    rng = np.random.default_rng(seed_for(f"tree:{species}:{size_name}"))
+    h = float(rng.uniform(*spec["height"]) * size_scale)
+    r = float(rng.uniform(*spec["radius"]) * size_scale)
+    shape = spec["shape"]
+    segments = []
+    branches = []
+    clusters = []
+
+    if shape == "palm":
+        # Bent trunk in 5 segments.
+        n = 5
+        lean = rng.uniform(0.5, 1.1) * size_scale
+        px, py, pz = 0.0, 0.0, 0.0
+        for i in range(n):
+            t = (i + 1) / n
+            nx = lean * t * t
+            ny = 0.15 * math.sin(t * 3.0) * size_scale
+            nz = h * t
+            radius = r * (1.15 - 0.45 * t)
+            segments.append((px, py, pz, nx, ny, nz, radius, radius * 0.82))
+            px, py, pz = nx, ny, nz
+        top = (px, py, pz)
+        n_fronds = 7 if not lod_low else 5
+        for i in range(n_fronds):
+            ang = i * math.tau / n_fronds + rng.uniform(-0.15, 0.15)
+            reach = rng.uniform(2.2, 3.0) * size_scale
+            droop = rng.uniform(0.5, 1.3) * size_scale
+            cx = top[0] + math.cos(ang) * reach * 0.55
+            cy = top[1] + math.sin(ang) * reach * 0.55
+            cz = top[2] + 0.25 - droop * 0.45
+            clusters.append((cx, cy, cz, rng.uniform(1.0, 1.35) * size_scale, ang, droop))
+    else:
+        # Straight trunk with a slight taper, in 2 to 3 stacked segments.
+        n_seg = 3
+        for i in range(n_seg):
+            t0, t1 = i / n_seg, (i + 1) / n_seg
+            wob = 0.08 * math.sin(t0 * 5 + rng.uniform(0, 1)) if shape != "cone" else 0.0
+            segments.append((wob, 0.0, h * t0, wob * 0.5, 0.0, h * t1, r * (1.12 - 0.3 * t0), r * (1.08 - 0.3 * t1)))
+        # Branches on round / slim crowns.
+        if shape in ("round", "slim") and not lod_low:
+            n_branch = spec["branches"]
+            for i in range(n_branch):
+                ang = i * math.tau / n_branch + rng.uniform(-0.3, 0.3)
+                z0 = h * rng.uniform(0.45, 0.78)
+                length = rng.uniform(1.6, 2.6) * size_scale * (0.85 if shape == "slim" else 1.0)
+                rise = rng.uniform(0.35, 0.9) * size_scale
+                x1 = math.cos(ang) * length
+                y1 = math.sin(ang) * length
+                z1 = z0 + rise
+                br = r * 0.45
+                branches.append((0.0, 0.0, z0, x1, y1, z1, br, br * 0.55))
+                clusters.append((x1, y1, z1 + 0.2, rng.uniform(1.15, 1.55) * size_scale, ang, 0.3))
+        if shape == "cone":
+            n_clusters = spec["clusters"] if not lod_low else 6
+            for i in range(n_clusters):
+                t = i / max(n_clusters - 1, 1)
+                z = h * (0.34 + 0.66 * t)
+                ang = i * 2.399 + rng.uniform(-0.2, 0.2)
+                rad = max(0.2, (1.0 - t) * 2.2 + 0.35) * size_scale
+                cx = math.cos(ang) * rad * 0.55
+                cy = math.sin(ang) * rad * 0.55
+                clusters.append((cx, cy, z + 0.2, (1.0 - 0.45 * t) * 1.25 * size_scale, ang, 0.15))
+        elif shape in ("round", "slim"):
+            n_clusters = spec["clusters"] if not lod_low else 4
+            crown_r = (1.9 if shape == "round" else 1.35) * size_scale
+            for i in range(n_clusters):
+                ang = i * 2.399 + rng.uniform(-0.25, 0.25)
+                rad = crown_r * rng.uniform(0.35, 0.95) * (0.55 + 0.45 * (i / n_clusters))
+                cz = h * rng.uniform(0.72, 1.02)
+                clusters.append((math.cos(ang) * rad, math.sin(ang) * rad, cz, rng.uniform(1.15, 1.6) * size_scale, ang, 0.2))
+            clusters.append((0.0, 0.0, h + 0.25, 1.45 * size_scale, 0.0, 0.1))
+
+    return {
+        "species": species,
+        "size": size_name,
+        "lod": "low" if lod_low else "full",
+        "height": round(h, 2),
+        "trunk_radius": round(r, 2),
+        "bark_layer": spec["trunk"],
+        "leaf_layer": spec["leaves"],
+        "segments": [tuple(round(float(v), 3) for v in s) for s in segments],
+        "branches": [tuple(round(float(v), 3) for v in s) for s in branches],
+        "clusters": [tuple(round(float(v), 3) for v in (c[0], c[1], c[2], c[3])) for c in clusters],
+    }
+
+
+def write_tree_manifest() -> None:
+    """Write the tree model catalog next to the overworld pack."""
+    lines = ["// @generated by scripts/generate_overworld_textures.py", "(", f"    lod_distance: {TREE_LOD_DISTANCE},", "    species: ["]
+    for species in TREE_SPECIES:
+        lines.append("        (")
+        lines.append(f'            id: "{species}",')
+        lines.append('            sizes: [')
+        for size_name, _ in TREE_SIZES:
+            for lod_low in (False, True):
+                tree = build_tree(species, size_name, lod_low)
+                lines.append("                TreeModel(")
+                lines.append(f'                    size: "{size_name}",')
+                lines.append(f'                    lod: "{tree["lod"]}",')
+                lines.append(f'                    bark_layer: "{tree["bark_layer"]}",')
+                lines.append(f'                    leaf_layer: "{tree["leaf_layer"]}",')
+                lines.append(f'                    height: {tree["height"]},')
+                lines.append(f'                    trunk_segments: {len(tree["segments"])},')
+                lines.append(f'                    branches: {len(tree["branches"])},')
+                lines.append(f'                    leaf_clusters: {len(tree["clusters"])},')
+                lines.append("                ),")
+        lines.append("            ],")
+        lines.append("        ),")
+    lines.append("    ],")
+    lines.append(")")
+    (OUT / "trees.ron").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("wrote", OUT / "trees.ron")
+
+
+def tree_cards(tree: dict, x0: float, y0: float, z0: float, lod_low: bool, fade: float = 1.0) -> list:
+    """Turn a tree model into crossed card quads for the preview renderer."""
+    bark = LAYER_TEX[(tree["bark_layer"], 0)][0].copy()
+    bark[..., 3] = 255
+    leaf = LAYER_TEX[(tree["leaf_layer"], 0)][0]
+    cards = []
+    up = np.array([0.0, 0.0, 1.0], np.float32)
+
+    def add_segment(p0, p1, r0, r1):
+        p0 = np.array(p0, np.float32) + np.array([x0, y0, z0], np.float32)
+        p1 = np.array(p1, np.float32) + np.array([x0, y0, z0], np.float32)
+        axis = p1 - p0
+        ln = float(np.linalg.norm(axis))
+        if ln < 1e-4:
+            return
+        axis = axis / ln
+        ref = up if abs(float(axis[2])) < 0.95 else np.array([1.0, 0.0, 0.0], np.float32)
+        d1 = np.cross(axis, ref)
+        d1 /= max(float(np.linalg.norm(d1)), 1e-5)
+        d2 = np.cross(axis, d1)
+        # Tapered strip: split the card along the axis into two halves.
+        mid = (p0 + p1) * 0.5
+        rm = (r0 + r1) * 0.5
+        for d in (d1, d2):
+            cards.append({"c": mid, "a": d * rm, "b": axis * (ln * 0.5), "tex": bark, "alpha": False, "shade": 0.92})
+
+    for seg in tree["segments"]:
+        add_segment(seg[0:3], seg[3:6], seg[6], seg[7])
+    if not lod_low:
+        for br in tree["branches"]:
+            add_segment(br[0:3], br[3:6], br[6], br[7])
+    clusters = tree["clusters"]
+    if lod_low:
+        clusters = clusters[::2]
+    for i, cl in enumerate(clusters):
+        c = np.array([x0 + cl[0], y0 + cl[1], z0 + cl[2]], np.float32)
+        s = cl[3] * (1.25 if lod_low else 1.0)
+        # Two crossed vertical cards and one tilted card per leaf cluster.
+        angs = (0.0,) if lod_low else (0.0, math.pi / 3, 2 * math.pi / 3)
+        for ang in angs:
+            a = np.array([math.cos(ang + i * 0.4), math.sin(ang + i * 0.4), 0.08], np.float32) * s
+            cards.append({"c": c, "a": a, "b": up * (s * 0.9), "tex": leaf, "alpha": True, "shade": 0.9 + 0.12 * ((i * 7) % 3) / 2})
+        if not lod_low:
+            a2 = np.array([math.cos(i), math.sin(i), 0.0], np.float32) * s * 0.95
+            b2 = np.array([-math.sin(i), math.cos(i), 0.35], np.float32) * s * 0.85
+            cards.append({"c": c + up * s * 0.15, "a": a2, "b": b2, "tex": leaf, "alpha": True, "shade": 1.0})
+    return cards
 
 
 def render_block_grid() -> None:
@@ -2099,22 +2505,21 @@ def render_block_grid() -> None:
 
 
 def render_scene() -> None:
-    """Preview 2: eye-height view of grass, dirt, stone, path, crops and an oak trunk."""
+    """Preview 2: eye-height view of a small grove: oak, pine, birch, palm and
+    cherry trees, turf, path, crops and crossed plants."""
     load_textures_for_preview()
-    nx, ny, nz = 44, 44, 28
+    nx, ny, nz = 48, 48, 32
     types = np.full((nx, ny, nz), -1, dtype=np.int32)
     grass = BLOCK_INDEX["grass"]
     dirt = BLOCK_INDEX["dirt"]
     stone = BLOCK_INDEX["stone"]
-    log = BLOCK_INDEX["log_oak"]
-    leaves = BLOCK_INDEX["leaves_oak"]
     sand = BLOCK_INDEX["sand"]
     path = BLOCK_INDEX["path"]
     farmland = BLOCK_INDEX["farmland"]
     crop_soil = BLOCK_INDEX["crop_soil"]
 
     def h_at(x, y):
-        base = 5 + 1.4 * math.sin(x * 0.28) * math.cos(y * 0.24) + 0.8 * math.sin((x + y) * 0.17)
+        base = 5 + 1.3 * math.sin(x * 0.26) * math.cos(y * 0.24) + 0.7 * math.sin((x + y) * 0.18)
         return int(round(3 + base))
 
     for x in range(nx):
@@ -2123,90 +2528,83 @@ def render_scene() -> None:
             for z in range(0, min(h, nz)):
                 types[x, y, z] = grass if z == h - 1 else (dirt if z >= h - 3 else stone)
 
-    # Stone outcrop on the right.
-    for x in range(28, 36):
-        for y in range(16, 28):
+    # Stone outcrop far right.
+    for x in range(36, 44):
+        for y in range(30, 40):
             for z in range(0, 13):
-                d = ((x - 32) / 4.5) ** 2 + ((y - 22) / 5.5) ** 2 + ((z - 4) / 7.2) ** 2
+                d = ((x - 40) / 4.0) ** 2 + ((y - 35) / 4.5) ** 2 + ((z - 4) / 7.0) ** 2
                 if d < 1.0:
                     types[x, y, z] = stone if z > 3 else dirt
-    # Raised dirt bank in the middle ground.
-    for x in range(25, 35):
-        for y in range(11, 14):
-            h = h_at(x, y)
-            types[x, y, h] = dirt
-            types[x, y, h + 1] = grass
-    # Oak tree: trunk and canopy.
-    tx, ty = 19, 16
-    base_h = h_at(tx, ty)
-    for z in range(base_h, base_h + 10):
-        for dx in (0, 1):
-            for dy in (0, 1):
-                types[tx + dx, ty + dy, z] = log
-    for x in range(tx - 4, tx + 6):
-        for y in range(ty - 4, ty + 6):
-            for z in range(base_h + 8, base_h + 14):
-                d = ((x - tx - 0.5) / 4.2) ** 2 + ((y - ty - 0.5) / 4.2) ** 2 + ((z - base_h - 10.5) / 3.2) ** 2
-                if d < 1.0 and (x * 7 + y * 13 + z * 5) % 9 != 0:
-                    types[x, y, z] = leaves
-    # Sand patch left, path strip to the bank, crop plot right-front.
-    for x in range(8, 16):
-        for y in range(6, 13):
+    # Sand patch left front, path across the middle, crop plot right front.
+    for x in range(5, 13):
+        for y in range(5, 11):
             types[x, y, h_at(x, y) - 1] = sand
-    for y in range(6, 15):
+    for y in range(4, 26):
         for x in range(20, 23):
             types[x, y, h_at(x, y) - 1] = path
-    for x in range(8, 15):
-        for y in range(14, 19):
+    for x in range(26, 34):
+        for y in range(8, 14):
             h = h_at(x, y)
             types[x, y, h - 1] = farmland
             types[x, y, h] = crop_soil
 
-    # Crossed plant models: grass tufts, flowers, reeds and crops.
+    # Plant tufts, flowers and reeds on grass; crops on the plot.
     plants = []
-    rng = np.random.default_rng(11)
-    for x in range(4, 40):
-        for y in range(4, 40):
-            if (x, y) in ((tx, ty), (tx + 1, ty), (tx, ty + 1), (tx + 1, ty + 1)):
-                continue
-            top = types[x, y, :].max() if np.any(types[x, y, :] >= 0) else -1
-            hz = int(np.argmax(types[x, y, :][::-1] == -1)) if False else None
-            # find top solid z
+    rng = np.random.default_rng(23)
+    for x in range(3, 45):
+        for y in range(3, 45):
             solid_z = np.where(types[x, y, :] >= 0)[0]
             if len(solid_z) == 0 or solid_z.max() + 1 >= nz:
                 continue
             zt = int(solid_z.max())
             surf = int(types[x, y, zt])
             if surf == farmland:
-                if 8 <= x < 14 and 14 <= y < 18:
+                if 26 <= x < 33 and 8 <= y < 13:
                     plants.append((x, y, zt + 1, "crop"))
                 continue
             if surf != grass:
                 continue
             r = rng.random()
-            if r < 0.14:
+            if r < 0.16:
                 plants.append((x, y, zt + 1, "grass"))
-            elif r < 0.19:
+            elif r < 0.21:
                 plants.append((x, y, zt + 1, "flower"))
-            elif r < 0.22 and 2 <= x <= 6 and 12 <= y <= 22:
+            elif r < 0.24 and 4 <= x <= 8 and 12 <= y <= 24:
                 plants.append((x, y, zt + 1, "reed"))
-            elif r < 0.24:
-                plants.append((x, y, zt + 1, "grass"))
 
-    cam_z = h_at(22, 6) + 1.75
+    # Small grove: oak, pine, birch, palm and cherry, each in another size.
+    grove = [
+        ("oak", "large", 14, 15),
+        ("oak", "small", 10, 22),
+        ("pine", "large", 32, 30),
+        ("pine", "medium", 38, 24),
+        ("birch", "medium", 15, 32),
+        ("birch", "small", 11, 36),
+        ("palm", "medium", 38, 12),
+        ("cherry", "large", 28, 19),
+        ("cherry", "small", 34, 17),
+    ]
+    cards = []
+    for species, size_name, tx, ty in grove:
+        tree = build_tree(species, size_name, lod_low=False)
+        base_z = h_at(tx, ty)
+        cards += tree_cards(tree, tx + 0.5, ty + 0.5, float(base_z), lod_low=False)
+
+    cam_z = h_at(22, 3) + 1.75
     img = render_voxels(
         types,
-        eye=(22.0, 6.0, cam_z),
-        target=(23.0, 20.0, cam_z - 1.4),
+        eye=(22.0, 3.0, cam_z),
+        target=(24.0, 22.0, cam_z - 1.0),
         width=1600, height=1000,
-        fov_deg=62,
+        fov_deg=64,
         sun=(0.42, -0.48, 0.76),
         sky_top=(0.30, 0.50, 0.86),
         sky_horizon=(0.74, 0.84, 0.94),
-        fog_density=0.012,
+        fog_density=0.011,
         plants=plants,
+        cards=cards,
     )
-    out = _title(img, "Amalgam overworld block textures - eye-height scene: grass, dirt, stone, path, crops, oak trunk and crossed plant models")
+    out = _title(img, "Amalgam overworld block textures - eye-height grove: oak, pine, birch, palm and cherry trees, turf, path, crops and crossed plants")
     out.save(PREVIEWS / "overworld_scene_preview.png", optimize=True)
     print("wrote", PREVIEWS / "overworld_scene_preview.png")
 
@@ -2249,6 +2647,7 @@ def main() -> None:
     if not args.previews:
         generate_textures()
         write_plant_textures()
+        write_tree_manifest()
     if not args.textures:
         PREVIEWS.mkdir(parents=True, exist_ok=True)
         render_block_grid()
