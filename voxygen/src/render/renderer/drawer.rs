@@ -9,7 +9,7 @@ use super::{
         pipelines::{
             AtlasTextures, FigureSpriteAtlasData, GlobalsBindGroup, TerrainAtlasData, blit, bloom,
             clouds, debug, figure, fluid, lod_object, lod_terrain, particle, rope, shadow, skybox,
-            sprite, terrain, trail, ui,
+            sprite, terrain, trail, tree, ui,
         },
     },
     Renderer, ShadowMap, ShadowMapRenderer,
@@ -1126,6 +1126,14 @@ impl<'pass> FirstPassDrawer<'pass> {
         LodObjectDrawer { render_pass }
     }
 
+    pub fn draw_trees(&mut self) -> TreeDrawer<'_, 'pass> {
+        let mut render_pass = self.render_pass.scope("trees");
+
+        render_pass.set_pipeline(&self.pipelines.tree.pipeline);
+
+        TreeDrawer { render_pass }
+    }
+
     pub fn draw_fluid(&mut self) -> FluidDrawer<'_, 'pass> {
         let mut render_pass = self.render_pass.scope("fluid");
 
@@ -1347,6 +1355,24 @@ impl<'pass_ref, 'pass: 'pass_ref> LodObjectDrawer<'pass_ref, 'pass> {
             .set_vertex_buffer(1, instances.buf().slice(..));
         self.render_pass
             .draw(0..model.len() as u32, 0..instances.count() as u32);
+    }
+}
+
+#[must_use]
+pub struct TreeDrawer<'pass_ref, 'pass: 'pass_ref> {
+    render_pass: Scope<'pass_ref, wgpu::RenderPass<'pass>>,
+}
+
+impl<'pass_ref, 'pass: 'pass_ref> TreeDrawer<'pass_ref, 'pass> {
+    pub fn draw<'data: 'pass>(
+        &mut self,
+        model: &'data Model<tree::Vertex>,
+        textures: &'data tree::TreeTexturesBindGroup,
+    ) {
+        self.render_pass
+            .set_bind_group(2, &textures.bind_group, &[]);
+        self.render_pass.set_vertex_buffer(0, model.buf().slice(..));
+        self.render_pass.draw(0..model.len() as u32, 0..1);
     }
 }
 

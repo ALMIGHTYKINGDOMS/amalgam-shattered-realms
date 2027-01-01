@@ -357,6 +357,60 @@ pub fn build_overworld_atlas_images(
     Ok([albedo, normal, roughness])
 }
 
+// ---------------------------------------------------------------------------
+// Tree card atlas (leaf and bark layers).
+// ---------------------------------------------------------------------------
+
+/// Leaf layer ids in atlas slot order. Tree card vertices store the slot.
+pub const TREE_LEAF_LAYERS: [&str; 4] = ["leaves_oak", "leaves_pine", "leaves_cherry", "leaves_palm"];
+/// Bark layer ids in atlas slot order, after the leaf slots.
+pub const TREE_BARK_LAYERS: [&str; 4] = ["log_oak", "log_pine", "log_birch", "log_palm"];
+pub const TREE_ATLAS_COLUMNS: u32 = 2;
+pub const TREE_ATLAS_ROWS: u32 = 2;
+pub const TREE_ATLAS_TILE: u32 = 256;
+
+fn build_layer_atlas(
+    pack: &OverworldTexturePack,
+    layer_ids: &[&str],
+) -> Result<image::RgbaImage, String> {
+    let tile = TREE_ATLAS_TILE;
+    let mut atlas = image::RgbaImage::new(TREE_ATLAS_COLUMNS * tile, TREE_ATLAS_ROWS * tile);
+    for (i, id) in layer_ids.iter().enumerate() {
+        let layer = pack
+            .layers
+            .iter()
+            .find(|l| l.id == *id)
+            .ok_or_else(|| format!("Tree atlas is missing layer '{id}'"))?;
+        let img = assets::Image::load(&layer.albedo)
+            .map_err(|err| format!("Could not load tree layer '{}': {err}", layer.id))?
+            .read()
+            .to_image()
+            .to_rgba8();
+        let img = if img.width() != tile || img.height() != tile {
+            image::imageops::resize(&img, tile, tile, image::imageops::FilterType::CatmullRom)
+        } else {
+            img
+        };
+        let ox = (i as u32 % TREE_ATLAS_COLUMNS) * tile;
+        let oy = (i as u32 / TREE_ATLAS_COLUMNS) * tile;
+        for y in 0..tile {
+            for x in 0..tile {
+                atlas.put_pixel(ox + x, oy + y, *img.get_pixel(x, y));
+            }
+        }
+    }
+    Ok(atlas)
+}
+
+/// Build the leaf and bark card atlases. If anything is missing, returns an
+/// error so the caller can fall back to block trees.
+pub fn build_tree_atlases() -> Result<(image::RgbaImage, image::RgbaImage), String> {
+    let pack = OverworldTexturePack::load()?;
+    let leaf = build_layer_atlas(&pack, &TREE_LEAF_LAYERS)?;
+    let bark = build_layer_atlas(&pack, &TREE_BARK_LAYERS)?;
+    Ok((leaf, bark))
+}
+
 /// Terrain atlas images plus whether the old fallback pack was used.
 pub struct TerrainAtlas {
     pub images: [image::RgbaImage; 3],

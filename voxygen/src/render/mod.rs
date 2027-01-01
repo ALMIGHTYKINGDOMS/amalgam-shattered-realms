@@ -40,6 +40,7 @@ pub use self::{
             VERT_PAGE_SIZE as SPRITE_VERT_PAGE_SIZE, Vertex as SpriteVertex,
         },
         terrain::{Locals as TerrainLocals, TerrainLayout, Vertex as TerrainVertex},
+        tree::Vertex as TreeVertex,
         trail::Vertex as TrailVertex,
         ui::{
             BoundLocals as UiBoundLocals, Locals as UiLocals, Mode as UiMode,
@@ -54,7 +55,7 @@ pub use self::{
             DebugDrawer, DebugShadowDrawer, Drawer, FigureDrawer, FigureShadowDrawer,
             FirstPassDrawer, ParticleDrawer, PreparedUiDrawer, ShadowPassDrawer, SpriteDrawer,
             TerrainDrawer, TerrainShadowDrawer, ThirdPassDrawer, TrailDrawer,
-            TransparentPassDrawer, UI_PREMULTIPLY_PASS, UiDrawer, VolumetricPassDrawer,
+            TransparentPassDrawer, TreeDrawer, UI_PREMULTIPLY_PASS, UiDrawer, VolumetricPassDrawer,
         },
     },
     texture::Texture,

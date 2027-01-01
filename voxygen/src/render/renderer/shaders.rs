@@ -64,6 +64,8 @@ impl Asset for Shaders {
             "rope-frag",
             "terrain-vert",
             "terrain-frag",
+            "tree-vert",
+            "tree-frag",
             "fluid-vert",
             "fluid-frag.cheap",
             "fluid-frag.shiny",

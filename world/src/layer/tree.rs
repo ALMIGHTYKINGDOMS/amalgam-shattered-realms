@@ -30,6 +30,10 @@ lazy_static! {
         Structure::load_group("trees.swamp_trees");
 }
 
+/// Height in blocks of the real trunk kept for a modelled tree. The rest of
+/// the old block tree is left out so the client card model is not drawn twice.
+const MODELED_TRUNK_HEIGHT: i32 = 4;
+
 static MODEL_RAND: RandomPerm = RandomPerm::new(0xDB21C052);
 static UNIT_CHOOSER: UnitChooser = UnitChooser::new(0x700F4EC7);
 static QUIRKY_RAND: RandomPerm = RandomPerm::new(0xA634460F);
@@ -79,6 +83,7 @@ pub fn apply_trees_to(
         seed: u32,
         units: (Vec2<i32>, Vec2<i32>),
         lights: bool,
+        modeled_species: Option<&'static str>,
     }
 
     let info = canvas.info();
@@ -102,8 +107,15 @@ pub fn apply_trees_to(
                 return None;
             }
 
+            let modeled_species = match forest_kind {
+                ForestKind::Oak => Some("oak"),
+                _ => None,
+            }
+            .filter(|species| common::overworld_trees::has_model(species));
+
             Some(Tree {
                 pos: Vec3::new(wpos.x, wpos.y, col.alt as i32),
+                modeled_species,
                 model: 'model: {
                     let models: AssetHandle<_> = match forest_kind {
                         ForestKind::Oak if QUIRKY_RAND.chance(seed + 1, 1.0 / 16.0) => *OAK_STUMPS,
@@ -288,6 +300,22 @@ pub fn apply_trees_to(
                     &Vec2::new(tree.units.0, tree.units.1),
                 )
                 .map(|(block, sprite_cfg, _entity_path)| {
+                    let mut block = block;
+                    if let Some(species) = tree.modeled_species {
+                        let is_leaf = block.kind() == BlockKind::Leaves;
+                        let is_wood = block.kind() == BlockKind::Wood;
+                        let z_rel = wpos.z - tree.pos.z;
+                        // Leave leaves and the upper old tree out: the client
+                        // draws the card model for this species.
+                        if is_leaf || (is_wood && z_rel >= MODELED_TRUNK_HEIGHT) {
+                            return;
+                        }
+                        if is_wood && let Some((kind, color)) =
+                            common::overworld_trees::trunk_marker(species)
+                        {
+                            block = Block::new(kind, color);
+                        }
+                    }
                     // Add lights to the tree
                     if tree.lights
                         && last_block.is_air()

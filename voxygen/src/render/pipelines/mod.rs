@@ -15,6 +15,7 @@ pub mod skybox;
 pub mod sprite;
 pub mod terrain;
 pub mod trail;
+pub mod tree;
 pub mod ui;
 
 use super::{Consts, Renderer, Texture};

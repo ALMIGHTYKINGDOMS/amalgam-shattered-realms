@@ -9,6 +9,7 @@ pub mod smoke_cycle;
 pub mod terrain;
 pub mod tether;
 pub mod trail;
+pub mod trees;
 
 use std::collections::HashSet;
 
@@ -109,6 +110,7 @@ pub struct Scene {
 
     skybox: Skybox,
     terrain: Terrain<TerrainChunk>,
+    trees: trees::Trees,
     pub debug: Debug,
     pub lod: Lod,
     loaded_distance: f32,
@@ -341,6 +343,7 @@ impl Scene {
         let globals_bind_group = renderer.bind_globals(&data, lod.get_data());
 
         let terrain = Terrain::new(renderer, &data, lod.get_data(), sprite_render_context);
+        let trees = trees::Trees::new(renderer);
 
         let camera_mode = match client.presence() {
             Some(comp::PresenceKind::Spectator) => CameraMode::Freefly,
@@ -360,6 +363,7 @@ impl Scene {
                 model: renderer.create_model(&create_skybox_mesh()).unwrap(),
             },
             terrain,
+            trees,
             debug: Debug::new(),
             lod,
             loaded_distance: 0.0,
@@ -402,6 +406,9 @@ impl Scene {
 
     /// Get a reference to the scene's particle manager.
     pub fn particle_mgr(&self) -> &ParticleMgr { &self.particle_mgr }
+
+    /// Get a mutable reference to the scene's particle manager.
+    pub fn particle_mgr_mut(&mut self) -> &mut ParticleMgr { &mut self.particle_mgr }
 
     /// Get a reference to the scene's trail manager.
     pub fn trail_mgr(&self) -> &TrailMgr { &self.trail_mgr }
@@ -1045,6 +1052,14 @@ impl Scene {
             &self.camera,
         );
 
+        // Maintain the modelled tree cards.
+        self.trees.maintain(
+            renderer,
+            &scene_data.state.terrain(),
+            focus_pos,
+            settings.graphics.tree_models_enabled,
+        );
+
         // Maintain the figures.
         let _figure_bounds = self.figure_mgr.maintain(
             renderer,
@@ -1570,6 +1585,9 @@ impl Scene {
             );
 
             self.lod.render(&mut first_pass, culling_mode);
+
+            // Draw modelled tree cards in the normal scene order.
+            self.trees.render(&mut first_pass);
 
             // Render the skybox.
             first_pass.draw_skybox(&self.skybox.model);

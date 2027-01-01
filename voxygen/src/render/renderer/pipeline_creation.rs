@@ -9,7 +9,7 @@ use super::{
         ReflectionMode, RenderError, ShadowMode,
         pipelines::{
             blit, bloom, clouds, debug, figure, fluid, lod_object, lod_terrain, particle,
-            postprocess, rope, shadow, skybox, sprite, terrain, trail, ui,
+            postprocess, rope, shadow, skybox, sprite, terrain, trail, tree, ui,
         },
     },
     ImmutableLayouts, Layouts,
@@ -37,6 +37,7 @@ pub struct Pipelines {
     pub sprite: sprite::SpritePipeline,
     pub lod_object: lod_object::LodObjectPipeline,
     pub terrain: terrain::TerrainPipeline,
+    pub tree: tree::TreePipeline,
     pub ui: ui::UiPipeline,
     pub premultiply_alpha: ui::PremultiplyAlphaPipeline,
     pub blit: blit::BlitPipeline,
@@ -61,6 +62,7 @@ pub struct IngamePipelines {
     sprite: sprite::SpritePipeline,
     lod_object: lod_object::LodObjectPipeline,
     terrain: terrain::TerrainPipeline,
+    tree: tree::TreePipeline,
 }
 
 pub struct ShadowPipelines {
@@ -108,6 +110,7 @@ impl Pipelines {
             sprite: ingame.sprite,
             lod_object: ingame.lod_object,
             terrain: ingame.terrain,
+            tree: ingame.tree,
             ui: interface.ui,
             premultiply_alpha: interface.premultiply_alpha,
             blit: interface.blit,
@@ -125,6 +128,8 @@ struct ShaderModules {
     figure_frag: wgpu::ShaderModule,
     terrain_vert: wgpu::ShaderModule,
     terrain_frag: wgpu::ShaderModule,
+    tree_vert: wgpu::ShaderModule,
+    tree_frag: wgpu::ShaderModule,
     fluid_vert: wgpu::ShaderModule,
     fluid_frag: wgpu::ShaderModule,
     sprite_vert: wgpu::ShaderModule,
@@ -352,6 +357,8 @@ impl ShaderModules {
             figure_frag: create_shader("figure-frag", ShaderStage::Fragment, &[])?,
             terrain_vert: create_shader("terrain-vert", ShaderStage::Vertex, &[])?,
             terrain_frag: create_shader("terrain-frag", ShaderStage::Fragment, &[])?,
+            tree_vert: create_shader("tree-vert", ShaderStage::Vertex, &[])?,
+            tree_frag: create_shader("tree-frag", ShaderStage::Fragment, &[])?,
             fluid_vert: create_shader("fluid-vert", ShaderStage::Vertex, &[])?,
             fluid_frag: create_shader(&selected_fluid_shader, ShaderStage::Fragment, &[])?,
             sprite_vert: create_shader("sprite-vert", ShaderStage::Vertex, &["WRITE_DEPTH"])?,
@@ -613,6 +620,21 @@ fn register_create_ingame_and_shadow_pipelines(
             )
         },
         "terrain pipeline creation",
+    );
+    // Pipeline for rendering tree cards
+    let tree = tasks.register(
+        move |needs| {
+            tree::TreePipeline::new(
+                needs.device,
+                &needs.shaders.tree_vert,
+                &needs.shaders.tree_frag,
+                &needs.layouts.global,
+                &needs.layouts.tree,
+                format,
+                needs.pipeline_modes,
+            )
+        },
+        "tree pipeline creation",
     );
     // Pipeline for rendering fluids
     let fluid = tasks.register(
@@ -888,6 +910,7 @@ fn register_create_ingame_and_shadow_pipelines(
             sprite: sprite.resolve(),
             lod_object: lod_object.resolve(),
             terrain: terrain.resolve(),
+            tree: tree.resolve(),
             // player_shadow_pipeline: player_shadow_pipeline.resolve(),
         },
         // TODO: If these are ever actually optionally done, ideally they will not be counted as

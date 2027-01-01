@@ -62,6 +62,9 @@ pub struct GraphicsSettings {
     pub fullscreen: FullScreenSettings,
     pub lod_detail: u32,
     pub look_mode: LookMode,
+    /// Draw the modelled tree cards for species that have a model. When off,
+    /// the old block trees are used.
+    pub tree_models_enabled: bool,
 }
 
 impl Default for GraphicsSettings {
@@ -89,6 +92,7 @@ impl Default for GraphicsSettings {
             fullscreen: FullScreenSettings::default(),
             lod_detail: 300,
             look_mode: LookMode::Classic,
+            tree_models_enabled: true,
         }
     }
 }

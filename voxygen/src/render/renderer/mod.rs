@@ -28,7 +28,7 @@ use super::{
     model::{DynamicModel, Model},
     pipelines::{
         GlobalsBindGroup, GlobalsLayouts, ShadowTexturesBindGroup, blit, bloom, clouds, debug,
-        figure, postprocess, rain_occlusion, rope, shadow, sprite, terrain, ui,
+        figure, postprocess, rain_occlusion, rope, shadow, sprite, terrain, tree, ui,
     },
     texture::Texture,
 };
@@ -53,6 +53,7 @@ struct ImmutableLayouts {
     rain_occlusion: rain_occlusion::RainOcclusionLayout,
     sprite: sprite::SpriteLayout,
     terrain: terrain::TerrainLayout,
+    tree: tree::TreeLayout,
     rope: rope::RopeLayout,
     clouds: clouds::CloudsLayout,
     bloom: bloom::BloomLayout,
@@ -461,6 +462,7 @@ impl Renderer {
             let rain_occlusion = rain_occlusion::RainOcclusionLayout::new(&device);
             let sprite = sprite::SpriteLayout::new(&device);
             let terrain = terrain::TerrainLayout::new(&device);
+            let tree = tree::TreeLayout::new(&device);
             let rope = rope::RopeLayout::new(&device);
             let clouds = clouds::CloudsLayout::new(&device);
             let bloom = bloom::BloomLayout::new(&device);
@@ -481,6 +483,7 @@ impl Renderer {
                 rain_occlusion,
                 sprite,
                 terrain,
+                tree,
                 rope,
                 clouds,
                 bloom,
@@ -1466,6 +1469,15 @@ impl Renderer {
     pub fn create_sprite_verts(&mut self, mesh: Mesh<sprite::Vertex>) -> sprite::SpriteVerts {
         self.ensure_sufficient_index_length::<sprite::Vertex>(sprite::VERT_PAGE_SIZE as usize);
         sprite::create_verts_buffer(&self.device, mesh)
+    }
+
+    /// Bind the leaf and bark tree card atlases.
+    pub fn bind_tree_textures(
+        &self,
+        leaf: &Texture,
+        bark: &Texture,
+    ) -> tree::TreeTexturesBindGroup {
+        self.layouts.immutable.tree.bind_textures(&self.device, leaf, bark)
     }
 
     /// Create a new model from the provided mesh.
