@@ -212,7 +212,12 @@ mod tests {
 
     #[test]
     fn story_store_walks_chain_and_keeps_stage_per_player() {
-        let path = std::env::temp_dir().join(format!(
+        let dir = std::env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target"))
+            .join("amalgam-test-tmp");
+        fs::create_dir_all(&dir).expect("create story test folder");
+        let path = dir.join(format!(
             "amalgam_hearthwake_story_{}.json",
             std::process::id()
         ));
