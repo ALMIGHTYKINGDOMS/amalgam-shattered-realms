@@ -10752,7 +10752,8 @@ map: {
         Simple("common.items.realm.trinkets.the_unmade_back"): "common-items-realm-trinket-the_unmade_back",
         Simple("common.items.realm.nodes.the_unmade_node"): "common-items-realm-node-the_unmade_node",
         // <<< REALM_ART_ITEMS
-        // >>> OCEAN_DEEP_SIMPLE_ITEMS
+        // >>> FISHING_ITEMS
+
         Simple("common.items.food.fish.river_minnow"): "fish-river_minnow",
         Simple("common.items.food.fish.river_minnow_cooked"): "fish-river_minnow_cooked",
         Simple("common.items.food.fish.river_perch"): "fish-river_perch",
@@ -10783,6 +10784,9 @@ map: {
         Simple("common.items.food.fish.glow_loach_cooked"): "fish-glow_loach_cooked",
         Simple("common.items.food.fish.abyssal_eel"): "fish-abyssal_eel",
         Simple("common.items.food.fish.abyssal_eel_cooked"): "fish-abyssal_eel_cooked",
+            // <<< FISHING_ITEMS
+
+        // >>> OVERWORLD_LIBRARY_PORTALS_ANIMALS
         Simple("common.items.recipes.overworld_library"): "overworld-library-recipes",
         Simple("common.items.overworld_library.stone_slab"): "overworld-library-stone_slab",
         Simple("common.items.overworld_library.stone_stair"): "overworld-library-stone_stair",
@@ -11712,6 +11716,209 @@ map: {
         Simple("common.items.overworld_library.sulfur_brick_slab"): "overworld-library-sulfur_brick_slab",
         Simple("common.items.overworld_library.sulfur_brick_stair"): "overworld-library-sulfur_brick_stair",
         Simple("common.items.overworld_library.sulfur_brick_wall"): "overworld-library-sulfur_brick_wall",
+        Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
+        Simple("common.items.realm_portals.cinderfall_marches_frame"): "realm-portals-cinderfall_marches-frame",
+        Simple("common.items.realm_portals.broken_throne_frame"): "realm-portals-broken_throne-frame",
+        Simple("common.items.realm_portals.new_dawn_frame"): "realm-portals-new_dawn-frame",
+        Simple("common.items.realm_portals.drowned_meridian_frame"): "realm-portals-drowned_meridian-frame",
+        Simple("common.items.realm_portals.stormfall_crags_frame"): "realm-portals-stormfall_crags-frame",
+        Simple("common.items.realm_portals.frostmere_expanse_frame"): "realm-portals-frostmere_expanse-frame",
+        Simple("common.items.realm_portals.emberwaste_caldera_frame"): "realm-portals-emberwaste_caldera-frame",
+        Simple("common.items.realm_portals.starfall_steppe_frame"): "realm-portals-starfall_steppe-frame",
+        Simple("common.items.realm_portals.the_unmade_frame"): "realm-portals-the_unmade-frame",
+        Simple("common.items.realm_portals.rune_stone"): "realm-portals-rune_stone",
+        Simple("common.items.recipes.realm_portals"): "recipe-realm-portals",
+        Simple("common.items.food.milk"): "animal-milk",
+        Simple("common.items.food.egg"): "animal-egg",
+        Simple("common.items.utility.farm_bucket"): "animal-bucket",
+        Simple("common.items.utility.farm_shears"): "animal-shears",
+        Simple("common.items.utility.farm_saddle"): "animal-saddle",
+        Simple("common.items.utility.milk_bucket"): "animal-milk_bucket",
+        // >>> GENERATED_NAVY_BASE_ITEMS
+        Simple(
+            "common.items.armor.mail.lodestone.chest",
+        ): "common-items-armor-mail-lodestone-chest",
+        Simple(
+            "common.items.armor.mail.lodestone.foot",
+        ): "common-items-armor-mail-lodestone-foot",
+        Simple(
+            "common.items.armor.mail.lodestone.hand",
+        ): "common-items-armor-mail-lodestone-hand",
+        Simple(
+            "common.items.armor.mail.lodestone.head",
+        ): "common-items-armor-mail-lodestone-head",
+        Simple(
+            "common.items.armor.mail.lodestone.pants",
+        ): "common-items-armor-mail-lodestone-pants",
+        Simple(
+            "common.items.armor.mail.velorite.chest",
+        ): "common-items-armor-mail-velorite-chest",
+        Simple(
+            "common.items.armor.mail.velorite.foot",
+        ): "common-items-armor-mail-velorite-foot",
+        Simple(
+            "common.items.armor.mail.velorite.hand",
+        ): "common-items-armor-mail-velorite-hand",
+        Simple(
+            "common.items.armor.mail.velorite.head",
+        ): "common-items-armor-mail-velorite-head",
+        Simple(
+            "common.items.armor.mail.velorite.pants",
+        ): "common-items-armor-mail-velorite-pants",
+        Simple(
+            "common.items.mineral.ingot.lodestone",
+        ): "common-items-mineral-ingot-lodestone",
+        Simple(
+            "common.items.mineral.ingot.velorite",
+        ): "common-items-mineral-ingot-velorite",
+        Simple(
+            "common.items.recipes.fishing",
+        ): "common-items-recipes-fishing",
+        Simple(
+            "common.items.recipes.overworld_crafting",
+        ): "common-items-recipes-overworld_crafting",
+        Simple(
+            "common.items.recipes.armor.lodestone",
+        ): "common-items-recipes-armor-lodestone",
+        Simple(
+            "common.items.recipes.armor.velorite",
+        ): "common-items-recipes-armor-velorite",
+        Simple(
+            "common.items.weapons.arrow.cobalt_arrow",
+        ): "common-items-weapons-arrow-cobalt_arrow",
+        Simple(
+            "common.items.weapons.arrow.iron_arrow",
+        ): "common-items-weapons-arrow-iron_arrow",
+        Simple(
+            "common.items.weapons.arrow.steel_arrow",
+        ): "common-items-weapons-arrow-steel_arrow",
+        Simple(
+            "common.items.weapons.bow.bloodstone_bow",
+        ): "common-items-weapons-bow-bloodstone_bow",
+        Simple(
+            "common.items.weapons.bow.cobalt_bow",
+        ): "common-items-weapons-bow-cobalt_bow",
+        Simple(
+            "common.items.weapons.bow.iron_bow",
+        ): "common-items-weapons-bow-iron_bow",
+        Simple(
+            "common.items.weapons.bow.lodestone_bow",
+        ): "common-items-weapons-bow-lodestone_bow",
+        Simple(
+            "common.items.weapons.bow.steel_bow",
+        ): "common-items-weapons-bow-steel_bow",
+        Simple(
+            "common.items.weapons.bow.velorite_bow",
+        ): "common-items-weapons-bow-velorite_bow",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_amethyst",
+        ): "common-items-weapons-staff-bloodstone_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_emerald",
+        ): "common-items-weapons-staff-bloodstone_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_ruby",
+        ): "common-items-weapons-staff-bloodstone_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_sapphire",
+        ): "common-items-weapons-staff-bloodstone_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.bloodstone_staff_topaz",
+        ): "common-items-weapons-staff-bloodstone_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_amethyst",
+        ): "common-items-weapons-staff-cobalt_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_emerald",
+        ): "common-items-weapons-staff-cobalt_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_ruby",
+        ): "common-items-weapons-staff-cobalt_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_sapphire",
+        ): "common-items-weapons-staff-cobalt_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.cobalt_staff_topaz",
+        ): "common-items-weapons-staff-cobalt_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.iron_staff_amethyst",
+        ): "common-items-weapons-staff-iron_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.iron_staff_emerald",
+        ): "common-items-weapons-staff-iron_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.iron_staff_ruby",
+        ): "common-items-weapons-staff-iron_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.iron_staff_sapphire",
+        ): "common-items-weapons-staff-iron_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.iron_staff_topaz",
+        ): "common-items-weapons-staff-iron_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_amethyst",
+        ): "common-items-weapons-staff-lodestone_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_emerald",
+        ): "common-items-weapons-staff-lodestone_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_ruby",
+        ): "common-items-weapons-staff-lodestone_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_sapphire",
+        ): "common-items-weapons-staff-lodestone_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.lodestone_staff_topaz",
+        ): "common-items-weapons-staff-lodestone_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.steel_staff_amethyst",
+        ): "common-items-weapons-staff-steel_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.steel_staff_emerald",
+        ): "common-items-weapons-staff-steel_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.steel_staff_ruby",
+        ): "common-items-weapons-staff-steel_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.steel_staff_sapphire",
+        ): "common-items-weapons-staff-steel_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.steel_staff_topaz",
+        ): "common-items-weapons-staff-steel_staff_topaz",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_amethyst",
+        ): "common-items-weapons-staff-velorite_staff_amethyst",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_emerald",
+        ): "common-items-weapons-staff-velorite_staff_emerald",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_ruby",
+        ): "common-items-weapons-staff-velorite_staff_ruby",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_sapphire",
+        ): "common-items-weapons-staff-velorite_staff_sapphire",
+        Simple(
+            "common.items.weapons.staff.velorite_staff_topaz",
+        ): "common-items-weapons-staff-velorite_staff_topaz",
+        Simple(
+            "common.items.weapons.sword.bloodstone_sword",
+        ): "common-items-weapons-sword-bloodstone_sword",
+        Simple(
+            "common.items.weapons.sword.cobalt_sword",
+        ): "common-items-weapons-sword-cobalt_sword",
+        Simple(
+            "common.items.weapons.sword.iron_sword",
+        ): "common-items-weapons-sword-iron_sword",
+        Simple(
+            "common.items.weapons.sword.lodestone_sword",
+        ): "common-items-weapons-sword-lodestone_sword",
+        Simple(
+            "common.items.weapons.sword.steel_sword",
+        ): "common-items-weapons-sword-steel_sword",
+        Simple(
+            "common.items.weapons.sword.velorite_sword",
+        ): "common-items-weapons-sword-velorite_sword",
+        // >>> OCEAN_DEEP_SIMPLE_ITEMS
         Simple("common.items.recipes.ocean"): "recipe-ocean",
         Simple("common.items.ocean.blocks.reef_rock"): "ocean-blocks-reef-rock",
         Simple("common.items.ocean.blocks.brain_coral_block"): "ocean-blocks-brain-coral-block",
@@ -11768,24 +11975,6 @@ map: {
         Simple("common.items.ocean.dive_finds.legendary_abyss_king"): "ocean-life-legendary-abyss-king",
         Simple("common.items.ocean.dive_finds.legendary_tide_oracle"): "ocean-life-legendary-tide-oracle",
         Simple("common.items.ocean.tools.treasure_map"): "ocean-life-treasure-map",
-        Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
-        Simple("common.items.realm_portals.cinderfall_marches_frame"): "realm-portals-cinderfall_marches-frame",
-        Simple("common.items.realm_portals.broken_throne_frame"): "realm-portals-broken_throne-frame",
-        Simple("common.items.realm_portals.new_dawn_frame"): "realm-portals-new_dawn-frame",
-        Simple("common.items.realm_portals.drowned_meridian_frame"): "realm-portals-drowned_meridian-frame",
-        Simple("common.items.realm_portals.stormfall_crags_frame"): "realm-portals-stormfall_crags-frame",
-        Simple("common.items.realm_portals.frostmere_expanse_frame"): "realm-portals-frostmere_expanse-frame",
-        Simple("common.items.realm_portals.emberwaste_caldera_frame"): "realm-portals-emberwaste_caldera-frame",
-        Simple("common.items.realm_portals.starfall_steppe_frame"): "realm-portals-starfall_steppe-frame",
-        Simple("common.items.realm_portals.the_unmade_frame"): "realm-portals-the_unmade-frame",
-        Simple("common.items.realm_portals.rune_stone"): "realm-portals-rune_stone",
-        Simple("common.items.recipes.realm_portals"): "recipe-realm-portals",
-        Simple("common.items.food.milk"): "animal-milk",
-        Simple("common.items.food.egg"): "animal-egg",
-        Simple("common.items.utility.farm_bucket"): "animal-bucket",
-        Simple("common.items.utility.farm_shears"): "animal-shears",
-        Simple("common.items.utility.farm_saddle"): "animal-saddle",
-        Simple("common.items.utility.milk_bucket"): "animal-milk_bucket",
         // <<< OCEAN_DEEP_SIMPLE_ITEMS
     // >>> OCEAN_LIFE
     // <<< OCEAN_LIFE
@@ -12097,15 +12286,5 @@ map: {
             "common.items.modular.weapon.primary.hammer.hammer",
             One,
         ): "fragment-hammer-hammer-1h",
-
-
-    
-
-
-
-
-
-
-
-},
+    },
 )

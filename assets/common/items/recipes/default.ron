@@ -552,6 +552,9 @@ ItemDef(
             "ow_armor_witch_pants",
             "ow_armor_witch_shoulder",
             // <<< OVERWORLD_CRAFTING
+            "animal_bucket",
+            "animal_saddle",
+            "animal_shears",
         ],
     ),
     quality: Common,

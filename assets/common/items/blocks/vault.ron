@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Vault",
+    legacy_description: "An iron vault. Holds the most stacks of goods for a kingdom.",
+    kind: Block((
+        block: (kind: Air, data: (2, 0, 214)),
+        require_replaceable_target: true,
+    )),
+    quality: High,
+    tags: [],
+)
