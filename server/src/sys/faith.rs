@@ -77,7 +77,7 @@ impl<'a> System<'a> for Sys {
             if health.is_dead {
                 continue;
             }
-            let Some(buffs) = buffs.get_mut(entity) else {
+            let Some(mut buffs) = buffs.get_mut(entity) else {
                 continue;
             };
             let state = faiths.state(player.uuid());
