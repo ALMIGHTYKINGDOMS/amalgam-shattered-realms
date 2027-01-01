@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// An armoured forge-keeper with a burning heart.
+(
+    name: Automatic,
+    body: RandomWith("haniwa_general"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.forge_heart_warden"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

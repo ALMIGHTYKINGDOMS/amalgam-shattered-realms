@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Kiln-Wraith Ember",
+    legacy_description: "A cold-smoking ember left by the Kiln-Wraith of the Hearthwake wilds.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

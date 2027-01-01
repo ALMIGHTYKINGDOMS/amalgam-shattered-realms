@@ -472,8 +472,15 @@ pub fn delve_room_enemy_count(def: &DelveDef, room_index: usize) -> usize {
     DELVE_MIN_ENEMIES + (roll as usize % (DELVE_MAX_ENEMIES - DELVE_MIN_ENEMIES + 1))
 }
 
-/// The realm's mini-boss row used at the end of a delve.
+/// The realm's mini-boss row used at the end of a delve. The Hearthwake
+/// tier 50 delve uses the Forge-Heart Warden, its own delve-end boss.
 fn delve_boss_row(def: &DelveDef) -> &'static crate::bosses::BossDef {
+    if def.realm == crate::bosses::REALM_HEARTHWAKE
+        && dungeon_for_delve(def.id).is_some_and(|row| row.floors == 50)
+        && let Some(boss) = BOSSES.iter().find(|boss| boss.id == "forge_heart_warden")
+    {
+        return boss;
+    }
     BOSSES
         .iter()
         .find(|boss| boss.realm == def.realm && boss.kind == crate::bosses::BossKind::MiniBoss)

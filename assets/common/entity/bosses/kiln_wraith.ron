@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// A smoke-wreathed kiln spirit of the Hearthwake wilds.
+(
+    name: Automatic,
+    body: RandomWith("cultist_warlock"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.kiln_wraith"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)
