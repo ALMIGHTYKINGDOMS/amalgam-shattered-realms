@@ -1,0 +1,6 @@
+[
+    (1.0, MultiDrop(Item("common.items.navy.serpent_fang"), 2, 3)),
+    (0.7, MultiDrop(Item("common.items.navy.mermaid_pearl"), 1, 2)),
+    (0.3, Item("common.items.navy.ghost_sails")),
+    (1.0, MultiDrop(Item("common.items.mineral.ingot.iron"), 4, 8)),
+]

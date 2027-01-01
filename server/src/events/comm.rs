@@ -218,9 +218,9 @@ impl ServerEvent for CommRequestEvent {
                         }
                     }
                 },
-                CommAction::Emote(emote) => {
+                CommAction::Emote(_emote) => {
                     if let Some(mut state) = character_states.get_mut(ev.entity) {
-                        *state = CharacterState::Emote(common::states::emote::Data::new(*emote));
+                        *state = CharacterState::Dance;
                     }
                 },
             }

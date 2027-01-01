@@ -2551,9 +2551,7 @@ fn run_ship_command(
     target: EcsEntity,
     cmd: common::navy::ShipCommand,
 ) -> CmdResult<Content> {
-    use common::navy::{
-        MAX_FLEET_SHIPS, NavyRank, SHIP_COMMAND_USAGE, ShipCommand, ShipKind,
-    };
+    use common::navy::{MAX_FLEET_SHIPS, SHIP_COMMAND_USAGE, ShipCommand, ShipKind};
     let actor = navy_actor(server, target)?;
     let day = (server.state.ecs().read_resource::<ProgramTime>().0.max(0.0) / 86_400.0) as u64;
     match cmd {
@@ -2634,7 +2632,10 @@ fn run_ship_command(
             let Some(kingdom_id) = kingdom_id else {
                 return Ok(Content::localized("command-ship-no_kingdom"));
             };
-            match navy.state.order_patrol(kingdom_id, query.as_deref()) {
+            match navy
+                .state
+                .order_patrol_for(kingdom_id, Some(actor), query.as_deref())
+            {
                 Ok((ship_id, _)) => {
                     let name = navy
                         .state
@@ -2704,7 +2705,10 @@ fn run_ship_command(
             let Some(kingdom_id) = kingdom_id else {
                 return Ok(Content::localized("command-ship-no_kingdom"));
             };
-            match navy.state.assign_escort(kingdom_id, query.as_deref()) {
+            match navy
+                .state
+                .assign_escort_for(kingdom_id, Some(actor), query.as_deref())
+            {
                 Ok((_, ship_id)) => {
                     let name = navy
                         .state
@@ -2727,9 +2731,17 @@ fn run_ship_command(
                 Ok(result) => Ok(Content::localized_with_args(
                     "command-ship-board",
                     [
-                        ("result", if result.captured { "captured" } else { "survived" }.to_string()),
+                        ("result", if result.captured { "captured" } else if result.finished { "repelled" } else { "fighting" }.to_string()),
                         ("attackers", result.attackers_lost.to_string()),
                         ("defenders", result.defenders_lost.to_string()),
+                        ("phase", result.phase.id().to_string()),
+                        ("room", result.room.id().to_string()),
+                        ("flag", format!("{:.0}/{:.0}", result.flag_hp, result.flag_max_hp)),
+                        ("party", result.party_left.to_string()),
+                        ("enemy", result.enemy_left.to_string()),
+                        ("flag_state", if result.flag_cut { "cut" } else { "standing" }.to_string()),
+                        ("help", if result.help_called { "called" } else { "none" }.to_string()),
+                        ("status", if result.finished { "finished" } else { "continue" }.to_string()),
                     ],
                 )),
                 Err(err) => Ok(Content::localized_with_args(
@@ -2738,7 +2750,419 @@ fn run_ship_command(
                 )),
             }
         },
+        ShipCommand::Fire(target) => {
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+                navy.fire(actor, target.as_deref(), &kingdoms)
+            };
+            match result {
+                Ok(fire) => Ok(Content::localized_with_args(
+                    "command-ship-fire",
+                    [
+                        ("attacker", fire.attacker),
+                        ("target", fire.target),
+                        ("kind", fire.target_kind),
+                        ("hull", format!("{:.0}", fire.hull_damage)),
+                        ("sails", format!("{:.0}", fire.sail_damage)),
+                        ("reload", format!("{:.0}", fire.reload_seconds)),
+                        ("status", if fire.target_sunk { "sunk" } else { "hit" }.to_string()),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-fire_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Status(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let navy = ecs.read_resource::<crate::navy::NavyManager>();
+            match navy.state.ship_status_for(kingdom_id, query.as_deref()) {
+                Ok(status) => Ok(Content::localized_with_args(
+                    "command-ship-status",
+                    [
+                        ("ship", status.name),
+                        ("kind", status.kind.id().to_string()),
+                        ("state", status.state),
+                        ("hull", format!("{:.0}/{:.0}", status.hull, status.max_hull)),
+                        ("sails", format!("{:.0}/{:.0}", status.sails, status.max_sails)),
+                        ("reload", format!("{:.0}", status.reload_remaining)),
+                        ("shots", status.shots_fired.to_string()),
+                        ("crew", format!("{}/{}", status.crew, status.crew_capacity)),
+                        ("cargo", format!("{}/{}", status.cargo_used, status.cargo_slots)),
+                        ("speed", format!("{:.1}", status.speed)),
+                        ("pos", format!("{:.0}, {:.0}", status.pos.x, status.pos.y)),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-status_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Salvage(query) => {
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+                navy.salvage(actor, query.as_deref(), &kingdoms)
+            };
+            match result {
+                Ok(salvage) => {
+                    let stored: u32 = salvage.stored.iter().map(|stack| stack.amount).sum();
+                    let leftover: u32 = salvage.leftover.iter().map(|stack| stack.amount).sum();
+                    Ok(Content::localized_with_args(
+                        "command-ship-salvage",
+                        [
+                            ("ship", salvage.ship_name),
+                            ("amount", stored.to_string()),
+                            ("left", leftover.to_string()),
+                        ],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-salvage_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Rank => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let navy = ecs.read_resource::<crate::navy::NavyManager>();
+            let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+            let Some(kingdom) = kingdoms.kingdom_by_id(kingdom_id) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            Ok(navy_rank_content(&navy, kingdom, actor))
+        },
+        ShipCommand::Retreat => {
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+                navy.retreat(actor, None, &kingdoms)
+            };
+            match result {
+                Ok(retreat) => Ok(Content::localized_with_args(
+                    "command-ship-retreat",
+                    [
+                        ("survivors", retreat.survivors.to_string()),
+                        ("room", retreat.room.id().to_string()),
+                        ("flag", format!("{:.0}", retreat.flag_hp)),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-retreat_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Talk => {
+            let pos = server
+                .state
+                .ecs()
+                .read_storage::<comp::Pos>()
+                .get(target)
+                .map(|pos| pos.0.xy())
+                .ok_or_else(|| Content::localized("command-ship-no_player"))?;
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.talk_to_captain(actor, pos)
+            };
+            match result {
+                Ok(talk) => {
+                    if talk.grant_chart {
+                        give_player_item(server, target, common::navy::TREASURE_CHART_ITEM);
+                    }
+                    Ok(Content::localized_with_args(
+                        "command-ship-talk",
+                        [
+                            ("step", talk.step.id().to_string()),
+                            ("message", talk.message),
+                        ],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-talk_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Recruits => {
+            let list = common::navy::NAVY_RECRUITS
+                .iter()
+                .map(|recruit| format!("{} ({} coins)", recruit.skill, recruit.cost))
+                .collect::<Vec<_>>()
+                .join(", ");
+            Ok(Content::localized_with_args(
+                "command-ship-recruits",
+                [("list", list)],
+            ))
+        },
+        ShipCommand::Hire(skill) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let Some(skill) = skill else {
+                return Ok(Content::localized("command-ship-hire_usage"));
+            };
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let mut kingdoms = ecs.write_resource::<crate::kingdom::KingdomManager>();
+                let Some(kingdom) = kingdoms.kingdom_by_id_mut(kingdom_id) else {
+                    return Ok(Content::localized("command-ship-no_kingdom"));
+                };
+                navy.state
+                    .hire_recruit(kingdom_id, &skill, &mut kingdom.treasury)
+            };
+            match result {
+                Ok(hire) => Ok(Content::localized_with_args(
+                    "command-ship-hire",
+                    [
+                        ("skill", hire.skill),
+                        ("cost", hire.cost.to_string()),
+                        ("ship", hire.ship_name),
+                        ("crew", format!("{}/{}", hire.crew, hire.crew_capacity)),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-hire_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Repair(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+            match navy.state.repair_ship_for(kingdom_id, query.as_deref()) {
+                Ok((ship, restored)) => Ok(Content::localized_with_args(
+                    "command-ship-repaired",
+                    [
+                        ("ship", ship),
+                        ("restored", format!("{restored:.0}")),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-repair_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Patch(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+            match navy.state.patch_ship_for(kingdom_id, query.as_deref()) {
+                Ok((ship, restored)) => Ok(Content::localized_with_args(
+                    "command-ship-patched",
+                    [
+                        ("ship", ship),
+                        ("restored", format!("{restored:.0}")),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-patch_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Sell { item, amount } => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let sale = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.state.sell_cargo_for(kingdom_id, &item, amount)
+            };
+            match sale {
+                Ok((ship, amount, coins)) => {
+                    server
+                        .state
+                        .ecs()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .credit_treasury(kingdom_id, coins);
+                    Ok(Content::localized_with_args(
+                        "command-ship-sold",
+                        [
+                            ("ship", ship),
+                            ("item", cargo_short_name(&item).to_string()),
+                            ("amount", amount.to_string()),
+                            ("coins", coins.to_string()),
+                        ],
+                    ))
+                },
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-sell_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Ghostbane(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            if !player_has_item(server, target, common::navy::GHOST_BANE_ITEM) {
+                return Ok(Content::localized_with_args(
+                    "command-ship-ghostbane_failed",
+                    [("reason", "You have no Ghostbane Flask in your inventory.".to_string())],
+                ));
+            }
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.state.use_ghost_bane_for(kingdom_id, query.as_deref())
+            };
+            match result {
+                Ok(ship) => {
+                    take_player_item(server, target, common::navy::GHOST_BANE_ITEM);
+                    Ok(Content::localized_with_args(
+                        "command-ship-ghostbane",
+                        [("ship", ship)],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-ghostbane_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Hoard => {
+            let has_chart = player_has_item(server, target, common::navy::TREASURE_CHART_ITEM);
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.open_hoard(has_chart)
+            };
+            match result {
+                Ok((loot, _)) => {
+                    take_player_item(server, target, common::navy::TREASURE_CHART_ITEM);
+                    Ok(Content::localized_with_args(
+                        "command-ship-hoard",
+                        [("count", loot.len().to_string())],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-hoard_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
     }
+}
+
+fn give_player_item(server: &mut Server, target: EcsEntity, item_id: &str) -> bool {
+    let Ok(mut item) = Item::new_from_asset(item_id) else {
+        return false;
+    };
+    let _ = item.set_amount(1);
+    let pushed = server
+        .state
+        .ecs()
+        .write_storage::<Inventory>()
+        .get_mut(target)
+        .is_some_and(|mut inventory| inventory.push(item).is_ok());
+    if pushed {
+        let mut buffers = server
+            .state
+            .ecs_mut()
+            .write_storage::<comp::InventoryUpdateBuffer>();
+        if let Some(buffer) = buffers.get_mut(target) {
+            buffer.push(comp::InventoryUpdateEvent::Given);
+        }
+    }
+    pushed
+}
+
+fn navy_rank_content(
+    navy: &crate::navy::NavyManager,
+    kingdom: &common::kingdom::Kingdom,
+    actor: Uuid,
+) -> Content {
+    let status = navy.state.rank_status(actor, Some(kingdom.id));
+    let next = match status.next_rank {
+        Some(next) => format!(
+            "Next rank: {}. Needs: {}. Reward: {}.",
+            next.title(),
+            status.next_progress.clone().unwrap_or_default(),
+            status.next_reward.clone().unwrap_or_default()
+        ),
+        None => "No next rank. You are at the top.".to_string(),
+    };
+    let fleet = navy.state.kingdom_fleet_size(kingdom.id);
+    Content::localized_with_args(
+        "command-rank-info",
+        [
+            ("rank", Content::localized(status.rank.name_key())),
+            ("title", Content::Plain(status.title)),
+            ("service", Content::Plain(status.service_points.to_string())),
+            ("built", Content::Plain(status.ships_built.to_string())),
+            ("fleet", Content::Plain(fleet.to_string())),
+            ("max", Content::Plain(common::navy::MAX_FLEET_SHIPS.to_string())),
+            ("kingdom", Content::Plain(kingdom.name.clone())),
+            ("next", Content::Plain(next)),
+        ],
+    )
+}
+
+fn ship_kingdom_id(server: &Server, actor: Uuid) -> Option<Uuid> {
+    server
+        .state
+        .ecs()
+        .read_resource::<crate::kingdom::KingdomManager>()
+        .kingdom_of(actor)
+        .map(|kingdom| kingdom.id)
+}
+
+fn cargo_short_name(item: &str) -> &str {
+    item.rsplit('.').next().unwrap_or(item)
+}
+
+fn player_has_item(server: &Server, target: EcsEntity, item_id: &str) -> bool {
+    server
+        .state
+        .ecs()
+        .read_storage::<Inventory>()
+        .get(target)
+        .is_some_and(|inventory| {
+            inventory.slots().flatten().any(|item| {
+                item.item_definition_id().itemdef_id() == Some(item_id)
+            })
+        })
+}
+
+fn take_player_item(server: &mut Server, target: EcsEntity, item_id: &str) -> bool {
+    let ecs = server.state.ecs();
+    let ability_map = ecs.read_resource::<AbilityMap>();
+    let msm = ecs.read_resource::<MaterialStatManifest>();
+    let mut inventories = ecs.write_storage::<Inventory>();
+    let Some(mut inventory) = inventories.get_mut(target) else {
+        return false;
+    };
+    let slot = inventory.slots_with_id().find_map(|(slot, item)| {
+        (item.as_ref()?.item_definition_id().itemdef_id() == Some(item_id)).then_some(slot)
+    });
+    let Some(slot) = slot else {
+        return false;
+    };
+    inventory
+        .take_amount(slot, NonZeroU32::new(1).unwrap(), &ability_map, &msm)
+        .is_some()
 }
 
 fn ship_kind_name(kind: common::navy::ShipKind) -> &'static str {
@@ -2768,25 +3192,7 @@ fn handle_rank(
     let Some(kingdom) = kingdoms.kingdom_of(actor) else {
         return Err(Content::localized("command-ship-no_kingdom"));
     };
-    let career = navy.state.career(actor);
-    let rank = career
-        .map(|career| career.rank)
-        .unwrap_or(common::navy::NavyRank::Deckhand);
-    let service = career.map(|career| career.service_points).unwrap_or(0);
-    let built = career.map(|career| career.ships_built).unwrap_or(0);
-    let fleet = navy.state.kingdom_fleet_size(kingdom.id);
-    let content = Content::localized_with_args(
-        "command-rank-info",
-        [
-            ("rank", Content::localized(rank.name_key())),
-            ("service", Content::Plain(service.to_string())),
-            ("built", Content::Plain(built.to_string())),
-            ("rank_ships_built", Content::Plain(built.to_string())),
-            ("fleet", Content::Plain(fleet.to_string())),
-            ("max", Content::Plain(common::navy::MAX_FLEET_SHIPS.to_string())),
-            ("kingdom", Content::Plain(kingdom.name.clone())),
-        ],
-    );
+    let content = navy_rank_content(&navy, kingdom, actor);
     drop(kingdom);
     drop(kingdoms);
     drop(navy);
@@ -2925,6 +3331,65 @@ fn handle_make_volume(
             ChatType::CommandInfo,
             Content::localized("command-volume-created"),
         ),
+    );
+    Ok(())
+}
+
+fn handle_class(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path) = args.first() else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(path) else {
+        return Err(Content::Plain(format!("Unknown class path '{path}'.")));
+    };
+    let mut class_paths = server
+        .state
+        .ecs_mut()
+        .write_storage::<common::class_path::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Target has no class path.".into()));
+    };
+    *class_path = common::class_path::ClassPath::new(def.id.clone());
+    let msg = Content::Plain(format!("Class path set to {}.", def.name));
+    drop(class_paths);
+    server.notify_client(
+        target,
+        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
+    );
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = args
+        .first()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(1);
+    let mut class_paths = server
+        .state
+        .ecs_mut()
+        .write_storage::<common::class_path::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Target has no class path.".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
+    let points = class_path.points;
+    let msg = Content::Plain(format!("Gave {amount} class points ({points} available)."));
+    drop(class_paths);
+    server.notify_client(
+        target,
+        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
     );
     Ok(())
 }

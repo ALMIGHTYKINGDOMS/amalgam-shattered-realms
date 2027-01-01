@@ -3,7 +3,7 @@ use super::cache::{
 };
 use common::{
     assets::{
-        self, AssetCache, AssetExt, AssetHandle, BoxedError, Concatenate, DotVox, MultiRon,
+        self, AssetCache, AssetExt, AssetHandle, BoxedError, Concatenate, DotVox, Image, MultiRon,
         ReloadWatcher, SharedString,
     },
     comp::{
@@ -6224,6 +6224,42 @@ fn segment_center(segment: &Segment) -> Option<Vec3<f32>> {
 
 pub type ShipBoneMeshes = (Dyna<Block, ()>, Vec3<f32>);
 
+/// Map a ship collider mesh onto its navy texture so the ship model shows the
+/// painted plank, sail and hull detail instead of flat block colours.
+fn sample_ship_texture(mut mesh: Dyna<Block, ()>, tex_spec: &str) -> Dyna<Block, ()> {
+    let Ok(tex) = Image::load(tex_spec) else {
+        return mesh;
+    };
+    let image = tex.read().to_image().to_rgba8();
+    let (tw, th) = (image.width().max(1) as f32, image.height().max(1) as f32);
+    let sz = Vec3::new(mesh.sz.x as f32, mesh.sz.y as f32, mesh.sz.z as f32);
+    for z in 0..mesh.sz.z {
+        for y in 0..mesh.sz.y {
+            for x in 0..mesh.sz.x {
+                let pos = Vec3::new(x as i32, y as i32, z as i32);
+                let Ok(cell) = mesh.get(pos) else { continue };
+                let Some(base) = cell.get_color() else { continue };
+                let u = ((x as f32 + z as f32 * 0.5) / (sz.x + sz.z as f32 * 0.5 + 1.0) * tw)
+                    as u32 % image.width().max(1);
+                let v = ((y as f32 + z as f32 * 0.5) / (sz.y + sz.z as f32 * 0.5 + 1.0) * th)
+                    as u32 % image.height().max(1);
+                let px = image.get_pixel(u, v);
+                if px[3] == 0 {
+                    continue;
+                }
+                let mix = |a: u8, b: u8| -> u8 { (((a as u16) * (b as u16)) / 255).min(255) as u8 };
+                let out = [
+                    mix(base.r, px[0]),
+                    mix(base.g, px[1]),
+                    mix(base.b, px[2]),
+                ];
+                let _ = mesh.set(pos, Block::from_raw(cell.kind(), out));
+            }
+        }
+    }
+    mesh
+}
+
 fn mesh_ship_bone<'a, K: fmt::Debug + Eq + Hash, V, F: Fn(&V) -> Option<&'a VoxelCollider>>(
     map: &HashMap<K, V>,
     obj: &K,
@@ -6253,6 +6289,10 @@ impl BodySpec for ship::Body {
 
     fn reload_watcher(manifests: &Self::Manifests) -> ReloadWatcher { manifests.reload_watcher() }
 
+    fn overworld_segment(body: &Self, mob_id: Option<&str>) -> Option<Segment> {
+        super::overworld::mob_segment(&common::comp::Body::from(body.clone()), mob_id)
+    }
+
     fn bone_meshes(
         FigureKey { body, .. }: &FigureKey<Self>,
         manifests: &Self::Manifests,
@@ -6261,7 +6301,7 @@ impl BodySpec for ship::Body {
         let spec = manifests.read();
         let spec = &*spec;
         let map = &spec.central.read().0.0;
-        [
+        let mut meshes = [
             mesh_ship_bone(map, body, |ship| spec.colliders.get(&ship.bone0.central.0)),
             mesh_ship_bone(map, body, |ship| spec.colliders.get(&ship.bone1.central.0)),
             mesh_ship_bone(map, body, |ship| spec.colliders.get(&ship.bone2.central.0)),
@@ -6278,7 +6318,19 @@ impl BodySpec for ship::Body {
             None,
             None,
             None,
-        ]
+        ];
+        let texture = match body {
+            ship::Body::SailBoat => Some("voxygen.texture.navy.ship_trade_cog"),
+            ship::Body::Galleon => Some("voxygen.texture.navy.ship_warship"),
+            ship::Body::Skiff => Some("voxygen.texture.navy.ship_sloop"),
+            _ => None,
+        };
+        if let Some(tex_spec) = texture {
+            for mesh in meshes.iter_mut().flatten() {
+                mesh.0 = sample_ship_texture(mesh.0.clone(), tex_spec);
+            }
+        }
+        meshes
     }
 }
 

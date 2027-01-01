@@ -10,8 +10,9 @@ use common::{
     event::{CreateShipEvent, NpcBuilder},
     generation::{EntityConfig, EntityInfo},
     navy::{
-        Blockade, NavalNpcKind, NavyState, NightEncounterKind, PirateCrewType, Ship, ShipClass,
-        ShipKind, ShipyardError, TradeVoyage, harbour_of,
+        Blockade, BoardingRetreat, CaptainTalk, FireResult, NavalNpcKind, NavyRank, NavyState,
+        NightEncounterKind, PirateCrewType, RankPromotion, SalvageResult, SeaConditions, SeaScout,
+        Ship, ShipClass, ShipKind, ShipyardError, TradeVoyage, harbour_of,
     },
 };
 use common::uuid::Uuid;
@@ -65,6 +66,17 @@ impl NavyManager {
             .kingdom_of(actor)
             .map(|kingdom| kingdom.id)
             .ok_or(ShipyardError::NoHarbour)?;
+        let rank = self
+            .state
+            .career(actor)
+            .map(|career| career.rank)
+            .unwrap_or(NavyRank::Deckhand);
+        let need = NavyRank::required_for_ship(kind);
+        if rank < need {
+            return Err(ShipyardError::RankTooLow {
+                need: need.title(),
+            });
+        }
         let fleet_size = self.state.kingdom_fleet_size(kingdom_id);
         let ship = kingdoms.craft_navy_ship(actor, kind, day, fleet_size)?;
         let id = self.state.add_ship(ship);
@@ -96,6 +108,17 @@ impl NavyManager {
             .board_nearest(kingdom_id, query, &mut self.seed)
     }
 
+    /// Open the guarded Pirate King hoard with the chart.
+    pub fn open_hoard(
+        &mut self,
+        has_chart: bool,
+    ) -> Result<(Vec<common::navy::CargoStack>, Vec2<f32>), String> {
+        let mut seed = self.seed;
+        let result = self.state.open_hoard_with_chart(has_chart, &mut seed);
+        self.seed = seed;
+        result
+    }
+
     /// Send a player's ship on a looping patrol route between ports.
     pub fn set_patrol_for(
         &mut self,
@@ -109,7 +132,8 @@ impl NavyManager {
         if ship.owner != Some(kingdom_id) {
             return None;
         }
-        self.state.set_patrol(kingdom_id, ship_id, waypoints)
+        self.state
+            .set_patrol_for_player(kingdom_id, Some(actor), ship_id, waypoints)
     }
 
     /// Blockade a rival kingdom's port with the actor's navy.
@@ -135,7 +159,7 @@ impl NavyManager {
         }
         let blockade = self
             .state
-            .start_blockade(kingdom.id, target_kingdom, target_port, ships, day)?;
+            .start_blockade_for(kingdom.id, target_kingdom, target_port, ships, day, Some(actor))?;
         self.state.award_service(actor, kingdom.id, 25);
         Some(blockade)
     }
@@ -183,6 +207,58 @@ impl NavyManager {
 
     /// Advance the navy simulation by `dt` seconds. Trade payouts go to the
     /// kingdom treasuries, ships sail, sink, and night encounters roll.
+    /// Fire one broadside from the actor's newest ship at a ship or monster.
+    pub fn fire(
+        &mut self,
+        actor: Uuid,
+        target_query: Option<&str>,
+        kingdoms: &KingdomManager,
+    ) -> Result<FireResult, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        let mut seed = self.seed;
+        let result = self
+            .state
+            .fire_ship(kingdom_id, Some(actor), None, target_query, &mut seed);
+        self.seed = seed;
+        result
+    }
+
+    /// Salvage the nearest wreck for the actor's ship.
+    pub fn salvage(
+        &mut self,
+        actor: Uuid,
+        query: Option<&str>,
+        kingdoms: &KingdomManager,
+    ) -> Result<SalvageResult, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        self.state.salvage_wreck_for(kingdom_id, query)
+    }
+
+    /// Leave a boarding fight alive.
+    pub fn retreat(
+        &mut self,
+        actor: Uuid,
+        query: Option<&str>,
+        kingdoms: &KingdomManager,
+    ) -> Result<BoardingRetreat, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        self.state.retreat_boarding(kingdom_id, query)
+    }
+
+    /// Talk to the pirate captain near the hideout tavern.
+    pub fn talk_to_captain(&mut self, actor: Uuid, pos: Vec2<f32>) -> Result<CaptainTalk, String> {
+        self.state.talk_to_pirate_captain(actor, pos)
+    }
+
     pub fn tick(
         &mut self,
         dt: f32,
@@ -190,6 +266,7 @@ impl NavyManager {
         time_of_day: f32,
         kingdoms: &mut KingdomManager,
         player: Option<(Uuid, Vec2<f32>)>,
+        sea: SeaScout,
     ) {
         let day = (time.max(0.0) / 86_400.0) as u64;
         self.last_day = day;
@@ -258,20 +335,25 @@ impl NavyManager {
             self.next_raid_day = day.saturating_add(PIRATE_RAID_INTERVAL);
         }
 
-        // Night encounters: ghost ships in fog, mermaids at night, serpents
-        // in deep water where ships sail.
-        let conditions = common::navy::SeaConditions {
+        // Sea encounters use water depth, rocks, night and fog rules.
+        let conditions = SeaConditions {
             time_of_day,
             fog: self.fog,
-            deep_water: self
-                .state
-                .ships
-                .iter()
-                .any(|ship| ship.state == common::navy::ShipState::Sailing),
+            deep_water: sea.water && sea.depth != common::navy::SeaDepth::Shallows,
+            depth: sea.depth,
+            rocks: sea.rocks,
+            crew_can_ghostbane: sea.crew_can_ghostbane,
+            water: sea.water,
         };
         let mut seed = self.seed;
         let _ = self.state.tick_night_encounters(dt, conditions, player, &mut seed);
         self.seed = seed;
+
+        // Rank rewards pay coins into the kingdom treasury.
+        let rewards: Vec<RankPromotion> = std::mem::take(&mut self.state.pending_rank_rewards);
+        for reward in rewards {
+            kingdoms.credit_treasury(reward.kingdom_id, reward.coins);
+        }
     }
 }
 
@@ -388,6 +470,7 @@ mod tests {
             0.0,
             &mut kingdoms,
             Some((Uuid::new_v4(), Vec2::new(0.0, 0.0))),
+            SeaScout::default(),
         );
         assert!(!manager.state.coves.is_empty(), "a hidden pirate cove is seeded");
         let _ = std::fs::remove_dir_all(&dir);

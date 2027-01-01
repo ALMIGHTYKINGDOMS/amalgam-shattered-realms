@@ -89,15 +89,30 @@ impl HearthwakeStoryStore {
             return;
         }
         if let Some(parent) = self.path.parent() {
-            let _ = fs::create_dir_all(parent);
+            if !parent.as_os_str().is_empty()
+                && let Err(error) = fs::create_dir_all(parent)
+            {
+                warn!(?error, path = ?self.path, "Could not create Hearthwake story save folder");
+                #[cfg(test)]
+                eprintln!("hearthwake_story: create_dir_all failed for {:?}: {error}", parent);
+                return;
+            }
         }
         match serde_json::to_string_pretty(&self.save) {
             Ok(text) => {
                 if let Err(error) = fs::write(&self.path, text) {
-                    warn!(?error, "Could not save Hearthwake story state");
+                    warn!(?error, path = ?self.path, "Could not save Hearthwake story state");
+                    #[cfg(test)]
+                    eprintln!("hearthwake_story: write failed for {:?}: {error}", self.path);
+                    return;
                 }
             },
-            Err(error) => warn!(?error, "Could not encode Hearthwake story state"),
+            Err(error) => {
+                warn!(?error, "Could not encode Hearthwake story state");
+                #[cfg(test)]
+                eprintln!("hearthwake_story: encode failed: {error}");
+                return;
+            },
         }
         self.dirty = false;
     }

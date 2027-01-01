@@ -3406,51 +3406,72 @@
     ),
     // <<< OCEAN_LIFE
     // >>> NAVY
-    NavyGhostBell: (
+    NavyCreakWood: (
         files: [
-            "voxygen.audio.sfx.navy.ghost_bell",
+            "voxygen.audio.sfx.navy.creak_wood",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavyGhostMoan: (
+    NavySailFlap: (
         files: [
-            "voxygen.audio.sfx.navy.ghost_moan",
+            "voxygen.audio.sfx.navy.sail_flap",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavyMermaidLure: (
+    NavyCannonFire: (
         files: [
-            "voxygen.audio.sfx.navy.mermaid_lure",
+            "voxygen.audio.sfx.navy.cannon_fire",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavyMermaidSplash: (
+    NavyHullHit: (
         files: [
-            "voxygen.audio.sfx.navy.mermaid_splash",
+            "voxygen.audio.sfx.navy.hull_hit",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavyPirateKingRoar: (
+    NavyWaterLapping: (
         files: [
-            "voxygen.audio.sfx.navy.pirate_king_roar",
+            "voxygen.audio.sfx.navy.water_lapping",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavySerpentHiss: (
+    NavyCrewShout: (
         files: [
-            "voxygen.audio.sfx.navy.serpent_hiss",
+            "voxygen.audio.sfx.navy.crew_shout",
         ],
         threshold: 0.0,
         subtitle: None,
     ),
-    NavySerpentStrike: (
+    NavySeaSerpentRoar: (
         files: [
-            "voxygen.audio.sfx.navy.serpent_strike",
+            "voxygen.audio.sfx.navy.serpent_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyMermaidSong: (
+        files: [
+            "voxygen.audio.sfx.navy.mermaid_song",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyGhostShipBell: (
+        files: [
+            "voxygen.audio.sfx.navy.ghost_ship_bell",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyPirateKingTheme: (
+        files: [
+            "voxygen.audio.sfx.navy.pirate_king_theme",
         ],
         threshold: 0.0,
         subtitle: None,

@@ -40,25 +40,43 @@ impl OceanEventMapper {
 fn navy_pair(art: &str) -> Option<(&'static [SfxEvent], f32, Duration)> {
     match art {
         "mermaid" => Some((
-            &[SfxEvent::NavyMermaidLure, SfxEvent::NavyMermaidSplash],
+            &[SfxEvent::NavyMermaidSong],
             0.9,
             Duration::from_secs(5),
         )),
         "sea_serpent" => Some((
-            &[SfxEvent::NavySerpentHiss, SfxEvent::NavySerpentStrike],
+            &[SfxEvent::NavySeaSerpentRoar],
             1.1,
             Duration::from_secs(4),
         )),
         "ghost_ship" => Some((
-            &[SfxEvent::NavyGhostMoan, SfxEvent::NavyGhostBell],
+            &[SfxEvent::NavyGhostShipBell],
             1.0,
             Duration::from_secs(6),
         )),
         "pirate_king" => Some((
-            &[SfxEvent::NavyPirateKingRoar],
+            &[SfxEvent::NavyPirateKingTheme],
             1.3,
             Duration::from_secs(5),
         )),
+        "ship_sloop" | "sloop" => Some((
+            &[SfxEvent::NavyCreakWood, SfxEvent::NavySailFlap, SfxEvent::NavyHullHit],
+            0.8,
+            Duration::from_secs(5),
+        )),
+        "ship_trade_cog" | "trade_cog" => Some((
+            &[SfxEvent::NavyCreakWood, SfxEvent::NavySailFlap, SfxEvent::NavyWaterLapping],
+            0.8,
+            Duration::from_secs(5),
+        )),
+        "ship_warship" | "warship" => Some((
+            &[SfxEvent::NavyCreakWood, SfxEvent::NavyCannonFire, SfxEvent::NavyHullHit],
+            0.9,
+            Duration::from_secs(5),
+        )),
+        "dockmaster" | "shipwright" | "quartermaster" | "harbour_watch" | "tavern_keeper" => {
+            Some((&[SfxEvent::NavyCrewShout], 0.7, Duration::from_secs(7)))
+        }
         _ => None,
     }
 }
@@ -109,11 +127,12 @@ fn sound_for(
         return Some((event, vol, Duration::from_secs(secs)));
     }
     if matches!(body, Body::Ship(_)) {
-        return Some((
-            SfxEvent::OceanLifeDockCreak,
-            0.8,
-            Duration::from_secs(6),
-        ));
+        let event = match count % 3 {
+            0 => SfxEvent::NavyCreakWood,
+            1 => SfxEvent::NavyWaterLapping,
+            _ => SfxEvent::NavySailFlap,
+        };
+        return Some((event, 0.8, Duration::from_secs(6)));
     }
     None
 }

@@ -558,7 +558,7 @@ impl KingdomManager {
         self.kingdoms.iter().find(|kingdom| kingdom.id == id)
     }
 
-    fn kingdom_by_id_mut(&mut self, id: Uuid) -> Option<&mut Kingdom> {
+    pub fn kingdom_by_id_mut(&mut self, id: Uuid) -> Option<&mut Kingdom> {
         self.kingdoms.iter_mut().find(|kingdom| kingdom.id == id)
     }
 
