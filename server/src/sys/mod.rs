@@ -12,6 +12,7 @@ pub mod invite_timeout;
 pub mod item;
 pub mod kingdom;
 pub mod loot;
+pub mod navy;
 pub mod metrics;
 pub mod msg;
 pub mod object;
@@ -67,6 +68,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<chunk_send::Sys>(dispatch_builder, &[]);
     dispatch::<item::Sys>(dispatch_builder, &[]);
     dispatch::<kingdom::Sys>(dispatch_builder, &[]);
+    dispatch::<navy::Sys>(dispatch_builder, &[]);
     dispatch::<survival::Sys>(dispatch_builder, &[]);
     dispatch::<ocean::Sys>(dispatch_builder, &[]);
     dispatch::<ocean_bosses::BoatSys>(dispatch_builder, &[]);

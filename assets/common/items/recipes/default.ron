@@ -80,6 +80,7 @@ ItemDef(
             "block_wall_segment",
             "block_gate",
             "block_fishing_dock",
+            "block_shipyard",
             "block_grain_farm",
             "block_orchard",
             "block_windmill",
@@ -552,6 +553,9 @@ ItemDef(
             "ow_armor_witch_pants",
             "ow_armor_witch_shoulder",
             // <<< OVERWORLD_CRAFTING
+            "animal_bucket",
+            "animal_saddle",
+            "animal_shears",
         ],
     ),
     quality: Common,

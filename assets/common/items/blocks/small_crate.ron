@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Small Crate",
+    legacy_description: "A small wooden storage crate. Holds a few stacks of goods for a kingdom.",
+    kind: Block((
+        block: (kind: Air, data: (2, 0, 212)),
+        require_replaceable_target: true,
+    )),
+    quality: Low,
+    tags: [],
+)

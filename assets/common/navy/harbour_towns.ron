@@ -1,0 +1,13 @@
+// A real harbour town layout at the kingdom coast. The shipyard block belongs
+// inside the shipwright's yard.
+(
+    features: ["docks", "crane", "warehouse", "chandlery", "shipwright_yard", "tavern"],
+    shipyard_feature: "shipwright_yard",
+    workers: [
+        (id: "dockmaster", name: "navy-worker-dockmaster", job: "navy-job-dockmaster", model: "npc.navy.harbour.dockmaster"),
+        (id: "shipwright", name: "navy-worker-shipwright", job: "navy-job-shipwright", model: "npc.navy.harbour.shipwright"),
+        (id: "quartermaster", name: "navy-worker-quartermaster", job: "navy-job-quartermaster", model: "npc.navy.harbour.quartermaster"),
+        (id: "harbour_watch", name: "navy-worker-harbour_watch", job: "navy-job-harbour_watch", model: "npc.navy.harbour.harbour_watch"),
+        (id: "tavern_keeper", name: "navy-worker-tavern_keeper", job: "navy-job-tavern_keeper", model: "npc.navy.harbour.tavern_keeper"),
+    ],
+)

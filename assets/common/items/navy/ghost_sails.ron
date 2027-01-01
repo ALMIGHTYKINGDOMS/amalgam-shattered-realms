@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ghost Sails",
+    legacy_description: "Tattered sailcloth that still carries the cold of the fog.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

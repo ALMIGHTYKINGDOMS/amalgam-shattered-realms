@@ -806,6 +806,13 @@ impl PlayState for SessionState {
                     .and_then(common::player_storage::StorageTier::from_block)
                     .map(|_| pos)
             });
+            let looked_shipyard = terrain_target.and_then(|tt| {
+                let pos = tt.position_int();
+                let block = client.state().terrain().get(pos).ok().copied();
+                block
+                    .filter(|block| common::navy::is_shipyard_block(*block))
+                    .map(|_| pos)
+            });
             let looked_survival = terrain_target
                 .and_then(|tt| {
                     let pos = tt.position_int();
@@ -877,6 +884,7 @@ impl PlayState for SessionState {
 
             drop(client);
 
+            self.hud.set_shipyard_look(looked_shipyard);
             self.client
                 .borrow_mut()
                 .set_survival_looked(looked_survival.0, looked_survival.1);

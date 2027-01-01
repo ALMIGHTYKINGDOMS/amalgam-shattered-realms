@@ -328,10 +328,11 @@ pub enum TownBuildingKind {
     FestivalGrounds,
     HealersClinic,
     Bathhouse,
+    Shipyard,
 }
 
 impl TownBuildingKind {
-    pub const ALL: [TownBuildingKind; 21] = [
+    pub const ALL: [TownBuildingKind; 22] = [
         TownBuildingKind::FishingDock,
         TownBuildingKind::GrainFarm,
         TownBuildingKind::Orchard,
@@ -353,6 +354,7 @@ impl TownBuildingKind {
         TownBuildingKind::FestivalGrounds,
         TownBuildingKind::HealersClinic,
         TownBuildingKind::Bathhouse,
+        TownBuildingKind::Shipyard,
     ];
 
     pub fn id(self) -> &'static str {
@@ -378,6 +380,7 @@ impl TownBuildingKind {
             TownBuildingKind::FestivalGrounds => "festival_grounds",
             TownBuildingKind::HealersClinic => "healers_clinic",
             TownBuildingKind::Bathhouse => "bathhouse",
+            TownBuildingKind::Shipyard => "shipyard",
         }
     }
 
@@ -404,6 +407,7 @@ impl TownBuildingKind {
             TownBuildingKind::FestivalGrounds => "common-items-blocks-festival_grounds",
             TownBuildingKind::HealersClinic => "common-items-blocks-healers_clinic",
             TownBuildingKind::Bathhouse => "common-items-blocks-bathhouse",
+            TownBuildingKind::Shipyard => "common-items-blocks-shipyard",
         }
     }
 
@@ -430,6 +434,7 @@ impl TownBuildingKind {
             TownBuildingKind::FestivalGrounds => "common.items.blocks.festival_grounds",
             TownBuildingKind::HealersClinic => "common.items.blocks.healers_clinic",
             TownBuildingKind::Bathhouse => "common.items.blocks.bathhouse",
+            TownBuildingKind::Shipyard => "common.items.blocks.shipyard",
         }
     }
 
@@ -464,6 +469,7 @@ impl TownBuildingKind {
             TownBuildingKind::FestivalGrounds => (200, 110, 150),
             TownBuildingKind::HealersClinic => (210, 220, 220),
             TownBuildingKind::Bathhouse => (120, 170, 190),
+            TownBuildingKind::Shipyard => (90, 110, 100),
         };
         let block_kind = match self {
             TownBuildingKind::GrainFarm
@@ -2816,6 +2822,12 @@ impl Kingdom {
     }
 
     pub fn completed_building_count(&self) -> usize { self.town_buildings.len() }
+
+    /// A kingdom has a harbour when its claim holds a shipyard or fishing dock.
+    pub fn has_harbour(&self) -> bool {
+        self.completed_building(TownBuildingKind::Shipyard).is_some()
+            || self.completed_building(TownBuildingKind::FishingDock).is_some()
+    }
 
     pub fn school_level(&self) -> u32 {
         self.completed_building(TownBuildingKind::School)

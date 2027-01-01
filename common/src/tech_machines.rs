@@ -239,7 +239,14 @@ pub fn role_for_id(id: &str) -> Option<MachineRole> {
         return Some(MachineRole::BlueprintTable);
     }
     let stripped = strip_material_prefix(id);
+    if matches!(
+        stripped,
+        "slab" | "stair" | "wall" | "block_slab" | "block_stair" | "block_wall"
+    ) {
+        return Some(MachineRole::Structure);
+    }
     let role = match stripped {
+        "millstone" => MachineRole::Millstone,
         "mechanical_press" => MachineRole::Press,
         "mechanical_mixer" => MachineRole::Mixer,
         "mechanical_saw" => MachineRole::Saw,
@@ -572,7 +579,11 @@ impl MachineWorld {
         let mut placed = 0;
         for (dx, dy, id) in &blueprint.blocks {
             let pos = (origin.0 + dx, origin.1 + dy);
-            if replace || !self.cells.contains_key(&pos) {
+            let can_place = match self.cells.get(&pos) {
+                None => true,
+                Some(existing) => replace || existing == id,
+            };
+            if can_place {
                 self.cells.insert(pos, id.clone());
                 placed += 1;
             }
@@ -680,17 +691,18 @@ impl MachineWorld {
     fn propagate_rotation(&self, seeds: &HashMap<Pos, Rotation>) -> HashMap<Pos, Rotation> {
         let mut rotation: HashMap<Pos, Rotation> = HashMap::new();
         let mut queue: VecDeque<(Pos, Rotation)> = VecDeque::new();
-        let mut visited: HashSet<(Pos, i8)> = HashSet::new();
         for (pos, rot) in seeds {
             rotation.insert(*pos, *rot);
             queue.push_back((*pos, *rot));
-            visited.insert((*pos, rot.direction));
         }
         while let Some((pos, rot)) = queue.pop_front() {
             for next in Self::adjacent4(pos) {
                 let Some(role) = self.role_at(next) else {
                     continue;
                 };
+                if rotation.contains_key(&next) {
+                    continue;
+                }
                 let mut next_rot = rot;
                 if Self::conducts(role) {
                     if role == MachineRole::Clutch
@@ -706,10 +718,8 @@ impl MachineWorld {
                     {
                         next_rot.direction = -next_rot.direction;
                     }
-                    if visited.insert((next, next_rot.direction)) {
-                        rotation.insert(next, next_rot);
-                        queue.push_back((next, next_rot));
-                    }
+                    rotation.insert(next, next_rot);
+                    queue.push_back((next, next_rot));
                 } else if Self::is_machine_consumer(role) {
                     // Machines receive rotation from the network but do not pass
                     // it on to their neighbours.

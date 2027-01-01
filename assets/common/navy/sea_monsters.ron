@@ -1,0 +1,48 @@
+// Presentation and behaviour definitions for the three night-sea creatures.
+// Each creature has its own model, texture, animation set, 3D sounds, cycle
+// and loot table. The ghost ship ignores normal cannon fire.
+[
+    (
+        id: "mermaid",
+        model: "npc.navy.mermaid",
+        model_file: "assets/voxygen/voxel/npc/navy/mermaid.vox",
+        texture: "npc.navy.mermaid.diffuse",
+        texture_file: "assets/voxygen/texture/navy/mermaid.png",
+        animation_set: "navy.mermaid.lure",
+        animations: ["lure", "grab", "retreat"],
+        sounds: ["voxygen.audio.sfx.navy.mermaid_lure", "voxygen.audio.sfx.navy.mermaid_splash"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/mermaid_lure.ogg", "assets/voxygen/audio/sfx/navy/mermaid_splash.ogg"],
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.mermaid",
+        cannon_immune: false,
+    ),
+    (
+        id: "sea_serpent",
+        model: "npc.navy.sea_serpent",
+        model_file: "assets/voxygen/voxel/npc/navy/sea_serpent.vox",
+        texture: "npc.navy.sea_serpent.diffuse",
+        texture_file: "assets/voxygen/texture/navy/sea_serpent.png",
+        animation_set: "navy.sea_serpent.coil",
+        animations: ["coil", "lunge", "dive", "retreat"],
+        sounds: ["voxygen.audio.sfx.navy.serpent_hiss", "voxygen.audio.sfx.navy.serpent_strike"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/serpent_hiss.ogg", "assets/voxygen/audio/sfx/navy/serpent_strike.ogg"],
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.sea_serpent",
+        cannon_immune: false,
+    ),
+    (
+        id: "ghost_ship",
+        model: "npc.navy.ghost_ship",
+        model_file: "assets/voxygen/voxel/npc/navy/ghost_ship.vox",
+        texture: "npc.navy.ghost_ship.diffuse",
+        texture_file: "assets/voxygen/texture/navy/ghost_ship.png",
+        animation_set: "navy.ghost_ship.haunt",
+        animations: ["haunt", "sail_close", "fade", "retreat"],
+        sounds: ["voxygen.audio.sfx.navy.ghost_moan", "voxygen.audio.sfx.navy.ghost_bell"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/ghost_moan.ogg", "assets/voxygen/audio/sfx/navy/ghost_bell.ogg"],
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.ghost_ship",
+        cannon_immune: true,
+        counter_item: "common.items.navy.ghost_bane",
+    ),
+]

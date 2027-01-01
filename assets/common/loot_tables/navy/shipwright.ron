@@ -1,0 +1,4 @@
+[
+    (0.7, MultiDrop(Item("common.items.log.wood"), 2, 4)),
+    (0.5, Item("common.items.mineral.ingot.iron")),
+]

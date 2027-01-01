@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Pirate King's Hat",
+    legacy_description: "A broad black hat with a torn crown and a gold clasp.",
+    kind: Armor((
+        kind: Head,
+        stats: Direct((
+            protection: Some(Normal(4.0)),
+            poise_resilience: Some(Normal(2.0)),
+            stealth: Some(0.05),
+        )),
+    )),
+    quality: Legendary,
+    tags: [],
+)

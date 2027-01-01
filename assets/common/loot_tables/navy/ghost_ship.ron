@@ -1,0 +1,5 @@
+[
+    (1.0, MultiDrop(Item("common.items.log.wood"), 4, 8)),
+    (0.8, MultiDrop(Item("common.items.crafting_ing.cloth.linen"), 2, 4)),
+    (0.35, Item("common.items.navy.ghost_sails")),
+]

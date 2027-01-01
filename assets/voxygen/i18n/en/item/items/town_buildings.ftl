@@ -61,6 +61,9 @@ common-items-blocks-healers_clinic = Healer's Clinic
 common-items-blocks-bathhouse = Bathhouse
     .desc = A bathhouse. It keeps the town clean and lowers crime.
 
+common-items-blocks-shipyard = Shipyard
+    .desc = A harbour shipyard. Build sloops, trade cogs and warships here.
+
 common-items-blocks-kingdom_banner = Kingdom Banner
     .desc = A banner that founds a kingdom and claims the land around it.
 

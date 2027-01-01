@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ghostbane Flask",
+    legacy_description: "Cold iron water that burns ghost ships and makes them mortal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

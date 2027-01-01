@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Translate("name-custom-navy-ghost_ship"),
+    body: Exact(Ship(Galleon)),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.navy.ghost_ship"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

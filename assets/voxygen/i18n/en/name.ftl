@@ -198,6 +198,18 @@ name-custom-village-dummy =
     .neut = Training Dummy
 
 
+## Navy and pirate NPCs
+name-custom-navy-mermaid =
+    .fem = Mermaid
+    .masc = Mermaid
+name-custom-navy-sea-serpent =
+    .neut = Sea Serpent
+name-custom-navy-ghost_ship =
+    .neut = Ghost Ship
+name-custom-navy-pirate_king =
+    .fem = Pirate King
+    .masc = Pirate King
+
 ## Spot NPCs
 name-custom-spot-grim_salvager =
     .fem = Grim Salvager
@@ -955,3 +967,31 @@ name-body-plugin-plugin =
     .masc = unknown
 
 ##
+
+name-custom-navy-dockmaster = Dockmaster
+name-custom-navy-shipwright = Shipwright
+name-custom-navy-quartermaster = Quartermaster
+name-custom-navy-harbour_watch = Harbour Watch
+name-custom-navy-tavern_keeper = Tavern Keeper
+navy-room-deck = Deck
+navy-room-hold = Below-Deck Hold
+navy-room-cabin = Captain's Cabin
+navy-harbour-docks = Docks
+navy-harbour-crane = Crane
+navy-harbour-warehouse = Warehouse
+navy-harbour-chandlery = Chandlery
+navy-harbour-shipwright_yard = Shipwright's Yard
+navy-harbour-tavern = Tavern
+navy-worker-dockmaster = Dockmaster
+navy-worker-shipwright = Shipwright
+navy-worker-quartermaster = Quartermaster
+navy-worker-harbour_watch = Harbour Watch
+navy-worker-tavern_keeper = Tavern Keeper
+navy-job-dockmaster = Moor ships and keep the tide log
+navy-job-shipwright = Build and repair ships
+navy-job-quartermaster = Manage cargo and stores
+navy-job-harbour_watch = Guard the docks
+navy-job-tavern_keeper = Keep the harbour tavern
+navy-king-phase-raid = Raid
+navy-king-phase-duel = Duel
+navy-king-phase-last_stand = Last Stand

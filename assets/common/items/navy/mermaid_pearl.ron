@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Mermaid Pearl",
+    legacy_description: "A pearl that sings softly when held near moving water.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

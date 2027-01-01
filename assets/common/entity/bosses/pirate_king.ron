@@ -1,0 +1,18 @@
+#![enable(implicit_some)]
+// The Pirate King boss: a humanoid captain with a heavy steel loadout and his
+// own flagship (spawned by the navy system).
+(
+    name: Translate("name-custom-navy-pirate_king"),
+    body: RandomWith("humanoid"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.navy.pirate_king"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.village.captain"),
+            active_hands: InHands((ModularWeapon(tool: Sword, material: Steel, hands: Two), None)),
+        )),
+    ),
+    meta: [
+        SkillSetAsset("common.skillset.preset.rank5.fullskill"),
+    ],
+)
