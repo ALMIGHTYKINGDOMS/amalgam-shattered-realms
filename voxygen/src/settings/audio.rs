@@ -97,6 +97,9 @@ pub struct AudioSettings {
     pub sfx_volume: AudioVolume,
     pub instrument_volume: AudioVolume,
     pub ambience_volume: AudioVolume,
+    pub mob_volume: AudioVolume,
+    /// Maximum distance in blocks at which positional sounds can still be heard.
+    pub sound_carry_distance: f32,
     pub rain_ambience_enabled: bool,
     pub indoor_ambience_enabled: bool,
     pub num_sfx_channels: usize,
@@ -128,6 +131,8 @@ impl Default for AudioSettings {
             sfx_volume: AudioVolume::new(0.8, false),
             instrument_volume: AudioVolume::new(1.0, false),
             ambience_volume: AudioVolume::new(0.8, false),
+            mob_volume: AudioVolume::new(0.8, false),
+            sound_carry_distance: 256.0,
             num_sfx_channels: 32,
             rain_ambience_enabled: true,
             indoor_ambience_enabled: true,

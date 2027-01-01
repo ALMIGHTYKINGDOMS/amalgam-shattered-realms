@@ -138,6 +138,11 @@ impl Settings {
                 d.audio.ambience_volume,
             ),
             (
+                "audio.mob_volume",
+                &mut self.audio.mob_volume,
+                d.audio.mob_volume,
+            ),
+            (
                 "audio.inactive_master_volume",
                 &mut self.audio.inactive_master_volume_perc,
                 d.audio.inactive_master_volume_perc,
@@ -147,6 +152,14 @@ impl Settings {
         }
         self.audio.music_spacing =
             clamp_f32("audio.music_spacing", self.audio.music_spacing, 0.0, 60.0, 1.0, report);
+        self.audio.sound_carry_distance = clamp_f32(
+            "audio.sound_carry_distance",
+            self.audio.sound_carry_distance,
+            32.0,
+            640.0,
+            d.audio.sound_carry_distance,
+            report,
+        );
         // Channel counts must stay in a range the audio backend can handle.
         let sfx = valid_u32(
             "audio.num_sfx_channels",

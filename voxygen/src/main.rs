@@ -178,6 +178,8 @@ fn main() {
     audio.set_sfx_volume(settings.audio.sfx_volume.get_checked());
     audio.set_instrument_volume(settings.audio.instrument_volume.get_checked());
     audio.set_ambience_volume(settings.audio.ambience_volume.get_checked());
+    audio.set_mob_volume(settings.audio.mob_volume.get_checked());
+    audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
     audio.set_music_spacing(settings.audio.music_spacing);
 
     // Load the profile.

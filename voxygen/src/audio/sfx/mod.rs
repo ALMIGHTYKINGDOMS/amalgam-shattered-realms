@@ -79,7 +79,7 @@ use specs::{Join, WorldExt};
 use crate::{
     audio::{
         AudioFrontend,
-        channel::{SFX_DIST_LIMIT_SQR, UiChannelTag},
+        channel::UiChannelTag,
     },
     scene::{Camera, FigureMgr, Terrain},
 };

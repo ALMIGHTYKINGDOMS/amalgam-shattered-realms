@@ -32,6 +32,9 @@ pub enum Audio {
     MuteInstrumentVolume(bool),
     AdjustAmbienceVolume(f32),
     MuteAmbienceVolume(bool),
+    AdjustMobVolume(f32),
+    MuteMobVolume(bool),
+    AdjustSoundCarryDistance(f32),
     RainAmbience(bool),
     IndoorAmbience(bool),
     AdjustMusicSpacing(f32),
@@ -347,6 +350,22 @@ impl SettingsChange {
 
                         global_state.audio.set_ambience_volume(volume_checked);
                     },
+                    Audio::AdjustMobVolume(mob_volume) => {
+                        let volume_checked =
+                            update_volume(&mut settings.audio.mob_volume, mob_volume);
+
+                        global_state.audio.set_mob_volume(volume_checked);
+                    },
+                    Audio::MuteMobVolume(mob_muted) => {
+                        let volume_checked =
+                            update_muted(&mut settings.audio.mob_volume, mob_muted);
+
+                        global_state.audio.set_mob_volume(volume_checked);
+                    },
+                    Audio::AdjustSoundCarryDistance(distance) => {
+                        settings.audio.sound_carry_distance = distance;
+                        global_state.audio.set_sound_carry_distance(distance);
+                    },
                     Audio::RainAmbience(rain_ambience_enabled) => {
                         settings.audio.rain_ambience_enabled = rain_ambience_enabled;
                     },
@@ -380,6 +399,8 @@ impl SettingsChange {
                         audio.set_ambience_volume(settings.audio.ambience_volume.get_checked());
                         audio.set_sfx_volume(settings.audio.sfx_volume.get_checked());
                         audio.set_instrument_volume(settings.audio.instrument_volume.get_checked());
+                        audio.set_mob_volume(settings.audio.mob_volume.get_checked());
+                        audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
                         audio.set_music_spacing(settings.audio.music_spacing);
                         audio.set_num_sfx_channels(settings.audio.num_sfx_channels);
                     },

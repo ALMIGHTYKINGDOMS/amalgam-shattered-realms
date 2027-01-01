@@ -39,7 +39,7 @@ use common::{
 use vek::*;
 
 use crate::{
-    audio::channel::{SFX_DIST_LIMIT, calculate_player_attenuation},
+    audio::channel::calculate_player_attenuation_within,
     hud::Subtitle,
 };
 
@@ -58,6 +58,7 @@ struct Tracks {
     ui: TrackHandle,
     sfx: TrackHandle,
     instrument: TrackHandle,
+    mob: TrackHandle,
     ambience: TrackHandle,
 }
 
@@ -195,6 +196,7 @@ pub struct ActiveChannels {
 struct Volumes {
     sfx: f32,
     instrument: f32,
+    mob: f32,
     ambience: f32,
     music: f32,
     master: f32,
@@ -272,6 +274,9 @@ impl AudioFrontendInner {
         let instrument_track = sfx_track
             .add_sub_track(TrackBuilder::new())
             .map_err(AudioCreationError::Track)?;
+        let mob_track = sfx_track
+            .add_sub_track(TrackBuilder::new())
+            .map_err(AudioCreationError::Track)?;
 
         let mut tracks = Tracks {
             music: manager
@@ -282,6 +287,7 @@ impl AudioFrontendInner {
                 .map_err(AudioCreationError::Track)?,
             sfx: sfx_track,
             instrument: instrument_track,
+            mob: mob_track,
             ambience: manager
                 .add_sub_track(ambience_track_builder)
                 .map_err(AudioCreationError::Track)?,
@@ -360,6 +366,7 @@ pub struct AudioFrontend {
 
     volumes: Volumes,
     music_spacing: f32,
+    sound_carry_distance: f32,
     pub combat_music_enabled: bool,
 
     mtm: AssetHandle<Ron<MusicTransitionManifest>>,
@@ -467,6 +474,7 @@ impl AudioFrontend {
                 inner: Some(inner),
                 volumes: Volumes::default(),
                 music_spacing: 1.0,
+                sound_carry_distance: 256.0,
                 mtm: AssetExt::load_expect("voxygen.audio.music_transition_manifest"),
                 subtitles: VecDeque::new(),
                 subtitles_enabled: subtitles,
@@ -477,6 +485,7 @@ impl AudioFrontend {
                 inner: None,
                 volumes: Volumes::default(),
                 music_spacing: 1.0,
+                sound_carry_distance: 256.0,
                 mtm: AssetExt::load_expect("voxygen.audio.music_transition_manifest"),
                 subtitles: VecDeque::new(),
                 subtitles_enabled: subtitles,
@@ -492,6 +501,7 @@ impl AudioFrontend {
         Self {
             inner: None,
             music_spacing: 1.0,
+            sound_carry_distance: 256.0,
             volumes: Volumes::default(),
             mtm: AssetExt::load_expect("voxygen.audio.music_transition_manifest"),
             subtitles: VecDeque::new(),
@@ -674,8 +684,12 @@ impl AudioFrontend {
     ) -> Option<SfxHandle> {
         if let Some((sfx_file, dur, subtitle)) = Self::get_sfx_file(trigger_item) {
             self.emit_subtitle(subtitle, Some(emitter_pos), dur);
+            let is_mob = matches!(tag, SfxTag::Utterance)
+                || matches!(trigger_item, Some((SfxEvent::Utterance(..), _)));
+            let distance_limit = self.sound_carry_distance;
             // Play sound in empty channel at given position
             if self.sfx_enabled()
+                && (!is_mob || self.mob_enabled())
                 && let distance_sq = Vec3::distance_squared(self.get_listener_pos(), emitter_pos)
                 && let Some(inner) = self.inner.as_mut()
                 && let Some((channel_idx, channel)) =
@@ -686,7 +700,11 @@ impl AudioFrontend {
                 channel.set_pos(emitter_pos);
 
                 // Initial calculation of player position attenuation to avoid popping
-                let ratio = calculate_player_attenuation(inner.player_pos, emitter_pos);
+                let ratio = calculate_player_attenuation_within(
+                    inner.player_pos,
+                    emitter_pos,
+                    distance_limit,
+                );
 
                 let source_volume = volume.unwrap_or(1.0);
                 let source = sound
@@ -698,10 +716,16 @@ impl AudioFrontend {
                 // We build new tracks here because we have to set the emitter position
                 // initially, which isn't possible to synchronize with the start of a new sound.
                 let sfx_track_builder = SpatialTrackBuilder::new()
-                    .distances((1.0, SFX_DIST_LIMIT))
+                    .distances((1.0, distance_limit))
                     .attenuation_function(Some(kira::Easing::OutPowf(0.66)));
                 let track = if is_instrument {
                     inner.tracks.instrument.add_spatial_sub_track(
+                        listener_id,
+                        emitter_pos,
+                        sfx_track_builder,
+                    )
+                } else if is_mob {
+                    inner.tracks.mob.add_spatial_sub_track(
                         listener_id,
                         emitter_pos,
                         sfx_track_builder,
@@ -716,7 +740,14 @@ impl AudioFrontend {
                 if let Ok(track) = track {
                     Some(SfxHandle {
                         channel_idx,
-                        play_id: channel.play(source, source_volume, track, tag, distance_sq),
+                        play_id: channel.play(
+                            source,
+                            source_volume,
+                            track,
+                            tag,
+                            distance_sq,
+                            distance_limit,
+                        ),
                     })
                 } else {
                     debug!("Could not add SpacialTrack to play sfx");
@@ -903,6 +934,12 @@ impl AudioFrontend {
     /// Retrieves the current setting for sfx volume
     pub fn get_sfx_volume(&self) -> f32 { self.volumes.sfx }
 
+    /// Retrieves the current setting for mob volume
+    pub fn get_mob_volume(&self) -> f32 { self.volumes.mob }
+
+    /// Retrieves the maximum distance at which positional sounds are audible
+    pub fn get_sound_carry_distance(&self) -> f32 { self.sound_carry_distance }
+
     /// Returns false if volume is 0 or the mute is on
     pub fn music_enabled(&self) -> bool { self.get_music_volume() > 0.0 }
 
@@ -911,6 +948,9 @@ impl AudioFrontend {
 
     /// Returns false if volume is 0 or the mute is on
     pub fn sfx_enabled(&self) -> bool { self.get_sfx_volume() > 0.0 }
+
+    /// Returns false if volume is 0 or the mute is on
+    pub fn mob_enabled(&self) -> bool { self.get_mob_volume() > 0.0 }
 
     pub fn set_music_volume(&mut self, music_volume: f32) {
         self.volumes.music = music_volume;
@@ -956,6 +996,21 @@ impl AudioFrontend {
                 .instrument
                 .set_volume(to_decibels(instrument_volume), Tween::default())
         }
+    }
+
+    pub fn set_mob_volume(&mut self, mob_volume: f32) {
+        self.volumes.mob = mob_volume;
+
+        if let Some(inner) = self.inner.as_mut() {
+            inner
+                .tracks
+                .mob
+                .set_volume(to_decibels(mob_volume), Tween::default())
+        }
+    }
+
+    pub fn set_sound_carry_distance(&mut self, distance: f32) {
+        self.sound_carry_distance = distance.clamp(32.0, 640.0);
     }
 
     pub fn set_music_spacing(&mut self, multiplier: f32) { self.music_spacing = multiplier }

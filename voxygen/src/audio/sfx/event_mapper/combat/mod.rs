@@ -2,7 +2,7 @@
 /// emits sfx related to weapons and attacks/abilities
 use crate::{
     AudioFrontend,
-    audio::sfx::{SFX_DIST_LIMIT_SQR, SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
+    audio::sfx::{SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
     scene::{Camera, FigureMgr, Terrain},
 };
 
@@ -57,6 +57,7 @@ impl EventMapper for CombatEventMapper {
         let ecs = state.ecs();
 
         let cam_pos = camera.get_pos_with_focus();
+        let carry_distance_sq = audio.get_sound_carry_distance().powi(2);
 
         for (entity, pos, inventory, character) in (
             &ecs.entities(),
@@ -65,7 +66,9 @@ impl EventMapper for CombatEventMapper {
             ecs.read_storage::<CharacterState>().maybe(),
         )
             .join()
-            .filter(|(_, e_pos, ..)| (e_pos.0.distance_squared(cam_pos)) < SFX_DIST_LIMIT_SQR)
+            .filter(|(_, e_pos, ..)| {
+                (e_pos.0.distance_squared(cam_pos)) < carry_distance_sq
+            })
         {
             if let Some(character) = character {
                 let sfx_state = self.event_history.entry(entity).or_default();
