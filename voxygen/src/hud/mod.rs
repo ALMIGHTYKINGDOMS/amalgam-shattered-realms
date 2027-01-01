@@ -8,6 +8,7 @@ mod change_notification;
 mod chat;
 mod comm;
 mod mods_panel;
+mod sky_panel;
 mod class_choice;
 mod class_icon_map;
 mod class_skills;
@@ -70,6 +71,7 @@ use img_ids::Imgs;
 use item_imgs::ItemImgs;
 use kingdom_panel::KingdomPanel;
 use mods_panel::ModsPanel;
+use sky_panel::SkyPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
 use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
@@ -349,6 +351,7 @@ widget_ids! {
         diary,
         kingdom_panel,
         mods_panel,
+        sky_panel,
         storage_panel,
         storage_look,
         survival_hover,
@@ -1028,6 +1031,8 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
+    sky: bool,
+    sky_tab: crate::sky_caves::SkyTab,
     storage: bool,
     survival_cooking: bool,
     mods: bool,
@@ -1078,6 +1083,8 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
+            sky: false,
+            sky_tab: crate::sky_caves::SkyTab::Shop,
             storage: false,
             survival_cooking: false,
             mods: false,
@@ -1284,6 +1291,30 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
+    pub fn open_sky_panel(&mut self, tab: crate::sky_caves::SkyTab) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.mods = false;
+            self.sky_tab = tab;
+            self.sky = true;
+            self.want_grab = false;
+        }
+    }
+
+    fn sky(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.sky = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
     fn mods(&mut self, open: bool) {
         if !self.esc_menu {
             self.social = false;
@@ -1350,6 +1381,7 @@ impl Show {
             || self.storage
             || self.survival_cooking
             || self.mods
+            || self.sky
             || self.emote_wheel
             || self.race_choice
             || self.outfit_choice
@@ -1763,6 +1795,10 @@ impl Hud {
 
     pub fn set_prompt_dialog(&mut self, prompt_dialog: PromptDialogSettings) {
         self.show.prompt_dialog = Some(prompt_dialog);
+    }
+
+    pub fn open_sky_panel(&mut self, tab: crate::sky_caves::SkyTab) {
+        self.show.open_sky_panel(tab);
     }
 
     pub fn open_kingdom_panel(&mut self) {
@@ -4822,6 +4858,39 @@ impl Hud {
                 }
             }
         }
+        // Sky caves panel: shop, home plots, docks/routes, waystones and pirates.
+        if self.show.sky {
+            let sky_time = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
+            let mut tab_switch = None;
+            for event in SkyPanel::new(&self.imgs, &self.fonts, self.show.sky_tab, sky_time)
+                .set(self.ids.sky_panel, ui_widgets)
+            {
+                match event {
+                    sky_panel::Event::Action(crate::sky_caves::SkyAction::Tab(tab)) => {
+                        tab_switch = Some(tab);
+                    }
+                    sky_panel::Event::Action(crate::sky_caves::SkyAction::Close) => {
+                        self.show.sky = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    }
+                    sky_panel::Event::Action(action) => {
+                        if let Some(args) = action.command_args() {
+                            events.push(Event::SendCommand("sky".into(), args));
+                        }
+                    }
+                    sky_panel::Event::Close => {
+                        self.show.sky = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    }
+                }
+            }
+            if let Some(tab) = tab_switch {
+                self.show.sky_tab = tab;
+            }
+        }
         // Storage window and nearby storage info
         let mut storage_events = Vec::new();
         if self.show.storage {
@@ -6066,6 +6135,9 @@ impl Hud {
                 if self.typing() {
                     self.ui.focus_widget(None);
                     self.force_chat = false;
+                } else if self.show.sky {
+                    self.show.sky = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.mods {
                     self.show.mods = false;
                     self.show.want_grab = !self.show.any_window_requires_cursor();

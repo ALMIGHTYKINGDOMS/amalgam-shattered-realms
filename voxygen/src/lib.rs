@@ -30,6 +30,7 @@ pub mod render;
 pub mod run;
 pub mod scene;
 pub mod session;
+pub mod sky_caves;
 pub mod settings;
 pub mod texture_pack;
 #[cfg(feature = "singleplayer")]
