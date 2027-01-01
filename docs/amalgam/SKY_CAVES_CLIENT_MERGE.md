@@ -138,3 +138,13 @@ Line numbers are for the `sky-caves` branch after the round 6 push.
 13. After the client lines, run `cargo check -p veloren-voxygen` and check
     that `sky_caves` block textures load, the sky/boss voices play and the
     `SkyWind` ambience loop is audible.
+
+## Round 7 client lines
+
+No new client lines are required for round 7. Airship boarding, steering, cargo,
+passengers and weather damage; sky creature routines, nests, feeding, migration
+and taming; the late Windwright quests and final choice; the Deep Abyss breach
+invasion and seal; and cave lakes, farmable cave plants and night cave
+creatures are all server/data driven and reuse existing client assets and chat.
+If the merge chat adds airship or cave-lake art later, add the new block kinds
+and airship model in the same places listed above.

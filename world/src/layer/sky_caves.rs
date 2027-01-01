@@ -19,7 +19,7 @@ use common::{
         bridge_deck_y, cache_plug_blocks, cache_puzzle_pillars, cave_boss_for_theme,
         cave_boss_lair_center, cave_flood_floor, cave_hazard_pos, cave_prop,
         cave_theme_is_wet, ceiling_waterfall_for_cave, feature_pos,
-        island_features, lake_depth_at, lake_is_shore, mine_gas_pockets, mine_gas_pos,
+        island_feature, island_features, lake_depth_at, lake_is_shore, mine_gas_pockets, mine_gas_pos,
         mine_rail, rail_length, rail_pos_at, sky_island, sky_life_height, themed_block,
     },
     terrain::{Block, BlockKind, SpriteKind},
@@ -360,6 +360,53 @@ fn build_sky_island(
                 rng,
                 time,
             );
+        }
+    }
+
+    // Deep Abyss breach landing: the invasion from below climbs to this island.
+    if island.id == common::sky_caves::BREACH_INVASION.target_island {
+        let bp = common::sky_caves::breach_pos();
+        let bpos = Vec2::new(bp[0], bp[1]);
+        let abyss = Block::new(BlockKind::AbyssStone, rgb([32, 34, 52]));
+        let abyss_glow = Block::new(BlockKind::AbyssLight, rgb([120, 104, 224]));
+        // Keep the island's treasure cache untouched if the breach lands near it.
+        let mut keep_cache: Vec<[i32; 2]> = Vec::new();
+        if let Some(cache) = island_feature(island.id, IslandFeatureKind::TreasureCache) {
+            let cp = feature_pos(island, cache);
+            keep_cache.push(cp);
+            for plug in cache_plug_blocks(island, cache) {
+                keep_cache.push([plug[0], plug[1]]);
+            }
+            for pillar in cache_puzzle_pillars(island, cache) {
+                keep_cache.push([pillar[0], pillar[1]]);
+            }
+        }
+        if overlaps_chunk(bpos, 5, chunk_wpos2d, chunk_size) {
+            for dx in -4..=4 {
+                for dy in -4..=4 {
+                    let p = bpos + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    if keep_cache.iter().any(|k| (k[0] - p.x).abs() <= 2 && (k[1] - p.y).abs() <= 2) {
+                        continue;
+                    }
+                    let d = ((dx * dx + dy * dy) as f32).sqrt();
+                    if d > 4.0 {
+                        continue;
+                    }
+                    canvas.set(Vec3::new(p.x, p.y, top_z - 1), abyss);
+                    canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
+                    canvas.set(Vec3::new(p.x, p.y, top_z + 1), Block::empty());
+                    if d > 2.6 && d < 3.6 {
+                        canvas.set(Vec3::new(p.x, p.y, top_z), abyss_glow);
+                    }
+                }
+            }
+            for dz in 0..4 {
+                canvas.set(Vec3::new(bpos.x, bpos.y, top_z - 1 + dz), abyss);
+            }
+            canvas.set(Vec3::new(bpos.x, bpos.y, top_z + 3), abyss_glow);
         }
     }
 
@@ -1307,6 +1354,41 @@ fn build_cave_theme(
                     );
                 }
             }
+        }
+    }
+
+    // Underground ecology: cave lake fish pools and farmable cave plants.
+    for lake in common::sky_caves::CAVE_LAKES.iter().filter(|l| l.cave_id == cave.id) {
+        let lc = center + Vec2::new(lake.offset[0], lake.offset[1]);
+        for dy in -lake.radius..=lake.radius {
+            for dx in -lake.radius..=lake.radius {
+                if dx * dx + dy * dy > lake.radius * lake.radius {
+                    continue;
+                }
+                let p = lc + Vec2::new(dx, dy);
+                if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                    continue;
+                }
+                for z in floor_y..ceiling_y {
+                    canvas.set(Vec3::new(p.x, p.y, z), Block::empty());
+                }
+                canvas.set(Vec3::new(p.x, p.y, floor_y - 1), water_block());
+            }
+        }
+    }
+    for plant in common::sky_caves::CAVE_PLANTS.iter().filter(|p| p.cave_id == cave.id) {
+        let pb = Block::new(plant.block, rgb(plant.color));
+        for (dx, dy) in [(-4i32, -4i32), (-6, -2), (-3, -6), (4, 4)] {
+            let p = center + Vec2::new(dx, dy);
+            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                continue;
+            }
+            let dist = ((dx * dx + dy * dy) as f32).sqrt();
+            if dist > radius as f32 - 2.0 {
+                continue;
+            }
+            canvas.set(Vec3::new(p.x, p.y, floor_y - 1), floor);
+            canvas.set(Vec3::new(p.x, p.y, floor_y), pb);
         }
     }
 

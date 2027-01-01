@@ -909,3 +909,178 @@ fn round6_weather_islands_dungeon_mines_and_bestiary_are_defined() {
     }
     assert!(sky_bestiary_entry("windwright_village").is_some());
 }
+#[test]
+fn round7_airship_skylife_latequests_invasion_and_ecology_work() {
+    // Airship: board, cargo, passenger limit, steer between islands, weather and wreck.
+    let home = sky_island(AIRSHIP_DOCK_ISLAND).unwrap();
+    let mut ship = AirshipState::new(home);
+    assert!(ship.docked_at == Some(AIRSHIP_DOCK_ISLAND));
+    assert!(ship.hull_fraction() == 1.0);
+    for _ in 0..AIRSHIP.passenger_cap {
+        assert!(ship.board());
+    }
+    assert!(!ship.board(), "passenger cap must hold");
+    ship.leave();
+    assert_eq!(ship.load_cargo(100), AIRSHIP.cargo_cap);
+    assert_eq!(ship.unload_cargo(5), 5);
+    let target = sky_island("glass_crown").unwrap();
+    for _ in 0..2000 {
+        ship.tick(Some(target), 0.1);
+        if ship.docked_at == Some("glass_crown") {
+            break;
+        }
+    }
+    assert_eq!(ship.docked_at, Some("glass_crown"), "airship must reach another island");
+    // Gust hurts over time; lightning hurts hard; enough weather wrecks it.
+    let mut hurt = AirshipState::new(home);
+    hurt.apply_weather(SkyWeatherKind::Gust, 2.0);
+    assert!(hurt.hull < AIRSHIP.hull_max && !hurt.wrecked);
+    hurt.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+    assert!(!hurt.wrecked);
+    for _ in 0..10 {
+        hurt.apply_weather(SkyWeatherKind::LightningStorm, 0.1);
+        if hurt.wrecked {
+            break;
+        }
+    }
+    assert!(hurt.wrecked && hurt.passengers == 0 && hurt.cargo == 0);
+    assert_eq!(hurt.load_cargo(4), 0);
+    assert!(!hurt.board());
+    // Weather hit detection uses active weather windows near a weather island.
+    let gust_def = SKY_WEATHER.iter().find(|w| w.kind == SkyWeatherKind::Gust).unwrap();
+    let gi = sky_island(gust_def.island).unwrap();
+    let pos = Vec3::new(gi.center[0] as f32, gi.center[1] as f32, gi.altitude as f32 + 5.0);
+    assert_eq!(airship_weather_hit(pos, 1.0), Some(SkyWeatherKind::Gust));
+
+    // Living sky life: routines, feeding, nests, migration and one tameable mount.
+    assert_eq!(SKY_LIFE_ROUTINES.len(), SKY_LIFE_RULES.len());
+    for rule in SKY_LIFE_RULES {
+        let routine = sky_life_routine(rule.mob_id).expect("routine for each sky creature");
+        assert_ne!(routine.day_activity, routine.night_activity);
+        assert!(Item::new_from_asset(routine.feed_item).is_ok());
+        assert!(routine.feed_interval_secs > 0.0 && routine.migration_period_secs > 0.0);
+        assert_eq!(sky_life_activity(rule.mob_id, 12.0), routine.day_activity);
+        assert_eq!(sky_life_activity(rule.mob_id, 23.0), routine.night_activity);
+        assert!(sky_life_feeds(rule.mob_id, 1.0));
+        assert!(!sky_life_feeds(rule.mob_id, routine.feed_interval_secs as f64 + 10.0));
+        assert!(sky_life_migrating(rule.mob_id, 1.0));
+        let nest = sky_life_nest_pos(&SKY_ISLANDS[0]);
+        assert!(region_contains(nest));
+    }
+    let mig = sky_life_migration_target(0, 0.0);
+    assert_ne!(mig, sky_life_migration_target(0, 160.0));
+    assert!(sky_life_migration_target(0, 160.0) < SKY_ISLANDS.len());
+    let mount = SKY_LIFE_ROUTINES.iter().find(|r| r.tameable_mount).expect("tameable mount");
+    assert_eq!(mount.mob_id, TAME_MOUNT_MOB);
+    assert!(sky_mob(TAME_MOUNT_MOB).is_some());
+    assert!(Item::new_from_asset(TAME_MOUNT_ITEM).is_ok());
+    let mut tame = TameState::new();
+    for _ in 0..TAME_MOUNT_FOOD - 1 {
+        assert!(!tame.feed(TAME_MOUNT_MOB));
+    }
+    assert!(tame.feed(TAME_MOUNT_MOB));
+    assert!(tame.can_ride());
+    assert!(!TameState::new().feed("sky_whale"));
+
+    // Late quest chain: four more quests from Elder and Corin, then a real choice.
+    assert_eq!(LATE_ISLAND_QUESTS.len(), 4);
+    let givers: HashSet<_> = LATE_ISLAND_QUESTS.iter().map(|q| q.giver).collect();
+    assert!(givers.contains(&WINDWRIGHT_QUEST_GIVER));
+    assert!(givers.contains(&CORIN_QUEST_GIVER));
+    for q in LATE_ISLAND_QUESTS {
+        assert!(sky_mob(q.giver).is_some());
+        assert!(Item::new_from_asset(q.objective_item).is_ok());
+        if q.reward_item.is_empty() {
+            assert_eq!(q.id, "late_final_choice");
+        } else {
+            assert!(Item::new_from_asset(q.reward_item).is_ok() && q.reward_count > 0);
+        }
+        assert!(q.objective_count > 0);
+    }
+    assert_eq!(LATE_QUEST_CHOICES.len(), 2);
+    assert_ne!(LATE_QUEST_CHOICES[0].reward_item, LATE_QUEST_CHOICES[1].reward_item);
+    for choice in LATE_QUEST_CHOICES {
+        assert!(Item::new_from_asset(choice.reward_item).is_ok() && choice.reward_count > 0);
+        assert!(!choice.label.is_empty() && !choice.description.is_empty());
+    }
+    for choice in 0..2 {
+        let mut log = LateQuestLog::default();
+        for q in LATE_ISLAND_QUESTS.iter().take(3) {
+            assert!(log.turn_in(q.objective_count).is_some());
+        }
+        assert!(!log.turn_in(999).is_some(), "final quest needs a choice");
+        assert!(log.at_choice_point());
+        let reward = log.turn_in_choice(999, choice).expect("final choice reward");
+        assert_eq!(reward, (LATE_QUEST_CHOICES[choice].reward_item, LATE_QUEST_CHOICES[choice].reward_count));
+        assert!(log.is_complete());
+        assert_eq!(log.chosen_reward().unwrap().id, LATE_QUEST_CHOICES[choice].id);
+    }
+
+    // Invasion: waves, defenders, seal.
+    assert_eq!(INVASION_WAVES.len(), 3);
+    let boss_row = sky_mob("magma_tyrant").unwrap();
+    assert!(boss_row.drops.len() >= 2);
+    for wave in INVASION_WAVES {
+        assert!(!wave.mob_ids.is_empty() && !wave.defender_ids.is_empty());
+        assert!(wave.clear_secs > 0.0);
+        for mob in wave.mob_ids.iter().chain(wave.defender_ids.iter()) {
+            assert!(sky_mob(mob).is_some(), "missing invasion mob {mob}");
+        }
+    }
+    assert!(sky_mob(BREACH_INVASION.cave_id).is_none());
+    assert!(cave_theme(BREACH_INVASION.cave_id).is_some());
+    assert!(sky_island(BREACH_INVASION.target_island).is_some());
+    assert!(region_contains(breach_pos()));
+    assert!(cave_theme(BREACH_INVASION.cave_id).is_some());
+    assert!(Item::new_from_asset(BREACH_INVASION.seal_item).is_ok());
+    let mut inv = InvasionState::new();
+    assert!(!inv.is_open());
+    assert!(!inv.try_seal(99));
+    assert!(inv.start());
+    let mut transitions = 0;
+    for _ in 0..500 {
+        if inv.tick(1.0, true).is_some() {
+            transitions += 1;
+        }
+        if inv.stage == InvasionStage::Vulnerable {
+            break;
+        }
+    }
+    assert!(transitions >= 2, "invasion must advance through waves");
+    assert_eq!(inv.stage, InvasionStage::Vulnerable);
+    assert!(!inv.try_seal(BREACH_INVASION.seal_count - 1));
+    assert!(inv.try_seal(BREACH_INVASION.seal_count));
+    assert_eq!(inv.stage, InvasionStage::Sealed);
+    assert!(!inv.is_open());
+
+    // Underground ecology: cave lake fish, farmable plants, night cave mobs.
+    assert!(CAVE_LAKES.len() >= 3);
+    let mut fish = HashSet::new();
+    for lake in CAVE_LAKES {
+        assert!(cave_theme(lake.cave_id).is_some());
+        assert!(lake.radius >= 2 && !lake.fish_name.is_empty());
+        assert!(Item::new_from_asset(lake.fish_item).is_ok(), "missing fish {}", lake.fish_item);
+        assert!(fish.insert(lake.fish_item), "cave fish repeated");
+        let cave = cave_theme(lake.cave_id).unwrap();
+        let lc = [cave.center[0] + lake.offset[0], cave.center[1] + lake.offset[1]];
+        assert!(region_contains(lc));
+    }
+    assert!(CAVE_PLANTS.len() >= 3);
+    for plant in CAVE_PLANTS {
+        assert!(cave_theme(plant.cave_id).is_some());
+        assert!(Item::new_from_asset(plant.seed_item).is_ok());
+        assert!(Item::new_from_asset(plant.produce_item).is_ok());
+        assert!(mining_rule_for_block(themed_block(plant.block, plant.color)).is_some());
+        assert!(plant.grow_secs > 0.0);
+        assert!(!cave_plant_ripe(&plant, plant.grow_secs * 0.5));
+        assert!(cave_plant_ripe(&plant, plant.grow_secs + 1.0));
+    }
+    assert!(CAVE_NIGHT_MOBS.len() >= 3);
+    for def in CAVE_NIGHT_MOBS {
+        assert!(sky_mob(def.mob_id).is_some());
+        assert!(cave_theme(def.cave_id).is_some());
+        assert!(cave_night_mob_active(def.mob_id, 23.0));
+        assert!(!cave_night_mob_active(def.mob_id, 12.0));
+    }
+    assert!(!cave_night_mob_active("sky_whale", 23.0));
+}

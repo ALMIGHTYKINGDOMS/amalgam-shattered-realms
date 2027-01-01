@@ -3678,6 +3678,709 @@ pub fn sky_bestiary_entry(id: &str) -> Option<&'static SkyBestiaryEntryDef> {
     SKY_BESTIARY.iter().find(|entry| entry.id == id)
 }
 
+// ---------------------------------------------------------------------------
+// Round 7: real airship, living sky life, late quest chain, deep invasion,
+// underground ecology
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+pub struct AirshipDef {
+    pub hull_max: f32,
+    pub cargo_cap: u32,
+    pub passenger_cap: u32,
+    pub speed: f32,
+    pub turn_rate: f32,
+    pub gust_damage_per_sec: f32,
+    pub lightning_damage: f32,
+}
+
+pub const AIRSHIP: AirshipDef = AirshipDef {
+    hull_max: 100.0,
+    cargo_cap: 16,
+    passenger_cap: 4,
+    speed: 14.0,
+    turn_rate: 1.2,
+    gust_damage_per_sec: 7.0,
+    lightning_damage: 35.0,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AirshipState {
+    pub hull: f32,
+    pub cargo: u32,
+    pub passengers: u32,
+    pub pos: [f32; 3],
+    pub heading: f32,
+    pub docked_at: Option<&'static str>,
+    pub target: Option<&'static str>,
+    pub wrecked: bool,
+}
+
+impl AirshipState {
+    pub fn new(island: &SkyIslandDef) -> Self {
+        let site = airship_dock_site().unwrap_or(island.center);
+        Self {
+            hull: AIRSHIP.hull_max,
+            cargo: 0,
+            passengers: 0,
+            pos: [
+                site[0] as f32 + 3.5,
+                site[1] as f32 + 0.5,
+                island.altitude as f32 + 5.0,
+            ],
+            heading: 0.0,
+            docked_at: Some(island.id),
+            target: None,
+            wrecked: false,
+        }
+    }
+
+    pub fn hull_fraction(&self) -> f32 {
+        (self.hull / AIRSHIP.hull_max).clamp(0.0, 1.0)
+    }
+
+    pub fn board(&mut self) -> bool {
+        if self.wrecked || self.passengers >= AIRSHIP.passenger_cap {
+            return false;
+        }
+        self.passengers += 1;
+        true
+    }
+
+    pub fn leave(&mut self) {
+        self.passengers = self.passengers.saturating_sub(1);
+    }
+
+    pub fn load_cargo(&mut self, amount: u32) -> u32 {
+        if self.wrecked {
+            return 0;
+        }
+        let room = AIRSHIP.cargo_cap.saturating_sub(self.cargo);
+        let loaded = amount.min(room);
+        self.cargo += loaded;
+        loaded
+    }
+
+    pub fn unload_cargo(&mut self, amount: u32) -> u32 {
+        let out = amount.min(self.cargo);
+        self.cargo -= out;
+        out
+    }
+
+    pub fn tick(&mut self, target: Option<&'static SkyIslandDef>, dt: f32) {
+        if self.wrecked {
+            return;
+        }
+        let Some(target) = target else {
+            return;
+        };
+        self.target = Some(target.id);
+        self.docked_at = None;
+        let goal = Vec3::new(
+            target.center[0] as f32 + 0.5,
+            target.center[1] as f32 + 0.5,
+            target.altitude as f32 + 5.0,
+        );
+        let cur = Vec3::new(self.pos[0], self.pos[1], self.pos[2]);
+        let delta = goal - cur;
+        let dist = delta.magnitude();
+        if dist < 3.0 {
+            self.pos = [goal.x, goal.y, goal.z];
+            self.docked_at = Some(target.id);
+            self.target = None;
+            return;
+        }
+        let desired_heading = delta.y.atan2(delta.x);
+        let mut diff = desired_heading - self.heading;
+        while diff > std::f32::consts::PI {
+            diff -= std::f32::consts::TAU;
+        }
+        while diff < -std::f32::consts::PI {
+            diff += std::f32::consts::TAU;
+        }
+        let turn = diff.clamp(-AIRSHIP.turn_rate * dt, AIRSHIP.turn_rate * dt);
+        self.heading += turn;
+        let step = (AIRSHIP.speed * dt).min(dist);
+        self.pos[0] += self.heading.cos() * step;
+        self.pos[1] += self.heading.sin() * step;
+        self.pos[2] = goal.z;
+    }
+
+    pub fn apply_weather(&mut self, kind: SkyWeatherKind, dt: f32) -> bool {
+        if self.wrecked {
+            return false;
+        }
+        match kind {
+            SkyWeatherKind::Gust => {
+                self.hull -= AIRSHIP.gust_damage_per_sec * dt.max(0.0);
+            }
+            SkyWeatherKind::LightningStorm => {
+                self.hull -= AIRSHIP.lightning_damage;
+            }
+            SkyWeatherKind::CloudBank => {}
+        }
+        if self.hull <= 0.0 {
+            self.hull = 0.0;
+            self.wrecked = true;
+            self.passengers = 0;
+            self.cargo = 0;
+            self.target = None;
+            return true;
+        }
+        false
+    }
+}
+
+pub fn airship_weather_hit(pos: Vec3<f32>, time: f64) -> Option<SkyWeatherKind> {
+    for weather in &SKY_WEATHER {
+        if !sky_weather_active(weather, time) {
+            continue;
+        }
+        let Some(island) = sky_island(weather.island) else {
+            continue;
+        };
+        let dx = pos.x - island.center[0] as f32;
+        let dy = pos.y - island.center[1] as f32;
+        let dist = (dx * dx + dy * dy).sqrt();
+        if dist > weather.radius as f32 + 6.0 {
+            continue;
+        }
+        match weather.kind {
+            SkyWeatherKind::Gust => return Some(SkyWeatherKind::Gust),
+            SkyWeatherKind::LightningStorm => {
+                if lightning_strike_due(island, time, 6.0) {
+                    return Some(SkyWeatherKind::LightningStorm);
+                }
+            }
+            SkyWeatherKind::CloudBank => {}
+        }
+    }
+    None
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyLifeRoutineDef {
+    pub mob_id: &'static str,
+    pub day_activity: &'static str,
+    pub night_activity: &'static str,
+    pub feed_item: &'static str,
+    pub feed_interval_secs: f32,
+    pub migration_period_secs: f32,
+    pub roosts_at_night: bool,
+    pub tameable_mount: bool,
+}
+
+pub const SKY_LIFE_ROUTINES: [SkyLifeRoutineDef; 4] = [
+    SkyLifeRoutineDef {
+        mob_id: "sky_whale",
+        day_activity: "soaring",
+        night_activity: "drifting low",
+        feed_item: "common.items.crafting_ing.animal_misc.feather",
+        feed_interval_secs: 45.0,
+        migration_period_secs: 180.0,
+        roosts_at_night: false,
+        tameable_mount: false,
+    },
+    SkyLifeRoutineDef {
+        mob_id: "sky_drifter",
+        day_activity: "feeding",
+        night_activity: "roosting",
+        feed_item: "common.items.food.meat.bird_raw",
+        feed_interval_secs: 30.0,
+        migration_period_secs: 150.0,
+        roosts_at_night: true,
+        tameable_mount: true,
+    },
+    SkyLifeRoutineDef {
+        mob_id: "high_skylark",
+        day_activity: "singing",
+        night_activity: "nesting",
+        feed_item: "common.items.crafting_ing.animal_misc.feather",
+        feed_interval_secs: 20.0,
+        migration_period_secs: 120.0,
+        roosts_at_night: true,
+        tameable_mount: false,
+    },
+    SkyLifeRoutineDef {
+        mob_id: "sky_stalker",
+        day_activity: "circling",
+        night_activity: "night hunt",
+        feed_item: "common.items.food.meat.bird_raw",
+        feed_interval_secs: 40.0,
+        migration_period_secs: 210.0,
+        roosts_at_night: false,
+        tameable_mount: false,
+    },
+];
+
+pub fn sky_life_routine(mob_id: &str) -> Option<&'static SkyLifeRoutineDef> {
+    SKY_LIFE_ROUTINES.iter().find(|r| r.mob_id == mob_id)
+}
+
+pub fn sky_life_is_night(hour: f32) -> bool {
+    let h = hour.rem_euclid(24.0);
+    h >= 20.0 || h < 5.0
+}
+
+pub fn sky_life_activity(mob_id: &str, hour: f32) -> &'static str {
+    let Some(routine) = sky_life_routine(mob_id) else {
+        return "soaring";
+    };
+    if sky_life_is_night(hour) {
+        routine.night_activity
+    } else {
+        routine.day_activity
+    }
+}
+
+pub fn sky_life_feeds(mob_id: &str, time: f64) -> bool {
+    let Some(routine) = sky_life_routine(mob_id) else {
+        return false;
+    };
+    let period = routine.feed_interval_secs.max(1.0) as f64;
+    (time.rem_euclid(period)) < 5.0
+}
+
+pub fn sky_life_migration_target(current: usize, time: f64) -> usize {
+    let period = SKY_LIFE_ROUTINES[1].migration_period_secs.max(1.0) as f64;
+    let steps = (time / period).floor() as i64;
+    let n = SKY_ISLANDS.len() as i64;
+    ((current as i64 + steps).rem_euclid(n)) as usize
+}
+
+pub fn sky_life_migrating(mob_id: &str, time: f64) -> bool {
+    let Some(routine) = sky_life_routine(mob_id) else {
+        return false;
+    };
+    let period = routine.migration_period_secs.max(1.0) as f64;
+    (time.rem_euclid(period)) < 8.0
+}
+
+pub fn sky_life_nest_pos(island: &SkyIslandDef) -> [i32; 2] {
+    island_feature(island.id, IslandFeatureKind::Nest)
+        .map(|f| feature_pos(island, f))
+        .unwrap_or(island.center)
+}
+
+pub const TAME_MOUNT_MOB: &str = "sky_drifter";
+pub const TAME_MOUNT_ITEM: &str = "common.items.food.meat.bird_raw";
+pub const TAME_MOUNT_FOOD: u32 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TameState {
+    pub trust: f32,
+    pub tamed: bool,
+}
+
+impl TameState {
+    pub const fn new() -> Self {
+        Self { trust: 0.0, tamed: false }
+    }
+
+    pub fn feed(&mut self, mob_id: &str) -> bool {
+        if self.tamed || mob_id != TAME_MOUNT_MOB {
+            return false;
+        }
+        self.trust += 1.0 / TAME_MOUNT_FOOD as f32;
+        if self.trust >= 1.0 {
+            self.trust = 1.0;
+            self.tamed = true;
+            return true;
+        }
+        false
+    }
+
+    pub fn can_ride(&self) -> bool { self.tamed }
+}
+
+impl Default for TameState {
+    fn default() -> Self { Self::new() }
+}
+
+pub const CORIN_QUEST_GIVER: &str = "windwright_carpenter";
+
+pub const LATE_ISLAND_QUESTS: [IslandQuestDef; 4] = [
+    IslandQuestDef {
+        id: "late_dock_timber",
+        title: "Timber for the Dock",
+        giver: CORIN_QUEST_GIVER,
+        objective_item: "common.items.log.wood",
+        objective_count: 6,
+        reward_item: "common.items.utility.coins",
+        reward_count: 30,
+    },
+    IslandQuestDef {
+        id: "late_sail_cloth",
+        title: "Cloth for the Envelope",
+        giver: WINDWRIGHT_QUEST_GIVER,
+        objective_item: "common.items.crafting_ing.cloth.linen",
+        objective_count: 4,
+        reward_item: "common.items.mineral.ingot.iron",
+        reward_count: 3,
+    },
+    IslandQuestDef {
+        id: "late_sky_iron",
+        title: "Iron for the Keel",
+        giver: CORIN_QUEST_GIVER,
+        objective_item: "common.items.mineral.ingot.iron",
+        objective_count: 2,
+        reward_item: "common.items.mineral.gem.topaz",
+        reward_count: 1,
+    },
+    IslandQuestDef {
+        id: "late_final_choice",
+        title: "The Windwright's Choice",
+        giver: WINDWRIGHT_QUEST_GIVER,
+        objective_item: "common.items.mineral.gem.topaz",
+        objective_count: 2,
+        reward_item: "",
+        reward_count: 0,
+    },
+];
+
+#[derive(Clone, Copy, Debug)]
+pub struct QuestChoiceReward {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub reward_item: &'static str,
+    pub reward_count: u32,
+}
+
+pub const LATE_QUEST_CHOICES: [QuestChoiceReward; 2] = [
+    QuestChoiceReward {
+        id: "chart_the_skies",
+        label: "Chart the Skies",
+        description: "Take the skyfarer's chart and a share of gems.",
+        reward_item: "common.items.mineral.gem.diamond",
+        reward_count: 3,
+    },
+    QuestChoiceReward {
+        id: "pay_the_crew",
+        label: "Pay the Crew",
+        description: "Take the crew's purse in coins.",
+        reward_item: "common.items.utility.coins",
+        reward_count: 150,
+    },
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct LateQuestLog {
+    pub index: usize,
+    pub choice: Option<u8>,
+}
+
+impl LateQuestLog {
+    pub fn current(&self) -> Option<&'static IslandQuestDef> {
+        LATE_ISLAND_QUESTS.get(self.index)
+    }
+
+    pub fn at_choice_point(&self) -> bool {
+        self.index + 1 == LATE_ISLAND_QUESTS.len()
+    }
+
+    pub fn can_turn_in(&self, have: u32) -> bool {
+        self.current().is_some_and(|q| have >= q.objective_count)
+    }
+
+    pub fn turn_in(&mut self, have: u32) -> Option<(&'static str, u32)> {
+        let quest = *self.current()?;
+        if self.at_choice_point() || have < quest.objective_count {
+            return None;
+        }
+        self.index += 1;
+        Some((quest.reward_item, quest.reward_count))
+    }
+
+    pub fn turn_in_choice(&mut self, have: u32, choice: usize) -> Option<(&'static str, u32)> {
+        let quest = *self.current()?;
+        if !self.at_choice_point() || have < quest.objective_count {
+            return None;
+        }
+        let reward = LATE_QUEST_CHOICES.get(choice)?;
+        self.choice = Some(choice as u8);
+        self.index += 1;
+        Some((reward.reward_item, reward.reward_count))
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.index >= LATE_ISLAND_QUESTS.len() && self.choice.is_some()
+    }
+
+    pub fn chosen_reward(&self) -> Option<&'static QuestChoiceReward> {
+        self.choice.and_then(|c| LATE_QUEST_CHOICES.get(c as usize))
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct InvasionWaveDef {
+    pub index: u8,
+    pub mob_ids: &'static [&'static str],
+    pub defender_ids: &'static [&'static str],
+    pub clear_secs: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct BreachInvasionDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub cave_id: &'static str,
+    pub target_island: &'static str,
+    pub breach_offset: [i32; 2],
+    pub waves: &'static [InvasionWaveDef],
+    pub seal_item: &'static str,
+    pub seal_count: u32,
+}
+
+pub const INVASION_WAVES: [InvasionWaveDef; 3] = [
+    InvasionWaveDef {
+        index: 1,
+        mob_ids: &["abyss_snapper", "void_wraith"],
+        defender_ids: &["delver_miner", "windwright_quartermaster"],
+        clear_secs: 45.0,
+    },
+    InvasionWaveDef {
+        index: 2,
+        mob_ids: &["void_wraith", "mossdrake", "abyss_snapper"],
+        defender_ids: &["delver_miner", "windwright_carpenter"],
+        clear_secs: 60.0,
+    },
+    InvasionWaveDef {
+        index: 3,
+        mob_ids: &["magma_tyrant"],
+        defender_ids: &["windwright_elder", "mine_foreman"],
+        clear_secs: 90.0,
+    },
+];
+
+pub const BREACH_INVASION: BreachInvasionDef = BreachInvasionDef {
+    id: "deep_abyss_breach",
+    name: "Deep Abyss Breach",
+    cave_id: "deep_abyss_cave",
+    target_island: "sunspire",
+    breach_offset: [-6, 10],
+    waves: &INVASION_WAVES,
+    seal_item: "common.items.mineral.ore.cobalt",
+    seal_count: 4,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvasionStage {
+    Dormant,
+    Wave(u8),
+    Vulnerable,
+    Sealed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InvasionState {
+    pub stage: InvasionStage,
+    pub timer: f32,
+    pub wave_kills: u32,
+}
+
+impl InvasionState {
+    pub const fn new() -> Self {
+        Self { stage: InvasionStage::Dormant, timer: 0.0, wave_kills: 0 }
+    }
+
+    pub fn is_open(&self) -> bool {
+        !matches!(self.stage, InvasionStage::Dormant | InvasionStage::Sealed)
+    }
+
+    pub fn start(&mut self) -> bool {
+        if matches!(self.stage, InvasionStage::Dormant) {
+            self.stage = InvasionStage::Wave(1);
+            self.timer = INVASION_WAVES[0].clear_secs;
+            self.wave_kills = 0;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn tick(&mut self, dt: f32, defenders_present: bool) -> Option<InvasionStage> {
+        let InvasionStage::Wave(n) = self.stage else {
+            return None;
+        };
+        let rate = if defenders_present { 1.6 } else { 1.0 };
+        self.timer -= dt.max(0.0) * rate;
+        if self.timer <= 0.0 {
+            if n as usize >= INVASION_WAVES.len() {
+                self.stage = InvasionStage::Vulnerable;
+            } else {
+                let next = INVASION_WAVES[n as usize];
+                self.stage = InvasionStage::Wave(next.index);
+                self.timer = next.clear_secs;
+                self.wave_kills += 1;
+            }
+            return Some(self.stage);
+        }
+        None
+    }
+
+    pub fn current_wave(&self) -> Option<&'static InvasionWaveDef> {
+        match self.stage {
+            InvasionStage::Wave(n) => INVASION_WAVES.iter().find(|w| w.index == n),
+            _ => None,
+        }
+    }
+
+    pub fn try_seal(&mut self, have: u32) -> bool {
+        if self.stage == InvasionStage::Vulnerable && have >= BREACH_INVASION.seal_count {
+            self.stage = InvasionStage::Sealed;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+impl Default for InvasionState {
+    fn default() -> Self { Self::new() }
+}
+
+pub fn breach_pos() -> [i32; 2] {
+    let island = sky_island(BREACH_INVASION.target_island).expect("breach island");
+    [
+        island.center[0] + BREACH_INVASION.breach_offset[0],
+        island.center[1] + BREACH_INVASION.breach_offset[1],
+    ]
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CaveLakeDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub cave_id: &'static str,
+    pub offset: [i32; 2],
+    pub radius: i32,
+    pub fish_name: &'static str,
+    pub fish_item: &'static str,
+}
+
+pub const CAVE_LAKES: [CaveLakeDef; 3] = [
+    CaveLakeDef {
+        id: "moss_fish_pool",
+        name: "Moss Carp Pool",
+        cave_id: "moss_cave",
+        offset: [5, 2],
+        radius: 3,
+        fish_name: "Moss Carp",
+        fish_item: "common.items.food.fish.river_minnow",
+    },
+    CaveLakeDef {
+        id: "ice_fish_pool",
+        name: "Ice Trout Pool",
+        cave_id: "ice_cave",
+        offset: [5, -2],
+        radius: 3,
+        fish_name: "Ice Trout",
+        fish_item: "common.items.food.fish.silver_trout",
+    },
+    CaveLakeDef {
+        id: "abyss_fish_pool",
+        name: "Abyss Roach Pool",
+        cave_id: "deep_abyss_cave",
+        offset: [-6, 3],
+        radius: 3,
+        fish_name: "Abyss Roach",
+        fish_item: "common.items.food.fish.lake_roach",
+    },
+];
+
+pub fn cave_lake(id: &str) -> Option<&'static CaveLakeDef> {
+    CAVE_LAKES.iter().find(|lake| lake.id == id)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CavePlantDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub cave_id: &'static str,
+    pub block: BlockKind,
+    pub color: [u8; 3],
+    pub seed_item: &'static str,
+    pub produce_item: &'static str,
+    pub grow_secs: f32,
+}
+
+pub const CAVE_PLANTS: [CavePlantDef; 3] = [
+    CavePlantDef {
+        id: "glowcap_mushroom",
+        name: "Glowcap Mushroom",
+        cave_id: "fungal_glow_cave",
+        block: BlockKind::MushroomShelf,
+        color: [112, 240, 216],
+        seed_item: "common.items.crafting_ing.animal_misc.viscous_ooze",
+        produce_item: "common.items.crafting_ing.animal_misc.viscous_ooze",
+        grow_secs: 90.0,
+    },
+    CavePlantDef {
+        id: "moss_shoot",
+        name: "Moss Shoot",
+        cave_id: "moss_cave",
+        block: BlockKind::MossLight,
+        color: [128, 168, 96],
+        seed_item: "common.items.crafting_ing.stones",
+        produce_item: "common.items.crafting_ing.stones",
+        grow_secs: 60.0,
+    },
+    CavePlantDef {
+        id: "crystal_bud",
+        name: "Crystal Bud",
+        cave_id: "crystal_cave",
+        block: BlockKind::CrystalCluster,
+        color: [188, 224, 255],
+        seed_item: "common.items.mineral.gem.amethyst",
+        produce_item: "common.items.mineral.gem.amethyst",
+        grow_secs: 120.0,
+    },
+];
+
+pub fn cave_plant(id: &str) -> Option<&'static CavePlantDef> {
+    CAVE_PLANTS.iter().find(|plant| plant.id == id)
+}
+
+pub fn cave_plant_growth(plant: &CavePlantDef, elapsed: f32) -> f32 {
+    (elapsed / plant.grow_secs.max(1.0)).clamp(0.0, 1.0)
+}
+
+pub fn cave_plant_ripe(plant: &CavePlantDef, elapsed: f32) -> bool {
+    cave_plant_growth(plant, elapsed) >= 1.0
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CaveNightDef {
+    pub mob_id: &'static str,
+    pub cave_id: &'static str,
+    pub active_from_hour: f32,
+    pub active_until_hour: f32,
+}
+
+pub const CAVE_NIGHT_MOBS: [CaveNightDef; 4] = [
+    CaveNightDef { mob_id: "void_wraith", cave_id: "deep_abyss_cave", active_from_hour: 20.0, active_until_hour: 5.0 },
+    CaveNightDef { mob_id: "glowcap_spider", cave_id: "fungal_glow_cave", active_from_hour: 19.0, active_until_hour: 5.0 },
+    CaveNightDef { mob_id: "rime_asp", cave_id: "ice_cave", active_from_hour: 21.0, active_until_hour: 4.0 },
+    CaveNightDef { mob_id: "moss_crawler", cave_id: "moss_cave", active_from_hour: 20.0, active_until_hour: 5.0 },
+];
+
+pub fn cave_night_mob(mob_id: &str) -> Option<&'static CaveNightDef> {
+    CAVE_NIGHT_MOBS.iter().find(|m| m.mob_id == mob_id)
+}
+
+pub fn cave_night_mob_active(mob_id: &str, hour: f32) -> bool {
+    let Some(def) = cave_night_mob(mob_id) else {
+        return false;
+    };
+    let h = hour.rem_euclid(24.0);
+    if def.active_from_hour > def.active_until_hour {
+        h >= def.active_from_hour || h < def.active_until_hour
+    } else {
+        h >= def.active_from_hour && h < def.active_until_hour
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

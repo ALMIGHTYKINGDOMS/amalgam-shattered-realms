@@ -371,6 +371,135 @@ impl ServerEvent for NpcInteractEvent {
                 };
                 use std::sync::Arc;
                 if let Some(worker) = common::sky_caves::windwright_worker(art) {
+                    // Late Windwright chain from Corin (final choice path B) and breach seal.
+                    if worker.id == common::sky_caves::CORIN_QUEST_GIVER {
+                        let near_breach = positions.get(interactor).is_some_and(|p| {
+                            let bp = common::sky_caves::breach_pos();
+                            let dx = p.0.x - bp[0] as f32;
+                            let dy = p.0.y - bp[1] as f32;
+                            dx * dx + dy * dy <= 20.0 * 20.0
+                        });
+                        if near_breach
+                            && sky_state.invasion.stage == common::sky_caves::InvasionStage::Vulnerable
+                        {
+                            let seal = Arc::<ItemDef>::load_expect_cloned(
+                                common::sky_caves::BREACH_INVASION.seal_item,
+                            );
+                            let have = inventories
+                                .get(interactor)
+                                .map(|inv| inv.item_count(&seal))
+                                .unwrap_or(0);
+                            let mut emitter = chat_events.emitter();
+                            if sky_state.invasion.try_seal(have as u32) {
+                                let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                    inv.remove_item_amount(
+                                        &seal,
+                                        common::sky_caves::BREACH_INVASION.seal_count,
+                                        &ability_map,
+                                        &msm,
+                                    )
+                                });
+                                if let Some(removed) = removed {
+                                    let mut buffer = inventory_update_buffers.get_mut(interactor);
+                                    for item in removed {
+                                        if let Some(buf) = buffer.as_deref_mut() {
+                                            buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                        }
+                                    }
+                                }
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(
+                                            "Corin Beamwright: The breach is sealed! The deep stays below.".to_owned(),
+                                        ),
+                                    ),
+                                    from_client: false,
+                                });
+                            } else {
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(format!(
+                                            "Corin Beamwright: Bring {} cobalt ore to seal the breach. You have {}.",
+                                            common::sky_caves::BREACH_INVASION.seal_count, have
+                                        )),
+                                    ),
+                                    from_client: false,
+                                });
+                            }
+                            continue;
+                        }
+                        let first_done = sky_state
+                            .quest_logs
+                            .get(&interactor)
+                            .is_some_and(|log| log.is_complete());
+                        if first_done {
+                            let late = sky_state.late_quest_logs.entry(interactor).or_default();
+                            let can_act = late.current().is_some_and(|q| {
+                                q.giver == worker.id || late.at_choice_point()
+                            });
+                            if can_act {
+                                let quest = *late.current().unwrap();
+                                let obj = Arc::<ItemDef>::load_expect_cloned(quest.objective_item);
+                                let have = inventories
+                                    .get(interactor)
+                                    .map(|inv| inv.item_count(&obj))
+                                    .unwrap_or(0);
+                                let mut emitter = chat_events.emitter();
+                                if late.can_turn_in(have as u32) {
+                                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                        inv.remove_item_amount(&obj, quest.objective_count, &ability_map, &msm)
+                                    });
+                                    if removed.is_some() {
+                                        let reward = if late.at_choice_point() {
+                                            late.turn_in_choice(have as u32, 1)
+                                        } else {
+                                            late.turn_in(have as u32)
+                                        };
+                                        if let Some((reward_item, reward_count)) = reward {
+                                            if let Ok(item) = Item::new_from_asset(reward_item) {
+                                                for _ in 0..reward_count {
+                                                    if let Some(mut inv) = inventories.get_mut(interactor)
+                                                        && inv.push(item.clone()).is_ok()
+                                                    {
+                                                        if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                                            buf.push(InventoryUpdateEvent::Collected(
+                                                                item.frontend_item(&ability_map, &msm),
+                                                            ));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            emitter.emit(ChatEvent {
+                                                msg: UnresolvedChatMsg::npc_say(
+                                                    npc_uid,
+                                                    Content::Plain(format!(
+                                                        "Corin Beamwright: {} done! Take {} x{}.",
+                                                        quest.title, reward_count, reward_item
+                                                    )),
+                                                ),
+                                                from_client: false,
+                                            });
+                                        }
+                                    }
+                                } else {
+                                    emitter.emit(ChatEvent {
+                                        msg: UnresolvedChatMsg::npc_say(
+                                            npc_uid,
+                                            Content::Plain(format!(
+                                                "Corin Beamwright: {} ({}/{}). Bring {} x{}.",
+                                                quest.title, have, quest.objective_count,
+                                                quest.objective_item, quest.objective_count
+                                            )),
+                                        ),
+                                        from_client: false,
+                                    });
+                                }
+                                continue;
+                            }
+                        }
+                    }
                     // The carpenter builds the merchant airship dock on Duskhollow.
                     if worker.id == "windwright_carpenter"
                         && !sky_state.docks_built.contains(common::sky_caves::AIRSHIP_DOCK_ISLAND)
@@ -571,6 +700,66 @@ impl ServerEvent for NpcInteractEvent {
                             ),
                             from_client: false,
                         });
+                    }
+                    // Late Windwright chain from Elder Windrose, including the final choice (path A).
+                    let late = sky_state.late_quest_logs.entry(interactor).or_default();
+                    if let Some(quest) = late.current().copied()
+                        && (quest.giver == common::sky_caves::WINDWRIGHT_QUEST_GIVER || late.at_choice_point())
+                    {
+                        let obj = Arc::<ItemDef>::load_expect_cloned(quest.objective_item);
+                        let have = inventories
+                            .get(interactor)
+                            .map(|inv| inv.item_count(&obj))
+                            .unwrap_or(0);
+                        if late.can_turn_in(have as u32) {
+                            let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                inv.remove_item_amount(&obj, quest.objective_count, &ability_map, &msm)
+                            });
+                            if removed.is_some() {
+                                let reward = if late.at_choice_point() {
+                                    late.turn_in_choice(have as u32, 0)
+                                } else {
+                                    late.turn_in(have as u32)
+                                };
+                                if let Some((reward_item, reward_count)) = reward {
+                                    if let Ok(item) = Item::new_from_asset(reward_item) {
+                                        for _ in 0..reward_count {
+                                            if let Some(mut inv) = inventories.get_mut(interactor)
+                                                && inv.push(item.clone()).is_ok()
+                                            {
+                                                if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                                    buf.push(InventoryUpdateEvent::Collected(
+                                                        item.frontend_item(&ability_map, &msm),
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    emitter.emit(ChatEvent {
+                                        msg: UnresolvedChatMsg::npc_say(
+                                            npc_uid,
+                                            Content::Plain(format!(
+                                                "Elder Windrose: {} done! Take {} x{}.",
+                                                quest.title, reward_count, reward_item
+                                            )),
+                                        ),
+                                        from_client: false,
+                                    });
+                                }
+                            }
+                        } else {
+                            emitter.emit(ChatEvent {
+                                msg: UnresolvedChatMsg::npc_say(
+                                    npc_uid,
+                                    Content::Plain(format!(
+                                        "Elder Windrose: {} ({}/{}). Bring {} x{}.",
+                                        quest.title, have, quest.objective_count,
+                                        quest.objective_item, quest.objective_count
+                                    )),
+                                ),
+                                from_client: false,
+                            });
+                        }
                     }
                     // Each talk also reads the next sky bestiary entry.
                     let idx = sky_state.lore_index.entry(interactor).or_insert(0);
