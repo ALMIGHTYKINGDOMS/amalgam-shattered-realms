@@ -47,6 +47,7 @@ pub mod event;
 pub mod explosion;
 pub mod figure;
 pub mod generation;
+pub mod gear_tier;
 pub mod grid;
 pub mod interaction;
 pub mod kingdom;

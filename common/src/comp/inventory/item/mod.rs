@@ -14,6 +14,7 @@ use crate::{
     lottery::LootSpec,
     recipe::RecipeInput,
     resources::ProgramTime,
+    gear_tier::{GearBonus, GearBonusRoll, GearTier},
     seamcraft::{SeamState, SeamTrait},
     smithing::BladeQuality,
     terrain::{Block, sprite::SpriteCfg},
@@ -526,6 +527,18 @@ pub struct Item {
     /// Forgery finish from the heat and quench steps, if this blade was forged.
     #[serde(default)]
     smith_quality: Option<BladeQuality>,
+    /// Gear tier after refining, or from item quality if never refined.
+    #[serde(default)]
+    gear_tier: Option<GearTier>,
+    /// Item level within the tier.
+    #[serde(default)]
+    gear_level: Option<u16>,
+    /// Highest tier this item may be refined to.
+    #[serde(default)]
+    gear_tier_cap: Option<GearTier>,
+    /// Up to three rolled bonus slots; usable slots depend on the tier.
+    #[serde(default)]
+    gear_bonuses: [Option<GearBonusRoll>; 3],
     /// Fractional durability drain left over from seam tradeoffs. Saved with
     /// the item's database properties so a reload keeps the same drain pace.
     #[serde(skip)]
@@ -576,6 +589,12 @@ impl Hash for Item {
         self.components.iter().for_each(|comp| comp.hash(state));
         self.seam.hash(state);
         self.smith_quality.hash(state);
+        self.gear_tier.hash(state);
+        self.gear_level.hash(state);
+        self.gear_tier_cap.hash(state);
+        self.gear_bonuses
+            .iter()
+            .for_each(|b| b.map(|b| (b.bonus, b.value.to_bits())).hash(state));
     }
 }
 
@@ -1002,6 +1021,10 @@ impl PartialEq for Item {
         }) && self.components() == other.components()
             && self.seam == other.seam
             && self.smith_quality == other.smith_quality
+            && self.gear_tier == other.gear_tier
+            && self.gear_level == other.gear_level
+            && self.gear_tier_cap == other.gear_tier_cap
+            && self.gear_bonuses == other.gear_bonuses
     }
 }
 
@@ -1090,6 +1113,10 @@ impl Item {
             durability_lost: None,
             seam: None,
             smith_quality: None,
+            gear_tier: None,
+            gear_level: None,
+            gear_tier_cap: None,
+            gear_bonuses: [None; 3],
             durability_drain_progress: 0.0,
         };
         item.durability_lost = item.has_durability().then_some(0);
@@ -1210,6 +1237,10 @@ impl Item {
         );
         new_item.seam = self.seam;
         new_item.smith_quality = self.smith_quality;
+        new_item.gear_tier = self.gear_tier;
+        new_item.gear_level = self.gear_level;
+        new_item.gear_tier_cap = self.gear_tier_cap;
+        new_item.gear_bonuses = self.gear_bonuses;
         new_item.recompute_hash();
         new_item
     }
@@ -1453,6 +1484,73 @@ impl Item {
         self.recompute_hash();
     }
 
+    /// Gear tier, falling back to the tier of the item's existing quality.
+    pub fn gear_tier(&self) -> GearTier {
+        self.gear_tier
+            .unwrap_or_else(|| GearTier::from_quality(self.quality()))
+    }
+
+    /// Item level, falling back to the lowest level of the tier.
+    pub fn gear_level(&self) -> u16 {
+        self.gear_level
+            .unwrap_or_else(|| self.gear_tier().min_player_level())
+    }
+
+    /// Highest tier this item allows. Most gear allows Mythic unless capped.
+    pub fn gear_tier_cap(&self) -> GearTier {
+        self.gear_tier_cap.unwrap_or(GearTier::Mythic)
+    }
+
+    pub fn set_gear_tier(&mut self, tier: GearTier) {
+        self.gear_tier = Some(tier);
+        let level = self
+            .gear_level()
+            .max(tier.min_player_level())
+            .min(tier.item_level_cap());
+        self.gear_level = Some(level);
+        self.recompute_hash();
+    }
+
+    pub fn set_gear_level(&mut self, level: u16) {
+        let tier = self.gear_tier();
+        self.gear_level = Some(level.clamp(tier.min_player_level(), tier.item_level_cap()));
+        self.recompute_hash();
+    }
+
+    pub fn set_gear_tier_cap(&mut self, cap: Option<GearTier>) {
+        self.gear_tier_cap = cap;
+        self.recompute_hash();
+    }
+
+    pub fn gear_bonus_slots(&self) -> usize {
+        self.gear_tier().bonus_slots().min(self.gear_bonuses.len())
+    }
+
+    pub fn gear_bonuses(&self) -> &[Option<GearBonusRoll>] { &self.gear_bonuses }
+
+    pub fn gear_bonus(&self, slot: usize) -> Option<GearBonusRoll> {
+        self.gear_bonuses.get(slot).copied().flatten()
+    }
+
+    pub fn set_gear_bonus(&mut self, slot: usize, bonus: Option<GearBonusRoll>) -> bool {
+        if slot < self.gear_bonus_slots() {
+            self.gear_bonuses[slot] = bonus;
+            self.recompute_hash();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn gear_bonus_value(&self, bonus: GearBonus) -> f32 {
+        self.gear_bonuses
+            .iter()
+            .flatten()
+            .filter(|b| b.bonus == bonus)
+            .map(|b| b.value)
+            .sum()
+    }
+
     /// Returns the Seamcraft seam on this item instance, if any.
     pub fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
 
@@ -1650,6 +1748,28 @@ impl Item {
         } else {
             0.0
         };
+    }
+
+    pub fn persistence_gear_tier(&self) -> Option<GearTier> { self.gear_tier }
+
+    pub fn persistence_gear_level(&self) -> Option<u16> { self.gear_level }
+
+    pub fn persistence_gear_tier_cap(&self) -> Option<GearTier> { self.gear_tier_cap }
+
+    pub fn persistence_gear_bonuses(&self) -> [Option<GearBonusRoll>; 3] { self.gear_bonuses }
+
+    pub fn persistence_set_gear(
+        &mut self,
+        tier: Option<GearTier>,
+        level: Option<u16>,
+        cap: Option<GearTier>,
+        bonuses: [Option<GearBonusRoll>; 3],
+    ) {
+        self.gear_tier = tier;
+        self.gear_level = level;
+        self.gear_tier_cap = cap;
+        self.gear_bonuses = bonuses;
+        self.recompute_hash();
     }
 
     pub fn reset_durability(&mut self, ability_map: &AbilityMap, msm: &MaterialStatManifest) {
@@ -1932,20 +2052,57 @@ pub trait ItemDesc {
     /// Power multiplier from a forge heat and quench finish.
     fn smith_power_multiplier(&self) -> f32 { 1.0 }
 
-    /// Combat stats for a tool, including any seam trait and forge bonuses.
+    /// Gear tier shown for this item, if it is gear.
+    fn gear_tier(&self) -> Option<GearTier> { None }
+
+    /// Item level shown for this item, if it is gear.
+    fn gear_level(&self) -> Option<u16> { None }
+
+    /// Total rolled bonus value for one bonus kind.
+    fn gear_bonus_value(&self, _bonus: GearBonus) -> f32 { 0.0 }
+
+    /// Number of usable bonus slots.
+    fn gear_bonus_slot_count(&self) -> usize { 0 }
+
+    /// Rolled bonus in a slot, if any.
+    fn gear_bonus_roll(&self, _slot: usize) -> Option<GearBonusRoll> { None }
+
+    fn gear_stat_multiplier(&self) -> f32 {
+        self.gear_tier().map_or(1.0, GearTier::stat_multiplier)
+    }
+
+    /// Combat stats for a tool, including seam, forge and gear tier bonuses.
     fn tool_stats(&self, tool: &tool::Tool) -> tool::Stats {
         let mut stats = tool.stats_with_seam(self.stats_durability_multiplier(), self.seam());
-        stats.power *= self.smith_power_multiplier();
+        let mult = self.gear_stat_multiplier();
+        stats.power *= self.smith_power_multiplier()
+            * mult
+            * (1.0 + self.gear_bonus_value(GearBonus::Damage));
+        stats.speed *= mult * (1.0 + self.gear_bonus_value(GearBonus::Speed));
+        stats.effect_power *= mult * (1.0 + self.gear_bonus_value(GearBonus::SpellPower));
+        stats.range *= mult;
+        stats.energy_efficiency *= mult;
+        stats.buff_strength *= mult;
         stats
     }
 
-    /// Combat stats for an armor piece, including any seam effects.
+    /// Combat stats for armor, including seam and gear tier bonuses.
     fn armor_stats(
         &self,
         armor: &armor::Armor,
         msm: &modular::MaterialStatManifest,
     ) -> armor::Stats {
-        armor.stats_with_seam(msm, self.stats_durability_multiplier(), self.seam())
+        let mut stats = armor.stats_with_seam(msm, self.stats_durability_multiplier(), self.seam());
+        let mult = self.gear_stat_multiplier();
+        let defence = 1.0 + self.gear_bonus_value(GearBonus::Defence);
+        let energy = 1.0 + self.gear_bonus_value(GearBonus::Energy);
+        stats.protection = stats.protection.map(|p| p * mult * defence);
+        stats.poise_resilience = stats.poise_resilience.map(|p| p * mult * defence);
+        stats.energy_max = stats.energy_max.map(|x| x * mult * energy);
+        stats.energy_reward = stats.energy_reward.map(|x| x * mult * energy);
+        stats.precision_power = stats.precision_power.map(|x| x * mult);
+        stats.stealth = stats.stealth.map(|x| x * mult);
+        stats
     }
 
     fn tool_info(&self) -> Option<ToolKind> {
@@ -2057,6 +2214,20 @@ impl ItemDesc for Item {
     fn smith_power_multiplier(&self) -> f32 {
         self.smith_quality.map_or(1.0, BladeQuality::power_multiplier)
     }
+
+    fn gear_tier(&self) -> Option<GearTier> { Some(Item::gear_tier(self)) }
+
+    fn gear_level(&self) -> Option<u16> { Some(Item::gear_level(self)) }
+
+    fn gear_bonus_value(&self, bonus: GearBonus) -> f32 {
+        Item::gear_bonus_value(self, bonus)
+    }
+
+    fn gear_bonus_slot_count(&self) -> usize { Item::gear_bonus_slots(self) }
+
+    fn gear_bonus_roll(&self, slot: usize) -> Option<GearBonusRoll> {
+        Item::gear_bonus(self, slot)
+    }
 }
 
 impl ItemDesc for FrontendItem {
@@ -2092,6 +2263,20 @@ impl ItemDesc for FrontendItem {
     fn seam(&self) -> Option<&SeamState> { self.0.seam() }
 
     fn smith_power_multiplier(&self) -> f32 { self.0.smith_power_multiplier() }
+
+    fn gear_tier(&self) -> Option<GearTier> { Some(self.0.gear_tier()) }
+
+    fn gear_level(&self) -> Option<u16> { Some(self.0.gear_level()) }
+
+    fn gear_bonus_value(&self, bonus: GearBonus) -> f32 {
+        self.0.gear_bonus_value(bonus)
+    }
+
+    fn gear_bonus_slot_count(&self) -> usize { self.0.gear_bonus_slots() }
+
+    fn gear_bonus_roll(&self, slot: usize) -> Option<GearBonusRoll> {
+        self.0.gear_bonus(slot)
+    }
 }
 
 impl ItemDesc for ItemDef {

@@ -334,7 +334,17 @@ pub struct DatabaseItemProperties {
     seam: Option<common::seamcraft::SeamState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     smith_quality: Option<common::smithing::BladeQuality>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gear_tier: Option<common::gear_tier::GearTier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gear_level: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gear_tier_cap: Option<common::gear_tier::GearTier>,
+    #[serde(default = "default_gear_bonuses")]
+    gear_bonuses: [Option<common::gear_tier::GearBonusRoll>; 3],
 }
+
+fn default_gear_bonuses() -> [Option<common::gear_tier::GearBonusRoll>; 3] { [None; 3] }
 
 pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties {
     DatabaseItemProperties {
@@ -342,6 +352,10 @@ pub fn item_properties_to_db_model(item: &comp::Item) -> DatabaseItemProperties 
         durability_drain_progress: item.persistence_durability_drain_progress(),
         seam: item.seam().copied(),
         smith_quality: item.smith_quality(),
+        gear_tier: item.persistence_gear_tier(),
+        gear_level: item.persistence_gear_level(),
+        gear_tier_cap: item.persistence_gear_tier_cap(),
+        gear_bonuses: item.persistence_gear_bonuses(),
     }
 }
 
@@ -351,6 +365,10 @@ pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItem
         durability_drain_progress,
         seam,
         smith_quality,
+        gear_tier,
+        gear_level,
+        gear_tier_cap,
+        gear_bonuses,
     } = properties;
     item.persistence_set_durability(*durability);
     item.persistence_set_durability_drain_progress(*durability_drain_progress);
@@ -360,6 +378,12 @@ pub fn apply_db_item_properties(item: &mut comp::Item, properties: &DatabaseItem
     if let Some(smith_quality) = smith_quality {
         item.set_smith_quality(Some(*smith_quality));
     }
+    item.persistence_set_gear(
+        *gear_tier,
+        *gear_level,
+        *gear_tier_cap,
+        *gear_bonuses,
+    );
 }
 
 #[cfg(test)]
