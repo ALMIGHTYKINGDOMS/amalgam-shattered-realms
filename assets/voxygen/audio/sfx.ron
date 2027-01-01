@@ -3195,6 +3195,32 @@
         ],
         threshold: 0.5,
     ),
+    Utterance(Calm, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_death_1",
+        ],
+        threshold: 0.5,
+    ),
     Utterance(Calm, MobMossboundColossus): (
         files: [
             "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_idle_1",
