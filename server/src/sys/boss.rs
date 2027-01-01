@@ -626,6 +626,14 @@ impl<'a> System<'a> for Sys {
                                     Content::Plain(result.message),
                                 ));
                             }
+                            if let Some(notice) =
+                                hearthwake_story.side_boss_slain(player_uid, def.id)
+                            {
+                                let _ = client.send_fallible(ServerGeneral::server_msg(
+                                    ChatType::CommandInfo,
+                                    Content::Plain(notice),
+                                ));
+                            }
                         }
                     }
                     // The realm shard drops where the boss plan says, with a

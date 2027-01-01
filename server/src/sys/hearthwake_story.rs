@@ -8,6 +8,9 @@
 
 use common::{
     comp::{ChatType, Content, Health, Player, Pos},
+    hearthwake_sidequests::{
+        SideQuestDef, SideQuestTask, available_side_quest, postgame_briefing,
+    },
     hearthwake_audio::HEARTHWAKE_BOSS_TITLE,
     hearthwake_story::{
         ARRIVAL_LINE, CHAPTER_COUNT, COMPLETION_LINE, StoryLine, StoryPlace, StoryProgress,
@@ -29,6 +32,16 @@ use tracing::warn;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct StorySave {
     players: HashMap<String, StoryStage>,
+    #[serde(default)]
+    side_progress: HashMap<String, Vec<String>>,
+}
+
+/// Result of one side quest interaction.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SideQuestResult {
+    pub message: String,
+    pub reward: Option<StoryReward>,
+    pub completed_id: Option<String>,
 }
 
 /// Result of one story interaction: line to show, plus any chapter reward.
@@ -154,7 +167,15 @@ impl HearthwakeStoryStore {
             } else {
                 ARRIVAL_LINE
             };
-            return StoryResult::plain(line.speaker, line.text, stage);
+            let text = if stage == StoryStage::Completed
+                && job == VillagerJob::Ruler
+                && StoryPlace::Capital.matches_place_id(place_id)
+            {
+                format!("{} {}", line.text, postgame_briefing())
+            } else {
+                line.text.to_string()
+            };
+            return StoryResult::plain(line.speaker, text, stage);
         };
         let right_giver =
             chapter.giver_job == job && chapter.giver_place.matches_place_id(place_id);
@@ -270,10 +291,98 @@ impl HearthwakeStoryStore {
         })
     }
 
+    /// Completed side quest ids and slain boss markers for a player.
+    pub fn side_progress(&self, uid: Uid) -> Vec<String> {
+        self.save
+            .side_progress
+            .get(&Self::key(uid))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn chapter_reached(stage: StoryStage) -> u8 {
+        match stage {
+            StoryStage::NotStarted => 0,
+            StoryStage::Completed => CHAPTER_COUNT,
+            _ => stage.chapter().map(|chapter| chapter.number).unwrap_or(0),
+        }
+    }
+
+    /// Record a boss kill for side quests. Returns a notice when a side quest
+    /// giver is waiting to hear about this boss.
+    pub fn side_boss_slain(&mut self, uid: Uid, boss_id: &str) -> Option<String> {
+        let stage = self.stage(uid);
+        let reached = Self::chapter_reached(stage);
+        let progress = self.side_progress(uid);
+        let active = available_side_quest_for_boss(boss_id, reached, &progress)?;
+        let key = Self::key(uid);
+        let entries = self.save.side_progress.entry(key).or_default();
+        let marker = format!("slain:{boss_id}");
+        if !entries.contains(&marker) {
+            entries.push(marker);
+            self.dirty = true;
+            self.write();
+        }
+        Some(format!(
+            "Side quest ready: return to {} in {} for {}.",
+            active.giver_name,
+            active.giver_place.label(),
+            active.title
+        ))
+    }
+
+    /// Talk to a side quest giver. `has_item` is true when the player carries
+    /// the materials a Deliver side quest asks for.
+    pub fn side_quest_talk(
+        &mut self,
+        uid: Uid,
+        job: VillagerJob,
+        place_id: &str,
+        has_item: bool,
+    ) -> Option<SideQuestResult> {
+        let stage = self.stage(uid);
+        let reached = Self::chapter_reached(stage);
+        let progress = self.side_progress(uid);
+        let quest = available_side_quest(job, place_id, reached, &progress)?;
+        let ready = match quest.task {
+            SideQuestTask::Talk => true,
+            SideQuestTask::SlayBoss(boss) => progress.iter().any(|p| p == &format!("slain:{boss}")),
+            SideQuestTask::Deliver { .. } => has_item,
+        };
+        if !ready {
+            return Some(SideQuestResult {
+                message: format!("{} Objective: {}", quest.waiting_line, quest.objective),
+                reward: None,
+                completed_id: None,
+            });
+        }
+        let key = Self::key(uid);
+        let entries = self.save.side_progress.entry(key).or_default();
+        entries.push(quest.id.to_string());
+        self.write();
+        Some(SideQuestResult {
+            message: format!("{} Reward: {} coins. {}", quest.completion_line, quest.reward.coins, quest.title),
+            reward: Some(quest.reward),
+            completed_id: Some(quest.id.to_string()),
+        })
+    }
+
     #[cfg(test)]
     pub fn reloaded(path: PathBuf) -> Self { Self::load_from(path) }
 
     pub fn boss_theme_title(&self, _uid: Uid) -> &'static str { HEARTHWAKE_BOSS_TITLE }
+}
+
+fn available_side_quest_for_boss(
+    boss_id: &str,
+    chapter_reached: u8,
+    completed: &[String],
+) -> Option<&'static SideQuestDef> {
+    common::hearthwake_sidequests::SIDE_QUESTS.iter().find(|quest| {
+        common::hearthwake_sidequests::side_quest_unlocked(quest, chapter_reached)
+            && !completed.iter().any(|id| id == quest.id)
+            && matches!(quest.task, SideQuestTask::SlayBoss(boss) if boss == boss_id)
+    })
 }
 
 #[derive(Default)]

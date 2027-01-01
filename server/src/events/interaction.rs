@@ -309,7 +309,62 @@ impl ServerEvent for NpcInteractEvent {
                             }
                         }
                     }
-                    result.message
+                    let mut line = result.message;
+                    let side_progress = story.side_progress(interactor_uid);
+                    let stage = story.stage(interactor_uid);
+                    let reached = match stage {
+                        common::hearthwake_story::StoryStage::NotStarted => 0,
+                        common::hearthwake_story::StoryStage::Completed => {
+                            common::hearthwake_story::CHAPTER_COUNT
+                        }
+                        _ => stage.chapter().map(|chapter| chapter.number).unwrap_or(0),
+                    };
+                    if let Some(side_def) = common::hearthwake_sidequests::available_side_quest(
+                        villager.job,
+                        &villager.place_id,
+                        reached,
+                        &side_progress,
+                    ) {
+                        let has_item = side_def.task.required_item().is_some_and(|(item_id, amount)| {
+                            inventories.get(interactor).is_some_and(|inventory| {
+                                let count: u32 = inventory
+                                    .slots()
+                                    .filter_map(|slot| slot.as_ref())
+                                    .filter(|item| {
+                                        item.item_definition_id().itemdef_id() == Some(item_id)
+                                    })
+                                    .map(|item| item.amount())
+                                    .sum();
+                                count >= amount
+                            })
+                        });
+                        if let Some(side) = story.side_quest_talk(
+                            interactor_uid,
+                            villager.job,
+                            &villager.place_id,
+                            has_item,
+                        ) {
+                            if let Some(reward) = side.reward
+                                && let Some(mut inventory) = inventories.get_mut(interactor)
+                            {
+                                for (item_id, amount) in reward.items {
+                                    if let Ok(mut item) = comp::Item::new_from_asset(item_id) {
+                                        let _ = item.set_amount(*amount);
+                                        let frontend = item.frontend_item(&ability_map, &msm);
+                                        if inventory.push(item).is_ok()
+                                            && let Some(buffer) =
+                                                inventory_update_buffers.get_mut(interactor)
+                                        {
+                                            buffer.push(InventoryUpdateEvent::Collected(frontend));
+                                        }
+                                    }
+                                }
+                            }
+                            line.push(' ');
+                            line.push_str(&side.message);
+                        }
+                    }
+                    line
                 } else {
                     default_line
                 };

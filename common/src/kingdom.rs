@@ -4508,6 +4508,11 @@ pub enum RealmWarEvent {
         previous_owner_id: Option<Uuid>,
         troops: u32,
     },
+    RealmLiberated {
+        realm: String,
+        previous_owner_id: Uuid,
+        previous_owner_name: String,
+    },
     TributePaid {
         kingdom_id: Uuid,
         realm: String,
@@ -4845,6 +4850,50 @@ impl RealmWars {
                 REALM_DEFENSE_PARTIAL_COINS
             },
         })
+    }
+
+    /// Hearthwake's own people push back against a kingdom that took their
+    /// realm. Each step spends `power` against the occupying garrison. When the
+    /// garrison falls to zero (or there is no garrison host left), the realm is
+    /// liberated and becomes unclaimed again so its people rule themselves.
+    pub fn hearthwake_uprising(&mut self, day: u64, power: u32) -> Option<RealmWarEvent> {
+        let _ = day;
+        let (owner_id, owner_name) = self
+            .controls
+            .iter()
+            .find(|control| control.realm == "hearthwake_reach")
+            .map(|control| (control.owner_id, control.owner_name.clone()))?;
+        let defender_idx = self.hosts.iter().position(|host| {
+            host.realm == "hearthwake_reach"
+                && host.kingdom_id == owner_id
+                && host.phase != WarHostPhase::Defeated
+                && (host.phase == WarHostPhase::Garrisoned
+                    || host.battle_state == RealmBattleState::Holding)
+        });
+        let mut liberated = defender_idx.is_none();
+        if let Some(idx) = defender_idx {
+            let host = &mut self.hosts[idx];
+            let losses = (power.max(1) / REALM_WAR_ATTACK_PER_TROOP).max(1);
+            host.troops = host.troops.saturating_sub(losses);
+            host.last_repelled = Some("Hearthwake people".to_string());
+            if host.troops == 0 {
+                host.phase = WarHostPhase::Defeated;
+                host.battle_state = RealmBattleState::Defeated;
+                liberated = true;
+            } else {
+                host.battle_state = RealmBattleState::Battle;
+            }
+        }
+        if liberated {
+            self.controls.retain(|control| control.realm != "hearthwake_reach");
+            Some(RealmWarEvent::RealmLiberated {
+                realm: "hearthwake_reach".to_string(),
+                previous_owner_id: owner_id,
+                previous_owner_name: owner_name,
+            })
+        } else {
+            None
+        }
     }
 
     /// Advance every marching and fighting host by one step. Marching hosts
@@ -6306,5 +6355,72 @@ mod tests {
         assert_eq!(a_prev, Some(host_b.kingdom_id), "B loses the realm");
         assert_eq!(wars.control("hearthwake_reach").unwrap().owner_id, retake.kingdom_id);
         assert_eq!(wars.host(retake.id).unwrap().battle_state, RealmBattleState::Holding);
+    }
+}
+
+
+#[cfg(test)]
+mod round7_hearthwake_retake_tests {
+    use super::*;
+
+    #[test]
+    fn hearthwake_people_retake_realm_from_occupier() {
+        let mut wars = RealmWars::default();
+        let owner_id = Uuid::new_v4();
+        let host_id = Uuid::new_v4();
+        wars.controls.push(RealmControl {
+            realm: "hearthwake_reach".to_string(),
+            owner_id,
+            owner_name: "Invaders".to_string(),
+            day_conquered: 3,
+            tribute: RealmTributeTerms {
+                tax_percent: REALM_TAX_PERCENT,
+                coins_per_day: 10,
+                goods_item: "common.items.realm.bars.hearthwake_emberbark_iron_bar".to_string(),
+                goods_per_day: 2,
+            },
+            defender_host_id: Some(host_id),
+            claimed_places: vec!["Hearthwake Capital".to_string()],
+            capital_held: true,
+            last_tribute_day: None,
+            tribute_paid_total: 0,
+        });
+        wars.hosts.push(WarHost {
+            id: host_id,
+            kingdom_id: owner_id,
+            kingdom_name: "Invaders".to_string(),
+            captain: "Captain Invaders".to_string(),
+            realm: "hearthwake_reach".to_string(),
+            phase: WarHostPhase::Garrisoned,
+            troops: 8,
+            start_troops: 8,
+            pos: Vec3::new(104.0, 96.0, 65.0),
+            entry: None,
+            exit: None,
+            claimed: vec!["Hearthwake Capital".to_string()],
+            day_raised: 1,
+            day_conquered: Some(3),
+            locked_warned: false,
+            last_repelled: None,
+            wave: REALM_WAR_WAVES,
+            waves_total: REALM_WAR_WAVES,
+            battle_state: RealmBattleState::Holding,
+        });
+        // First push weakens the garrison but does not yet free the realm.
+        let mut push = 16;
+        let mut events = Vec::new();
+        for _ in 0..20 {
+            if let Some(event) = wars.hearthwake_uprising(5, push) {
+                events.push(event);
+                break;
+            }
+            push += 8;
+        }
+        assert!(events.iter().any(|event| matches!(event, RealmWarEvent::RealmLiberated { previous_owner_id, .. } if *previous_owner_id == owner_id)));
+        assert!(wars.control("hearthwake_reach").is_none(), "realm returns to its people");
+        assert_eq!(wars.host(host_id).unwrap().phase, WarHostPhase::Defeated);
+        assert_eq!(wars.host(host_id).unwrap().battle_state, RealmBattleState::Defeated);
+        assert_eq!(wars.host(host_id).unwrap().last_repelled.as_deref(), Some("Hearthwake people"));
+        assert!(wars.hearthwake_uprising(6, 100).is_none(), "no occupier left");
     }
 }
