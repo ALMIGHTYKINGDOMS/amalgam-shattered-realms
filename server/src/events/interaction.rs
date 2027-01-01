@@ -151,13 +151,14 @@ impl ServerEvent for SetLanternEvent {
 impl ServerEvent for NpcInteractEvent {
     type SystemData<'a> = (
         WriteStorage<'a, comp::Agent>,
-        ReadStorage<'a, comp::Pos>,
-        ReadStorage<'a, Uid>,
+        WriteStorage<'a, comp::Alignment>,
         ReadStorage<'a, comp::Stats>,
         WriteStorage<'a, comp::Inventory>,
         WriteStorage<'a, comp::InventoryUpdateBuffer>,
         ReadExpect<'a, AbilityMap>,
         ReadExpect<'a, MaterialStatManifest>,
+        ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
         Read<'a, EventBus<ChatEvent>>,
     );
@@ -166,13 +167,14 @@ impl ServerEvent for NpcInteractEvent {
         events: impl ExactSizeIterator<Item = Self>,
         (
             mut agents,
-            positions,
-            uids,
+            mut alignments,
             stats,
             mut inventories,
             mut inventory_update_buffers,
             ability_map,
             msm,
+            positions,
+            uids,
             villagers,
             chat_events,
         ): Self::SystemData<'_>,
@@ -188,85 +190,88 @@ impl ServerEvent for NpcInteractEvent {
                     })
             };
 
+            // Bridge trolls ask a toll in dialogue. Payment lets the player
+            // cross in peace; refusal turns the troll hostile.
+            let troll_line = if within_range
+                && stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+                    == Some("bridge_troll")
+            {
+                let can_pay = inventories.get(interactor).is_some_and(|inv| {
+                    inv.slots_with_id()
+                        .filter_map(|(_, slot)| slot.as_ref())
+                        .filter(|item| {
+                            item.item_definition_id().itemdef_id()
+                                == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                        })
+                        .map(|item| item.amount())
+                        .sum::<u32>()
+                        >= common::mythic_beasts::TROLL_TOLL_AMOUNT
+                });
+                let mut paid = false;
+                if can_pay && let Some(mut inv) = inventories.get_mut(interactor) {
+                    let slots: Vec<_> = inv
+                        .slots_with_id()
+                        .filter(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id()
+                                    == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                            })
+                        })
+                        .map(|(id, _)| id)
+                        .collect();
+                    let mut left = common::mythic_beasts::TROLL_TOLL_AMOUNT;
+                    for slot in slots {
+                        while left > 0 {
+                            let Some(item) = inv.take_amount(
+                                slot,
+                                NonZeroU32::new(1).expect("1 is non-zero"),
+                                &ability_map,
+                                &msm,
+                            ) else {
+                                break;
+                            };
+                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                            }
+                            left -= 1;
+                        }
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                    paid = left == 0;
+                }
+                if paid {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Wild;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.target = None;
+                    }
+                } else {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Enemy;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.awareness.set_maximally_aware();
+                    }
+                }
+                Some(common::mythic_beasts::troll_toll_dialogue(paid, can_pay).to_string())
+            } else {
+                villagers.talk_line(npc_entity)
+            };
+
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && let Some(line) = villagers.talk_line(npc_entity)
+                && let Some(line) = troll_line
             {
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
                     msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),
                     from_client: false,
                 });
-            }
-
-            // Foreman Harel takes coal for the mine forge and pays iron ingots.
-            if within_range
-                && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && stats
-                    .get(npc_entity)
-                    .and_then(|stats| stats.overworld_art.as_deref())
-                    == Some("mine_foreman")
-                && let Some(foreman) = common::sky_caves::MINES
-                    .iter()
-                    .filter_map(|mine| mine.foreman)
-                    .find(|foreman| foreman.npc_id == "mine_foreman")
-            {
-                use common::{
-                    assets::AssetExt,
-                    comp::{InventoryUpdateEvent, Item, item::ItemDef},
-                };
-                use std::sync::Arc;
-                let job = &foreman.job;
-                let coal_def = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
-                let have = inventories
-                    .get(interactor)
-                    .map(|inv| inv.item_count(&coal_def))
-                    .unwrap_or(0);
-                let mut emitter = chat_events.emitter();
-                if have >= u64::from(job.gather_count) {
-                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
-                        inv.remove_item_amount(&coal_def, job.gather_count, &ability_map, &msm)
-                    });
-                    if let Some(removed) = removed {
-                        let mut buffer = inventory_update_buffers.get_mut(interactor);
-                        for item in removed {
-                            if let Some(buf) = buffer.as_deref_mut() {
-                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
-                            }
-                        }
-                        if let Ok(reward) = Item::new_from_asset(job.reward_item)
-                            && let Some(mut inv) = inventories.get_mut(interactor)
-                            && inv.push(reward.clone()).is_ok()
-                        {
-                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
-                                buf.push(InventoryUpdateEvent::Collected(
-                                    reward.frontend_item(&ability_map, &msm),
-                                ));
-                            }
-                            emitter.emit(ChatEvent {
-                                msg: UnresolvedChatMsg::npc_say(
-                                    npc_uid,
-                                    Content::Plain(format!(
-                                        "Foreman Harel: Good coal! Here are {} iron ingots for your {} coal.",
-                                        job.reward_count, job.gather_count
-                                    )),
-                                ),
-                                from_client: false,
-                            });
-                        }
-                    }
-                } else {
-                    emitter.emit(ChatEvent {
-                        msg: UnresolvedChatMsg::npc_say(
-                            npc_uid,
-                            Content::Plain(format!(
-                                "Foreman Harel: Bring me {} coal and I will pay {} iron ingots. You have {}.",
-                                job.gather_count, job.reward_count, have
-                            )),
-                        ),
-                        from_client: false,
-                    });
-                }
             }
 
             if within_range
@@ -1646,11 +1651,12 @@ impl ServerEvent for SoundEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, comp::Stats>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (outcomes, mut agents, positions): Self::SystemData<'_>,
+        (outcomes, mut agents, positions, stats): Self::SystemData<'_>,
     ) {
         let mut outcome_emitter = outcomes.emitter();
         for SoundEvent { sound } in events {
@@ -1676,11 +1682,19 @@ impl ServerEvent for SoundEvent {
 
             // Attempt to turn this sound into an outcome to be received by frontends.
             if let Some(outcome) = match sound.kind {
-                SoundKind::Utterance(kind, body) => Some(Outcome::Utterance {
-                    kind,
-                    pos: sound.pos,
-                    body,
-                }),
+                SoundKind::Utterance(kind, body) => {
+                    let art = (&positions, &stats).join().find_map(|(pos, stats)| {
+                        (pos.0.distance_squared(sound.pos) < 1.0)
+                            .then(|| stats.overworld_art.clone())
+                            .flatten()
+                    });
+                    Some(Outcome::Utterance {
+                        kind,
+                        pos: sound.pos,
+                        body,
+                        art,
+                    })
+                },
                 _ => None,
             } {
                 outcome_emitter.emit(outcome);

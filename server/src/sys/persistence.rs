@@ -4,8 +4,7 @@ use crate::terrain_persistence::TerrainPersistence;
 use common::{
     comp::{
         ActiveAbilities, Alignment, Body, ClassPath, Inventory, MapMarker, Outfit, Presence,
-        PresenceKind, Race,
-        SkillSet, Stats, Waypoint,
+        PresenceKind, Race, SkillSet, Stats, TechEra, Waypoint,
         pet::{Pet, is_tameable},
     },
     uid::Uid,
@@ -38,6 +37,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, ClassPath>,
         ReadStorage<'a, Race>,
         ReadStorage<'a, Outfit>,
+        ReadStorage<'a, TechEra>,
         TerrainPersistenceData<'a>,
         WriteExpect<'a, character_updater::CharacterUpdater>,
         Write<'a, SysScheduler<Self>>,
@@ -64,6 +64,7 @@ impl<'a> System<'a> for Sys {
             class_paths,
             races,
             outfits,
+            tech_eras,
             terrain_persistence,
             mut updater,
             mut scheduler,
@@ -82,6 +83,7 @@ impl<'a> System<'a> for Sys {
                     &class_paths,
                     &races,
                     &outfits,
+                    &tech_eras,
                 )
                     .join()
                     .filter_map(
@@ -96,6 +98,7 @@ impl<'a> System<'a> for Sys {
                             class_path,
                             race,
                             outfit,
+                            tech_era,
                         )| match presence.kind {
                             PresenceKind::LoadingCharacter(_char_id) => {
                                 error!(
@@ -141,6 +144,7 @@ impl<'a> System<'a> for Sys {
                                     class_path.clone(),
                                     race.clone(),
                                     outfit.clone(),
+                                    tech_era.clone(),
                                     world_id,
                                     edit_cursor,
                                 ))

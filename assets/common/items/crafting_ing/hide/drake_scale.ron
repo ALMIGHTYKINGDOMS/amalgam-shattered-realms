@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Drake Scale",
+    legacy_description: "Hard bronze-red scale from a lowland drake, warm to the touch.",
+    kind: Ingredient(
+        descriptor: "Drake Scale",
+    ),
+    quality: High,
+    tags: [MaterialKind(Hide), Material(Dragonscale)],
+)

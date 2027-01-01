@@ -955,3 +955,28 @@ name-body-plugin-plugin =
     .masc = unknown
 
 ##
+
+name-custom-mythic-drake =
+    .fem = Drake
+    .masc = Drake
+name-custom-mythic-wyrm =
+    .fem = Wyrm
+    .masc = Wyrm
+name-custom-mythic-elder-dragon =
+    .fem = Elder Dragon
+    .masc = Elder Dragon
+name-custom-mythic-bridge-troll =
+    .fem = Bridge Troll
+    .masc = Bridge Troll
+name-custom-mythic-griffin =
+    .fem = Griffin
+    .masc = Griffin
+name-custom-mythic-swamp-hydra =
+    .fem = Swamp Hydra
+    .masc = Swamp Hydra
+name-custom-mythic-ember-phoenix =
+    .fem = Ember Phoenix
+    .masc = Ember Phoenix
+name-custom-mythic-ancient-titan =
+    .fem = Ancient Titan
+    .masc = Ancient Titan

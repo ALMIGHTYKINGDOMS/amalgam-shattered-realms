@@ -362,6 +362,16 @@ pub fn load_character_data(
         .and_then(|data| serde_json::from_str(&data).ok())
         .unwrap_or_default();
 
+    let tech_era: comp::TechEra = connection
+        .query_row(
+            "SELECT data FROM character_tech_era WHERE character_id = ?1",
+            [char_id.0],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|data| serde_json::from_str(&data).ok())
+        .unwrap_or_default();
+
     let (skill_set, skill_set_persistence_load_error) =
         convert_skill_set_from_database(&skill_group_data);
     let body = convert_body_from_database(&body_data.variant, &body_data.body_data)?;
@@ -389,6 +399,7 @@ pub fn load_character_data(
             class_path,
             race,
             outfit,
+            tech_era,
         },
         UpdateCharacterMetadata {
             skill_set_persistence_load_error,
@@ -527,6 +538,7 @@ pub fn create_character(
         class_path,
         race,
         outfit,
+        tech_era,
     } = persisted_components;
 
     // Fetch new entity IDs for character, inventory, loadout, overflow items, and
@@ -681,6 +693,14 @@ pub fn create_character(
             "INSERT INTO character_outfit (character_id, data) VALUES (?1, ?2)",
         )?;
         stmt.execute([&character_id as &dyn ToSql, &outfit_json])?;
+    }
+
+    {
+        let tech_era_json = serde_json::to_string(&tech_era).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_tech_era (character_id, data) VALUES (?1, ?2)",
+        )?;
+        stmt.execute([&character_id as &dyn ToSql, &tech_era_json])?;
     }
 
     let db_skill_groups =
@@ -863,6 +883,12 @@ pub fn delete_character(
 
     let mut stmt = transaction.prepare_cached(
         "DELETE FROM character_outfit WHERE character_id = ?1",
+    )?;
+    stmt.execute([&char_id.0])?;
+    drop(stmt);
+
+    let mut stmt = transaction.prepare_cached(
+        "DELETE FROM character_tech_era WHERE character_id = ?1",
     )?;
     stmt.execute([&char_id.0])?;
     drop(stmt);
@@ -1234,6 +1260,7 @@ pub fn update(
     class_path: comp::ClassPath,
     race: comp::Race,
     outfit: comp::Outfit,
+    tech_era: comp::TechEra,
     world_id: common::uuid::Uuid,
     terrain_edit_cursor: u64,
     transaction: &mut Transaction,
@@ -1488,6 +1515,17 @@ pub fn update(
                 data = excluded.data",
         )?;
         stmt.execute((&char_id.0, &outfit_json))?;
+    }
+
+    {
+        let tech_era_json = serde_json::to_string(&tech_era).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_tech_era (character_id, data)
+             VALUES (?1, ?2)
+             ON CONFLICT (character_id) DO UPDATE SET
+                data = excluded.data",
+        )?;
+        stmt.execute((&char_id.0, &tech_era_json))?;
     }
 
     Ok(())

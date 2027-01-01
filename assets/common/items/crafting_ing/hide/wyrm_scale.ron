@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Wyrm Scale",
+    legacy_description: "Cold blue scale shed by a mountain wyrm.",
+    kind: Ingredient(
+        descriptor: "Wyrm Scale",
+    ),
+    quality: Epic,
+    tags: [MaterialKind(Hide), Material(Dragonscale)],
+)

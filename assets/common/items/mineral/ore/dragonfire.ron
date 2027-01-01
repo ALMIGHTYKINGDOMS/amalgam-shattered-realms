@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dragonfire Ore",
+    legacy_description: "The finest ore of the world, found only in the hoard of a dragon lair. It glows like an ember.",
+    kind: Ingredient(
+        descriptor: "Dragonfire Ore",
+    ),
+    quality: Legendary,
+    tags: [],
+)

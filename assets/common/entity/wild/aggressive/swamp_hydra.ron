@@ -1,0 +1,31 @@
+#![enable(implicit_some)]
+// Swamp hydra: three-headed swamp boss. Cut heads regrow unless the wound is burned.
+(
+    name: Translate("name-custom-mythic-swamp-hydra"),
+    body: RandomWith("hydra"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.5,
+        idle_wander_factor: 0.2,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.swamp_hydra"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    // Death burst: the killer is poisoned by the hydra's last venom spray.
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Poisoned,
+                dur_secs: 5.0,
+                strength: DamageFraction(0.2),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
+    meta: [],
+    scale: 2.0,
+)
