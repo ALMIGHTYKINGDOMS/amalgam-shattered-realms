@@ -163,6 +163,8 @@ fn do_command(
         ServerChatCommand::Buff => handle_buff,
         ServerChatCommand::Build => handle_build,
         ServerChatCommand::Campfire => handle_spawn_campfire,
+        ServerChatCommand::Class => handle_class,
+        ServerChatCommand::ClassPoint => handle_class_point,
         ServerChatCommand::ClearPersistedTerrain => handle_clear_persisted_terrain,
         ServerChatCommand::DeathEffect => handle_death_effect,
         ServerChatCommand::DebugColumn => handle_debug_column,
@@ -5188,6 +5190,52 @@ fn handle_disconnect_all_players(
     );
     server.disconnect_all_clients_requested = true;
 
+    Ok(())
+}
+
+fn handle_class(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path) = args.first() else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(path) else {
+        return Err(Content::Plain(format!("Unknown class path '{path}'.")));
+    };
+    let mut class_paths = server.state.ecs_mut().write_storage::<comp::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Entity has no class path component!".into()));
+    };
+    if class_path.path.is_some() {
+        return Err(Content::Plain(
+            "You already have a class path. Visit a class shrine (magical seal) to change it."
+                .into(),
+        ));
+    }
+    *class_path = comp::ClassPath::new(def.id.clone());
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = match args.first() {
+        Some(arg) => arg.parse::<u32>().map_err(|_| action.help_content())?,
+        None => 1,
+    };
+    let mut class_paths = server.state.ecs_mut().write_storage::<comp::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Entity has no class path component!".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
     Ok(())
 }
 

@@ -720,6 +720,7 @@ impl StateExt for State {
             class_path,
             race,
             outfit,
+            tech_era,
         } = components;
 
         if let Some(player_uid) = self.read_component_copied::<Uid>(entity) {
@@ -763,6 +764,7 @@ impl StateExt for State {
             self.write_component_ignore_entity_dead(entity, class_path);
             self.write_component_ignore_entity_dead(entity, race);
             self.write_component_ignore_entity_dead(entity, outfit);
+            self.write_component_ignore_entity_dead(entity, tech_era);
             self.write_component_ignore_entity_dead(entity, active_abilities);
             self.write_component_ignore_entity_dead(entity, skill_set);
             self.write_component_ignore_entity_dead(entity, inventory);

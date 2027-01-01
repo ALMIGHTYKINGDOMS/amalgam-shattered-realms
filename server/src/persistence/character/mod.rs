@@ -389,6 +389,7 @@ pub fn load_character_data(
             class_path,
             race,
             outfit,
+            tech_era: comp::TechEra::default(),
         },
         UpdateCharacterMetadata {
             skill_set_persistence_load_error,
@@ -527,6 +528,7 @@ pub fn create_character(
         class_path,
         race,
         outfit,
+        tech_era: _,
     } = persisted_components;
 
     // Fetch new entity IDs for character, inventory, loadout, overflow items, and

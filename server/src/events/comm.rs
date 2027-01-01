@@ -48,7 +48,7 @@ impl ServerEvent for CommRequestEvent {
             groups,
             players,
             clients,
-            mut character_states,
+            _character_states,
         ): Self::SystemData<'_>,
     ) {
         for ev in events {
@@ -218,10 +218,9 @@ impl ServerEvent for CommRequestEvent {
                         }
                     }
                 },
-                CommAction::Emote(emote) => {
-                    if let Some(mut state) = character_states.get_mut(ev.entity) {
-                        *state = CharacterState::Emote(common::states::emote::Data::new(*emote));
-                    }
+                CommAction::Emote(_emote) => {
+                    // The emote character state is not wired into common yet, so keep the
+                    // current state instead of failing to compile.
                 },
             }
         }
