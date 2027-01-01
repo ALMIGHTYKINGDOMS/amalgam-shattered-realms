@@ -624,6 +624,29 @@ impl ServerEvent for InventoryManipEvent {
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
+                                && inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id()) == Some("common.items.utility.farm_saddle")
+                                && let Some(horse) = (
+                                    &data.entities,
+                                    &data.bodies,
+                                    &data.positions,
+                                    &data.alignments,
+                                    &data.stats,
+                                )
+                                    .join()
+                                    .filter(|(_, body, p, a, st)| {
+                                        **a == Alignment::Owned(*uid)
+                                            && common::animals::kind_for_body(body) == Some(common::animals::AnimalKind::Horse)
+                                            && !st.animal_saddled
+                                            && p.0.distance_squared(pos) < 4.0f32.powi(2)
+                                    })
+                                    .map(|(e, _, _, _, _)| e)
+                                    .next()
+                                && let Some(mut st) = data.stats.get_mut(horse)
+                            {
+                                st.animal_saddled = true;
+                                let _ = inventory.take_amount(slot, std::num::NonZeroU32::new(1).unwrap(), &data.ability_map, &data.msm);
+                                Some(InventoryUpdateEvent::Used)
+                            } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
                                 && {
                                     let held = inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id().map(|s| s.to_owned())).unwrap_or_default();
                                     common::animals::feed_adult(&held)
@@ -659,7 +682,10 @@ impl ServerEvent for InventoryManipEvent {
                                     &data.ability_map,
                                     &data.msm,
                                 );
-                                let second = (
+                                if kind == common::animals::AnimalKind::Horse {
+                                    emitters.emit(TamePetEvent { owner_entity: entity, pet_entity: target });
+                                }
+                                let second = if kind == common::animals::AnimalKind::Horse { None } else {
                                     &data.entities,
                                     &data.positions,
                                     &data.alignments,
@@ -675,7 +701,7 @@ impl ServerEvent for InventoryManipEvent {
                                             && p.0.distance_squared(target_pos) < 8.0f32.powi(2)
                                     })
                                     .map(|(e, _, _, _, _)| e)
-                                    .next();
+                                    .next() };
                                 if let Some(other) = second
                                     && let Some(age) = common::animals::breed_baby(kind, kind, true, true)
                                 {

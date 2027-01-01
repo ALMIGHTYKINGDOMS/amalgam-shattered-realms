@@ -85,6 +85,13 @@ pub struct Stats {
     pub animal_age: Option<crate::animals::AnimalAge>,
     #[serde(default)]
     pub animal_fed: bool,
+    #[serde(default)]
+    pub animal_saddled: bool,
+    /// Level assigned when this mob spawned. `None` for players and unscaled
+    /// NPCs. Once set, the level is kept for the mob's whole life and across
+    /// saves so a reload does not reroll it.
+    #[serde(default)]
+    pub mob_level: Option<u16>,
     pub original_body: Body,
     pub damage_reduction: StatsSplit,
     pub poise_reduction: StatsSplit,
@@ -138,6 +145,8 @@ impl Stats {
             animal_produce_ready: 0.0,
             animal_age: None,
             animal_fed: false,
+            animal_saddled: false,
+            mob_level: None,
             original_body: body,
             damage_reduction: StatsSplit::default(),
             poise_reduction: StatsSplit::default(),
@@ -184,8 +193,10 @@ impl Stats {
         // "consume" name and body and re-create from scratch
         let name = std::mem::replace(&mut self.name, Content::dummy());
         let body = self.original_body;
+        let mob_level = self.mob_level;
 
         *self = Self::new(name, body);
+        self.mob_level = mob_level;
     }
 }
 
