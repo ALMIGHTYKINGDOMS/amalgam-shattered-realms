@@ -164,14 +164,20 @@ fn content_key(content: &Content) -> Option<&str> {
     }
 }
 
-/// Find a realm mob row from the entity's display content key.
+/// Find a realm mob row from the entity's display content key or plain nameplate text.
 pub fn realm_mob_by_content(content: &Content) -> Option<&'static RealmMobDef> {
-    let key = content_key(content)?;
-    let id = key
-        .strip_prefix("hud-realm-mob-")?
-        .strip_suffix("-name")
-        .or_else(|| key.strip_prefix("hud-realm-mob-")?.strip_suffix("-nameplate"))?;
-    realm_mob_by_id(id)
+    if let Some(key) = content_key(content) {
+        let id = key
+            .strip_prefix("hud-realm-mob-")?
+            .strip_suffix("-name")
+            .or_else(|| key.strip_prefix("hud-realm-mob-")?.strip_suffix("-nameplate"))?;
+        return realm_mob_by_id(id);
+    }
+    match content {
+        Content::Plain(text) => realm_mob_from_plain_text(text),
+        Content::WithFallback(_, fallback) => realm_mob_by_content(fallback),
+        _ => None,
+    }
 }
 
 pub fn ore_damage_type(ore: &RealmOreDef) -> DamageType {
@@ -291,14 +297,30 @@ pub fn damage_multiplier(attack: DamageType, profile: ElementProfile) -> f32 {
 
 pub fn mob_display_name(mob: &RealmMobDef) -> String {
     let profile = mob_element_profile(mob);
-    format!("{} (Weak: {})", mob.name, profile.weakness.label())
+    format!(
+        "{} (Weak: {})",
+        crate::mob_scaling::mob_nameplate_name(mob.name, mob.level),
+        profile.weakness.label()
+    )
 }
 
 pub fn mob_nameplate_content(mob: &RealmMobDef) -> Content {
-    Content::WithFallback(
-        Box::new(Content::Key(format!("hud-realm-mob-{}-nameplate", mob.id))),
-        Box::new(Content::Plain(mob_display_name(mob))),
-    )
+    Content::Plain(mob_display_name(mob))
+}
+
+fn realm_mob_from_plain_text(text: &str) -> Option<&'static RealmMobDef> {
+    let stripped = text.strip_prefix("Lv ").and_then(|rest| rest.split_once(' ')).map_or(text, |(_, name)| name);
+    let name = stripped
+        .split(" [")
+        .next()
+        .unwrap_or(stripped)
+        .split(" (")
+        .next()
+        .unwrap_or(stripped);
+    crate::bosses::REALMS
+        .iter()
+        .flat_map(|realm| realm.mobs.iter())
+        .find(|mob| mob.name == name)
 }
 
 fn realm_special_prefix(realm: &str) -> &'static str {
@@ -524,7 +546,8 @@ mod tests {
             assert_eq!(damage_multiplier(neutral, profile), 1.0);
             let name = mob_display_name(mob);
             assert!(name.contains("Weak:"));
-            assert!(matches!(&mob_nameplate_content(mob), Content::WithFallback(_, plain) if matches!(&**plain, Content::Plain(text) if text.contains("Weak:"))));
+            assert!(matches!(&mob_nameplate_content(mob), Content::Plain(text) if text.contains("Weak:") && text.contains("Lv ")));
+            assert!(realm_mob_by_content(&mob_nameplate_content(mob)).is_some());
             if damage_multiplier(profile.weakness, profile) > 1.0 {
                 seen_weakness += 1;
             }

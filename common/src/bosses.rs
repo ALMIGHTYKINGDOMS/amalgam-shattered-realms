@@ -3145,10 +3145,7 @@ pub fn realm_mob_name_key(mob: &RealmMobDef) -> String {
 }
 
 pub fn realm_mob_name_content(mob: &RealmMobDef) -> Content {
-    Content::WithFallback(
-        Box::new(Content::Key(realm_mob_name_key(mob))),
-        Box::new(Content::Plain(mob.name.to_owned())),
-    )
+    Content::Plain(crate::mob_scaling::mob_nameplate_name(mob.name, mob.level))
 }
 
 pub fn realm_hazard_name_key(hazard: &RealmHazardDef) -> String {
@@ -3954,9 +3951,12 @@ mod tests {
                 matches!(&desc, Content::WithFallback(_, plain) if matches!(&**plain, Content::Plain(text) if text == node.description))
             );
             for mob in realm.mobs {
-                assert!(
-                    matches!(&realm_mob_name_content(mob), Content::WithFallback(_, plain) if matches!(&**plain, Content::Plain(name) if name == mob.name))
-                );
+                let name = match realm_mob_name_content(mob) {
+                    Content::Plain(name) => name,
+                    other => panic!("unexpected nameplate content: {other:?}"),
+                };
+                assert!(name.contains(mob.name));
+                assert!(name.contains("Lv "));
             }
         }
         assert_eq!(ids.len(), 10);
