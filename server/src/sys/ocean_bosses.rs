@@ -6,16 +6,17 @@
 //! the water.
 
 use common::{
-    comp::{self, Body, HealthChange},
+    comp::{self, Body, HealthChange, Player},
     event::{CreateNpcEvent, EventBus},
     mounting::VolumeRiders,
     ocean::{self, BoatHull, BoatInput},
     ocean_depths,
+    ocean_round5,
     ocean_weather::{self, SeaWeather},
     weather::{WeatherGrid, WeatherKind},
     ocean_bosses::{
-        self, BossEvent, KrakenState, LeviathanState, MegalodonState,
-        SpawnContext,
+        self, BossEffectKind, BossEvent, GuardianState, KrakenState, LeviathanState,
+        MegalodonState, SpawnContext,
     },
     outcome::Outcome,
     resources::ProgramTime,
@@ -38,6 +39,7 @@ pub enum OceanBossRuntime {
     Kraken(KrakenState),
     Leviathan(LeviathanState),
     Megalodon(MegalodonState),
+    SanctumGuardian(GuardianState),
 }
 
 impl OceanBossRuntime {
@@ -46,6 +48,7 @@ impl OceanBossRuntime {
             "kraken" => Some(Self::Kraken(KrakenState::new())),
             "leviathan" => Some(Self::Leviathan(LeviathanState::new())),
             "megalodon" => Some(Self::Megalodon(MegalodonState::new())),
+            "sanctum_guardian" => Some(Self::SanctumGuardian(GuardianState::new())),
             _ => None,
         }
     }
@@ -62,6 +65,9 @@ fn sound_path(boss_id: &str, kind: &str) -> String {
         ("megalodon", "roar") => "megalodon_roar",
         ("megalodon", "splash") => "megalodon_bite",
         ("megalodon", "death") => "megalodon_death",
+        ("sanctum_guardian", "roar") => "sanctum_guardian_call",
+        ("sanctum_guardian", "splash") => "sanctum_guardian_slam",
+        ("sanctum_guardian", "death") => "sanctum_guardian_death",
         _ => "kraken_roar",
     };
     format!("voxygen.audio.sfx.ocean_bosses.{file}")
@@ -190,6 +196,22 @@ impl<'a> System<'a> for BoatSys {
             let intensity = (weather.rain.max(weather.wind.magnitude() / 28.0)).clamp(0.2, 1.0);
             let step = ocean::step_boat(hull, input, current, forward3, rough, near_dock, dt);
             let weather_damage = ocean_weather::apply_weather_to_boat(hull, sea_w, intensity, dt);
+            let mut rogue_push = Vec3::zero();
+            let mut rogue_damage = 0.0;
+            if let Some(wave) = ocean_round5::rogue_wave_at(ship_pos.xy(), now as f32, sea_w, intensity)
+                && let (push, dmg) = ocean_round5::rogue_wave_hit(&wave, ship_pos)
+                && dmg > 0.0
+            {
+                rogue_push = push;
+                rogue_damage = dmg * 0.02;
+                if matches!(ship_body, common::comp::body::ship::Body::Skiff)
+                    && wave.swamp_small_boat
+                {
+                    // A rogue wave can swamp a rowboat: massive hull damage and flooding.
+                    hull.damage(hull.max_hull * 0.55);
+                    rogue_damage += hull.max_hull * 0.08;
+                }
+            }
             let wp_drag = ocean_depths::whirlpool_drag(ship_pos, now as f32);
             let hull_speed = velocities.get(entity).map(|v| v.0.xy().magnitude()).unwrap_or(0.0);
             let reef = terrain
@@ -208,6 +230,7 @@ impl<'a> System<'a> for BoatSys {
                     vel.0 += forward3 * step.accel * dt;
                 }
                 vel.0 += wp_drag * dt * 1.5;
+                vel.0 += rogue_push * dt * 3.0;
                 if let Some((dir, strength)) = ocean_depths::siren_lure(ship_pos, now as f32) {
                     vel.0 += ocean_depths::apply_siren_lure(dir, strength, false, dt);
                 }
@@ -217,7 +240,7 @@ impl<'a> System<'a> for BoatSys {
                 }
             }
             let _ = step.turn;
-            let hull_damage = step.hull_damage + weather_damage + section_damage;
+            let hull_damage = step.hull_damage + weather_damage + section_damage + rogue_damage;
             if hull_damage > 0.0
                 && let Some(mut health) = healths.get_mut(entity)
             {
@@ -318,6 +341,11 @@ impl<'a> System<'a> for BossSys {
         if dt <= 0.0 {
             return;
         }
+        let carved_mouths: Vec<Vec3<f32>> = state
+            .carved_caves
+            .values()
+            .map(|plan| plan.underwater_entrance.map(|v| v as f32))
+            .collect();
         let state = &mut *state;
         let player_positions: Vec<Vec3<f32>> = (&positions, &players)
             .join()
@@ -328,7 +356,7 @@ impl<'a> System<'a> for BossSys {
             .filter_map(|(pos, body)| matches!(body, Body::Ship(_)).then_some(pos.0))
             .collect();
 
-        for (_entity, uid, pos, stats) in (&entities, &uids, &positions, &stats).join() {
+        for (entity, uid, pos, stats) in (&entities, &uids, &positions, &stats).join() {
             let Some(id) = stats
                 .overworld_art
                 .as_deref()
@@ -388,6 +416,9 @@ impl<'a> System<'a> for BossSys {
                         })
                         .unwrap_or(boss_pos);
                     megalodon.tick(dt, boss_pos, target, &sound_path("megalodon", "splash"))
+                },
+                OceanBossRuntime::SanctumGuardian(guardian) => {
+                    guardian.tick(dt, boss_pos, &sound_path("sanctum_guardian", "splash"))
                 },
             };
             // Apply player/boat damage from the events. The helper only needs
@@ -483,14 +514,18 @@ impl<'a> System<'a> for BossSys {
                             .distance(pos.xy())
                             < 180.0
                 });
+                let flooded_cave = carved_mouths
+                    .iter()
+                    .any(|m| m.xy().distance(pos.xy()) < 120.0);
                 let ctx = SpawnContext {
                     salt_water: salt,
                     water_depth: depth,
-                    flooded_cave: false,
+                    flooded_cave,
                     sunken_city,
                     reef_or_bay: (3.0..=20.0).contains(&depth),
                     boat_near,
                     blood: 0.3,
+                    sanctum_open: state.vaults.values().any(|v| v.open),
                 };
                 let mut rng = rand::rng();
                 let Some(boss) = ocean_bosses::pick_spawn(&ctx, rng.random()) else {

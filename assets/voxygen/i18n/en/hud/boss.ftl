@@ -1,6 +1,10 @@
 ### Boss names, descriptions, arena names, and UI labels.
 ### English stopgap text for every locale until translations arrive.
 
+hud-boss-sanctum_guardian-name = Sanctum Guardian
+hud-boss-kraken-name = Kraken
+hud-boss-leviathan-name = Leviathan
+hud-boss-megalodon-name = Megalodon
 hud-boss-marker-label = { $place } - { $name } (Lv { $level })
 hud-boss-defeated = { $name } has been defeated!
 hud-boss-enraged = { $name } is enraged!

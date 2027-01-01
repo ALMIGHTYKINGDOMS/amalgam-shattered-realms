@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Ice Cod",
+    legacy_description: "A cold-water cod with pale frost-blue scales.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 0.55,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

@@ -4,10 +4,12 @@
 use common::{
     comp::{self, HealthChange, Player},
     ocean::{self, Salinity},
-    ocean_depths::{BaitKind, FishingSkill, RodTier, TreasureSpot},
+    ocean_depths::{self, BaitKind, FishingSkill, RodTier, TreasureSpot},
+    ocean_round5,
+    ocean_round6,
     ocean_fishing::{NetState, TrophyBook},
     ocean_trench,
-    ocean_weather::TsunamiFront,
+    ocean_weather::{self, TsunamiFront},
     resources::{ProgramTime, Time},
     terrain::{BlockKind, TerrainGrid},
     uid::Uid,
@@ -51,6 +53,21 @@ pub struct PlayerOceanRuntime {
     pub raid_done: bool,
     pub last_siren_msg: Option<f64>,
     pub last_fog_msg: Option<f64>,
+    pub freight: Option<FreightState>,
+    pub last_pirate_check: f64,
+    pub freight_brace_until: f64,
+    pub city_return: Option<Vec3<f32>>,
+}
+
+/// One active sea freight job carried by a player.
+pub struct FreightState {
+    pub job_id: &'static str,
+    pub from_port: usize,
+    pub to_port: usize,
+    pub cargo_item: &'static str,
+    pub qty: u32,
+    pub cargo_held: bool,
+    pub last_event: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -83,10 +100,14 @@ pub struct OceanState {
     pub boss_spawn_timer: f32,
     pub players: HashMap<Uid, PlayerOceanRuntime>,
     pub opened_chests: HashSet<String>,
+    pub carved_caves: HashMap<Uid, ocean_round5::CavePlan>,
+    pub cave_mouth_open: HashMap<Uid, bool>,
     pub vaults: HashMap<String, ocean::VaultState>,
     pub last_runtime_time: Option<f64>,
     pub trench_spawn_timer: f32,
     pub tsunami: Option<TsunamiRuntime>,
+    pub contest: ocean_round6::ContestState,
+    pub walker_anchors: HashMap<Uid, Vec3<f32>>,
     save_path: Option<PathBuf>,
     saved_trophies: HashMap<String, TrophyBook>,
     saved_skills: HashMap<String, FishingSkill>,
@@ -128,6 +149,13 @@ impl OceanState {
 
     pub fn player(&self, uid: Uid) -> Option<&PlayerOceanRuntime> {
         self.players.get(&uid)
+    }
+
+    /// Current breath seconds, maximum and drowning flag for a player.
+    pub fn dive_breath(&self, uid: Uid) -> Option<(f32, f32, bool)> {
+        self.swimmers
+            .get(&uid)
+            .map(|s| (s.breath, s.max_breath, s.is_drowning()))
     }
 
     pub fn save(&self) {
@@ -263,6 +291,21 @@ impl<'a> System<'a> for Sys {
             let has_heat_gear = inventory.slots().flatten().any(|item| {
                 item.item_definition_id().itemdef_id() == Some("common.items.ocean.tools.heat_suit")
             });
+            let has_gear = |id: &str| {
+                inventory
+                    .slots()
+                    .flatten()
+                    .any(|item| item.item_definition_id().itemdef_id() == Some(id))
+            };
+            let gear = ocean_round6::DivingGear {
+                mask: has_gear(ocean_round6::MASK_ITEM),
+                fins: has_gear(ocean_round6::FINS_ITEM),
+                lantern: has_gear(ocean_round6::LANTERN_ITEM),
+                air_bladder: has_gear(ocean_round6::BLADDER_ITEM),
+                pressure_suit: has_suit,
+                heat_suit: has_heat_gear,
+                diving_bell: has_bell,
+            };
             let ctx = ocean::SwimContext {
                 submerged,
                 depth: total_depth,
@@ -273,11 +316,19 @@ impl<'a> System<'a> for Sys {
             };
             let swim = state.swimmers.entry(*uid).or_default();
             let step = ocean::step_swimming(swim, &ctx, dt);
+            // Round 6 gear sets the breath meter and fins boost swimming.
+            swim.max_breath = ocean_round6::breath_capacity(&gear);
+            swim.breath = swim.breath.min(swim.max_breath);
             let dive_mode = state.players.get(uid).is_some_and(|p| p.dive_mode);
             if submerged
                 && let Some(vel) = velocities.get_mut(entity)
             {
                 vel.0 = ocean::apply_swim_motion(vel.0, &step, dt);
+                if gear.fins {
+                    let boost = ocean_round6::swim_speed(&gear);
+                    vel.0.x *= boost;
+                    vel.0.y *= boost;
+                }
                 if dive_mode {
                     vel.0.z -= 3.0 * dt;
                 }
@@ -305,7 +356,12 @@ impl<'a> System<'a> for Sys {
                     }
                 }
             }
-            let damage = step.drowning_damage + pressure + plume * dt;
+            let tier_damage = if submerged {
+                ocean_round6::depth_damage(total_depth, &gear, dt)
+            } else {
+                0.0
+            };
+            let damage = step.drowning_damage + pressure + plume * dt + tier_damage;
             if damage > 0.0
                 && let Some(mut health) = healths.get_mut(entity)
             {

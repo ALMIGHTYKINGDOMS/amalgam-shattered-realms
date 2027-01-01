@@ -3855,11 +3855,13 @@ mod tests {
             let dy = node.marker_pos[1] as f32 - realm.center[1] as f32;
             assert!((dx * dx + dy * dy).sqrt() <= realm.biome_radius as f32);
 
+            let expected_mini = if name == REALM_DROWNED_MERIDIAN { 4 } else { 3 };
+            let expected_story = if name == REALM_DROWNED_MERIDIAN { 2 } else { 1 };
             let mini = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::MiniBoss)
                 .count();
-            assert_eq!(mini, 3, "{name} mini-boss count");
+            assert_eq!(mini, expected_mini, "{name} mini-boss count");
             let story: Vec<_> = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::StoryBoss)
@@ -3934,16 +3936,18 @@ mod tests {
             assert_eq!(found_hazard.id, hazard.id);
             assert!(realm_hazard_at(Vec2::new(0.0, 0.0)).is_none());
 
+            let expected_mini = if name == REALM_DROWNED_MERIDIAN { 4 } else { 3 };
+            let expected_story = if name == REALM_DROWNED_MERIDIAN { 2 } else { 1 };
             let mini = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::MiniBoss)
                 .count();
-            assert_eq!(mini, 3, "{name} mini-boss count");
+            assert_eq!(mini, expected_mini, "{name} mini-boss count");
             let story: Vec<_> = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::StoryBoss)
                 .collect();
-            assert_eq!(story.len(), 1, "{name} story-boss count");
+            assert_eq!(story.len(), expected_story, "{name} story-boss count");
             let shard = story[0].shard_item.expect("story shard");
             assert!(Item::new_from_asset(shard).is_ok());
             assert!(
@@ -4048,16 +4052,18 @@ mod tests {
             assert_eq!(found_realm.id, realm.id);
             assert_eq!(found_hazard.id, hazard.id);
 
+            let expected_mini = if name == REALM_DROWNED_MERIDIAN { 4 } else { 3 };
+            let expected_story = if name == REALM_DROWNED_MERIDIAN { 2 } else { 1 };
             let mini = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::MiniBoss)
                 .count();
-            assert_eq!(mini, 3, "{name} mini-boss count");
+            assert_eq!(mini, expected_mini, "{name} mini-boss count");
             let story: Vec<_> = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::StoryBoss)
                 .collect();
-            assert_eq!(story.len(), 1, "{name} story-boss count");
+            assert_eq!(story.len(), expected_story, "{name} story-boss count");
             let shard = story[0].shard_item.expect("story shard");
             assert!(Item::new_from_asset(shard).is_ok());
         }

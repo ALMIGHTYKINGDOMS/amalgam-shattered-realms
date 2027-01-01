@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sanctum Guardian Sigil",
+    legacy_description: "A glowing sigil from the Sanctum Guardian. It opens the sealed treasury vault.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

@@ -12528,6 +12528,11 @@
 
 
 
+    Simple("common.items.ocean.tools.diving_mask"): Png("texture.ocean.icons.diving_mask"),
+    Simple("common.items.ocean.tools.diving_fins"): Png("texture.ocean.icons.diving_fins"),
+    Simple("common.items.ocean.tools.diving_lantern"): Png("texture.ocean.icons.diving_lantern"),
+    Simple("common.items.ocean.tools.air_bladder"): Png("texture.ocean.icons.air_bladder"),
+    Simple("common.items.ocean.drops.sanctum_guardian_sigil"): Png("texture.ocean.icons.drop_sanctum_guardian_sigil"),
     Simple("common.items.realm_portals.hearthwake_reach_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),
     Simple("common.items.realm_portals.cinderfall_marches_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),
     Simple("common.items.realm_portals.broken_throne_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),

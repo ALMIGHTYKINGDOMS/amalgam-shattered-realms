@@ -822,6 +822,9 @@ impl Block {
         if let Some(rule) = crate::realm_portals::mining_rule_for_block(*self) {
             return Some(rule);
         }
+        if let Some(rule) = crate::ocean::mining_rule_for_block(*self) {
+            return Some(rule);
+        }
         if let Some(rule) = crate::overworld_blocks::mining_rule_for_block(*self) {
             return Some(rule);
         }

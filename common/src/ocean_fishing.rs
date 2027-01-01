@@ -101,6 +101,23 @@ pub fn catch_table(ctx: CatchContext) -> Vec<CatchEntry> {
             deep_only: false,
         });
     }
+    // Extra depth-tier species. Each tier opens more fish as water deepens.
+    for (species, item, min_depth, rarity) in crate::ocean_round7::DEPTH_EXTRA_SPECIES {
+        if ctx.depth >= min_depth {
+            let rarity = match rarity {
+                "uncommon" => FishRarity::Uncommon,
+                "rare" => FishRarity::Rare,
+                _ => FishRarity::Common,
+            };
+            table.push(CatchEntry {
+                item_id: item.to_owned(),
+                species: species.to_owned(),
+                weight: 10.0 * crate::ocean_round7::storm_fish_weight(rarity, ctx.weather, 0.8),
+                rarity,
+                deep_only: min_depth >= 12.0,
+            });
+        }
+    }
     if ctx.depth >= 22.0 {
         let deep_species = [
             ("common.items.ocean.dive_finds.blind_fish", "blind_fish", 22.0, FishRarity::Uncommon),

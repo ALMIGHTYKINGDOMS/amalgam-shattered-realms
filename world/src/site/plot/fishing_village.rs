@@ -1,6 +1,8 @@
 use super::*;
 use common::{
     comp::Content,
+    ocean_round5,
+    ocean_round6,
     ocean_villages,
     terrain::{Block, BlockKind, SpriteCfg, SpriteKind},
 };
@@ -211,6 +213,123 @@ impl Structure for FishingVillage {
                         }
                     }
                 },
+                ocean_villages::VillagePartKind::Warehouse => {
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                        }
+                    }
+                    Self::set_box(&mut map, ox, oy, base + 1, w, d, 7, wood, slate, true);
+                    // Big double door and stacked crates.
+                    for z in 1..=4 {
+                        for x in [w / 2 - 1, w / 2] {
+                            map.insert(Vec3::new(ox + x, oy, base + z), wood_dark);
+                        }
+                    }
+                    for x in 1..w - 1 {
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 1), wood_dark);
+                        if x % 2 == 0 {
+                            map.insert(Vec3::new(ox + x, oy + 1, base + 2), wood);
+                        }
+                    }
+                    for (cx, cy, ch) in [(2, 2, 3), (3, 2, 2), (6, 3, 3), (w - 3, d - 3, 2)] {
+                        for z in 1..=ch {
+                            map.insert(Vec3::new(ox + cx, oy + cy, base + z), wood_dark);
+                        }
+                    }
+                    for x in [1, w - 2] {
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 4), glow);
+                    }
+                },
+                ocean_villages::VillagePartKind::GuildHall => {
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                        }
+                    }
+                    Self::set_box(&mut map, ox, oy, base + 1, w, d, 8, plaster, roof, true);
+                    for z in 1..=4 {
+                        map.insert(Vec3::new(ox + w / 2, oy, base + z), wood_dark);
+                    }
+                    // Guild sign, counter and lamps.
+                    for x in 1..w - 1 {
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 1), wood);
+                        map.insert(Vec3::new(ox + x, oy + d - 2, base + 5), glow);
+                    }
+                    map.insert(Vec3::new(ox + w / 2, oy - 1, base + 5), glow);
+                    map.insert(Vec3::new(ox + w / 2 - 1, oy - 1, base + 5), net);
+                    map.insert(Vec3::new(ox + w / 2 + 1, oy - 1, base + 5), net);
+                },
+                ocean_villages::VillagePartKind::ShipwrightYard => {
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                        }
+                    }
+                    // Open boat frame under construction and a crane.
+                    for x in 2..w - 2 {
+                        map.insert(Vec3::new(ox + x, oy + d / 2, base + 1), wood_dark);
+                        if x == 2 || x == w - 3 {
+                            for z in 2..=4 {
+                                map.insert(Vec3::new(ox + x, oy + d / 2, base + z), wood);
+                            }
+                        }
+                    }
+                    for z in 1..=9 {
+                        map.insert(Vec3::new(ox + w - 2, oy + 1, base + z), wood_dark);
+                    }
+                    for x in (w / 2)..=(w - 2) {
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 9), wood_dark);
+                    }
+                    map.insert(Vec3::new(ox + w / 2, oy + 1, base + 8), glow);
+                    for (px, py) in [(0, 0), (w - 1, 0), (0, d - 1), (w - 1, d - 1)] {
+                        map.insert(Vec3::new(ox + px, oy + py, base + 1), glow);
+                    }
+                },
+                ocean_villages::VillagePartKind::MarketStall => {
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                            if y == 0 || y == 2 {
+                                let stripe = (x / 2) % 2 == 0;
+                                map.insert(Vec3::new(ox + x, oy + y, base + 4), if stripe { red } else { white });
+                            }
+                        }
+                    }
+                    for (px, py) in [(0, 0), (w - 1, 0), (0, d - 1), (w - 1, d - 1)] {
+                        for z in 1..=3 {
+                            map.insert(Vec3::new(ox + px, oy + py, base + z), wood_dark);
+                        }
+                    }
+                    for x in 1..w - 1 {
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 1), wood);
+                        map.insert(Vec3::new(ox + x, oy + 1, base + 2), if x % 2 == 0 { fish } else { net });
+                    }
+                },
+                ocean_villages::VillagePartKind::TownHouse => {
+                    Self::set_box(&mut map, ox, oy, base + 1, w, d, 6, plaster, roof, true);
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                        }
+                    }
+                    for z in 1..=3 {
+                        map.insert(Vec3::new(ox + w / 2, oy, base + z), wood_dark);
+                    }
+                    map.insert(Vec3::new(ox + 1, oy, base + 4), glow);
+                    map.insert(Vec3::new(ox + w - 2, oy, base + 4), glow);
+                },
+                ocean_villages::VillagePartKind::Path => {
+                    for x in 0..w {
+                        for y in 0..d {
+                            map.insert(Vec3::new(ox + x, oy + y, base), stone);
+                        }
+                    }
+                    for x in (0..w).step_by(6) {
+                        let pos = Vec3::new(ox + x, oy, base + 1);
+                        map.entry(pos).or_insert(glow);
+                    }
+                },
             }
         }
         let map = std::sync::Arc::new(map);
@@ -241,6 +360,46 @@ impl Structure for FishingVillage {
                 .with_asset_expect(&worker.entity, &mut rng, None)
                 .with_name(Content::Plain(worker.name.clone()));
             info.overworld_art = Some(worker.id.clone());
+            painter.spawn(info);
+        }
+        // Port staff from the port city roster stand at their workplace.
+        let port_idx = self.village_index % ocean_round5::PORT_COUNT;
+        let port = &ocean_round5::PORTS[port_idx];
+        let staff_spots = [
+            (port.names[0], (18, -2)),  // Harbour Master at the dock
+            (port.names[1], (9, -4)),   // Market trader with the stalls
+            (port.names[2], (8, -11)),  // Fishing Guild master at the hall
+            (port.names[3], (25, 10)),  // Shipwright at the yard
+        ];
+        let base_entity = ocean_villages::villages()
+            .get(self.village_index)
+            .and_then(|v| v.workers.first())
+            .map(|w| w.entity.clone())
+            .unwrap_or_else(|| "common.entity.ocean_villages.coralreach_fisher".to_string());
+        for (i, (name, (dx, dy))) in staff_spots.iter().enumerate() {
+            let pos = Vec3::new(
+                origin.x as f32 + *dx as f32 + 0.5,
+                origin.y as f32 + *dy as f32 + 0.5,
+                base as f32 + 1.05,
+            );
+            let mut info = EntityInfo::at(pos)
+                .with_asset_expect(&base_entity, &mut rng, None)
+                .with_name(Content::Plain((*name).to_string()));
+            info.overworld_art = Some(format!("port_staff_{}_{}", port.id, i));
+            painter.spawn(info);
+        }
+        // Townsfolk who walk around the plaza and streets (moved by the ocean runtime).
+        for (i, (name, _role)) in ocean_round6::port_walkers(port_idx).iter().enumerate() {
+            let (dx, dy) = ocean_round6::walker_offset(port_idx, i, 0.0);
+            let pos = Vec3::new(
+                origin.x as f32 + dx,
+                origin.y as f32 + dy,
+                base as f32 + 1.05,
+            );
+            let mut info = EntityInfo::at(pos)
+                .with_asset_expect(&base_entity, &mut rng, None)
+                .with_name(Content::Plain(name.clone()));
+            info.overworld_art = Some(format!("port_walker_{}_{}", port_idx, i));
             painter.spawn(info);
         }
         // Market stock chest.

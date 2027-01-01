@@ -84,6 +84,8 @@ ocean-drops-drowned-relic = Drowned Relic
 
 ocean-drops-guardian-core = Guardian Core
     .desc = The still-beating core of a drowned guardian.
+ocean-drops-sanctum-guardian-sigil = Sanctum Guardian Sigil
+    .desc = A glowing sigil from the Sanctum Guardian. It opens the sealed treasury vault.
 
 ocean-drops-kraken-ink-sac = Kraken Ink Sac
     .desc = A heavy ink sac from the Kraken. The ink still stains everything it touches.
@@ -96,6 +98,18 @@ ocean-drops-megalodon-tooth = Megalodon Tooth
 
 ocean-tools-diving-bell = Diving Bell
     .desc = A brass bell of air. It lets you dive deep and breathe far longer under water.
+
+ocean-tools-diving-mask = Diving Mask
+    .desc = A glass mask that clears your eyes and lets you breathe longer under water.
+
+ocean-tools-diving-fins = Diving Fins
+    .desc = Long fins that push you faster through water.
+
+ocean-tools-diving-lantern = Diving Lantern
+    .desc = A sealed lantern that lights the dark deep past the reach of the sun.
+
+ocean-tools-air-bladder = Air Bladder
+    .desc = A lung of stored air that gives extra minutes below the waves.
 
 ocean-boats-rowboat = Rowboat
     .desc = A small wooden rowboat with two oars. Craft it, place it on water and step aboard.

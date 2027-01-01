@@ -8,8 +8,12 @@ use common::{
     comp::{self, ChatType, Content, InventoryUpdateEvent, Item, Player},
     event::{CreateNpcEvent, EventBus},
     generation::EntityInfo,
+    ocean::{self},
     ocean_depths,
     ocean_fishing::{self, Catch, CatchContext},
+    ocean_round5,
+    ocean_round6,
+    ocean_round7,
     ocean_trench,
     ocean_weather::{self, SeaWeather, TsunamiFront},
     outcome::Outcome,
@@ -83,6 +87,7 @@ fn record_catch(
     uid: Uid,
     entity: specs::Entity,
     catch: &Catch,
+    now: f64,
     inventories: &mut WriteStorage<comp::Inventory>,
     buffers: &mut WriteStorage<comp::InventoryUpdateBuffer>,
     clients: &ReadStorage<Client>,
@@ -127,6 +132,15 @@ fn record_catch(
         send(
             clients.get(entity),
             format!("Fishing skill up! You are now level {}.", new_level),
+        );
+    }
+    let rank = state
+        .contest
+        .record(&uid.0.to_string(), catch, now);
+    if let Some(rank) = rank {
+        send(
+            clients.get(entity),
+            format!("Contest catch recorded! Rank #{} for {} ({:.1} kg).", rank, name, catch.weight_kg),
         );
     }
     state.save();
@@ -337,12 +351,22 @@ impl<'a> System<'a> for Sys {
                 let skill = state_ref.player(uid).map(|p| p.skill).unwrap_or_default();
                 let mut rng = rand::rng();
                 if let Some(entry) = ocean_depths::roll_skill_catch(ctx, skill, cast.rod, cast.bait, rng.random()) {
-                    let catch = ocean_fishing::make_catch(&entry, rng.random());
+                    let golden = ocean_round6::golden_catch_roll(rng.random(), cast.rod);
+                    let catch = if golden {
+                        send(
+                            clients.get(entity),
+                            "A golden shape circles the hook... the Golden Tide King bites!".to_string(),
+                        );
+                        ocean_round6::golden_catch()
+                    } else {
+                        ocean_fishing::make_catch(&entry, rng.random())
+                    };
                     record_catch(
                         state_ref,
                         uid,
                         entity,
                         &catch,
+                        now,
                         &mut inventories,
                         &mut buffers,
                         &clients,
@@ -383,6 +407,7 @@ impl<'a> System<'a> for Sys {
                     uid,
                     entity,
                     &catch,
+                    now,
                     &mut inventories,
                     &mut buffers,
                     &clients,
@@ -456,6 +481,28 @@ impl<'a> System<'a> for Sys {
                 vel.0 += wp_drag * dt;
             }
             let fog = ocean_depths::fog_bank_at(p.xy(), now as f32);
+            let weather = weather_grid.get_interpolated(p.xy());
+            let (sea_w, sea_intensity) = sea_weather(&weather);
+            let mut rogue_warning = None;
+            if let Some(wave) = ocean_round5::rogue_wave_at(p.xy(), now as f32, sea_w, sea_intensity)
+                && let (push, dmg) = ocean_round5::rogue_wave_hit(&wave, p)
+                && dmg > 0.0
+            {
+                if let Some(vel) = velocities.get_mut(entity) {
+                    vel.0 += push * dt * 2.0;
+                }
+                if let Some(mut health) = healths.get_mut(entity) {
+                    health.change_by(comp::HealthChange {
+                        amount: -dmg * 0.35,
+                        by: None,
+                        cause: None,
+                        time: common::resources::Time(now),
+                        precise: false,
+                        instance: 0,
+                    });
+                }
+                rogue_warning = Some("A rogue wave slams into you! Small boats can be swamped.".to_string());
+            }
             let siren = ocean_depths::siren_lure(p, now as f32);
             let resist_until = state_ref
                 .player(uid)
@@ -480,7 +527,9 @@ impl<'a> System<'a> for Sys {
                 .player(uid)
                 .and_then(|p| p.last_fog_msg)
                 .is_none_or(|t| now - t > 18.0);
-            let warning = if let Some((_, strength)) = siren {
+            let warning = if let Some(msg) = rogue_warning {
+                Some(msg)
+            } else if let Some((_, strength)) = siren {
                 if resisting {
                     Some(format!("You resist the siren song (strength {:.2}).", strength))
                 } else {
@@ -510,9 +559,135 @@ impl<'a> System<'a> for Sys {
                 send(clients.get(entity), msg);
                 state_ref.player_mut(uid).last_fog_msg = Some(now);
             }
+            // Freight piracy and storm danger while sailing with cargo.
+            {
+                let runtime = state_ref.player_mut(uid);
+                if runtime.freight.is_some() && now - runtime.last_pirate_check > 45.0 {
+                    runtime.last_pirate_check = now;
+                    let (risk, held) = runtime
+                        .freight
+                        .as_ref()
+                        .map(|f| {
+                            (
+                                ocean_round6::freight_job(f.job_id).map_or(0.2, |j| j.risk),
+                                f.cargo_held,
+                            )
+                        })
+                        .unwrap_or((0.0, false));
+                    let braced = now < runtime.freight_brace_until;
+                    if held && sea_w == SeaWeather::Storm {
+                        let mut rng = rand::rng();
+                        if ocean_round7::storm_sinks_cargo(sea_w, sea_intensity, braced, rng.random()) {
+                            if let Some(freight) = runtime.freight.as_mut() {
+                                freight.cargo_held = false;
+                                freight.last_event = "cargo ship sank in the storm".to_string();
+                            }
+                            send(
+                                clients.get(entity),
+                                "Storm waves swamp your cargo ship and the freight is lost! Use /trade brace next time.".to_string(),
+                            );
+                        } else if braced {
+                            if let Some(freight) = runtime.freight.as_mut() {
+                                freight.last_event = "crew braced the cargo ship through the storm".to_string();
+                            }
+                            send(
+                                clients.get(entity),
+                                "Your braced crew rides out the storm. Cargo is safe.".to_string(),
+                            );
+                        }
+                    } else if held {
+                        let mut rng = rand::rng();
+                        match ocean_round6::pirate_event(rng.random(), risk) {
+                            ocean_round6::PirateEvent::HitPlayerCargo => {
+                                if let Some(freight) = runtime.freight.as_mut() {
+                                    freight.cargo_held = false;
+                                    freight.last_event = "pirates took the cargo".to_string();
+                                }
+                                send(
+                                    clients.get(entity),
+                                    "Pirates board your ship and take the freight cargo!".to_string(),
+                                );
+                            }
+                            ocean_round6::PirateEvent::HitOtherTrader => {
+                                if let Some(freight) = runtime.freight.as_mut() {
+                                    freight.last_event = "pirates hit another trader nearby".to_string();
+                                }
+                                send(
+                                    clients.get(entity),
+                                    "Pirates hit another trader's ship nearby. Keep your cargo safe.".to_string(),
+                                );
+                            }
+                            ocean_round6::PirateEvent::EmptySea => {}
+                        }
+                    }
+                }
+            }
             // Keep a dive marker position fresh for other systems.
             let runtime = state_ref.player_mut(uid);
             runtime.last_pos = Some(p);
+        }
+
+        // Port townsfolk walk around their town plaza using deterministic paths.
+        for (entity, uid, pos, stats) in (&entities, &uids, &positions, &stats).join() {
+            let Some(art) = stats.overworld_art.as_deref() else {
+                continue;
+            };
+            let Some(rest) = art.strip_prefix("port_walker_") else {
+                continue;
+            };
+            let mut parts = rest.split('_');
+            let port_idx = parts.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+            let walker = parts.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+            let anchor = *state_ref
+                .walker_anchors
+                .entry(*uid)
+                .or_insert(pos.0);
+            let (dx, dy) = ocean_round6::walker_offset(port_idx, walker, now as f32);
+            let target = Vec3::new(anchor.x + dx, anchor.y + dy, anchor.z);
+            if let Some(vel) = velocities.get_mut(entity) {
+                let to = target - pos.0;
+                let flat = Vec2::new(to.x, to.y);
+                let len = flat.magnitude();
+                vel.0 = if len > 0.4 {
+                    let speed = (len * 1.4).clamp(0.6, 2.2);
+                    Vec3::new(flat.x / len * speed, flat.y / len * speed, vel.0.z * 0.5)
+                } else {
+                    Vec3::new(0.0, 0.0, vel.0.z * 0.5)
+                };
+            }
+        }
+
+        // Tide gates on carved cave mouths: open at high tide, closed with rock at low tide.
+        {
+            let mouth_open = ocean_round5::cave_mouth_open(now as f32);
+            let gate = ocean::block_for_id("reef_rock")
+                .unwrap_or(Block::new(BlockKind::Rock, Rgb::new(84, 118, 128)));
+            let carved: Vec<(Uid, bool, Vec<Vec3<i32>>)> = state_ref
+                .carved_caves
+                .iter()
+                .map(|(uid, plan)| {
+                    (
+                        *uid,
+                        state_ref.cave_mouth_open.get(uid).copied().unwrap_or(mouth_open),
+                        plan.mouth_blocks.clone(),
+                    )
+                })
+                .collect();
+            for (uid, was_open, mouth_blocks) in carved {
+                if was_open != mouth_open {
+                    for pos in mouth_blocks {
+                        block_change.set(
+                            pos,
+                            if mouth_open {
+                                Block::new(BlockKind::Water, Rgb::new(0, 0, 0))
+                            } else {
+                                gate
+                            },
+                        );
+                    }
+                    state_ref.cave_mouth_open.insert(uid, mouth_open);
+                }
+            }
         }
 
         // Dynamic trench and cave life: spawn from the shared life table.
@@ -529,7 +704,7 @@ impl<'a> System<'a> for Sys {
                 };
                 let chunk_pos = Vec2::new(water_pos.x.div_euclid(32), water_pos.y.div_euclid(32));
                 let temp = if zone == "polar" { -0.8 } else { 0.15 };
-                let life_ids: Vec<&'static str> = if let Some(kind) = ocean_depths::cave_for_chunk(chunk_pos, depth, temp) {
+                let mut life_ids: Vec<&'static str> = if let Some(kind) = ocean_depths::cave_for_chunk(chunk_pos, depth, temp) {
                     kind.life().to_vec()
                 } else if depth >= ocean_trench::TRENCH_MIN_DEPTH {
                     ocean_trench::trench_for_chunk(chunk_pos, depth, 0.2)
@@ -538,6 +713,15 @@ impl<'a> System<'a> for Sys {
                 } else {
                     Vec::new()
                 };
+                // Seasonal migration adds species to open coastal water.
+                if depth >= 4.0 {
+                    let season = ocean_round6::season_for_time(now as f32);
+                    for id in ocean_round6::seasonal_life(season) {
+                        if !life_ids.contains(id) {
+                            life_ids.push(id);
+                        }
+                    }
+                }
                 if life_ids.is_empty() {
                     continue;
                 }

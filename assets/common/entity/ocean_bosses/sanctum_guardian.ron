@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Translate("hud-boss-sanctum_guardian-name"),
+    body: RandomWith("coralgolem"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean_bosses.sanctum_guardian"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 2.8,
+    meta: [],
+)

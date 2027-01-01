@@ -3,7 +3,8 @@ use crate::{CONFIG, util::within_distance};
 use common::{
     generation::EntityInfo,
     ocean::{self, SunkenCityLayout},
-    terrain::{SpriteCfg, SpriteKind},
+    ocean_round6,
+    terrain::{Block, BlockKind, SpriteCfg, SpriteKind},
 };
 use hashbrown::HashMap;
 use std::sync::Arc;
@@ -83,9 +84,35 @@ impl Structure for SunkenCity {
             return;
         };
         let base = self.base_pos(&layout);
-        let mut block_map: HashMap<Vec3<i32>, &'static str> = HashMap::new();
+        let mut block_map: HashMap<Vec3<i32>, Block> = HashMap::new();
         for block in &layout.blocks {
-            block_map.insert(base + block.pos, block.block);
+            if let Some(b) = ocean::block_for_id(block.block) {
+                block_map.insert(base + block.pos, b);
+            }
+        }
+        // Air pockets in a few rooms give divers a place to breathe.
+        let pocket_rooms = ["gatehouse", "market", "library", "inner_sanctum"];
+        for room in &layout.rooms {
+            if !pocket_rooms.contains(&room.id.as_str()) {
+                continue;
+            }
+            let pocket = ocean_round6::room_air_pocket(base + room.origin, room.size);
+            let r = pocket.radius + 1;
+            for dx in -r..=r {
+                for dy in -r..=r {
+                    for dz in -r..=r {
+                        let pos = pocket.center + Vec3::new(dx, dy, dz);
+                        if ocean_round6::in_air_pocket(&pocket, pos) {
+                            block_map.insert(pos, Block::air(SpriteKind::Empty));
+                        } else if (dx * dx + dy * dy + dz * dz) <= (r * r) {
+                            block_map.entry(pos).or_insert_with(|| {
+                                Block::new(BlockKind::Rock, Rgb::new(70, 120, 140))
+                            });
+                        }
+                    }
+                }
+            }
+            painter.sprite(pocket.center, SpriteKind::SeashellLantern);
         }
         let block_map = Arc::new(block_map);
         let min = base;
@@ -93,9 +120,7 @@ impl Structure for SunkenCity {
         painter
             .aabb(Aabb { min, max })
             .fill(Fill::Sampling(Arc::new(move |pos: Vec3<i32>| {
-                block_map
-                    .get(&pos)
-                    .and_then(|id| ocean::block_for_id(id))
+                block_map.get(&pos).copied()
             })));
 
         let mut rng = rand::rng();
@@ -123,6 +148,30 @@ impl Structure for SunkenCity {
         for brazier in &layout.braziers {
             painter.sprite(base + *brazier, SpriteKind::SeashellLantern);
         }
+        // Extra street-corner loot chests so the streets reward exploring.
+        let street_chests = [
+            (layout.bounds.x / 4, layout.bounds.y / 2, "common.loot_tables.ocean.chests.market"),
+            (layout.bounds.x / 2, layout.bounds.y - 5, "common.loot_tables.ocean.chests.temple"),
+            (layout.bounds.x - 5, layout.bounds.y / 3, "common.loot_tables.ocean.chests.library"),
+        ];
+        for (cx, cy, loot_table) in street_chests {
+            let chest_pos = base + Vec3::new(cx, cy, 1);
+            painter.rotated_sprite_with_cfg(
+                chest_pos,
+                SpriteKind::CoralChest,
+                0,
+                SpriteCfg {
+                    loot_table: Some(loot_table.to_owned()),
+                    ..Default::default()
+                },
+            );
+        }
+        // Gate marker where a carved cave passage arrives.
+        let gate = base + ocean_round6::city_gate_marker(
+            Vec2::new(self.center.x as f32, self.center.y as f32),
+            layout.bounds,
+        );
+        painter.sprite(gate, SpriteKind::SeashellLantern);
         // The deep city wakes its Leviathan guardian in its arena.
         if self.city_id == "abyssal_city" {
             let boss_pos = layout

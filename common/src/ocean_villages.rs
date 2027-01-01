@@ -97,6 +97,12 @@ pub enum VillagePartKind {
     NetRack,
     DryingRack,
     Lighthouse,
+    Warehouse,
+    GuildHall,
+    ShipwrightYard,
+    MarketStall,
+    TownHouse,
+    Path,
 }
 
 #[derive(Clone, Debug)]
@@ -140,6 +146,16 @@ pub fn village_layout(index: usize) -> Option<VillageLayout> {
         VillagePart { kind: VillagePartKind::DryingRack, offset: (2, 8), size: (5, 2) },
         VillagePart { kind: VillagePartKind::DryingRack, offset: (2, -5), size: (5, 2) },
         VillagePart { kind: VillagePartKind::Lighthouse, offset: (-20, -3), size: (5, 5) },
+        // Port town district: warehouse, guild hall, shipwright yard, stalls and houses.
+        VillagePart { kind: VillagePartKind::Warehouse, offset: (-18, 8), size: (10, 7) },
+        VillagePart { kind: VillagePartKind::GuildHall, offset: (4, -15), size: (9, 7) },
+        VillagePart { kind: VillagePartKind::ShipwrightYard, offset: (20, 8), size: (11, 7) },
+        VillagePart { kind: VillagePartKind::MarketStall, offset: (8, -4), size: (4, 3) },
+        VillagePart { kind: VillagePartKind::MarketStall, offset: (13, -4), size: (4, 3) },
+        VillagePart { kind: VillagePartKind::TownHouse, offset: (-20, -12), size: (6, 5) },
+        VillagePart { kind: VillagePartKind::TownHouse, offset: (14, -13), size: (6, 5) },
+        VillagePart { kind: VillagePartKind::Path, offset: (-12, -2), size: (34, 3) },
+        VillagePart { kind: VillagePartKind::Path, offset: (0, -12), size: (3, 24) },
     ];
     let worker_offsets = [
         (16, -2),  // Fisher on the dock

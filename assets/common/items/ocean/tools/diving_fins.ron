@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Diving Fins",
+    legacy_description: "Long fins that push you faster through water.",
+    kind: Utility(
+        kind: DivingFins,
+    ),
+    quality: Common,
+    tags: [],
+)

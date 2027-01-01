@@ -31,6 +31,8 @@ fish-lake_roach_cooked = Roasted Lake Roach
     .desc = Simple lake food.
 
 fish-golden_carp = Golden Carp
+fish-ice_cod = Ice Cod
+fish-ice_cod_cooked = Frost-Seared Ice Cod
     .desc = A bright carp said to bring luck.
 
 fish-golden_carp_cooked = Honey-Glazed Carp
