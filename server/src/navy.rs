@@ -96,6 +96,17 @@ impl NavyManager {
             .board_nearest(kingdom_id, query, &mut self.seed)
     }
 
+    /// Open the guarded Pirate King hoard with the chart.
+    pub fn open_hoard(
+        &mut self,
+        has_chart: bool,
+    ) -> Result<(Vec<common::navy::CargoStack>, Vec2<f32>), String> {
+        let mut seed = self.seed;
+        let result = self.state.open_hoard_with_chart(has_chart, &mut seed);
+        self.seed = seed;
+        result
+    }
+
     /// Send a player's ship on a looping patrol route between ports.
     pub fn set_patrol_for(
         &mut self,

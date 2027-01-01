@@ -2719,7 +2719,174 @@ fn run_ship_command(
                 )),
             }
         },
+        ShipCommand::Repair(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+            match navy.state.repair_ship_for(kingdom_id, query.as_deref()) {
+                Ok((ship, restored)) => Ok(Content::localized_with_args(
+                    "command-ship-repaired",
+                    [
+                        ("ship", ship),
+                        ("restored", format!("{restored:.0}")),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-repair_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Patch(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let ecs = server.state.ecs();
+            let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+            match navy.state.patch_ship_for(kingdom_id, query.as_deref()) {
+                Ok((ship, restored)) => Ok(Content::localized_with_args(
+                    "command-ship-patched",
+                    [
+                        ("ship", ship),
+                        ("restored", format!("{restored:.0}")),
+                    ],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-patch_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Sell { item, amount } => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            let sale = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.state.sell_cargo_for(kingdom_id, &item, amount)
+            };
+            match sale {
+                Ok((ship, amount, coins)) => {
+                    server
+                        .state
+                        .ecs()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .credit_treasury(kingdom_id, coins);
+                    Ok(Content::localized_with_args(
+                        "command-ship-sold",
+                        [
+                            ("ship", ship),
+                            ("item", cargo_short_name(&item).to_string()),
+                            ("amount", amount.to_string()),
+                            ("coins", coins.to_string()),
+                        ],
+                    ))
+                },
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-sell_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Ghostbane(query) => {
+            let Some(kingdom_id) = ship_kingdom_id(server, actor) else {
+                return Ok(Content::localized("command-ship-no_kingdom"));
+            };
+            if !player_has_item(server, target, common::navy::GHOST_BANE_ITEM) {
+                return Ok(Content::localized_with_args(
+                    "command-ship-ghostbane_failed",
+                    [("reason", "You have no Ghostbane Flask in your inventory.".to_string())],
+                ));
+            }
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.state.use_ghost_bane_for(kingdom_id, query.as_deref())
+            };
+            match result {
+                Ok(ship) => {
+                    take_player_item(server, target, common::navy::GHOST_BANE_ITEM);
+                    Ok(Content::localized_with_args(
+                        "command-ship-ghostbane",
+                        [("ship", ship)],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-ghostbane_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
+        ShipCommand::Hoard => {
+            let has_chart = player_has_item(server, target, common::navy::TREASURE_CHART_ITEM);
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                navy.open_hoard(has_chart)
+            };
+            match result {
+                Ok((loot, _)) => {
+                    take_player_item(server, target, common::navy::TREASURE_CHART_ITEM);
+                    Ok(Content::localized_with_args(
+                        "command-ship-hoard",
+                        [("count", loot.len().to_string())],
+                    ))
+                }
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-hoard_failed",
+                    [("reason", reason)],
+                )),
+            }
+        },
     }
+}
+
+fn ship_kingdom_id(server: &Server, actor: Uuid) -> Option<Uuid> {
+    server
+        .state
+        .ecs()
+        .read_resource::<crate::kingdom::KingdomManager>()
+        .kingdom_of(actor)
+        .map(|kingdom| kingdom.id)
+}
+
+fn cargo_short_name(item: &str) -> &str {
+    item.rsplit('.').next().unwrap_or(item)
+}
+
+fn player_has_item(server: &Server, target: EcsEntity, item_id: &str) -> bool {
+    server
+        .state
+        .ecs()
+        .read_storage::<Inventory>()
+        .get(target)
+        .is_some_and(|inventory| {
+            inventory.slots().flatten().any(|item| {
+                item.item_definition_id().itemdef_id() == Some(item_id)
+            })
+        })
+}
+
+fn take_player_item(server: &mut Server, target: EcsEntity, item_id: &str) -> bool {
+    let ecs = server.state.ecs();
+    let ability_map = ecs.read_resource::<AbilityMap>();
+    let msm = ecs.read_resource::<MaterialStatManifest>();
+    let mut inventories = ecs.write_storage::<Inventory>();
+    let Some(inventory) = inventories.get_mut(target) else {
+        return false;
+    };
+    let slot = inventory.slots_with_id().find_map(|(slot, item)| {
+        (item.as_ref()?.item_definition_id().itemdef_id() == Some(item_id)).then_some(slot)
+    });
+    let Some(slot) = slot else {
+        return false;
+    };
+    inventory
+        .take_amount(slot, NonZeroU32::new(1).unwrap(), &ability_map, &msm)
+        .is_some()
 }
 
 fn ship_kind_name(kind: common::navy::ShipKind) -> &'static str {
