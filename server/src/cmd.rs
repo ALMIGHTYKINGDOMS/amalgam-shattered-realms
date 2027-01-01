@@ -163,6 +163,8 @@ fn do_command(
         ServerChatCommand::Buff => handle_buff,
         ServerChatCommand::Build => handle_build,
         ServerChatCommand::Campfire => handle_spawn_campfire,
+        ServerChatCommand::Class => handle_class,
+        ServerChatCommand::ClassPoint => handle_class_point,
         ServerChatCommand::ClearPersistedTerrain => handle_clear_persisted_terrain,
         ServerChatCommand::Cook => crate::cmd_ocean::handle_cook,
         ServerChatCommand::DeathEffect => handle_death_effect,
@@ -5228,6 +5230,125 @@ fn handle_skill_point(
     } else {
         Err(action.help_content())
     }
+}
+
+fn handle_class(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path_id) = parse_cmd_args!(args, String) else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(&path_id) else {
+        return Err(Content::Plain(format!(
+            "Unknown class path '{path_id}'. Choose: warrior, ranger, mage, rogue."
+        )));
+    };
+
+    let existing = server
+        .state
+        .ecs()
+        .read_storage::<comp::ClassPath>()
+        .get(target)
+        .and_then(|c| c.path.clone());
+
+    if existing.is_some()
+        && existing.as_deref() != Some(def.id.as_str())
+        && !near_class_shrine(server, target)
+    {
+        return Err(Content::Plain(
+            "You already picked a path. Find a class shrine (magical seal) to change it.".into(),
+        ));
+    }
+
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    if let Some(mut class_path) = class_paths.get_mut(target) {
+        *class_path = comp::ClassPath::new(def.id.clone());
+    } else {
+        class_paths
+            .insert(target, comp::ClassPath::new(def.id.clone()))
+            .map_err(|_| Content::Plain("Could not set class path on that entity".into()))?;
+    }
+    drop(class_paths);
+
+    let active = def
+        .first_active()
+        .map(|s| format!(" Active skill on Z: {}.", s.name))
+        .unwrap_or_default();
+    let msg = Content::Plain(format!(
+        "Class path set to {} ({}) with {} skill rows, {} starter class points and opening passives unlocked.{}",
+        def.name,
+        def.id,
+        def.skills.len(),
+        common::class_path::STARTER_POINTS,
+        active
+    ));
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg.clone()));
+    if client != target {
+        server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    }
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = parse_cmd_args!(args, u32).unwrap_or(1);
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Entity has no class path component".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
+    let msg = Content::Plain(format!(
+        "Class points: {} (+{}). Use U to open the class skill tree.",
+        class_path.points, amount
+    ));
+    drop(class_paths);
+    let _ = action;
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    Ok(())
+}
+
+/// True if a class shrine sprite (magical seal) is close to the entity.
+fn near_class_shrine(server: &Server, entity: EcsEntity) -> bool {
+    let Some(pos) = server
+        .state
+        .ecs()
+        .read_storage::<comp::Pos>()
+        .get(entity)
+        .map(|p| p.0)
+    else {
+        return false;
+    };
+    let center = pos.map(|v| v.floor() as i32);
+    let terrain = server
+        .state
+        .ecs()
+        .read_resource::<common::terrain::TerrainGrid>();
+    for dx in -8..=8 {
+        for dz in -8..=8 {
+            for dy in -3..=4 {
+                if terrain
+                    .get(center + Vec3::new(dx, dy, dz))
+                    .ok()
+                    .and_then(|b| b.get_sprite())
+                    == Some(SpriteKind::MagicalSeal)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn parse_skill_tree(skill_tree: &str) -> CmdResult<comp::skillset::SkillGroupKind> {
