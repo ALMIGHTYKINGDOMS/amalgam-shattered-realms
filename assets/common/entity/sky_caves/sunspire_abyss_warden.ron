@@ -1,0 +1,14 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("tarasque"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.sunspire_abyss_warden"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.world.traveler0.linen"),
+            active_hands: None,
+        )),
+    ),
+    meta: [],
+)

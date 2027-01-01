@@ -1,0 +1,4 @@
+[
+    (1.0, MultiDrop(Item("common.items.crafting_ing.cloth.linen"), 1, 2)),
+    (1.0, MultiDrop(Item("common.items.utility.coins"), 5, 12)),
+]

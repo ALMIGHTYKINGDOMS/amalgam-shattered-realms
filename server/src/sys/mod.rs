@@ -20,6 +20,7 @@ pub mod persistence;
 pub mod pets;
 pub mod sentinel;
 pub mod server_info;
+pub mod sky_caves;
 pub mod subscription;
 pub mod survival;
 pub mod play;
@@ -52,6 +53,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<realm_combat::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<mythic_beasts::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<realm_portals::Sys>(dispatch_builder, &[]);
+    dispatch::<sky_caves::Sys>(dispatch_builder, &[]);
     dispatch::<tech_era::Sys>(dispatch_builder, &[]);
     dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);
     dispatch::<waypoint::Sys>(dispatch_builder, &[]);

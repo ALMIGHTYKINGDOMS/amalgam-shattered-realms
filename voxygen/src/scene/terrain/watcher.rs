@@ -45,6 +45,28 @@ pub struct BlocksOfInterest {
     pub slow_river: Vec<Vec3<i32>>,
     pub waterfall: Vec<(Vec3<i32>, Vec3<f32>)>,
     pub lavapool: Vec<Vec3<i32>>,
+    /// Themed cave wall blocks that carry their own 3D ambient loop.
+    pub cave_moss: Vec<Vec3<i32>>,
+    pub cave_crystal: Vec<Vec3<i32>>,
+    pub cave_fungal: Vec<Vec3<i32>>,
+    pub cave_ice: Vec<Vec3<i32>>,
+    pub cave_lava: Vec<Vec3<i32>>,
+    pub cave_abyss: Vec<Vec3<i32>>,
+    /// Drip and echo sources for each cave theme.
+    pub cave_moss_drip: Vec<Vec3<i32>>,
+    pub cave_moss_echo: Vec<Vec3<i32>>,
+    pub cave_crystal_drip: Vec<Vec3<i32>>,
+    pub cave_crystal_echo: Vec<Vec3<i32>>,
+    pub cave_fungal_drip: Vec<Vec3<i32>>,
+    pub cave_fungal_echo: Vec<Vec3<i32>>,
+    pub cave_ice_drip: Vec<Vec3<i32>>,
+    pub cave_ice_echo: Vec<Vec3<i32>>,
+    pub cave_lava_drip: Vec<Vec3<i32>>,
+    pub cave_lava_echo: Vec<Vec3<i32>>,
+    pub cave_abyss_drip: Vec<Vec3<i32>>,
+    pub cave_abyss_echo: Vec<Vec3<i32>>,
+    /// Sky stone blocks that carry the wind on the sky islands.
+    pub sky_wind: Vec<Vec3<i32>>,
     pub fires: Vec<Vec3<i32>>,
     pub smokers: Vec<SmokerProperties>,
     pub beehives: Vec<Vec3<i32>>,
@@ -87,6 +109,25 @@ impl BlocksOfInterest {
         let mut slow_river = Vec::new();
         let mut waterfall = Vec::new();
         let mut lavapool = Vec::new();
+        let mut cave_moss = Vec::new();
+        let mut cave_crystal = Vec::new();
+        let mut cave_fungal = Vec::new();
+        let mut cave_ice = Vec::new();
+        let mut cave_lava = Vec::new();
+        let mut cave_abyss = Vec::new();
+        let mut cave_moss_drip = Vec::new();
+        let mut cave_moss_echo = Vec::new();
+        let mut cave_crystal_drip = Vec::new();
+        let mut cave_crystal_echo = Vec::new();
+        let mut cave_fungal_drip = Vec::new();
+        let mut cave_fungal_echo = Vec::new();
+        let mut cave_ice_drip = Vec::new();
+        let mut cave_ice_echo = Vec::new();
+        let mut cave_lava_drip = Vec::new();
+        let mut cave_lava_echo = Vec::new();
+        let mut cave_abyss_drip = Vec::new();
+        let mut cave_abyss_echo = Vec::new();
+        let mut sky_wind = Vec::new();
         let mut fires = Vec::new();
         let mut smokers = Vec::new();
         let mut beehives = Vec::new();
@@ -196,6 +237,73 @@ impl BlocksOfInterest {
                     }
                 },
                 BlockKind::GlowingMushroom if rng.random_range(0..8) == 0 => spores.push(pos),
+                BlockKind::MossStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_moss.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_moss_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_moss_echo.push(pos);
+                    }
+                },
+                BlockKind::CrystalStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_crystal.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_crystal_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_crystal_echo.push(pos);
+                    }
+                },
+                BlockKind::FungalStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_fungal.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_fungal_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_fungal_echo.push(pos);
+                    }
+                },
+                BlockKind::IceStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_ice.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_ice_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_ice_echo.push(pos);
+                    }
+                },
+                BlockKind::LavaStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_lava.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_lava_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_lava_echo.push(pos);
+                    }
+                },
+                BlockKind::AbyssStone => {
+                    if rng.random_range(0..48) == 0 {
+                        cave_abyss.push(pos);
+                    }
+                    if rng.random_range(0..96) == 0 {
+                        cave_abyss_drip.push(pos);
+                    }
+                    if rng.random_range(0..128) == 0 {
+                        cave_abyss_echo.push(pos);
+                    }
+                },
+                BlockKind::SkyStone if rng.random_range(0..96) == 0 => sky_wind.push(pos),
                 BlockKind::Snow | BlockKind::Ice if rng.random_range(0..16) == 0 => snow.push(pos),
                 _ => {
                     if let Some(sprite) = block.get_sprite() {
@@ -332,6 +440,25 @@ impl BlocksOfInterest {
             slow_river,
             waterfall,
             lavapool,
+            cave_moss,
+            cave_crystal,
+            cave_fungal,
+            cave_ice,
+            cave_lava,
+            cave_abyss,
+            cave_moss_drip,
+            cave_moss_echo,
+            cave_crystal_drip,
+            cave_crystal_echo,
+            cave_fungal_drip,
+            cave_fungal_echo,
+            cave_ice_drip,
+            cave_ice_echo,
+            cave_lava_drip,
+            cave_lava_echo,
+            cave_abyss_drip,
+            cave_abyss_echo,
+            sky_wind,
             fires,
             smokers,
             beehives,

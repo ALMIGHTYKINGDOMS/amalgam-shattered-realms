@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Waystone",
+    legacy_description: "A humming stone linked to the sky island waystone pads. Use it to return to a pad.",
+    kind: Utility(
+        kind: Key,
+    ),
+    quality: Moderate,
+    tags: [],
+)

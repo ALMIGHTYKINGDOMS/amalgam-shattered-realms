@@ -1,0 +1,4 @@
+[
+    (1.0, MultiDrop(Item("common.items.crafting_ing.hide.carapace"), 3, 5)),
+    (1.0, MultiDrop(Item("common.items.mineral.ore.cobalt"), 1, 3)),
+]

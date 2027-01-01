@@ -237,6 +237,9 @@ object-v-coin = Coins
 object-collar = Collar
     .desc = Tames neutral wild animals within 5 blocks.
 
+object-waystone = Waystone
+    .desc = A humming stone linked to the sky island waystone pads. Use it to return to a pad.
+
 object-training_dummy = Training Dummy
     .desc = His name is William. Fire at will.
 
@@ -462,6 +465,12 @@ mythic-mythic-warden-charm = Bridge Warden Charm
 mythic-mythic-dragonfire-ingot = Dragonfire Ingot
     .desc = A glowing ingot smelted from dragonfire ore and phoenix ember.
 
+sprite-crafting_ing-animal_misc-colossus_heart = Colossus Heart
+sprite-crafting_ing-animal_misc-rime_core = Rime Core
+sprite-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember
+
+sprite-crafting_ing-animal_misc-dusk_storm_heart = Dusk Storm Heart
+sprite-crafting_ing-animal_misc-sunspire_abyss_eye = Sunspire Abyss Eye
 mythic-mythic-drake-ember-maul = Drake Ember Maul
     .desc = A mythic set piece made from the beast that guards it.
 

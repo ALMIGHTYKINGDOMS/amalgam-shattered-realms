@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("rocksnapper"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.abyss_snapper"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

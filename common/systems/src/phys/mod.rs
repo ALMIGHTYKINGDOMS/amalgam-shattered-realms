@@ -1,18 +1,19 @@
 use common::{
+    DamageSource,
     comp::{
-        Body, CapsulePrism, CharacterState, Collider, Density, Immovable, Mass, Ori, PhysicsState,
-        Pos, PosVelOriDefer, PreviousPhysCache, Projectile, Scale, Stats, Sticky, Vel,
+        Body, CapsulePrism, CharacterState, Collider, Density, HealthChange, Immovable, Mass, Ori,
+        PhysicsState, Pos, PosVelOriDefer, PreviousPhysCache, Projectile, Scale, Stats, Sticky, Vel,
         body::ship::{self, figuredata::VOXEL_COLLIDER_MANIFEST},
         fluid_dynamics::{Fluid, Wings},
         inventory::item::armor::Friction,
     },
     consts::{AIR_DENSITY, GRAVITY},
-    event::{EmitExt, EventBus, LandOnGroundEvent},
+    event::{EmitExt, EventBus, HealthChangeEvent, LandOnGroundEvent},
     event_emitters,
     link::Is,
     mounting::{Rider, VolumeRider},
     outcome::Outcome,
-    resources::{DeltaTime, GameMode, TimeOfDay},
+    resources::{DeltaTime, GameMode, Time, TimeOfDay},
     spiral::Spiral2d,
     states,
     terrain::{CoordinateConversions, TerrainGrid},
@@ -131,6 +132,7 @@ fn calc_z_limit(char_state_maybe: Option<&CharacterState>, collider: &Collider) 
 event_emitters! {
     struct Events[Emitters] {
         land_on_ground: LandOnGroundEvent,
+        health_change: HealthChangeEvent,
     }
 }
 
@@ -160,6 +162,7 @@ pub struct PhysicsRead<'a> {
     stats: ReadStorage<'a, Stats>,
     weather: Option<Read<'a, WeatherGrid>>,
     time_of_day: Read<'a, TimeOfDay>,
+    time: Read<'a, Time>,
 }
 
 #[derive(SystemData)]
@@ -1030,7 +1033,8 @@ impl PhysicsData<'_> {
                                     block_snap,
                                     climbing,
                                     |entity, vel, surface_normal| {
-                                        land_on_ground = Some((entity, vel, surface_normal))
+                                        land_on_ground =
+                                            Some((entity, vel, surface_normal, pos.0))
                                     },
                                     read,
                                     &ori,
@@ -1065,7 +1069,8 @@ impl PhysicsData<'_> {
                                     block_snap,
                                     climbing,
                                     |entity, vel, surface_normal| {
-                                        land_on_ground = Some((entity, vel, surface_normal))
+                                        land_on_ground =
+                                            Some((entity, vel, surface_normal, pos.0))
                                     },
                                     read,
                                     &ori,
@@ -1276,6 +1281,7 @@ impl PhysicsData<'_> {
                                                         Vel(previous_cache_other.ori * vel.0
                                                             + vel_other),
                                                         previous_cache_other.ori * surface_normal,
+                                                        pos.0,
                                                     ));
                                                 },
                                                 read,
@@ -1411,15 +1417,34 @@ impl PhysicsData<'_> {
         drop(guard);
 
         let mut emitters = read.events.get_emitters();
-        emitters.emit_many(
-            land_on_grounds
-                .into_iter()
-                .map(|(entity, vel, surface_normal)| LandOnGroundEvent {
+        let mut land_events = Vec::with_capacity(land_on_grounds.len());
+        let mut sky_fall_events = Vec::new();
+        for (entity, vel, surface_normal, land_pos) in land_on_grounds {
+            // Falling off a sky island hurts and kills as defined by the sky
+            // layer's fall rules. The damage is sent as a normal health change
+            // event so armor, death and kill messages work as usual.
+            let impact_speed = vel.0.dot(-surface_normal).max(0.0);
+            if let Some(damage) = common::sky_caves::sky_fall_damage_at(land_pos, impact_speed) {
+                sky_fall_events.push(HealthChangeEvent {
                     entity,
-                    vel: vel.0,
-                    surface_normal,
-                }),
-        );
+                    change: HealthChange {
+                        amount: -damage,
+                        by: None,
+                        cause: Some(DamageSource::Falling),
+                        time: *read.time,
+                        precise: false,
+                        instance: 0,
+                    },
+                });
+            }
+            land_events.push(LandOnGroundEvent {
+                entity,
+                vel: vel.0,
+                surface_normal,
+            });
+        }
+        emitters.emit_many(land_events);
+        emitters.emit_many(sky_fall_events);
     }
 
     fn update_cached_spatial_grid(&mut self) {
