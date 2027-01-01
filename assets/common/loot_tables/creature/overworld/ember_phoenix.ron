@@ -3,6 +3,7 @@
         MultiDrop(Item("common.items.food.meat.bird_large_raw"), 2, 4),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_feather"), 1, 2),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_ash"), 1, 3),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.phoenix_ember"), 1, 2),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.ember"), 1, 3),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.elegant_crest"), 1, 2),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 0, 2),

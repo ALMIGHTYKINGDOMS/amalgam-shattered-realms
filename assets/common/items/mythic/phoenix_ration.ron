@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Phoenix Ember Skewer",
+    legacy_description: "Roasted meat basted in phoenix ember. It heals and feeds for a long march.",
+    kind: Consumable(
+        kind: ComplexFood,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 9.0,
+                    duration: Some(12),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 1.2,
+                    duration: Some(45),
+                ),
+                cat_ids: [],
+            )),
+        ])
+    ),
+    quality: Epic,
+    tags: [Food],
+)

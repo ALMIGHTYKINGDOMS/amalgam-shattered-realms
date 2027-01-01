@@ -2,6 +2,66 @@
         // >>> SURVIVAL_CROPS_FOOD
 map: {
         Simple(
+            "common.items.crafting_ing.animal_misc.hydra_scale",
+        ): "mythic-crafting-ing-animal-misc-hydra-scale",
+        Simple(
+            "common.items.crafting_ing.animal_misc.phoenix_ember",
+        ): "mythic-crafting-ing-animal-misc-phoenix-ember",
+        Simple(
+            "common.items.crafting_ing.animal_misc.titan_plate",
+        ): "mythic-crafting-ing-animal-misc-titan-plate",
+        Simple(
+            "common.items.mythic.griffin_greatsword",
+        ): "mythic-mythic-griffin-greatsword",
+        Simple(
+            "common.items.mythic.hydra_spear",
+        ): "mythic-mythic-hydra-spear",
+        Simple(
+            "common.items.mythic.phoenix_blade",
+        ): "mythic-mythic-phoenix-blade",
+        Simple(
+            "common.items.mythic.dragonfire_maul",
+        ): "mythic-mythic-dragonfire-maul",
+        Simple(
+            "common.items.mythic.titan_breaker",
+        ): "mythic-mythic-titan-breaker",
+        Simple(
+            "common.items.mythic.starfall_staff",
+        ): "mythic-mythic-starfall-staff",
+        Simple(
+            "common.items.mythic.griffin_chestguard",
+        ): "mythic-mythic-griffin-chestguard",
+        Simple(
+            "common.items.mythic.hydra_leggings",
+        ): "mythic-mythic-hydra-leggings",
+        Simple(
+            "common.items.mythic.dragonfire_cuirass",
+        ): "mythic-mythic-dragonfire-cuirass",
+        Simple(
+            "common.items.mythic.titan_plate_chest",
+        ): "mythic-mythic-titan-plate-chest",
+        Simple(
+            "common.items.mythic.warden_pauldrons",
+        ): "mythic-mythic-warden-pauldrons",
+        Simple(
+            "common.items.mythic.ashen_crown",
+        ): "mythic-mythic-ashen-crown",
+        Simple(
+            "common.items.mythic.starfall_ring",
+        ): "mythic-mythic-starfall-ring",
+        Simple(
+            "common.items.mythic.phoenix_ration",
+        ): "mythic-mythic-phoenix-ration",
+        Simple(
+            "common.items.mythic.dragon_egg_feast",
+        ): "mythic-mythic-dragon-egg-feast",
+        Simple(
+            "common.items.mythic.warden_charm",
+        ): "mythic-mythic-warden-charm",
+        Simple(
+            "common.items.mythic.dragonfire_ingot",
+        ): "mythic-mythic-dragonfire-ingot",
+        Simple(
             "common.items.blocks.earth",
         ): "common-items-blocks-earth",
         Simple(
