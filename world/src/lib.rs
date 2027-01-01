@@ -108,6 +108,15 @@ pub struct OceanCitySite {
     pub depth_below_sea: Option<f32>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct FishingVillageSite {
+    pub village_index: usize,
+    pub village_id: &'static str,
+    pub name: String,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+}
+
 pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
@@ -260,6 +269,32 @@ impl World {
                     wpos,
                     depth_below_sea,
                 })
+            })
+            .collect()
+    }
+
+    /// Coastal fishing villages placed on this world.
+    pub fn fishing_villages(&self) -> Vec<FishingVillageSite> {
+        self.civs
+            .sites()
+            .filter(|site| site.kind == SiteKind::FishingVillage)
+            .map(|site| {
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let village_index = common::ocean_villages::village_index_for(site.center);
+                let def = common::ocean_villages::villages()
+                    .get(village_index)
+                    .expect("fishing village row");
+                FishingVillageSite {
+                    village_index,
+                    village_id: def.id.as_str(),
+                    name: def.name.clone(),
+                    chunk: site.center,
+                    wpos,
+                }
             })
             .collect()
     }
@@ -772,6 +807,13 @@ impl World {
         // Apply layer supplement. Hearthwake Reach spawns only its own realm
         // mobs and bosses, so overworld wildlife and site NPCs are skipped there.
         if !in_hearthwake_realm {
+            layer::ocean_life::apply_ocean_life_supplement(
+                &mut dynamic_rng,
+                chunk_wpos2d,
+                sim_chunk,
+                &self.sim,
+                &mut supplement,
+            );
             layer::wildlife::apply_wildlife_supplement(
                 &mut dynamic_rng,
                 chunk_wpos2d,

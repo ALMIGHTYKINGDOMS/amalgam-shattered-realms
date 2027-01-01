@@ -18,6 +18,7 @@ mod desert_city_multiplot;
 mod desert_city_temple;
 mod dwarven_mine;
 mod farm_field;
+mod fishing_village;
 mod giant_tree;
 mod glider_finish;
 mod glider_platform;
@@ -68,6 +69,7 @@ pub use self::{
     desert_city_temple::DesertCityTemple,
     dwarven_mine::DwarvenMine,
     farm_field::FarmField,
+    fishing_village::FishingVillage,
     giant_tree::GiantTree,
     glider_finish::GliderFinish,
     glider_platform::GliderPlatform,
@@ -163,6 +165,7 @@ pub enum PlotKind {
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
     SunkenCity(SunkenCity),
+    FishingVillage(FishingVillage),
     JungleRuin(JungleRuin),
     Plaza(Plaza),
     Castle(Castle),
@@ -217,6 +220,7 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
             PlotKind::SunkenCity($x) => $y,
+            PlotKind::FishingVillage($x) => $y,
             PlotKind::JungleRuin($x) => $y,
             PlotKind::Plaza($x) => $y,
             PlotKind::Castle($x) => $y,

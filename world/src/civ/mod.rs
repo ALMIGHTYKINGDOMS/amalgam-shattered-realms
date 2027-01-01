@@ -487,6 +487,30 @@ impl Civs {
                 }
             }
         }
+        // Guarantee three coastal fishing villages on every world.
+        let mut fishing_villages = this
+            .sites()
+            .filter(|site| site.kind == SiteKind::FishingVillage)
+            .count();
+        while fishing_villages < 3 && fishing_villages < 6 {
+            let world_dims = ctx.sim.get_aabr();
+            let placed = find_site_loc(
+                &mut ctx,
+                &ProximityRequirementsBuilder::new().finalize(&world_dims),
+                &SiteKind::FishingVillage,
+            );
+            if let Some(loc) = placed {
+                this.establish_site(&mut ctx.reseed(), loc, |place| Site {
+                    kind: SiteKind::FishingVillage,
+                    center: loc,
+                    place,
+                    site_tmp: None,
+                });
+                fishing_villages += 1;
+            } else {
+                break;
+            }
+        }
         drop(guard);
 
         // Tick
@@ -550,6 +574,11 @@ impl Civs {
                         &mut rng,
                         wpos,
                         &mut gen_meta,
+                    ),
+                    SiteKind::FishingVillage => WorldSite::generate_fishing_village(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
                     ),
                     SiteKind::PirateHideout => {
                         WorldSite::generate_pirate_hideout(&Land::from_sim(ctx.sim), &mut rng, wpos)
@@ -1877,6 +1906,25 @@ impl SiteKind {
                     (2.0..3.5).contains(&(chunk.water_alt - CONFIG.sea_level))
                         && suitable_for_town()
                 },
+                SiteKind::FishingVillage => {
+                    let near_ocean = [
+                        Vec2::new(1, 0),
+                        Vec2::new(-1, 0),
+                        Vec2::new(0, 1),
+                        Vec2::new(0, -1),
+                    ]
+                    .into_iter()
+                    .any(|dir| {
+                        sim.get(loc + dir).is_some_and(|c| {
+                            c.is_underwater()
+                                || c.river.is_ocean()
+                                || matches!(c.get_biome(), BiomeKind::Ocean)
+                        })
+                    });
+                    on_land()
+                        && near_ocean
+                        && (chunk.alt - CONFIG.sea_level).abs() <= 24.0
+                },
                 SiteKind::PirateHideout => {
                     (0.5..3.5).contains(&(chunk.water_alt - CONFIG.sea_level))
                 },
@@ -1987,6 +2035,7 @@ impl Site {
                 | SiteKind::DesertCity
                 | SiteKind::SavannahTown
                 | SiteKind::CoastalTown
+                | SiteKind::FishingVillage
         )
     }
 

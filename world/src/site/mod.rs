@@ -112,6 +112,7 @@ pub enum SiteKind {
     ChapelSite,
     SunkenCity,
     AbyssalCity,
+    FishingVillage,
     DwarvenMine,
     CoastalTown,
     Citadel,
@@ -169,6 +170,7 @@ impl SiteKind {
                 | SiteKind::CliffTown
                 | SiteKind::SavannahTown
                 | SiteKind::CoastalTown
+                | SiteKind::FishingVillage
                 | SiteKind::DesertCity
         )
     }
@@ -179,6 +181,7 @@ impl SiteKind {
             | SiteKind::CliffTown
             | SiteKind::SavannahTown
             | SiteKind::CoastalTown
+            | SiteKind::FishingVillage
             | SiteKind::DesertCity => Some(MarkerKind::Town),
             SiteKind::Citadel => Some(MarkerKind::Castle),
             SiteKind::Bridge(_, _) => Some(MarkerKind::Bridge),
@@ -2743,6 +2746,48 @@ impl Site {
             kind: TileKind::Building,
             plot: Some(plot),
             hard_alt: Some(city_alt),
+        });
+        site
+    }
+
+    pub fn generate_fishing_village(
+        land: &Land,
+        rng: &mut impl Rng,
+        origin: Vec2<i32>,
+    ) -> Self {
+        let mut rng = reseed(rng);
+        let index = common::ocean_villages::village_index_for(origin.map(|e| e / 32));
+        let def = common::ocean_villages::villages()
+            .get(index)
+            .expect("fishing village row");
+        let mut site = Site {
+            origin,
+            name: Some(def.name.clone()),
+            kind: Some(SiteKind::FishingVillage),
+            ..Site::default()
+        };
+        let size = 24i32;
+        let aabr = Aabr {
+            min: Vec2::new(-size, -16),
+            max: Vec2::new(size, 16),
+        };
+        let village = plot::FishingVillage::generate(
+            land,
+            &mut reseed(&mut rng),
+            &site,
+            aabr,
+            index,
+        );
+        let village_alt = village.alt;
+        let plot = site.create_plot(Plot {
+            kind: PlotKind::FishingVillage(village),
+            root_tile: aabr.center(),
+            tiles: aabr_tiles(aabr).collect(),
+        });
+        site.blit_aabr(aabr, Tile {
+            kind: TileKind::Building,
+            plot: Some(plot),
+            hard_alt: Some(village_alt),
         });
         site
     }
