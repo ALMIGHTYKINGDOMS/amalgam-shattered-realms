@@ -12,8 +12,12 @@ use common::{
     lottery::LootSpec,
     resources::TimeOfDay,
     sky_caves::{
-        CAVE_THEMES, CaveThemeDef, ISLAND_CHAINS, IslandChainDef, MINES, MineDef, SKY_ISLANDS,
-        SKY_MOBS, SkyIslandDef, SkyMobDef, UNDERGROUND_LAKES, UndergroundLakeDef, themed_block,
+        CAVE_FLOOD_RADIUS, CAVE_THEMES, CaveThemeDef, CaveThemeId, ISLAND_CHAINS, IslandChainDef,
+        IslandFeatureKind, LAKE_SHORE_WIDTH, MINES, MineDef, SKY_BRIDGES, SKY_ISLANDS,
+        SKY_LIFE_RULES, SKY_MOBS, SkyIslandDef, SkyMobDef, UNDERGROUND_LAKES, UndergroundLakeDef,
+        bridge_deck_y, cave_flood_floor, cave_theme_is_wet, ceiling_waterfall_for_cave,
+        feature_pos, island_features, lake_depth_at, lake_is_shore, mine_rail, rail_length,
+        rail_pos_at, sky_island, sky_life_height, themed_block,
     },
     terrain::{Block, BlockKind, SpriteKind},
 };
@@ -220,6 +224,42 @@ fn build_sky_island(
         canvas.set(Vec3::new(waystone.x, waystone.y, ground + 3), glow);
     }
 
+    // Extra island content: shrine with blessing, floating ruin with loot,
+    // waterfall into the void, hanging garden and a sky creature nest.
+    build_island_features(canvas, island, chunk_wpos2d, chunk_size, rng, time);
+
+    // Sky life: cloud whales, manta drifters, bird flocks and the sky predator.
+    for rule in SKY_LIFE_RULES {
+        let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == rule.mob_id) else {
+            continue;
+        };
+        let count = if rule.role == common::sky_caves::SkyLifeRole::Flock {
+            rule.flock_min + (hash_u32(id_seed(island.id) ^ id_seed(rule.mob_id)) % (rule.flock_max - rule.flock_min + 1))
+        } else {
+            rule.flock_min
+        };
+        let z = sky_life_height(island, &rule) as f32 + 0.1;
+        for i in 0..count {
+            let seed = hash_u32(id_seed(island.id) ^ id_seed(rule.mob_id) ^ i.wrapping_mul(0x9e37_79b9));
+            let angle = (seed & 0xffff) as f32 / 65_536.0 * std::f32::consts::TAU;
+            let ring = rule.ring_radius as f32 + ((seed >> 16) & 0xff) as f32 / 255.0 * 4.0;
+            let pos = Vec2::new(
+                center.x + (angle.cos() * ring).round() as i32,
+                center.y + (angle.sin() * ring).round() as i32,
+            );
+            if !in_chunk(pos, chunk_wpos2d, chunk_size) {
+                continue;
+            }
+            spawn_sky_mob(
+                canvas,
+                mob,
+                Vec3::new(pos.x as f32 + 0.5, pos.y as f32 + 0.5, z),
+                rng,
+                time,
+            );
+        }
+    }
+
     // One guardian per island.
     if let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == island.guardian) {
         let guard_pos = Vec2::new(center.x - island.radius / 3, center.y - island.radius / 3);
@@ -232,6 +272,211 @@ fn build_sky_island(
                 time,
             );
         }
+    }
+}
+
+fn build_island_features(
+    canvas: &mut Canvas,
+    island: &SkyIslandDef,
+    chunk_wpos2d: Vec2<i32>,
+    chunk_size: Vec2<i32>,
+    _rng: &mut impl Rng,
+    _time: Option<&(TimeOfDay, Calendar)>,
+) {
+    let top_z = island.altitude;
+    let soil = themed_block(BlockKind::SkyStone, island.biome.soil_color());
+    let accent = themed_block(BlockKind::SkyStone, island.biome.accent_color());
+    let dark = themed_block(BlockKind::SkyStone, [54, 58, 74]);
+    let glow = themed_block(BlockKind::GlowingCrystal, [196, 232, 255]);
+    let wood = wood_block();
+    let water = water_block();
+    let leaves = Block::new(BlockKind::Leaves, rgb([78, 142, 70]));
+    for feature in island_features(island.id) {
+        let fp = feature_pos(island, feature);
+        let pos = Vec2::new(fp[0], fp[1]);
+        if !overlaps_chunk(pos, feature.size + 4, chunk_wpos2d, chunk_size) {
+            continue;
+        }
+        match feature.kind {
+            IslandFeatureKind::Shrine => {
+                // Small stone platform with four pillars, a roof and a glowing
+                // altar that offers the island blessing.
+                for dx in -3..=3 {
+                    for dy in -3..=3 {
+                        let p = pos + Vec2::new(dx, dy);
+                        canvas.set(Vec3::new(p.x, p.y, top_z - 1), accent);
+                    }
+                }
+                for (dx, dy) in [(-2i32, -2i32), (2, -2), (-2, 2), (2, 2)] {
+                    for h in 0..3 {
+                        canvas.set(Vec3::new(pos.x + dx, pos.y + dy, top_z + h), soil);
+                    }
+                }
+                for dx in -2i32..=2 {
+                    for dy in -2i32..=2 {
+                        if dx.abs() == 2 || dy.abs() == 2 {
+                            canvas.set(Vec3::new(pos.x + dx, pos.y + dy, top_z + 3), dark);
+                        }
+                    }
+                }
+                canvas.set(Vec3::new(pos.x, pos.y, top_z), glow);
+                canvas.set(Vec3::new(pos.x, pos.y, top_z + 1), Block::empty());
+                canvas.set(Vec3::new(pos.x, pos.y, top_z + 2), glow);
+            },
+            IslandFeatureKind::FloatingRuin => {
+                // A small floating rock with broken walls and a loot chest.
+                let base = top_z - 5;
+                for dx in -feature.size..=feature.size {
+                    for dy in -feature.size..=feature.size {
+                        let d = ((dx * dx + dy * dy) as f32).sqrt();
+                        if d > feature.size as f32 {
+                            continue;
+                        }
+                        let p = pos + Vec2::new(dx, dy);
+                        for z in base - 2..base {
+                            canvas.set(Vec3::new(p.x, p.y, z), dark);
+                        }
+                        canvas.set(Vec3::new(p.x, p.y, base), if d < 2.0 { accent } else { soil });
+                        for z in base + 1..base + 5 {
+                            canvas.set(Vec3::new(p.x, p.y, z), Block::empty());
+                        }
+                        if d > feature.size as f32 - 1.0 && (dx + dy).rem_euclid(2) == 0 {
+                            canvas.set(Vec3::new(p.x, p.y, base + 1), wood);
+                        }
+                    }
+                }
+                canvas.set(Vec3::new(pos.x, pos.y, base + 1), Block::air(SpriteKind::DungeonChest0));
+            },
+            IslandFeatureKind::VoidWaterfall => {
+                // Spring pool on the rim and a water column that falls into the void.
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        let p = pos + Vec2::new(dx, dy);
+                        canvas.set(Vec3::new(p.x, p.y, top_z - 1), water);
+                        canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
+                    }
+                }
+                for z in (top_z - 40).max(1)..top_z {
+                    canvas.set(Vec3::new(pos.x, pos.y, z), water);
+                }
+                // Rock lip so the spring stays on the island.
+                for (dx, dy) in [(-2i32, 0), (2, 0), (0, -2), (0, 2)] {
+                    canvas.set(Vec3::new(pos.x + dx, pos.y + dy, top_z - 1), soil);
+                }
+            },
+            IslandFeatureKind::HangingGarden => {
+                // Flower bed on top with vines hanging down the island underside.
+                for dx in -feature.size..=feature.size {
+                    for dy in -feature.size..=feature.size {
+                        let d = ((dx * dx + dy * dy) as f32).sqrt();
+                        if d > feature.size as f32 {
+                            continue;
+                        }
+                        let p = pos + Vec2::new(dx, dy);
+                        canvas.set(Vec3::new(p.x, p.y, top_z - 1), accent);
+                        canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
+                        if (dx * 7 + dy * 13).rem_euclid(11) == 0 {
+                            let flower = match (dx + dy).rem_euclid(4) {
+                                0 => SpriteKind::BlueFlower,
+                                1 => SpriteKind::PinkFlower,
+                                2 => SpriteKind::YellowFlower,
+                                _ => SpriteKind::WhiteFlower,
+                            };
+                            canvas.set(Vec3::new(p.x, p.y, top_z), Block::air(flower));
+                        }
+                        if d > 2.0 && (dx + dy).rem_euclid(2) == 0 {
+                            let drop = 6 + (dx.abs() + dy.abs()) % 4;
+                            for z in top_z - 5 - drop..top_z - 5 {
+                                canvas.set(Vec3::new(p.x, p.y, z), leaves);
+                            }
+                        }
+                    }
+                }
+            },
+            IslandFeatureKind::Nest => {
+                // Ring of twigs and leaves with a loot chest in the middle.
+                for dx in -feature.size..=feature.size {
+                    for dy in -feature.size..=feature.size {
+                        let p = pos + Vec2::new(dx, dy);
+                        let ring = dx.abs() == feature.size || dy.abs() == feature.size;
+                        if ring {
+                            canvas.set(Vec3::new(p.x, p.y, top_z - 1), wood);
+                            if (dx + dy).rem_euclid(2) == 0 {
+                                canvas.set(Vec3::new(p.x, p.y, top_z), leaves);
+                            }
+                        } else {
+                            canvas.set(Vec3::new(p.x, p.y, top_z - 1), accent);
+                            canvas.set(Vec3::new(p.x, p.y, top_z), Block::empty());
+                        }
+                    }
+                }
+                canvas.set(Vec3::new(pos.x, pos.y, top_z), Block::air(SpriteKind::DungeonChest0));
+            },
+        }
+    }
+}
+
+fn build_sky_bridges(
+    canvas: &mut Canvas,
+    chunk_wpos2d: Vec2<i32>,
+    chunk_size: Vec2<i32>,
+) {
+    let plank = wood_block();
+    let post = themed_block(BlockKind::SkyStone, [126, 132, 138]);
+    for bridge in SKY_BRIDGES {
+        let Some(from) = sky_island(bridge.from) else {
+            continue;
+        };
+        let Some(to) = sky_island(bridge.to) else {
+            continue;
+        };
+        let ca = Vec2::new(from.center[0] as f32, from.center[1] as f32);
+        let cb = Vec2::new(to.center[0] as f32, to.center[1] as f32);
+        let delta = cb - ca;
+        let len = delta.magnitude();
+        if len <= 0.0 {
+            continue;
+        }
+        let unit = delta / len;
+        let start = ca + unit * (from.radius as f32 + 1.0);
+        let end = cb - unit * (to.radius as f32 + 1.0);
+        let span = (end - start).magnitude();
+        let steps = span.round() as i32;
+        if steps <= 0 {
+            continue;
+        }
+        let perp = Vec2::new(-unit.y, unit.x);
+        let deck = bridge_deck_y(from, &to);
+        let ramp = 16i32;
+        for i in 0..=steps {
+            let c = start + unit * (i as f32);
+            let y = if from.altitude > deck && i < ramp {
+                let diff = from.altitude - deck;
+                deck + ((ramp - i) * diff / ramp).min(diff)
+            } else if to.altitude > deck && i > steps - ramp {
+                let diff = to.altitude - deck;
+                deck + ((i - (steps - ramp)) * diff / ramp).min(diff)
+            } else {
+                deck
+            };
+            for w in -bridge.half_width..=bridge.half_width {
+                let q = c + perp * w as f32;
+                let qp = Vec2::new(q.x.round() as i32, q.y.round() as i32);
+                if !in_chunk(qp, chunk_wpos2d, chunk_size) {
+                    continue;
+                }
+                canvas.set(Vec3::new(qp.x, qp.y, y - 1), plank);
+                for dz in 0..3 {
+                    canvas.set(Vec3::new(qp.x, qp.y, y + dz), Block::empty());
+                }
+                if w == bridge.half_width && i.rem_euclid(6) == 0 {
+                    for dz in 0..2 {
+                        canvas.set(Vec3::new(qp.x, qp.y, y + dz), post);
+                    }
+                }
+            }
+        }
+        let _ = bridge.id;
     }
 }
 
@@ -391,7 +636,9 @@ fn build_cave_theme(
     let light = cave.light();
     let ore = cave.ore();
     let radius = cave.radius;
-    let lava_pool = cave.light_block == BlockKind::Lava;
+    let lava_pool = cave.theme == CaveThemeId::Lava;
+    let wet = cave_theme_is_wet(cave.theme);
+    let lava = Block::new(BlockKind::Lava, rgb([255, 96, 24]));
 
     for dy in -radius - 2..=radius + 2 {
         for dx in -radius - 2..=radius + 2 {
@@ -426,14 +673,42 @@ fn build_cave_theme(
             for z in floor_y..ceiling_y {
                 canvas.set(Vec3::new(wpos.x, wpos.y, z), Block::empty());
             }
-            if lava_pool && dist < 4.0 {
-                canvas.set(Vec3::new(wpos.x, wpos.y, floor_y - 1), light);
+            if wet && dist < CAVE_FLOOD_RADIUS as f32 {
+                // Flooded lower level: a basin two blocks below the cave floor.
+                let bottom = cave_flood_floor(floor_y);
+                for z in bottom..floor_y {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), water_block());
+                }
+                canvas.set(Vec3::new(wpos.x, wpos.y, floor_y), Block::empty());
+                canvas.set(Vec3::new(wpos.x, wpos.y, bottom - 1), floor_block);
+            } else if lava_pool && dist < 4.0 {
+                canvas.set(Vec3::new(wpos.x, wpos.y, floor_y - 1), lava);
+                canvas.set(Vec3::new(wpos.x, wpos.y, floor_y), Block::empty());
             } else if hash % 23 == 0 {
                 canvas.set(Vec3::new(wpos.x, wpos.y, floor_y - 1), ore);
             } else if hash % 11 == 0 {
                 canvas.set(Vec3::new(wpos.x, wpos.y, floor_y), light);
             } else if hash % 29 == 0 {
                 canvas.set(Vec3::new(wpos.x, wpos.y, ceiling_y - 1), light);
+            }
+        }
+    }
+
+    // Ceiling waterfall for wet themes: water drops from the cave roof to the
+    // cave floor and feeds the flooded lower basin.
+    if wet {
+        if let Some(fall) = ceiling_waterfall_for_cave(cave.id) {
+            let fp = center + Vec2::new(fall.offset[0], fall.offset[1]);
+            for dx in -fall.radius..=fall.radius {
+                for dy in -fall.radius..=fall.radius {
+                    let p = fp + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for z in floor_y..ceiling_y {
+                        canvas.set(Vec3::new(p.x, p.y, z), water_block());
+                    }
+                }
             }
         }
     }
@@ -521,7 +796,7 @@ fn build_mine(
     let floor_y = surface - mine.depth;
     let rock = themed_block(BlockKind::SkyStone, [124, 126, 130]);
     let timber = wood_block();
-    let rail = Block::new(BlockKind::MineRail, rgb([138, 140, 148]));
+    let rail_block = Block::new(BlockKind::MineRail, rgb([138, 140, 148]));
     let cart = Block::new(BlockKind::Minecart, rgb([152, 112, 70]));
     let glow = themed_block(BlockKind::GlowingCrystal, [196, 232, 255]);
     let collapsed = mine.collapsed_at[0];
@@ -566,13 +841,37 @@ fn build_mine(
         // Rail along the tunnel floor.
         let p = center + Vec2::new(dx, 0);
         if in_chunk(p, chunk_wpos2d, chunk_size) && dx.abs() < half {
-            canvas.set(Vec3::new(p.x, p.y, floor_y), rail);
+            canvas.set(Vec3::new(p.x, p.y, floor_y), rail_block);
         }
     }
-    // Rails and a cart on the track.
-    let cart_pos = center + Vec2::new(3, 0);
-    if in_chunk(cart_pos, chunk_wpos2d, chunk_size) {
-        canvas.set(Vec3::new(cart_pos.x, cart_pos.y, floor_y), cart);
+    // Rails between two fixed points of the mine and a cart on the track.
+    let ore = Block::new(BlockKind::MineOre, rgb([184, 152, 96]));
+    if let Some(rail) = mine_rail(mine.id) {
+        for d in 0..=rail_length(&rail) {
+            let rp = rail_pos_at(&rail, d);
+            if in_chunk(Vec2::new(rp[0], rp[1]), chunk_wpos2d, chunk_size) {
+                canvas.set(Vec3::new(rp[0], rp[1], floor_y), rail_block);
+            }
+        }
+        let cart_pos = Vec2::new(rail.cart_start[0], rail.cart_start[1]);
+        if in_chunk(cart_pos, chunk_wpos2d, chunk_size) {
+            canvas.set(Vec3::new(cart_pos.x, cart_pos.y, floor_y), cart);
+        }
+    }
+    // Ore veins in the tunnel walls that can refill over time.
+    for dx in [-half / 2, -half / 4, half / 3, half / 2] {
+        for dy in [-1i32, 1] {
+            let p = center + Vec2::new(dx, dy);
+            if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                continue;
+            }
+            if dx == collapsed || dx == collapsed + 1 {
+                continue;
+            }
+            for dz in 0..2 {
+                canvas.set(Vec3::new(p.x, p.y, floor_y + dz), ore);
+            }
+        }
     }
     // Hanging lamps in the tunnel.
     for dx in [-half / 2, 0, half / 2] {
@@ -673,6 +972,7 @@ fn build_underground_lake(
     let water_y = surface - lake.water_depth;
     let pool_floor = water_y - 3;
     let rock = themed_block(BlockKind::SkyStone, [104, 112, 126]);
+    let shore = themed_block(BlockKind::SkyStone, [176, 160, 118]);
     let glow = themed_block(BlockKind::GlowingCrystal, [196, 232, 255]);
     let water = water_block();
     let radius = lake.pool_radius();
@@ -694,19 +994,41 @@ fn build_underground_lake(
                 }
                 continue;
             }
-            for z in pool_floor - 3..pool_floor {
+            let depth = lake_depth_at(lake, dx, dy).max(1);
+            let col_floor = water_y - depth;
+            for z in col_floor - 3..col_floor {
                 canvas.set(Vec3::new(wpos.x, wpos.y, z), rock);
             }
-            canvas.set(Vec3::new(wpos.x, wpos.y, pool_floor - 1), rock);
-            for z in pool_floor..water_y {
-                canvas.set(Vec3::new(wpos.x, wpos.y, z), water);
-            }
-            for z in water_y..water_y + 8 {
-                canvas.set(Vec3::new(wpos.x, wpos.y, z), Block::empty());
+            canvas.set(Vec3::new(wpos.x, wpos.y, col_floor - 1), rock);
+            if lake_is_shore(lake, dx, dy) {
+                // Sandy shoreline ring that slopes up out of the water.
+                let step = (dist - (radius as f32 - LAKE_SHORE_WIDTH as f32)).clamp(0.0, 3.0) as i32;
+                let shore_top = water_y - 1 + step;
+                for z in col_floor..shore_top {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), shore);
+                }
+                canvas.set(Vec3::new(wpos.x, wpos.y, shore_top - 1), shore);
+                for z in shore_top..water_y + 8 {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), Block::empty());
+                }
+            } else {
+                for z in col_floor..water_y {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), water);
+                }
+                for z in water_y..water_y + 8 {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), Block::empty());
+                }
             }
             for z in water_y + 8..=water_y + 10 {
                 canvas.set(Vec3::new(wpos.x, wpos.y, z), rock);
             }
+        }
+    }
+    // Ceiling waterfall: water drops from the lake roof into the pool.
+    let fall_col = center + Vec2::new(0, -(radius / 2).max(1));
+    if in_chunk(fall_col, chunk_wpos2d, chunk_size) {
+        for z in water_y..water_y + 8 {
+            canvas.set(Vec3::new(fall_col.x, fall_col.y, z), water);
         }
     }
     // A few glowing crystals around the lake roof.
@@ -841,6 +1163,7 @@ pub fn apply_sky_caves_to(
     for island in &SKY_ISLANDS {
         build_sky_island(canvas, island, chunk_wpos2d, chunk_size, rng, time);
     }
+    build_sky_bridges(canvas, chunk_wpos2d, chunk_size);
     for chain in &ISLAND_CHAINS {
         build_island_chain(canvas, chain, chunk_wpos2d, chunk_size, rng, time);
     }
