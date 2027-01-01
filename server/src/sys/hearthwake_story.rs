@@ -298,10 +298,16 @@ mod tests {
 
     #[test]
     fn story_store_walks_twelve_chapters_and_saves_progress() {
-        let path = std::env::temp_dir().join(format!(
-            "amalgam_hearthwake_story_{}.json",
-            std::process::id()
-        ));
+        // Keep the save round-trip inside the workspace so Windows Git Bash
+        // does not resolve the POSIX TEMP path /tmp to an unwritable location.
+        let path = std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("target")
+            .join("test_tmp")
+            .join(format!(
+                "amalgam_hearthwake_story_{}.json",
+                std::process::id()
+            ));
         let _ = fs::remove_file(&path);
         let mut store = HearthwakeStoryStore::load_from(path.clone());
         let uid = test_uid();
