@@ -2795,6 +2795,9 @@ impl SimChunk {
             BiomeKind::Lake
         } else if self.temp < CONFIG.snow_temp {
             BiomeKind::Snowland
+        } else if self.alt > 700.0 && self.chaos > 0.55 && self.tree_density < 0.15 {
+            // High, steep, bare peaks become volcanic: cone, lava and ash.
+            BiomeKind::Volcano
         } else if self.alt > 500.0 && self.chaos > 0.3 && self.tree_density < 0.6 {
             BiomeKind::Mountain
         } else if self.temp > CONFIG.desert_temp && self.humidity < CONFIG.desert_hum {

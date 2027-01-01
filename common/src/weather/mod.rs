@@ -1,3 +1,14 @@
+pub mod forecast;
+pub mod hazards;
+
+pub use forecast::{Climate, Forecast, ForecastEntry, HazardWarning, WeatherCondition};
+pub use hazards::{
+    CoastGround, FireEvent, FireSim, FuelKind, FunnelGeometry, GridGround, GroundSample,
+    SurvivalEffects, Tornado, TornadoAudio, TornadoEvent, TornadoGround, TornadoSim, Tsunami,
+    TsunamiEvent, TsunamiPhase, TsunamiSim, Vent, VolcanoEvent, VolcanoGround, VolcanoSim,
+    VolcanoSurface, survival_effects,
+};
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};

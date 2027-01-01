@@ -18,6 +18,8 @@ pub enum BiomeKind {
     Forest,
     Savannah,
     Taiga,
+    /// Steep volcanic mountain: cone, lava flows and ash fall.
+    Volcano,
 }
 
 impl BiomeKind {
@@ -36,6 +38,7 @@ impl BiomeKind {
             BiomeKind::Forest => 1,
             BiomeKind::Savannah => 2,
             BiomeKind::Taiga => 2,
+            BiomeKind::Volcano => 5,
         }
     }
 }
