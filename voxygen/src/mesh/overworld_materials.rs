@@ -3,7 +3,7 @@
 
 use common::terrain::{Block, SpriteKind};
 
-pub const TYPE_COUNT: u16 = 1003;
+pub const TYPE_COUNT: u16 = 1030;
 pub const NO_TYPE: u16 = u16::MAX;
 
 pub fn block_type(block: &Block) -> u16 {
@@ -83,6 +83,33 @@ pub fn block_type(block: &Block) -> u16 {
         0x41 | 0x44 => 46,
         0x42 => 53,
         0xFE => 27,
+        0x54 => 1003,
+        0x55 => 1004,
+        0x56 => 1005,
+        0x57 => 1006,
+        0x58 => 1007,
+        0x59 => 1008,
+        0x65 => 1009,
+        0x66 => 1010,
+        0x67 => 1011,
+        0x68 => 1012,
+        0x69 => 1013,
+        0x6A => 1014,
+        0x5D => 1015,
+        0x5E => 1016,
+        0x5F => 1017,
+        0x60 => 1018,
+        0x61 => 1019,
+        0x62 => 1020,
+        0x6C => 1021,
+        0x6D => 1022,
+        0x6E => 1023,
+        0x6F => 1024,
+        0x70 => 1025,
+        0x71 => 1026,
+        0x53 => 1027,
+        0x5C => 1028,
+        0x6B => 1029,
         _ => NO_TYPE,
     }
 }
@@ -1127,5 +1154,94 @@ fn library_block_type(id: &str) -> Option<u16> {
         "sulfur_brick_stair" => Some(1001),
         "sulfur_brick_wall" => Some(1002),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod sky_face_tests {
+    use super::*;
+    use common::sky_caves::SKY_BLOCK_ART;
+    use vek::Rgb;
+    use std::path::PathBuf;
+
+    const SHADER: &str = include_str!("../../../assets/voxygen/shaders/terrain-frag.glsl");
+    const LIBRARY: &str =
+        include_str!("../../../assets/voxygen/texture/overworld_library/manifest.ron");
+
+    fn shader_array(name: &str) -> Vec<i32> {
+        let marker = format!("const int OW_{name}[");
+        let start = SHADER.find(&marker).expect("shader array exists");
+        let rest = &SHADER[start..];
+        let open = rest.find("int[](").expect("array body") + 6;
+        let close = rest[open..].find(");").expect("array end");
+        rest[open..open + close]
+            .split(',')
+            .map(|v| v.trim().parse::<i32>().expect("array value"))
+            .collect()
+    }
+
+    #[test]
+    fn every_sky_and_cave_block_has_own_faces_and_shader_entry() {
+        let layers: Vec<&str> = LIBRARY
+            .lines()
+            .filter(|l| l.trim_start().starts_with("OverworldLayer("))
+            .collect();
+        let block_types: Vec<&str> = LIBRARY
+            .lines()
+            .filter(|l| l.trim_start().starts_with("OverworldBlockType("))
+            .collect();
+        assert_eq!(layers.len(), 2998 + SKY_BLOCK_ART.len() * 2);
+        assert_eq!(block_types.len(), 1003 + SKY_BLOCK_ART.len());
+        assert!(SHADER.contains("#define OW_TYPE_COUNT 1030"));
+        assert!(SHADER.contains("#define OW_ATLAS_ROWS 48"));
+        let top = shader_array("TOP");
+        let bottom = shader_array("BOTTOM");
+        let side = shader_array("SIDE");
+        let rot = shader_array("ROT");
+        let flags = shader_array("FLAGS");
+        for arr in [&top, &bottom, &side, &rot, &flags] {
+            assert_eq!(arr.len(), 1030);
+        }
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        for (i, art) in SKY_BLOCK_ART.iter().enumerate() {
+            let block = Block::new(art.kind, Rgb::new(1, 2, 3));
+            let ty = block_type(&block);
+            let expected_type = (1003 + i) as u16;
+            assert_eq!(ty, expected_type, "block_type for {}", art.id);
+            let layer_top = (2998 + i * 2) as i32;
+            let layer_side = layer_top + 1;
+            assert_eq!(top[ty as usize], layer_top, "top face for {}", art.id);
+            assert_eq!(bottom[ty as usize], layer_side, "bottom face for {}", art.id);
+            assert_eq!(side[ty as usize], layer_side, "side face for {}", art.id);
+            assert_eq!(rot[ty as usize], -1, "rotation for {}", art.id);
+            assert_eq!(flags[ty as usize], 0, "flags for {}", art.id);
+            let layer_top_line = layers[layer_top as usize];
+            let layer_side_line = layers[layer_side as usize];
+            assert!(
+                layer_top_line.contains(&format!("OverworldLayer(id: \"{}_top\"", art.id)),
+                "top layer id for {}",
+                art.id
+            );
+            assert!(
+                layer_side_line.contains(&format!("OverworldLayer(id: \"{}_side\"", art.id)),
+                "side layer id for {}",
+                art.id
+            );
+            assert!(block_types.iter().any(|l| {
+                l.contains(&format!("OverworldBlockType(id: \"sky_{}\"", art.id))
+            }));
+            for face in ["top", "side"] {
+                for map in ["albedo", "normal", "roughness"] {
+                    let rel = common::sky_caves::sky_block_face_path(&art.id, face, map);
+                    assert!(repo.join(&rel).exists(), "missing face file {rel}");
+                    let spec = format!(
+                        "voxygen.texture.sky_caves.{}_{}_{}",
+                        art.id, face, map
+                    );
+                    let line = if face == "top" { layer_top_line } else { layer_side_line };
+                    assert!(line.contains(&spec), "missing {spec} in library manifest");
+                }
+            }
+        }
     }
 }

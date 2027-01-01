@@ -527,9 +527,9 @@ mod tests {
         assert_eq!(pack.tile_size, 32);
         assert_eq!(pack.atlas_tile_size, 32);
         assert_eq!(pack.columns, 64);
-        assert_eq!(pack.rows, 47);
-        assert_eq!(pack.layers.len(), 2998);
-        assert_eq!(pack.block_types.len(), 1003);
+        assert_eq!(pack.rows, 48);
+        assert_eq!(pack.layers.len(), 3052);
+        assert_eq!(pack.block_types.len(), 1030);
         pack.validate().expect("library pack should validate");
     }
 }
