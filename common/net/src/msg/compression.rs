@@ -841,6 +841,36 @@ impl<const AVERAGE_PALETTE: bool> VoxelImageDecoding for TriPngEncoding<AVERAGE_
                             g: 152,
                             b: 96,
                         },
+                        CrystalCluster => Rgb {
+                            r: 188,
+                            g: 224,
+                            b: 255,
+                        },
+                        MushroomShelf => Rgb {
+                            r: 112,
+                            g: 240,
+                            b: 216,
+                        },
+                        IceSpike => Rgb {
+                            r: 196,
+                            g: 232,
+                            b: 252,
+                        },
+                        LavaCrust => Rgb {
+                            r: 190,
+                            g: 78,
+                            b: 42,
+                        },
+                        HangingMoss => Rgb {
+                            r: 128,
+                            g: 168,
+                            b: 96,
+                        },
+                        AbyssPillar => Rgb {
+                            r: 64,
+                            g: 58,
+                            b: 104,
+                        },
                         Misc => Rgb {
                             r: 255,
                             g: 0,

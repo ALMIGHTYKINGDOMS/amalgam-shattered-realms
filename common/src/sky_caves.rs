@@ -47,6 +47,12 @@ pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
         BlockKind::LavaLight => (ToolKind::Pick, 2, "common.items.crafting_ing.living_embers"),
         BlockKind::AbyssLight => (ToolKind::Pick, 2, "common.items.mineral.ore.cobalt"),
         BlockKind::MineOre => (ToolKind::Pick, 5, "common.items.mineral.ore.iron"),
+        BlockKind::CrystalCluster => (ToolKind::Pick, 4, "common.items.mineral.gem.amethyst"),
+        BlockKind::MushroomShelf => (ToolKind::Pick, 2, "common.items.crafting_ing.animal_misc.viscous_ooze"),
+        BlockKind::IceSpike => (ToolKind::Pick, 3, "common.items.crafting_ing.stones"),
+        BlockKind::LavaCrust => (ToolKind::Pick, 3, "common.items.crafting_ing.living_embers"),
+        BlockKind::HangingMoss => (ToolKind::Shovel, 2, "common.items.crafting_ing.stones"),
+        BlockKind::AbyssPillar => (ToolKind::Pick, 5, "common.items.mineral.ore.cobalt"),
         BlockKind::SkyOre => (ToolKind::Pick, 6, "common.items.mineral.gem.topaz"),
         BlockKind::MossOre => (ToolKind::Pick, 5, "common.items.mineral.ore.coal"),
         BlockKind::CrystalOre => (ToolKind::Pick, 6, "common.items.mineral.gem.amethyst"),
@@ -71,6 +77,8 @@ pub fn glow_for_block(block: Block) -> Option<u8> {
         BlockKind::MossLight => Some(13),
         BlockKind::LavaLight => Some(18),
         BlockKind::AbyssLight => Some(12),
+        BlockKind::CrystalCluster => Some(15),
+        BlockKind::MushroomShelf => Some(10),
         _ => None,
     }
 }
@@ -1340,6 +1348,205 @@ pub fn region_contains(pos: [i32; 2]) -> bool {
         || in_rect(450, 405, 545, 440)
         // Underground lake, waterfall and dungeon shaft.
         || in_rect(450, 325, 530, 395)
+}
+
+// ---------------------------------------------------------------------------
+// Themed cave props, block face textures and per-block drop tables
+// ---------------------------------------------------------------------------
+
+/// A themed cave prop: crystal cluster, mushroom shelf, ice spikes, lava crust,
+/// hanging moss or abyss pillars.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CavePropKind {
+    CrystalCluster,
+    MushroomShelf,
+    IceSpike,
+    LavaCrust,
+    HangingMoss,
+    AbyssPillar,
+}
+
+impl CavePropKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::CrystalCluster => "crystal_cluster",
+            Self::MushroomShelf => "mushroom_shelf",
+            Self::IceSpike => "ice_spike",
+            Self::LavaCrust => "lava_crust",
+            Self::HangingMoss => "hanging_moss",
+            Self::AbyssPillar => "abyss_pillar",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::CrystalCluster => "Crystal Cluster",
+            Self::MushroomShelf => "Mushroom Shelf",
+            Self::IceSpike => "Ice Spike",
+            Self::LavaCrust => "Lava Crust",
+            Self::HangingMoss => "Hanging Moss",
+            Self::AbyssPillar => "Abyss Pillar",
+        }
+    }
+
+    pub fn block(self) -> BlockKind {
+        match self {
+            Self::CrystalCluster => BlockKind::CrystalCluster,
+            Self::MushroomShelf => BlockKind::MushroomShelf,
+            Self::IceSpike => BlockKind::IceSpike,
+            Self::LavaCrust => BlockKind::LavaCrust,
+            Self::HangingMoss => BlockKind::HangingMoss,
+            Self::AbyssPillar => BlockKind::AbyssPillar,
+        }
+    }
+}
+
+/// One prop for each cave theme.
+#[derive(Clone, Copy, Debug)]
+pub struct CavePropDef {
+    pub cave_id: &'static str,
+    pub theme: CaveThemeId,
+    pub prop: CavePropKind,
+    pub drop_item: &'static str,
+    pub drop_count: u32,
+}
+
+pub const CAVE_PROPS: [CavePropDef; 6] = [
+    CavePropDef {
+        cave_id: "moss_cave",
+        theme: CaveThemeId::Moss,
+        prop: CavePropKind::HangingMoss,
+        drop_item: "common.items.crafting_ing.stones",
+        drop_count: 2,
+    },
+    CavePropDef {
+        cave_id: "crystal_cave",
+        theme: CaveThemeId::Crystal,
+        prop: CavePropKind::CrystalCluster,
+        drop_item: "common.items.mineral.gem.amethyst",
+        drop_count: 2,
+    },
+    CavePropDef {
+        cave_id: "fungal_glow_cave",
+        theme: CaveThemeId::FungalGlow,
+        prop: CavePropKind::MushroomShelf,
+        drop_item: "common.items.crafting_ing.animal_misc.viscous_ooze",
+        drop_count: 2,
+    },
+    CavePropDef {
+        cave_id: "ice_cave",
+        theme: CaveThemeId::Ice,
+        prop: CavePropKind::IceSpike,
+        drop_item: "common.items.crafting_ing.stones",
+        drop_count: 2,
+    },
+    CavePropDef {
+        cave_id: "lava_cave",
+        theme: CaveThemeId::Lava,
+        prop: CavePropKind::LavaCrust,
+        drop_item: "common.items.crafting_ing.living_embers",
+        drop_count: 2,
+    },
+    CavePropDef {
+        cave_id: "deep_abyss_cave",
+        theme: CaveThemeId::DeepAbyss,
+        prop: CavePropKind::AbyssPillar,
+        drop_item: "common.items.mineral.ore.cobalt",
+        drop_count: 2,
+    },
+];
+
+pub fn cave_prop(cave_id: &str) -> Option<&'static CavePropDef> {
+    CAVE_PROPS.iter().find(|prop| prop.cave_id == cave_id)
+}
+
+/// Own drop table for every sky and cave block: (drop item, minimum, maximum).
+/// Themed stone, light blocks, ore, props and mine blocks all have a row.
+pub fn block_drop_table(kind: BlockKind) -> Option<(&'static str, u32, u32)> {
+    Some(match kind {
+        BlockKind::SkyStone => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::MossStone => ("common.items.blocks.earth", 1, 1),
+        BlockKind::CrystalStone => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::FungalStone => ("common.items.blocks.earth", 1, 1),
+        BlockKind::IceStone => ("common.items.blocks.ice", 1, 1),
+        BlockKind::LavaStone => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::AbyssStone => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::MossLight => ("common.items.crafting_ing.stones", 1, 1),
+        BlockKind::CrystalLight => ("common.items.mineral.gem.amethyst", 1, 1),
+        BlockKind::FungalLight => ("common.items.crafting_ing.stones", 1, 1),
+        BlockKind::IceLight => ("common.items.mineral.gem.diamond", 1, 1),
+        BlockKind::LavaLight => ("common.items.crafting_ing.living_embers", 1, 2),
+        BlockKind::AbyssLight => ("common.items.mineral.ore.cobalt", 1, 1),
+        BlockKind::GlowingCrystal => ("common.items.mineral.gem.amethyst", 1, 1),
+        BlockKind::GlowingFungus => ("common.items.crafting_ing.stones", 1, 1),
+        BlockKind::SkyOre => ("common.items.mineral.gem.topaz", 1, 2),
+        BlockKind::MossOre => ("common.items.mineral.ore.coal", 1, 3),
+        BlockKind::CrystalOre => ("common.items.mineral.gem.amethyst", 1, 2),
+        BlockKind::FungalOre => ("common.items.mineral.ore.iron", 1, 3),
+        BlockKind::IceOre => ("common.items.mineral.gem.diamond", 1, 1),
+        BlockKind::LavaOre => ("common.items.mineral.gem.ruby", 1, 1),
+        BlockKind::AbyssOre => ("common.items.mineral.ore.cobalt", 1, 2),
+        BlockKind::CrystalCluster => ("common.items.mineral.gem.amethyst", 1, 3),
+        BlockKind::MushroomShelf => ("common.items.crafting_ing.animal_misc.viscous_ooze", 1, 2),
+        BlockKind::IceSpike => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::LavaCrust => ("common.items.crafting_ing.living_embers", 1, 3),
+        BlockKind::HangingMoss => ("common.items.crafting_ing.stones", 1, 2),
+        BlockKind::AbyssPillar => ("common.items.mineral.ore.cobalt", 1, 2),
+        BlockKind::MineOre => ("common.items.mineral.ore.iron", 1, 3),
+        BlockKind::MineRail => ("common.items.log.wood", 1, 1),
+        BlockKind::Minecart => ("common.items.log.wood", 1, 2),
+        _ => return None,
+    })
+}
+
+/// One textured block face set: id, block kind and texture files.
+#[derive(Clone, Copy, Debug)]
+pub struct SkyBlockArtDef {
+    pub kind: BlockKind,
+    pub id: &'static str,
+}
+
+/// All sky and cave blocks that have their own face textures: six theme
+/// stones, six theme light blocks, six theme ores, six theme props, sky rock,
+/// sky ore and mine ore.
+pub const SKY_BLOCK_ART: [SkyBlockArtDef; 27] = [
+    SkyBlockArtDef { kind: BlockKind::MossStone, id: "moss_stone" },
+    SkyBlockArtDef { kind: BlockKind::CrystalStone, id: "crystal_stone" },
+    SkyBlockArtDef { kind: BlockKind::FungalStone, id: "fungal_stone" },
+    SkyBlockArtDef { kind: BlockKind::IceStone, id: "ice_stone" },
+    SkyBlockArtDef { kind: BlockKind::LavaStone, id: "lava_stone" },
+    SkyBlockArtDef { kind: BlockKind::AbyssStone, id: "abyss_stone" },
+    SkyBlockArtDef { kind: BlockKind::MossLight, id: "moss_light" },
+    SkyBlockArtDef { kind: BlockKind::CrystalLight, id: "crystal_light" },
+    SkyBlockArtDef { kind: BlockKind::FungalLight, id: "fungal_light" },
+    SkyBlockArtDef { kind: BlockKind::IceLight, id: "ice_light" },
+    SkyBlockArtDef { kind: BlockKind::LavaLight, id: "lava_light" },
+    SkyBlockArtDef { kind: BlockKind::AbyssLight, id: "abyss_light" },
+    SkyBlockArtDef { kind: BlockKind::MossOre, id: "moss_ore" },
+    SkyBlockArtDef { kind: BlockKind::CrystalOre, id: "crystal_ore" },
+    SkyBlockArtDef { kind: BlockKind::FungalOre, id: "fungal_ore" },
+    SkyBlockArtDef { kind: BlockKind::IceOre, id: "ice_ore" },
+    SkyBlockArtDef { kind: BlockKind::LavaOre, id: "lava_ore" },
+    SkyBlockArtDef { kind: BlockKind::AbyssOre, id: "abyss_ore" },
+    SkyBlockArtDef { kind: BlockKind::CrystalCluster, id: "crystal_cluster" },
+    SkyBlockArtDef { kind: BlockKind::MushroomShelf, id: "mushroom_shelf" },
+    SkyBlockArtDef { kind: BlockKind::IceSpike, id: "ice_spike" },
+    SkyBlockArtDef { kind: BlockKind::LavaCrust, id: "lava_crust" },
+    SkyBlockArtDef { kind: BlockKind::HangingMoss, id: "hanging_moss" },
+    SkyBlockArtDef { kind: BlockKind::AbyssPillar, id: "abyss_pillar" },
+    SkyBlockArtDef { kind: BlockKind::SkyStone, id: "sky_stone" },
+    SkyBlockArtDef { kind: BlockKind::SkyOre, id: "sky_ore" },
+    SkyBlockArtDef { kind: BlockKind::MineOre, id: "mine_ore" },
+];
+
+pub fn sky_block_art(id: &str) -> Option<&'static SkyBlockArtDef> {
+    SKY_BLOCK_ART.iter().find(|art| art.id == id)
+}
+
+/// Relative texture path for one block face: face is "top" or "side", map is
+/// "albedo", "normal" or "roughness".
+pub fn sky_block_face_path(id: &str, face: &str, map: &str) -> String {
+    format!("assets/voxygen/texture/sky_caves/{id}_{face}_{map}.png")
 }
 
 // ---------------------------------------------------------------------------

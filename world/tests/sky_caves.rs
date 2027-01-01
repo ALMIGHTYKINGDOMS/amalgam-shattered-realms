@@ -11,8 +11,10 @@ use common::{
     comp::Content,
     generation::{EntityInfo, EntitySpawn},
     sky_caves::{
-        CAVE_THEMES, CLOUD_ALTITUDE, ISLAND_CHAINS, MINES, SKY_ISLANDS, SKY_MOBS,
-        UNDERGROUND_LAKES,
+        CAVE_THEMES, CLOUD_ALTITUDE, CaveThemeId, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
+        SKY_BRIDGES, SKY_ISLANDS, SKY_LIFE_RULES, SKY_MOBS, UNDERGROUND_LAKES, bridge_deck_y,
+        cave_prop,
+        cave_theme_is_wet, feature_pos, island_features, mine_rail, sky_island,
     },
     terrain::{Block, BlockKind, SpriteKind, TerrainChunk},
     vol::ReadVol,
@@ -438,4 +440,261 @@ fn sky_caves_generate_blocks_mobs_waterfalls_and_mines() {
         let rim_wall = block_at(&chunks, Vec3::new(shaft.x + 2, shaft.y, rim.z));
         assert!(rim_wall.is_solid(), "shaft rim wall missing");
     }
+}
+
+#[test]
+fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
+    let (world, index) = generate_world(DEFAULT_WORLD_SEED);
+    let index_ref = index.as_index_ref();
+    let mut chunks: HashMap<Vec2<i32>, (TerrainChunk, Vec<EntitySpawn>)> = HashMap::new();
+    let mut needed: HashSet<Vec2<i32>> = HashSet::new();
+
+    for island in &SKY_ISLANDS {
+        collect_chunk_coords(Vec2::new(island.center[0], island.center[1]), island.radius + 34, &mut needed);
+        for feature in island_features(island.id) {
+            let p = feature_pos(island, feature);
+            collect_chunk_coords(Vec2::new(p[0], p[1]), feature.size + 4, &mut needed);
+        }
+    }
+    for bridge in SKY_BRIDGES {
+        let a = sky_island(bridge.from).unwrap();
+        let b = sky_island(bridge.to).unwrap();
+        let mid = Vec2::new((a.center[0] + b.center[0]) / 2, (a.center[1] + b.center[1]) / 2);
+        collect_chunk_coords(mid, 8, &mut needed);
+    }
+    for cave in CAVE_THEMES {
+        collect_chunk_coords(Vec2::new(cave.center[0], cave.center[1]), cave.radius + 4, &mut needed);
+    }
+    for rail in MINE_RAILS {
+        let mid = Vec2::new((rail.start[0] + rail.end[0]) / 2, (rail.start[1] + rail.end[1]) / 2);
+        collect_chunk_coords(mid, 16, &mut needed);
+    }
+    for lake in UNDERGROUND_LAKES {
+        collect_chunk_coords(Vec2::new(lake.center[0], lake.center[1]), lake.radius + 24, &mut needed);
+    }
+    for cp in &needed {
+        generate_chunk(&world, index_ref, &mut chunks, *cp);
+    }
+
+    // ---- 1. Each island has shrine, floating ruin, void waterfall, hanging garden and nest.
+    for island in &SKY_ISLANDS {
+        let top = island.altitude;
+        for feature in island_features(island.id) {
+            let p = feature_pos(island, feature);
+            let xy = Vec2::new(p[0], p[1]);
+            match feature.kind {
+                IslandFeatureKind::Shrine => {
+                    let mut glow = false;
+                    scan_chunks(&chunks, xy, 3, |pos, block| {
+                        if pos.z >= top && block.kind() == BlockKind::GlowingCrystal {
+                            glow = true;
+                        }
+                    });
+                    assert!(glow, "{}: shrine glow missing", feature.id);
+                    assert!(block_at(&chunks, Vec3::new(p[0], p[1], top + 1)).is_air());
+                }
+                IslandFeatureKind::FloatingRuin => {
+                    let base = top - 5;
+                    let chest = scan_has(&chunks, xy, 1, |pos, block| {
+                        pos.xy() == xy && pos.z == base + 1 && block.get_sprite() == Some(SpriteKind::DungeonChest0)
+                    });
+                    assert!(chest, "{}: ruin loot chest missing", feature.id);
+                    assert!(
+                        block_at(&chunks, Vec3::new(p[0], p[1], base)).is_solid(),
+                        "{}: ruin base missing",
+                        feature.id
+                    );
+                }
+                IslandFeatureKind::VoidWaterfall => {
+                    let mut column = 0;
+                    for z in (top - 30)..top {
+                        if block_at(&chunks, Vec3::new(p[0], p[1], z)).kind() == BlockKind::Water {
+                            column += 1;
+                        }
+                    }
+                    assert!(column >= 24, "{}: void waterfall too short ({column})", feature.id);
+                }
+                IslandFeatureKind::HangingGarden => {
+                    let mut leaves = 0;
+                    let mut flowers = 0;
+                    scan_chunks(&chunks, xy, feature.size + 1, |pos, block| {
+                        if block.kind() == BlockKind::Leaves && pos.z < top - 5 {
+                            leaves += 1;
+                        }
+                        if pos.z == top && block.get_sprite().is_some() {
+                            flowers += 1;
+                        }
+                    });
+                    assert!(leaves >= 2, "{}: hanging vines missing", feature.id);
+                    assert!(flowers >= 1, "{}: garden flowers missing", feature.id);
+                }
+                IslandFeatureKind::Nest => {
+                    let chest = scan_has(&chunks, xy, 1, |pos, block| {
+                        pos.xy() == xy && pos.z == top && block.get_sprite() == Some(SpriteKind::DungeonChest0)
+                    });
+                    assert!(chest, "{}: nest loot missing", feature.id);
+                }
+            }
+        }
+
+        // ---- 2. Sky life spawns above the island.
+        let center = Vec2::new(island.center[0], island.center[1]);
+        let spawns = spawn_names(&chunks, center, island.radius + 24);
+        for rule in SKY_LIFE_RULES {
+            let mob = SKY_MOBS.iter().find(|m| m.id == rule.mob_id).unwrap();
+            let found = spawns.iter().any(|(name, pos)| {
+                name == mob.name && pos.z >= (island.altitude + 4) as f32
+            });
+            assert!(found, "{}: sky life {} not spawned", island.id, rule.mob_id);
+        }
+        let flock = sky_life_flock_count(&spawns, "High Skylark");
+        assert!(flock >= 5, "{}: bird flock too small ({flock})", island.id);
+    }
+
+    // ---- 3. Bridges between islands: deck blocks at deck height.
+    for bridge in SKY_BRIDGES {
+        let from = sky_island(bridge.from).unwrap();
+        let to = sky_island(bridge.to).unwrap();
+        let deck = bridge_deck_y(from, &to);
+        let a = Vec2::new(from.center[0], from.center[1]);
+        let b = Vec2::new(to.center[0], to.center[1]);
+        let ca = a.map(|e| e as f32);
+        let cb = b.map(|e| e as f32);
+        let unit = (cb - ca).normalized();
+        let start = ca + unit * (from.radius as f32 + 1.0);
+        let end = cb - unit * (to.radius as f32 + 1.0);
+        let mid = (start + end) / 2.0;
+        let mx = mid.x.round() as i32;
+        let my = mid.y.round() as i32;
+        let mut deck_blocks = 0;
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                if block_at(&chunks, Vec3::new(mx + dx, my + dy, deck - 1)).kind() == BlockKind::Wood {
+                    deck_blocks += 1;
+                }
+            }
+        }
+        assert!(deck_blocks >= 1, "{}: bridge deck missing at midpoint ({mx},{my},{})", bridge.id, deck - 1);
+        assert!(block_at(&chunks, Vec3::new(mx, my, deck)).is_air(), "{}: bridge deck blocked", bridge.id);
+    }
+
+    // ---- 4. Cave water and unique light blocks.
+    for cave in CAVE_THEMES {
+        let center = Vec2::new(cave.center[0], cave.center[1]);
+        let mut water = 0usize;
+        let mut lava = 0usize;
+        let mut light_unique = false;
+        let prop = cave_prop(cave.id).expect("cave prop");
+        let prop_block = prop.prop.block();
+        let mut prop_found = false;
+        scan_chunks(&chunks, center, cave.radius + 2, |_pos, block| {
+            if block.kind() == BlockKind::Water {
+                water += 1;
+            }
+            if block.kind() == BlockKind::Lava {
+                lava += 1;
+            }
+            if block.kind() == cave.light_block {
+                light_unique = true;
+            }
+            if block.kind() == prop_block {
+                prop_found = true;
+            }
+        });
+        assert!(light_unique, "{}: own light block missing", cave.id);
+        assert!(prop_found, "{}: themed prop {} missing", cave.id, prop.prop.id());
+        if cave_theme_is_wet(cave.theme) {
+            assert!(water >= 30, "{}: flooded cave has no water ({water})", cave.id);
+            // Ceiling waterfall: a tall water run from the roof.
+            let mut tall = false;
+            scan_chunks(&chunks, center, cave.radius, |pos, block| {
+                if block.kind() == BlockKind::Water {
+                    let above = block_at(&chunks, pos + Vec3::new(0, 0, 3));
+                    let below = block_at(&chunks, pos - Vec3::new(0, 0, 3));
+                    if above.kind() == BlockKind::Water && below.kind() == BlockKind::Water {
+                        tall = true;
+                    }
+                }
+            });
+            assert!(tall, "{}: ceiling waterfall missing", cave.id);
+        } else {
+            assert!(water == 0, "{}: dry theme should have no water", cave.id);
+            if cave.theme == CaveThemeId::Lava {
+                assert!(lava > 10, "{}: lava pool missing", cave.id);
+            }
+        }
+    }
+    // Cave water: lake depth and shoreline.
+    for lake in UNDERGROUND_LAKES {
+        let center = Vec2::new(lake.center[0], lake.center[1]);
+        let mut water = 0usize;
+        let mut ceiling_column = false;
+        scan_chunks(&chunks, center, lake.radius + 2, |_pos, block| {
+            if block.kind() == BlockKind::Water {
+                water += 1;
+            }
+        });
+        let above_pool = block_at(&chunks, Vec3::new(center.x, center.y - (lake.radius / 2).max(1), 0));
+        let _ = above_pool;
+        // Scan vertically at the ceiling waterfall column.
+        scan_chunks(&chunks, center, lake.radius, |pos, block| {
+            if pos.xy() == center - Vec2::new(0, (lake.radius / 2).max(1)) && block.kind() == BlockKind::Water {
+                let above = block_at(&chunks, pos + Vec3::new(0, 0, 2));
+                if above.kind() == BlockKind::Water {
+                    ceiling_column = true;
+                }
+            }
+        });
+        assert!(water >= 100, "{}: lake water missing ({water})", lake.id);
+        assert!(ceiling_column, "{}: ceiling waterfall missing", lake.id);
+    }
+
+    // ---- 5. Mine rails, cart and refillable ore veins.
+    for mine in MINES {
+        let center = Vec2::new(mine.center[0], mine.center[1]);
+        let rail = mine_rail(mine.id).expect("rail");
+        let start = Vec2::new(rail.start[0], rail.start[1]);
+        let end = Vec2::new(rail.end[0], rail.end[1]);
+        let cart = Vec2::new(rail.cart_start[0], rail.cart_start[1]);
+        let mut start_rail = false;
+        let mut end_rail = false;
+        let mut cart_here = false;
+        let mut ore = 0usize;
+        scan_chunks(&chunks, center, mine.tunnel_length + 4, |pos, block| {
+            if pos.xy() == start && block.kind() == BlockKind::MineRail {
+                start_rail = true;
+            }
+            if pos.xy() == end && block.kind() == BlockKind::MineRail {
+                end_rail = true;
+            }
+            if pos.xy() == cart && block.kind() == BlockKind::Minecart {
+                cart_here = true;
+            }
+            if block.kind() == BlockKind::MineOre {
+                ore += 1;
+            }
+        });
+        assert!(start_rail && end_rail, "{}: rails do not reach both endpoints", mine.id);
+        assert!(cart_here, "{}: cart missing from rail", mine.id);
+        assert!(ore >= 4, "{}: ore veins missing ({ore})", mine.id);
+    }
+}
+
+fn scan_has(
+    chunks: &HashMap<Vec2<i32>, (TerrainChunk, Vec<EntitySpawn>)>,
+    center: Vec2<i32>,
+    radius: i32,
+    mut f: impl FnMut(Vec3<i32>, Block) -> bool,
+) -> bool {
+    let mut hit = false;
+    scan_chunks(chunks, center, radius, |pos, block| {
+        if !hit && f(pos, block) {
+            hit = true;
+        }
+    });
+    hit
+}
+
+fn sky_life_flock_count(spawns: &[(String, Vec3<f32>)], name: &str) -> usize {
+    spawns.iter().filter(|(n, _)| n == name).count()
 }
