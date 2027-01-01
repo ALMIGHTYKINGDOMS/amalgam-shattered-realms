@@ -405,6 +405,9 @@ impl Server {
             common::survival::SurvivalStore::load_from(data_dir.join("survival.json")),
         );
         state.ecs_mut().insert(sys::play::PlayStore::default());
+        state
+            .ecs_mut()
+            .insert(sys::villagers::VillagerStore::load_from(data_dir.join("villagers.json")));
         state.ecs_mut().insert(LoginProvider::new(
             settings.auth_server_address.clone(),
             Arc::clone(&runtime),

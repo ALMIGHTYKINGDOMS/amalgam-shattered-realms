@@ -27,6 +27,7 @@ pub mod terrain;
 pub mod terrain_sync;
 pub mod waypoint;
 pub mod wiring;
+pub mod villagers;
 
 use common_ecs::{System, dispatch, run_now};
 use common_systems::{melee, projectile};
@@ -42,6 +43,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<melee::Sys>(dispatch_builder, &[&projectile::Sys::sys_name()]);
     //Note: server should not depend on interpolation system
     dispatch::<agent::Sys>(dispatch_builder, &[]);
+    dispatch::<villagers::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<animals::Sys>(dispatch_builder, &[]);
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);

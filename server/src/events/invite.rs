@@ -243,6 +243,7 @@ pub struct InviteResponseData<'a> {
     clients: ReadStorage<'a, Client>,
     alignments: ReadStorage<'a, comp::Alignment>,
     map_markers: ReadStorage<'a, comp::MapMarker>,
+    villagers: Read<'a, crate::sys::villagers::VillagerStore>,
 }
 
 impl ServerEvent for InviteResponseEvent {
@@ -342,6 +343,9 @@ pub fn handle_invite_accept(data: &mut InviteResponseData, entity: Entity) {
                         });
                     #[cfg(not(feature = "worldgen"))]
                     let pricing = None;
+                    let pricing = pricing
+                        .or_else(|| data.villagers.prices_for_entity(inviter))
+                        .or_else(|| data.villagers.prices_for_entity(entity));
 
                     data.clients.get(inviter).map(|c| {
                         c.send(ServerGeneral::UpdatePendingTrade(

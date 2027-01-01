@@ -146,12 +146,19 @@ pub(super) fn handle_process_trade_action(
                             // Agent will never initiate a trade with another agent though)
                             #[cfg(feature = "worldgen")]
                             {
-                                prices = prices.or_else(|| {
-                                    agents
-                                        .get(e)
-                                        .and_then(|a| a.behavior.trade_site())
-                                        .and_then(|id| server.index.get_site_prices(id))
-                                });
+                                let villager_prices = server
+                                    .state
+                                    .ecs()
+                                    .read_resource::<crate::sys::villagers::VillagerStore>()
+                                    .prices_for_entity(e);
+                                prices = prices
+                                    .or_else(|| {
+                                        agents
+                                            .get(e)
+                                            .and_then(|a| a.behavior.trade_site())
+                                            .and_then(|id| server.index.get_site_prices(id))
+                                    })
+                                    .or(villager_prices);
                             }
                         }
                     }

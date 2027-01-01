@@ -13,7 +13,7 @@ use vek::*;
 use common::{
     assets::{AssetCombined, AssetHandle, Ron},
     comp::{
-        self, InventoryUpdateEvent,
+        self, Content, InventoryUpdateEvent, UnresolvedChatMsg,
         agent::{AgentEvent, Sound, SoundKind},
         inventory::slot::EquipSlot,
         item::{MaterialStatManifest, flatten_counted_items},
@@ -24,7 +24,8 @@ use common::{
         MAX_INTERACT_RANGE, MAX_NPCINTERACT_RANGE, MAX_PICKUP_RANGE, SOUND_TRAVEL_DIST_PER_VOLUME,
     },
     event::{
-        CreateItemDropEvent, CreateSpriteEvent, DialogueEvent, EventBus, MineBlockEvent,
+        ChatEvent, CreateItemDropEvent, CreateSpriteEvent, DialogueEvent, EventBus,
+        MineBlockEvent,
         NpcInteractEvent, PlaceBlockIntentEvent, SetLanternEvent, SetPetStayEvent, SoundEvent,
         TamePetEvent, ToggleSpriteLightEvent,
     },
@@ -112,11 +113,13 @@ impl ServerEvent for NpcInteractEvent {
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
+        ReadExpect<'a, crate::sys::villagers::VillagerStore>,
+        Read<'a, EventBus<ChatEvent>>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut agents, positions, uids): Self::SystemData<'_>,
+        (mut agents, positions, uids, villagers, chat_events): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
             let within_range = {
@@ -128,6 +131,17 @@ impl ServerEvent for NpcInteractEvent {
                             <= MAX_NPCINTERACT_RANGE.powi(2)
                     })
             };
+
+            if within_range
+                && let Some(npc_uid) = uids.get(npc_entity).copied()
+                && let Some(line) = villagers.talk_line(npc_entity)
+            {
+                let mut emitter = chat_events.emitter();
+                emitter.emit(ChatEvent {
+                    msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),
+                    from_client: false,
+                });
+            }
 
             if within_range
                 && let Some(agent) = agents.get_mut(npc_entity)

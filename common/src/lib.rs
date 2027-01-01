@@ -88,6 +88,7 @@ pub mod terrain;
 pub mod tether;
 pub mod time;
 pub mod trade;
+pub mod villagers;
 pub mod util;
 pub mod vol;
 pub mod volumes;

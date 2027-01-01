@@ -995,6 +995,78 @@ impl PlayState for SessionState {
                                 }
                             },
                             GameInput::Secondary => {
+                                // Right-click on a trading NPC (merchant, smith,
+                                // baker and other vendors) opens the trade window
+                                // instead of attacking. NPC vendors carry coins.
+                                let mut right_click_traded = false;
+                                if state
+                                    && let Some((
+                                        _,
+                                        Interactable::Entity {
+                                            entity,
+                                            interaction: EntityInteraction::Trade,
+                                            ..
+                                        },
+                                    )) = self.interactables.input_map.get(&GameInput::Trade)
+                                    && {
+                                        let client = self.client.borrow();
+                                        let player_entity = client.entity();
+                                        let player_ok = client
+                                            .inventories()
+                                            .get(player_entity)
+                                            .is_none_or(|inv| {
+                                                !common::fishing::is_holding_rod(inv)
+                                                    && common::smithing::held_blade_slot(inv)
+                                                        .is_none()
+                                            });
+                                        player_ok
+                                            && client.inventories().get(*entity).is_some_and(
+                                                |inv| {
+                                                    inv.slots().flatten().any(|item| {
+                                                        item.item_definition_id().itemdef_id()
+                                                            == Some(common::gear_tier::COIN_ITEM)
+                                                    })
+                                                },
+                                            )
+                                    }
+                                {
+                                    let mut client = self.client.borrow_mut();
+                                    if let Some(uid) = client
+                                        .state()
+                                        .ecs()
+                                        .uid_from_entity(*entity)
+                                    {
+                                        let name = client
+                                            .player_list()
+                                            .get(&uid)
+                                            .map(|info| info.player_alias.clone())
+                                            .unwrap_or_else(|| {
+                                                let stats = client
+                                                    .state()
+                                                    .read_storage::<Stats>();
+                                                stats.get(*entity).map_or(
+                                                    format!("<entity {:?}>", uid),
+                                                    |e| {
+                                                        global_state
+                                                            .i18n
+                                                            .read()
+                                                            .get_content(&e.name)
+                                                    },
+                                                )
+                                            });
+                                        self.hud.new_message(ChatType::Meta.into_msg(
+                                            Content::localized_with_args(
+                                                "hud-trade-invite_sent",
+                                                [("playername", name)],
+                                            ),
+                                        ));
+                                        client.send_invite(uid, InviteKind::Trade);
+                                        right_click_traded = true;
+                                    }
+                                }
+                                if right_click_traded {
+                                    continue;
+                                }
                                 self.walking_speed = false;
                                 let mut client = self.client.borrow_mut();
                                 let play_action = if state {

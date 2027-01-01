@@ -156,6 +156,41 @@ pub struct PlacesPlan {
     pub places: Vec<Place>,
 }
 
+impl Place {
+    /// Convert this world place to the people system description.
+    pub fn villager_info(&self, world_seed: u32, index: usize) -> common::villagers::PlaceInfo {
+        use common::villagers::{PlaceInfo, PlaceKind as VillagerKind, RealmStyle};
+        let kind = match self.kind {
+            PlaceKind::Village => VillagerKind::Village,
+            PlaceKind::Town => VillagerKind::Town,
+            PlaceKind::City => VillagerKind::City,
+            PlaceKind::Capital => VillagerKind::Capital,
+            PlaceKind::Farmstead => VillagerKind::Farmstead,
+            PlaceKind::Shrine => VillagerKind::Shrine,
+            PlaceKind::Watchtower => VillagerKind::Watchtower,
+            PlaceKind::Dock => VillagerKind::Dock,
+            _ => VillagerKind::Other,
+        };
+        let realm_seed = world_seed
+            ^ (index as u32)
+                .wrapping_mul(0x9e37_79b9)
+            ^ (self.center.x as u32).wrapping_mul(73_856_093)
+            ^ (self.center.y as u32).wrapping_mul(19_349_663)
+            ^ self.name.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
+        PlaceInfo {
+            id: format!("{}-{:02}-{}", self.kind.id(), index, self.name),
+            name: self.name.clone(),
+            kind,
+            center: self.center,
+            base_z: self.base_z,
+            radius: self.radius,
+            layout: self.layout,
+            facing: self.facing,
+            realm: RealmStyle::from_seed(realm_seed),
+        }
+    }
+}
+
 impl PlacesPlan {
     pub fn count(&self, kind: PlaceKind) -> usize {
         self.places.iter().filter(|place| place.kind == kind).count()
