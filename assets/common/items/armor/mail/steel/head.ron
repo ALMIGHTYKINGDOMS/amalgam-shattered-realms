@@ -1,6 +1,6 @@
 ItemDef(
-    legacy_name: "Steel Armet",
-    legacy_description: "Metal alloy interlocking plates to improve protection.",
+    legacy_name: "Steel Helmet",
+    legacy_description: "Steel plate armour forged for battle.",
     kind: Armor((
         kind: Head,
         stats: Direct((
