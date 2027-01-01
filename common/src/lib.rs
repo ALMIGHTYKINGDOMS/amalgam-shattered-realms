@@ -99,6 +99,8 @@ pub mod tether;
 pub mod time;
 pub mod trade;
 pub mod villagers;
+pub mod hearthwake_audio;
+pub mod hearthwake_story;
 pub mod util;
 pub mod vol;
 pub mod volumes;

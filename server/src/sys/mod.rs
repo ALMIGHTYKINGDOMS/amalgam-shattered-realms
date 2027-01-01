@@ -3,6 +3,7 @@ pub mod animals;
 pub mod boss;
 pub mod chunk_send;
 pub mod delves;
+pub mod hearthwake_story;
 pub mod realm_combat;
 pub mod realm_portals;
 pub mod chunk_serialize;
@@ -53,6 +54,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<animals::Sys>(dispatch_builder, &[]);
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);
+    dispatch::<hearthwake_story::Sys>(dispatch_builder, &[]);
     dispatch::<realm_combat::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<mythic_beasts::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<realm_portals::Sys>(dispatch_builder, &[]);

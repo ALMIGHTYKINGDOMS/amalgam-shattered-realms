@@ -19,9 +19,9 @@ use common::{
 use common_ecs::{Origin, Phase, System};
 use hashbrown::{HashMap, HashSet};
 use specs::{Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, WriteExpect};
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 use tracing::warn;
-use vek::Vec3;
+use vek::{Vec2, Vec3};
 
 /// File-backed player-built portal links.
 pub struct PlayerPortalState {
@@ -151,19 +151,32 @@ fn near_exit(record: &PlayerPortalRecord, pos: Vec3<f32>) -> bool {
     dx * dx + dy * dy <= 9.0f32 && dz.abs() <= 3.0f32
 }
 
-/// Find a walkable surface height for a realm exit point.
-pub fn realm_exit_pos(terrain: &TerrainGrid, realm_id: &str) -> Vec3<f32> {
+/// Find a walkable ground height for a realm exit point. The base terrain
+/// height comes from the world sim, plus the Hearthwake land surface height.
+/// When the chunk is loaded, the real terrain surface near that height wins.
+/// Probing stops below floating islands and roofs, so the return portal lands
+/// on the realm ground rather than on a sky island.
+pub fn realm_exit_pos(terrain: &TerrainGrid, world: &world::World, realm_id: &str) -> Vec3<f32> {
     let Some(realm) = realm_by_id(realm_id) else {
         return Vec3::new(0.0, 0.0, 80.0);
     };
     let [x, y] = realm.center;
-    let mut z = 80;
-    for probe in (-64..=256).rev() {
-        if let Ok(block) = terrain.get(Vec3::new(x, y, probe)) {
-            if block.kind().is_filled() {
-                z = probe + 1;
-                break;
-            }
+    let center = Vec2::new(x, y);
+    let land = world::land::Land::from_sim(world.sim());
+    let approx = land.get_surface_alt_approx(center).floor() as i32;
+    let offset = if realm_id == "hearthwake_reach" {
+        common::realm_hearthwake::world::hearthwake_surface_offset(center)
+    } else {
+        0
+    };
+    let expected = approx + 1 + offset;
+    let mut z = expected;
+    for probe in (expected - 8..=expected + 8).rev() {
+        if let Ok(block) = terrain.get(Vec3::new(x, y, probe))
+            && block.kind().is_filled()
+        {
+            z = probe + 1;
+            break;
         }
     }
     Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32)
@@ -247,6 +260,7 @@ impl<'a> System<'a> for Sys {
         Entities<'a>,
         Read<'a, Time>,
         ReadExpect<'a, TerrainGrid>,
+        ReadExpect<'a, Arc<world::World>>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Uid>,
         ReadStorage<'a, Object>,
@@ -268,6 +282,7 @@ impl<'a> System<'a> for Sys {
             entities,
             time,
             terrain,
+            world,
             positions,
             uids,
             objects,
@@ -317,7 +332,7 @@ impl<'a> System<'a> for Sys {
                         let exit = state
                             .record_by_id(&frame.key())
                             .map(|record| Vec3::from(record.exit))
-                            .unwrap_or_else(|| realm_exit_pos(&terrain, &frame.realm));
+                            .unwrap_or_else(|| realm_exit_pos(&terrain, &world, &frame.realm));
                         state.register_frame(frame, exit);
                     }
                 }

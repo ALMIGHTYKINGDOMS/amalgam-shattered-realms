@@ -4,7 +4,7 @@ use common::{
     comp::Content,
     delves::{
         DUNGEON_FLOOR_HEIGHT, DUNGEON_MINI_BOSS_EVERY, DUNGEON_ROOMS_MAX, DUNGEON_ROOMS_MIN,
-        DungeonSize, delve_for_realm, dungeon_depth_scaling, dungeon_floor, dungeon_loot_scaling,
+        DungeonSize, delve, dungeon_depth_scaling, dungeon_floor, dungeon_loot_scaling,
         dungeon_loot_tier,
     },
     realm_blocks,
@@ -74,15 +74,18 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
             plan_signature(&plan_again),
             "seed {seed} plan should be deterministic"
         );
-        assert_eq!(plan.dungeons.len(), DUNGEON_COUNT, "ten dungeons per seed");
+        assert_eq!(plan.dungeons.len(), DUNGEON_COUNT, "one dungeon per delve site");
 
-        let mut realms = HashSet::new();
+        let mut sites = HashSet::new();
         let mut origins = Vec::new();
         let mut floor_counts = HashSet::new();
 
         for instance in &plan.dungeons {
             total_dungeons += 1;
-            assert!(realms.insert(instance.realm.name), "one dungeon per realm");
+            assert!(
+                sites.insert((instance.def.realm, instance.def.delve_id)),
+                "one dungeon per delve site"
+            );
             assert_eq!(instance.def.realm, instance.realm.name);
             assert_eq!(instance.spawn_distance, {
                 let site = instance.site_pos.map(f64::from);
@@ -127,9 +130,9 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
             assert_eq!(instance.boss().realm, instance.realm.name);
             assert_eq!(instance.entrance_pos, instance.origin + Vec2::new(-14, 0));
             assert_eq!(
-                delve_for_realm(instance.def.realm).map(|d| d.site_pos),
+                delve(instance.def.delve_id).map(|d| d.site_pos),
                 Some([instance.site_pos.x, instance.site_pos.y]),
-                "dungeon stays anchored to its realm delve site"
+                "dungeon stays anchored to its delve site"
             );
 
             let palette = dungeon_palette(instance.def.realm);
@@ -460,7 +463,7 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
             }
         }
 
-        assert_eq!(realms.len(), DUNGEON_COUNT);
+        assert_eq!(sites.len(), DUNGEON_COUNT);
         assert!(
             [3, 10, 20, 50, 200]
                 .iter()

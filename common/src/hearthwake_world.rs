@@ -895,6 +895,93 @@ pub fn hearthwake_biome_parts_block(
     hearthwake_named_block(&id)
 }
 
+fn shape_hash_u32(mut value: u32) -> u32 {
+    value ^= value >> 16;
+    value = value.wrapping_mul(0x7feb_352d);
+    value ^= value >> 15;
+    value = value.wrapping_mul(0x846c_a68b);
+    value ^= value >> 16;
+    value
+}
+
+fn shape_id_seed(id: &str) -> u32 {
+    id.bytes().fold(2_166_136_261u32, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(16_777_619)
+    })
+}
+
+/// Added terrain height and water flag for one land biome column. World
+/// generation and the realm portal exit share this exact calculation.
+pub fn hearthwake_shape_height(biome: &HearthBiomeDef, wpos: Vec2<i32>) -> (i32, bool) {
+    let center = Vec2::new(biome.center[0], biome.center[1]);
+    let shape = biome.shape;
+    let max_h = shape.height();
+    if max_h <= 0 {
+        return (0, false);
+    }
+    let dist = (wpos - center).map(|e| e as f32).magnitude();
+    let hash = shape_hash_u32(
+        (wpos.x as u32).wrapping_mul(73_856_093)
+            ^ (wpos.y as u32).wrapping_mul(19_349_663)
+            ^ shape_id_seed(biome.id),
+    );
+    let noise = ((hash & 0xffff) as f32 / 65_535.0) * 2.0 - 1.0;
+    let fine = (((hash >> 16) & 0xff) as f32 / 255.0) * 2.0 - 1.0;
+    let raw = ((noise * 0.65 + fine * 0.35) * 0.5 + 0.5).clamp(0.0, 1.0);
+    let mut h = (raw * max_h as f32 * (0.45 + shape.roughness() * 0.55)).round() as i32;
+    let mut water = false;
+    match shape {
+        HearthTerrainShape::RiverValley => {
+            let bend = ((dist / 18.0) * 2.2).sin() * 6.0;
+            let across = ((wpos.y - center.y) as f32 - bend).abs();
+            if across < 5.0 {
+                h = -1;
+                water = true;
+            } else {
+                h = h.min(2);
+            }
+        }
+        HearthTerrainShape::VolcanicRidge => {
+            let cone = (1.0 - dist / biome.radius.max(1) as f32).max(0.0);
+            h += (cone * 12.0).round() as i32;
+        }
+        HearthTerrainShape::SeaCliffs => {
+            if dist > biome.radius as f32 * 0.62 {
+                h += 5;
+            }
+        }
+        HearthTerrainShape::TerracedFarmland => {
+            h = (h / 2) * 2;
+        }
+        HearthTerrainShape::Wetland => {
+            if raw < 0.32 {
+                h = -1;
+                water = true;
+            }
+        }
+        _ => {},
+    }
+    (h, water)
+}
+
+/// Nearest land biome to a world position, used to resolve Hearthwake ground.
+pub fn hearthwake_nearest_land_biome(wpos: Vec2<i32>) -> &'static HearthBiomeDef {
+    LAND_BIOMES
+        .iter()
+        .min_by_key(|biome| {
+            let center = Vec2::new(biome.center[0], biome.center[1]);
+            (wpos - center).magnitude_squared() - biome.radius * biome.radius
+        })
+        .expect("Hearthwake land biomes")
+}
+
+/// Height offset of the Hearthwake land surface above the base terrain.
+pub fn hearthwake_surface_offset(wpos: Vec2<i32>) -> i32 {
+    let biome = hearthwake_nearest_land_biome(wpos);
+    let (h, water) = hearthwake_shape_height(biome, wpos);
+    if water { 0 } else { h }
+}
+
 /// Terrain block for a biome. Every layer resolves to a block id in the
 /// Hearthwake realm block set.
 pub fn hearthwake_terrain_block(biome: &HearthBiomeDef, layer: HearthTerrainLayer) -> Block {
@@ -966,12 +1053,43 @@ pub fn hearthwake_map_markers() -> Vec<Marker> {
     for place in HEARTHWAKE_PLACES {
         markers.push(
             Marker::at(Vec2::new(place.center[0] as f32, place.center[1] as f32))
-                .with_kind(MarkerKind::Town)
+                .with_kind(match place.kind {
+                    HearthPlaceKind::Capital => MarkerKind::Castle,
+                    HearthPlaceKind::Village | HearthPlaceKind::Town => MarkerKind::Town,
+                })
                 .with_label(Content::Plain(place.name.to_owned()))
                 .with_desc(Content::Plain(format!(
                     "{} {} built with Hearthwake materials and Hearthwake folk.",
                     place.kind.label(),
                     place.name
+                )))
+                .with_quest_flag(true),
+        );
+    }
+    markers
+}
+
+/// Every Hearthwake map marker the world map needs: delve entrances, the
+/// settlements including the capital, and the Hearthwake realm portal.
+pub fn hearthwake_required_map_markers() -> Vec<Marker> {
+    let mut markers = hearthwake_map_markers();
+    markers.extend(
+        crate::delves::DELVES
+            .iter()
+            .filter(|delve| delve.realm == crate::bosses::REALM_HEARTHWAKE)
+            .map(|delve| crate::delves::delve_marker(delve, false)),
+    );
+    if let Some(portal) = crate::bosses::REALM_PORTALS
+        .iter()
+        .find(|portal| portal.realm == crate::bosses::REALM_HEARTHWAKE)
+    {
+        markers.push(
+            Marker::at(Vec2::new(portal.frame_pos[0] as f32, portal.frame_pos[1] as f32))
+                .with_kind(MarkerKind::Unknown)
+                .with_label(Content::Plain(format!("Realm portal: {}", portal.name)))
+                .with_desc(Content::Plain(format!(
+                    "The {} portal in Hearthwake Reach. It opens {}. You can build a gate at any chosen frame spot.",
+                    portal.name, portal.opens_realm
                 )))
                 .with_quest_flag(true),
         );
@@ -1228,6 +1346,43 @@ mod tests {
                 "missing {name}"
             );
         }
+    }
+
+    #[test]
+    fn hearthwake_map_marks_every_delve_capital_and_realm_portal() {
+        let markers = hearthwake_required_map_markers();
+        let delve_markers: Vec<_> = markers
+            .iter()
+            .filter(|marker| marker.kind == MarkerKind::Delve)
+            .collect();
+        assert_eq!(delve_markers.len(), 10, "one delve marker per Hearthwake biome");
+        for def in crate::delves::DELVES
+            .iter()
+            .filter(|def| def.realm == crate::bosses::REALM_HEARTHWAKE)
+        {
+            assert!(
+                delve_markers.iter().any(|marker| {
+                    marker.wpos == Vec2::new(def.marker_pos[0] as f32, def.marker_pos[1] as f32)
+                }),
+                "missing delve marker for {}",
+                def.id
+            );
+        }
+        let capital = markers
+            .iter()
+            .find(|marker| {
+                matches!(&marker.label, Some(Content::Plain(text)) if text == "Hearthwake Capital")
+            })
+            .expect("capital marker");
+        assert_eq!(capital.kind, MarkerKind::Castle);
+        let portal = markers
+            .iter()
+            .find(|marker| {
+                matches!(&marker.label, Some(Content::Plain(text)) if text == "Realm portal: Ashen Gate")
+            })
+            .expect("realm portal marker");
+        assert_eq!(portal.wpos, Vec2::new(208.0, 48.0));
+        assert!(portal.desc.is_some());
     }
 
     #[test]

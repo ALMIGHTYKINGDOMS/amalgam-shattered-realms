@@ -393,6 +393,17 @@ impl AmbienceMgr {
                     0.0
                 }
             }
+            AmbienceChannelTag::HearthwakeAmbient => {
+                let zone = common::hearthwake_audio::hearthwake_audio_zone(
+                    Vec2::new(self.cam_pos_i32.x, self.cam_pos_i32.y),
+                    false,
+                );
+                if zone == common::hearthwake_audio::HearthwakeAudioZone::None {
+                    0.0
+                } else {
+                    0.55
+                }
+            }
             AmbienceChannelTag::VillageChatter => {
                 let rain_damp = (1.0 - client.weather_at_player().rain * 0.5).clamp(0.2, 1.0);
                 self.chatter_strength * rain_damp
@@ -552,6 +563,7 @@ impl AmbienceChannelTag {
             AmbienceChannelTag::Crickets => 0.7,
             AmbienceChannelTag::SnowHush => 0.75,
             AmbienceChannelTag::StormWind => 1.15,
+            AmbienceChannelTag::HearthwakeAmbient => 0.8,
         }
     }
 }

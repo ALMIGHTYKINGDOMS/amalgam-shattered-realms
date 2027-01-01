@@ -243,6 +243,7 @@ pub enum AmbienceChannelTag {
     Crickets,
     SnowHush,
     StormWind,
+    HearthwakeAmbient,
 }
 
 /// An AmbienceChannel uses a non-positional audio sink designed to play sounds

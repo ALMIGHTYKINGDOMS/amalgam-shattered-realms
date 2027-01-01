@@ -159,6 +159,10 @@ impl VillagerStore {
             .enumerate()
             .map(|(i, place)| place.villager_info(seed, i))
             .collect();
+        let land = world::land::Land::from_sim(world.sim());
+        self.infos.extend(common::villagers::hearthwake_place_infos(|center| {
+            land.get_surface_alt_approx(center).floor() as i32 + 1
+        }));
         self.rosters.clear();
         self.spawned.clear();
         self.live.clear();

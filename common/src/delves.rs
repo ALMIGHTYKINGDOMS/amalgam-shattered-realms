@@ -109,6 +109,56 @@ pub struct DelveDef {
 /// One delve site per realm, placed in the realm biome away from the gate.
 pub const DELVES: &[DelveDef] = &[
     DelveDef {
+        id: "hearthwake_meadows",
+        name: "Ashborn Crypt",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [104, 96],
+        marker_pos: [104, 96],
+        interior_origin: [-6000, -6200],
+        boss_name: "Ashborn Warden",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_emberwood",
+        name: "Emberroot Warren",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [64, 72],
+        marker_pos: [64, 72],
+        interior_origin: [-5780, -6200],
+        boss_name: "Emberroot Matron",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_oldgrowth",
+        name: "Hearthstone Cellar",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [148, 74],
+        marker_pos: [148, 74],
+        interior_origin: [-5560, -6200],
+        boss_name: "Oldgrowth Keeper",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_farmlands",
+        name: "Old Mill Undercroft",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [56, 120],
+        marker_pos: [56, 120],
+        interior_origin: [-5340, -6200],
+        boss_name: "Mill Revenant",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_riverbend",
+        name: "Warden's Deep Keep",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [96, 138],
+        marker_pos: [96, 138],
+        interior_origin: [-5120, -6200],
+        boss_name: "Deep Keep Gatekeeper",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
         id: "hearthwake_hollow",
         name: "Hearthwake Hollow",
         realm: crate::bosses::REALM_HEARTHWAKE,
@@ -116,6 +166,46 @@ pub const DELVES: &[DelveDef] = &[
         marker_pos: [139, 109],
         interior_origin: [-6000, -6000],
         boss_name: "Hollow Warden",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_mistfen",
+        name: "Sunken Granary",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [42, 98],
+        marker_pos: [42, 98],
+        interior_origin: [-4900, -6200],
+        boss_name: "Granary Boglight",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_wildwood",
+        name: "Hollow Bell Tower",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [140, 44],
+        marker_pos: [140, 44],
+        interior_origin: [-4680, -6200],
+        boss_name: "Bell Tower Ravager",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_ashen_ridge",
+        name: "First Flame Vault",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [104, 48],
+        marker_pos: [104, 48],
+        interior_origin: [-4460, -6200],
+        boss_name: "First Flame Sentinel",
+        lockout_secs: DELVE_LOCKOUT_SECS,
+    },
+    DelveDef {
+        id: "hearthwake_tideglass",
+        name: "Hearthwake Abyss",
+        realm: crate::bosses::REALM_HEARTHWAKE,
+        site_pos: [158, 92],
+        marker_pos: [158, 92],
+        interior_origin: [-4240, -6200],
+        boss_name: "Tideglass Abyss Walker",
         lockout_secs: DELVE_LOCKOUT_SECS,
     },
     DelveDef {
@@ -758,6 +848,8 @@ pub const DUNGEON_ROOMS_MAX: usize = 6;
 pub const DUNGEON_MINI_BOSS_EVERY: usize = 10;
 pub const DUNGEON_LIFT_EVERY: usize = 10;
 pub const DUNGEON_TYPES_PER_REALM: usize = 10;
+/// Floor tiers used by Hearthwake delves: every tier is a boss floor end.
+pub const HEARTHWAKE_DELVE_FLOOR_TIERS: [usize; 5] = [3, 10, 20, 50, 200];
 pub const DUNGEON_FLOOR_HEIGHT: i32 = 12;
 
 /// Size band for a dungeon floor stack.
@@ -874,16 +966,16 @@ macro_rules! dungeon {
 
 /// One hundred dungeon types: ten for each of the ten realms.
 pub const DUNGEONS: &[DungeonDef] = &[
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_ash_crypt", "Ashborn Crypt", "crypt", "weapons", Small, 3),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_emberroot_warren", "Emberroot Warren", "roots", "armor", Small, 4),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_hearthstone_cellar", "Hearthstone Cellar", "cellar", "materials", Small, 5),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_old_mill_undercroft", "Old Mill Undercroft", "ruin", "coins", Medium, 12),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_wardens_deep_keep", "Warden's Deep Keep", "keep", "weapons", Medium, 16),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_meadows", "hearthwake_ash_crypt", "Ashborn Crypt", "crypt", "weapons", Small, 3),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_emberwood", "hearthwake_emberroot_warren", "Emberroot Warren", "roots", "armor", Small, 3),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_oldgrowth", "hearthwake_hearthstone_cellar", "Hearthstone Cellar", "cellar", "materials", Small, 3),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_farmlands", "hearthwake_old_mill_undercroft", "Old Mill Undercroft", "ruin", "coins", Medium, 10),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_riverbend", "hearthwake_wardens_deep_keep", "Warden's Deep Keep", "keep", "weapons", Medium, 10),
     dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_briar_tunnel", "Briar Tunnel", "briar", "jewels", Medium, 20),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_sunken_granary", "Sunken Granary", "flooded", "materials", Large, 45),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_hollow_bell_tower", "Hollow Bell Tower", "tower", "weapons", Large, 70),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_first_flame_vault", "First Flame Vault", "vault", "rare", Huge, 120),
-    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_hollow", "hearthwake_hearth_abyss", "Hearthwake Abyss", "abyss", "rare", Huge, 180),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_mistfen", "hearthwake_sunken_granary", "Sunken Granary", "flooded", "materials", Large, 50),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_wildwood", "hearthwake_hollow_bell_tower", "Hollow Bell Tower", "tower", "weapons", Large, 50),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_ashen_ridge", "hearthwake_first_flame_vault", "First Flame Vault", "vault", "rare", Huge, 200),
+    dungeon!(crate::bosses::REALM_HEARTHWAKE, "hearthwake_tideglass", "hearthwake_hearth_abyss", "Hearthwake Abyss", "abyss", "rare", Huge, 200),
     dungeon!(crate::bosses::REALM_CINDERFALL, "cinderfall_crypt", "cinderfall_slag_crypt", "Slag Crypt", "crypt", "weapons", Small, 3),
     dungeon!(crate::bosses::REALM_CINDERFALL, "cinderfall_crypt", "cinderfall_soot_warren", "Soot Warren", "burrow", "materials", Small, 4),
     dungeon!(crate::bosses::REALM_CINDERFALL, "cinderfall_crypt", "cinderfall_ember_cellar", "Ember Cellar", "cellar", "armor", Small, 5),
@@ -1661,12 +1753,47 @@ mod tests {
 
     #[test]
     fn delves_cover_every_realm_with_a_site_away_from_the_gate() {
-        assert_eq!(DELVES.len(), REALMS.len());
+        let hearthwake_sites = DELVES
+            .iter()
+            .filter(|def| def.realm == crate::bosses::REALM_HEARTHWAKE)
+            .count();
+        assert_eq!(hearthwake_sites, 10, "one Hearthwake delve per land biome");
+        assert_eq!(DELVES.len(), REALMS.len() + 9);
         let mut realms_seen = HashSet::new();
+        let mut hearthwake_biomes = HashSet::new();
         let mut ids = HashSet::new();
         for def in DELVES {
             assert!(ids.insert(def.id), "duplicate delve id {}", def.id);
-            assert!(realms_seen.insert(def.realm), "duplicate delve realm {}", def.realm);
+            if def.realm == crate::bosses::REALM_HEARTHWAKE {
+                let pos = Vec2::new(def.site_pos[0] as f32, def.site_pos[1] as f32);
+                let nearest = crate::realm_hearthwake::world::LAND_BIOMES
+                    .iter()
+                    .min_by(|a, b| {
+                        let ca = Vec2::new(a.center[0] as f32, a.center[1] as f32);
+                        let cb = Vec2::new(b.center[0] as f32, b.center[1] as f32);
+                        (pos - ca)
+                            .magnitude_squared()
+                            .total_cmp(&(pos - cb).magnitude_squared())
+                    })
+                    .expect("hearthwake biome");
+                assert!(
+                    hearthwake_biomes.insert(nearest.id),
+                    "{} does not sit in a new Hearthwake biome",
+                    def.id
+                );
+                let c = Vec2::new(nearest.center[0] as f32, nearest.center[1] as f32);
+                assert!(
+                    (pos - c).magnitude() <= nearest.radius as f32,
+                    "{} is outside its Hearthwake biome",
+                    def.id
+                );
+            } else {
+                assert!(
+                    realms_seen.insert(def.realm),
+                    "duplicate delve realm {}",
+                    def.realm
+                );
+            }
             let realm = realm_def(def.realm).expect("delve realm exists");
             assert!(!def.name.is_empty());
             assert_eq!(def.marker_pos, def.site_pos);
@@ -1720,6 +1847,29 @@ mod tests {
                 "{} has no delve site",
                 realm.name
             );
+        }
+        assert_eq!(hearthwake_biomes.len(), 10, "all ten Hearthwake biomes have a delve");
+        let mut tiers: Vec<usize> = DELVES
+            .iter()
+            .filter(|def| def.realm == crate::bosses::REALM_HEARTHWAKE)
+            .filter_map(|def| dungeon_for_delve(def.id))
+            .map(|dungeon| dungeon_floor_count(dungeon))
+            .filter(|floors| HEARTHWAKE_DELVE_FLOOR_TIERS.contains(floors))
+            .collect();
+        tiers.sort_unstable();
+        tiers.dedup();
+        assert_eq!(tiers, HEARTHWAKE_DELVE_FLOOR_TIERS);
+        for def in DELVES {
+            if def.realm == crate::bosses::REALM_HEARTHWAKE {
+                let dungeon = dungeon_for_delve(def.id)
+                    .expect("every Hearthwake delve hosts a dungeon");
+                assert_eq!(dungeon.realm, def.realm);
+                assert!(
+                    HEARTHWAKE_DELVE_FLOOR_TIERS.contains(&dungeon_floor_count(dungeon)),
+                    "{} has floor tier outside 3/10/20/50/200",
+                    def.id
+                );
+            }
         }
     }
 

@@ -154,5 +154,12 @@
             start: 0,
             end: 564479,
         ),
+        (
+            path: "voxygen.audio.ambience.hearthwake_ambient_loop",
+            tag: HearthwakeAmbient,
+            looping: true,
+            start: 0,
+            end: 480000,
+        ),
     ]
 )

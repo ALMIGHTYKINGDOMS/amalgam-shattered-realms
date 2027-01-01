@@ -11,7 +11,7 @@ pub use common::realm_hearthwake::world::HEARTHWAKE_REALM_ID;
 use common::{
     bosses::{BOSSES, REALM_PORTALS, realm_mob_drops, realm_mob_name_content},
     calendar::Calendar,
-    comp::{Alignment, Content, misc::PortalData},
+    comp::misc::PortalData,
     generation::{EntityInfo, EntitySpawn, SpecialEntity},
     lottery::LootSpec,
     realm_blocks,
@@ -20,7 +20,7 @@ use common::{
             BuiltPortalFrameSite, CAVE_BIOMES, CaveBiomeDef, HEARTHWAKE_PLACES, HearthBiomeDef,
             HearthPlaceDef, HearthPlaceKind, HearthTerrainLayer, LAND_BIOMES, SKY_ISLANDS,
             SkyIslandDef, biome_mob_set, hearthwake_contains, hearthwake_named_block,
-            hearthwake_terrain_block, realm,
+            hearthwake_shape_height, hearthwake_terrain_block, realm,
         },
     },
     resources::{Secs, TimeOfDay},
@@ -100,57 +100,6 @@ fn set_in_chunk(
     }
 }
 
-fn shape_height(biome: &HearthBiomeDef, wpos: Vec2<i32>, center: Vec2<i32>) -> (i32, bool) {
-    let shape = biome.shape;
-    let max_h = shape.height();
-    if max_h <= 0 {
-        return (0, false);
-    }
-    let dist = (wpos - center).map(|e| e as f32).magnitude();
-    let hash = hash_u32(
-        (wpos.x as u32).wrapping_mul(73_856_093)
-            ^ (wpos.y as u32).wrapping_mul(19_349_663)
-            ^ id_seed(biome.id),
-    );
-    let noise = ((hash & 0xffff) as f32 / 65_535.0) * 2.0 - 1.0;
-    let fine = (((hash >> 16) & 0xff) as f32 / 255.0) * 2.0 - 1.0;
-    let raw = ((noise * 0.65 + fine * 0.35) * 0.5 + 0.5).clamp(0.0, 1.0);
-    let mut h = (raw * max_h as f32 * (0.45 + shape.roughness() * 0.55)).round() as i32;
-    let mut water = false;
-    match shape {
-        common::realm_hearthwake::world::HearthTerrainShape::RiverValley => {
-            let bend = ((dist / 18.0) * 2.2).sin() * 6.0;
-            let across = ((wpos.y - center.y) as f32 - bend).abs();
-            if across < 5.0 {
-                h = -1;
-                water = true;
-            } else {
-                h = h.min(2);
-            }
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::VolcanicRidge => {
-            let cone = (1.0 - dist / biome.radius.max(1) as f32).max(0.0);
-            h += (cone * 12.0).round() as i32;
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::SeaCliffs => {
-            if dist > biome.radius as f32 * 0.62 {
-                h += 5;
-            }
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::TerracedFarmland => {
-            h = (h / 2) * 2;
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::Wetland => {
-            if raw < 0.32 {
-                h = -1;
-                water = true;
-            }
-        },
-        _ => {},
-    }
-    (h, water)
-}
-
 fn nearest_land_biome(wpos: Vec2<i32>) -> &'static HearthBiomeDef {
     LAND_BIOMES
         .iter()
@@ -180,7 +129,7 @@ fn paint_land_biome_columns(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>, chunk_
             };
             let base = ground_z(&col);
             let (h, water) = if (wpos - center).magnitude_squared() <= biome.radius * biome.radius {
-                shape_height(biome, wpos, center)
+                hearthwake_shape_height(biome, wpos)
             } else {
                 (0, false)
             };
@@ -335,7 +284,7 @@ fn spawn_land_biome_mobs(
                     continue;
                 };
                 let base = ground_z(&col);
-                let (h, water) = shape_height(&biome, pos2, center);
+                let (h, water) = hearthwake_shape_height(&biome, pos2);
                 if water {
                     continue;
                 }
@@ -1065,60 +1014,15 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
     }
 }
 
-fn place_villager_offsets(kind: HearthPlaceKind) -> &'static [(i32, i32)] {
-    match kind {
-        HearthPlaceKind::Village => &[(-3, 0), (3, 0), (0, 3), (0, -3)],
-        HearthPlaceKind::Town => &[
-            (-5, -4), (5, -4), (-5, 4), (5, 4), (-3, 0), (3, 0), (0, 5), (0, -5),
-        ],
-        HearthPlaceKind::Capital => &[
-            (-6, -4), (6, -4), (-6, 4), (6, 4), (-3, 0), (3, 0), (0, 6), (0, -6),
-            (-10, 0), (10, 0), (-4, 8), (4, 8),
-        ],
-    }
-}
-
-fn spawn_hearthwake_villager(
-    canvas: &mut Canvas,
-    pos2: Vec2<i32>,
-    z: f32,
-    variant: usize,
-    chunk_wpos2d: Vec2<i32>,
-    chunk_size: Vec2<i32>,
-    rng: &mut impl Rng,
-    time: Option<&(TimeOfDay, Calendar)>,
-) {
-    if !in_chunk(pos2, chunk_wpos2d, chunk_size) {
-        return;
-    }
-    const VILLAGER_MOBS: [&str; 4] = [
-        "hearthwake_goblin_ruffian",
-        "hearthwake_goblin_thug",
-        "hearthwake_mugger",
-        "hearthwake_logger",
-    ];
-    let mob_id = VILLAGER_MOBS[variant % VILLAGER_MOBS.len()];
-    let Some(mob) = realm().mobs.iter().find(|mob| mob.id == mob_id) else {
-        return;
-    };
-    let pos = Vec3::new(pos2.x as f32 + 0.5, pos2.y as f32 + 0.5, z + 0.1);
-    let mut entity = EntityInfo::at(pos).with_asset_expect(mob.entity_config, rng, time);
-    entity.name = Some(Content::Plain("Hearthwake Villager".to_owned()));
-    entity.alignment = Alignment::Npc;
-    entity.overworld_art = Some(mob.id.to_owned());
-    entity.aggro_range_multiplier = 0.0;
-    entity.idle_wander_factor = 0.6;
-    entity.scale = mob.scale;
-    canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
-}
-
-/// Build Hearthwake's village, town and capital with realm blocks and realm
-/// villager models. Called after overworld places and before boss landmarks.
+/// Build Hearthwake's village, town and capital with realm blocks. Called after
+/// overworld places and before boss landmarks. The server villager system spawns
+/// the people from `common::villagers::hearthwake_place_infos` with jobs and
+/// Hearthwake realm clothes when a player comes near.
 pub fn apply_hearthwake_places_to(
     canvas: &mut Canvas,
     chunk_wpos2d: Vec2<i32>,
-    rng: &mut impl Rng,
-    time: Option<&(TimeOfDay, Calendar)>,
+    _rng: &mut impl Rng,
+    _time: Option<&(TimeOfDay, Calendar)>,
 ) {
     let area = canvas.area();
     let chunk_size = Vec2::new(area.size().w as i32, area.size().h as i32);
@@ -1140,19 +1044,6 @@ pub fn apply_hearthwake_places_to(
             kind: place.kind,
         };
         builder.build(&place);
-        drop(builder);
-        for (index, (dx, dy)) in place_villager_offsets(place.kind).iter().enumerate() {
-            spawn_hearthwake_villager(
-                canvas,
-                center + Vec2::new(*dx, *dy),
-                base_z as f32,
-                index,
-                chunk_wpos2d,
-                chunk_size,
-                rng,
-                time,
-            );
-        }
     }
 }
 
