@@ -222,6 +222,19 @@ pub enum AmbienceChannelTag {
     Thunder,
     RiverLoud,
     RiverQuiet,
+    ForestBirds1,
+    ForestBirds2,
+    ForestBirds3,
+    ForestBirds4,
+    MountainWind,
+    LakeWater,
+    CaveDrips,
+    CaveRumble,
+    VillageChatter,
+    MarketChatter,
+    Crickets,
+    SnowHush,
+    StormWind,
 }
 
 /// An AmbienceChannel uses a non-positional audio sink designed to play sounds
