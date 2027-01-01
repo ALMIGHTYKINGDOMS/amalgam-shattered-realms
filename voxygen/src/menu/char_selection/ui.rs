@@ -140,6 +140,27 @@ image_ids_ice! {
     }
 }
 
+/// Pick the live portrait asset for a character from its body species/type.
+fn species_portrait(imgs: &Imgs, body: &comp::Body) -> ui::GraphicId {
+    match body {
+        comp::Body::Humanoid(body) => match (body.species, body.body_type) {
+            (humanoid::Species::Human, humanoid::BodyType::Female) => imgs.human_f,
+            (humanoid::Species::Orc, humanoid::BodyType::Male) => imgs.orc_m,
+            (humanoid::Species::Orc, humanoid::BodyType::Female) => imgs.orc_f,
+            (humanoid::Species::Dwarf, humanoid::BodyType::Male) => imgs.dwarf_m,
+            (humanoid::Species::Dwarf, humanoid::BodyType::Female) => imgs.dwarf_f,
+            (humanoid::Species::Draugr, humanoid::BodyType::Male) => imgs.draugr_m,
+            (humanoid::Species::Draugr, humanoid::BodyType::Female) => imgs.draugr_f,
+            (humanoid::Species::Elf, humanoid::BodyType::Male) => imgs.elf_m,
+            (humanoid::Species::Elf, humanoid::BodyType::Female) => imgs.elf_f,
+            (humanoid::Species::Danari, humanoid::BodyType::Male) => imgs.danari_m,
+            (humanoid::Species::Danari, humanoid::BodyType::Female) => imgs.danari_f,
+            _ => imgs.human_m,
+        },
+        _ => imgs.human_m,
+    }
+}
+
 pub enum Event {
     Logout,
     Play(CharacterId),
@@ -466,7 +487,7 @@ impl Controls {
             Some(
                 Container::new(
                     Container::new(Row::with_children(vec![warning.into()]).width(Length::Fill))
-                        .style(style::container::Style::color(Rgba::new(0, 0, 0, 217)))
+                        .style(style::container::Style::color(crate::ui::brand::OVERLAY_PANEL))
                         .padding(12)
                         .width(Length::Fill)
                         .center_x(),
@@ -561,7 +582,7 @@ impl Controls {
                     .spacing(5)
                     .align_items(Align::Center),
                 )
-                .style(style::container::Style::color(Rgba::new(0, 0, 0, 217)))
+                .style(style::container::Style::color(crate::ui::brand::OVERLAY_PANEL))
                 .padding(12)
                 .center_x()
                 .center_y()
@@ -663,21 +684,33 @@ impl Controls {
                                     AspectRatioContainer::new(
                                         Button::new(
                                             select_button,
-                                            Column::with_children(vec![
-                                                Text::new(&character.character.alias)
-                                                    .size(fonts.cyri.scale(26))
-                                                    .into(),
-                                                Text::new(character.location.as_ref().map_or_else(
-                                                    || {
-                                                        i18n.get_msg(
-                                                            "char_selection-uncanny_valley",
-                                                        )
-                                                        .into_owned()
-                                                    },
-                                                    |c| i18n.get_content(c),
+                                            Row::with_children(vec![
+                                                Image::new(species_portrait(
+                                                    imgs,
+                                                    &character.body,
                                                 ))
+                                                .width(Length::Units(44))
+                                                .height(Length::Units(44))
                                                 .into(),
-                                            ]),
+                                                Column::with_children(vec![
+                                                    Text::new(&character.character.alias)
+                                                        .size(fonts.cyri.scale(26))
+                                                        .into(),
+                                                    Text::new(character.location.as_ref().map_or_else(
+                                                        || {
+                                                            i18n.get_msg(
+                                                                "char_selection-uncanny_valley",
+                                                            )
+                                                            .into_owned()
+                                                        },
+                                                        |c| i18n.get_content(c),
+                                                    ))
+                                                    .into(),
+                                                ])
+                                                .into(),
+                                            ])
+                                            .spacing(8)
+                                            .align_items(Align::Center),
                                         )
                                         .padding(10)
                                         .style(

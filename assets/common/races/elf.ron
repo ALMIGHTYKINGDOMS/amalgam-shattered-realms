@@ -1,6 +1,7 @@
 (
     id: "elf",
     name: "Elf",
+    origin: "The Silverwood",
     description: "Quick and attuned to magic. Elves have more energy and speed, but less health.",
     modifiers: (
         health: -0.04,

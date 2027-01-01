@@ -1,6 +1,7 @@
 (
     id: "danari",
     name: "Danari",
+    origin: "The Sunlit Isles",
     description: "Small, fast and clever. Danari run faster and have more energy, but are frail.",
     modifiers: (
         health: -0.06,

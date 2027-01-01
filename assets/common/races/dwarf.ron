@@ -1,6 +1,7 @@
 (
     id: "dwarf",
     name: "Dwarf",
+    origin: "The Deep Halls of Khazad",
     description: "Sturdy and stubborn. Dwarves have more health and defence, but move slower.",
     modifiers: (
         health: 0.10,

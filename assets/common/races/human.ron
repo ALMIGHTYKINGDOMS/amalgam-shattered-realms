@@ -1,6 +1,7 @@
 (
     id: "human",
     name: "Human",
+    origin: "The Green Realm",
     description: "Balanced and adaptable. Humans gain a little of every stat and make good leaders.",
     modifiers: (
         health: 0.05,

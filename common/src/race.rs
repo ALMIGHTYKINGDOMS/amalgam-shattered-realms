@@ -183,6 +183,9 @@ pub struct RaceDef {
     /// Race id, e.g. `human`. Must match the asset file name.
     pub id: String,
     pub name: String,
+    /// Homeland or realm the race comes from.
+    #[serde(default)]
+    pub origin: String,
     pub description: String,
     pub modifiers: RaceModifiers,
     pub passive: RacePassive,
@@ -233,6 +236,9 @@ impl RaceRegistry {
             }
             if def.name.trim().is_empty() {
                 return Err(format!("Race '{}' has an empty name", def.id));
+            }
+            if def.origin.trim().is_empty() {
+                return Err(format!("Race '{}' has an empty origin", def.id));
             }
             if def.description.trim().is_empty() {
                 return Err(format!("Race '{}' has an empty description", def.id));

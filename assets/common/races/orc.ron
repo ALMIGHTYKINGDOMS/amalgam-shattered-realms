@@ -1,6 +1,7 @@
 (
     id: "orc",
     name: "Orc",
+    origin: "The Shattered Steppe",
     description: "Strong and tough. Orcs hit hard and take hits well, but have less energy.",
     modifiers: (
         health: 0.12,
