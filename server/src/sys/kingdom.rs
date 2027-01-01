@@ -4,19 +4,21 @@ use std::collections::{HashMap, HashSet};
 
 use common::{
     comp::{
-        Agent, Energy, Health, Inventory, Player, Pos,
+        Agent, ChatType, Content, Energy, Health, Inventory, Item, Player, Pos,
         agent::Target,
     },
     event::{
         CreateKingdomCaravanEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
         CreateKingdomWarHostEvent, EventBus,
     },
-    kingdom::{ArmyPhase, PortalTarget},
+    kingdom::{ArmyPhase, PortalTarget, REALM_DEFENSE_POWER_PER_PLAYER},
+    realm_portals::realm_display_name,
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
+use common_net::msg::ServerGeneral;
 use common_state::BlockChange;
 use specs::{Entities, Entity as EcsEntity, Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
 use vek::Vec3;
@@ -34,6 +36,7 @@ const PRESENCE_RADIUS: f32 = 512.0;
 #[derive(Default)]
 pub struct Sys {
     last_war_host_step: Option<f64>,
+    warned_hosts: HashSet<common::uuid::Uuid>,
 }
 
 impl<'a> System<'a> for Sys {
@@ -51,7 +54,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Uid>,
         WriteStorage<'a, Health>,
         WriteStorage<'a, Energy>,
-        ReadStorage<'a, Inventory>,
+        WriteStorage<'a, Inventory>,
         WriteStorage<'a, Pos>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, BlockChange>,
@@ -78,7 +81,7 @@ impl<'a> System<'a> for Sys {
             uids,
             mut healths,
             mut energies,
-            inventories,
+            mut inventories,
             mut positions,
             mut agents,
             mut block_change,
@@ -113,6 +116,92 @@ impl<'a> System<'a> for Sys {
                 })
                 .collect();
             war_hosts_changed = kingdoms.advance_realm_war_hosts(day, &portals);
+
+            // Warn every online player when a war host enters a realm, then
+            // let players near the contested site fight it step by step.
+            let fighting: Vec<(common::uuid::Uuid, String, String, u32, Vec3<f32>)> = kingdoms
+                .realm_wars()
+                .hosts
+                .iter()
+                .filter(|host| {
+                    host.phase == common::kingdom::WarHostPhase::InRealm && host.troops > 0
+                })
+                .map(|host| {
+                    (
+                        host.id,
+                        host.kingdom_name.clone(),
+                        host.realm.clone(),
+                        host.troops,
+                        host.pos,
+                    )
+                })
+                .collect();
+            for (host_id, kingdom_name, realm, troops, _) in &fighting {
+                if job.own.warned_hosts.insert(*host_id) {
+                    let warning = format!(
+                        "Warning: the {} war host entered {} with {} troops! Defend the realm site or the realm will be lost.",
+                        kingdom_name,
+                        realm_display_name(realm),
+                        troops
+                    );
+                    for (entity, _, _) in (&entities, &players, &positions).join() {
+                        if let Some(client) = clients.get(entity) {
+                            client.send_fallible(ServerGeneral::server_msg(
+                                ChatType::CommandInfo,
+                                Content::Plain(warning.clone()),
+                            ));
+                        }
+                    }
+                }
+            }
+            let online: Vec<(EcsEntity, Vec3<f32>)> = (&entities, &players, &positions)
+                .join()
+                .map(|(entity, _, pos)| (entity, pos.0))
+                .collect();
+            for (_, _, realm, _, host_pos) in &fighting {
+                for (entity, pos) in &online {
+                    if pos.distance_squared(*host_pos) > 24.0 * 24.0 {
+                        continue;
+                    }
+                    let Some(outcome) = kingdoms.player_defend_realm(
+                        realm,
+                        REALM_DEFENSE_POWER_PER_PLAYER,
+                        day,
+                    ) else {
+                        break;
+                    };
+                    let msg = if outcome.host_defeated {
+                        format!(
+                            "You defeated the invading host in {}! Reward: {} coins.",
+                            realm_display_name(&outcome.realm),
+                            outcome.reward_coins
+                        )
+                    } else {
+                        format!(
+                            "You pushed the invading host back in {} ({} troops left). Reward: {} coins.",
+                            realm_display_name(&outcome.realm),
+                            outcome.troops_left,
+                            outcome.reward_coins
+                        )
+                    };
+                    if let Ok(mut item) = Item::new_from_asset("common.items.utility.coins") {
+                        let _ = item.set_amount(outcome.reward_coins.min(u64::from(u32::MAX)) as u32);
+                        if let Some(inventory) = inventories.get_mut(*entity) {
+                            let _ = inventory.push(item);
+                        }
+                    }
+                    if let Some(client) = clients.get(*entity) {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::Plain(msg),
+                        ));
+                    }
+                    if outcome.host_defeated {
+                        break;
+                    }
+                }
+            }
+            war_hosts_changed |= !fighting.is_empty();
         }
         for (entity, player, inventory) in (&entities, &players, &inventories).join() {
             let Some(mut health) = healths.get_mut(entity) else {

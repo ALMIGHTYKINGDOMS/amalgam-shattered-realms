@@ -3961,6 +3961,34 @@ impl KingdomManager {
         true
     }
 
+    /// A player defends a realm site contested by an active war host. Returns
+    /// the fight outcome and reward, and logs the defense for both kingdoms.
+    pub fn player_defend_realm(
+        &mut self,
+        realm_id: &str,
+        power: u32,
+        day: u64,
+    ) -> Option<common::kingdom::RealmDefenseOutcome> {
+        let outcome = self.realm_wars.defend_realm_site(realm_id, power)?;
+        let detail = format!(
+            "{} defense of {}: host {} at {} troops left",
+            if outcome.host_defeated { "Defeated" } else { "Pushed back" },
+            realm_display_name(&outcome.realm),
+            outcome.host_kingdom_id,
+            outcome.troops_left
+        );
+        if outcome.host_defeated {
+            if let Some(defender) = self.kingdom_by_id_mut(outcome.host_kingdom_id) {
+                defender.push_log(day, KingdomLogKind::RealmLost, detail);
+            }
+            if let Some(uid) = self.war_host_entities.remove(&outcome.host_id) {
+                self.pending_war_host_despawns.push(uid);
+            }
+        }
+        self.save_best_effort();
+        Some(outcome)
+    }
+
     /// Drop realm war state for a kingdom that disbanded or lost its last claim.
     fn cleanup_realm_wars_for_kingdom(&mut self, kingdom_id: Uuid) {
         for host_id in self.realm_wars.remove_kingdom(kingdom_id) {

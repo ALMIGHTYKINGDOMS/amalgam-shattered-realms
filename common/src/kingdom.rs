@@ -4521,6 +4521,24 @@ pub struct RealmWars {
     pub controls: Vec<RealmControl>,
 }
 
+/// Defense power one player adds to a realm site in a single fight step.
+pub const REALM_DEFENSE_POWER_PER_PLAYER: u32 = 24;
+/// Coins paid to a player who drives an invading host out of the realm.
+pub const REALM_DEFENSE_REWARD_COINS: u64 = 60;
+/// Coins paid for a partial defensive step while the host still fights.
+pub const REALM_DEFENSE_PARTIAL_COINS: u64 = 15;
+
+/// Result of a player defending a realm site against a war host.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RealmDefenseOutcome {
+    pub realm: String,
+    pub host_id: Uuid,
+    pub host_kingdom_id: Uuid,
+    pub troops_left: u32,
+    pub host_defeated: bool,
+    pub reward_coins: u64,
+}
+
 /// Find a realm id from a command word, realm id, or display name.
 pub fn realm_id_from_arg(arg: &str) -> Option<&'static str> {
     let trimmed = arg.trim();
@@ -4727,6 +4745,42 @@ impl RealmWars {
         };
         self.hosts.push(host.clone());
         Ok(host)
+    }
+
+    /// A player fights an invading host inside a realm site. The player's
+    /// defense power kills host troops; driving the host to zero defeats it
+    /// and pays the full reward, while a partial step pays a smaller reward.
+    /// Returns `None` when no hostile host is currently fighting in the realm.
+    pub fn defend_realm_site(
+        &mut self,
+        realm_id: &str,
+        power: u32,
+    ) -> Option<RealmDefenseOutcome> {
+        let index = self.hosts.iter().position(|host| {
+            host.realm == realm_id && host.phase == WarHostPhase::InRealm && host.troops > 0
+        })?;
+        let host = &mut self.hosts[index];
+        let losses = (power.max(1) / REALM_WAR_ATTACK_PER_TROOP).max(1);
+        host.troops = host.troops.saturating_sub(losses);
+        let host_defeated = host.troops == 0;
+        if host_defeated {
+            host.phase = WarHostPhase::Defeated;
+            host.last_repelled = Some("realm defenders".to_string());
+        } else {
+            host.last_repelled = Some("realm defenders".to_string());
+        }
+        Some(RealmDefenseOutcome {
+            realm: host.realm.clone(),
+            host_id: host.id,
+            host_kingdom_id: host.kingdom_id,
+            troops_left: host.troops,
+            host_defeated,
+            reward_coins: if host_defeated {
+                REALM_DEFENSE_REWARD_COINS
+            } else {
+                REALM_DEFENSE_PARTIAL_COINS
+            },
+        })
     }
 
     /// Advance every marching and fighting host by one step. Marching hosts
@@ -5625,6 +5679,47 @@ mod tests {
             entry,
             exit,
         }
+    }
+
+    #[test]
+    fn player_defends_realm_site_for_partial_and_full_reward() {
+        let mut wars = RealmWars::default();
+        let host_id = Uuid::new_v4();
+        wars.hosts.push(WarHost {
+            id: host_id,
+            kingdom_id: Uuid::new_v4(),
+            kingdom_name: "Raiders".to_string(),
+            captain: "Captain".to_string(),
+            realm: "hearthwake_reach".to_string(),
+            phase: WarHostPhase::InRealm,
+            troops: 8,
+            start_troops: 8,
+            pos: Vec3::new(100.0, 80.0, 65.0),
+            entry: None,
+            exit: None,
+            claimed: Vec::new(),
+            day_raised: 1,
+            day_conquered: None,
+            locked_warned: false,
+            last_repelled: None,
+        });
+        assert!(wars.defend_realm_site("broken_throne", 24).is_none());
+        let first = wars
+            .defend_realm_site("hearthwake_reach", REALM_DEFENSE_POWER_PER_PLAYER)
+            .expect("first defense step");
+        assert_eq!(first.host_id, host_id);
+        assert_eq!(first.troops_left, 4);
+        assert!(!first.host_defeated);
+        assert_eq!(first.reward_coins, REALM_DEFENSE_PARTIAL_COINS);
+        assert_eq!(wars.hosts[0].phase, WarHostPhase::InRealm);
+        let second = wars
+            .defend_realm_site("hearthwake_reach", REALM_DEFENSE_POWER_PER_PLAYER)
+            .expect("second defense step");
+        assert_eq!(second.troops_left, 0);
+        assert!(second.host_defeated);
+        assert_eq!(second.reward_coins, REALM_DEFENSE_REWARD_COINS);
+        assert_eq!(wars.hosts[0].phase, WarHostPhase::Defeated);
+        assert!(wars.defend_realm_site("hearthwake_reach", 24).is_none());
     }
 
     #[test]
