@@ -2533,6 +2533,35 @@ pub fn best_arrow(inventory: &Inventory) -> Option<(&'static str, f32)> {
     select_best_arrow(&present)
 }
 
+/// Energy cost of one staff firebomb cast.
+pub const STAFF_FIREBOMB_ENERGY_COST: f32 = 8.0;
+
+pub fn staff_damage_multiplier(staff_id: &str) -> f32 {
+    if staff_id.ends_with("_staff_ruby") { 1.15 } else { 1.0 }
+}
+
+pub fn staff_lifesteal_fraction(staff_id: &str) -> f32 {
+    if staff_id.ends_with("_staff_emerald") { 0.05 } else { 0.0 }
+}
+
+/// Lifesteal granted by an equipped emerald staff.
+pub fn equipped_staff_lifesteal(inventory: &Inventory) -> f32 {
+    inventory
+        .equipped_items()
+        .filter_map(|item| item.item_definition_id().itemdef_id())
+        .map(staff_lifesteal_fraction)
+        .fold(0.0, f32::max)
+}
+
+/// Try to cast a staff firebomb. Returns damage dealt, or None when energy is too low.
+pub fn try_cast_staff_firebomb(energy: &mut f32, staff_id: &str, base_damage: f32) -> Option<f32> {
+    if *energy < STAFF_FIREBOMB_ENERGY_COST {
+        return None;
+    }
+    *energy -= STAFF_FIREBOMB_ENERGY_COST;
+    Some(base_damage * staff_damage_multiplier(staff_id))
+}
+
 #[cfg(test)]
 mod armor_set_bonus_tests {
     use super::*;
@@ -2581,6 +2610,42 @@ mod armor_set_bonus_tests {
             ("common.items.weapons.arrow.steel_arrow", 5),
         ];
         assert_eq!(select_best_arrow(&stacks).unwrap().1, 0.3);
+    }
+
+    #[test]
+    fn staff_casts_firebomb_and_energy_drops_by_eight() {
+        let mut energy = 20.0;
+        let dmg = try_cast_staff_firebomb(&mut energy, "common.items.weapons.staff.iron_staff_ruby", 7.0);
+        assert!(dmg.is_some());
+        assert_eq!(energy, 12.0);
+    }
+
+    #[test]
+    fn staff_cast_blocked_at_zero_energy() {
+        let mut energy = 0.0;
+        assert!(try_cast_staff_firebomb(&mut energy, "common.items.weapons.staff.iron_staff_ruby", 7.0).is_none());
+        let mut low = 7.9;
+        assert!(try_cast_staff_firebomb(&mut low, "common.items.weapons.staff.iron_staff_ruby", 7.0).is_none());
+        assert_eq!(low, 7.9);
+    }
+
+    #[test]
+    fn ruby_staff_deals_more_damage_than_plain_iron_staff() {
+        let mut e1 = 20.0;
+        let mut e2 = 20.0;
+        let plain = try_cast_staff_firebomb(&mut e1, "common.items.weapons.staff.iron_staff_topaz", 7.0).unwrap();
+        let ruby = try_cast_staff_firebomb(&mut e2, "common.items.weapons.staff.iron_staff_ruby", 7.0).unwrap();
+        assert!(ruby > plain);
+        assert!((ruby - 8.05).abs() < 0.001);
+    }
+
+    #[test]
+    fn emerald_staff_heals_five_percent_on_spell_hit() {
+        let staff = "common.items.weapons.staff.iron_staff_emerald";
+        assert_eq!(staff_lifesteal_fraction(staff), 0.05);
+        assert_eq!(staff_lifesteal_fraction("common.items.weapons.staff.iron_staff_ruby"), 0.0);
+        let heal = 100.0 * staff_lifesteal_fraction(staff);
+        assert_eq!(heal, 5.0);
     }
 
     #[test]

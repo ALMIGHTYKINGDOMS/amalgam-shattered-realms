@@ -238,7 +238,9 @@ impl ServerEvent for HealthChangeEvent {
                 && let Some(inv) = data.inventories.get(attacker)
                 && let Some(set) = combat::equipped_armor_set(inv)
             {
-                let heal = combat::lifesteal_heal_amount(-ev.change.amount, Some(set));
+                let set_frac = combat::set_lifesteal_fraction(set);
+                let frac = set_frac.max(combat::equipped_staff_lifesteal(inv));
+                let heal = -ev.change.amount * frac;
                 if heal > 0.0
                     && let Some(mut attacker_health) = data.healths.get_mut(attacker)
                 {
