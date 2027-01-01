@@ -6,9 +6,12 @@
         model_file: "assets/voxygen/voxel/npc/navy/pirate_king.vox",
         texture: "npc.navy.pirate_king.diffuse",
         texture_file: "assets/voxygen/texture/navy/pirate_king.png",
-        animation_set: "navy.pirate_king.duel",
-        sounds: ["voxygen.audio.sfx.navy.pirate_king_roar"],
-        sound_files: ["assets/voxygen/audio/sfx/navy/pirate_king_roar.ogg"],
+        animation_file: "assets/common/navy/animations/pirate_king.ron"
+        animation_set: "navy.pirate_king"
+        animations: ["idle", "move", "attack", "hit", "death"]
+        icon_file: "assets/voxygen/element/items/navy/pirate_king.png",
+        sounds: ["voxygen.audio.sfx.navy.pirate_king_theme", "voxygen.audio.sfx.navy.crew_shout"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg", "assets/voxygen/audio/sfx/navy/crew_shout.ogg"],
         phases: ["raid", "duel", "last_stand"],
         flagship: "Galleon",
         drops: [

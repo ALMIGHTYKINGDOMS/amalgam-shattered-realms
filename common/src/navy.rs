@@ -54,6 +54,76 @@ pub const MERMAID_PULL_SPEED: f32 = 1.6;
 pub const MERMAID_GRAB_RANGE: f32 = 3.0;
 /// Distance a sea serpent follows behind a ship.
 pub const SERPENT_FOLLOW_DISTANCE: f32 = 12.0;
+/// Every navy model has its own animation set with these five clips.
+pub const NAVY_ANIMATION_CLIPS: [&str; 5] = ["idle", "move", "attack", "hit", "death"];
+
+/// Presentation files of one generated navy model. Each model has its own VOX,
+/// texture sheet, animation set and portrait/drop icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NavyArtEntry {
+    pub id: &'static str,
+    pub model_file: &'static str,
+    pub texture_file: &'static str,
+    pub animation_file: &'static str,
+    pub icon_file: &'static str,
+    pub primary_color: [u8; 3],
+}
+
+/// All generated navy models: three ships, three night-sea entities, the five
+/// harbour workers and the Pirate King.
+pub const NAVY_ART: [NavyArtEntry; 12] = [
+    NavyArtEntry { id: "ship_sloop", model_file: "assets/voxygen/voxel/npc/navy/ship_sloop.vox", texture_file: "assets/voxygen/texture/navy/ship_sloop.png", animation_file: "assets/common/navy/animations/ship_sloop.ron", icon_file: "assets/voxygen/element/items/navy/ship_sloop.png", primary_color: [40, 90, 170] },
+    NavyArtEntry { id: "ship_trade_cog", model_file: "assets/voxygen/voxel/npc/navy/ship_trade_cog.vox", texture_file: "assets/voxygen/texture/navy/ship_trade_cog.png", animation_file: "assets/common/navy/animations/ship_trade_cog.ron", icon_file: "assets/voxygen/element/items/navy/ship_trade_cog.png", primary_color: [48, 120, 70] },
+    NavyArtEntry { id: "ship_warship", model_file: "assets/voxygen/voxel/npc/navy/ship_warship.vox", texture_file: "assets/voxygen/texture/navy/ship_warship.png", animation_file: "assets/common/navy/animations/ship_warship.ron", icon_file: "assets/voxygen/element/items/navy/ship_warship.png", primary_color: [170, 40, 40] },
+    NavyArtEntry { id: "ghost_ship", model_file: "assets/voxygen/voxel/npc/navy/ghost_ship.vox", texture_file: "assets/voxygen/texture/navy/ghost_ship.png", animation_file: "assets/common/navy/animations/ghost_ship.ron", icon_file: "assets/voxygen/element/items/navy/ghost_ship.png", primary_color: [100, 230, 240] },
+    NavyArtEntry { id: "mermaid", model_file: "assets/voxygen/voxel/npc/navy/mermaid.vox", texture_file: "assets/voxygen/texture/navy/mermaid.png", animation_file: "assets/common/navy/animations/mermaid.ron", icon_file: "assets/voxygen/element/items/navy/mermaid.png", primary_color: [60, 180, 170] },
+    NavyArtEntry { id: "sea_serpent", model_file: "assets/voxygen/voxel/npc/navy/sea_serpent.vox", texture_file: "assets/voxygen/texture/navy/sea_serpent.png", animation_file: "assets/common/navy/animations/sea_serpent.ron", icon_file: "assets/voxygen/element/items/navy/sea_serpent.png", primary_color: [54, 150, 92] },
+    NavyArtEntry { id: "pirate_king", model_file: "assets/voxygen/voxel/npc/navy/pirate_king.vox", texture_file: "assets/voxygen/texture/navy/pirate_king.png", animation_file: "assets/common/navy/animations/pirate_king.ron", icon_file: "assets/voxygen/element/items/navy/pirate_king.png", primary_color: [210, 170, 70] },
+    NavyArtEntry { id: "dockmaster", model_file: "assets/voxygen/voxel/npc/navy/harbour/dockmaster.vox", texture_file: "assets/voxygen/texture/navy/dockmaster.png", animation_file: "assets/common/navy/animations/dockmaster.ron", icon_file: "assets/voxygen/element/items/navy/dockmaster.png", primary_color: [30, 52, 92] },
+    NavyArtEntry { id: "shipwright", model_file: "assets/voxygen/voxel/npc/navy/harbour/shipwright.vox", texture_file: "assets/voxygen/texture/navy/shipwright.png", animation_file: "assets/common/navy/animations/shipwright.ron", icon_file: "assets/voxygen/element/items/navy/shipwright.png", primary_color: [120, 84, 48] },
+    NavyArtEntry { id: "quartermaster", model_file: "assets/voxygen/voxel/npc/navy/harbour/quartermaster.vox", texture_file: "assets/voxygen/texture/navy/quartermaster.png", animation_file: "assets/common/navy/animations/quartermaster.ron", icon_file: "assets/voxygen/element/items/navy/quartermaster.png", primary_color: [48, 96, 64] },
+    NavyArtEntry { id: "harbour_watch", model_file: "assets/voxygen/voxel/npc/navy/harbour/harbour_watch.vox", texture_file: "assets/voxygen/texture/navy/harbour_watch.png", animation_file: "assets/common/navy/animations/harbour_watch.ron", icon_file: "assets/voxygen/element/items/navy/harbour_watch.png", primary_color: [150, 40, 40] },
+    NavyArtEntry { id: "tavern_keeper", model_file: "assets/voxygen/voxel/npc/navy/harbour/tavern_keeper.vox", texture_file: "assets/voxygen/texture/navy/tavern_keeper.png", animation_file: "assets/common/navy/animations/tavern_keeper.ron", icon_file: "assets/voxygen/element/items/navy/tavern_keeper.png", primary_color: [156, 112, 70] },
+];
+
+/// One of the original synthesized navy sounds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NavySoundEntry {
+    pub event: &'static str,
+    pub asset: &'static str,
+    pub file: &'static str,
+    pub usage: &'static str,
+}
+
+/// Ten original 3D sounds for ships, crew, sea monsters and the Pirate King.
+pub const NAVY_SOUNDS: [NavySoundEntry; 10] = [
+    NavySoundEntry { event: "CreakWood", asset: "voxygen.audio.sfx.navy.creak_wood", file: "assets/voxygen/audio/sfx/navy/creak_wood.ogg", usage: "ships" },
+    NavySoundEntry { event: "SailFlap", asset: "voxygen.audio.sfx.navy.sail_flap", file: "assets/voxygen/audio/sfx/navy/sail_flap.ogg", usage: "ships" },
+    NavySoundEntry { event: "CannonFire", asset: "voxygen.audio.sfx.navy.cannon_fire", file: "assets/voxygen/audio/sfx/navy/cannon_fire.ogg", usage: "ships and forts" },
+    NavySoundEntry { event: "HullHit", asset: "voxygen.audio.sfx.navy.hull_hit", file: "assets/voxygen/audio/sfx/navy/hull_hit.ogg", usage: "ships" },
+    NavySoundEntry { event: "WaterLapping", asset: "voxygen.audio.sfx.navy.water_lapping", file: "assets/voxygen/audio/sfx/navy/water_lapping.ogg", usage: "cove and coast" },
+    NavySoundEntry { event: "CrewShout", asset: "voxygen.audio.sfx.navy.crew_shout", file: "assets/voxygen/audio/sfx/navy/crew_shout.ogg", usage: "ships and harbour" },
+    NavySoundEntry { event: "SeaSerpentRoar", asset: "voxygen.audio.sfx.navy.serpent_roar", file: "assets/voxygen/audio/sfx/navy/serpent_roar.ogg", usage: "sea serpent" },
+    NavySoundEntry { event: "MermaidSong", asset: "voxygen.audio.sfx.navy.mermaid_song", file: "assets/voxygen/audio/sfx/navy/mermaid_song.ogg", usage: "mermaid" },
+    NavySoundEntry { event: "GhostShipBell", asset: "voxygen.audio.sfx.navy.ghost_ship_bell", file: "assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg", usage: "ghost ship" },
+    NavySoundEntry { event: "PirateKingTheme", asset: "voxygen.audio.sfx.navy.pirate_king_theme", file: "assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg", usage: "pirate king and island" },
+];
+
+/// Drop/portrait icon file for every navy item.
+pub fn navy_item_icon(item: &str) -> Option<&'static str> {
+    Some(match item {
+        CREW_RELIC_ITEM => "assets/voxygen/element/items/navy/crew_relic.png",
+        GHOST_SAILS_ITEM => "assets/voxygen/element/items/navy/ghost_sails.png",
+        MERMAID_PEARL_ITEM => "assets/voxygen/element/items/navy/mermaid_pearl.png",
+        SERPENT_FANG_ITEM => "assets/voxygen/element/items/navy/serpent_fang.png",
+        PIRATE_COAT_ITEM => "assets/voxygen/element/items/navy/pirate_king_coat.png",
+        PIRATE_HAT_ITEM => "assets/voxygen/element/items/navy/pirate_king_hat.png",
+        PIRATE_CUTLASS_ITEM => "assets/voxygen/element/items/navy/pirate_king_cutlass.png",
+        TREASURE_CHART_ITEM => "assets/voxygen/element/items/navy/treasure_chart.png",
+        GHOST_BANE_ITEM => "assets/voxygen/element/items/navy/ghost_bane.png",
+        _ => return None,
+    })
+}
 
 /// Kind of sailing ship that can be crafted at a shipyard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -213,10 +283,15 @@ pub enum ShipCommand {
     Blockade(Option<String>),
     Escort(Option<String>),
     Board(Option<String>),
+    Repair(Option<String>),
+    Patch(Option<String>),
+    Sell { item: String, amount: u32 },
+    Ghostbane(Option<String>),
+    Hoard,
     Help,
 }
 
-pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort or /ship board.";
+pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort, /ship board, /ship repair [ship], /ship patch [ship], /ship sell <wood|cloth|iron|cheese|potion> [amount], /ship ghostbane [ship] or /ship hoard.";
 
 /// Parse the arguments after `/ship`. Empty arguments show the usage help.
 pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
@@ -245,6 +320,36 @@ pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
         "blockade" => Ok(ShipCommand::Blockade(rest.map(str::to_owned))),
         "escort" => Ok(ShipCommand::Escort(rest.map(str::to_owned))),
         "board" => Ok(ShipCommand::Board(rest.map(str::to_owned))),
+        "repair" => Ok(ShipCommand::Repair(rest.map(|s| s.to_ascii_lowercase()))),
+        "patch" => Ok(ShipCommand::Patch(rest.map(|s| s.to_ascii_lowercase()))),
+        "sell" => {
+            let Some(item_arg) = rest else {
+                return Err("Which cargo? Use /ship sell <wood|cloth|iron|cheese|potion> [amount].".to_string());
+            };
+            let item = match item_arg.to_ascii_lowercase().replace('-', "_").as_str() {
+                "wood" | "log" | "common.items.log.wood" => TradeGood::Wood.item(),
+                "cloth" | "linen" | "common.items.crafting_ing.cloth.linen" => TradeGood::Cloth.item(),
+                "iron" | "ingot" | "common.items.mineral.ingot.iron" => TradeGood::Iron.item(),
+                "cheese" | "common.items.food.cheese" => TradeGood::Cheese.item(),
+                "potion" | "potion_med" | "common.items.consumable.potion_med" => TradeGood::Potion.item(),
+                other => {
+                    return Err(format!(
+                        "Unknown trade good '{other}'. Use wood, cloth, iron, cheese or potion."
+                    ));
+                },
+            };
+            let amount = match args.get(2).map(String::as_str).filter(|s| !s.is_empty()) {
+                Some(raw) => raw.parse::<u32>().ok().filter(|amount| *amount > 0).ok_or_else(|| {
+                    format!("Invalid amount '{raw}'. Use a whole number of 1 or more.")
+                })?,
+                None => 1,
+            };
+            Ok(ShipCommand::Sell { item: item.to_string(), amount })
+        }
+        "ghostbane" | "ghost_bane" | "bane" => {
+            Ok(ShipCommand::Ghostbane(rest.map(|s| s.to_ascii_lowercase())))
+        }
+        "hoard" | "open_hoard" => Ok(ShipCommand::Hoard),
         other => Err(format!(
             "Unknown ship action '{other}'. {SHIP_COMMAND_USAGE}"
         )),
@@ -1235,8 +1340,8 @@ pub fn sea_monster_spec(kind: NightEncounterKind) -> SeaMonsterSpec {
             kind,
             model: "npc.navy.mermaid",
             texture: "npc.navy.mermaid.diffuse",
-            animations: "navy.mermaid.lure",
-            sounds: &["voxygen.audio.sfx.navy.mermaid_lure", "voxygen.audio.sfx.navy.mermaid_splash"],
+            animations: "navy.mermaid",
+            sounds: &["voxygen.audio.sfx.navy.mermaid_song", "voxygen.audio.sfx.navy.water_lapping"],
             cycle: SeaBehaviour::default_sea_cycle(),
             drop_table: "common.loot_tables.navy.mermaid",
             cannon_immune: false,
@@ -1245,8 +1350,8 @@ pub fn sea_monster_spec(kind: NightEncounterKind) -> SeaMonsterSpec {
             kind,
             model: "npc.navy.sea_serpent",
             texture: "npc.navy.sea_serpent.diffuse",
-            animations: "navy.sea_serpent.coil",
-            sounds: &["voxygen.audio.sfx.navy.serpent_hiss", "voxygen.audio.sfx.navy.serpent_strike"],
+            animations: "navy.sea_serpent",
+            sounds: &["voxygen.audio.sfx.navy.serpent_roar", "voxygen.audio.sfx.navy.hull_hit"],
             cycle: SeaBehaviour::default_sea_cycle(),
             drop_table: "common.loot_tables.navy.sea_serpent",
             cannon_immune: false,
@@ -1255,8 +1360,8 @@ pub fn sea_monster_spec(kind: NightEncounterKind) -> SeaMonsterSpec {
             kind,
             model: "npc.navy.ghost_ship",
             texture: "npc.navy.ghost_ship.diffuse",
-            animations: "navy.ghost_ship.haunt",
-            sounds: &["voxygen.audio.sfx.navy.ghost_moan", "voxygen.audio.sfx.navy.ghost_bell"],
+            animations: "navy.ghost_ship",
+            sounds: &["voxygen.audio.sfx.navy.ghost_ship_bell", "voxygen.audio.sfx.navy.creak_wood"],
             cycle: SeaBehaviour::default_sea_cycle(),
             drop_table: "common.loot_tables.navy.ghost_ship",
             cannon_immune: true,
@@ -3359,6 +3464,188 @@ impl NavyState {
             .map(|ship| ship.use_ghost_bane())
             .unwrap_or(false)
     }
+
+    /// Find an owned afloat ship (navy or trade) by id, name, kind or newest.
+    fn owned_care_ship_id(&self, kingdom_id: Uuid, query: Option<&str>) -> Option<Uuid> {
+        if let Some(query) = query {
+            if let Ok(id) = Uuid::parse_str(query) {
+                return self
+                    .ships
+                    .iter()
+                    .find(|ship| ship.id == id && ship.owner == Some(kingdom_id))
+                    .map(|ship| ship.id);
+            }
+        }
+        self.ships
+            .iter()
+            .rev()
+            .filter(|ship| ship.owner == Some(kingdom_id) && ship.is_afloat())
+            .find(|ship| {
+                query.is_none_or(|query| {
+                    let query = query.to_ascii_lowercase();
+                    ship.id.to_string().starts_with(&query)
+                        || ship.name.to_ascii_lowercase().contains(&query)
+                        || ship.kind.id() == query
+                })
+            })
+            .map(|ship| ship.id)
+    }
+
+    /// Repair the hull of an owned ship at a dock. Returns ship name and hull
+    /// restored, or the reason it failed.
+    pub fn repair_ship_for(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+    ) -> Result<(String, f32), String> {
+        let ship_id = self
+            .owned_care_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to repair.".to_string())?;
+        let ship = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?;
+        if ship.state != ShipState::Docked {
+            return Err("Ship must be docked at a harbour to repair the hull.".to_string());
+        }
+        if ship.hull >= ship.max_hull {
+            return Err("The hull is already in good repair.".to_string());
+        }
+        let name = ship.name.clone();
+        let restored = self.ship_mut(ship_id).unwrap().repair_hull(45.0);
+        Ok((name, restored))
+    }
+
+    /// Patch torn sails of an owned ship that is afloat. Returns ship name and
+    /// sail area restored, or the reason it failed.
+    pub fn patch_ship_for(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+    ) -> Result<(String, f32), String> {
+        let ship_id = self
+            .owned_care_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to patch.".to_string())?;
+        let ship = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?;
+        if !ship.is_afloat() {
+            return Err("Ship must be afloat to patch sails.".to_string());
+        }
+        if ship.sail_health() >= 0.999 {
+            return Err("The sails are already intact.".to_string());
+        }
+        let name = ship.name.clone();
+        let restored = self.ship_mut(ship_id).unwrap().patch_sails(12.0);
+        Ok((name, restored))
+    }
+
+    /// Sell cargo from the newest docked trade cog of the kingdom. Returns the
+    /// ship name, amount sold and coins earned, or the reason it failed.
+    pub fn sell_cargo_for(
+        &mut self,
+        kingdom_id: Uuid,
+        item: &str,
+        amount: u32,
+    ) -> Result<(String, u32, u64), String> {
+        if amount == 0 {
+            return Err("Amount must be 1 or more.".to_string());
+        }
+        let ship = self
+            .ships
+            .iter()
+            .rev()
+            .find(|ship| {
+                ship.owner == Some(kingdom_id)
+                    && ship.class == ShipClass::Trade
+                    && ship.state == ShipState::Docked
+            })
+            .ok_or_else(|| "You have no docked trade ship to sell cargo from.".to_string())?;
+        let ship_id = ship.id;
+        let name = ship.name.clone();
+        let in_hold = ship
+            .cargo
+            .iter()
+            .find(|stack| stack.item == item)
+            .map(|stack| stack.amount)
+            .unwrap_or(0);
+        if in_hold == 0 {
+            return Err("That cargo is not in the ship's hold.".to_string());
+        }
+        let sold = amount.min(in_hold);
+        let coins = self
+            .sell_cargo_at(ship_id, kingdom_id, kingdom_id, item, sold)
+            .ok_or_else(|| "Could not sell the cargo.".to_string())?;
+        Ok((name, sold, coins))
+    }
+
+    /// Use ghost-bane on the nearest ghost ship in range of a kingdom ship, or
+    /// on the named ghost ship. Returns ship name, or the reason it failed.
+    pub fn use_ghost_bane_for(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+    ) -> Result<String, String> {
+        let own_pos = self
+            .owned_ship_id(kingdom_id, None)
+            .and_then(|id| self.ship(id))
+            .map(|ship| ship.pos);
+        let ghost = self
+            .ships
+            .iter()
+            .filter(|ship| ship.class == ShipClass::Ghost && ship.is_afloat())
+            .filter(|ship| {
+                query.is_none_or(|query| {
+                    let query = query.to_ascii_lowercase();
+                    ship.id.to_string().starts_with(&query)
+                        || ship.name.to_ascii_lowercase().contains(&query)
+                })
+            })
+            .filter(|ship| {
+                query.is_some()
+                    || own_pos.is_none_or(|pos| {
+                        (ship.pos - pos).magnitude() <= GHOST_SHIP_DISTANCE * 2.0
+                    })
+            })
+            .min_by(|a, b| {
+                let da = own_pos.map(|p| (a.pos - p).magnitude()).unwrap_or(0.0);
+                let db = own_pos.map(|p| (b.pos - p).magnitude()).unwrap_or(0.0);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .cloned();
+        let Some(ghost) = ghost else {
+            return Err("No ghost ship in range. Find one in fog at night first.".to_string());
+        };
+        if ghost.ghost_baned {
+            return Err("That ghost ship is already mortal from ghost-bane.".to_string());
+        }
+        self.use_ghost_bane_on(ghost.id);
+        Ok(ghost.name)
+    }
+
+    /// Open the guarded Pirate King hoard with the chart. Returns loot, or the
+    /// reason it failed.
+    pub fn open_hoard_with_chart(
+        &mut self,
+        has_chart: bool,
+        seed: &mut u64,
+    ) -> Result<(Vec<CargoStack>, Vec2<f32>), String> {
+        if !has_chart {
+            return Err("You need the Pirate Treasure Chart to open the hoard.".to_string());
+        }
+        let Some(king) = self.pirate_king.as_ref() else {
+            return Err("There is no Pirate King hoard to open.".to_string());
+        };
+        let Some(island) = king.island.as_ref() else {
+            return Err("The Pirate King has no island hoard.".to_string());
+        };
+        if !island.hoard.guard_defeated {
+            return Err("The Pirate King still guards the hoard. Defeat him first.".to_string());
+        }
+        if island.hoard.opened {
+            return Err("The hoard is already open and empty.".to_string());
+        }
+        let pos = island.hoard.pos;
+        let loot = self
+            .open_treasure_hoard(true, seed)
+            .ok_or_else(|| "Could not open the hoard.".to_string())?;
+        Ok((loot, pos))
+    }
 }
 
 impl TradeVoyage {
@@ -4677,25 +4964,206 @@ mod tests {
                 .unwrap_or_else(|e| panic!("could not load {}: {e:?}", npc.entity_config()));
         }
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../");
-        for rel in [
-            "assets/common/navy/sea_monsters.ron",
-            "assets/common/navy/harbour_towns.ron",
-            "assets/common/navy/pirate_king_lair.ron",
-            "assets/voxygen/voxel/npc/navy/mermaid.vox",
-            "assets/voxygen/voxel/npc/navy/sea_serpent.vox",
-            "assets/voxygen/voxel/npc/navy/ghost_ship.vox",
-            "assets/voxygen/voxel/npc/navy/pirate_king.vox",
-            "assets/voxygen/audio/sfx/navy/mermaid_lure.ogg",
-            "assets/voxygen/audio/sfx/navy/serpent_hiss.ogg",
-            "assets/voxygen/audio/sfx/navy/ghost_moan.ogg",
-            "assets/voxygen/audio/sfx/navy/pirate_king_roar.ogg",
-        ] {
-            let meta = std::fs::metadata(root.join(rel))
+        let read = |rel: &str| -> Vec<u8> {
+            let path = root.join(rel);
+            let meta = std::fs::metadata(&path)
                 .unwrap_or_else(|e| panic!("missing asset {rel}: {e}"));
             assert!(meta.len() > 0, "empty asset {rel}");
+            std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {rel}: {e}"))
+        };
+        // Every generated model has its own VOX, texture, animation set and
+        // icon. None may be a copy of another file or of an old placeholder.
+        let mut seen_models = std::collections::BTreeSet::new();
+        let mut seen_textures = std::collections::BTreeSet::new();
+        let mut seen_icons = std::collections::BTreeSet::new();
+        let mut seen_animations = std::collections::BTreeSet::new();
+        for art in NAVY_ART {
+            let model = read(art.model_file);
+            assert_eq!(&model[..4], b"VOX ", "{} is not a VOX model", art.id);
+            assert!(model.len() > 500, "{} model is too small", art.id);
+            assert_ne!(model.len(), 8292, "{} is still the akhlut placeholder", art.id);
+            assert!(seen_models.insert(model), "{} model is a duplicate", art.id);
+            let texture = read(art.texture_file);
+            assert_eq!(&texture[..8], b"\x89PNG\r\n\x1a\n", "{} texture is not a PNG", art.id);
+            assert!(texture.len() > 200, "{} texture is too small", art.id);
+            assert!(seen_textures.insert(texture), "{} texture is a duplicate", art.id);
+            let icon = read(art.icon_file);
+            assert_eq!(&icon[..8], b"\x89PNG\r\n\x1a\n", "{} icon is not a PNG", art.id);
+            assert!(icon.len() > 200, "{} icon is too small", art.id);
+            assert!(seen_icons.insert(icon), "{} icon is a duplicate", art.id);
+            let animation = String::from_utf8(read(art.animation_file)).unwrap();
+            for clip in NAVY_ANIMATION_CLIPS {
+                assert!(
+                    animation.contains(&format!("clip: \"{clip}\"")),
+                    "{} animation is missing clip {clip}",
+                    art.id
+                );
+            }
+            assert!(
+                seen_animations.insert(animation.clone()),
+                "{} animation is a duplicate",
+                art.id
+            );
+        }
+        // Each of the ten sounds is a real, distinct OGG file.
+        let mut seen_sounds = std::collections::BTreeSet::new();
+        for sound in NAVY_SOUNDS {
+            let bytes = read(sound.file);
+            assert_eq!(&bytes[..4], b"OggS", "{} is not an OGG file", sound.event);
+            assert!(bytes.len() > 2000, "{} sound is too short", sound.event);
+            assert!(seen_sounds.insert(bytes), "{} sound is a duplicate", sound.event);
+            assert!(!sound.asset.is_empty());
+        }
+        // Every navy drop item has a real icon file.
+        for item in [
+            CREW_RELIC_ITEM,
+            GHOST_SAILS_ITEM,
+            MERMAID_PEARL_ITEM,
+            SERPENT_FANG_ITEM,
+            PIRATE_COAT_ITEM,
+            PIRATE_HAT_ITEM,
+            PIRATE_CUTLASS_ITEM,
+            TREASURE_CHART_ITEM,
+            GHOST_BANE_ITEM,
+        ] {
+            let icon = navy_item_icon(item).unwrap_or_else(|| panic!("no icon for {item}"));
+            let bytes = read(icon);
+            assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "{icon} is not a PNG");
+            assert!(seen_icons.insert(bytes), "{icon} is a duplicate icon");
+        }
+        for rel in [
+            "assets/common/navy/sea_monsters.ron",
+            "assets/common/navy/ships.ron",
+            "assets/common/navy/audio.ron",
+            "assets/common/navy/harbour_towns.ron",
+            "assets/common/navy/pirate_king_lair.ron",
+        ] {
+            read(rel);
+        }
+        // Old copied placeholder files are gone.
+        for old in [
+            "assets/voxygen/audio/sfx/navy/ghost_bell.ogg",
+            "assets/voxygen/audio/sfx/navy/ghost_moan.ogg",
+            "assets/voxygen/audio/sfx/navy/mermaid_lure.ogg",
+            "assets/voxygen/audio/sfx/navy/mermaid_splash.ogg",
+            "assets/voxygen/audio/sfx/navy/pirate_king_roar.ogg",
+            "assets/voxygen/audio/sfx/navy/serpent_hiss.ogg",
+            "assets/voxygen/audio/sfx/navy/serpent_strike.ogg",
+        ] {
+            assert!(!root.join(old).exists(), "placeholder {old} still exists");
         }
     }
 
+    #[test]
+    fn new_ship_commands_parse_and_explain_failures() {
+        assert_eq!(parse_ship_command(&["repair".into()]), Ok(ShipCommand::Repair(None)));
+        assert_eq!(
+            parse_ship_command(&["patch".into(), "Careful".into()]),
+            Ok(ShipCommand::Patch(Some("careful".into())))
+        );
+        assert_eq!(
+            parse_ship_command(&["sell".into(), "wood".into(), "3".into()]),
+            Ok(ShipCommand::Sell { item: "common.items.log.wood".into(), amount: 3 })
+        );
+        assert_eq!(
+            parse_ship_command(&["sell".into(), "potion".into()]),
+            Ok(ShipCommand::Sell { item: "common.items.consumable.potion_med".into(), amount: 1 })
+        );
+        assert_eq!(parse_ship_command(&["ghostbane".into()]), Ok(ShipCommand::Ghostbane(None)));
+        assert_eq!(parse_ship_command(&["hoard".into()]), Ok(ShipCommand::Hoard));
+        assert!(parse_ship_command(&["sell".into()]).unwrap_err().contains("Which cargo"));
+        assert!(parse_ship_command(&["sell".into(), "rum".into()]).unwrap_err().contains("Unknown trade good"));
+        assert!(parse_ship_command(&["sell".into(), "wood".into(), "0".into()]).is_err());
+        assert!(parse_ship_command(&["sell".into(), "wood".into(), "lots".into()]).is_err());
+        for usage in ["/ship repair", "/ship patch", "/ship sell", "/ship ghostbane", "/ship hoard"] {
+            assert!(SHIP_COMMAND_USAGE.contains(usage));
+        }
+    }
+
+    #[test]
+    fn ship_care_commands_give_clear_results_and_reasons() {
+        let kingdom_id = Uuid::new_v4();
+        let mut state = NavyState::new();
+        assert!(state.repair_ship_for(kingdom_id, None).unwrap_err().contains("no navy ship"));
+        assert!(state.patch_ship_for(kingdom_id, None).unwrap_err().contains("no navy ship"));
+        assert!(state.sell_cargo_for(kingdom_id, "common.items.log.wood", 1).unwrap_err().contains("no docked trade ship"));
+
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Trade,
+            "Careful".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        ship.owner = Some(kingdom_id);
+        // Not docked yet -> cannot sell or repair.
+        let ship_id = state.add_ship(ship);
+        assert!(state.repair_ship_for(kingdom_id, None).unwrap_err().contains("docked"));
+        assert!(state.sell_cargo_for(kingdom_id, "common.items.log.wood", 1).unwrap_err().contains("no docked trade ship"));
+        state.ship_mut(ship_id).unwrap().state = ShipState::Docked;
+        assert!(state.repair_ship_for(kingdom_id, None).unwrap_err().contains("good repair"));
+        assert!(state.patch_ship_for(kingdom_id, None).unwrap_err().contains("intact"));
+        assert!(state.sell_cargo_for(kingdom_id, "common.items.log.wood", 1).unwrap_err().contains("not in the ship's hold"));
+        // Damage hull and sails, load cargo, then use all three commands.
+        state.ship_mut(ship_id).unwrap().damage_hull_from(80.0, DamageSource::Cannon);
+        state.ship_mut(ship_id).unwrap().damage_sails(15.0);
+        state.ship_mut(ship_id).unwrap().load_cargo("common.items.log.wood", 4);
+        let (name, restored) = state.repair_ship_for(kingdom_id, None).unwrap();
+        assert_eq!(name, "Careful");
+        assert!(restored > 0.0);
+        assert_eq!(state.patch_ship_for(kingdom_id, None).unwrap().1, 12.0);
+        let (name, sold, coins) = state.sell_cargo_for(kingdom_id, "common.items.log.wood", 2).unwrap();
+        assert_eq!(name, "Careful");
+        assert_eq!(sold, 2);
+        assert_eq!(coins, 8);
+        assert_eq!(state.ship(ship_id).unwrap().cargo_used(), 2);
+        let (_, sold, _) = state.sell_cargo_for(kingdom_id, "common.items.log.wood", 99).unwrap();
+        assert_eq!(sold, 2);
+    }
+
+    #[test]
+    fn ghostbane_and_hoard_commands_give_clear_results_and_reasons() {
+        let kingdom_id = Uuid::new_v4();
+        let mut state = NavyState::new();
+        assert!(state.use_ghost_bane_for(kingdom_id, None).unwrap_err().contains("No ghost ship in range"));
+        let mut ghost = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Warship,
+            ShipClass::Ghost,
+            "Wraith".into(),
+            Vec2::new(10.0, 0.0),
+        );
+        ghost.sails = ghost.max_sails;
+        let ghost_id = state.add_ship(ghost);
+        let name = state.use_ghost_bane_for(kingdom_id, None).unwrap();
+        assert_eq!(name, "Wraith");
+        assert!(state.ship(ghost_id).unwrap().ghost_baned);
+        assert!(state.use_ghost_bane_for(kingdom_id, None).unwrap_err().contains("already mortal"));
+
+        // Hoard needs a chart, a present hoard, a defeated guard and can open once.
+        let mut seed = 3u64;
+        assert!(state.open_hoard_with_chart(true, &mut seed).unwrap_err().contains("no Pirate King hoard"));
+        let cove = PirateCove::new("Test Cove".into(), Vec2::new(100.0, 100.0));
+        let mut king = PirateKing {
+            cove_id: cove.id,
+            flagship_id: Uuid::new_v4(),
+            name: format!("{} Pirate King", cove.name),
+            strength: cove.strength,
+            spawned_day: 0,
+            defeated: false,
+            phase: PirateKingPhase::Raid,
+            hp: 600.0,
+            max_hp: 600.0,
+            island: Some(pirate_king_island(&cove)),
+        };
+        state.pirate_king = Some(king);
+        assert!(state.open_hoard_with_chart(false, &mut seed).unwrap_err().contains("need the Pirate Treasure Chart"));
+        assert!(state.open_hoard_with_chart(true, &mut seed).unwrap_err().contains("still guards the hoard"));
+        assert!(state.clear_hoard_guard());
+        let (loot, _) = state.open_hoard_with_chart(true, &mut seed).unwrap();
+        assert!(loot.iter().any(|stack| stack.item == PIRATE_COAT_ITEM));
+        assert!(state.open_hoard_with_chart(true, &mut seed).unwrap_err().contains("already open"));
+    }
 }
 
 impl NavyState {
