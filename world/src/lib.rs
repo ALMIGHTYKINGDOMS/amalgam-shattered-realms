@@ -104,6 +104,7 @@ pub struct World {
     civs: civ::Civs,
     overworld_features: std::sync::Arc<layer::overworld::OverworldPlan>,
     overworld_places: std::sync::Arc<layer::overworld_places::PlacesPlan>,
+    dungeons: std::sync::Arc<layer::dungeons::DungeonPlan>,
 }
 
 #[derive(Deserialize)]
@@ -129,6 +130,7 @@ impl World {
                 civs: civ::Civs::default(),
                 overworld_features: std::sync::Arc::new(layer::overworld::OverworldPlan::default()),
                 overworld_places: std::sync::Arc::new(layer::overworld_places::PlacesPlan::default()),
+                dungeons: std::sync::Arc::new(layer::dungeons::DungeonPlan::default()),
             },
             IndexOwned::new(index),
         )
@@ -183,12 +185,25 @@ impl World {
                 ),
             );
 
+            let center_chunk = sim.map_size_lg().chunks().map(i32::from) / 2;
+            let spawn_chunk = civs
+                .sites()
+                .filter(|site| site.is_settlement())
+                .map(|site| site.center)
+                .min_by_key(|site_pos| site_pos.distance_squared(center_chunk))
+                .unwrap_or(center_chunk);
+            let spawn_wpos = spawn_chunk.map2(
+                TerrainChunkSize::RECT_SIZE,
+                |c, sz| c * sz as i32 + sz as i32 / 2,
+            );
+            let dungeons = std::sync::Arc::new(layer::dungeons::plan_dungeons(seed, spawn_wpos));
             (
                 Self {
                     sim,
                     civs,
                     overworld_features,
                     overworld_places,
+                    dungeons,
                 },
                 IndexOwned::new(index),
             )
@@ -206,6 +221,8 @@ impl World {
     pub fn overworld_places(&self) -> &layer::overworld_places::PlacesPlan {
         &self.overworld_places
     }
+
+    pub fn dungeons(&self) -> &layer::dungeons::DungeonPlan { &self.dungeons }
 
     pub fn tick(&self, _dt: Duration) {
         // TODO
@@ -312,6 +329,7 @@ impl World {
                     )
                     .chain(self.overworld_features.markers())
                     .chain(self.overworld_places.markers())
+                    .chain(self.dungeons.markers())
                     .collect(),
                 possible_starting_sites: {
                     const STARTING_SITE_COUNT: usize = 5;
@@ -648,6 +666,13 @@ impl World {
             chunk_wpos2d,
             &mut dynamic_rng,
             time.as_ref(),
+        );
+        layer::dungeons::apply_dungeons_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+            &self.dungeons,
         );
 
         let mut rtsim_resource_blocks = std::mem::take(&mut canvas.rtsim_resource_blocks);

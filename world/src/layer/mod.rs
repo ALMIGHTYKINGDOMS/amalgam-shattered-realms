@@ -1,6 +1,7 @@
 pub mod boss;
 pub mod cave;
 pub mod delve;
+pub mod dungeons;
 pub mod hearthwake;
 pub mod overworld;
 pub mod overworld_places;
