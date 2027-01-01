@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Packed Ice Block",
+    legacy_description: "Caves, shorelines, mineral seams and cold biomes of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (193, 219, 224)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Andesite Alloy Vent",
+    legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (136, 134, 129)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

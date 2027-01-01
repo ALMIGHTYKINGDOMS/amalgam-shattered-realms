@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Green Cactus",
+    legacy_description: "Desert and savannah biomes across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (98, 142, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Rich Andesite Ore",
+    legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
+    kind: Block((
+        block: (kind: Misc, data: (145, 161, 153)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

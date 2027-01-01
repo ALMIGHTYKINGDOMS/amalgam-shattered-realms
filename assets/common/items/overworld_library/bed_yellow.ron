@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Yellow Bed",
+    legacy_description: "Crafted at the loom; furnishes village houses, inns and barracks.",
+    kind: Block((
+        block: (kind: Misc, data: (226, 204, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

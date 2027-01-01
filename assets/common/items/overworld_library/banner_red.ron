@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Red Banner",
+    legacy_description: "Town halls, market squares and kingdom keeps.",
+    kind: Block((
+        block: (kind: Misc, data: (165, 37, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

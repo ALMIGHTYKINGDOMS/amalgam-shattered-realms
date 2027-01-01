@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Steel Pump",
+    legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
+    kind: Block((
+        block: (kind: Misc, data: (142, 155, 169)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

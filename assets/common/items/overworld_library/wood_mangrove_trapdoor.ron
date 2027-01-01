@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Mangrove Trapdoor",
+    legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
+    kind: Block((
+        block: (kind: Misc, data: (103, 87, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

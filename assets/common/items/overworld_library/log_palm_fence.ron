@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Palm Log Fence",
+    legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
+    kind: Block((
+        block: (kind: Misc, data: (153, 116, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

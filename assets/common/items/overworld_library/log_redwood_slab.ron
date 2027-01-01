@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Redwood Log Slab",
+    legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
+    kind: Block((
+        block: (kind: Misc, data: (131, 61, 36)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

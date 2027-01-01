@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Charge Crystal Pillar",
+    legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
+    kind: Block((
+        block: (kind: Misc, data: (100, 200, 212)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

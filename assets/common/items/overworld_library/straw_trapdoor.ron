@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Straw Trapdoor",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (202, 189, 112)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

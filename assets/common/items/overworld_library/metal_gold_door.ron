@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Gold Block Door",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (228, 187, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

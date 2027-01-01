@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Light Crate",
+    legacy_description: "Village stores, docks and workshops.",
+    kind: Block((
+        block: (kind: Misc, data: (177, 155, 110)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

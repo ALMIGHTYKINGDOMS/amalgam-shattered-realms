@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Conveyor Belt",
+    legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
+    kind: Block((
+        block: (kind: Misc, data: (74, 73, 80)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

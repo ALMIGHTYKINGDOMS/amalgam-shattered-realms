@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Bronze Tunnel",
+    legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (148, 105, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Common Reeds",
+    legacy_description: "River banks, marsh edges and lake shores.",
+    kind: Block((
+        block: (kind: Misc, data: (145, 161, 77)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

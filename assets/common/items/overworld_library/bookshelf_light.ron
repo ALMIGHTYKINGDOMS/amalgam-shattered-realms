@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Light Bookshelf",
+    legacy_description: "Village halls, mage towers and libraries.",
+    kind: Block((
+        block: (kind: Misc, data: (197, 158, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

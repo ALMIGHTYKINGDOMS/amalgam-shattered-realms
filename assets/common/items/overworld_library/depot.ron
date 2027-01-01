@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Depot",
+    legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
+    kind: Block((
+        block: (kind: Misc, data: (141, 118, 86)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

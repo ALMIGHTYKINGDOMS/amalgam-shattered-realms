@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Medium Stalagmite",
+    legacy_description: "Cave floors across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (134, 134, 113)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

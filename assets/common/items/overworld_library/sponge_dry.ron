@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sponge",
+    legacy_description: "Shallow seas and reef floors of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (196, 168, 114)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

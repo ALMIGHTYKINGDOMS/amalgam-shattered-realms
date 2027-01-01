@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pine Barrel",
+    legacy_description: "Taverns, docks, cellars and farms.",
+    kind: Block((
+        block: (kind: Misc, data: (142, 99, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

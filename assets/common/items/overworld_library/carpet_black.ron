@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Black Carpet",
+    legacy_description: "Crafted at the loom; laid on village and town floors.",
+    kind: Block((
+        block: (kind: Misc, data: (34, 19, 44)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

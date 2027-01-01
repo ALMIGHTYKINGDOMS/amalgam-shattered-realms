@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Raw Quartz",
+    legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
+    kind: Block((
+        block: (kind: Misc, data: (210, 204, 190)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

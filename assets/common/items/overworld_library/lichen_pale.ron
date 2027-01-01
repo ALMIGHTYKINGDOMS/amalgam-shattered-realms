@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pale Lichen",
+    legacy_description: "Caves, cliffs and northern woodland rocks.",
+    kind: Block((
+        block: (kind: Misc, data: (184, 187, 155)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Flowering Lily Pad",
+    legacy_description: "Ponds, slow rivers and marsh pools.",
+    kind: Block((
+        block: (kind: Misc, data: (96, 138, 92)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

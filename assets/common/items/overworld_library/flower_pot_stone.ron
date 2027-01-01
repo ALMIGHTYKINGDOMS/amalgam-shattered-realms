@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Stone Flower Pot",
+    legacy_description: "Village windowsills, gardens and market stalls.",
+    kind: Block((
+        block: (kind: Misc, data: (148, 148, 143)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

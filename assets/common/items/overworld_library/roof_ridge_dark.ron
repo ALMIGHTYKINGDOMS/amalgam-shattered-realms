@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dark Roof Ridge",
+    legacy_description: "Cottages, halls and towers.",
+    kind: Block((
+        block: (kind: Misc, data: (93, 59, 63)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

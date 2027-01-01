@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Charcoal Block",
+    legacy_description: "Burn sites, kilns and volcanic biomes of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (46, 60, 46)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

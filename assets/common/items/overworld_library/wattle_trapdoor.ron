@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Woven Wattle Trapdoor",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (154, 125, 102)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

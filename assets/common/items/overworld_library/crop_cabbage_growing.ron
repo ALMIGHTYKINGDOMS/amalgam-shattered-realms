@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cabbage Crop (Growing)",
+    legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
+    kind: Block((
+        block: (kind: Misc, data: (78, 70, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

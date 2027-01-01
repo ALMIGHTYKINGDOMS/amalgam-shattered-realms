@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Flowering Vine",
+    legacy_description: "Jungles, caves, ruins and wetland trees.",
+    kind: Block((
+        block: (kind: Misc, data: (86, 120, 67)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

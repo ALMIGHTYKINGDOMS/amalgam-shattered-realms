@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Coal Forge Block",
+    legacy_description: "Smithies, forges and barracks armourers.",
+    kind: Block((
+        block: (kind: Misc, data: (51, 52, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

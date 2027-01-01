@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Thin Dripstone",
+    legacy_description: "Caves and limestone cliffs of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (149, 135, 127)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

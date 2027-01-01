@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Glass Lantern",
+    legacy_description: "Town streets, gates, mines and harbour posts.",
+    kind: Block((
+        block: (kind: Misc, data: (199, 212, 219)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

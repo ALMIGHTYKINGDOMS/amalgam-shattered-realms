@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Stone Wall",
+    legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (114, 120, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

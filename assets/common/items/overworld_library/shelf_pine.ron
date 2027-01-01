@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pine Shelf",
+    legacy_description: "Houses, workshops, shops and stores.",
+    kind: Block((
+        block: (kind: Misc, data: (136, 103, 78)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

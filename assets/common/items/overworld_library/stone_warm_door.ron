@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Warm Sandstone Door",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (174, 138, 115)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

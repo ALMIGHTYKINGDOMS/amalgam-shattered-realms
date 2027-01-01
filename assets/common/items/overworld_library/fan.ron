@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Fan",
+    legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
+    kind: Block((
+        block: (kind: Misc, data: (149, 145, 167)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

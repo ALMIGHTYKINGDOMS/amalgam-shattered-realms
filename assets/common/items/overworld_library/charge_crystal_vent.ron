@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Charge Crystal Vent",
+    legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (94, 191, 193)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

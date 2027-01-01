@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sulfur Cluster",
+    legacy_description: "Volcanic caves and hot springs of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (221, 207, 101)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

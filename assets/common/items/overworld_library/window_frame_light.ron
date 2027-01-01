@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Light Window Frame",
+    legacy_description: "Cottages, halls and workshops.",
+    kind: Block((
+        block: (kind: Misc, data: (205, 177, 125)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

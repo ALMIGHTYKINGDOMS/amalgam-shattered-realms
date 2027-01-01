@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cracked Rock Slab",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (132, 131, 114)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

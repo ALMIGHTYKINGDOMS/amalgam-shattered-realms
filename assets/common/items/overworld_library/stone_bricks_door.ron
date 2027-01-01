@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Stone Bricks Door",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (131, 151, 133)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

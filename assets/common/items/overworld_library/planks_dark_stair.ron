@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dark Planks Stairs",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (82, 53, 37)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

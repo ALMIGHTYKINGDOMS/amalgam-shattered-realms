@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Acacia Log Slab",
+    legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
+    kind: Block((
+        block: (kind: Misc, data: (123, 91, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

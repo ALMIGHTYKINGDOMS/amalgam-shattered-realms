@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Roof Tiles Slab",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (155, 84, 57)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

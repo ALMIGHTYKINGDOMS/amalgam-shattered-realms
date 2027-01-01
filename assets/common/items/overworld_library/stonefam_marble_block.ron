@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Marble Block",
+    legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (212, 221, 221)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

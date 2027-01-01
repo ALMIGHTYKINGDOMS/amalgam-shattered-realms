@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Light Shelf",
+    legacy_description: "Houses, workshops, shops and stores.",
+    kind: Block((
+        block: (kind: Misc, data: (182, 156, 118)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

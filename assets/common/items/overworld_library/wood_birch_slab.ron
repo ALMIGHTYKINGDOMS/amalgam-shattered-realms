@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Birch Slab",
+    legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
+    kind: Block((
+        block: (kind: Misc, data: (202, 186, 123)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

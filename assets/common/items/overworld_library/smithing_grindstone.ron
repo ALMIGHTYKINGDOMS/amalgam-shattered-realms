@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Grindstone Block",
+    legacy_description: "Smithies, forges and barracks armourers.",
+    kind: Block((
+        block: (kind: Misc, data: (141, 144, 142)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

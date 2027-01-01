@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Frostpine Stairs",
+    legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
+    kind: Block((
+        block: (kind: Misc, data: (112, 140, 145)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

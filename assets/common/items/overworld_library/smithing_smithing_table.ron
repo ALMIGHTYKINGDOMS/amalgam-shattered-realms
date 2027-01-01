@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smithing Table",
+    legacy_description: "Smithies, forges and barracks armourers.",
+    kind: Block((
+        block: (kind: Misc, data: (101, 75, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

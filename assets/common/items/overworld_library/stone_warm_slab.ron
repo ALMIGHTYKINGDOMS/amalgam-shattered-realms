@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Warm Sandstone Slab",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (171, 144, 116)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Frostpine Log Wall",
+    legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
+    kind: Block((
+        block: (kind: Misc, data: (97, 114, 136)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

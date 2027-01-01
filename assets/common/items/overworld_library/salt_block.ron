@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Salt Block",
+    legacy_description: "Salt flats, beaches and dry lakebeds of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (236, 229, 231)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

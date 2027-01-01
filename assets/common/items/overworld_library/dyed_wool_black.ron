@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Black Wool",
+    legacy_description: "Crafted at the loom; used in village bedding and banners.",
+    kind: Block((
+        block: (kind: Misc, data: (32, 24, 28)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

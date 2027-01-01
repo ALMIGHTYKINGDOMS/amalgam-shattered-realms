@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Acacia Window Frame",
+    legacy_description: "Cottages, halls and workshops.",
+    kind: Block((
+        block: (kind: Misc, data: (170, 114, 55)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

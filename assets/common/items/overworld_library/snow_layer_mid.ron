@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Mid Snow Layer",
+    legacy_description: "Snowfields, tundra and mountain tops of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (241, 237, 250)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

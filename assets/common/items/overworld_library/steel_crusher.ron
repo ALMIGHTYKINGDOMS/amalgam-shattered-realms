@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Steel Crusher",
+    legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
+    kind: Block((
+        block: (kind: Misc, data: (133, 117, 130)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

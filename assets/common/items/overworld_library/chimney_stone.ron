@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Stone Chimney",
+    legacy_description: "Cottages, smithies and town houses.",
+    kind: Block((
+        block: (kind: Misc, data: (119, 116, 119)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

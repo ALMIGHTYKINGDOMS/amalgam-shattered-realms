@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "White Shutter",
+    legacy_description: "Village houses and town shopfronts.",
+    kind: Block((
+        block: (kind: Misc, data: (225, 215, 203)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

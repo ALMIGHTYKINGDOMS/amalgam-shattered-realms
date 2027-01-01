@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Brain Coral",
+    legacy_description: "Shallow seas, reefs and sea caves of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (206, 155, 88)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

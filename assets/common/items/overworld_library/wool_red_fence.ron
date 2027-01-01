@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Red Wool Fence",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (138, 35, 29)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

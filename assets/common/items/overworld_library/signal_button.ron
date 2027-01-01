@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Signal Button",
+    legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
+    kind: Block((
+        block: (kind: Misc, data: (179, 132, 97)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

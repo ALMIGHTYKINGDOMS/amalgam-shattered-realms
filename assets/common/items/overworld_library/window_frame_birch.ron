@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Birch Window Frame",
+    legacy_description: "Cottages, halls and workshops.",
+    kind: Block((
+        block: (kind: Misc, data: (184, 158, 104)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

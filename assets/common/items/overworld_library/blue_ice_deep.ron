@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Deep Blue Ice",
+    legacy_description: "Frozen caves and cold coastlines of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (75, 146, 188)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

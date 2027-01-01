@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Oak Scaffolding",
+    legacy_description: "Build sites, mines and harbour repairs across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (151, 121, 76)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

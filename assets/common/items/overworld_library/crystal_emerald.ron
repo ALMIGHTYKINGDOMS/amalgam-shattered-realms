@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Emerald Crystal Block",
+    legacy_description: "Crystal caverns, deep caves and mineral seams of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (68, 170, 114)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

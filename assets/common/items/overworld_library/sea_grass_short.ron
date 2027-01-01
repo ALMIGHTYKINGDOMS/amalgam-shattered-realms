@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Short Sea Grass",
+    legacy_description: "Shallow seas and sea caves of the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (59, 137, 116)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

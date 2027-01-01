@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Blue Wool Stairs",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (52, 69, 138)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

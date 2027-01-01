@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dark Table",
+    legacy_description: "Taverns, halls, kitchens and libraries.",
+    kind: Block((
+        block: (kind: Misc, data: (97, 51, 49)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

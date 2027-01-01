@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pumpkin Crop (Growing)",
+    legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
+    kind: Block((
+        block: (kind: Misc, data: (90, 59, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

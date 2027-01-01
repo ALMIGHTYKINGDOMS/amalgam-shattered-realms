@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Obsidian Slab",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (35, 50, 62)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sulfur Ore",
+    legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
+    kind: Block((
+        block: (kind: Misc, data: (189, 183, 91)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

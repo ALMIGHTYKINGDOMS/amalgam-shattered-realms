@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Brass Item Pipe",
+    legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (185, 148, 89)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

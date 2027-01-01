@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Onion Crop (Growing)",
+    legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
+    kind: Block((
+        block: (kind: Misc, data: (72, 62, 45)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

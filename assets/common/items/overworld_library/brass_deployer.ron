@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Brass Deployer",
+    legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
+    kind: Block((
+        block: (kind: Misc, data: (150, 145, 151)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Oak Ladder",
+    legacy_description: "Villages, workshops and player builds across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (163, 128, 79)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Potato Crop (Ripe)",
+    legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
+    kind: Block((
+        block: (kind: Misc, data: (110, 76, 52)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

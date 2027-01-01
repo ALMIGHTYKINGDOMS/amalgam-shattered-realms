@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Birch Sign",
+    legacy_description: "Village roads, shops and farm gates.",
+    kind: Block((
+        block: (kind: Misc, data: (207, 183, 124)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

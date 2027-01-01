@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Peat Soil",
+    legacy_description: "Farm plots, garden beds and tilled fields in the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (77, 72, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

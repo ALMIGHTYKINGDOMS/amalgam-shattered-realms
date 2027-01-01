@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dry Grass Patch",
+    legacy_description: "Biomes, meadows, savannahs and wetlands.",
+    kind: Block((
+        block: (kind: Misc, data: (161, 141, 92)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

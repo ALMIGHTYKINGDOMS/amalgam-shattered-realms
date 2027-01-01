@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Flywheel",
+    legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
+    kind: Block((
+        block: (kind: Misc, data: (108, 120, 118)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Soft Moss",
+    legacy_description: "Forest floors, cave mouths and damp stone.",
+    kind: Block((
+        block: (kind: Misc, data: (74, 115, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

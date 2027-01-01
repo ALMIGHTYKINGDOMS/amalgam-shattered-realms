@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Acacia Ladder",
+    legacy_description: "Villages, workshops and player builds across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (180, 114, 81)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

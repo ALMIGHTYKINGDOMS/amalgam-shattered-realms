@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Beet Crop (Ripe)",
+    legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
+    kind: Block((
+        block: (kind: Misc, data: (100, 73, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

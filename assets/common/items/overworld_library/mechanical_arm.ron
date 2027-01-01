@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Mechanical Arm",
+    legacy_description: "Automation for contraptions; crafted at a crafting bench.",
+    kind: Block((
+        block: (kind: Misc, data: (127, 136, 113)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

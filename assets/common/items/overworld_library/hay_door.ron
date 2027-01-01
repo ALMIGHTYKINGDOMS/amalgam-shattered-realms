@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hay Door",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (193, 172, 80)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

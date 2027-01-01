@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Black Stained Glass",
+    legacy_description: "Crafted at the forge; set in chapels, halls and lantern windows.",
+    kind: Block((
+        block: (kind: Misc, data: (49, 62, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

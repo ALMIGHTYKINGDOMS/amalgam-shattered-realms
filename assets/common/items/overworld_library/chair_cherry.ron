@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Cherry Chair",
+    legacy_description: "Taverns, halls, kitchens and libraries.",
+    kind: Block((
+        block: (kind: Misc, data: (214, 150, 155)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

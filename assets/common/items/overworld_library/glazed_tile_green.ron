@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Green Glazed Tile",
+    legacy_description: "Crafted at the forge; used for town floors, fountains and hearths.",
+    kind: Block((
+        block: (kind: Misc, data: (89, 142, 65)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

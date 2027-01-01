@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Water Wheel",
+    legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
+    kind: Block((
+        block: (kind: Misc, data: (145, 93, 64)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

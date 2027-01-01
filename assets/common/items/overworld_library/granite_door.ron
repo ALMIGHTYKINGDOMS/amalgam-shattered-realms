@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Granite Door",
+    legacy_description: "Crafted from the existing overworld blocks for building across the world.",
+    kind: Block((
+        block: (kind: Misc, data: (149, 131, 125)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Blue Berry Bush",
+    legacy_description: "Forest edges, meadows and wetlands.",
+    kind: Block((
+        block: (kind: Misc, data: (90, 130, 56)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

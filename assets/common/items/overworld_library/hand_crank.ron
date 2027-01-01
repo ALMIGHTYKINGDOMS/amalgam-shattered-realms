@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hand Crank",
+    legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
+    kind: Block((
+        block: (kind: Misc, data: (146, 123, 100)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)
