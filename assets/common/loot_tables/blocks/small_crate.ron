@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.blocks.small_crate"), 1, 1),
+    ])),
+]

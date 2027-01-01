@@ -2838,7 +2838,7 @@
         output: ("common.items.mythic.dragon_egg_feast", 1),
         inputs: [
             (Item("common.items.crafting_ing.animal_misc.dragon_egg"), 1, false),
-            (Item("common.items.food.egg"), 2, false),
+            (Item("common.items.food.meat.bird_raw"), 2, false),
         ],
         era: Steel,
         craft_sprite: Some(CookingPot),

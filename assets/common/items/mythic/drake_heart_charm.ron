@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Drake Heart Charm",
+    legacy_description: "A warm coal charm cut from a drake's chest. It steels the wearer against flame.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.32,
+                    duration: Some(36),
+                    secondary_duration: Some(8),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Epic,
+    tags: [Charm],
+)

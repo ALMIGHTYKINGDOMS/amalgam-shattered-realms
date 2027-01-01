@@ -4,7 +4,7 @@
     name: Automatic,
     body: RandomWith("gigas_frost"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.bosses.starfall_archon"),
+    loot: LootTable("common.loot_tables.creature.overworld.starfall_herald"),
     inventory: (
         loadout: FromBody,
     ),

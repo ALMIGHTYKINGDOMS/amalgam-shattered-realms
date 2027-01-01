@@ -4,7 +4,7 @@
     name: Automatic,
     body: RandomWith("gigas_fire"),
     alignment: Alignment(Enemy),
-    loot: LootTable("common.loot_tables.bosses.cinder_colossus"),
+    loot: LootTable("common.loot_tables.creature.overworld.ashen_colossus"),
     inventory: (
         loadout: FromBody,
     ),

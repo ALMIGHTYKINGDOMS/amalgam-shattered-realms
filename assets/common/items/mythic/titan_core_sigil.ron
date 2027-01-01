@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Titan Core Sigil",
+    legacy_description: "A stone sigil cut with a titan core. It steadies the ground under the wearer.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.52,
+                    duration: Some(56),
+                    secondary_duration: Some(12),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)
