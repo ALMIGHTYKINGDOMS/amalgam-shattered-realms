@@ -9,7 +9,7 @@ fn repo_path(rel: &str) -> PathBuf {
 #[test]
 fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
-    assert_eq!(manifest.mobs.len(), 188, "expected 173 wild + 15 bosses");
+    assert_eq!(manifest.mobs.len(), 197, "expected 173 wild + 15 bosses + 9 sky art entries");
 
     let mut ids = HashSet::new();
     for entry in &manifest.mobs {
@@ -103,13 +103,13 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    // 19 base families are wired in sfx.ron; the 3 new mythic secret-boss/
-    // leviathan families are ready for the client merge (see merge notes).
-    assert_eq!(families.len(), 22, "expected 22 sound families");
+    // 19 base families plus the 2 round 8 sky boss families are wired in
+    // sfx.ron; the other families are ready for the client merge.
+    assert_eq!(families.len(), 31, "expected 31 sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            19,
+            21,
             "missing {kind} utterance for a base family"
         );
     }
@@ -129,5 +129,5 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
             );
         }
     }
-    assert_eq!(checked, 76, "base sound clips wired in sfx.ron");
+    assert_eq!(checked, 84, "base and sky boss sound clips wired in sfx.ron");
 }
