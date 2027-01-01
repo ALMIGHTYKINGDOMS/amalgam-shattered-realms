@@ -14,9 +14,9 @@ This document records the stage plan, the survey of what blocks an Android build
 |---|---|---|
 | 1. Survey | Find what blocks an Android build; write this document | Done (this round) |
 | 2. Cross-compile | Workspace compiles for `aarch64-linux-android` with the NDK; note each crate changed | Done for the Android feature set (this round); not linked into an APK yet |
-| 3. Entry point and window | Android app glue (`android-activity` / NativeActivity), surface, lifecycle (pause/resume), first frame of the existing client | Not started |
+| 3. Entry point and window | Android app glue (`android-activity` / NativeActivity), surface, lifecycle (pause/resume), first frame of the existing client | APK builds with Gradle; Rust entry, lifecycle, paths, asset archive and Vulkan/GLES fallback are in. Not run on a phone yet |
 | 4. Touch controls | On-screen stick and look, tap to mine/use, jump, inventory/menu buttons; map to existing `GameInput` so no keyboard is needed | Not started |
-| 5. Assets | Load the 427 MB game assets from the APK or an extracted folder on first run; keep APK size in mind | Not started |
+| 5. Assets | Load the 427 MB game assets from the APK or an extracted folder on first run; keep APK size in mind | First-run extraction from `assets.zip` inside the APK done in stage 3; size trimming still open |
 | 6. Audio and phone settings | Check `cpal`/`kira` on Android; safe defaults for memory, resolution and threads | Not started |
 | 7. APK and download | Debug APK, then release APK, published on a simple Cloudflare Pages page like Ultron (pages.dev and GitHub Releases work on the phone) | Not started |
 | 8. Report | Stage reached, APK path/size/sha256, branch and commits, what is untested on a phone | Not started |
@@ -151,10 +151,126 @@ All in the `android-port` worktree only. No desktop behavior changes (the new cf
 
 ---
 
-## 5. What is next
+## 5. Stage 3: entry point, lifecycle, paths, assets and graphics fallback
 
-1. Finish stage 2: fix the remaining cross-compile errors until the client binary (and as much of the workspace as makes sense) checks for `aarch64-linux-android`; commit and push.
-2. Stage 3: create a minimal Android Gradle project (NativeActivity, app id `com.amalgam.shatteredrealms`, Amalgam icon/name) with a small Rust glue crate using `ndk`/`android-activity`, set `AMALGAM_USERDATA` to the app files dir, move the winit loop to `ApplicationHandler`, and get the main menu frame on the phone/emulator.
-3. Stage 4: touch controls, stage 5: assets from the APK, stage 6: audio/phone defaults, stage 7: debug APK then release APK and a download page.
+All changes are in the `android-port` worktree. Desktop startup was moved without changing its behavior; the desktop checks below pass.
 
-**Needs from David:** a phone test path (install APK from browser, send back log/crash folder from `Android/data/.../files` or wherever logs land), and later HTTPS endpoints for auth and game server. No answer is needed to continue stage 2/3.
+### 5.1 App entry and window lifecycle
+
+- New `voxygen/src/app.rs`: holds the startup code that was in `voxygen/src/main.rs`. `run_desktop()` parses CLI args, handles `ListWgpuBackends`/`ListWgpuDevices`, creates the winit `EventLoop` and calls `prepare_and_run`. On Android `android_entry(app)` builds the `EventLoop` with `EventLoopBuilderExtAndroid::with_android_app(app)` and calls the same `prepare_and_run`.
+- `voxygen/src/main.rs` is now a thin wrapper that calls `veloren_voxygen::app::run_desktop()` (plus the allocator setup).
+- `voxygen/src/run.rs` now uses `winit::application::ApplicationHandler` instead of the deprecated closure loop:
+  - `resumed` sets `ControlFlow::Poll` and creates `Window`, renderer, `GlobalState` and the main menu state.
+  - `suspended` (Android) saves settings and profile and drops the play states, `GlobalState`, window and wgpu surface before the callback returns, as winit requires.
+  - The next `resumed` creates them again from disk (the client returns to the main menu after a pause; keeping the world alive across pause is later work).
+  - `window_event` and `device_event` forward UI/egui/input events and focus volume changes. `about_to_wait` keeps the old `polled_twice` workaround and runs the old tick/render/clock/maintain logic.
+  - `exiting` saves settings and profile.
+- `voxygen/src/window.rs`: `Window::new` takes `&ActiveEventLoop` and uses `event_loop.create_window(...)`; the fullscreen toggle is Android-gated off.
+- `voxygen/src/ui/event.rs`: added `Event::try_from_window_event` so `WindowEvent` can go straight to conrod.
+
+### 5.2 Paths on Android
+
+- `common/base/src/userdata_dir.rs`: added `set_userdata_dir(PathBuf)` with a `OnceLock` override, checked after the environment variables and before the desktop path search; re-exported from `common_base`.
+- `common/assets/src/lib.rs`: added `set_assets_path(PathBuf)`; `ASSETS_PATH` returns this folder when it exists.
+- `voxygen/src/settings/mod.rs`: screenshot default no longer panics when there is no home/picture dir. Android uses `<userdata>/screenshots`; desktop keeps the Pictures folder, then the executable folder, then `<userdata>/screenshots`.
+
+### 5.3 Rust glue and assets from the APK
+
+- New workspace member `voxygen/android/glue` (package `amalgam-android`, library name `amalgam`, `cdylib`). It exports `#[unsafe(no_mangle)] extern "Rust" fn android_main(app: AndroidApp)`.
+- Startup order in `android_main`: create `files/` in the app-private data dir, append progress to `files/amalgam-boot.log` (also printed to logcat as `[amalgam] ...`), set userdata to `files/userdata`, open `assets.zip` from the APK `AssetManager`, extract it to `files/assets` on first run (or when the archive length changed), set the assets path, then call `veloren_voxygen::app::android_entry(app)` inside `catch_unwind`.
+- The zip extractor is small and self-contained (`flate2` deflate/stored only, no new zip crate); it reads the central directory through `Asset::read/seek`, rejects absolute/`..` paths, and writes a `.assets_extracted` marker with the archive length.
+- `voxygen/android/`: Gradle project with `settings.gradle`, `build.gradle` (AGP 9.1.1), `gradle.properties`, and `app/` with `AndroidManifest.xml` (package `com.amalgam.shatteredrealms`, `minSdk 26`, `targetSdk`/`compileSdk 36`, `android.app.NativeActivity`, `lib_name=amalgam`, sensor landscape, no Java code), launcher icon from `brand/icon/amalgam-icon-256.png`, and `app/build.gradle`:
+  - `packAssets` (`Zip` task) packs `assets/` minus `test/**` into `build/generated/assets/assets.zip`; `preBuild` and asset merge/package tasks depend on it.
+  - `noCompress += ['zip']` keeps `assets.zip` stored in the APK so `AssetManager` can read it as a file.
+  - `jniLibs` comes from `app/src/main/jniLibs/arm64-v8a/libamalgam.so` (gitignored, built by `cargo ndk`).
+- `voxygen/android/.gitignore` ignores `build/`, `.gradle/`, `jniLibs/`, generated assets and `local.properties`.
+
+### 5.4 Graphics: Vulkan first, GLES fallback
+
+- `voxygen/src/render/renderer/mod.rs`:
+  - Default backends on Android are `VULKAN | GL` (unless `WGPU_BACKEND` is set).
+  - Adapter choice on Android (when `WGPU_ADAPTER`/`WGPU_BACKEND` are unset) tries a surface-supported Vulkan adapter first, then a surface-supported GL adapter, then wgpu's default `request_adapter`.
+  - Requested device features are intersected with `adapter.features()`, so missing depth-clip-control, clamp-to-border, push-constants or polygon-line do not fail device creation. `max_push_constant_size` is 0 when push constants are absent.
+  - Added `Renderer::supports_clamp_to_border()`.
+- `voxygen/src/render/pipelines/{debug,rain_occlusion,shadow}.rs`: `unclipped_depth` is true only when `DEPTH_CLIP_CONTROL` is available.
+- `voxygen/src/render/pipelines/lod_terrain.rs`: weather sampler falls back from `ClampToBorder` to `ClampToEdge` when clamp-to-border is unavailable.
+- GLES has not been run on a device; this is the fallback code path.
+
+### 5.5 Commands (fresh shell, from workspace root)
+
+```bash
+# Tool paths used
+export PATH="/c/Users/David/.cargo/bin:/c/Users/David/.rustup/toolchains/nightly-2026-06-13-x86_64-pc-windows-msvc/bin:$PATH"
+export TEMP='C:/Users/David/Downloads/veloren-master/.android-tmp'
+export TMP="$TEMP"
+mkdir -p .android-tmp
+export ANDROID_HOME='/c/Users/David/AppData/Local/Android/Sdk'
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+export JAVA_HOME='/c/Program Files/Android/Android Studio/jbr'
+GRADLE='/c/Users/David/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/bin/gradle.bat'
+
+# 1. Android cross-check
+cd .android-wt
+CARGO_TARGET_DIR='/c/Users/David/Downloads/veloren-master/.android-target' \
+  cargo ndk -t arm64-v8a -P 26 check -p amalgam-android
+
+# 2. Build the native library into jniLibs (API 26 for AAudio)
+CARGO_TARGET_DIR='/c/Users/David/Downloads/veloren-master/.android-target' \
+  cargo ndk -t arm64-v8a -P 26 -o voxygen/android/app/src/main/jniLibs \
+  build -p amalgam-android
+
+# 3. Build the APK
+cd voxygen/android
+"$GRADLE" --no-daemon assembleDebug
+
+# 4. Inspect the APK
+cd app/build/outputs/apk/debug
+/c/Users/David/AppData/Local/Android/Sdk/build-tools/36.0.0/aapt2.exe dump badging app-debug.apk
+unzip -l app-debug.apk | grep -E 'lib/arm64-v8a|assets/assets.zip'
+unzip -v app-debug.apk | grep -E 'libamalgam|assets.zip'
+sha256sum app-debug.apk
+
+# 5. Desktop checks (worktree target dir; SHADERC_LIB_DIR points at shaderc_combined.lib)
+export SHADERC_LIB_DIR='C:\Users\David\.local\shaderc'
+cd <worktree>
+cargo check -p veloren-voxygen --bin amalgam --no-default-features --features singleplayer,simd
+CARGO_TARGET_DIR='C:/Users/David/Downloads/veloren-master/.desktop-release-target' \
+  cargo check --release -p veloren-voxygen --bin amalgam
+```
+
+Gradle is not on `PATH`; the cached Gradle 9.8.0 distribution above is used with the Android Studio JBR (Java 25). The `-P 26` flag is needed: cargo-ndk defaults to API 21, where the linker cannot find `-laaudio` used by `cpal` 0.18.
+
+### 5.6 Results (2027-01-01)
+
+- `cargo ndk -t arm64-v8a check -p amalgam-android` -> **exit 0**.
+- `cargo ndk ... build -p amalgam-android` -> **exit 0**, `libamalgam.so` 181,505,768 bytes, ELF64 AArch64, exports `ANativeActivity_onCreate` and `android_main`.
+- `gradle --no-daemon assembleDebug` -> **BUILD SUCCESSFUL**, APK: `voxygen/android/app/build/outputs/apk/debug/app-debug.apk`.
+  - Size 624 MB (654,xxx,xxx bytes on disk), sha256 `2a520eb037a5241f3eb4ce93d9f3fa314976b8e02a4fcbf6d7c7ddc06fe7aa7a`.
+  - `aapt2 dump badging`: package `com.amalgam.shatteredrealms`, versionName `0.1.0-stage3`, minSdk 26, targetSdk 36, launchable activity `android.app.NativeActivity`, icon present.
+  - `unzip -l`: `lib/arm64-v8a/libamalgam.so` (181,505,768 bytes, stored) and `assets/assets.zip` (471,692,349 bytes, stored) are inside the APK.
+- Desktop dev check (`--no-default-features --features singleplayer,simd`) -> **exit 0**.
+- Desktop release check (`cargo check --release -p veloren-voxygen --bin amalgam`, default features) -> **exit 0** in 7m 44s. No errors from other chats' files.
+- First `gradle packAssets` run took 2m 57s; `assets.zip` is 471,692,349 bytes. Later Gradle runs with unchanged assets skip it.
+- **Not done:** no emulator or phone run. Nobody has seen the app start, render, switch to GLES, extract the assets on a device, or play audio on Android.
+
+### 5.7 Known limits after stage 3
+
+- **Touch controls** are not implemented. Menus may take taps through the existing UI layers, but there is no stick, look, attack, jump, hotbar or soft keyboard.
+- **Audio interruptions** (calls, focus loss, output device change) are not handled beyond muting on focus loss.
+- **Server address and auth** still default to `localhost`; Android 9+ also blocks cleartext HTTP by default.
+- **Pause/resume** saves and recreates the whole game state, so a singleplayer world is lost from memory on suspend (it returns to the main menu). Local saves still work.
+- **APK size** is 624 MB because the asset zip is 450 MB and the debug `.so` is 174 MB unstored. Stripping the `.so`, release builds and splitting assets would shrink it; Google Play limits do not matter for sideloading, but adb install may be slow and some phones/low storage may refuse.
+- **First run extraction** writes about 450 MB into the app's private `files/assets` folder; the marker avoids repeating it. Extraction speed and storage space are untested on a phone.
+- **Graphics**: only Vulkan/GLES adapter selection and feature fallback are coded; none of it has run on a phone.
+
+---
+
+## 6. What is next
+
+1. Phone install and log check (stage 3 verification): use `adb install` or copy the APK to the phone, start it, and read `files/amalgam-boot.log` plus the game log in `files/userdata/amalgam/logs/`.
+2. Stage 4: touch controls mapped to the existing `GameInput`.
+3. Stage 5: shrink assets/APK (strip native library, compress or download assets, release build).
+4. Stage 6: audio focus/interruptions, phone graphics defaults, server/auth address, keep singleplayer alive across suspend.
+5. Stage 7: release APK and a download page.
+
+**Needs from David:** a phone test path: install `app-debug.apk` with `adb install -r` (or copy it to the phone), open the app, wait for the first-run asset extraction, then send back `files/amalgam-boot.log` and the newest log in `files/userdata/amalgam/logs/`. No answer is needed to continue the next stages.
