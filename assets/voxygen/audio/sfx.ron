@@ -2656,6 +2656,217 @@
         threshold: 0.5,
     ),
     //
+    // Mythic beast voices (own 3D mono clips per beast family)
+    //
+    Utterance(Calm, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.dragon_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.dragon_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.troll_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.troll_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.griffin_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.griffin_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hydra_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hydra_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.titan_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.titan_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    //
     // Material mining impacts
     //
     MiningStone: (
@@ -2772,6 +2983,7 @@
         subtitle: None,
     ),
     // <<< OCEAN_DEEP_BOSSES
+
 
 
 

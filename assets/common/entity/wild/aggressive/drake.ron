@@ -1,0 +1,31 @@
+#![enable(implicit_some)]
+// Lowland drake: a wingless fire drake that hunts warm plains and woodland edges.
+(
+    name: Translate("name-custom-mythic-drake"),
+    body: RandomWith("lavadrake"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.2,
+        idle_wander_factor: 0.4,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.drake"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    // Death burst: the killer is set alight by the drake's last flame.
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Burning,
+                dur_secs: 4.0,
+                strength: DamageFraction(0.5),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
+    meta: [],
+    scale: 1.25,
+)

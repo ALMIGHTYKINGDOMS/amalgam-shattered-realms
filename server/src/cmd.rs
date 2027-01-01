@@ -3880,6 +3880,7 @@ fn handle_outcome(
             pos: pos_arg!(),
             body: body_arg!()?,
             kind: parse_or_default!(comp::UtteranceKind::Greeting, @|arg| comp::UtteranceKind::from_str(arg).ok()),
+            art: None,
         },
         "Glider" => Outcome::Glider {
             pos: pos_arg!(),

@@ -55,7 +55,9 @@ impl Site {
                 | SiteKind::GliderCourse
                 | SiteKind::Bridge(..)
                 | SiteKind::SunkenCity
-                | SiteKind::AbyssalCity,
+                | SiteKind::AbyssalCity
+                | SiteKind::DragonLair
+                | SiteKind::SecretArena
             )
             | None => None,
         };

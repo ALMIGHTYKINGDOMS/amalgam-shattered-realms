@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Ember phoenix after it rises from its own fire. It dies for good this time.
+(
+    name: Translate("name-custom-mythic-ember-phoenix"),
+    body: RandomWith("phoenix"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.3,
+        idle_wander_factor: 0.7,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.ember_phoenix"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 1.5,
+)

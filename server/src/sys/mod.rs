@@ -14,6 +14,7 @@ pub mod kingdom;
 pub mod loot;
 pub mod metrics;
 pub mod msg;
+pub mod mythic_beasts;
 pub mod object;
 pub mod ocean;
 pub mod ocean_bosses;
@@ -52,6 +53,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);
     dispatch::<realm_combat::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
+    dispatch::<mythic_beasts::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<realm_portals::Sys>(dispatch_builder, &[]);
     dispatch::<tech_era::Sys>(dispatch_builder, &[]);
     dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);

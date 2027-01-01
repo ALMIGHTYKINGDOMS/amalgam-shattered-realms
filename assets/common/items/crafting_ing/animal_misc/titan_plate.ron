@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Titan Plate",
+    legacy_description: "A slab of living stone armour broken from an ancient titan.",
+    kind: Ingredient(
+        descriptor: "Titan Plate",
+    ),
+    quality: Legendary,
+    tags: [],
+)

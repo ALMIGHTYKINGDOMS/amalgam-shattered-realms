@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hydra Venom",
+    legacy_description: "Green venom from the heads of a swamp hydra. It burns through steel.",
+    kind: Ingredient(
+        descriptor: "Hydra Venom",
+    ),
+    quality: Epic,
+    tags: [],
+)

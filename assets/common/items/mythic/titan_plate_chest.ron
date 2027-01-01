@@ -1,0 +1,17 @@
+ItemDef(
+    legacy_name: "Titan Plate Chestplate",
+    legacy_description: "Living stone plate from an ancient titan. Very heavy, very hard to break.",
+    kind: Armor((
+        kind: Chest,
+        stats: Direct((
+            protection: Some(Normal(21.0)),
+            poise_resilience: Some(Normal(16.0)),
+            energy_max: Some(2.0),
+            precision_power: Some(0.0),
+            stealth: Some(-0.02),
+        )),
+    )),
+    seam_traits: [],
+    quality: Legendary,
+    tags: [],
+)

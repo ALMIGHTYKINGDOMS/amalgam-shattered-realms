@@ -98,6 +98,9 @@ sprite-crafting_ing-hide-serpent_scale = Serpent Scale
     .desc = Razor sharp scales that cut those who dare touch it.
 
 sprite-crafting_ing-hide-dragon_scale = Dragon Scale
+sprite-crafting_ing-hide-drake_scale = Drake Scale
+sprite-crafting_ing-hide-wyrm_scale = Wyrm Scale
+sprite-crafting_ing-hide-elder_dragon_scale = Elder Dragon Scale
     .desc = Tough scale from a legendary beast, hot to the touch.
 
 sprite-crafting_ing-hide-troll_hide = Troll Hide
@@ -137,6 +140,20 @@ sprite-crafting_ing-animal_misc-lively_vine = Lively Vine
     .desc = I think it just moved...
 
 sprite-crafting_ing-animal_misc-phoenix_feather = Phoenix Feather
+sprite-crafting_ing-animal_misc-griffin_feather = Griffin Feather
+sprite-crafting_ing-animal_misc-griffin_talon = Griffin Talon
+sprite-crafting_ing-animal_misc-hydra_venom = Hydra Venom
+sprite-crafting_ing-animal_misc-hydra_heart = Hydra Heart
+sprite-crafting_ing-animal_misc-troll_heart = Troll Heart
+sprite-crafting_ing-animal_misc-phoenix_ash = Phoenix Ash
+sprite-crafting_ing-animal_misc-titan_core = Titan Core
+sprite-crafting_ing-animal_misc-bridge_warden = Bridge Warden
+sprite-mineral-ore-dragonfire = Dragonfire Ore
+sprite-crafting_ing-animal_misc-dragon_egg = Dragon Egg
+sprite-crafting_ing-animal_misc-clue_ashen_map = Ashen Map Fragment
+sprite-crafting_ing-animal_misc-clue_starfall_book = Book of Falling Stars
+sprite-crafting_ing-animal_misc-crown_of_ash = Crown of Ash
+sprite-crafting_ing-animal_misc-starfall_sigil = Starfall Sigil
     .desc = Said to have magical properties.
 
 sprite-crafting_ing-animal_misc-sharp_fang = Sharp Fang
@@ -384,3 +401,63 @@ object-consumable-gelid_gel = Gelid Gel
 
 object-consumable-levin_dust = Levin Dust
     .desc = Tingling powder with a natural magnetic charge.
+
+mythic-crafting-ing-animal-misc-hydra-scale = Hydra Scale
+    .desc = A thick green-black scale from a swamp hydra. Cut heads cannot regrow from a burned scale wound.
+
+mythic-crafting-ing-animal-misc-phoenix-ember = Phoenix Ember
+    .desc = A live ember that fell from an ember phoenix. It stays warm for years.
+
+mythic-crafting-ing-animal-misc-titan-plate = Titan Plate
+    .desc = A slab of living stone armour broken from an ancient titan.
+
+mythic-mythic-griffin-greatsword = Griffin Greatsword
+    .desc = A two-handed blade fletched with griffin wing feathers. It cuts with the speed of a dive.
+
+mythic-mythic-hydra-spear = Hydrasbane Spear
+    .desc = A long spear tipped with hydra scale. The venom on the edge burns deep.
+
+mythic-mythic-phoenix-blade = Phoenix Ember Blade
+    .desc = A sword quenched in phoenix embers. It stays hot long after the strike.
+
+mythic-mythic-dragonfire-maul = Dragonfire Maul
+    .desc = A heavy maul forged from dragonfire ingots and titan plate.
+
+mythic-mythic-titan-breaker = Titanbreaker Maul
+    .desc = A world-shaking hammer built from a titan's own armour plate.
+
+mythic-mythic-starfall-staff = Starfall Staff
+    .desc = A staff crowned with the Starfall Herald's sigil. It calls cold starlight.
+
+mythic-mythic-griffin-chestguard = Griffin Chestguard
+    .desc = Light storm-grey feather armour. It turns claws and arrows aside.
+
+mythic-mythic-hydra-leggings = Hydra Scale Leggings
+    .desc = Overlapping hydra scales that shed poison and blade alike.
+
+mythic-mythic-dragonfire-cuirass = Dragonfire Cuirass
+    .desc = A cuirass of dragonfire ingot and elder dragon scale. It glows at the seams.
+
+mythic-mythic-titan-plate-chest = Titan Plate Chestplate
+    .desc = Living stone plate from an ancient titan. Very heavy, very hard to break.
+
+mythic-mythic-warden-pauldrons = Bridge Warden Pauldrons
+    .desc = Heavy iron ward stones bound into shoulder armour. River magic keeps them cool.
+
+mythic-mythic-ashen-crown = Crown of Ash
+    .desc = A crown reforged from the Ashen Colossus's broken crest. Embers drift from it.
+
+mythic-mythic-starfall-ring = Starfall Signet
+    .desc = A pale ring cut from the Starfall Sigil. It sharpens aim and stores starlight.
+
+mythic-mythic-phoenix-ration = Phoenix Ember Skewer
+    .desc = Roasted meat basted in phoenix ember. It heals and feeds for a long march.
+
+mythic-mythic-dragon-egg-feast = Dragon Egg Feast
+    .desc = A lair egg cooked with herbs. Royal food with a strong healing warmth.
+
+mythic-mythic-warden-charm = Bridge Warden Charm
+    .desc = A ward stone on a cord. It guards the wearer against river and rock.
+
+mythic-mythic-dragonfire-ingot = Dragonfire Ingot
+    .desc = A glowing ingot smelted from dragonfire ore and phoenix ember.

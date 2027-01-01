@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Titan Core",
+    legacy_description: "A heavy stone core torn from an ancient titan. It still holds the weight of the land.",
+    kind: Ingredient(
+        descriptor: "Titan Core",
+    ),
+    quality: Legendary,
+    tags: [],
+)

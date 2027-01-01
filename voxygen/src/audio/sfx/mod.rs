@@ -275,12 +275,18 @@ pub enum VoiceKind {
     MobReptile,
     MobSongbird,
     MobWyvern,
+    MobDragon,
+    MobWyrm,
+    MobElderDragon,
+    MobTroll,
+    MobGriffin,
+    MobHydra,
+    MobPhoenix,
+    MobTitan,
 }
 
-fn overworld_voice(body: &Body) -> Option<VoiceKind> {
-    let id = common::overworld_art::mob_id_for_body(body)?;
-    let entry = common::overworld_art::resolve_mob_art(id)?;
-    Some(match entry.sound_family.as_str() {
+fn voice_for_family(family: &str) -> Option<VoiceKind> {
+    Some(match family {
         "beast" => VoiceKind::MobBeast,
         "chitin" => VoiceKind::MobChitin,
         "crab" => VoiceKind::MobCrab,
@@ -292,14 +298,51 @@ fn overworld_voice(body: &Body) -> Option<VoiceKind> {
         "reptile" => VoiceKind::MobReptile,
         "songbird" => VoiceKind::MobSongbird,
         "wyvern" => VoiceKind::MobWyvern,
+        "dragon" => VoiceKind::MobDragon,
+        "wyrm" => VoiceKind::MobWyrm,
+        "elder_dragon" => VoiceKind::MobElderDragon,
+        "troll" => VoiceKind::MobTroll,
+        "griffin" => VoiceKind::MobGriffin,
+        "hydra" => VoiceKind::MobHydra,
+        "phoenix" => VoiceKind::MobPhoenix,
+        "titan" => VoiceKind::MobTitan,
         _ => return None,
     })
+}
+
+fn overworld_voice(body: &Body) -> Option<VoiceKind> {
+    let id = common::overworld_art::mob_id_for_body(body)?;
+    let entry = common::overworld_art::resolve_mob_art(id)?;
+    voice_for_family(&entry.sound_family)
+}
+
+/// Pick the voice for an utterance. The entity art id wins over the body
+/// fallback, so mythic beasts that share a body still use their own voice.
+fn overworld_voice_for(art: Option<&str>, body: &Body) -> Option<VoiceKind> {
+    if let Some(art) = art
+        && let Some(entry) = common::overworld_art::resolve_mob_art(art)
+        && let Some(voice) = voice_for_family(&entry.sound_family)
+    {
+        return Some(voice);
+    }
+    overworld_voice(body)
+}
+
+fn body_to_voice_with_art(art: Option<&str>, body: &Body) -> Option<VoiceKind> {
+    if let Some(voice) = overworld_voice_for(art, body) {
+        return Some(voice);
+    }
+    body_to_voice_when_no_overworld(body)
 }
 
 fn body_to_voice(body: &Body) -> Option<VoiceKind> {
     if let Some(voice) = overworld_voice(body) {
         return Some(voice);
     }
+    body_to_voice_when_no_overworld(body)
+}
+
+fn body_to_voice_when_no_overworld(body: &Body) -> Option<VoiceKind> {
 
     Some(match body {
         Body::Humanoid(body) => match &body.body_type {
@@ -1184,8 +1227,8 @@ impl SfxMgr {
                     audio.emit_sfx(sfx_trigger_item, *pos, Some(1.5), SfxTag::Combat);
                 },
             },
-            Outcome::Utterance { pos, kind, body } => {
-                if let Some(voice) = body_to_voice(body) {
+            Outcome::Utterance { pos, kind, body, art } => {
+                if let Some(voice) = body_to_voice_with_art(art.as_deref(), body) {
                     let sfx_trigger_item =
                         triggers.0.get_key_value(&SfxEvent::Utterance(*kind, voice));
                     if let Some(sfx_trigger_item) = sfx_trigger_item {

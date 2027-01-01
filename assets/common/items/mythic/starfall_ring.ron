@@ -1,0 +1,17 @@
+ItemDef(
+    legacy_name: "Starfall Signet",
+    legacy_description: "A pale ring cut from the Starfall Sigil. It sharpens aim and stores starlight.",
+    kind: Armor((
+        kind: Ring,
+        stats: Direct((
+            protection: Some(Normal(0.0)),
+            poise_resilience: Some(Normal(0.0)),
+            energy_max: Some(8.0),
+            precision_power: Some(0.12),
+            stealth: Some(0.02),
+        )),
+    )),
+    seam_traits: [],
+    quality: Legendary,
+    tags: [],
+)
