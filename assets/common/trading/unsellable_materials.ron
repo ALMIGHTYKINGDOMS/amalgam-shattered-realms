@@ -120,4 +120,6 @@
     (1.0, Item("common.items.crafting_ing.hide.elder_dragon_scale")),
     (1.0, Item("common.items.crafting_ing.hide.wyrm_scale")),
     (1.0, Item("common.items.mineral.ore.dragonfire")),
+    (1.0, Item("common.items.crafting_ing.animal_misc.dusk_storm_heart")),
+    (1.0, Item("common.items.crafting_ing.animal_misc.sunspire_abyss_eye")),
 ]

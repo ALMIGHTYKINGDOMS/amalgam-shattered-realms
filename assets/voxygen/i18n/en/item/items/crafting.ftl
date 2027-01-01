@@ -468,3 +468,6 @@ mythic-mythic-dragonfire-ingot = Dragonfire Ingot
 sprite-crafting_ing-animal_misc-colossus_heart = Colossus Heart
 sprite-crafting_ing-animal_misc-rime_core = Rime Core
 sprite-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember
+
+sprite-crafting_ing-animal_misc-dusk_storm_heart = Dusk Storm Heart
+sprite-crafting_ing-animal_misc-sunspire_abyss_eye = Sunspire Abyss Eye

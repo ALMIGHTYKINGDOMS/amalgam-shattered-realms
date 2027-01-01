@@ -1,0 +1,14 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("humanoid"),
+    alignment: Alignment(Npc),
+    loot: LootTable("common.loot_tables.creature.sky_caves.windwright_shipwright"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.world.traveler0.linen"),
+            active_hands: None,
+        )),
+    ),
+    meta: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dusk Storm Heart",
+    legacy_description: "A humming storm heart from the Dusk Stormcaller above Duskhollow.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

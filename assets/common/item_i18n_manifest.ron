@@ -2,6 +2,12 @@
         // >>> SURVIVAL_CROPS_FOOD
 map: {
         Simple(
+            "common.items.crafting_ing.animal_misc.dusk_storm_heart",
+        ): "sprite-crafting_ing-animal_misc-dusk_storm_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.sunspire_abyss_eye",
+        ): "sprite-crafting_ing-animal_misc-sunspire_abyss_eye",
+        Simple(
             "common.items.crafting_ing.animal_misc.colossus_heart",
         ): "sprite-crafting_ing-animal_misc-colossus_heart",
         Simple(
