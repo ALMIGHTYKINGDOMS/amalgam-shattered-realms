@@ -24,3 +24,39 @@ ocean-life-pressure-suit = Pressure Suit
 
 ocean-life-heat-suit = Heat Suit
     .desc = A heat-shielded suit that cuts the burn of hot trench vents to a quarter.
+
+ocean-life-rod-basic = Basic Fishing Rod
+    .desc = A simple rod for coastal fishing.
+
+ocean-life-rod-reinforced = Reinforced Fishing Rod
+    .desc = A stronger rod that helps hook rarer fish.
+
+ocean-life-rod-master = Master Fishing Rod
+    .desc = A master-crafted rod that reads deep currents and rare bites.
+
+ocean-life-rod-legendary = Legendary Fishing Rod
+    .desc = A glowing rod that can hook legendary fish.
+
+ocean-life-worm-bait = Worm Bait
+    .desc = Common bait that draws in small and medium fish.
+
+ocean-life-glow-bait = Glow Bait
+    .desc = Bright deep-water bait that attracts rare fish.
+
+ocean-life-storm-bait = Storm Bait
+    .desc = Sharp-smelling bait that draws legendary fish in storms.
+
+ocean-life-legendary-ember-koi = Ember Koi
+    .desc = A legendary warm-water koi that glows like a coal.
+
+ocean-life-legendary-frost-whale-fry = Frost Whale Fry
+    .desc = A legendary young whale that carries cold mist.
+
+ocean-life-legendary-abyss-king = Abyss King
+    .desc = A legendary deep-sea fish with a crown of spines.
+
+ocean-life-legendary-tide-oracle = Tide Oracle
+    .desc = A legendary fish said to foretell the tide.
+
+ocean-life-treasure-map = Buried Treasure Map
+    .desc = A salt-stained map. Use /map to read it, then /dig at the spot.

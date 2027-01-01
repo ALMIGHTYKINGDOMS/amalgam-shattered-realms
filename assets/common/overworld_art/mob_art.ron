@@ -2185,6 +2185,8 @@
 
 
 
+
+
     // >>> OCEAN_LIFE
         (
             id: "silver_herring",
@@ -2509,6 +2511,54 @@
             animation: "assets/common/ocean_life/animations/abyss_stalker.ron",
             sound_family: "ocean_life",
             loot_table: "common.loot_tables.ocean_life.abyss_stalker",
+        ),
+        (
+            id: "ember_koi",
+            name: "Ember Koi",
+            body: "clownfish",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/ember_koi.vox",
+            texture: "assets/voxygen/texture/ocean_life/ember_koi.png",
+            animation: "assets/common/ocean_life/animations/ember_koi.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.ember_koi",
+        ),
+        (
+            id: "frost_whale_fry",
+            name: "Frost Whale Fry",
+            body: "clownfish",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/frost_whale_fry.vox",
+            texture: "assets/voxygen/texture/ocean_life/frost_whale_fry.png",
+            animation: "assets/common/ocean_life/animations/frost_whale_fry.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.frost_whale_fry",
+        ),
+        (
+            id: "abyss_king",
+            name: "Abyss King",
+            body: "sandshark",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/abyss_king.vox",
+            texture: "assets/voxygen/texture/ocean_life/abyss_king.png",
+            animation: "assets/common/ocean_life/animations/abyss_king.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.abyss_king",
+        ),
+        (
+            id: "tide_oracle",
+            name: "Tide Oracle",
+            body: "clownfish",
+            group: "ocean_life",
+            archetype: "fish",
+            model: "assets/voxygen/voxel/ocean_life/tide_oracle.vox",
+            texture: "assets/voxygen/texture/ocean_life/tide_oracle.png",
+            animation: "assets/common/ocean_life/animations/tide_oracle.ron",
+            sound_family: "ocean_life",
+            loot_table: "common.loot_tables.ocean_life.tide_oracle",
         ),
         (
             id: "saltmere_fisher",

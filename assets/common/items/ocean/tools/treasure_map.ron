@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Buried Treasure Map",
+    legacy_description: "A salt-stained map. Use /map to read it, then /dig at the spot.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Rare,
+    tags: [],
+)

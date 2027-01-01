@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Oracle",
+    legacy_description: "A legendary fish said to foretell the tide.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

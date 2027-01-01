@@ -110,4 +110,109 @@
         era: Stone,
         craft_sprite: Some(CookingPot),
     ),
+    "ocean_life_rod_basic": (
+        output: ("common.items.ocean.tools.rod_basic", 1),
+        inputs: [
+            (Item("common.items.weapons.tool.fishing_rod"), 1, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_rod_reinforced": (
+        output: ("common.items.ocean.tools.rod_reinforced", 1),
+        inputs: [
+            (Item("common.items.ocean.tools.rod_basic"), 1, false),
+            (Item("common.items.mineral.ingot.iron"), 4, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_rod_master": (
+        output: ("common.items.ocean.tools.rod_master", 1),
+        inputs: [
+            (Item("common.items.ocean.tools.rod_reinforced"), 1, false),
+            (Item("common.items.ocean.dive_finds.siren_pearl"), 1, false),
+            (Item("common.items.mineral.ingot.iron"), 4, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_rod_legendary": (
+        output: ("common.items.ocean.tools.rod_legendary", 1),
+        inputs: [
+            (Item("common.items.ocean.tools.rod_master"), 1, false),
+            (Item("common.items.ocean.dive_finds.abyss_stalker_tooth"), 2, false),
+            (Item("common.items.mineral.ingot.steel"), 4, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_worm_bait": (
+        output: ("common.items.ocean.bait.worm_bait", 4),
+        inputs: [
+            (Item("common.items.food.meat.fish_raw"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_glow_bait": (
+        output: ("common.items.ocean.bait.glow_bait", 3),
+        inputs: [
+            (Item("common.items.ocean.drops.jellyfish_gel"), 1, false),
+            (Item("common.items.crafting_ing.cloth.linen"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_storm_bait": (
+        output: ("common.items.ocean.bait.storm_bait", 2),
+        inputs: [
+            (Item("common.items.ocean.drops.kraken_ink_sac"), 1, false),
+            (Item("common.items.ocean.dive_finds.siren_pearl"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_treasure_map": (
+        output: ("common.items.ocean.tools.treasure_map", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.ancient_coin"), 1, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "ocean_life_ember_koi_grill": (
+        output: ("common.items.food.fish.coral_grouper_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.legendary_ember_koi"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "ocean_life_frost_whale_fry_stew": (
+        output: ("common.items.food.fish.ice_cod_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.legendary_frost_whale_fry"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "ocean_life_abyss_king_feast": (
+        output: ("common.items.food.fish.abyssal_eel_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.legendary_abyss_king"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "ocean_life_tide_oracle_plate": (
+        output: ("common.items.food.fish.golden_carp_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.legendary_tide_oracle"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
 }

@@ -12510,6 +12510,18 @@
     Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): Png("texture.ocean_life.icon_abyss_stalker_tooth"),
     Simple("common.items.ocean.tools.pressure_suit"): Png("texture.ocean_life.icon_pressure_suit"),
     Simple("common.items.ocean.tools.heat_suit"): Png("texture.ocean_life.icon_heat_suit"),
+    Simple("common.items.ocean.tools.rod_basic"): Png("texture.ocean_life.icon_rod_basic"),
+    Simple("common.items.ocean.tools.rod_reinforced"): Png("texture.ocean_life.icon_rod_reinforced"),
+    Simple("common.items.ocean.tools.rod_master"): Png("texture.ocean_life.icon_rod_master"),
+    Simple("common.items.ocean.tools.rod_legendary"): Png("texture.ocean_life.icon_rod_legendary"),
+    Simple("common.items.ocean.bait.worm_bait"): Png("texture.ocean_life.icon_worm_bait"),
+    Simple("common.items.ocean.bait.glow_bait"): Png("texture.ocean_life.icon_glow_bait"),
+    Simple("common.items.ocean.bait.storm_bait"): Png("texture.ocean_life.icon_storm_bait"),
+    Simple("common.items.ocean.dive_finds.legendary_ember_koi"): Png("texture.ocean_life.icon_legendary_ember_koi"),
+    Simple("common.items.ocean.dive_finds.legendary_frost_whale_fry"): Png("texture.ocean_life.icon_legendary_frost_whale_fry"),
+    Simple("common.items.ocean.dive_finds.legendary_abyss_king"): Png("texture.ocean_life.icon_legendary_abyss_king"),
+    Simple("common.items.ocean.dive_finds.legendary_tide_oracle"): Png("texture.ocean_life.icon_legendary_tide_oracle"),
+    Simple("common.items.ocean.tools.treasure_map"): Png("texture.ocean_life.icon_treasure_map"),
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 

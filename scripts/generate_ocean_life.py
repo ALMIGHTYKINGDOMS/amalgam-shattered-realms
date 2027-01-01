@@ -98,6 +98,18 @@ DROPS = [
     ("common.items.ocean.dive_finds.abyss_stalker_tooth", "Abyss Stalker Tooth", "A long glassy fang from the large predator of the trench.", "Rare"),
     ("common.items.ocean.tools.pressure_suit", "Pressure Suit", "A reinforced diving suit that lets you dive past the diving bell's depth limit.", "High"),
     ("common.items.ocean.tools.heat_suit", "Heat Suit", "A heat-shielded suit that cuts the burn of hot trench vents to a quarter.", "High"),
+    ("common.items.ocean.tools.rod_basic", "Basic Fishing Rod", "A simple rod for coastal fishing.", "Common"),
+    ("common.items.ocean.tools.rod_reinforced", "Reinforced Fishing Rod", "A stronger rod that helps hook rarer fish.", "Uncommon"),
+    ("common.items.ocean.tools.rod_master", "Master Fishing Rod", "A master-crafted rod that reads deep currents and rare bites.", "Rare"),
+    ("common.items.ocean.tools.rod_legendary", "Legendary Fishing Rod", "A glowing rod that can hook legendary fish.", "Epic"),
+    ("common.items.ocean.bait.worm_bait", "Worm Bait", "Common bait that draws in small and medium fish.", "Common"),
+    ("common.items.ocean.bait.glow_bait", "Glow Bait", "Bright deep-water bait that attracts rare fish.", "Uncommon"),
+    ("common.items.ocean.bait.storm_bait", "Storm Bait", "Sharp-smelling bait that draws legendary fish in storms.", "Rare"),
+    ("common.items.ocean.dive_finds.legendary_ember_koi", "Ember Koi", "A legendary warm-water koi that glows like a coal.", "Epic"),
+    ("common.items.ocean.dive_finds.legendary_frost_whale_fry", "Frost Whale Fry", "A legendary young whale that carries cold mist.", "Epic"),
+    ("common.items.ocean.dive_finds.legendary_abyss_king", "Abyss King", "A legendary deep-sea fish with a crown of spines.", "Epic"),
+    ("common.items.ocean.dive_finds.legendary_tide_oracle", "Tide Oracle", "A legendary fish said to foretell the tide.", "Epic"),
+    ("common.items.ocean.tools.treasure_map", "Buried Treasure Map", "A salt-stained map. Use /map to read it, then /dig at the spot.", "Rare"),
 ]
 
 # id, name, kind, zone, biome text, body, palette, scale, school_min, school_max, health, damage, depth_min, depth_max, drops, spawn rule
@@ -134,6 +146,11 @@ LIFE = [
     ("vent_worm", "Vent Worm", "plant", "deep", "clownfish", ((116, 34, 28), (176, 58, 42), (64, 16, 16), (252, 176, 86)), 0.9, 2, 5, 14.0, 2.0, 22, 64, ["common.items.ocean.dive_finds.vent_worm_meat"], "hydrothermal_vent"),
     ("blind_fish", "Blind Fish", "fish", "deep", "clownfish", ((196, 190, 178), (232, 226, 214), (124, 120, 114), (56, 52, 50)), 0.55, 2, 4, 8.0, 0.0, 22, 64, ["common.items.ocean.dive_finds.blind_fish"], "trench_only"),
     ("abyss_stalker", "Abyss Stalker", "fish", "deep", "sandshark", ((30, 28, 42), (58, 52, 76), (14, 12, 22), (232, 86, 74)), 2.0, 1, 1, 80.0, 24.0, 24, 64, ["common.items.ocean.dive_finds.abyss_stalker_tooth", "common.items.ocean.dive_finds.blind_fish"], "trench_predator"),
+    # legendary fish: only hooked by skilled anglers with good rods and bait
+    ("ember_koi", "Ember Koi", "fish", "tropical_reef", "clownfish", ((232, 92, 36), (255, 156, 52), (128, 38, 18), (255, 238, 144)), 1.1, 1, 1, 45.0, 6.0, 4, 30, ["common.items.ocean.dive_finds.legendary_ember_koi"], "legendary_warm"),
+    ("frost_whale_fry", "Frost Whale Fry", "fish", "polar", "clownfish", ((126, 190, 230), (206, 240, 255), (54, 104, 150), (250, 252, 255)), 1.3, 1, 1, 60.0, 8.0, 10, 48, ["common.items.ocean.dive_finds.legendary_frost_whale_fry"], "legendary_polar"),
+    ("abyss_king", "Abyss King", "fish", "deep", "sandshark", ((28, 22, 60), (72, 54, 138), (10, 8, 30), (132, 236, 226)), 1.6, 1, 1, 120.0, 18.0, 30, 64, ["common.items.ocean.dive_finds.legendary_abyss_king"], "legendary_deep"),
+    ("tide_oracle", "Tide Oracle", "fish", "temperate", "clownfish", ((44, 132, 148), (112, 204, 214), (18, 66, 88), (252, 232, 156)), 1.2, 1, 1, 70.0, 10.0, 6, 40, ["common.items.ocean.dive_finds.legendary_tide_oracle"], "legendary_temperate"),
 ]
 
 VILLAGES = [
@@ -511,7 +528,11 @@ def append_marker(path, start, end, body_lines, close_char):
             pos = text.rfind("]")
     else:
         pos = text.rfind(close_char)
-    text = text[:pos + 1] + "\n" + block + text[pos + 1:]
+    if close_char == "}":
+        pos = text.rfind(close_char)
+        text = text[:pos] + block + "\n" + text[pos:]
+    else:
+        text = text[:pos + 1] + "\n" + block + text[pos + 1:]
     write_lf(path, text)
 
 def append_manifest(path, entries, close_marker):
@@ -881,6 +902,22 @@ def main():
          [("common.items.ocean.drops.brain_coral", 2), ("common.items.ocean.drops.tube_coral", 2), ("common.items.ocean.dive_finds.siren_pearl", 1)]),
         ("ocean_life_ancient_coin_ingot", "common.items.mineral.ingot.iron", 2,
          [("common.items.ocean.dive_finds.ancient_coin", 2)]),
+        ("ocean_life_rod_basic", "common.items.ocean.tools.rod_basic", 1,
+         [("common.items.weapons.tool.fishing_rod", 1), ("common.items.crafting_ing.cloth.wool", 1)]),
+        ("ocean_life_rod_reinforced", "common.items.ocean.tools.rod_reinforced", 1,
+         [("common.items.ocean.tools.rod_basic", 1), ("common.items.mineral.ingot.iron", 4)]),
+        ("ocean_life_rod_master", "common.items.ocean.tools.rod_master", 1,
+         [("common.items.ocean.tools.rod_reinforced", 1), ("common.items.ocean.dive_finds.siren_pearl", 1), ("common.items.mineral.ingot.iron", 4)]),
+        ("ocean_life_rod_legendary", "common.items.ocean.tools.rod_legendary", 1,
+         [("common.items.ocean.tools.rod_master", 1), ("common.items.ocean.dive_finds.abyss_stalker_tooth", 2), ("common.items.mineral.ingot.steel", 4)]),
+        ("ocean_life_worm_bait", "common.items.ocean.bait.worm_bait", 4,
+         [("common.items.food.meat.fish_raw", 1)]),
+        ("ocean_life_glow_bait", "common.items.ocean.bait.glow_bait", 3,
+         [("common.items.ocean.drops.jellyfish_gel", 1), ("common.items.crafting_ing.cloth.linen", 1)]),
+        ("ocean_life_storm_bait", "common.items.ocean.bait.storm_bait", 2,
+         [("common.items.ocean.drops.kraken_ink_sac", 1), ("common.items.ocean.dive_finds.siren_pearl", 1)]),
+        ("ocean_life_treasure_map", "common.items.ocean.tools.treasure_map", 1,
+         [("common.items.ocean.dive_finds.ancient_coin", 1), ("common.items.crafting_ing.cloth.wool", 1)]),
     ]
     recipe_map = RECIPE_MAP.read_text(encoding="utf-8")
     for rid, out_id, out_n, inputs in recipes:
@@ -923,6 +960,14 @@ def main():
          [("common.items.ocean.dive_finds.blind_fish", 1), ("common.items.food.fish.sea_sprat", 1)]),
         ("ocean_life_abyss_stalker_steak", "common.items.food.fish.storm_marlin_cooked",
          [("common.items.ocean.dive_finds.abyss_stalker_tooth", 1), ("common.items.food.fish.storm_marlin", 1)]),
+        ("ocean_life_ember_koi_grill", "common.items.food.fish.coral_grouper_cooked",
+         [("common.items.ocean.dive_finds.legendary_ember_koi", 1)]),
+        ("ocean_life_frost_whale_fry_stew", "common.items.food.fish.ice_cod_cooked",
+         [("common.items.ocean.dive_finds.legendary_frost_whale_fry", 1)]),
+        ("ocean_life_abyss_king_feast", "common.items.food.fish.abyssal_eel_cooked",
+         [("common.items.ocean.dive_finds.legendary_abyss_king", 1)]),
+        ("ocean_life_tide_oracle_plate", "common.items.food.fish.golden_carp_cooked",
+         [("common.items.ocean.dive_finds.legendary_tide_oracle", 1)]),
     ]
     recipe_map = RECIPE_MAP.read_text(encoding="utf-8")
     for rid, out_id, inputs in cook_recipes:
@@ -966,6 +1011,37 @@ def main():
             seed = int(hashlib.sha256(pname.encode()).hexdigest()[:8], 16) + vi * 97 + part_i * 13
             palette = ((44 + vi * 21, 74 + vi * 13, 70 + part_i * 8), (116 + vi * 17, 136, 112), (30 + part_i * 4, 42, 54), (232, 196, 96))
             make_prop_assets(pname, part_kind, palette, seed)
+
+    # Underwater cave and buried treasure loot tables.
+    cave_loot = {
+        "sunken_grotto": [
+            ("common.items.ocean.dive_finds.siren_pearl", 1, 1, 0.5),
+            ("common.items.ocean.drops.crab_shell", 1, 2, 0.8),
+            ("common.items.ocean.blocks.abyssal_ore", 1, 2, 0.7),
+        ],
+        "volcanic_tube": [
+            ("common.items.ocean.dive_finds.vent_worm_meat", 1, 3, 0.9),
+            ("common.items.ocean.blocks.brine_crystal_ore", 1, 2, 0.8),
+            ("common.items.ocean.blocks.abyssal_ore", 1, 2, 0.7),
+            ("common.items.ocean.dive_finds.abyss_stalker_tooth", 1, 1, 0.3),
+        ],
+        "frozen_cavern": [
+            ("common.items.ocean.drops.clam_pearl", 1, 2, 0.8),
+            ("common.items.ocean.blocks.brine_crystal_ore", 1, 2, 0.7),
+            ("common.items.ocean.dive_finds.ancient_coin", 1, 1, 0.5),
+        ],
+    }
+    for cid, drops in cave_loot.items():
+        write_lf(COMMON / "loot_tables" / "ocean" / "caves" / f"{cid}.ron", loot_ron(drops))
+    write_lf(
+        COMMON / "loot_tables" / "ocean" / "chests" / "treasure.ron",
+        loot_ron([
+            ("common.items.utility.coins", 40, 100, 1.0),
+            ("common.items.ocean.dive_finds.ancient_coin", 1, 2, 0.8),
+            ("common.items.ocean.dive_finds.siren_pearl", 1, 1, 0.3),
+            ("common.items.ocean.tools.treasure_map", 1, 1, 0.2),
+        ]),
+    )
 
     append_marker(MOB_ART, "    // >>> OCEAN_LIFE", "    // <<< OCEAN_LIFE", art_lines, "]")
     append_marker(SFX_RON, "    // >>> OCEAN_LIFE", "    // <<< OCEAN_LIFE", sfx_lines, "}")

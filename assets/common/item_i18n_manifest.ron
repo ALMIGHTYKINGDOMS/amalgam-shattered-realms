@@ -12075,6 +12075,18 @@ map: {
         Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): "ocean-life-abyss-stalker-tooth",
         Simple("common.items.ocean.tools.pressure_suit"): "ocean-life-pressure-suit",
         Simple("common.items.ocean.tools.heat_suit"): "ocean-life-heat-suit",
+        Simple("common.items.ocean.tools.rod_basic"): "ocean-life-rod-basic",
+        Simple("common.items.ocean.tools.rod_reinforced"): "ocean-life-rod-reinforced",
+        Simple("common.items.ocean.tools.rod_master"): "ocean-life-rod-master",
+        Simple("common.items.ocean.tools.rod_legendary"): "ocean-life-rod-legendary",
+        Simple("common.items.ocean.bait.worm_bait"): "ocean-life-worm-bait",
+        Simple("common.items.ocean.bait.glow_bait"): "ocean-life-glow-bait",
+        Simple("common.items.ocean.bait.storm_bait"): "ocean-life-storm-bait",
+        Simple("common.items.ocean.dive_finds.legendary_ember_koi"): "ocean-life-legendary-ember-koi",
+        Simple("common.items.ocean.dive_finds.legendary_frost_whale_fry"): "ocean-life-legendary-frost-whale-fry",
+        Simple("common.items.ocean.dive_finds.legendary_abyss_king"): "ocean-life-legendary-abyss-king",
+        Simple("common.items.ocean.dive_finds.legendary_tide_oracle"): "ocean-life-legendary-tide-oracle",
+        Simple("common.items.ocean.tools.treasure_map"): "ocean-life-treasure-map",
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 

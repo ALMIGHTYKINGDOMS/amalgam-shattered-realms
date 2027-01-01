@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Basic Fishing Rod",
+    legacy_description: "A simple rod for coastal fishing.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

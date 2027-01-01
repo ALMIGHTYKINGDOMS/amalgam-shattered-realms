@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("clownfish"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.ocean_life.frost_whale_fry"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 1.3,
+    meta: [],
+)
