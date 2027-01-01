@@ -625,7 +625,9 @@ impl ServerEvent for InventoryManipEvent {
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
-                                && inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id()) == Some("common.items.utility.farm_saddle")
+                                && inventory
+                                    .get(slot)
+                                    .is_some_and(|i| i.item_definition_id().itemdef_id() == Some("common.items.utility.farm_saddle"))
                                 && let Some(horse) = (
                                     &data.entities,
                                     &data.bodies,
@@ -703,7 +705,7 @@ impl ServerEvent for InventoryManipEvent {
                                             && p.0.distance_squared(target_pos) < 8.0f32.powi(2)
                                     })
                                     .map(|(e, _, _, _, _)| e)
-                                    .next()) };
+                                    .next() };
                                 if let Some(other) = second
                                     && let Some(age) = common::animals::breed_baby(kind, kind, true, true)
                                 {
@@ -1388,7 +1390,7 @@ impl ServerEvent for InventoryManipEvent {
                     let items_were_crafted = if let Some(crafted_items) = crafted_items {
                         for item in &crafted_items {
                             if let Some(id) = item.item_definition_id().itemdef_id() {
-                                emitters.quest_progress.emit(common::event::QuestProgressEvent {
+                                emitters.emit(common::event::QuestProgressEvent {
                                     entity,
                                     event: common::quest::QuestEvent::Craft {
                                         item: id.to_string(),

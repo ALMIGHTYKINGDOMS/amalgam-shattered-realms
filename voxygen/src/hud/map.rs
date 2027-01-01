@@ -1292,7 +1292,7 @@ impl Widget for Map<'_> {
             if show_site {
                 let (clicked, tooltip_visible) =
                     site_btn.set_ext(state.ids.mmap_site_icons[i], ui);
-                if clicked {
+                if clicked.was_clicked() {
                     let selected_title = title.to_string();
                     let selected_desc = desc.clone();
                     state.update(|state| {

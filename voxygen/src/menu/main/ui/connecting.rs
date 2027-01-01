@@ -253,7 +253,7 @@ impl Screen {
                     .width(Length::Fill)
                     .padding(10)
                     .align_x(Align::Start);
-                let mut children: Vec<Element<'_>> = vec![text.into()];
+                let mut children: Vec<Element<'_, Message>> = vec![text.into()];
                 if let Some(progress) = loading_progress(init_stage) {
                     let progress = progress.clamp(0.0, 1.0);
                     let fill_width = (300.0 * progress) as u16;

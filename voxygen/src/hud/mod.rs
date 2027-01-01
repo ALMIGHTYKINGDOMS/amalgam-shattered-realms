@@ -1856,7 +1856,7 @@ impl Hud {
         }
     }
 
-    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+    fn load_mods_for_ui(prefs: &common::mods::ModPreferences) -> common::mods::ModLoadResult {
         let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
         for message in &result.skipped {
             tracing::warn!("{}", message);
@@ -1867,7 +1867,11 @@ impl Hud {
             tracing::info!("Mod hook {key} fired for UI build ({} UI elements loaded)", result.tables.ui.len());
             let _ = hook;
         }
-        self.mods_result = Some(result);
+        result
+    }
+
+    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+        self.mods_result = Some(Self::load_mods_for_ui(prefs));
     }
 
     pub fn close_storage(&mut self) {
@@ -4324,7 +4328,9 @@ impl Hud {
                             HubAction::OpenMods => {
                                 self.show.toggle_mods();
                                 if self.show.mods {
-                                    self.refresh_mods(&global_state.settings.mods);
+                                    self.mods_result = Some(Self::load_mods_for_ui(
+                                        &global_state.settings.mods,
+                                    ));
                                 }
                             },
                             HubAction::OpenSettings => {
@@ -4950,6 +4956,77 @@ impl Hud {
                     kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RallyArmy,
                     )),
+                    kingdom_panel::Event::OfferTradePact(target) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::OfferTradePact(target),
+                        ));
+                    },
+                    kingdom_panel::Event::AcceptTradePact(pact) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::AcceptTradePact(pact),
+                        ));
+                    },
+                    kingdom_panel::Event::SetHeir(heir) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetHeir(heir),
+                    )),
+                    kingdom_panel::Event::Abdicate => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::Abdicate,
+                    )),
+                    kingdom_panel::Event::SetTaxRate(rate) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::SetTaxRate(rate),
+                    )),
+                    kingdom_panel::Event::DeliverContract(contract) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::DeliverContract(contract),
+                        ));
+                    },
+                    kingdom_panel::Event::FoundKingdom(name) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::FoundKingdom(name),
+                        ));
+                    },
+                    kingdom_panel::Event::UpgradeBuilding(building) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UpgradeBuilding(building),
+                        ));
+                    },
+                    kingdom_panel::Event::StartExpansion => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::StartExpansion,
+                    )),
+                    kingdom_panel::Event::CancelBuildJob(job) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::CancelBuildJob(job),
+                        ));
+                    },
+                    kingdom_panel::Event::UpgradeTownBuilding(pos) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
+                        ));
+                    },
+                    kingdom_panel::Event::PutOnPlay => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::PutOnPlay,
+                    )),
+                    kingdom_panel::Event::HoldFestival => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::HoldFestival,
+                        ));
+                    },
+                    kingdom_panel::Event::EnchantGear => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::EnchantGear,
+                    )),
+                    kingdom_panel::Event::FocusNeed(need) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::FocusNeed(need),
+                    )),
+                    kingdom_panel::Event::AssignOffice(office) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::AssignOffice(office, None),
+                        ));
+                    },
+                    kingdom_panel::Event::UnassignOffice(office) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UnassignOffice(office),
+                        ));
+                    },
                 }
             }
         }

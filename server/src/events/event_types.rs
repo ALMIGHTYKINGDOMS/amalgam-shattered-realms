@@ -3,7 +3,8 @@ pub use common::event::{
     ChangeAbilityEvent, ChangeBodyEvent, PickClassEvent, PickRaceEvent, UnlockClassSkillEvent,
     ChangeStanceEvent, ChatEvent, ClientDisconnectEvent, ClientDisconnectWithoutPersistenceEvent,
     ComboChangeEvent, CommandEvent, CommRequestEvent, CreateAuraEntityEvent, CreateItemDropEvent,
-    CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, CreateNpcEvent,
+    CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
+    CreateKingdomVillagerEvent, CreateNpcEvent,
     CreateQuestGiverEvent,
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
@@ -46,6 +47,7 @@ macro_rules! server_events {
             CreateKingdomUnitEvent
             CreateKingdomVillagerEvent
             CreateKingdomUnitSpawnEvent
+            CreateKingdomCaravanEvent
             CreateNpcGroupEvent
             CreateShipEvent
             CreateItemDropEvent

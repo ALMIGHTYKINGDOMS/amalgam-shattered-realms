@@ -19,7 +19,7 @@ use crate::{
 use conrod_core::{
     Borderable, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
     position::Relative,
-    widget::{self, Button, Rectangle, Scrollbar, Text},
+    widget::{self, Button, Image, Rectangle, Scrollbar, Text},
     widget_ids,
 };
 use i18n::Localization;

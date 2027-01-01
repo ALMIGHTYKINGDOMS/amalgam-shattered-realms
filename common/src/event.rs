@@ -380,6 +380,7 @@ pub struct CreateKingdomVillagerEvent {
     pub pos: Pos,
     pub ori: Ori,
     pub kingdom_id: crate::uuid::Uuid,
+    pub role: Option<crate::kingdom::VillagerRole>,
 }
 
 /// Spawns a real army unit NPC for a persisted or restored kingdom unit.
@@ -389,6 +390,15 @@ pub struct CreateKingdomUnitSpawnEvent {
     pub kingdom_id: crate::uuid::Uuid,
     pub kind: crate::kingdom::UnitKind,
     pub owner: crate::uuid::Uuid,
+}
+
+/// Spawns a trade caravan NPC traveling between pact kingdoms.
+pub struct CreateKingdomCaravanEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub caravan_id: crate::uuid::Uuid,
+    pub goods_item: String,
+    pub goods_amount: u32,
 }
 
 pub struct CreateNpcGroupEvent {

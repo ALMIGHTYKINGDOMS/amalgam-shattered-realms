@@ -7,6 +7,7 @@ use common::{
     link::Is,
     mounting::{Mounting, Rider, VolumeMounting, VolumePos, VolumeRider},
     uid::Uid,
+    vol::ReadVol,
 };
 #[cfg(feature = "worldgen")]
 use common::{rtsim, uid::IdMaps};
@@ -206,9 +207,10 @@ fn handle_unmount(server: &mut Server, rider: EcsEntity) {
                 let bx = horse_pos.x.floor() as i32 + x;
                 let by = horse_pos.y.floor() as i32 + y;
                 let bz = horse_pos.z.floor() as i32;
-                let feet = terrain.get(Vec3::new(bx, by, bz)).ok().copied().unwrap_or_default();
-                let head = terrain.get(Vec3::new(bx, by, bz + 1)).ok().copied().unwrap_or_default();
-                let ground = terrain.get(Vec3::new(bx, by, bz - 1)).ok().copied().unwrap_or_default();
+                let empty = || common::terrain::Block::empty();
+                let feet = terrain.get(Vec3::new(bx, by, bz)).ok().copied().unwrap_or_else(empty);
+                let head = terrain.get(Vec3::new(bx, by, bz + 1)).ok().copied().unwrap_or_else(empty);
+                let ground = terrain.get(Vec3::new(bx, by, bz - 1)).ok().copied().unwrap_or_else(empty);
                 !feet.is_solid() && !head.is_solid() && ground.is_solid()
             };
             let dry = |x: i32, y: i32| {

@@ -2,7 +2,7 @@ use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
 use common::quest::{QuestView, database};
 use conrod_core::{
-    Color, Colorable, Positionable, Sizeable, Widget, WidgetCommon,
+    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Rectangle, Text},
     widget_ids,
 };
@@ -167,7 +167,7 @@ impl Widget for QuestLogPanel<'_> {
             for chapter in view.chapters.iter().take(16) {
                 lines.push((format!("  {} [{}/{}]{}", chapter.name, chapter.completed, chapter.quests.len(),
                     if chapter.side { " (side)" } else { "" }),
-                    if chapter.completed == chapter.quests.len() && !chapter.quests.is_empty() { green } else { TEXT_COLOR }));
+                    if chapter.completed == chapter.quests.len() as u32 && !chapter.quests.is_empty() { green } else { TEXT_COLOR }));
             }
 
             lines.push((format!("COMPLETED QUESTS ({})", view.completed.len()), UI_HIGHLIGHT_0));

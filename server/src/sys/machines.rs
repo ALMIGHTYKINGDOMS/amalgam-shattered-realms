@@ -82,7 +82,8 @@ impl LiveAccess for ServerLiveAccess<'_> {
         let mut stacks: Vec<ItemStack> = Vec::new();
         for slot in &placed.slots {
             let Some(item) = slot else { continue };
-            let Some(id) = item.item_definition_id().itemdef_id() else {
+            let definition = item.item_definition_id();
+            let Some(id) = definition.itemdef_id() else {
                 continue;
             };
             let count = item.amount();
@@ -209,7 +210,7 @@ impl<'a> System<'a> for Sys {
             mut id_maps,
             players,
             clients,
-            positions,
+            mut positions,
             mut velocities,
             mut orientations,
             mut uids,
@@ -343,10 +344,14 @@ impl<'a> System<'a> for Sys {
             world.loose_items.retain(|pos, _| cell_set.contains(pos));
             world.progress.retain(|pos, _| cell_set.contains(pos));
             world.arm_buffer.retain(|pos, _| cell_set.contains(pos));
-            for (pos, id) in &world.cells {
-                if role_for_id(id).is_some() {
-                    world.set_facing(*pos, Direction::East);
-                }
+            let machine_cells: Vec<GridPos> = world
+                .cells
+                .iter()
+                .filter(|(_, id)| role_for_id(id).is_some())
+                .map(|(pos, _)| *pos)
+                .collect();
+            for pos in machine_cells {
+                world.set_facing(pos, Direction::East);
             }
             world.env.flowing_water = flowing_water;
             world.env.open_air = open_air;
@@ -375,7 +380,7 @@ impl<'a> System<'a> for Sys {
         // Apply on/off looks: one light entity per running machine or lit lamp.
         for (wpos, on) in active.drain() {
             if let Some(entity) = lights.get(&wpos).copied() {
-                if let Some(emitter) = light_emitters.get_mut(entity) {
+                if let Some(mut emitter) = light_emitters.get_mut(entity) {
                     emitter.strength = if on { 4.0 } else { 0.0 };
                 }
                 continue;

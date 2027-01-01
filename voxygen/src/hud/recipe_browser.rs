@@ -509,11 +509,9 @@ impl Widget for RecipeBrowser<'_> {
 
         // Panel motion: slide in on open and out on close.
         let dt = self.global_state.clock.real_dt().as_secs_f32();
-        state.motion.update(
-            dt,
-            self.open,
-            self.global_state.settings.interface.reduce_motion,
-        );
+        let open = self.open;
+        let reduce_motion = self.global_state.settings.interface.reduce_motion;
+        state.update(|s| s.motion.update(dt, open, reduce_motion));
         let slide_y = state.motion.slide_y() as f64;
         let panel_alpha = state.motion.alpha();
         Rectangle::fill_with([424.0, 860.0], Color::Rgba(0.0, 0.0, 0.0, 0.0))

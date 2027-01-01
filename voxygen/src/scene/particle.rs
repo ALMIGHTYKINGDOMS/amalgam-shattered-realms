@@ -1297,6 +1297,7 @@ impl ParticleMgr {
                     //No wind interaction
                     let lifespan: Duration = Duration::from_millis(particle_density_lifespan);
                     Particle {
+                        crack_pos: None,
                         alive_until: time + lifespan.as_secs_f64(),
                         instance: ParticleInstance::new_directed(
                             time,
@@ -4796,6 +4797,7 @@ impl ParticleMgr {
                             // Zero wind velocity so the torus holds its shape regardless of wind.
                             let lifespan: Duration = Duration::from_millis(220);
                             Particle {
+                                crack_pos: None,
                                 alive_until: time + lifespan.as_secs_f64(),
                                 instance: ParticleInstance::new_directed(
                                     time,

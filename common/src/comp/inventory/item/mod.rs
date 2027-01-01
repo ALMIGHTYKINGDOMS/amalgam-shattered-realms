@@ -546,6 +546,9 @@ pub struct Item {
     /// the item's database properties so a reload keeps the same drain pace.
     #[serde(skip)]
     durability_drain_progress: f32,
+    /// Kingdom enchanter effect stored on this item instance, if enchanted.
+    #[serde(default)]
+    kingdom_enchantment: Option<String>,
 }
 
 /// Newtype around [`Item`] used for frontend events to prevent it accidentally
@@ -598,6 +601,7 @@ impl Hash for Item {
         self.gear_bonuses
             .iter()
             .for_each(|b| b.map(|b| (b.bonus, b.value.to_bits())).hash(state));
+        self.kingdom_enchantment.hash(state);
     }
 }
 
@@ -1028,6 +1032,7 @@ impl PartialEq for Item {
             && self.gear_level == other.gear_level
             && self.gear_tier_cap == other.gear_tier_cap
             && self.gear_bonuses == other.gear_bonuses
+            && self.kingdom_enchantment == other.kingdom_enchantment
     }
 }
 
@@ -1121,6 +1126,7 @@ impl Item {
             gear_tier_cap: None,
             gear_bonuses: [None; 3],
             durability_drain_progress: 0.0,
+            kingdom_enchantment: None,
         };
         item.durability_lost = item.has_durability().then_some(0);
         item.update_item_state(ability_map, msm);
@@ -1198,6 +1204,16 @@ impl Item {
             ability_map,
             msm,
         ))
+    }
+
+    /// The kingdom enchanter effect on this item, if any.
+    pub fn kingdom_enchantment(&self) -> Option<&str> {
+        self.kingdom_enchantment.as_deref()
+    }
+
+    /// Sets or clears the kingdom enchanter effect on this item.
+    pub fn set_kingdom_enchantment(&mut self, enchantment: Option<String>) {
+        self.kingdom_enchantment = enchantment;
     }
 
     /// Creates a [`FrontendItem`] out of this item for frontend use
