@@ -431,7 +431,16 @@ impl Civs {
                         )?,
                         SiteKind::GliderCourse,
                     ),
-                    /*103..=108 => (
+                    103..=104 => (
+                        find_site_loc(
+                            &mut ctx,
+                            &ProximityRequirementsBuilder::new()
+                                .finalize(&world_dims),
+                            &SiteKind::DragonLair,
+                        )?,
+                        SiteKind::DragonLair,
+                    ),
+                    /*105..=108 => (
                         find_site_loc(
                             &mut ctx,
                             &ProximityRequirementsBuilder::new()
@@ -539,6 +548,9 @@ impl Civs {
 
                     SiteKind::TrollCave => {
                         WorldSite::generate_troll_cave(&Land::from_sim(ctx.sim), &mut rng, wpos)
+                    },
+                    SiteKind::DragonLair => {
+                        WorldSite::generate_dragon_lair(&Land::from_sim(ctx.sim), &mut rng, wpos)
                     },
                     SiteKind::Camp => {
                         WorldSite::generate_camp(&Land::from_sim(ctx.sim), &mut rng, wpos)
@@ -1857,6 +1869,11 @@ impl SiteKind {
                         && on_flat_terrain()
                         && !chunk.river.near_water()
                         && chunk.temp < 0.6
+                },
+                SiteKind::DragonLair => {
+                    on_land()
+                        && !chunk.river.near_water()
+                        && (0.15..0.85).contains(&chunk.temp)
                 },
                 SiteKind::Camp => {
                     !chunk.near_cliffs() && on_flat_terrain() && !chunk.river.near_water()

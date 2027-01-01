@@ -16,6 +16,7 @@ mod desert_city_airship_dock;
 mod desert_city_arena;
 mod desert_city_multiplot;
 mod desert_city_temple;
+mod dragon_lair;
 mod dwarven_mine;
 mod farm_field;
 mod giant_tree;
@@ -65,6 +66,7 @@ pub use self::{
     desert_city_arena::DesertCityArena,
     desert_city_multiplot::DesertCityMultiPlot,
     desert_city_temple::DesertCityTemple,
+    dragon_lair::DragonLair,
     dwarven_mine::DwarvenMine,
     farm_field::FarmField,
     giant_tree::GiantTree,
@@ -157,6 +159,7 @@ pub enum PlotKind {
     Workshop(Workshop),
     DesertCityMultiPlot(DesertCityMultiPlot),
     DesertCityTemple(DesertCityTemple),
+    DragonLair(DragonLair),
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
@@ -211,6 +214,7 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityAirshipDock($x) => $y,
             PlotKind::DesertCityMultiPlot($x) => $y,
             PlotKind::DesertCityTemple($x) => $y,
+            PlotKind::DragonLair($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
             PlotKind::JungleRuin($x) => $y,

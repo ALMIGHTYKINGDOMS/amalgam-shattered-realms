@@ -222,3 +222,66 @@ fn lairs_hold_the_required_features() {
     let titan = veloren_common::mythic_beasts::mythic_beast("ancient_titan").unwrap();
     assert!(titan.territory_radius > 0.0);
 }
+
+#[test]
+fn beast_combat_rules_and_lair_are_wired_into_real_systems() {
+    // Server combat system and taming hook exist.
+    let server_sys = repo_read("server/src/sys/mythic_beasts.rs").unwrap_or_default();
+    let server_mod = repo_read("server/src/mythic_beasts.rs").unwrap_or_default();
+    for needle in [
+        "fire_weakness_correction",
+        "regeneration_heal",
+        "rock_throw_dir",
+        "breath_affects",
+        "titan_is_hostile",
+        "rock_projectile",
+    ] {
+        assert!(server_mod.contains(needle), "server rule {needle} missing");
+    }
+    assert!(server_sys.contains("const NAME: &'static str = \"mythic_beasts\""));
+    assert!(repo_read("server/src/sys/mod.rs").unwrap_or_default().contains("mythic_beasts::Sys"));
+    assert!(
+        repo_read("server/src/events/inventory_manip.rs")
+            .unwrap_or_default()
+            .contains("is_tameable_art")
+    );
+    assert!(
+        repo_read("common/src/comp/pet.rs")
+            .unwrap_or_default()
+            .contains("overworld_art == Some(\"griffin\")")
+    );
+
+    // Each attacking beast owns a death effect.
+    for id in ["drake", "wyrm", "swamp_hydra", "ember_phoenix"] {
+        let entity = repo_read(&format!(
+            "assets/common/entity/wild/aggressive/{id}.ron"
+        ))
+        .unwrap_or_default();
+        assert!(entity.contains("death_effects:"), "{id}: no death effect");
+        assert!(entity.contains("Buff(("), "{id}: death effect is not a buff");
+    }
+    let phoenix = repo_read("assets/common/entity/wild/aggressive/ember_phoenix.ron").unwrap();
+    assert!(phoenix.contains("Transform(entity_spec"));
+    let risen = repo_read("assets/common/entity/spot/ember_phoenix_risen.ron").unwrap_or_default();
+    assert!(!risen.contains("death_effects"));
+
+    // The elder dragon lair is built by the world site generator.
+    let plot = repo_read("world/src/site/plot/dragon_lair.rs").unwrap_or_default();
+    for needle in [
+        "LairPart::StoneShell",
+        "LairPart::CaveChamber",
+        "LairPart::GoldHoard",
+        "LairPart::BonePile",
+        "LairPart::Roost",
+        "LairPart::HoardChest",
+        "LairPart::SleepingDragon",
+        "common.entity.wild.aggressive.elder_dragon",
+    ] {
+        assert!(plot.contains(needle), "dragon lair misses {needle}");
+    }
+    let site_mod = repo_read("world/src/site/mod.rs").unwrap_or_default();
+    assert!(site_mod.contains("SiteKind::DragonLair"));
+    assert!(site_mod.contains("generate_dragon_lair"));
+    assert!(repo_read("world/src/site/plot/mod.rs").unwrap_or_default().contains("PlotKind::DragonLair"));
+    assert!(repo_read("world/src/civ/mod.rs").unwrap_or_default().contains("SiteKind::DragonLair"));
+}
