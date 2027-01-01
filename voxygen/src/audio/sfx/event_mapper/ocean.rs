@@ -76,6 +76,13 @@ fn sound_for(
             pair.2,
         ));
     }
+    match art {
+        "sky_whale" => return Some((SfxEvent::SkyLifeWhaleCall, 1.2, Duration::from_secs(10))),
+        "sky_drifter" => return Some((SfxEvent::SkyLifeDrifterHum, 0.9, Duration::from_secs(8))),
+        "high_skylark" => return Some((SfxEvent::SkyLifeSkylarkFlock, 0.8, Duration::from_secs(5))),
+        "sky_stalker" => return Some((SfxEvent::SkyLifePredatorCry, 1.1, Duration::from_secs(6))),
+        _ => {}
+    }
     if art.starts_with("worker_") {
         let event = if count % 3 == 2 {
             SfxEvent::OceanLifeMarketCoin

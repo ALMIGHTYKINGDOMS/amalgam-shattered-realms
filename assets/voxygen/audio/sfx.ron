@@ -2980,6 +2980,110 @@
         ],
         threshold: 0.5,
     ),
+    Utterance(Calm, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skywhale_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skywhale_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skypredator_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skypredator_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_death_1",
+        ],
+        threshold: 0.5,
+    ),
     //
     // Material mining impacts
     //
@@ -3241,6 +3345,36 @@
         subtitle: None,
     ),
     // <<< NAVY
+    // >>> SKY_LIFE
+    SkyLifeWhaleCall: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_whale_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifeDrifterHum: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_drifter_hum",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifeSkylarkFlock: (
+        files: [
+            "voxygen.audio.sfx.ambient.high_birds_flock",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifePredatorCry: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_predator_cry",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< SKY_LIFE
 }
 
 

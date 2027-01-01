@@ -11,8 +11,8 @@ fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
     assert_eq!(
         manifest.mobs.len(),
-        232,
-        "expected overworld wild, boss, ocean life, village and navy mobs"
+        236,
+        "expected overworld wild, boss, ocean life, village, navy and sky life mobs"
     );
 
     let mut ids = HashSet::new();
@@ -25,11 +25,20 @@ fn every_mob_id_resolves_to_a_new_model() {
         );
         let spec = veloren_common::overworld_art::asset_spec_for_model(&entry.model)
             .unwrap_or_else(|| panic!("{}: bad model path {}", entry.id, entry.model));
-        let navy = matches!(entry.id.as_str(), "mermaid" | "sea_serpent" | "ghost_ship" | "pirate_king");
+        let expected_prefix = if entry.model.starts_with("assets/voxygen/voxel/overworld_mobs/") {
+            "voxygen.voxel.overworld_mobs."
+        } else if entry.model.starts_with("assets/voxygen/voxel/ocean_bosses/") {
+            "voxygen.voxel.ocean_bosses."
+        } else if entry.model.starts_with("assets/voxygen/voxel/ocean_life/") {
+            "voxygen.voxel.ocean_life."
+        } else if entry.model.starts_with("assets/voxygen/voxel/npc/navy/") {
+            "voxygen.voxel.npc.navy."
+        } else {
+            panic!("{}: unexpected model folder {}", entry.id, entry.model)
+        };
         assert!(
-            spec.starts_with("voxygen.voxel.overworld_mobs.")
-                || (navy && spec.starts_with("voxygen.voxel.npc.navy.")),
-            "{}: {spec}",
+            spec.starts_with(expected_prefix),
+            "{}: {spec} (expected {expected_prefix}*)",
             entry.id
         );
         assert!(repo_path(&entry.model).is_file(), "{}: missing {}", entry.id, entry.model);
@@ -113,16 +122,22 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    assert_eq!(families.len(), 19, "expected 19 sound families");
+    assert_eq!(families.len(), 25, "expected 25 sound families");
+    let ambient_only = ["ocean_life", "worker"];
+    let voiced: Vec<_> = families
+        .iter()
+        .filter(|family| !ambient_only.contains(&family.as_str()))
+        .collect();
+    assert_eq!(voiced.len(), 23, "expected 23 voiced sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            19,
+            23,
             "missing {kind} utterance for a family"
         );
     }
     let mut checked = 0;
-    for family in &families {
+    for family in &voiced {
         for clip in ["idle", "attack", "hurt", "death"] {
             let first = format!("voxygen.audio.sfx.overworld_mobs.{family}_{clip}_1");
             assert!(sfx.contains(&first), "sfx.ron missing {first}");
@@ -136,5 +151,18 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 76);
+    assert_eq!(checked, 92);
+    let ocean_clips = [
+        "bird_cry", "coral_bubble", "dock_creak", "fish_flee", "fish_scatter", "fish_swim",
+        "jelly_drift", "jelly_sting", "kelp_sway", "market_coin", "whale_call",
+        "whale_surface", "worker_work",
+    ];
+    for clip in ocean_clips {
+        let event = format!("voxygen.audio.sfx.ocean_life.{clip}");
+        assert!(sfx.contains(&event), "sfx.ron missing {event}");
+        assert!(
+            repo_path(&format!("assets/voxygen/audio/sfx/ocean_life/{clip}.ogg")).is_file(),
+            "missing ogg for ocean_life/{clip}"
+        );
+    }
 }

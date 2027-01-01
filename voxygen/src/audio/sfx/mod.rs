@@ -151,6 +151,10 @@ pub enum SfxEvent {
     NavyPirateKingRoar,
     NavySerpentHiss,
     NavySerpentStrike,
+    SkyLifeWhaleCall,
+    SkyLifeDrifterHum,
+    SkyLifeSkylarkFlock,
+    SkyLifePredatorCry,
     Birdcall,
     Owl,
     Cricket1,
@@ -324,6 +328,10 @@ pub enum VoiceKind {
     MobHydra,
     MobPhoenix,
     MobTitan,
+    MobSkyWhale,
+    MobSkyDrifter,
+    MobSkySkylark,
+    MobSkyPredator,
 }
 
 fn voice_for_family(family: &str) -> Option<VoiceKind> {
@@ -347,6 +355,10 @@ fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "hydra" => VoiceKind::MobHydra,
         "phoenix" => VoiceKind::MobPhoenix,
         "titan" => VoiceKind::MobTitan,
+        "skywhale" => VoiceKind::MobSkyWhale,
+        "skydrifter" => VoiceKind::MobSkyDrifter,
+        "skyskylark" => VoiceKind::MobSkySkylark,
+        "skypredator" => VoiceKind::MobSkyPredator,
         _ => return None,
     })
 }
