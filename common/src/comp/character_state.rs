@@ -108,6 +108,7 @@ pub enum CharacterState {
     Climb(climb::Data),
     Sit,
     Dance,
+    Emote(emote::Data),
     Talk(talk::Data),
     Glide(glide::Data),
     GlideWield(glide_wield::Data),
@@ -237,6 +238,7 @@ impl CharacterState {
             | CharacterState::Crawl
             | CharacterState::Sit
             | CharacterState::Dance
+            | CharacterState::Emote(_)
             | CharacterState::Talk(_)
             | CharacterState::Glide(_)
             | CharacterState::GlideWield(_)
@@ -266,6 +268,7 @@ impl CharacterState {
             CharacterState::Idle(_)
             | CharacterState::Sit
             | CharacterState::Dance
+            | CharacterState::Emote(_)
             | CharacterState::Talk(_)
             | CharacterState::Equipping(_)
             | CharacterState::Wielding(_)
@@ -325,6 +328,7 @@ impl CharacterState {
             | CharacterState::Crawl
             | CharacterState::Sit
             | CharacterState::Dance
+            | CharacterState::Emote(_)
             | CharacterState::Talk(_)
             | CharacterState::Glide(_)
             | CharacterState::GlideWield(_)
@@ -488,6 +492,7 @@ impl CharacterState {
             | CharacterState::Climb(_)
             | CharacterState::Sit
             | CharacterState::Dance
+            | CharacterState::Emote(_)
             | CharacterState::Talk(_)
             | CharacterState::Glide(_)
             | CharacterState::GlideWield(_)
@@ -552,6 +557,7 @@ impl CharacterState {
             CharacterState::Climb(_)
                 | CharacterState::Equipping(_)
                 | CharacterState::Dance
+            | CharacterState::Emote(_)
                 | CharacterState::Glide(_)
                 | CharacterState::GlideWield(_)
                 | CharacterState::Talk(_)
@@ -688,6 +694,7 @@ impl CharacterState {
             CharacterState::Idle(_)
                 | CharacterState::Sit
                 | CharacterState::Dance
+            | CharacterState::Emote(_)
                 | CharacterState::Talk(_)
                 | CharacterState::Stunned(_)
                 | CharacterState::BasicBlock(_)
@@ -721,6 +728,7 @@ impl CharacterState {
             CharacterState::Idle(_)
                 | CharacterState::Sit
                 | CharacterState::Dance
+            | CharacterState::Emote(_)
                 | CharacterState::Talk(_)
                 | CharacterState::Stunned(_)
                 | CharacterState::Equipping(_)
@@ -764,6 +772,7 @@ impl CharacterState {
             CharacterState::Sit => sit::Data::behavior(&sit::Data, j, output_events),
             CharacterState::Crawl => crawl::Data::behavior(&crawl::Data, j, output_events),
             CharacterState::Dance => dance::Data::behavior(&dance::Data, j, output_events),
+            CharacterState::Emote(data) => data.behavior(j, output_events),
             CharacterState::BasicBlock(data) => data.behavior(j, output_events),
             CharacterState::Roll(data) => data.behavior(j, output_events),
             CharacterState::Wielding(data) => data.behavior(j, output_events),
@@ -827,6 +836,7 @@ impl CharacterState {
             CharacterState::Dance => {
                 states::dance::Data::handle_event(&dance::Data, j, output_events, action)
             },
+            CharacterState::Emote(data) => data.handle_event(j, output_events, action),
             CharacterState::BasicBlock(data) => data.handle_event(j, output_events, action),
             CharacterState::Roll(data) => data.handle_event(j, output_events, action),
             CharacterState::Wielding(data) => data.handle_event(j, output_events, action),
@@ -890,6 +900,7 @@ impl CharacterState {
             CharacterState::Sit => None,
             CharacterState::Crawl => None,
             CharacterState::Dance => None,
+            CharacterState::Emote(_) => None,
             CharacterState::BasicBlock(data) => Some(data.static_data.ability_info),
             CharacterState::Roll(data) => Some(data.static_data.ability_info),
             CharacterState::Wielding(_) => None,
@@ -942,6 +953,7 @@ impl CharacterState {
             CharacterState::Sit => None,
             CharacterState::Crawl => None,
             CharacterState::Dance => None,
+            CharacterState::Emote(_) => None,
             CharacterState::BasicBlock(data) => Some(data.stage_section),
             CharacterState::Roll(data) => Some(data.stage_section),
             CharacterState::Equipping(_) => Some(StageSection::Buildup),
@@ -998,6 +1010,7 @@ impl CharacterState {
             CharacterState::Sit => None,
             CharacterState::Crawl => None,
             CharacterState::Dance => None,
+            CharacterState::Emote(_) => None,
             CharacterState::BasicBlock(data) => Some(DurationsInfo {
                 buildup: Some(data.static_data.buildup_duration),
                 recover: Some(data.static_data.recover_duration),
@@ -1224,6 +1237,7 @@ impl CharacterState {
             CharacterState::Stunned(data) => Some(data.timer),
             CharacterState::Sit => None,
             CharacterState::Dance => None,
+            CharacterState::Emote(_) => None,
             CharacterState::BasicBlock(data) => Some(data.timer),
             CharacterState::Roll(data) => Some(data.timer),
             CharacterState::Wielding(_) => None,
@@ -1276,6 +1290,7 @@ impl CharacterState {
             CharacterState::Stunned(_) => &[],
             CharacterState::Sit => &[],
             CharacterState::Dance => &[],
+            CharacterState::Emote(_) => &[],
             CharacterState::BasicBlock(_) => &[],
             CharacterState::Roll(_) => &[],
             CharacterState::Wielding(_) => &[],
