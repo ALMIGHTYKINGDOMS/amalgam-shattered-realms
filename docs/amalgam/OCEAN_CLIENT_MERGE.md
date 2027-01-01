@@ -205,3 +205,65 @@ commands: `/fish [worm|glow|storm|none]`, `/skill`, `/village [worker]`,
 6. New shared tests: `cargo test -p veloren-common --lib ocean_round5` covers
    ports/roles/prices/jobs, carved cave contents, tide gate open/close, rogue
    waves and boss phases/unique drops.
+
+## 9. Round 6: port towns, drowned city, diving, trade and living sea
+
+1. Port towns: `common/src/ocean_villages.rs` (lines 150-158) adds port parts
+   `Warehouse`, `GuildHall`, `ShipwrightYard`, `MarketStall`, `TownHouse` and
+   `Path` to the three coastal port sites. `world/src/site/plot/fishing_village.rs`
+   renders them at lines 216-337 (warehouse, guild hall, shipwright yard with
+   boat frame and crane, market stalls, houses, lit stone paths). It also spawns
+   the four port staff from `ocean_round5::PORTS` and eight townsfolk from
+   `common::ocean_round6::port_walkers` (lines 365-407). The ocean runtime moves
+   those `port_walker_*` NPCs along `walker_offset` paths around the plaza
+   (`server/src/sys/ocean_runtime.rs` around line 610). `/port` still lists
+   staff, prices, jobs and the shipyard.
+2. Drowned city: `world/src/site/plot/sunken_city.rs` adds lit air pockets in
+   the gatehouse, market, library and inner sanctum rooms (line 99), three extra
+   street-corner loot chests (line 152), and the cave passage gate marker (line
+   170). Existing streets, rooms, chests, guardian spawns and Leviathan arena
+   remain. `/cave` now carves a lit underwater passage from its mouth toward the
+   nearest drowned city (`server/src/cmd_ocean.rs` `handle_cave` line 1508).
+   New `/city` command: info, `/city enter` (requires a carved cave) and
+   `/city leave` (`handle_city` line 1798).
+3. Diving limits: `common/src/ocean_round6.rs` defines `DivingGear` (mask, fins,
+   lantern, air bladder, pressure suit, heat suit, diving bell), `depth_tier`
+   (Shallow/Reef/Deep/Abyss), `breath_capacity`, `swim_speed`, `depth_damage`,
+   `lantern_radius` and `deep_loot`. New gear items:
+   `assets/common/items/ocean/tools/diving_mask.ron`, `diving_fins.ron`,
+   `diving_lantern.ron`, `air_bladder.ron`; new `Utility` variants in
+   `common/src/comp/inventory/item/mod.rs`; manifest/FTL entries in
+   `assets/common/item_i18n_manifest.ron`,
+   `assets/voxygen/item_image_manifest.ron` (entries point at the existing
+   diving-bell icon until client art exists) and
+   `assets/voxygen/i18n/en/item/items/ocean.ftl`. The swim system
+   (`server/src/sys/ocean.rs` lines 299-360) uses gear for breath, fin speed and
+   tier damage. `/dive` shows the breath meter, gear, depth tier and deep loot.
+4. Sea trade and pirates: `common/src/ocean_round6.rs` defines three freight
+   jobs between the three ports, `freight_payout` and `pirate_event` (hit player
+   cargo, hit another trader, or empty sea). New `/trade` command:
+   `list`, `accept <id>`, `status`, `deliver` (`handle_trade`, line 1894). While
+   cargo is held, `server/src/sys/ocean_runtime.rs` (around line 570) rolls
+   pirate events every 45 seconds; a player hit loses the cargo, an other-trader
+   hit is a chat warning.
+5. Living sea: `common/src/ocean_round6.rs` adds four 900-second seasons,
+   `migrating_species` and `seasonal_life`; open-water spawning in
+   `server/src/sys/ocean_runtime.rs` (around line 697) adds seasonal species.
+   New `/contest` command (`handle_contest`, line 2034) starts a 10-minute
+   fishing contest and shows a top-8 record board; catches during the contest
+   are recorded in `record_catch`. The golden catch is the Golden Tide King
+   (`golden_catch`), a very rare trophy hooked only by `golden_catch_roll`:
+   0.15% with a basic rod up to 1.2% with a legendary rod.
+6. New commands are in `common/src/cmd.rs` (`City`, `Contest`, `Trade` lines
+   1318-1332 and keyword lines 1447-1449), `server/src/cmd.rs` lines 168-170,
+   and `assets/voxygen/i18n/en/command.ftl`. No Voxygen Rust file was changed.
+7. Updated manifest offsets after round 6 gear entries:
+   `assets/voxygen/item_image_manifest.ron` ocean gear entries are near lines
+   12490-12505 and `OCEAN_LIFE` is at 12507-12529;
+   `assets/common/item_i18n_manifest.ron` has `OCEAN_DEEP_SIMPLE_ITEMS` at
+   12040-12101 and `OCEAN_LIFE` at 12102-12103;
+   `assets/voxygen/audio/sfx.ron` is unchanged (bosses 2921-2985, life
+   2992-3875).
+8. New tests: `cargo test -p veloren-common --lib ocean_round6` covers port
+   walkers/buildings, air pockets and cave passage, dive gear/breath/depth,
+   freight/pirates, seasons, contest board and golden catch rarity.
