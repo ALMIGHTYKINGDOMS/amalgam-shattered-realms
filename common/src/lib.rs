@@ -61,6 +61,7 @@ pub mod map;
 pub mod mining;
 pub mod mods;
 pub mod mounting;
+pub mod navy;
 pub mod npc;
 pub mod outcome;
 pub mod animals;
