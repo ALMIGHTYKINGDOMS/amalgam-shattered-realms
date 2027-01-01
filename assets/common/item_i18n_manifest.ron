@@ -2668,6 +2668,12 @@ map: {
             "common.items.boss_drops.xp_potion",
         ): "common-items-boss_drops-xp_potion",
         Simple(
+            "common.items.boss_drops.kiln_wraith_ember",
+        ): "common-items-boss_drops-kiln_wraith_ember",
+        Simple(
+            "common.items.boss_drops.forge_heart_core",
+        ): "common-items-boss_drops-forge_heart_core",
+        Simple(
             "common.items.boss_drops.realm_shard_ember",
         ): "common-items-boss_drops-realm_shard_ember",
         Simple(

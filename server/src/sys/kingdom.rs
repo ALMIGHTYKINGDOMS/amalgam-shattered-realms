@@ -9,9 +9,9 @@ use common::{
     },
     event::{
         CreateKingdomCaravanEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
-        EventBus,
+        CreateKingdomWarHostEvent, EventBus,
     },
-    kingdom::ArmyPhase,
+    kingdom::{ArmyPhase, PortalTarget},
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     uid::Uid,
@@ -24,6 +24,7 @@ use vek::Vec3;
 use crate::{
     client::Client,
     kingdom::{KingdomManager, broadcast_kingdom_views, send_war_notices},
+    sys::realm_portals::PlayerPortalState,
 };
 
 const DAY_SECONDS: f64 = 86_400.0;
@@ -31,7 +32,9 @@ const DAY_SECONDS: f64 = 86_400.0;
 const PRESENCE_RADIUS: f32 = 512.0;
 
 #[derive(Default)]
-pub struct Sys;
+pub struct Sys {
+    last_war_host_step: Option<f64>,
+}
 
 impl<'a> System<'a> for Sys {
     type SystemData = (
@@ -41,13 +44,15 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, EventBus<CreateKingdomVillagerEvent>>,
         ReadExpect<'a, EventBus<CreateKingdomUnitSpawnEvent>>,
         ReadExpect<'a, EventBus<CreateKingdomCaravanEvent>>,
+        ReadExpect<'a, EventBus<CreateKingdomWarHostEvent>>,
+        ReadExpect<'a, PlayerPortalState>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Client>,
         ReadStorage<'a, Uid>,
         WriteStorage<'a, Health>,
         WriteStorage<'a, Energy>,
         ReadStorage<'a, Inventory>,
-        ReadStorage<'a, Pos>,
+        WriteStorage<'a, Pos>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, BlockChange>,
         Entities<'a>,
@@ -58,7 +63,7 @@ impl<'a> System<'a> for Sys {
     const PHASE: Phase = Phase::Create;
 
     fn run(
-        _job: &mut Job<Self>,
+        job: &mut Job<Self>,
         (
             mut kingdoms,
             time_of_day,
@@ -66,13 +71,15 @@ impl<'a> System<'a> for Sys {
             create_villager_events,
             create_unit_events,
             create_caravan_events,
+            create_war_host_events,
+            player_portals,
             players,
             clients,
             uids,
             mut healths,
             mut energies,
             inventories,
-            positions,
+            mut positions,
             mut agents,
             mut block_change,
             entities,
@@ -87,6 +94,25 @@ impl<'a> System<'a> for Sys {
         let had_world_changes = !world_changes.is_empty();
         for (pos, block) in world_changes {
             block_change.set(pos, block);
+        }
+        let mut war_hosts_changed = false;
+        let step_due = match job.own.last_war_host_step {
+            Some(last) => time.0 - last >= 3.0,
+            None => true,
+        };
+        if step_due {
+            job.own.last_war_host_step = Some(time.0);
+            let portals: Vec<PortalTarget> = player_portals
+                .portals()
+                .iter()
+                .filter(|portal| portal.open)
+                .map(|portal| PortalTarget {
+                    realm: portal.realm.clone(),
+                    entry: Vec3::from(portal.entry),
+                    exit: Vec3::from(portal.exit),
+                })
+                .collect();
+            war_hosts_changed = kingdoms.advance_realm_war_hosts(day, &portals);
         }
         for (entity, player, inventory) in (&entities, &players, &inventories).join() {
             let Some(mut health) = healths.get_mut(entity) else {
@@ -113,7 +139,7 @@ impl<'a> System<'a> for Sys {
             }
         }
         send_war_notices(&mut kingdoms, &players, &clients);
-        if advanced || had_world_changes {
+        if advanced || had_world_changes || war_hosts_changed {
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
@@ -122,7 +148,7 @@ impl<'a> System<'a> for Sys {
             .map(|(entity, uid)| (*uid, entity))
             .collect();
         let player_pos_by_uuid: HashMap<common::uuid::Uuid, Vec3<f32>> =
-            (&entities, &players, &positions)
+            (&entities, &players, &mut positions)
                 .join()
                 .map(|(_, player, pos)| (player.uuid(), pos.0))
                 .collect();
@@ -317,6 +343,58 @@ impl<'a> System<'a> for Sys {
         for spawn in deferred_units {
             kingdoms.push_pending_unit_spawn(spawn);
         }
+        for uid in kingdoms.take_pending_war_host_despawns() {
+            if let Some(entity) = entity_by_uid.get(&uid).copied() {
+                let _ = entities.delete(entity);
+            }
+        }
+        let mut captain_respawns = Vec::new();
+        for (host_id, uid) in kingdoms.tracked_war_host_entities() {
+            let alive = entity_by_uid.get(&uid).is_some_and(|entity| {
+                healths
+                    .get(*entity)
+                    .is_none_or(|health| !health.is_dead && health.current() > 0.0)
+            });
+            if !alive {
+                kingdoms.untrack_war_host_entity(host_id);
+                captain_respawns.push(host_id);
+            }
+        }
+        for host_id in captain_respawns {
+            kingdoms.queue_war_host_spawn_for(host_id);
+        }
+        let mut deferred_hosts = Vec::new();
+        for spawn in kingdoms.take_pending_war_host_spawns() {
+            let pos = spawn.pos.map(|value| value as f32) + Vec3::new(0.5, 0.5, 1.0);
+            if near_player(pos) {
+                create_war_host_events.emit_now(CreateKingdomWarHostEvent {
+                    pos: Pos(pos),
+                    ori: common::comp::Ori::default(),
+                    host_id: spawn.host_id,
+                });
+            } else {
+                deferred_hosts.push(spawn);
+            }
+        }
+        for spawn in deferred_hosts {
+            kingdoms.push_pending_war_host_spawn(spawn);
+        }
+        for (uid, pos) in kingdoms.war_host_deployments() {
+            let Some(entity) = entity_by_uid.get(&uid).copied() else {
+                continue;
+            };
+            if healths
+                .get(entity)
+                .is_some_and(|health| health.is_dead || health.current() <= 0.0)
+            {
+                continue;
+            }
+            if let Some(entity_pos) = positions.get_mut(entity) {
+                if entity_pos.0.distance_squared(pos) > 0.01 {
+                    entity_pos.0 = pos;
+                }
+            }
+        }
         for spawn in kingdoms.take_pending_caravan_spawns() {
             let pos = spawn.from.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
             create_caravan_events.emit_now(CreateKingdomCaravanEvent {
@@ -337,7 +415,7 @@ impl<'a> System<'a> for Sys {
             let radius_sq = radius * radius;
             let tracked_units = kingdoms.tracked_units();
             for defense in pending_defenses {
-                let Some((attacker_entity, attacker_pos)) = (&entities, &players, &positions)
+                let Some((attacker_entity, attacker_pos)) = (&entities, &players, &mut positions)
                     .join()
                     .find(|(_, player, _)| player.uuid() == defense.attacker)
                     .map(|(entity, _, pos)| (entity, pos.0))
