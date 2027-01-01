@@ -1990,8 +1990,8 @@
             archetype: "biped_large",
             model: "assets/voxygen/voxel/overworld_mobs/ashen_warden.vox",
             texture: "assets/voxygen/texture/overworld_mobs/ashen_warden.png",
-            animation: "assets/common/overworld_art/animations/biped_large.ron",
-            sound_family: "giant",
+            animation: "assets/common/realm_art/animations/hearthwake_boss.ron",
+            sound_family: "hearthwake_boss",
             loot_table: "common.loot_tables.bosses.ashen_warden",
         ),
         (
