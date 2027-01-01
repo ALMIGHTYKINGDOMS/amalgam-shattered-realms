@@ -2047,6 +2047,16 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "velorite_bow": (
+        output: ("common.items.weapons.bow.velorite_bow", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 6, false),
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.crafting_ing.leather.leather_strips"), 4, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "steel_chest": (
         output: ("common.items.armor.mail.steel.chest", 1),
         inputs: [
