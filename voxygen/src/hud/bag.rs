@@ -4,6 +4,7 @@ use super::{
     img_ids::{Imgs, ImgsRot},
     inventory_tabs::{HubAction, InventoryTab as BagTab, QuickAction, hub_buttons},
     item_imgs::ItemImgs,
+    recipe_browser::{RecipeBrowser, RecipeBrowserEvent},
     slot_grid::SlotEvents,
     slots::{ArmorSlot, EquipSlot, SlotManager},
 };
@@ -32,9 +33,12 @@ use common::{
     comp::{
         Body, Energy, Health, Inventory, Poise, SkillSet, Stats,
         inventory::InventorySortOrder,
-        item::{ItemDesc, ItemI18n, MaterialStatManifest},
+        item::{ItemDesc, ItemI18n, MaterialStatManifest, item_key::ItemKey},
     },
+    crafting::CraftingStation,
+    mounting::VolumePos,
     recipe::RecipeBookManifest,
+    terrain::SpriteKind,
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon,
@@ -628,6 +632,11 @@ pub enum BagEvent {
     SwapEquippedWeapons,
     HubAction(HubAction),
     QuickAction(QuickAction),
+    CraftRecipe {
+        recipe_key: String,
+        craft_sprite: Option<(VolumePos, SpriteKind)>,
+    },
+    TogglePinRecipe(String),
 }
 
 #[derive(WidgetCommon)]
@@ -657,6 +666,7 @@ pub struct BagManager<'a> {
     rbm: &'a RecipeBookManifest,
     poise: &'a Poise,
     menu_events: &'a Vec<MenuInput>,
+    nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
 }
 
 impl<'a> BagManager<'a> {
@@ -688,6 +698,7 @@ impl<'a> BagManager<'a> {
         rbm: &'a RecipeBookManifest,
         poise: &'a Poise,
         menu_events: &'a Vec<MenuInput>,
+        nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
     ) -> Self {
         Self {
             global_state,
@@ -714,6 +725,7 @@ impl<'a> BagManager<'a> {
             rbm,
             poise,
             menu_events,
+            nearby_craft_sprite,
         }
     }
 }
@@ -769,6 +781,7 @@ impl Widget for BagManager<'_> {
             self.rbm,
             self.poise,
             self.menu_events,
+            self.nearby_craft_sprite,
             &state.bg_ids_primary,
         )
         .set(state.ids.primary_bag, ui)
@@ -804,6 +817,7 @@ impl Widget for BagManager<'_> {
                 self.rbm,
                 self.poise,
                 self.menu_events,
+                self.nearby_craft_sprite,
                 &state.bg_ids_secondary,
             )
             .add_secondary(&state.bg_ids_primary)
@@ -845,12 +859,16 @@ widget_ids! {
         hub_hint,
         hub_buttons[],
         hub_icons[],
+        recipe_browser,
+        pin_slots[],
+        pin_icons[],
     }
 }
 
 pub struct BagWindowState {
     ids: BagWindowIds,
     active_tab: BagTab,
+    pending_recipe: Option<String>,
 }
 
 #[derive(WidgetCommon)]
@@ -880,6 +898,7 @@ pub struct BagWindow<'a> {
     rbm: &'a RecipeBookManifest,
     poise: &'a Poise,
     menu_events: &'a Vec<MenuInput>,
+    nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
     bg_ids: &'a BackgroundIds,
     is_player: bool,
     primary_bg_ids: Option<&'a BackgroundIds>,
@@ -918,6 +937,7 @@ impl<'a> BagWindow<'a> {
         rbm: &'a RecipeBookManifest,
         poise: &'a Poise,
         menu_events: &'a Vec<MenuInput>,
+        nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
         bg_ids: &'a BackgroundIds,
     ) -> Self {
         Self {
@@ -945,6 +965,7 @@ impl<'a> BagWindow<'a> {
             rbm,
             poise,
             menu_events,
+            nearby_craft_sprite,
             bg_ids,
             is_player: true,
             primary_bg_ids: None,
@@ -1026,6 +1047,7 @@ impl Widget for BagWindow<'_> {
         BagWindowState {
             ids: BagWindowIds::new(id_gen),
             active_tab: BagTab::Inventory,
+            pending_recipe: None,
         }
     }
 
@@ -1248,6 +1270,60 @@ impl Widget for BagWindow<'_> {
                     .mid_top_with_margin_on(state.ids.quick_buttons[i], 4.0)
                     .set(state.ids.quick_icons[i], ui);
             }
+
+            // Pinned recipe strip: up to eight recipes on the left side of the
+            // inventory window. Click one to show it, right-click to unpin.
+            let pins = &self.show.recipe_pins;
+            if !pins.is_empty() {
+                if state.ids.pin_slots.len() < pins.len() {
+                    state.update(|s| {
+                        s.ids
+                            .pin_slots
+                            .resize(pins.len(), &mut ui.widget_id_generator());
+                        s.ids
+                            .pin_icons
+                            .resize(pins.len(), &mut ui.widget_id_generator());
+                    });
+                }
+                for (i, key) in pins.iter().enumerate() {
+                    let slot = Button::image(self.imgs.button)
+                        .w_h(38.0, 38.0)
+                        .hover_image(self.imgs.button_hover)
+                        .press_image(self.imgs.button_press)
+                        .top_left_with_margins_on(
+                            self.bg_ids.bg_frame,
+                            44.0 + i as f64 * 42.0,
+                            -44.0,
+                        );
+                    if slot.set(state.ids.pin_slots[i], ui).was_clicked() {
+                        let key = key.clone();
+                        state.update(|s| {
+                            s.active_tab = BagTab::Crafting;
+                            s.pending_recipe = Some(key);
+                        });
+                        self.slot_manager.idle();
+                    }
+                    if ui
+                        .widget_input(state.ids.pin_slots[i])
+                        .clicks()
+                        .right()
+                        .count()
+                        > 0
+                    {
+                        events.push(BagEvent::TogglePinRecipe(key.clone()));
+                    }
+                    let icon = self
+                        .item_imgs
+                        .img_ids_or_not_found_img(ItemKey::Simple(key.clone()))
+                        .first()
+                        .copied()
+                        .unwrap_or(self.imgs.not_found);
+                    Image::new(icon)
+                        .w_h(26.0, 26.0)
+                        .middle_of(state.ids.pin_slots[i])
+                        .set(state.ids.pin_icons[i], ui);
+                }
+            }
         }
 
         // Display tab contents in remaining space
@@ -1401,6 +1477,46 @@ impl Widget for BagWindow<'_> {
                                 ));
                             },
                         }
+                    }
+                },
+                BagTab::Crafting => {
+                    // Searchable recipe browser panel.
+                    let select_request = state.pending_recipe.clone();
+                    let craft_sprite = self.nearby_craft_sprite;
+                    let nearby_station = craft_sprite
+                        .and_then(|(_, sprite)| CraftingStation::from_sprite(sprite));
+                    for event in RecipeBrowser::new(
+                        self.global_state,
+                        self.imgs,
+                        self.item_imgs,
+                        self.fonts,
+                        self.localized_strings,
+                        self.item_i18n,
+                        inventory,
+                        self.rbm,
+                        self.menu_events,
+                        self.bg_ids,
+                        &self.show.recipe_pins,
+                        nearby_station,
+                        craft_sprite,
+                        select_request.as_deref(),
+                    )
+                    .set(state.ids.recipe_browser, ui)
+                    {
+                        match event {
+                            RecipeBrowserEvent::Craft { recipe_key, .. } => {
+                                events.push(BagEvent::CraftRecipe {
+                                    recipe_key,
+                                    craft_sprite,
+                                });
+                            },
+                            RecipeBrowserEvent::TogglePin { recipe_key } => {
+                                events.push(BagEvent::TogglePinRecipe(recipe_key));
+                            },
+                        }
+                    }
+                    if select_request.is_some() {
+                        state.update(|s| s.pending_recipe = None);
                     }
                 },
                 tab => {

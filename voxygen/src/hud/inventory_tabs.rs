@@ -99,25 +99,9 @@ pub struct HubButton {
 /// return an empty list.
 pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
     match tab {
-        InventoryTab::Gear | InventoryTab::Inventory => &[],
-        InventoryTab::Crafting => &[
-            HubButton {
-                label: "Craft items",
-                action: HubAction::OpenCrafting,
-            },
-            HubButton {
-                label: "Repair gear",
-                action: HubAction::OpenRepair,
-            },
-            HubButton {
-                label: "Dismantle items",
-                action: HubAction::OpenDismantle,
-            },
-            HubButton {
-                label: "Seamcraft",
-                action: HubAction::OpenSeamcraft,
-            },
-        ],
+        // Gear and Bag hold their own content. The Crafting tab holds the
+        // searchable recipe browser panel.
+        InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting => &[],
         InventoryTab::Skills => &[
             HubButton {
                 label: "Skills and traits",
@@ -200,7 +184,10 @@ mod tests {
     fn every_hub_tab_has_at_least_one_big_button() {
         for tab in InventoryTab::ALL {
             let buttons = hub_buttons(tab);
-            let expected = matches!(tab, InventoryTab::Gear | InventoryTab::Inventory);
+            let expected = matches!(
+                tab,
+                InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting
+            );
             assert_eq!(buttons.is_empty(), expected, "tab {:?}", tab);
             assert!(buttons.iter().all(|b| !b.label.is_empty()));
         }

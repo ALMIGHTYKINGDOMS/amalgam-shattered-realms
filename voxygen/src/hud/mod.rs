@@ -2,6 +2,7 @@
 mod animation;
 mod bag;
 mod inventory_tabs;
+mod recipe_browser;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -1053,6 +1054,8 @@ pub struct Show {
     camera_clamp: bool,
     prompt_dialog: Option<PromptDialogSettings>,
     trade_amount_input_key: Option<TradeAmountInput>,
+    // Recipe keys pinned in the inventory recipe browser (max 8).
+    recipe_pins: Vec<String>,
     // A stack of open menus; the menu in focus should be on top
     focus: Vec<WindowId>,
 }
@@ -1103,6 +1106,7 @@ impl Show {
             camera_clamp: false,
             prompt_dialog: None,
             trade_amount_input_key: None,
+            recipe_pins: Vec::new(),
             focus: Vec::new(),
         }
     }
@@ -1832,6 +1836,16 @@ impl Hud {
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
         let mut events = core::mem::take(&mut self.events);
+        // Find a crafting station in reach for the recipe browser panel.
+        let nearby_craft_sprite = block_interactables
+            .iter()
+            .find_map(|(volume_pos, (block, interactions))| {
+                interactions
+                    .iter()
+                    .any(|i| matches!(i, BlockInteraction::Craft(_)))
+                    .then(|| block.get_sprite().map(|sprite| (*volume_pos, sprite)))
+                    .flatten()
+            });
         self.survival_view = client.survival_view().clone();
         self.survival_looked_bed = client.survival_looked_bed();
         self.survival_looked_pot = client.survival_looked_pot();
@@ -4098,6 +4112,7 @@ impl Hud {
                 &rbm,
                 poise,
                 &self.menu_events,
+                nearby_craft_sprite,
             )
             .set(self.ids.bag, ui_widgets)
             {
@@ -4216,6 +4231,19 @@ impl Hud {
                                 self.show.toggle_map();
                             },
                         }
+                    },
+                    bag::BagEvent::CraftRecipe {
+                        recipe_key,
+                        craft_sprite,
+                    } => {
+                        events.push(Event::CraftRecipe {
+                            recipe_name: recipe_key,
+                            craft_sprite: craft_sprite.or(self.show.crafting_fields.craft_sprite),
+                            amount: 1,
+                        });
+                    },
+                    bag::BagEvent::TogglePinRecipe(key) => {
+                        recipe_browser::toggle_pin(&mut self.show.recipe_pins, &key);
                     },
                 }
             }
