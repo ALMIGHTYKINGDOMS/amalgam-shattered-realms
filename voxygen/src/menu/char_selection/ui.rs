@@ -25,6 +25,10 @@ use client::{Client, ServerInfo};
 use common::{
     LoadoutBuilder,
     character::{CharacterId, CharacterItem, MAX_CHARACTERS_PER_PLAYER, MAX_NAME_LENGTH},
+    character_creation::{
+        BIRTH_SIGNS, CreationTotals, FLAWS, ORIGINS, PATRON_GODS, compute_totals,
+    },
+    class_path::{ClassPath, all_path_defs},
     comp::{self, Inventory, Item, humanoid, inventory::slot::EquipSlot},
     map::Marker,
     resources::Time,
@@ -77,6 +81,11 @@ image_ids_ice! {
 
         slider_range: "voxygen.element.ui.generic.slider.track",
         slider_indicator: "voxygen.element.ui.generic.slider.indicator",
+
+        panel_wood: "voxygen.element.ui.generic.frames.panel_wood",
+        panel_parchment: "voxygen.element.ui.generic.frames.panel_parchment",
+        panel_stone: "voxygen.element.ui.generic.frames.panel_stone",
+        panel_class: "voxygen.element.ui.generic.frames.panel_class",
 
         char_selection: "voxygen.element.ui.generic.frames.selection",
         char_selection_hover: "voxygen.element.ui.generic.frames.selection_hover",
@@ -172,6 +181,12 @@ pub enum Event {
         body: comp::Body,
         hardcore: bool,
         start_site: Option<SiteId>,
+        race: String,
+        origin: String,
+        class: String,
+        birth_sign: String,
+        patron_god: String,
+        flaw: Option<String>,
     },
     EditCharacter {
         alias: String,
@@ -225,6 +240,18 @@ enum Mode {
         // TODO: Something less janky? Express the problem domain better!
         character_id: Option<CharacterId>,
         start_site_idx: Option<usize>,
+        race_id: String,
+        origin_idx: usize,
+        class_idx: usize,
+        birth_idx: usize,
+        god_idx: usize,
+        flaw_idx: Option<usize>,
+        reviewing: bool,
+        origin_buttons: Vec<button::State>,
+        class_buttons: Vec<button::State>,
+        birth_buttons: Vec<button::State>,
+        god_buttons: Vec<button::State>,
+        flaw_buttons: Vec<button::State>,
     },
 }
 
@@ -245,9 +272,8 @@ impl Mode {
     }
 
     pub fn create(name: String) -> Self {
-        // TODO: Load these from the server (presumably from a .ron) to allow for easier
-        // modification of custom starting weapons
-        let mainhand = Some(STARTER_SWORD);
+        // Default class is Warrior, so start with the warrior axe.
+        let mainhand = Some(STARTER_AXE);
         let offhand = None;
 
         let loadout = LoadoutBuilder::empty()
@@ -258,9 +284,16 @@ impl Mode {
 
         let inventory = Box::new(Inventory::with_loadout_humanoid(loadout));
 
+        let default_body = common::race::race_def("human")
+            .and_then(|def| def.body(0))
+            .and_then(|body| match body {
+                comp::Body::Humanoid(body) => Some(body),
+                _ => None,
+            })
+            .unwrap_or_else(humanoid::Body::random);
         Self::CreateOrEdit {
             name,
-            body: humanoid::Body::random(),
+            body: default_body,
             inventory,
             mainhand,
             offhand,
@@ -280,6 +313,18 @@ impl Mode {
             next_starting_site_button: Default::default(),
             character_id: None,
             start_site_idx: None,
+            race_id: "human".to_string(),
+            origin_idx: ORIGINS.iter().position(|o| o.id == "blacksmith").unwrap_or(0),
+            class_idx: all_path_defs().iter().position(|d| d.id == "warrior").unwrap_or(0),
+            birth_idx: BIRTH_SIGNS.iter().position(|s| s.id == "the_forge").unwrap_or(0),
+            god_idx: PATRON_GODS.iter().position(|g| g.id == "dawnfather").unwrap_or(0),
+            flaw_idx: None,
+            reviewing: false,
+            origin_buttons: (0..ORIGINS.len()).map(|_| Default::default()).collect(),
+            class_buttons: (0..all_path_defs().len()).map(|_| Default::default()).collect(),
+            birth_buttons: (0..BIRTH_SIGNS.len()).map(|_| Default::default()).collect(),
+            god_buttons: (0..PATRON_GODS.len()).map(|_| Default::default()).collect(),
+            flaw_buttons: (0..=FLAWS.len()).map(|_| Default::default()).collect(),
         }
     }
 
@@ -311,6 +356,18 @@ impl Mode {
             next_starting_site_button: Default::default(),
             character_id: Some(character_id),
             start_site_idx: None,
+            race_id: "human".to_string(),
+            origin_idx: ORIGINS.iter().position(|o| o.id == "blacksmith").unwrap_or(0),
+            class_idx: all_path_defs().iter().position(|d| d.id == "warrior").unwrap_or(0),
+            birth_idx: BIRTH_SIGNS.iter().position(|s| s.id == "the_forge").unwrap_or(0),
+            god_idx: PATRON_GODS.iter().position(|g| g.id == "dawnfather").unwrap_or(0),
+            flaw_idx: None,
+            reviewing: false,
+            origin_buttons: (0..ORIGINS.len()).map(|_| Default::default()).collect(),
+            class_buttons: (0..all_path_defs().len()).map(|_| Default::default()).collect(),
+            birth_buttons: (0..BIRTH_SIGNS.len()).map(|_| Default::default()).collect(),
+            god_buttons: (0..PATRON_GODS.len()).map(|_| Default::default()).collect(),
+            flaw_buttons: (0..=FLAWS.len()).map(|_| Default::default()).collect(),
         }
     }
 }
@@ -378,9 +435,68 @@ enum Message {
     StartingSite(usize),
     PrevStartingSite,
     NextStartingSite,
+    OriginSelected(usize),
+    ClassSelected(usize),
+    BirthSignSelected(usize),
+    PatronGodSelected(usize),
+    FlawSelected(Option<usize>),
+    ReviewCharacter,
+    CancelReview,
     // Workaround for widgets that require a message but we don't want them to actually do
     // anything
     DoNothing,
+}
+
+fn race_id_for_species(species: humanoid::Species) -> &'static str {
+    match species {
+        humanoid::Species::Human => "human",
+        humanoid::Species::Orc => "orc",
+        humanoid::Species::Dwarf => "dwarf",
+        humanoid::Species::Elf => "elf",
+        humanoid::Species::Draugr => "draugr",
+        humanoid::Species::Danari => "danari",
+    }
+}
+
+fn class_starter_weapon(class_id: &str) -> (&'static str, Option<&'static str>) {
+    match class_id {
+        "warrior" | "wrath" => (STARTER_AXE, None),
+        "ranger" => (STARTER_BOW, None),
+        "rogue" => (STARTER_SWORDS, Some(STARTER_SWORDS)),
+        "mage" => (STARTER_STAFF, None),
+        _ => (STARTER_SWORD, None),
+    }
+}
+
+fn choice_rows<'a>(
+    items: Vec<(String, Message)>,
+    states: &'a mut [button::State],
+    button_style: style::button::Style,
+    per_row: usize,
+) -> Vec<Element<'a, Message>> {
+    let mut rows = Vec::new();
+    for (row_states, chunk) in states.chunks_mut(per_row).zip(items.chunks(per_row)) {
+        let mut children = Vec::new();
+        for (state, (label, msg)) in row_states.iter_mut().zip(chunk.iter()) {
+            children.push(
+                neat_button(
+                    state,
+                    label.clone(),
+                    FILL_FRAC_ONE,
+                    button_style,
+                    Some(msg.clone()),
+                )
+                .into(),
+            );
+        }
+        rows.push(
+            Row::with_children(children)
+                .spacing(2)
+                .max_height(38)
+                .into(),
+        );
+    }
+    rows
 }
 
 impl Controls {
@@ -1016,6 +1132,18 @@ impl Controls {
                 next_starting_site_button,
                 character_id,
                 start_site_idx,
+                race_id,
+                origin_idx,
+                class_idx,
+                birth_idx,
+                god_idx,
+                flaw_idx,
+                reviewing,
+                origin_buttons,
+                class_buttons,
+                birth_buttons,
+                god_buttons,
+                flaw_buttons,
             } => {
                 let unselected_style = style::button::Style::new(imgs.icon_border)
                     .hover_image(imgs.icon_border_mo)
@@ -1455,7 +1583,236 @@ impl Controls {
                     rand_character.into(),
                 ];
 
-                let right_column_content = if character_id.is_none() {
+                let mut right_column_content: Vec<Element<Message>> = Vec::new();
+                if character_id.is_none() {
+                    let race_def = common::race::race_def(race_id)
+                        .or_else(|| common::race::all_race_defs().first());
+                    let class_defs = all_path_defs();
+                    let class_idx = (*class_idx).min(class_defs.len().saturating_sub(1));
+                    let class_def = class_defs.get(class_idx);
+                    let origin = ORIGINS.get(*origin_idx).unwrap_or(&ORIGINS[0]);
+                    let sign = BIRTH_SIGNS.get(*birth_idx).unwrap_or(&BIRTH_SIGNS[0]);
+                    let god = PATRON_GODS.get(*god_idx).unwrap_or(&PATRON_GODS[0]);
+                    let flaw = flaw_idx.and_then(|idx| FLAWS.get(idx));
+                    let class_id = class_def.map(|d| d.id.as_str()).unwrap_or("warrior");
+                    let preview_path = ClassPath::new(class_id.to_string());
+                    let totals: Option<CreationTotals> = compute_totals(
+                        race_id,
+                        origin.id,
+                        class_id,
+                        sign.id,
+                        god.id,
+                        flaw.map(|f| f.id),
+                        Some(&preview_path),
+                    );
+
+                    // Race card.
+                    let mut race_children: Vec<Element<Message>> = vec![
+                        Text::new("Race").size(fonts.cyri.scale(22)).into(),
+                    ];
+                    if let Some(def) = race_def {
+                        race_children.push(Text::new(format!(
+                            "{} - homeland: {}",
+                            def.name, def.origin
+                        )).width(Length::Fill).into());
+                        race_children.push(Text::new(def.description.clone()).width(Length::Fill).into());
+                        race_children.push(Text::new(format!(
+                            "Racial passive: {} - {}",
+                            def.passive.name, def.passive.description
+                        )).width(Length::Fill).into());
+                    }
+                    right_column_content.push(
+                        Container::new(Column::with_children(race_children).spacing(3))
+                            .style(style::container::Style::image(imgs.panel_stone))
+                            .padding(10)
+                            .width(Length::Fill)
+                            .into(),
+                    );
+
+                    // Origin buttons and details.
+                    let origin_items = ORIGINS.iter().enumerate().map(|(i, o)| {
+                        (format!("{}{}", if i == *origin_idx { "> " } else { "" }, o.name), Message::OriginSelected(i))
+                    }).collect();
+                    let mut origin_children: Vec<Element<Message>> = vec![
+                        Text::new("Origin").size(fonts.cyri.scale(22)).into(),
+                    ];
+                    origin_children.extend(choice_rows(origin_items, origin_buttons, button_style, 4));
+                    origin_children.push(Text::new(format!("{} - {}", origin.name, origin.description)).width(Length::Fill).into());
+                    origin_children.push(Text::new(format!("Power: {} - {}", origin.power_name, origin.power_desc)).width(Length::Fill).into());
+                    origin_children.push(Text::new(format!("Passive: {} - {}", origin.passive_name, origin.passive_desc)).width(Length::Fill).into());
+                    origin_children.push(Text::new(format!("Drawback: {} - {}", origin.drawback_name, origin.drawback_desc)).width(Length::Fill).into());
+                    origin_children.push(Text::new(format!("Home: {} | {}, the temple remembers you.", origin.home_region, origin.dialogue)).width(Length::Fill).into());
+                    right_column_content.push(
+                        Container::new(Column::with_children(origin_children).spacing(3))
+                            .style(style::container::Style::image(imgs.panel_parchment))
+                            .padding(10)
+                            .width(Length::Fill)
+                            .into(),
+                    );
+
+                    // Class buttons, details and live skill tree preview.
+                    let class_items = class_defs.iter().enumerate().map(|(i, d)| {
+                        (format!("{}{}", if i == class_idx { "> " } else { "" }, d.name), Message::ClassSelected(i))
+                    }).collect();
+                    let mut class_children: Vec<Element<Message>> = vec![
+                        Text::new("Class").size(fonts.cyri.scale(22)).into(),
+                    ];
+                    class_children.extend(choice_rows(class_items, class_buttons, button_style, 4));
+                    if let Some(def) = class_def {
+                        let category = match def.category {
+                            common::class_path::ClassCategory::Base => "Base class",
+                            common::class_path::ClassCategory::Sin => "Deadly sin class",
+                            common::class_path::ClassCategory::God => "God class",
+                        };
+                        class_children.push(Text::new(format!("{} - {} ({})", def.name, def.description, category)).width(Length::Fill).into());
+                        class_children.push(Text::new(format!("Resource: {} | Cost: {}", def.resource, def.cost)).width(Length::Fill).into());
+                        class_children.push(Text::new(format!("Evolution: {}", def.evolution)).width(Length::Fill).into());
+                        class_children.push(Text::new(format!("Fantasy: {}", def.fantasy)).width(Length::Fill).into());
+                        if !def.blessing.is_empty() {
+                            class_children.push(Text::new(format!("Blessing: {}", def.blessing)).width(Length::Fill).into());
+                        }
+                        if common::character_creation::is_sin_class(&def.id) {
+                            class_children.push(Text::new("Sin rule: sins can only be bound or banished, never destroyed.").width(Length::Fill).into());
+                        }
+                        let extra = flaw.map_or(0, |f| f.extra_points);
+                        class_children.push(Text::new(format!(
+                            "Branches: {} | Starter ranks: {} | Spent ranks: {} | Class points: {} (+{} flaw) | Tree tiers: 3",
+                            def.branch_count(),
+                            preview_path.unlocked.len(),
+                            preview_path.spent_points,
+                            preview_path.points + extra,
+                            extra,
+                        )).width(Length::Fill).into());
+                        for (bi, root) in def.branch_roots().iter().enumerate() {
+                            let children = def.skills.iter().filter(|s| {
+                                let mut cur = *s;
+                                let mut hops = 0;
+                                while let Some(p) = cur.prereq.as_deref() {
+                                    if p == root.id.as_str() { return true; }
+                                    let Some(next) = def.skill(p) else { break; };
+                                    cur = next;
+                                    hops += 1;
+                                    if hops > 16 { break; }
+                                }
+                                s.id == root.id
+                            }).count();
+                            class_children.push(Text::new(format!("Branch {}: {} ({} skills)", bi + 1, root.name, children)).width(Length::Fill).into());
+                        }
+                        for skill in &def.skills {
+                            let kind = match skill.kind {
+                                common::class_path::SkillKind::Active => "Active",
+                                common::class_path::SkillKind::Passive => "Passive",
+                            };
+                            class_children.push(Text::new(format!(
+                                "  Tier {} | {} | {} | rank {}/{}",
+                                skill.tier, skill.name, kind, preview_path.rank(&skill.id), skill.ranks
+                            )).width(Length::Fill).into());
+                        }
+                    }
+                    right_column_content.push(
+                        Container::new(Column::with_children(class_children).spacing(3))
+                            .style(style::container::Style::image(imgs.panel_class))
+                            .padding(10)
+                            .width(Length::Fill)
+                            .into(),
+                    );
+
+                    // Birth sign, patron god and flaw choices.
+                    let sign_items = BIRTH_SIGNS.iter().enumerate().map(|(i, s)| {
+                        (format!("{}{}", if i == *birth_idx { "> " } else { "" }, s.name), Message::BirthSignSelected(i))
+                    }).collect();
+                    let god_items = PATRON_GODS.iter().enumerate().map(|(i, g)| {
+                        (format!("{}{}", if i == *god_idx { "> " } else { "" }, g.name), Message::PatronGodSelected(i))
+                    }).collect();
+                    let flaw_items = std::iter::once((format!("{}No flaw", if flaw_idx.is_none() { "> " } else { "" }), Message::FlawSelected(None)))
+                        .chain(FLAWS.iter().enumerate().map(|(i, f)| {
+                            (format!("{}{} (+{} pts)", if *flaw_idx == Some(i) { "> " } else { "" }, f.name, f.extra_points), Message::FlawSelected(Some(i)))
+                        }))
+                        .collect();
+                    let mut faith_children: Vec<Element<Message>> = vec![
+                        Text::new("Birth Sign, Patron God and Flaw").size(fonts.cyri.scale(22)).into(),
+                    ];
+                    faith_children.push(Text::new("Birth sign").into());
+                    faith_children.extend(choice_rows(sign_items, birth_buttons, button_style, 4));
+                    faith_children.push(Text::new(format!("{} - {} ({})", sign.name, sign.description, sign.perk)).width(Length::Fill).into());
+                    faith_children.push(Text::new("Patron god").into());
+                    faith_children.extend(choice_rows(god_items, god_buttons, button_style, 3));
+                    faith_children.push(Text::new(format!("{} ({}): {} - {}", god.name, god.domain, god.blessing_name, god.blessing_desc)).width(Length::Fill).into());
+                    faith_children.push(Text::new("Flaw for extra class points").into());
+                    faith_children.extend(choice_rows(flaw_items, flaw_buttons, button_style, 3));
+                    if let Some(f) = flaw {
+                        faith_children.push(Text::new(format!("Flaw: {} - {} (+{} class points)", f.name, f.drawback, f.extra_points)).width(Length::Fill).into());
+                    } else {
+                        faith_children.push(Text::new("No flaw taken. Take one for +2 class points.").into());
+                    }
+                    right_column_content.push(
+                        Container::new(Column::with_children(faith_children).spacing(3))
+                            .style(style::container::Style::image(imgs.panel_parchment))
+                            .padding(10)
+                            .width(Length::Fill)
+                            .into(),
+                    );
+
+                    // Live stat sheet with running totals, gains and losses.
+                    if let Some(totals) = &totals {
+                        let mut sheet: Vec<Element<Message>> = vec![
+                            Text::new("Live Character Sheet").size(fonts.cyri.scale(22)).into(),
+                            Text::new("Base: 100 Health | 100 Energy | 100% Damage | 100% Speed | 0% Guard").width(Length::Fill).into(),
+                        ];
+                        for line in totals.stat_lines() {
+                            sheet.push(Text::new(line).width(Length::Fill).into());
+                        }
+                        let gains = Column::with_children(totals.gains.iter().map(|g| Text::new(g.clone()).size(fonts.cyri.scale(14)).into()).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
+                        let losses = Column::with_children(totals.losses.iter().map(|l| Text::new(l.clone()).size(fonts.cyri.scale(14)).into()).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
+                        sheet.push(Row::with_children(vec![
+                            Column::with_children(vec![Text::new("Gains").size(fonts.cyri.scale(18)).into(), gains.into()]).width(Length::Fill).into(),
+                            Column::with_children(vec![Text::new("Losses").size(fonts.cyri.scale(18)).into(), losses.into()]).width(Length::Fill).into(),
+                        ]).spacing(8).into());
+                        right_column_content.push(
+                            Container::new(Column::with_children(sheet).spacing(3))
+                                .style(style::container::Style::image(imgs.panel_parchment))
+                                .padding(10)
+                                .width(Length::Fill)
+                                .into(),
+                        );
+                    }
+
+                    // Final character card shown on the review step.
+                    if *reviewing {
+                        let portrait = species_portrait(imgs, &comp::Body::Humanoid(*body));
+                        let site_name = self
+                            .possible_starting_sites
+                            .get(start_site_idx.unwrap_or_default())
+                            .and_then(|info| info.label.as_ref())
+                            .map(|label| i18n.get_content(label))
+                            .unwrap_or_else(|| "Starting village".to_string());
+                        let mut card: Vec<Element<Message>> = vec![
+                            Text::new("Final Character Card").size(fonts.cyri.scale(26)).into(),
+                            Container::new(Image::new(portrait).width(Length::Units(120)).height(Length::Units(120))).center_x().into(),
+                            Text::new(name.clone()).size(fonts.cyri.scale(24)).into(),
+                            Text::new(format!("Race: {} | Origin: {}", race_def.map_or("-", |d| d.name.as_str()), origin.name)).width(Length::Fill).into(),
+                            Text::new(format!("Class: {} | Birth sign: {} | Patron god: {}", class_def.map_or("-", |d| d.name.as_str()), sign.name, god.name)).width(Length::Fill).into(),
+                            Text::new(format!("Flaw: {} | Starting village: {}", flaw.map_or("None", |f| f.name), site_name)).width(Length::Fill).into(),
+                        ];
+                        if let Some(totals) = &totals {
+                            card.push(Text::new(totals.stat_lines().join(" | ")).width(Length::Fill).into());
+                        }
+                        if let Some(def) = class_def {
+                            card.push(Text::new(format!("Skill tree: {} branches, {} skills | points {} | spent ranks {}", def.branch_count(), def.skills.len(), preview_path.points + flaw.map_or(0, |f| f.extra_points), preview_path.spent_points)).width(Length::Fill).into());
+                            for (bi, root) in def.branch_roots().iter().enumerate() {
+                                card.push(Text::new(format!("Branch {}: {}", bi + 1, root.name)).width(Length::Fill).into());
+                            }
+                        }
+                        card.push(Text::new("Press Confirm Creation to enter the world.").into());
+                        right_column_content.push(
+                            Container::new(Column::with_children(card).spacing(5).align_items(Align::Center))
+                                .style(style::container::Style::image(imgs.panel_stone))
+                                .padding(12)
+                                .width(Length::Fill)
+                                .into(),
+                        );
+                    }
+
                     let map_sz = Vec2::new(500, 500);
                     let map_img = Image::new(self.map_img)
                         .height(Length::Units(map_sz.x))
@@ -1511,7 +1868,7 @@ impl Controls {
                     };
 
                     if self.possible_starting_sites.is_empty() {
-                        vec![map]
+                        right_column_content.push(map);
                     } else {
                         let selected = start_site_idx.get_or_insert_with(|| {
                             rng().random_range(0..self.possible_starting_sites.len())
@@ -1562,12 +1919,9 @@ impl Controls {
                         .size(fonts.cyri.scale(SLIDER_TEXT_SIZE))
                         .into(); */
 
-                        vec![site_slider, map, site_buttons]
+                        right_column_content.extend(vec![site_slider, map, site_buttons]);
                     }
-                } else {
-                    // If we're editing an existing character, don't display the world column
-                    Vec::new()
-                };
+                }
 
                 let column_left = |column_content, scroll| {
                     let column = Container::new(
@@ -1594,10 +1948,7 @@ impl Controls {
 
                     Column::with_children(vec![
                         Container::new(column)
-                            .style(style::container::Style::color(Rgba::from_translucent(
-                                0,
-                                BANNER_ALPHA,
-                            )))
+                            .style(style::container::Style::image(imgs.panel_wood))
                             .width(Length::Units(320))
                             .center_x()
                             .into(),
@@ -1634,10 +1985,7 @@ impl Controls {
                     if character_id.is_none() {
                         Column::with_children(vec![
                             Container::new(column)
-                                .style(style::container::Style::color(Rgba::from_translucent(
-                                    0,
-                                    BANNER_ALPHA,
-                                )))
+                                .style(style::container::Style::image(imgs.panel_wood))
                                 .width(Length::Units(520))
                                 .center_x()
                                 .into(),
@@ -1681,7 +2029,11 @@ impl Controls {
                     i18n.get_msg("common-back").into_owned(),
                     FILL_FRAC_ONE,
                     button_style,
-                    Some(Message::Back),
+                    Some(if *reviewing && character_id.is_none() {
+                        Message::CancelReview
+                    } else {
+                        Message::Back
+                    }),
                 );
 
                 const NAME_DICE_SIZE: u16 = 35;
@@ -1702,8 +2054,10 @@ impl Controls {
 
                 let confirm_msg = if let Some(character_id) = character_id {
                     Message::ConfirmEdit(*character_id)
-                } else {
+                } else if *reviewing {
                     Message::CreateCharacter
+                } else {
+                    Message::ReviewCharacter
                 };
 
                 let name_input = BackgroundContainer::new(
@@ -1734,13 +2088,16 @@ impl Controls {
                 )
                 .style(style::container::Style::color(Rgba::new(0, 0, 0, 100)));
 
+                let create_label = if character_id.is_some() {
+                    i18n.get_msg("common-confirm").into_owned()
+                } else if *reviewing {
+                    "Confirm Creation".to_string()
+                } else {
+                    "Review Character".to_string()
+                };
                 let create = neat_button(
                     create_button,
-                    i18n.get_msg(if character_id.is_some() {
-                        "common-confirm"
-                    } else {
-                        "common-create"
-                    }),
+                    create_label,
                     FILL_FRAC_ONE,
                     button_style,
                     (!name.is_empty()).then_some(confirm_msg),
@@ -1806,7 +2163,11 @@ impl Controls {
     ) {
         match message {
             Message::Back => {
-                if matches!(&self.mode, Mode::CreateOrEdit { .. }) {
+                if let Mode::CreateOrEdit { reviewing, .. } = &mut self.mode
+                    && *reviewing
+                {
+                    *reviewing = false;
+                } else if matches!(&self.mode, Mode::CreateOrEdit { .. }) {
                     self.mode = Mode::select(None);
                 }
             },
@@ -1907,9 +2268,34 @@ impl Controls {
                     mainhand,
                     offhand,
                     start_site_idx,
+                    race_id,
+                    origin_idx,
+                    class_idx,
+                    birth_idx,
+                    god_idx,
+                    flaw_idx,
                     ..
                 } = &self.mode
                 {
+                    let class_id = all_path_defs()
+                        .get(*class_idx)
+                        .map(|def| def.id.clone())
+                        .unwrap_or_else(|| "warrior".to_string());
+                    let origin = ORIGINS
+                        .get(*origin_idx)
+                        .map(|def| def.id.to_string())
+                        .unwrap_or_else(|| "blacksmith".to_string());
+                    let birth_sign = BIRTH_SIGNS
+                        .get(*birth_idx)
+                        .map(|def| def.id.to_string())
+                        .unwrap_or_else(|| "the_forge".to_string());
+                    let patron_god = PATRON_GODS
+                        .get(*god_idx)
+                        .map(|def| def.id.to_string())
+                        .unwrap_or_else(|| "dawnfather".to_string());
+                    let flaw = flaw_idx
+                        .and_then(|idx| FLAWS.get(idx))
+                        .map(|def| def.id.to_string());
                     events.push(Event::AddCharacter {
                         alias: name.clone(),
                         mainhand: mainhand.map(String::from),
@@ -1920,8 +2306,100 @@ impl Controls {
                             .possible_starting_sites
                             .get(start_site_idx.unwrap_or_default())
                             .and_then(|info| info.site),
+                        race: race_id.clone(),
+                        origin,
+                        class: class_id,
+                        birth_sign,
+                        patron_god,
+                        flaw,
                     });
                     self.mode = Mode::select(Some(InfoContent::CreatingCharacter));
+                }
+            },
+            Message::ReviewCharacter => {
+                if let Mode::CreateOrEdit { reviewing, .. } = &mut self.mode {
+                    *reviewing = true;
+                }
+            },
+            Message::CancelReview => {
+                if let Mode::CreateOrEdit { reviewing, .. } = &mut self.mode {
+                    *reviewing = false;
+                }
+            },
+            Message::OriginSelected(idx) => {
+                if let Mode::CreateOrEdit {
+                    origin_idx,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *origin_idx = idx.min(ORIGINS.len().saturating_sub(1));
+                    *reviewing = false;
+                }
+            },
+            Message::ClassSelected(idx) => {
+                let defs = all_path_defs();
+                let Some(def) = defs.get(idx) else {
+                    return;
+                };
+                let class_id = def.id.clone();
+                let (mainhand_id, offhand_id) = class_starter_weapon(&class_id);
+                if let Mode::CreateOrEdit {
+                    class_idx,
+                    mainhand,
+                    offhand,
+                    inventory,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *class_idx = idx;
+                    *reviewing = false;
+                    *mainhand = Some(mainhand_id);
+                    *offhand = offhand_id;
+                    inventory.replace_loadout_item(
+                        EquipSlot::ActiveMainhand,
+                        mainhand.map(Item::new_from_asset_expect),
+                        Time(0.0),
+                    );
+                    inventory.replace_loadout_item(
+                        EquipSlot::ActiveOffhand,
+                        offhand.map(Item::new_from_asset_expect),
+                        Time(0.0),
+                    );
+                }
+            },
+            Message::BirthSignSelected(idx) => {
+                if let Mode::CreateOrEdit {
+                    birth_idx,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *birth_idx = idx.min(BIRTH_SIGNS.len().saturating_sub(1));
+                    *reviewing = false;
+                }
+            },
+            Message::PatronGodSelected(idx) => {
+                if let Mode::CreateOrEdit {
+                    god_idx,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *god_idx = idx.min(PATRON_GODS.len().saturating_sub(1));
+                    *reviewing = false;
+                }
+            },
+            Message::FlawSelected(idx) => {
+                if let Mode::CreateOrEdit {
+                    flaw_idx,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *flaw_idx = idx.filter(|i| *i < FLAWS.len());
+                    *reviewing = false;
                 }
             },
             Message::ConfirmEdit(character_id) => {
@@ -1946,7 +2424,24 @@ impl Controls {
                 }
             },
             Message::Species(value) => {
-                if let Mode::CreateOrEdit { body, .. } = &mut self.mode {
+                if let Mode::CreateOrEdit {
+                    body,
+                    race_id,
+                    character_id,
+                    reviewing,
+                    ..
+                } = &mut self.mode
+                {
+                    *reviewing = false;
+                    if character_id.is_none() {
+                        let id = race_id_for_species(value);
+                        *race_id = id.to_string();
+                        if let Some(def) = common::race::race_def(id)
+                            && let Some(comp::Body::Humanoid(preset)) = def.body(0)
+                        {
+                            *body = preset;
+                        }
+                    }
                     body.species = value;
                     body.validate();
                 }
@@ -1977,12 +2472,48 @@ impl Controls {
                     );
                 }
             },
-            //Todo: Add species and body type to randomization.
             Message::RandomizeCharacter => {
-                if let Mode::CreateOrEdit { body, .. } = &mut self.mode {
+                if let Mode::CreateOrEdit {
+                    body,
+                    race_id,
+                    origin_idx,
+                    class_idx,
+                    birth_idx,
+                    god_idx,
+                    flaw_idx,
+                    reviewing,
+                    character_id,
+                    ..
+                } = &mut self.mode
+                {
+                    let mut rng = rand::rng();
+                    if character_id.is_none() {
+                        let races = common::race::all_race_defs();
+                        if let Some(def) = races.get(rng.random_range(0..races.len())) {
+                            *race_id = def.id.clone();
+                            let colors = def.appearance.color_choices.len().max(1);
+                            if let Some(comp::Body::Humanoid(preset)) =
+                                def.body(rng.random_range(0..colors) as u8)
+                            {
+                                *body = preset;
+                            }
+                        }
+                        *origin_idx = rng.random_range(0..ORIGINS.len());
+                        let classes = all_path_defs();
+                        if !classes.is_empty() {
+                            *class_idx = rng.random_range(0..classes.len());
+                        }
+                        *birth_idx = rng.random_range(0..BIRTH_SIGNS.len());
+                        *god_idx = rng.random_range(0..PATRON_GODS.len());
+                        *flaw_idx = if rng.random_range(0..5) == 0 {
+                            None
+                        } else {
+                            Some(rng.random_range(0..FLAWS.len()))
+                        };
+                        *reviewing = false;
+                    }
                     let body_type = body.body_type;
                     let species = body.species;
-                    let mut rng = rand::rng();
                     body.hair_style = rng.random_range(0..species.num_hair_styles(body_type));
                     body.beard = rng.random_range(0..species.num_beards(body_type));
                     body.accessory = rng.random_range(0..species.num_accessories(body_type));

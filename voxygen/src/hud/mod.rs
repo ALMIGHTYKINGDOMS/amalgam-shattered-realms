@@ -4965,6 +4965,7 @@ impl Hud {
             let skill_sets = ecs.read_storage::<comp::SkillSet>();
             let class_paths = ecs.read_storage::<comp::ClassPath>();
             let races = ecs.read_storage::<comp::Race>();
+            let creations = ecs.read_storage::<comp::CharacterCreation>();
             let outfits = ecs.read_storage::<comp::Outfit>();
             let tech_eras = ecs.read_storage::<comp::TechEra>();
             if let (
@@ -5015,6 +5016,7 @@ impl Hud {
                     buffs.get(entity),
                     class_paths.get(entity),
                     races.get(entity),
+                    creations.get(entity),
                     outfits.get(entity),
                     tech_eras.get(entity),
                 )

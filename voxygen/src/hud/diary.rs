@@ -250,6 +250,7 @@ pub struct Diary<'a> {
     buffs: Option<&'a Buffs>,
     class_path: Option<&'a comp::ClassPath>,
     race: Option<&'a comp::Race>,
+    creation: Option<&'a comp::CharacterCreation>,
     outfit: Option<&'a comp::Outfit>,
     tech_era: Option<&'a comp::TechEra>,
 
@@ -306,6 +307,7 @@ impl<'a> Diary<'a> {
         buffs: Option<&'a Buffs>,
         class_path: Option<&'a comp::ClassPath>,
         race: Option<&'a comp::Race>,
+        creation: Option<&'a comp::CharacterCreation>,
         outfit: Option<&'a comp::Outfit>,
         tech_era: Option<&'a comp::TechEra>,
     ) -> Self {
@@ -338,6 +340,7 @@ impl<'a> Diary<'a> {
             buffs,
             class_path,
             race,
+            creation,
             outfit,
             tech_era,
             common: widget::CommonBuilder::default(),
@@ -1280,6 +1283,26 @@ impl Widget for Diary<'_> {
                     } else {
                         text.push_str("No race chosen yet.");
                     }
+                    if let Some(creation) = self.creation {
+                        if let Some(origin) = creation.origin() {
+                            text.push_str(&format!(
+                                "\nOrigin: {} - Power: {} | Drawback: {}",
+                                origin.name, origin.power_name, origin.drawback_name
+                            ));
+                        }
+                        if let Some(sign) = creation.birth_sign() {
+                            text.push_str(&format!("\nBirth sign: {} - {}", sign.name, sign.perk));
+                        }
+                        if let Some(god) = creation.patron_god() {
+                            text.push_str(&format!(
+                                "\nPatron god: {} - {}",
+                                god.name, god.blessing_name
+                            ));
+                        }
+                        if let Some(flaw) = creation.flaw() {
+                            text.push_str(&format!("\nFlaw: {} - {}", flaw.name, flaw.drawback));
+                        }
+                    }
                     Text::new(&text)
                         .font_id(self.fonts.cyri.conrod_id)
                         .font_size(self.fonts.cyri.scale(15))
@@ -1295,7 +1318,16 @@ impl Widget for Diary<'_> {
                     let mut text = String::new();
                     if let Some(class_path) = self.class_path {
                         if let Some(def) = class_path.def() {
-                            text.push_str(&format!("Class: {}\n{}\n", def.name, def.description));
+                            text.push_str(&format!(
+                                "Class: {}\n{}\nResource: {} | Cost: {}\nEvolution: {}\nFantasy: {}\n",
+                                def.name, def.description, def.resource, def.cost, def.evolution, def.fantasy
+                            ));
+                            if !def.blessing.is_empty() {
+                                text.push_str(&format!("Blessing: {}\n", def.blessing));
+                            }
+                            if common::character_creation::is_sin_class(&def.id) {
+                                text.push_str("Sin rule: can only be bound or banished, never destroyed.\n");
+                            }
                             let total_ranks: u32 =
                                 def.skills.iter().map(|s| s.ranks as u32).sum();
                             let mut ranked = Vec::new();

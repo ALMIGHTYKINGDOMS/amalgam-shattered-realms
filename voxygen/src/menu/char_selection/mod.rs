@@ -139,10 +139,27 @@ impl PlayState for CharSelectionState {
                         body,
                         hardcore,
                         start_site,
+                        race,
+                        origin,
+                        class,
+                        birth_sign,
+                        patron_god,
+                        flaw,
                     } => {
-                        self.client
-                            .borrow_mut()
-                            .create_character(alias, mainhand, offhand, body, hardcore, start_site);
+                        self.client.borrow_mut().create_character(
+                            alias,
+                            mainhand,
+                            offhand,
+                            body,
+                            hardcore,
+                            start_site,
+                            race,
+                            origin,
+                            class,
+                            birth_sign,
+                            patron_god,
+                            flaw,
+                        );
                     },
                     ui::Event::EditCharacter {
                         alias,
