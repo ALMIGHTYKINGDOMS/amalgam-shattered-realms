@@ -1,7 +1,9 @@
 # Mythic client merge lines
 
-Voxygen source was not edited in this round. The art, animation and audio files
-are in place. The client merge chat must add the lines below.
+Round 7 applied the voice bindings below in `voxygen/src/audio/sfx/mod.rs` and
+`assets/voxygen/audio/sfx.ron`. The steps at the top of this document are kept as
+the merge record for the earlier round; the Round 7 section at the end records
+what is now bound and what remains optional.
 
 ## Sound families: `voxygen/src/audio/sfx/mod.rs`
 
@@ -187,3 +189,56 @@ are in place. The client merge chat must add the lines below.
     `.../bosses/`, `.../crops/` or `.../blocks/`. All new crop/block tables yield
     their own item and are covered by `common/tests/mythic_round6.rs`; no client
     asset code changes are needed for these data-only tables.
+
+
+## Round 7: client art binding, lairs, trophies and guild
+
+17. Bound in Voxygen source:
+    - `voxygen/src/audio/sfx/mod.rs` `VoiceKind` now has `MobLeviathan`,
+      `MobAshenColossus`, `MobStarfallHerald`, `MobEmberheartTitan`,
+      `MobRegrowthHydra` and `MobAshbornPhoenix`.
+    - `voice_for_family` maps all 14 mythic families (`dragon`, `wyrm`,
+      `elder_dragon`, `troll`, `griffin`, `hydra`, `phoenix`, `titan`,
+      `leviathan`, `ashen_colossus`, `starfall_herald`, `emberheart_titan`,
+      `regrowth_hydra`, `ashborn_phoenix`).
+    - `SfxEvent` now has `ThemeAshenColossus` and `ThemeStarfallHerald`.
+    - `assets/voxygen/audio/sfx.ron` has full Utterance blocks (Calm, Angry,
+      Hurt, Death) for all 14 VoiceKinds, including roar, attack, phase_change
+      and footfall/wingbeat clips, plus the two theme entries.
+    - `voxygen/src/scene/figure/overworld.rs` resolves every mythic creature
+      through `common::overworld_art::resolve_mob_art_for`, so each of the 14
+      draws its own VOX model, 512 PNG texture and animation RON.
+    - `assets/common/overworld_art/mob_art.ron` and
+      `assets/common/overworld_art/mythic_audio.ron` contain all 14 entries.
+      `common/tests/mythic_round7.rs` checks that every mythic manifest entry is
+      used and that every family mapping, clip file and Utterance key exists.
+
+18. Still optional / not applied: the `AmbienceChannelTag::MythicLair` ambience
+    lines in steps 8-10 are not in Voxygen yet. The lair interior uses vanilla
+    sprites and blocks and does not depend on them.
+
+19. World lair interiors: `world/src/site/plot/mythic_lair.rs` paints one
+    walk-in lair per territory (`SiteKind::MythicLair`, fixed in
+    `Civs::generate` at each territory centre) with its own hazard shape, altar,
+    trophy plinth, warning marks and beast spawn. `LAIR_INTERIORS` in
+    `common/src/mythic_round7.rs` is the shared data table.
+
+20. Trophies: `/hunt place <beast>` checks the trophy item, places it in the
+    world as a visible item drop and records it in `HuntState::placed_trophies`.
+    A placed trophy grants a real Reckless + ProtectingWard buff inside its
+    territory (applied in `server/src/sys/mythic_beasts.rs`, reported by
+    `/hunt buff`). Placing both titan trophies sets `titan_unlocked`, grants
+    `common.items.mythic.titanbound_seal` and gives the permanent Titanbound
+    damage/guard edge while unlocked.
+
+21. Hunter's guild: `/hunt guild` lists 5 paid contracts
+    (`guild_hydra`, `guild_phoenix`, `guild_griffin`, `guild_wyrm`,
+    `guild_elder`). `/hunt guild accept <id>` takes the coin fee; skinning pays
+    the coin reward and records completion. `/hunt master` shows the master hunt
+    and `/hunt master accept` opens only with 3 different mythic trophies; it
+    targets the elder dragon and awards `common.items.mythic.master_hunter_seal`.
+
+22. New beasts: `regrowth_hydra` (lost heads regrow weaker until the last) and
+    `ashborn_phoenix` (burns to ash and is reborn once per fight) have their own
+    models, textures, animations, call families, entity configs, loot tables,
+    spawn sets and bestiary entries.

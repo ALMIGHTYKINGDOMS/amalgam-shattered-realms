@@ -14,6 +14,8 @@ mount and 3D utterance systems. The shared data rows and rules live in
 | Swamp Hydra | `common.entity.wild.aggressive.swamp_hydra` | Tropical river (swamp) | Hydra Venom, Hydra Heart | Three heads, heads regrow unless burned |
 | Ember Phoenix | `common.entity.wild.aggressive.ember_phoenix` | Desert hot and wasteland | Phoenix Feather, Phoenix Ash | Rises once from death, fire trail |
 | Ancient Titan | `common.entity.wild.aggressive.ancient_titan` | Temperate rare and desert wasteland | Titan Core | Very rare roaming world boss, hostile in its land |
+| Regrowth Hydra | `common.entity.wild.aggressive.regrowth_hydra` | Deep swamp, tropical river | Regrowth Hydra Gall, Regrowth Hydra Venom | Five heads; each lost head regrows weaker until the last |
+| Ashborn Phoenix | `common.entity.wild.aggressive.ashborn_phoenix` | Desert hot, volcanic ash | Ashborn Phoenix Plume, Ashborn Phoenix Ash | Burns to ash and is reborn once per fight at reduced health |
 
 ## Spawn and audio
 
@@ -145,3 +147,34 @@ telegraphed lair hazard.
 - `all_drop_table_owners()` lists a unique table for every mythic mob (12),
 ripe crop (8) and breakable block (43); `common/tests/mythic_round6.rs` checks
 that no two share one and that crop/block tables yield their own item.
+
+
+## Round 7: client binding, lairs, placeable trophies and guild
+
+- All 12 non-titan mythic beasts and both titans (`MYTHIC_CLIENT_CREATURES`,
+  14 rows) now draw their own model, texture and animation through the existing
+  `voxygen/src/scene/figure/overworld.rs` manifest resolver and play their own
+  calls through `VoiceKind` mappings in `voxygen/src/audio/sfx/mod.rs` and
+  `assets/voxygen/audio/sfx.ron`. `common/tests/mythic_round7.rs` fails if any
+  mythic manifest entry is unused or missing a clip, Utterance or family mapping.
+- New beasts: `regrowth_hydra` starts with 5 heads, each regrowth is weaker
+  (`RegrowthHydraState`, `regrowth_hydra_damage_mult`), and the last head cannot
+  regrow; `ashborn_phoenix` is reborn once per fight at 40% health
+  (`ashborn_phoenix_death`), the second death is final. Both have own entity
+  configs, loot tables, call families, spawn sets and bestiary entries.
+- Lair interiors: each of the 9 territories has a walk-in lair painted by
+  `world/src/site/plot/mythic_lair.rs` and placed at the territory centre by
+  `Civs::generate`. Each lair has a unique hazard (burning vent, ice floor, fire
+  breath, river surge, wind gust, venom pool, fire wall, falling rubble, tide
+  well), an altar, a trophy plinth, warning marks and a beast spawn.
+- Trophies: `/hunt place <beast>` places a matching trophy as a visible world
+  drop. Inside that territory it grants a small real Reckless + ProtectingWard
+  buff (`TROPHY_BUFFS`, `trophy_buff_for`, `/hunt buff`). Placing both titan
+  trophies unlocks `common.items.mythic.titanbound_seal` and the permanent
+  Titanbound +5% damage / +3 guard edge while unlocked.
+- Hunter's guild: `/hunt guild` lists 5 paid contracts with a coin fee and a
+  coin reward on skinning; `/hunt guild accept <id>` takes the fee. `/hunt
+  master` / `/hunt master accept` opens only with 3 different mythic trophies,
+  targets the elder dragon and awards `common.items.mythic.master_hunter_seal`.
+- `/hunt lair [beast]` reports the lair name, entrance, hazard, altar and plinth
+  and sets the marker at the territory centre.

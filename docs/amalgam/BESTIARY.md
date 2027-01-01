@@ -79,3 +79,17 @@ live in `common/src/mythic_beasts.rs` as `BESTIARY`.
 - **Habitat:** A hidden starfall arena on high ground.
 - **Weakness:** It stays passive without its clue. Break its guard with fire after the staff strike, when its weakness window opens.
 - **First way to find it:** Find the Book of Falling Stars in a ruin or arena chest, then follow it to the hidden starfall arena.
+
+## Regrowth Hydra
+
+- **Look:** A five-headed mire hydra with slick green-black scales, bone frills, yellow slit eyes and a dripping jaw.
+- **Habitat:** Deep swamp dens and tropical river banks.
+- **Weakness:** Fire and blades. Cut the heads down; every lost head regrows weaker, and once only the last head is left it can no longer regrow.
+- **First way to find it:** Follow the ruins and bones near a deep swamp den, or take the guild bounty for the Regrowing Five.
+
+## Ashborn Phoenix
+
+- **Look:** A black-and-gold firebird with ash-caked wings, a burning crest and long ember tail feathers.
+- **Habitat:** Hot desert cliffs and volcanic ash fields.
+- **Weakness:** Frost and patience. It burns to ash and rises once per fight at reduced health; kill the risen form to end it for good.
+- **First way to find it:** Look for fresh ash and scorched feathers in hot desert or volcanic ash, or take the guild bounty for the Second Burning.
