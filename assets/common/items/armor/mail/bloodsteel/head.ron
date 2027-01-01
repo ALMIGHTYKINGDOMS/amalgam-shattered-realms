@@ -1,6 +1,6 @@
 ItemDef(
-    legacy_name: "Bloodsteel Crown",
-    legacy_description: "Forged to preserve life, at the cost of another.",
+    legacy_name: "Bloodstone Helmet",
+    legacy_description: "Bloodstone plate armour forged for battle.",
     kind: Armor((
         kind: Head,
         stats: Direct((
@@ -9,7 +9,7 @@ ItemDef(
         )),
     )),
     seam_traits: [Frostbound, Vigilant],
-    quality: Epic,
+    quality: Artifact,
     tags: [
         Material(Bloodsteel),
         SalvageInto(Bloodsteel, 1),

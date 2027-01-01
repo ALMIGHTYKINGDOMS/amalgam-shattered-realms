@@ -1,12 +1,12 @@
 ItemDef(
-    legacy_name: "Bloodsteel Legs",
-    legacy_description: "Forged to preserve life, at the cost of another.",
+    legacy_name: "Bloodstone Leggings",
+    legacy_description: "Bloodstone plate armour forged for battle.",
     kind: Armor((
         kind: Pants,
         stats: FromSet("Bloodsteel"),
     )),
     seam_traits: [Verdant, Venombound],
-    quality: Epic,
+    quality: Artifact,
     tags: [
         Material(Bloodsteel),
         SalvageInto(Bloodsteel, 2),
