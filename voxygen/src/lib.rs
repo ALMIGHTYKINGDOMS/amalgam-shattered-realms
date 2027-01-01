@@ -33,6 +33,7 @@ pub mod session;
 pub mod sky_caves;
 pub mod settings;
 pub mod texture_pack;
+pub mod voice;
 #[cfg(feature = "singleplayer")]
 pub mod singleplayer;
 pub mod window;

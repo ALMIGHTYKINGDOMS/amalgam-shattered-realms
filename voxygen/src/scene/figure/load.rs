@@ -31,8 +31,8 @@ use common::{
         theropod::{self, BodyType as TBodyType, Species as TSpecies},
     },
     figure::{Cell, DynaUnionizer, MatCell, MatSegment, Material, Segment},
-    terrain::Block,
-    vol::{FilledVox, IntoFullPosIterator, ReadVol},
+    terrain::{Block, BlockKind},
+    vol::{FilledVox, IntoFullPosIterator, ReadVol, WriteVol},
     volumes::dyna::Dyna,
 };
 use hashbrown::HashMap;
@@ -508,6 +508,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -3698,6 +3699,7 @@ make_vox_spec!(
          body: _,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -4833,6 +4835,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -6221,6 +6224,11 @@ fn segment_center(segment: &Segment) -> Option<Vec3<f32>> {
 
 pub type ShipBoneMeshes = (Dyna<Block, ()>, Vec3<f32>);
 
+fn navy_ship_mesh(body: ship::Body) -> Option<ShipBoneMeshes> {
+    let _ = body;
+    None
+}
+
 fn mesh_ship_bone<'a, K: fmt::Debug + Eq + Hash, V, F: Fn(&V) -> Option<&'a VoxelCollider>>(
     map: &HashMap<K, V>,
     obj: &K,
@@ -6255,6 +6263,10 @@ impl BodySpec for ship::Body {
         manifests: &Self::Manifests,
         _: Self::Extra,
     ) -> [Option<Self::BoneMesh>; anim::MAX_BONE_COUNT] {
+        if let Some(mesh) = navy_ship_mesh(*body) {
+            let mut mesh = Some(mesh);
+            return std::array::from_fn(|i| if i == 0 { mesh.take() } else { None });
+        }
         let spec = manifests.read();
         let spec = &*spec;
         let map = &spec.central.read().0.0;

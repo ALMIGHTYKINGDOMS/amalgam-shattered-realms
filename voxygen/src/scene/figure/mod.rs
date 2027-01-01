@@ -636,8 +636,8 @@ impl FigureReadData<'_> {
             self.healths.maybe(),
             self.inventories.maybe(),
             self.outfits.maybe(),
-            self.pickup_items.maybe(),
             (
+                self.pickup_items.maybe(),
                 self.thrown_items.maybe(),
                 self.light_emitters.maybe(),
                 self.is_riders.maybe(),
@@ -666,8 +666,8 @@ impl FigureReadData<'_> {
                     health,
                     inventory,
                     outfit,
-                    pickup_item,
                     (
+                        pickup_item,
                         thrown_item,
                         light_emitter,
                         is_rider,

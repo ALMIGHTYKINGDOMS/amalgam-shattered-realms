@@ -1822,7 +1822,7 @@ impl Hud {
         self.kingdom_view = view;
     }
 
-    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+    fn load_mods_for_ui(prefs: &common::mods::ModPreferences) -> common::mods::ModLoadResult {
         let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
         for message in &result.skipped {
             tracing::warn!("{}", message);
@@ -1833,7 +1833,11 @@ impl Hud {
             tracing::info!("Mod hook {key} fired for UI build ({} UI elements loaded)", result.tables.ui.len());
             let _ = hook;
         }
-        self.mods_result = Some(result);
+        result
+    }
+
+    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+        self.mods_result = Some(Self::load_mods_for_ui(prefs));
     }
 
     pub fn close_storage(&mut self) {
@@ -4220,7 +4224,9 @@ impl Hud {
                             HubAction::OpenMods => {
                                 self.show.toggle_mods();
                                 if self.show.mods {
-                                    self.refresh_mods(&global_state.settings.mods);
+                                    self.mods_result = Some(Self::load_mods_for_ui(
+                                        &global_state.settings.mods,
+                                    ));
                                 }
                             },
                             HubAction::OpenSettings => {

@@ -111,6 +111,18 @@ pub enum GameInput {
     Crafting,
     #[strum(serialize = "gameinput-diary")]
     Diary,
+    #[strum(serialize = "gameinput-quickstack")]
+    QuickStack,
+    #[strum(serialize = "gameinput-quicksort")]
+    QuickSort,
+    #[strum(serialize = "gameinput-pushtotalk")]
+    PushToTalk,
+    #[strum(serialize = "gameinput-switchchannel")]
+    SwitchChannel,
+    #[strum(serialize = "gameinput-emotewheel")]
+    EmoteWheel,
+    #[strum(serialize = "gameinput-mods")]
+    Mods,
     #[strum(serialize = "gameinput-kingdom")]
     Kingdom,
     #[strum(serialize = "gameinput-chat")]
