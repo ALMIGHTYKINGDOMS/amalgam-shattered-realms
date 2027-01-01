@@ -36,7 +36,7 @@ use self::{
 
 mod class_path;
 mod comm;
-mod entity_creation;
+pub(crate) mod entity_creation;
 mod entity_manipulation;
 mod event_types;
 mod group_manip;

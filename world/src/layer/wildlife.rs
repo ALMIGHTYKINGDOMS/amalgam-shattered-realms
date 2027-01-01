@@ -545,6 +545,34 @@ pub fn spawn_manifest() -> Vec<(&'static str, DensityFn)> {
         ("world.wildlife.spawn.desert.rock", |c, col| {
             close(c.temp, CONFIG.desert_temp + 0.2, 0.05) * col.rock_density * BASE_DENSITY * 4.0
         }),
+        // **Mountains**: griffins circle here, and the ancient titan roams the peaks.
+        ("world.wildlife.spawn.mountains.rock", |_c, col| {
+            if matches!(col.chunk.get_biome(), BiomeKind::Mountain) {
+                col.rock_density.max(0.35) * BASE_DENSITY * 3.0
+            } else {
+                0.0
+            }
+        }),
+        // **Swamp**: the swamp hydra lives in swamp water and banks.
+        ("world.wildlife.spawn.swamp.den", |_c, col| {
+            if matches!(col.chunk.get_biome(), BiomeKind::Swamp) {
+                BASE_DENSITY * 3.0
+            } else {
+                0.0
+            }
+        }),
+        // **Volcanic / hot land**: the ember phoenix rides the heat.
+        ("world.wildlife.spawn.volcanic.ash", |c, _col| {
+            close(c.temp, CONFIG.desert_temp + 0.35, 0.2) * BASE_DENSITY * 2.5
+        }),
+        // **Deep ocean**: the meridian leviathan surfaces offshore.
+        ("world.wildlife.spawn.ocean.deep", |_c, col| {
+            if matches!(col.chunk.get_biome(), BiomeKind::Ocean) {
+                BASE_DENSITY * 0.8
+            } else {
+                0.0
+            }
+        }),
     ]
 }
 

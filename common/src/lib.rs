@@ -54,6 +54,8 @@ pub mod gear_tier;
 pub mod grid;
 pub mod mob_scaling;
 pub mod mythic_beasts;
+pub mod mythic_content;
+pub mod hunt;
 pub mod interaction;
 pub mod kingdom;
 pub mod link;

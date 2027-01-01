@@ -1,0 +1,23 @@
+SpawnEntry (
+    name: "Swamp den wildlife.",
+    note: "Swamp water and banks: the swamp hydra den.",
+    rules: [
+        Pack(
+            groups: [
+                (2, (1, 1, "common.entity.wild.aggressive.alligator")),
+                (1, (1, 1, "common.entity.wild.aggressive.swamp_hydra")),
+                (2, (1, 1, "common.entity.wild.aggressive.hydra")),
+            ],
+            spawn_mode: Land,
+            day_period: [Night, Morning, Noon, Evening],
+        ),
+        Pack(
+            groups: [
+                (2, (1, 1, "common.entity.wild.aggressive.swamp_hydra")),
+                (1, (1, 2, "common.entity.wild.aggressive.alligator")),
+            ],
+            spawn_mode: Water,
+            day_period: [Night, Morning, Noon, Evening],
+        ),
+    ],
+)

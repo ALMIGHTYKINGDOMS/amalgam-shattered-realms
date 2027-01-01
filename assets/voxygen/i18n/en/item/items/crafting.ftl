@@ -471,3 +471,62 @@ sprite-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember
 
 sprite-crafting_ing-animal_misc-dusk_storm_heart = Dusk Storm Heart
 sprite-crafting_ing-animal_misc-sunspire_abyss_eye = Sunspire Abyss Eye
+mythic-mythic-drake-ember-maul = Drake Ember Maul
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-drake-scale-harness = Drake Scale Harness
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-drake-heart-charm = Drake Heart Charm
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-wyrm-frost-glaive = Wyrm Frost Glaive
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-wyrm-scale-hauberk = Wyrm Scale Hauberk
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-wyrm-fang-pendant = Wyrm Fang Pendant
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-elder-dragon-greatblade = Elder Dragon Greatblade
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-elder-dragon-wing-mail = Elder Dragon Wing Mail
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-elder-dragon-eye = Elder Dragon Eye
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-troll-bridge-club = Troll Bridge Club
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-troll-hide-belt = Troll Hide Belt
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-troll-tooth-charm = Troll Tooth Charm
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-griffin-talon-trinket = Griffin Talon Trinket
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-hydra-venom-flask = Hydra Venom Flask
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-phoenix-feather-mantle = Phoenix Feather Mantle
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-phoenix-ember-ring = Phoenix Ember Ring
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-titan-core-sigil = Titan Core Sigil
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-leviathan-tide-trident = Leviathan Tide Trident
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-leviathan-scale-coat = Leviathan Scale Coat
+    .desc = A mythic set piece made from the beast that guards it.
+
+mythic-mythic-leviathan-pearl-amulet = Leviathan Pearl Amulet
+    .desc = A mythic set piece made from the beast that guards it.

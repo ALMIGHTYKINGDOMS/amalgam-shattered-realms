@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Wyrm Frost Glaive",
+    legacy_description: "A long glaive with a blade of blue ice. It bites with the cold of high passes.",
+    kind: Tool((
+        kind: Spear,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.3,
+            power: 1.95,
+            effect_power: 1.3,
+            speed: 0.88,
+            range: 1.25,
+            energy_efficiency: 0.92,
+            buff_strength: 1.05,
+        ),
+    )),
+    quality: Epic,
+    tags: [],
+    ability_spec: None,
+)

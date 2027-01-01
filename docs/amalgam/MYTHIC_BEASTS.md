@@ -125,3 +125,23 @@ spokes, bones along the approach, pillar fire bowls, street lamps and wall mural
 The player-readable lore lives in `BESTIARY` in `common/src/mythic_beasts.rs` and
 in `docs/amalgam/BESTIARY.md`. Each entry gives look, habitat, weakness and the
 first way to find the creature.
+
+## Round 6: territories, hunts, gear, titans and drop tables
+
+- Territories live in `common/src/mythic_content.rs` (`TERRITORIES`): each of
+the 9 open-world mythic beasts owns a named region with a lair centre, local
+signs, weather and prey. `/hunt territory [beast]` reports the nearest or named
+territory.
+- Five contracts (`stormwing`, `marshmother`, `cinderplume`, `abyssal_maw`,
+`stonefather`) have a 3-step hunt: `/hunt track`, `/hunt bait` with the contract's
+`bait_item`, `/hunt trap` with its `trap_item` to weaken the beast, then kill and
+`/hunt skin` for the trophy and a short story line.
+- Each of the 9 open-world beasts has 3 mythic gear pieces (`GEAR_SETS`: weapon,
+armour and trinket) with unique stats and a 2-piece/3-piece set bonus
+(`SET_BONUSES`, evaluated by `set_bonus_state`). `/hunt gear [beast]` lists them.
+- Two titan-class group fights live in `TITANS`: `ancient_titan` (`rubble_rings`)
+and `emberheart_titan` (`lava_vents`). Each needs 4+ players, has 3 phases and a
+telegraphed lair hazard.
+- `all_drop_table_owners()` lists a unique table for every mythic mob (12),
+ripe crop (8) and breakable block (43); `common/tests/mythic_round6.rs` checks
+that no two share one and that crop/block tables yield their own item.

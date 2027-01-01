@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Leviathan Pearl Amulet",
+    legacy_description: "A black pearl on a strand of sea silk. It carries the calm of deep water.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.44,
+                    duration: Some(48),
+                    secondary_duration: Some(11),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)
