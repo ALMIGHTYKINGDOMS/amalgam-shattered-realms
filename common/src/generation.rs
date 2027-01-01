@@ -221,6 +221,7 @@ pub struct EntityInfo {
     // Stats
     pub body: Body,
     pub overworld_art: Option<String>,
+    pub animal_age: Option<crate::animals::AnimalAge>,
     pub name: Option<Content>,
     pub scale: f32,
     // Loot
@@ -267,6 +268,7 @@ impl EntityInfo {
 
             body: Body::Humanoid(humanoid::Body::random()),
             overworld_art: None,
+            animal_age: None,
             name: None,
             scale: 1.0,
             loot: LootSpec::Nothing,

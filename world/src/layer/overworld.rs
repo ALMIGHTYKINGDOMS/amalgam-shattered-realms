@@ -1107,6 +1107,15 @@ fn spawn_overworld_mob(
         entity.name = Some(Content::Plain(mob.name.to_string()));
         if i < babies {
             entity.scale = 0.6;
+            let kind = match mob.asset {
+                "common.entity.wild.peaceful.cattle" => Some(common::animals::AnimalKind::Cow),
+                "common.entity.wild.peaceful.sheep" => Some(common::animals::AnimalKind::Sheep),
+                "common.entity.wild.peaceful.goat" => Some(common::animals::AnimalKind::Goat),
+                "common.entity.wild.peaceful.pig" => Some(common::animals::AnimalKind::Pig),
+                "common.entity.wild.peaceful.chicken" => Some(common::animals::AnimalKind::Chicken),
+                _ => None,
+            };
+            entity.animal_age = kind.map(common::animals::AnimalAge::new_baby);
         }
         if !loot.is_empty() {
             entity.loot = LootSpec::All(

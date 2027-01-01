@@ -465,6 +465,7 @@ impl SpawnEntityData {
             // stats
             body,
             overworld_art,
+            animal_age,
             name,
             scale,
             pos,
@@ -488,6 +489,7 @@ impl SpawnEntityData {
         let name = name.unwrap_or_else(Content::dummy);
         let mut stats = comp::Stats::new(name, body);
         stats.overworld_art = overworld_art;
+        stats.animal_age = animal_age;
 
         let skill_set = {
             let skillset_builder = SkillSetBuilder::default();
