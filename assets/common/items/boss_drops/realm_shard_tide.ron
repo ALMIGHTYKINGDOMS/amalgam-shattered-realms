@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide Realm Shard",
+    legacy_description: "A cold salt shard won from the Meridian Leviathan. Turn it in at Tide Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

@@ -48,6 +48,7 @@ pub enum BlockInteraction {
     Mount,
     Read(Content),
     LightToggle(bool),
+    Kingdom,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +128,7 @@ impl BlockInteraction {
             Interaction::Craft(tab) => BlockInteraction::Craft(tab),
             Interaction::Mount => BlockInteraction::Mount,
             Interaction::LightToggle(enable) => BlockInteraction::LightToggle(enable),
+            Interaction::Kingdom => BlockInteraction::Kingdom,
         };
         Some((block, block_interaction))
     }
@@ -137,7 +139,8 @@ impl BlockInteraction {
             | BlockInteraction::Read(_)
             | BlockInteraction::LightToggle(_)
             | BlockInteraction::Craft(_)
-            | BlockInteraction::Unlock { .. } => GameInput::Interact,
+            | BlockInteraction::Unlock { .. }
+            | BlockInteraction::Kingdom => GameInput::Interact,
             BlockInteraction::Mine(_) => GameInput::Primary,
             BlockInteraction::Mount => GameInput::Mount,
         }
@@ -151,9 +154,9 @@ impl BlockInteraction {
             | BlockInteraction::Mine(_)
             | BlockInteraction::Craft(_) => consts::MAX_PICKUP_RANGE,
             BlockInteraction::Mount => consts::MAX_SPRITE_MOUNT_RANGE,
-            BlockInteraction::LightToggle(_) | BlockInteraction::Read(_) => {
-                consts::MAX_INTERACT_RANGE
-            },
+            BlockInteraction::LightToggle(_)
+            | BlockInteraction::Read(_)
+            | BlockInteraction::Kingdom => consts::MAX_INTERACT_RANGE,
         }
     }
 
@@ -522,6 +525,7 @@ impl Interactable {
             Self::Block  { interaction: BlockInteraction::Unlock { .. }, .. }    => 1,
             Self::Block  { interaction: BlockInteraction::Read(_), .. }          => 1,
             Self::Block  { interaction: BlockInteraction::LightToggle(_), .. }   => 1,
+            Self::Block  { interaction: BlockInteraction::Kingdom, .. }          => 2,
             Self::Entity { interaction: EntityInteraction::Pet, .. }             => 0,
             Self::Entity { interaction: EntityInteraction::Talk , .. }           => 0,
 

@@ -3068,6 +3068,24 @@ Anvil: [(
     ],
     wind_sway: 0.0,
 )],
+// Seamforge
+Seamforge: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.crafting_station.seamforge",
+            offset: (-5.5, -7.0, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+            custom_indices: {
+                9: (attr: Fire),
+                10: (attr: Fire),
+                11: (attr: Fire),
+                12: (attr: Glowy),
+                13: (attr: Glowy),
+            },
+        ),
+    ],
+    wind_sway: 0.0,
+)],
 // Cauldron
 Cauldron: [(
     variations: [
@@ -3152,6 +3170,37 @@ TanningRack: [(
             model: "voxygen.voxel.sprite.crafting_station.tanning_rack",
             offset: (-7.5, -4.0, 0.0),
             lod_axes: (0.0, 0.0, 0.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+// Player storage blocks
+SmallCrate: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.small_crate",
+            offset: (-5.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+Locker: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.locker",
+            offset: (-5.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
+Vault: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.storage.vault",
+            offset: (-6.5, -5.5, 0.0),
+            lod_axes: (1.0, 1.0, 1.0),
         ),
     ],
     wind_sway: 0.0,
@@ -7748,37 +7797,7 @@ GnarlingCarving: [(
     ],
     wind_sway: 0.0,
 )],
-// Player storage blocks
-SmallCrate: [(
-    variations: [
-        (
-            model: "voxygen.voxel.sprite.storage.small_crate",
-            offset: (-5.5, -5.5, 0.0),
-            lod_axes: (1.0, 1.0, 1.0),
-        ),
-    ],
-    wind_sway: 0.0,
-)],
-Locker: [(
-    variations: [
-        (
-            model: "voxygen.voxel.sprite.storage.locker",
-            offset: (-5.5, -5.5, 0.0),
-            lod_axes: (1.0, 1.0, 1.0),
-        ),
-    ],
-    wind_sway: 0.0,
-)],
-Vault: [(
-    variations: [
-        (
-            model: "voxygen.voxel.sprite.storage.vault",
-            offset: (-6.5, -5.5, 0.0),
-            lod_axes: (1.0, 1.0, 1.0),
-        ),
-    ],
-    wind_sway: 0.0,
-)],
+
 // >>> SURVIVAL_CROP_SPRITES
 SurvivalGrainStage0: [(
     variations: [

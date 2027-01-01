@@ -1,22 +1,26 @@
 //! World generation for Hearthwake Reach (realm 1).
 //!
-//! Builds the ten land biomes, the four sky islands above Ashen Ridge and the
-//! four cave biomes below the realm. Terrain blocks come from the realm block
-//! hook with a clean palette fallback. Realm gates are never spawned at random
-//! points; [`apply_built_portal_frame_hook`] is the only gate builder.
+//! Builds the ten land biomes, the four sky islands above Ashen Ridge, the five
+//! cave biomes below the realm, and its own village, town and capital. Every
+//! terrain and structure block is a Hearthwake realm block. Realm gates are
+//! never spawned at random points; [`apply_built_portal_frame_hook`] is the
+//! only gate builder.
+
+pub use common::realm_hearthwake::world::HEARTHWAKE_REALM_ID;
 
 use common::{
     bosses::{BOSSES, REALM_PORTALS, realm_mob_drops, realm_mob_name_content},
     calendar::Calendar,
-    comp::misc::PortalData,
+    comp::{Alignment, Content, misc::PortalData},
     generation::{EntityInfo, EntitySpawn, SpecialEntity},
     lottery::LootSpec,
+    realm_blocks,
     realm_hearthwake::{
-        self,
         world::{
-            BuiltPortalFrameSite, CAVE_BIOMES, CaveBiomeDef, HearthBiomeDef, HearthTerrainLayer,
-            LAND_BIOMES, SKY_ISLANDS, SkyIslandDef, biome_mob_set, hearthwake_terrain_block, realm,
-            realm_block_from_def,
+            BuiltPortalFrameSite, CAVE_BIOMES, CaveBiomeDef, HEARTHWAKE_PLACES, HearthBiomeDef,
+            HearthPlaceDef, HearthPlaceKind, HearthTerrainLayer, LAND_BIOMES, SKY_ISLANDS,
+            SkyIslandDef, biome_mob_set, hearthwake_contains, hearthwake_named_block,
+            hearthwake_terrain_block, realm,
         },
     },
     resources::{Secs, TimeOfDay},
@@ -147,106 +151,113 @@ fn shape_height(biome: &HearthBiomeDef, wpos: Vec2<i32>, center: Vec2<i32>) -> (
     (h, water)
 }
 
+fn nearest_land_biome(wpos: Vec2<i32>) -> &'static HearthBiomeDef {
+    LAND_BIOMES
+        .iter()
+        .min_by_key(|biome| {
+            let center = Vec2::new(biome.center[0], biome.center[1]);
+            (wpos - center).magnitude_squared() - biome.radius * biome.radius
+        })
+        .expect("Hearthwake land biomes")
+}
+
 fn paint_land_biome_columns(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>, chunk_size: Vec2<i32>) {
-    let chunk_center = chunk_wpos2d + chunk_size / 2;
-    for biome in LAND_BIOMES {
-        let center = Vec2::new(biome.center[0], biome.center[1]);
-        let reach = biome.radius + chunk_size.x.max(chunk_size.y);
-        if (chunk_center - center).magnitude_squared() > reach * reach {
-            continue;
-        }
-        let top_block = hearthwake_terrain_block(&biome, HearthTerrainLayer::Top);
-        let stone_block = hearthwake_terrain_block(&biome, HearthTerrainLayer::Stone);
-        let accent_block = hearthwake_terrain_block(&biome, HearthTerrainLayer::Accent);
-        let glow_block = hearthwake_terrain_block(&biome, HearthTerrainLayer::Glow);
-        let under_block = hearthwake_terrain_block(&biome, HearthTerrainLayer::Under);
-        for dy in 0..chunk_size.y {
-            for dx in 0..chunk_size.x {
-                let wpos = chunk_wpos2d + Vec2::new(dx, dy);
-                let d = wpos - center;
-                if d.magnitude_squared() > biome.radius * biome.radius {
-                    continue;
+    for dy in 0..chunk_size.y {
+        for dx in 0..chunk_size.x {
+            let wpos = chunk_wpos2d + Vec2::new(dx, dy);
+            if !hearthwake_contains(wpos) {
+                continue;
+            }
+            let biome = nearest_land_biome(wpos);
+            let center = Vec2::new(biome.center[0], biome.center[1]);
+            let top_block = hearthwake_terrain_block(biome, HearthTerrainLayer::Top);
+            let stone_block = hearthwake_terrain_block(biome, HearthTerrainLayer::Stone);
+            let accent_block = hearthwake_terrain_block(biome, HearthTerrainLayer::Accent);
+            let glow_block = hearthwake_terrain_block(biome, HearthTerrainLayer::Glow);
+            let under_block = hearthwake_terrain_block(biome, HearthTerrainLayer::Under);
+            let Some(col) = canvas.col_or_gen(wpos).map(|col| col.into_owned()) else {
+                continue;
+            };
+            let base = ground_z(&col);
+            let (h, water) = if (wpos - center).magnitude_squared() <= biome.radius * biome.radius {
+                shape_height(biome, wpos, center)
+            } else {
+                (0, false)
+            };
+            let top_z = base + h;
+            if top_z <= 4 {
+                continue;
+            }
+            let hash = hash_u32(
+                (wpos.x as u32).wrapping_mul(73_856_093)
+                    ^ (wpos.y as u32).wrapping_mul(19_349_663)
+                    ^ id_seed(biome.id)
+                    ^ 0x0002_0003,
+            );
+            let top = if water {
+                Block::new(BlockKind::Water, rgb(biome.palette.water))
+            } else {
+                match hash % 31 {
+                    0 => glow_block,
+                    1..=4 => stone_block,
+                    5 => accent_block,
+                    _ => top_block,
                 }
-                let Some(col) = canvas.col_or_gen(wpos).map(|col| col.into_owned()) else {
-                    continue;
-                };
-                let base = ground_z(&col);
-                let (h, water) = shape_height(&biome, wpos, center);
-                let top_z = base + h;
-                if top_z <= 4 {
-                    continue;
-                }
-                let hash = hash_u32(
-                    (wpos.x as u32).wrapping_mul(73_856_093)
-                        ^ (wpos.y as u32).wrapping_mul(19_349_663)
-                        ^ id_seed(biome.id)
-                        ^ 0x0002_0003,
-                );
-                let top = if water {
-                    Block::new(BlockKind::Water, rgb(biome.palette.water))
+            };
+            for z in (base - 4).max(1)..top_z - 1 {
+                let under = if z < base - 1 {
+                    under_block
                 } else {
-                    match hash % 31 {
-                        0 => glow_block,
-                        1..=4 => stone_block,
-                        5 => accent_block,
-                        _ => top_block,
-                    }
+                    stone_block
                 };
-                for z in (base - 4).max(1)..top_z - 1 {
-                    let under = if z < base - 1 {
-                        under_block
-                    } else {
-                        stone_block
-                    };
-                    set_in_chunk(
-                        canvas,
-                        Vec3::new(wpos.x, wpos.y, z),
-                        under,
-                        chunk_wpos2d,
-                        chunk_size,
-                    );
-                }
                 set_in_chunk(
                     canvas,
-                    Vec3::new(wpos.x, wpos.y, top_z - 1),
-                    top,
+                    Vec3::new(wpos.x, wpos.y, z),
+                    under,
                     chunk_wpos2d,
                     chunk_size,
                 );
-                for z in top_z..top_z + 5 {
+            }
+            set_in_chunk(
+                canvas,
+                Vec3::new(wpos.x, wpos.y, top_z - 1),
+                top,
+                chunk_wpos2d,
+                chunk_size,
+            );
+            for z in top_z..top_z + 5 {
+                set_in_chunk(
+                    canvas,
+                    Vec3::new(wpos.x, wpos.y, z),
+                    Block::empty(),
+                    chunk_wpos2d,
+                    chunk_size,
+                );
+            }
+            // Small ground cover so each biome reads from eye level.
+            if !water && hash % 11 == 0 {
+                let cover = match biome.shape {
+                    common::realm_hearthwake::world::HearthTerrainShape::RollingMeadows
+                    | common::realm_hearthwake::world::HearthTerrainShape::TerracedFarmland
+                    | common::realm_hearthwake::world::HearthTerrainShape::Wetland
+                    | common::realm_hearthwake::world::HearthTerrainShape::AutumnWoodland => {
+                        Some(Block::air(SpriteKind::LongGrass))
+                    }
+                    common::realm_hearthwake::world::HearthTerrainShape::ClayLimestoneHills
+                    | common::realm_hearthwake::world::HearthTerrainShape::VolcanicRidge
+                    | common::realm_hearthwake::world::HearthTerrainShape::SeaCliffs => {
+                        Some(accent_block)
+                    }
+                    _ => None,
+                };
+                if let Some(cover) = cover {
                     set_in_chunk(
                         canvas,
-                        Vec3::new(wpos.x, wpos.y, z),
-                        Block::empty(),
+                        Vec3::new(wpos.x, wpos.y, top_z),
+                        cover,
                         chunk_wpos2d,
                         chunk_size,
                     );
-                }
-                // Small ground cover so each biome reads from eye level.
-                if !water && hash % 11 == 0 {
-                    let cover = match biome.shape {
-                        common::realm_hearthwake::world::HearthTerrainShape::RollingMeadows
-                        | common::realm_hearthwake::world::HearthTerrainShape::TerracedFarmland
-                        | common::realm_hearthwake::world::HearthTerrainShape::Wetland
-                        | common::realm_hearthwake::world::HearthTerrainShape::AutumnWoodland => {
-                            Some(Block::air(SpriteKind::LongGrass))
-                        },
-                        common::realm_hearthwake::world::HearthTerrainShape::ClayLimestoneHills
-                        | common::realm_hearthwake::world::HearthTerrainShape::VolcanicRidge
-                        | common::realm_hearthwake::world::HearthTerrainShape::SeaCliffs => {
-                            Some(accent_block)
-                        },
-                        _ => None,
-                    };
-                    if let Some(cover) = cover {
-                        set_in_chunk(
-                            canvas,
-                            Vec3::new(wpos.x, wpos.y, top_z),
-                            cover,
-                            chunk_wpos2d,
-                            chunk_size,
-                        );
-                    }
                 }
             }
         }
@@ -284,6 +295,7 @@ fn spawn_realm_mob(
     entity.idle_wander_factor = (mob.roam_radius / MAX_ROAM_DIST).clamp(0.15, 3.0);
     entity.aggro_range_multiplier = (mob.aggro_radius / BASE_AGGRO_DIST).clamp(0.25, 4.0);
     entity.scale = mob.scale;
+    entity.overworld_art = Some(mob.id.to_owned());
     canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
 }
 
@@ -375,11 +387,10 @@ fn build_sky_island(
     };
     let ground_at_center = ground_z(&center_col);
     let top_z = ground_at_center + island.height;
-    let ridge_palette = rgb([72, 66, 64]);
-    let top_palette = rgb([96, 90, 82]);
-    let accent = rgb([152, 72, 48]);
-    let glow = rgb([255, 116, 52]);
-    let dark = rgb([42, 38, 38]);
+    let ridge_block = hearthwake_named_block("hw_basalt_block_raw");
+    let top_block = hearthwake_named_block("hw_clay_block_raw");
+    let accent_block = hearthwake_named_block("hw_basalt_tile_glowing");
+    let dark_block = hearthwake_named_block("hw_basalt_block_carved");
 
     // Floating rock disk with a tapered underside.
     for dy in 0..chunk_size.y {
@@ -405,14 +416,14 @@ fn build_sky_island(
             for z in solid_top - thickness..solid_top {
                 let block = if z == solid_top - 1 {
                     if hash % 37 == 0 {
-                        Block::new(BlockKind::GlowingRock, accent)
+                        accent_block
                     } else {
-                        Block::new(BlockKind::Earth, top_palette)
+                        top_block
                     }
                 } else if z > solid_top - 5 {
-                    Block::new(BlockKind::Rock, ridge_palette)
+                    ridge_block
                 } else {
-                    Block::new(BlockKind::Rock, dark)
+                    dark_block
                 };
                 set_in_chunk(
                     canvas,
@@ -460,8 +471,9 @@ fn build_sky_island(
 
     // Small forge ruin on each island.
     let forge = Vec2::new(island.forge_pos[0], island.forge_pos[1]);
-    let forge_wall = rgb([118, 110, 102]);
-    let forge_floor = rgb([92, 86, 80]);
+    let forge_wall = hearthwake_named_block("hw_brick_block_raw");
+    let forge_floor = hearthwake_named_block("hw_coast_stone_tile_smooth");
+    let forge_glow = hearthwake_named_block("hw_copper_block_glowing");
     for dx in -6..=6 {
         for dy in -6..=6 {
             let wpos = forge + Vec2::new(dx, dy);
@@ -470,7 +482,7 @@ fn build_sky_island(
             set_in_chunk(
                 canvas,
                 Vec3::new(wpos.x, wpos.y, top_z - 1),
-                Block::new(BlockKind::Rock, forge_floor),
+                forge_floor,
                 chunk_wpos2d,
                 chunk_size,
             );
@@ -479,7 +491,7 @@ fn build_sky_island(
                     set_in_chunk(
                         canvas,
                         Vec3::new(wpos.x, wpos.y, top_z + h),
-                        Block::new(BlockKind::Rock, forge_wall),
+                        forge_wall,
                         chunk_wpos2d,
                         chunk_size,
                     );
@@ -493,7 +505,7 @@ fn build_sky_island(
             set_in_chunk(
                 canvas,
                 Vec3::new(wpos.x, wpos.y, top_z),
-                Block::new(BlockKind::Rock, glow),
+                forge_glow,
                 chunk_wpos2d,
                 chunk_size,
             );
@@ -502,7 +514,7 @@ fn build_sky_island(
     set_in_chunk(
         canvas,
         Vec3::new(forge.x, forge.y, top_z + 1),
-        Block::new(BlockKind::GlowingRock, glow),
+        forge_glow,
         chunk_wpos2d,
         chunk_size,
     );
@@ -518,8 +530,8 @@ fn build_sky_island(
     // bridge from the stair top to the island rim.
     if let Some(way_col) = canvas.col_or_gen(way_up).map(|col| col.into_owned()) {
         let ground = ground_z(&way_col);
-        let pillar = rgb([92, 84, 78]);
-        let step = rgb([124, 112, 98]);
+        let pillar = hearthwake_named_block("hw_coast_stone_pillar_raw");
+        let step = hearthwake_named_block("hw_coast_stone_stairs_smooth");
         let ascent = (top_z - ground).max(0);
         for h in 0..=ascent {
             let z = ground + h;
@@ -528,7 +540,7 @@ fn build_sky_island(
                 set_in_chunk(
                     canvas,
                     pos,
-                    Block::new(BlockKind::Rock, pillar),
+                    pillar,
                     chunk_wpos2d,
                     chunk_size,
                 );
@@ -542,7 +554,7 @@ fn build_sky_island(
             set_in_chunk(
                 canvas,
                 Vec3::new(step_pos.x, step_pos.y, z),
-                Block::new(BlockKind::Rock, step),
+                step,
                 chunk_wpos2d,
                 chunk_size,
             );
@@ -573,7 +585,7 @@ fn build_sky_island(
                     set_in_chunk(
                         canvas,
                         Vec3::new(b2.x, b2.y, top_z - 1),
-                        Block::new(BlockKind::Rock, step),
+                        step,
                         chunk_wpos2d,
                         chunk_size,
                     );
@@ -641,16 +653,25 @@ fn build_cave_biome(
     };
     let surface = ground_z(&center_col);
     let cave_floor = (surface - cave.depth).max(6);
-    let floor_block = Block::new(BlockKind::Rock, rgb(cave.floor));
-    let wall_block = Block::new(BlockKind::Rock, rgb(cave.wall));
-    let accent_block = Block::new(BlockKind::Rock, rgb(cave.accent));
-    let glow_block = Block::new(BlockKind::GlowingRock, rgb(cave.glow));
-    let light_block = Block::new(BlockKind::GlowingRock, rgb(cave.light));
-    let realm_light = cave
+    let cave_blocks: Vec<Block> = cave
+        .block_ids
+        .iter()
+        .map(|id| hearthwake_named_block(id))
+        .collect();
+    let light_blocks: Vec<Block> = cave
         .light_blocks
         .iter()
-        .find_map(|id| realm_hearthwake::block_by_id(id))
-        .map(realm_block_from_def);
+        .map(|id| hearthwake_named_block(id))
+        .collect();
+    let floor_block = cave_blocks
+        .first()
+        .copied()
+        .unwrap_or_else(|| hearthwake_named_block("hw_soil_block_raw"));
+    let wall_block = cave_blocks.get(1).copied().unwrap_or(floor_block);
+    let accent_block = cave_blocks.get(2).copied().unwrap_or(floor_block);
+    let glow_block = light_blocks.first().copied().unwrap_or(floor_block);
+    let light_block = light_blocks.first().copied().unwrap_or(glow_block);
+    let realm_light = light_blocks.first().copied();
     let ceiling_h = 7 + (cave.radius / 10);
 
     for dy in 0..chunk_size.y {
@@ -841,6 +862,357 @@ pub fn apply_hearthwake_realm_to(
     }
 }
 
+fn is_hearthwake_realm_block(block: Block) -> bool {
+    matches!(block.kind(), BlockKind::RealmBlock | BlockKind::GlowingRealmBlock)
+        && realm_blocks::mining_rule_for_block(block)
+            .and_then(|rule| rule.drop)
+            .is_some_and(|drop| drop.starts_with("common.items.realm_blocks.hearthwake_reach."))
+}
+
+struct PlaceBuilder<'a, 'b> {
+    canvas: &'a mut Canvas<'b>,
+    chunk_wpos2d: Vec2<i32>,
+    chunk_size: Vec2<i32>,
+    center: Vec2<i32>,
+    base_z: i32,
+    kind: HearthPlaceKind,
+}
+
+impl<'a, 'b> PlaceBuilder<'a, 'b> {
+    fn set_id(&mut self, x: i32, y: i32, z: i32, id: &str) {
+        let pos = Vec3::new(self.center.x + x, self.center.y + y, z);
+        if in_chunk(pos.xy(), self.chunk_wpos2d, self.chunk_size) {
+            self.canvas.set(pos, hearthwake_named_block(id));
+        }
+    }
+
+    fn set_block(&mut self, pos: Vec3<i32>, block: Block) {
+        if in_chunk(pos.xy(), self.chunk_wpos2d, self.chunk_size) {
+            self.canvas.set(pos, block);
+        }
+    }
+
+    fn clear(&mut self, x: i32, y: i32, z: i32) {
+        self.set_block(
+            Vec3::new(self.center.x + x, self.center.y + y, z),
+            Block::empty(),
+        );
+    }
+
+    fn clear_pad(&mut self, radius: i32) {
+        for y in -radius..=radius {
+            for x in -radius..=radius {
+                for z in (self.base_z - 6)..=(self.base_z - 2) {
+                    self.set_id(x, y, z, "hw_coast_stone_block_raw");
+                }
+                self.set_id(x, y, self.base_z - 1, "hw_coast_stone_tile_weathered");
+                for z in self.base_z..=(self.base_z + 26) {
+                    self.clear(x, y, z);
+                }
+            }
+        }
+    }
+
+    fn floor_rect(&mut self, x0: i32, x1: i32, y0: i32, y1: i32, id: &str) {
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                self.set_id(x, y, self.base_z - 1, id);
+            }
+        }
+    }
+
+
+    fn lamp(&mut self, x: i32, y: i32) {
+        for z in 0..=2 {
+            self.set_id(x, y, self.base_z + z, "hw_coast_stone_pillar_raw");
+        }
+        self.set_id(x, y, self.base_z + 3, "hw_copper_lantern_glowing");
+    }
+
+    fn house(
+        &mut self,
+        cx: i32,
+        cy: i32,
+        w: i32,
+        d: i32,
+        wall: &str,
+        roof: &str,
+        floor: &str,
+    ) {
+        let x0 = cx - w / 2;
+        let x1 = cx + w / 2;
+        let y0 = cy - d / 2;
+        let y1 = cy + d / 2;
+        self.floor_rect(x0, x1, y0, y1, floor);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                for z in self.base_z..=(self.base_z + 22) {
+                    self.clear(x, y, z);
+                }
+                let edge = x == x0 || x == x1 || y == y0 || y == y1;
+                if edge {
+                    for h in 0..4 {
+                        let door = x == cx && y == y1 && h < 2;
+                        if !door {
+                            self.set_id(x, y, self.base_z + h, wall);
+                        }
+                    }
+                }
+                self.set_id(x, y, self.base_z + 4, roof);
+                if y == cy || (x == x0 && x == x1) {
+                    self.set_id(x, y, self.base_z + 5, roof);
+                }
+            }
+        }
+        self.set_id(cx, cy, self.base_z + 3, "hw_copper_lantern_glowing");
+        self.set_id(x0 + 1, y0 + 1, self.base_z, "hw_oak_beam_raw");
+    }
+
+    fn farm_plot(&mut self, cx: i32, cy: i32, w: i32, d: i32) {
+        let x0 = cx - w / 2;
+        let x1 = cx + w / 2;
+        let y0 = cy - d / 2;
+        let y1 = cy + d / 2;
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let edge = x == x0 || x == x1 || y == y0 || y == y1;
+                self.set_id(x, y, self.base_z - 1, "hw_soil_block_carved");
+                if edge {
+                    let gate = x == cx && y == y1;
+                    if !gate {
+                        self.set_id(x, y, self.base_z, "hw_oak_fence_raw");
+                    }
+                }
+            }
+        }
+        self.set_id(cx, cy, self.base_z, "hw_oak_beam_raw");
+        self.set_id(cx, cy, self.base_z + 1, "hw_thatch_roof_raw");
+        self.set_id(cx, cy, self.base_z + 2, "hw_copper_lantern_glowing");
+    }
+
+    fn well(&mut self, cx: i32, cy: i32) {
+        for y in -2..=2_i32 {
+            for x in -2..=2_i32 {
+                if x.abs() == 2 || y.abs() == 2 {
+                    self.set_id(cx + x, cy + y, self.base_z, "hw_coast_stone_block_smooth");
+                } else {
+                    self.clear(cx + x, cy + y, self.base_z);
+                    self.set_id(cx + x, cy + y, self.base_z - 1, "hw_sea_glass_block_raw");
+                }
+            }
+        }
+        for (dx, dy) in [(-2, -2), (2, -2), (-2, 2), (2, 2)] {
+            self.set_id(cx + dx, cy + dy, self.base_z + 1, "hw_oak_beam_raw");
+            self.set_id(cx + dx, cy + dy, self.base_z + 2, "hw_oak_beam_raw");
+            self.set_id(cx + dx, cy + dy, self.base_z + 3, "hw_thatch_roof_raw");
+        }
+    }
+
+    fn build(&mut self, place: &HearthPlaceDef) {
+        let r = place.radius;
+        self.clear_pad(r);
+        match self.kind {
+            HearthPlaceKind::Village => {
+                self.floor_rect(-r, r, -1, 1, "hw_soil_tile_weathered");
+                self.floor_rect(-1, 1, -r, r, "hw_soil_tile_weathered");
+                self.house(-7, -6, 5, 4, "hw_oak_block_raw", "hw_thatch_roof_raw", "hw_oak_block_smooth");
+                self.house(6, -6, 5, 4, "hw_brick_block_raw", "hw_thatch_roof_raw", "hw_clay_tile_smooth");
+                self.house(-7, 6, 5, 4, "hw_clay_block_raw", "hw_thatch_roof_raw", "hw_clay_tile_smooth");
+                self.house(6, 6, 5, 4, "hw_oak_block_raw", "hw_thatch_roof_raw", "hw_oak_block_smooth");
+                self.farm_plot(0, -8, 7, 4);
+                self.well(0, 0);
+                self.lamp(0, 2);
+            }
+            HearthPlaceKind::Town => {
+                self.floor_rect(-r, r, -2, 2, "hw_soil_tile_weathered");
+                self.floor_rect(-2, 2, -r, r, "hw_soil_tile_weathered");
+                self.floor_rect(-7, 7, -7, 7, "hw_coast_stone_tile_smooth");
+                self.house(-10, -9, 6, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                self.house(0, -11, 8, 5, "hw_coast_stone_block_raw", "hw_oak_roof_carved", "hw_coast_stone_tile_smooth");
+                self.house(10, -9, 6, 5, "hw_oak_block_raw", "hw_thatch_roof_raw", "hw_oak_block_smooth");
+                self.house(-10, 9, 6, 5, "hw_oak_block_raw", "hw_thatch_roof_raw", "hw_oak_block_smooth");
+                self.house(10, 9, 6, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                self.house(0, 11, 8, 5, "hw_coast_stone_block_raw", "hw_oak_roof_carved", "hw_coast_stone_tile_smooth");
+                self.farm_plot(-11, 0, 5, 4);
+                self.well(0, 0);
+                self.lamp(-6, -6);
+                self.lamp(6, -6);
+                self.lamp(-6, 6);
+                self.lamp(6, 6);
+            }
+            HearthPlaceKind::Capital => {
+                self.floor_rect(-r, r, -2, 2, "hw_soil_tile_weathered");
+                self.floor_rect(-2, 2, -r, r, "hw_soil_tile_weathered");
+                self.floor_rect(-10, 10, -10, 10, "hw_coast_stone_tile_smooth");
+                // Palace in the north with broad doors and a tall throne hall.
+                self.house(0, -12, 14, 8, "hw_coast_stone_block_smooth", "hw_brick_roof_carved", "hw_coast_stone_tile_polished");
+                for x in [-4, 4] {
+                    self.house(x - 9, -7, 6, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                }
+                self.house(-12, 4, 7, 5, "hw_oak_block_raw", "hw_oak_roof_carved", "hw_oak_block_smooth");
+                self.house(12, 4, 7, 5, "hw_oak_block_raw", "hw_oak_roof_carved", "hw_oak_block_smooth");
+                self.house(-11, 12, 7, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                self.house(11, 12, 7, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                self.house(0, 13, 10, 5, "hw_coast_stone_block_raw", "hw_oak_roof_carved", "hw_coast_stone_tile_smooth");
+                self.farm_plot(-15, -1, 4, 6);
+                self.farm_plot(15, -1, 4, 6);
+                self.well(0, 4);
+                for (x, y) in [(-8, -8), (8, -8), (-8, 8), (8, 8), (-4, 0), (4, 0)] {
+                    self.lamp(x, y);
+                }
+            }
+        }
+    }
+}
+
+fn place_villager_offsets(kind: HearthPlaceKind) -> &'static [(i32, i32)] {
+    match kind {
+        HearthPlaceKind::Village => &[(-3, 0), (3, 0), (0, 3), (0, -3)],
+        HearthPlaceKind::Town => &[
+            (-5, -4), (5, -4), (-5, 4), (5, 4), (-3, 0), (3, 0), (0, 5), (0, -5),
+        ],
+        HearthPlaceKind::Capital => &[
+            (-6, -4), (6, -4), (-6, 4), (6, 4), (-3, 0), (3, 0), (0, 6), (0, -6),
+            (-10, 0), (10, 0), (-4, 8), (4, 8),
+        ],
+    }
+}
+
+fn spawn_hearthwake_villager(
+    canvas: &mut Canvas,
+    pos2: Vec2<i32>,
+    z: f32,
+    variant: usize,
+    chunk_wpos2d: Vec2<i32>,
+    chunk_size: Vec2<i32>,
+    rng: &mut impl Rng,
+    time: Option<&(TimeOfDay, Calendar)>,
+) {
+    if !in_chunk(pos2, chunk_wpos2d, chunk_size) {
+        return;
+    }
+    const VILLAGER_MOBS: [&str; 4] = [
+        "hearthwake_goblin_ruffian",
+        "hearthwake_goblin_thug",
+        "hearthwake_mugger",
+        "hearthwake_logger",
+    ];
+    let mob_id = VILLAGER_MOBS[variant % VILLAGER_MOBS.len()];
+    let Some(mob) = realm().mobs.iter().find(|mob| mob.id == mob_id) else {
+        return;
+    };
+    let pos = Vec3::new(pos2.x as f32 + 0.5, pos2.y as f32 + 0.5, z + 0.1);
+    let mut entity = EntityInfo::at(pos).with_asset_expect(mob.entity_config, rng, time);
+    entity.name = Some(Content::Plain("Hearthwake Villager".to_owned()));
+    entity.alignment = Alignment::Npc;
+    entity.overworld_art = Some(mob.id.to_owned());
+    entity.aggro_range_multiplier = 0.0;
+    entity.idle_wander_factor = 0.6;
+    entity.scale = mob.scale;
+    canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
+}
+
+/// Build Hearthwake's village, town and capital with realm blocks and realm
+/// villager models. Called after overworld places and before boss landmarks.
+pub fn apply_hearthwake_places_to(
+    canvas: &mut Canvas,
+    chunk_wpos2d: Vec2<i32>,
+    rng: &mut impl Rng,
+    time: Option<&(TimeOfDay, Calendar)>,
+) {
+    let area = canvas.area();
+    let chunk_size = Vec2::new(area.size().w as i32, area.size().h as i32);
+    for place in HEARTHWAKE_PLACES {
+        let center = Vec2::new(place.center[0], place.center[1]);
+        if !overlaps_chunk(center, place.radius + 4, chunk_wpos2d, chunk_size) {
+            continue;
+        }
+        let Some(col) = canvas.col_or_gen(center).map(|col| col.into_owned()) else {
+            continue;
+        };
+        let base_z = ground_z(&col);
+        let mut builder = PlaceBuilder {
+            canvas,
+            chunk_wpos2d,
+            chunk_size,
+            center,
+            base_z,
+            kind: place.kind,
+        };
+        builder.build(&place);
+        drop(builder);
+        for (index, (dx, dy)) in place_villager_offsets(place.kind).iter().enumerate() {
+            spawn_hearthwake_villager(
+                canvas,
+                center + Vec2::new(*dx, *dy),
+                base_z as f32,
+                index,
+                chunk_wpos2d,
+                chunk_size,
+                rng,
+                time,
+            );
+        }
+    }
+}
+
+fn entity_belongs_to_hearthwake(entity: &EntityInfo) -> bool {
+    if entity.special_entity.is_some() {
+        return true;
+    }
+    entity.overworld_art.as_deref().is_some_and(|art| {
+        art.starts_with("hearthwake_")
+            || BOSSES
+                .iter()
+                .any(|boss| boss.realm == common::bosses::REALM_HEARTHWAKE && boss.id == art)
+    })
+}
+
+/// Convert any remaining overworld solid block inside the Hearthwake footprint
+/// to the nearest land biome's realm block. This catches base terrain, trees,
+/// overworld feature blocks and boss arena boards on the realm palette. Also
+/// drops stray overworld creatures from the realm's entity spawn list.
+pub fn apply_hearthwake_cleanup_to(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>) {
+    canvas.entity_spawns.retain_mut(|spawn| match spawn {
+        EntitySpawn::Entity(entity) => entity_belongs_to_hearthwake(entity.as_ref()),
+        EntitySpawn::Group(group) => {
+            group.retain(entity_belongs_to_hearthwake);
+            !group.is_empty()
+        }
+    });
+    let area = canvas.area();
+    let chunk_size = Vec2::new(area.size().w as i32, area.size().h as i32);
+    let min_z = canvas.chunk.get_min_z();
+    let max_z = canvas.chunk.get_max_z();
+    for dy in 0..chunk_size.y {
+        for dx in 0..chunk_size.x {
+            let wpos2d = chunk_wpos2d + Vec2::new(dx, dy);
+            if !hearthwake_contains(wpos2d) {
+                continue;
+            }
+            let biome = nearest_land_biome(wpos2d);
+            let top = hearthwake_terrain_block(biome, HearthTerrainLayer::Top);
+            let glow = hearthwake_terrain_block(biome, HearthTerrainLayer::Glow);
+            for z in min_z..max_z {
+                let pos = Vec3::new(wpos2d.x, wpos2d.y, z);
+                let block = canvas.get(pos);
+                if block.is_air() || block.kind() == BlockKind::Water || !block.is_solid() {
+                    continue;
+                }
+                if is_hearthwake_realm_block(block) {
+                    continue;
+                }
+                let replacement = if block.kind() == BlockKind::GlowingRock {
+                    glow
+                } else {
+                    top
+                };
+                canvas.set(pos, replacement);
+            }
+        }
+    }
+}
+
 /// Build a realm gate at a player built frame hook. Call this only after a
 /// player has built the frame at the chosen fixed spot. World generation does
 /// not call it, so no portal spawns at a random point.
@@ -860,8 +1232,8 @@ pub fn apply_built_portal_frame_hook(
         return false;
     };
     let base_z = ground_z(&frame_col);
-    let stone = Block::new(BlockKind::Rock, rgb([112, 104, 94]));
-    let cap = Block::new(BlockKind::GlowingRock, rgb([255, 168, 82]));
+    let stone = hearthwake_named_block("hw_coast_stone_block_smooth");
+    let cap = hearthwake_named_block("hw_coast_stone_block_glowing");
     for dx in -6..=6 {
         for dy in -6..=6 {
             if dx * dx + dy * dy > 36 {

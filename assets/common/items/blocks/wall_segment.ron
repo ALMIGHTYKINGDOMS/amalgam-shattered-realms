@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Wall Segment",
+    legacy_description: "A defensive wall segment inside a claim. It blocks movement and can be broken in a siege.",
+    kind: Block((
+        block: (kind: Rock, data: (85, 85, 95)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

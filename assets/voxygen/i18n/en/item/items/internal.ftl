@@ -40,6 +40,15 @@ common-items-boss_drops-exp_flask = Flask of Velorite Dust
 common-items-boss_drops-xp_potion = Potion of Skill
     .desc = It doesn't seem to be doing anything...
 
+common-items-boss_drops-realm_shard_ember = Ember Realm Shard
+    .desc = A warm shard torn from the Ashen Warden. Turn it in at Ashen Gate.
+
+common-items-boss_drops-realm_shard_cinder = Cinder Realm Shard
+    .desc = A glowing shard torn from the Cinder Colossus. Turn it in at Cinder Gate.
+
+common-items-boss_drops-realm_shard_crown = Crown Realm Shard
+    .desc = A cold crown shard won from The Shattered King. Turn it in at Crown Gate.
+
 common-items-crafting_ing-rock = Rock
     .desc = Made up of a bunch of different minerals, looks like it would hurt to get hit with.
 
@@ -236,6 +245,12 @@ common-items-blocks-snow = Snow Block
 common-items-blocks-ice = Ice Block
     .desc = A solid block of clear blue ice.
 
+common-items-blocks-kingdom_banner = Kingdom Banner
+    .desc = A banner that founds a kingdom and claims the land around it.
+
+common-items-blocks-farm_plot = Farm Plot
+    .desc = A tilled plot of land. Villagers work farms to yield daily goods.
+
 common-items-blocks-seamforge = Seamforge
     .desc = A portable forge station for fusing Seamcraft traits.
 
@@ -243,4 +258,54 @@ common-items-blocks-stone = Stone Block
     .desc = A solid block cut from durable stone.
 
 common-items-blocks-wood = Wood Planks
-    .desc = Sturdy wooden planks for building.
+    .desc = A sturdy building block cut from seasoned wood.
+
+common-items-blocks-town_hall = Town Hall
+    .desc = The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.
+
+common-items-blocks-barracks = Barracks
+    .desc = A town building where kingdom units are recruited from the treasury.
+
+common-items-blocks-storehouse_upgrade = Storehouse Upgrade
+    .desc = A town building that marks a claim's upgraded storehouse.
+
+common-items-blocks-mine = Mine
+    .desc = A mine building. A villager assigned here digs ore each day.
+
+common-items-blocks-sawmill = Sawmill
+    .desc = A sawmill building. A villager assigned here cuts wood each day.
+
+common-items-blocks-quarry = Quarry
+    .desc = A quarry building. A villager assigned here cuts stone each day.
+
+common-items-blocks-tavern = Tavern
+    .desc = A tavern building. A tavern raises kingdom happiness.
+
+common-items-blocks-wall_segment = Wall Segment
+    .desc = A defensive wall segment inside a claim. It blocks movement and can be broken in a siege.
+
+common-items-blocks-gate = Gate
+    .desc = A defensive gate inside a claim. It blocks movement and can be broken in a siege.
+
+kingdom-unit-militia = Militia
+kingdom-unit-archer = Archer
+kingdom-unit-knight = Knight
+
+common-items-boss_drops-realm_shard_dawn = Dawn Realm Shard
+    .desc = A golden shard won from the Golden Warden. Turn it in at Dawn Gate.
+
+common-items-boss_drops-realm_shard_tide = Tide Realm Shard
+    .desc = A cold salt shard won from the Meridian Leviathan. Turn it in at Tide Gate.
+
+common-items-boss_drops-realm_shard_storm = Storm Realm Shard
+    .desc = A charged shard won from the Stormcrown Tyrant. Turn it in at Stormreturn Gate.
+
+common-items-boss_drops-realm_shard_frost = Frost Realm Shard
+    .desc = An icy shard won from the Frost Matriarch. Turn it in at Frost Gate.
+
+common-items-boss_drops-realm_shard_inferno = Inferno Realm Shard
+    .desc = A burning shard won from the Emberheart Titan. Turn it in at Inferno Return Gate.
+common-items-boss_drops-realm_shard_starfall = Starfall Realm Shard
+    .desc = A violet shard won from the Starfall Archon. Turn it in at Starfall Gate.
+common-items-boss_drops-realm_shard_unmade = Unmade Realm Shard
+    .desc = A dark shard won from The Unmade. Hold all ten story shards to open The Final Gate.

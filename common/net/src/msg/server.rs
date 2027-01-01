@@ -225,6 +225,8 @@ pub enum ServerGeneral {
     /// The current kingdom view of the receiver, or `None` when the receiver
     /// does not belong to a kingdom.
     KingdomUpdate(Option<KingdomView>),
+    /// The current quest log, tracker and reward pop-up of the receiver.
+    QuestUpdate(Box<common::quest::QuestView>),
     // Ingame related AND terrain stream
     TerrainChunkUpdate {
         key: Vec2<i32>,
@@ -458,6 +460,7 @@ impl ServerMsg {
                         | ServerGeneral::SiteEconomy(_)
                         | ServerGeneral::MapMarker(_)
                         | ServerGeneral::KingdomUpdate(_)
+                        | ServerGeneral::QuestUpdate(_)
                         | ServerGeneral::WeatherUpdate(_)
                         | ServerGeneral::LocalWindUpdate(_)
                         | ServerGeneral::SpectatePosition(_)

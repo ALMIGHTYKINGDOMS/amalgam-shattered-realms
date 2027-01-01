@@ -18,6 +18,7 @@ mod esc_menu;
 mod group;
 mod hotbar;
 mod kingdom_panel;
+mod quest_log;
 mod storage;
 mod survival;
 mod fishing_smithing;
@@ -69,6 +70,7 @@ use group::Group;
 use img_ids::Imgs;
 use item_imgs::ItemImgs;
 use kingdom_panel::KingdomPanel;
+use quest_log::{QuestLogPanel, QuestTracker};
 use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
@@ -348,6 +350,8 @@ widget_ids! {
         quest,
         diary,
         kingdom_panel,
+        quest_log_panel,
+        quest_tracker,
         mods_panel,
         storage_panel,
         storage_look,
@@ -841,6 +845,7 @@ pub enum Event {
     Dialogue(EcsEntity, rtsim::Dialogue),
     SetBattleMode(BattleMode),
     KingdomAction(common::kingdom::KingdomAction),
+    QuestAction(common::quest::QuestAction),
     StorageAction {
         pos: Vec3<i32>,
         action: common::player_storage::StorageAction,
@@ -1028,6 +1033,7 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
+    quest_log: bool,
     storage: bool,
     survival_cooking: bool,
     mods: bool,
@@ -1078,6 +1084,7 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
+            quest_log: false,
             storage: false,
             survival_cooking: false,
             mods: false,
@@ -1284,6 +1291,38 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
+    pub fn open_quest_log(&mut self) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.quest_log = true;
+            self.want_grab = false;
+        }
+    }
+
+    fn quest_log(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.quest_log = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn toggle_quest_log(&mut self) { self.quest_log(!self.quest_log) }
+
     fn mods(&mut self, open: bool) {
         if !self.esc_menu {
             self.social = false;
@@ -1347,6 +1386,7 @@ impl Show {
             || self.crafting
             || self.diary
             || self.kingdom
+            || self.quest_log
             || self.storage
             || self.survival_cooking
             || self.mods
@@ -1371,6 +1411,7 @@ impl Show {
             self.quest = false;
             self.diary = false;
             self.kingdom = false;
+            self.quest_log = false;
             self.storage = false;
             self.mods = false;
             self.emote_wheel = false;
@@ -1572,6 +1613,7 @@ pub struct Hud {
     outfit_choice_selected: usize,
     class_tree_pending: Vec<ClassTreeKey>,
     kingdom_view: Option<common::kingdom::KingdomView>,
+    quest_view: Option<Box<common::quest::QuestView>>,
     storage_view: Option<common::player_storage::StorageView>,
     storage_look: Option<common::player_storage::StorageInfo>,
     survival_view: common::survival::SurvivalSnapshot,
@@ -1582,6 +1624,8 @@ pub struct Hud {
     comm_channel: CommChannel,
     local_talking: bool,
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+    /// True after the player opens a realm portal link in this session.
+    realm_portal_linked: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -1721,6 +1765,7 @@ impl Hud {
             outfit_choice_selected: 0,
             class_tree_pending: Vec::new(),
             kingdom_view: None,
+            quest_view: None,
             storage_view: None,
             storage_look: None,
             survival_view: common::survival::SurvivalSnapshot::default(),
@@ -1731,6 +1776,7 @@ impl Hud {
             comm_channel: CommChannel::default(),
             local_talking: false,
             voice_speakers: HashMap::new(),
+            realm_portal_linked: false,
         }
     }
 
@@ -1775,6 +1821,22 @@ impl Hud {
 
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
+    }
+
+    pub fn open_quest_log(&mut self) {
+        self.show.open_quest_log();
+        if self.show.quest_log {
+            self.events
+                .push(Event::QuestAction(common::quest::QuestAction::Request));
+        }
+    }
+
+    pub fn set_quest_state(&mut self, view: Box<common::quest::QuestView>) {
+        let has_reward = view.reward_popup.is_some();
+        self.quest_view = Some(view);
+        if has_reward {
+            self.open_quest_log();
+        }
     }
 
     pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
@@ -2204,6 +2266,31 @@ impl Hud {
                 .read_storage::<comp::Pos>()
                 .get(client.entity())
                 .map_or(Vec3::zero(), |pos| pos.0);
+            // Tracked quest marker on the map, minimap and world view.
+            let quest_marker = self.quest_view.as_ref().and_then(|view| {
+                let target = view.tracker_target?;
+                let tracker = view.tracked.as_ref()?;
+                Some(
+                    common::map::Marker::at(Vec2::new(target[0] as f32, target[1] as f32))
+                        .with_id(("quest_tracker",))
+                        .with_kind(common::map::MarkerKind::BossStory)
+                        .with_label(common::comp::Content::Plain(format!(
+                            "Quest: {}",
+                            tracker.quest_name
+                        )))
+                        .with_quest_flag(true),
+                )
+            });
+            let clear_quest_marker = common::map::Marker::at(Vec2::zero())
+                .with_id(("quest_tracker",));
+            self.extra_markers
+                .retain(|em| !em.marker.is_same(&clear_quest_marker));
+            if let Some(marker) = quest_marker {
+                self.extra_markers.push(map::ExtraMarker {
+                    recv_pos: player_pos.xy(),
+                    marker,
+                });
+            }
             // SCT Output values are called hp_damage and floater.info.amount
             // Numbers are currently divided by 10 and rounded
             if global_state.settings.interface.sct {
@@ -4713,6 +4800,50 @@ impl Hud {
             }
         }
 
+        // Quest tracker HUD
+        QuestTracker::new(
+            &self.fonts,
+            self.quest_view.as_deref(),
+            client
+                .state()
+                .ecs()
+                .read_storage::<comp::Pos>()
+                .get(client.entity())
+                .map_or(Vec3::zero(), |pos| pos.0),
+        )
+        .set(self.ids.quest_tracker, ui_widgets);
+
+        // Quest log panel
+        if self.show.quest_log {
+            for event in QuestLogPanel::new(&self.imgs, &self.fonts, self.quest_view.as_deref())
+                .set(self.ids.quest_log_panel, ui_widgets)
+            {
+                match event {
+                    quest_log::Event::Close => self.show.quest_log(false),
+                    quest_log::Event::Accept { quest_id, giver } => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::Accept {
+                            quest_id,
+                            giver,
+                        }))
+                    },
+                    quest_log::Event::TurnIn { quest_id, giver } => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::TurnIn {
+                            quest_id,
+                            giver,
+                        }))
+                    },
+                    quest_log::Event::Track(quest_id) => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::Track {
+                            quest_id,
+                        }))
+                    },
+                    quest_log::Event::AcknowledgeReward => events.push(Event::QuestAction(
+                        common::quest::QuestAction::AcknowledgeReward,
+                    )),
+                }
+            }
+        }
+
         // Kingdom panel
         if self.show.kingdom {
             for event in KingdomPanel::new(
@@ -4996,6 +5127,7 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                self.realm_portal_linked,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -6275,6 +6407,15 @@ impl Hud {
                         }
                         true
                     },
+                    GameInput::QuestLog if state => {
+                        self.show.toggle_quest_log();
+                        if self.show.quest_log {
+                            self.events.push(Event::QuestAction(
+                                common::quest::QuestAction::Request,
+                            ));
+                        }
+                        true
+                    },
                     GameInput::Settings if state => {
                         self.show.toggle_settings(global_state);
                         true
@@ -6740,6 +6881,9 @@ impl Hud {
             Outcome::BossEvent { kind, .. } => {
                 self.boss_feedback.on_boss_event(kind);
                 match kind {
+                    BossEventKind::PortalOpened { .. } => {
+                        self.realm_portal_linked = true;
+                    },
                     BossEventKind::DelveCleared { delve } => {
                         if let Some(def) = common::delves::delve(delve) {
                             let marker = common::delves::delve_marker(def, true);

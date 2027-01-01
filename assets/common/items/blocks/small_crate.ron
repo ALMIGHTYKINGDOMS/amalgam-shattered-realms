@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Small Crate",
+    legacy_description: "A small crate with 12 storage slots. Open to nearby players.",
+    kind: Block((
+        block: (kind: Air, data: (2, 0, 212)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

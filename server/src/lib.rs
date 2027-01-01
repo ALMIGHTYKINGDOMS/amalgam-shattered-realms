@@ -19,6 +19,7 @@ pub mod error;
 pub mod events;
 pub mod input;
 pub mod kingdom;
+pub mod quest;
 pub mod location;
 pub mod lod;
 pub mod login_provider;
@@ -31,6 +32,7 @@ pub mod rtsim;
 pub mod settings;
 pub mod state_ext;
 pub mod sys;
+
 #[cfg(feature = "persistent_world")]
 pub mod terrain_persistence;
 mod terrain_editing;
@@ -379,6 +381,9 @@ impl Server {
             data_dir,
             common::kingdom::config().clone(),
         ));
+        state
+            .ecs_mut()
+            .insert(quest::QuestManager::new(data_dir));
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });
@@ -389,6 +394,9 @@ impl Server {
             .insert(EventBus::<chunk_serialize::ChunkSendEntry>::default());
         state.ecs_mut().insert(Locations::default());
         state.ecs_mut().insert(sys::boss::BossManager::default());
+        state
+            .ecs_mut()
+            .insert(sys::machines::MachineRuntime::default());
         state
             .ecs_mut()
             .insert(sys::realm_combat::RealmCombatRuntime::default());

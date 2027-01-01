@@ -73,6 +73,7 @@ macro_rules! synced_components {
             class_path: ClassPath,
             race: Race,
             outfit: Outfit,
+            tech_era: TechEra,
             combo: Combo,
             active_abilities: ActiveAbilities,
             can_build: CanBuild,
@@ -136,6 +137,10 @@ impl NetSync for Hardcore {
 }
 
 impl NetSync for Outfit {
+    const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
+}
+
+impl NetSync for TechEra {
     const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
 }
 

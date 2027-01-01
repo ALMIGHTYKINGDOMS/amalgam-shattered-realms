@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ember Realm Shard",
+    legacy_description: "A warm shard torn from the Ashen Warden. Turn it in at Ashen Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

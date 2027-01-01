@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crown Realm Shard",
+    legacy_description: "A cold crown shard won from The Shattered King. Turn it in at Crown Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

@@ -479,6 +479,7 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
+                client::Event::QuestUpdate(view) => self.hud.set_quest_state(view),
                 client::Event::VoiceState {
                     from,
                     from_name,
@@ -2692,6 +2693,9 @@ impl PlayState for SessionState {
                     },
                     HudEvent::KingdomAction(action) => {
                         self.client.borrow_mut().send_kingdom_action(action);
+                    },
+                    HudEvent::QuestAction(action) => {
+                        self.client.borrow_mut().send_quest_action(action);
                     },
                     HudEvent::StorageAction { pos, action } => {
                         self.client.borrow_mut().storage_action(pos, action);

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Storm Realm Shard",
+    legacy_description: "A charged shard won from the Stormcrown Tyrant. Turn it in at Stormreturn Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

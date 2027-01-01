@@ -4,6 +4,7 @@ pub mod delve;
 pub mod dungeons;
 pub mod hearthwake;
 pub mod overworld;
+pub mod overworld_library;
 pub mod overworld_places;
 pub mod realm;
 pub mod rock;

@@ -152,6 +152,10 @@ fn place_node(
 ) {
     let base = Vec2::new(node.node_pos[0], node.node_pos[1]);
     let palette = realm.palette;
+    let base_block = realm_blocks::realm_content(realm.id)
+        .and_then(|content| content.blocks.blocks.first())
+        .map(realm_blocks::block_from_def)
+        .unwrap_or_else(|| Block::new(BlockKind::Rock, rgb(palette.stone)));
     let offsets = [(0, 0), (2, 1), (-2, 1), (1, -2), (-1, -2)];
     for (dx, dy) in offsets {
         let wpos2d = base + Vec2::new(dx, dy);
@@ -164,7 +168,7 @@ fn place_node(
         let base_z = ground_z(&col);
         canvas.set(
             Vec3::new(wpos2d.x, wpos2d.y, base_z - 1),
-            Block::new(BlockKind::Rock, rgb(palette.stone)),
+            base_block,
         );
         canvas.set(
             Vec3::new(wpos2d.x, wpos2d.y, base_z),
@@ -197,6 +201,7 @@ fn spawn_realm_mobs(
             );
             let mut entity = EntityInfo::at(pos).with_asset_expect(mob.entity_config, rng, time);
             entity.name = Some(realm_mob_name_content(mob));
+            entity.overworld_art = Some(mob.id.to_owned());
             let drops = realm_mob_drops(mob);
             if !drops.is_empty() {
                 entity.loot = LootSpec::All(
@@ -329,7 +334,7 @@ fn place_realm_harvest_spots(
             let base_z = ground_z(&col);
             canvas.set(
                 Vec3::new(wpos2d.x, wpos2d.y, base_z - 1),
-                Block::new(BlockKind::Earth, rgb(realm.palette.floor)),
+                realm_blocks::block_from_def(def),
             );
             canvas.set(
                 Vec3::new(wpos2d.x, wpos2d.y, base_z),
@@ -368,6 +373,14 @@ pub fn apply_realm_biomes_to(
 
     for realm in REALMS {
         place_realm_harvest_spots(canvas, realm, chunk_wpos2d, chunk_size);
+        if realm.id == crate::layer::hearthwake::HEARTHWAKE_REALM_ID {
+            // Hearthwake Reach is painted and populated by its own layer so no
+            // generic overworld-style realm block or duplicate mob appears.
+            if let Some(node) = realm.node {
+                place_node(canvas, realm, &node, chunk_wpos2d, chunk_size);
+            }
+            continue;
+        }
         if realm.biome_radius <= 0 {
             continue;
         }

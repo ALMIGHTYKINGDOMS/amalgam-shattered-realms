@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Unmade Realm Shard",
+    legacy_description: "A dark shard won from The Unmade. Hold all ten story shards to open The Final Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

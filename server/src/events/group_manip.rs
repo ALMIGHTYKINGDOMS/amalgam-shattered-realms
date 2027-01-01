@@ -71,10 +71,11 @@ pub fn can_invite(
         if let Some(client) = clients.get(inviter) {
             client.send_fallible(ServerGeneral::server_msg(
                 ChatType::Meta,
-                Content::Plain(
-                    "Invite failed, pending invites plus current group size have reached the \
-                     group size limit"
-                        .to_owned(),
+                Content::WithFallback(
+                    Box::new(Content::localized("hud-party-full")),
+                    Box::new(Content::Plain(
+                        "The party is full. A party can have up to 5 players.".to_owned(),
+                    )),
                 ),
             ));
         }

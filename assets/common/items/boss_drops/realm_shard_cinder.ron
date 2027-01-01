@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Cinder Realm Shard",
+    legacy_description: "A glowing shard torn from the Cinder Colossus. Turn it in at Cinder Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

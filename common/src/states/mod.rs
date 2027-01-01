@@ -15,6 +15,7 @@ pub mod crawl;
 pub mod dance;
 pub mod dash_melee;
 pub mod dive_melee;
+pub mod emote;
 pub mod equipping;
 pub mod explosion;
 pub mod finisher_melee;

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dawn Realm Shard",
+    legacy_description: "A bright shard won from the Golden Warden. Turn it in at Dawn Gate.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [Utility],
+)

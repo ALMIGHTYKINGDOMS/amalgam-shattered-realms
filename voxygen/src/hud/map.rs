@@ -46,6 +46,12 @@ widget_ids! {
         map_layers[],
         map_title,
         qlog_title,
+        realms_title,
+        realms_names[],
+        realms_statuses[],
+        selected_title,
+        selected_desc,
+        player_info,
         mmap_site_icons[],
         mmap_poi_icons[],
         mmap_poi_title_bgs[],
@@ -131,6 +137,7 @@ pub struct Map<'a> {
     location_markers: &'a MapMarkers,
     map_drag: Vec2<f64>,
     extra_markers: &'a [ExtraMarker],
+    portal_linked: bool,
 }
 impl<'a> Map<'a> {
     pub fn new(
@@ -146,6 +153,7 @@ impl<'a> Map<'a> {
         location_markers: &'a MapMarkers,
         map_drag: Vec2<f64>,
         extra_markers: &'a [ExtraMarker],
+        portal_linked: bool,
     ) -> Self {
         Self {
             imgs,
@@ -161,12 +169,15 @@ impl<'a> Map<'a> {
             location_markers,
             map_drag,
             extra_markers,
+            portal_linked,
         }
     }
 }
 
 pub struct State {
     ids: Ids,
+    /// Marker title and description picked by a left click, if any.
+    selected: Option<(String, String)>,
 }
 
 pub enum Event {
@@ -234,6 +245,7 @@ impl Widget for Map<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
+            selected: None,
         }
     }
 
@@ -336,6 +348,67 @@ impl Widget for Map<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.qlog_title, ui);
 
+        // Realm list. Hearthwake Reach is the only realm with playable
+        // content; it opens once a portal link is made.
+        Text::new("Realms")
+            .top_left_with_margins_on(state.ids.qlog_align, 48.0, 8.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(16))
+            .color(TEXT_COLOR)
+            .set(state.ids.realms_title, ui);
+        let realm_rows = common::overworld_map::realm_list(self.portal_linked);
+        if state.ids.realms_names.len() < realm_rows.len() {
+            state.update(|state| {
+                let len = realm_rows.len();
+                state
+                    .ids
+                    .realms_names
+                    .resize(len, &mut ui.widget_id_generator());
+                state
+                    .ids
+                    .realms_statuses
+                    .resize(len, &mut ui.widget_id_generator());
+            });
+        }
+        for (i, row) in realm_rows.iter().enumerate() {
+            let y = 76.0 + i as f64 * 19.0;
+            Text::new(row.name)
+                .top_left_with_margins_on(state.ids.qlog_align, y, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_COLOR)
+                .set(state.ids.realms_names[i], ui);
+            Text::new(row.status.label())
+                .top_right_with_margins_on(state.ids.qlog_align, y, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(match row.status {
+                    common::overworld_map::RealmStatus::Open => {
+                        Color::Rgba(0.55, 0.95, 0.55, 1.0)
+                    },
+                    common::overworld_map::RealmStatus::ComingSoon
+                    | common::overworld_map::RealmStatus::Unlinked => TEXT_GRAY_COLOR,
+                })
+                .set(state.ids.realms_statuses[i], ui);
+        }
+
+        // Marker picked by a left click. Hovering already shows the same
+        // details in a tooltip.
+        if let Some((title, desc)) = state.selected.clone() {
+            Text::new(&title)
+                .top_left_with_margins_on(state.ids.qlog_align, 286.0, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(13))
+                .color(TEXT_BLUE_COLOR)
+                .set(state.ids.selected_title, ui);
+            Text::new(&wrap_text(&desc, 30))
+                .top_left_with_margins_on(state.ids.qlog_align, 308.0, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(TEXT_COLOR)
+                .set(state.ids.selected_desc, ui);
+        }
+
         // Location Name
         /*match self.client.current_chunk() {
             Some(chunk) => Text::new(chunk.meta().name())
@@ -374,6 +447,27 @@ impl Widget for Map<'_> {
             .read_storage::<comp::Pos>()
             .get(self.client.entity())
             .map_or(Vec3::zero(), |pos| pos.0);
+        let player_heading = {
+            let client_state = self.client.state();
+            let ori = client_state
+                .ecs()
+                .read_storage::<comp::Ori>()
+                .get(self.client.entity())
+                .copied();
+            common::overworld_map::compass_heading(
+                ori.map(|ori| ori.look_vec().xy())
+                    .unwrap_or(Vec2::new(0.0, 1.0)),
+            )
+        };
+        Text::new(&format!(
+            "You: X {:.0}, Y {:.0}\nFacing: {}",
+            player_pos.x, player_pos.y, player_heading
+        ))
+        .bottom_left_with_margins_on(state.ids.qlog_align, 4.0, 8.0)
+        .font_id(self.fonts.cyri.conrod_id)
+        .font_size(self.fonts.cyri.scale(12))
+        .color(TEXT_COLOR)
+        .set(state.ids.player_info, ui);
 
         let map_size = Vec2::new(760.0, 760.0);
 
@@ -1170,6 +1264,7 @@ impl Widget for Map<'_> {
 
             // Only display sites that are toggled on
             let show_site = match &marker.kind {
+                _ if marker.flags.contains(MarkerFlags::ALWAYS_SHOW) => true,
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST) => show_quests,
                 MarkerKind::Unknown => true,
                 MarkerKind::Town => show_towns,
@@ -1195,7 +1290,15 @@ impl Widget for Map<'_> {
                 MarkerKind::Character => true, // TODO: Toggle for quest markers?
             };
             if show_site {
-                let tooltip_visible = site_btn.set_ext(state.ids.mmap_site_icons[i], ui).1;
+                let (clicked, tooltip_visible) =
+                    site_btn.set_ext(state.ids.mmap_site_icons[i], ui);
+                if clicked {
+                    let selected_title = title.to_string();
+                    let selected_desc = desc.clone();
+                    state.update(|state| {
+                        state.selected = Some((selected_title, selected_desc));
+                    });
+                }
 
                 if SHOW_ECONOMY
                     && tooltip_visible
@@ -1768,6 +1871,24 @@ impl Widget for Map<'_> {
 
         events
     }
+}
+
+fn wrap_text(text: &str, max_chars: usize) -> String {
+    let text: String = text.chars().take(240).collect();
+    let mut out = String::new();
+    let mut line_len = 0usize;
+    for word in text.split_whitespace() {
+        if line_len > 0 && line_len + 1 + word.len() > max_chars {
+            out.push('\n');
+            line_len = 0;
+        } else if line_len > 0 {
+            out.push(' ');
+            line_len += 1;
+        }
+        out.push_str(word);
+        line_len += word.len();
+    }
+    out
 }
 
 pub fn marker_color(marker: &Marker, pulse: f32) -> Option<Color> {

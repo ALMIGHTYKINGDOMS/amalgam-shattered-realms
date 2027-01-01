@@ -1,0 +1,9 @@
+(
+    id: "copper_lantern",
+    output: "copper_lantern",
+    output_count: 1,
+    inputs: [
+        ( item: "common.items.mineral.ingot.copper", amount: 2 ),
+    ],
+    craft_sprite: Some("CraftingBench"),
+)

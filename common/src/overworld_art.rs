@@ -7,6 +7,7 @@ use serde::Deserialize;
 use std::sync::LazyLock;
 
 const MANIFEST: &str = include_str!("../../assets/common/overworld_art/mob_art.ron");
+const REALM_MANIFEST: &str = include_str!("../../assets/common/realm_art/mob_art.ron");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct MobArtEntry {
@@ -26,14 +27,64 @@ pub struct MobArtManifest {
     pub mobs: Vec<MobArtEntry>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+struct RealmMobArtEntry {
+    id: String,
+    realm: String,
+    family: String,
+    dress: String,
+    model: String,
+    texture: String,
+    animation: String,
+}
+
 static PARSED: LazyLock<MobArtManifest> = LazyLock::new(|| {
     ron::from_str(MANIFEST).unwrap_or(MobArtManifest { mobs: Vec::new() })
 });
 
+static REALM_PARSED: LazyLock<Vec<MobArtEntry>> = LazyLock::new(|| {
+    // The realm manifest is a bare RON tuple of entries, while a Vec needs a
+    // RON sequence. Strip line comments and swap the outer tuple brackets.
+    let body = REALM_MANIFEST
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let body = body.trim();
+    let inner = body
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or(body);
+    let sequence = format!("[{inner}]");
+    let entries: Vec<RealmMobArtEntry> =
+        ron::from_str(&sequence).expect("realm mob art manifest");
+    entries
+        .into_iter()
+        .map(|entry| MobArtEntry {
+            name: entry.id.clone(),
+            body: entry.family.clone(),
+            group: format!("realm/{}/{}", entry.realm, entry.family),
+            archetype: entry.dress,
+            model: entry.model,
+            texture: entry.texture,
+            animation: entry.animation,
+            sound_family: "beast".to_owned(),
+            id: entry.id,
+        })
+        .collect()
+});
+
 pub fn manifest() -> &'static MobArtManifest { &PARSED }
 
+/// Realm mob art entries (200 realm mobs across 10 look families).
+pub fn realm_manifest() -> &'static [MobArtEntry] { &REALM_PARSED }
+
 pub fn resolve_mob_art(id: &str) -> Option<&'static MobArtEntry> {
-    PARSED.mobs.iter().find(|entry| entry.id == id)
+    PARSED
+        .mobs
+        .iter()
+        .find(|entry| entry.id == id)
+        .or_else(|| REALM_PARSED.iter().find(|entry| entry.id == id))
 }
 
 /// Convert a manifest model path to a game asset specifier.

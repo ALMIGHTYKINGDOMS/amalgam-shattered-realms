@@ -1,0 +1,7 @@
+(
+    id: "copper_lantern",
+    name: "Copper Lantern",
+    sprite: "StreetLamp",
+    solid: true,
+    hardness: 2.0,
+)

@@ -11,7 +11,7 @@ use crate::{
         PresentMode, ReflectionMode, RenderMode, ShadowMapMode, ShadowMode, UpscaleMode,
     },
     session::settings_change::Graphics as GraphicsChange,
-    settings::{Fps, GraphicsSettings},
+    settings::{Fps, GraphicsSettings, LookMode},
     ui::{ImageSlider, ToggleButton, fonts::Fonts},
     window::{FullScreenSettings, FullscreenMode},
 };
@@ -125,6 +125,8 @@ widget_ids! {
         fullscreen_label,
         lighting_mode_text,
         lighting_mode_list,
+        look_mode_text,
+        look_mode_list,
         shadow_mode_text,
         shadow_mode_list,
         shadow_mode_map_resolution_text,
@@ -1237,6 +1239,40 @@ impl Widget for Video<'_> {
                 lighting: mode_list[clicked],
                 ..render_mode.clone()
             })));
+        }
+
+        // Look mode (Classic / Realistic)
+        Text::new(
+            &self
+                .localized_strings
+                .get_msg("hud-settings-look_mode"),
+        )
+        .down_from(state.ids.lighting_mode_list, 8.0)
+        .font_size(self.fonts.cyri.scale(14))
+        .font_id(self.fonts.cyri.conrod_id)
+        .color(TEXT_COLOR)
+        .set(state.ids.look_mode_text, ui);
+
+        let look_list = [LookMode::Classic, LookMode::Realistic];
+        let look_label_list = [
+            self.localized_strings
+                .get_msg("hud-settings-look_mode-classic"),
+            self.localized_strings
+                .get_msg("hud-settings-look_mode-realistic"),
+        ];
+        let selected_look = look_list
+            .iter()
+            .position(|x| *x == self.global_state.settings.graphics.look_mode);
+
+        if let Some(clicked) = DropDownList::new(&look_label_list, selected_look)
+            .w_h(400.0, 22.0)
+            .color(MENU_BG)
+            .label_color(TEXT_COLOR)
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .down_from(state.ids.look_mode_text, 8.0)
+            .set(state.ids.look_mode_list, ui)
+        {
+            events.push(GraphicsChange::ChangeLookMode(look_list[clicked]));
         }
 
         // ShadowMode

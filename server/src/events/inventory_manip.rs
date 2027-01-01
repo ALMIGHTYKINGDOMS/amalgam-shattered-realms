@@ -86,6 +86,7 @@ event_emitters! {
         change_body: ChangeBodyEvent,
         outcome: Outcome,
         stance: ChangeStanceEvent,
+        quest_progress: common::event::QuestProgressEvent,
     }
 }
 #[derive(SystemData)]
@@ -686,6 +687,7 @@ impl ServerEvent for InventoryManipEvent {
                                     emitters.emit(TamePetEvent { owner_entity: entity, pet_entity: target });
                                 }
                                 let second = if kind == common::animals::AnimalKind::Horse { None } else {
+                                    (
                                     &data.entities,
                                     &data.positions,
                                     &data.alignments,
@@ -701,7 +703,7 @@ impl ServerEvent for InventoryManipEvent {
                                             && p.0.distance_squared(target_pos) < 8.0f32.powi(2)
                                     })
                                     .map(|(e, _, _, _, _)| e)
-                                    .next() };
+                                    .next()) };
                                 if let Some(other) = second
                                     && let Some(age) = common::animals::breed_baby(kind, kind, true, true)
                                 {
@@ -1384,6 +1386,17 @@ impl ServerEvent for InventoryManipEvent {
                     // Attempt to insert items into inventory, dropping them if there is not enough
                     // space
                     let items_were_crafted = if let Some(crafted_items) = crafted_items {
+                        for item in &crafted_items {
+                            if let Some(id) = item.item_definition_id().itemdef_id() {
+                                emitters.quest_progress.emit(common::event::QuestProgressEvent {
+                                    entity,
+                                    event: common::quest::QuestEvent::Craft {
+                                        item: id.to_string(),
+                                        amount: 1,
+                                    },
+                                });
+                            }
+                        }
                         let mut dropped: Vec<PickupItem> = Vec::new();
                         for item in crafted_items {
                             if let Err((item, _inserted)) = inventory.push(item) {

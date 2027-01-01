@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sawmill",
+    legacy_description: "A sawmill building. A villager assigned here cuts wood each day.",
+    kind: Block((
+        block: (kind: Wood, data: (175, 135, 75)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

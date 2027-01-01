@@ -12,6 +12,7 @@ use common::{
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
 use common_state::{AreasContainer, BuildArea};
+use common::uuid::Uuid;
 use specs::Entity as EcsEntity;
 use tracing::warn;
 use vek::*;
@@ -139,10 +140,19 @@ pub fn check_edit_permission(
     policy: PlayerEditPolicy,
     can_build: Option<&comp::CanBuild>,
     build_areas: &AreasContainer<BuildArea>,
+    kingdoms: &crate::kingdom::KingdomManager,
+    player_uuid: Option<Uuid>,
     pos: Vec3<i32>,
 ) -> Result<(), TerrainEditRejectReason> {
     if can_build.is_some_and(|can_build| can_build.enabled) {
         return Ok(());
+    }
+    if let Some(kingdom) = kingdoms.claim_at(pos) {
+        return if player_uuid.is_some_and(|uuid| kingdom.can_build(uuid)) {
+            Ok(())
+        } else {
+            Err(TerrainEditRejectReason::ClaimDenied)
+        };
     }
     match policy {
         PlayerEditPolicy::Disabled => Err(TerrainEditRejectReason::NoPermission),
@@ -178,6 +188,11 @@ pub fn reject_message_key(reason: TerrainEditRejectReason) -> &'static str {
         TerrainEditRejectReason::StorageUnavailable => "hud-edit-refused-storage_unavailable",
         TerrainEditRejectReason::RateLimited => "hud-edit-refused-rate_limited",
         TerrainEditRejectReason::EditLimitReached => "hud-edit-refused-edit_limit",
+        TerrainEditRejectReason::ClaimDenied => "hud-edit-refused-claim_denied",
+        TerrainEditRejectReason::ClaimRequired => "hud-edit-refused-claim_required",
+        TerrainEditRejectReason::ClaimLimitReached => "hud-edit-refused-claim_limit",
+        TerrainEditRejectReason::ClaimTooClose => "hud-edit-refused-claim_too_close",
+        TerrainEditRejectReason::AlreadyInKingdom => "hud-edit-refused-already_in_kingdom",
     }
 }
 

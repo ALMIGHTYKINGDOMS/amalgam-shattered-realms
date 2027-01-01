@@ -2,6 +2,7 @@ mod accessibility;
 mod chat;
 mod controls;
 mod gameplay;
+mod keybinds;
 mod interface;
 mod language;
 mod networking;
@@ -37,6 +38,7 @@ widget_ids! {
         interface,
         gameplay,
         controls,
+        keybinds,
         video,
         sound,
         language,
@@ -57,6 +59,7 @@ pub enum SettingsTab {
     Sound,
     Gameplay,
     Controls,
+    Keybinds,
     Lang,
     Networking,
     Accessibility,
@@ -68,6 +71,7 @@ impl SettingsTab {
             SettingsTab::Chat => "common-chat",
             SettingsTab::Gameplay => "common-gameplay",
             SettingsTab::Controls => "common-controls",
+            SettingsTab::Keybinds => "common-keybinds",
             SettingsTab::Video => "common-video",
             SettingsTab::Sound => "common-sound",
             SettingsTab::Lang => "common-languages",
@@ -82,6 +86,7 @@ impl SettingsTab {
             SettingsTab::Chat => "common-chat_settings",
             SettingsTab::Gameplay => "common-gameplay_settings",
             SettingsTab::Controls => "common-controls_settings",
+            SettingsTab::Keybinds => "common-keybinds_settings",
             SettingsTab::Video => "common-video_settings",
             SettingsTab::Sound => "common-sound_settings",
             SettingsTab::Lang => "common-language_settings",
@@ -304,6 +309,15 @@ impl Widget for SettingsWindow<'_> {
                     .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
                     .wh_of(state.ids.settings_content_align)
                     .set(state.ids.controls, ui)
+                {
+                    events.push(Event::SettingsChange(change.into()));
+                }
+            },
+            SettingsTab::Keybinds => {
+                for change in keybinds::Keybinds::new(global_state, imgs, fonts, localized_strings)
+                    .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
+                    .wh_of(state.ids.settings_content_align)
+                    .set(state.ids.keybinds, ui)
                 {
                     events.push(Event::SettingsChange(change.into()));
                 }

@@ -58,6 +58,9 @@ pub struct ControlSettings {
     pub inverse_keybindings: HashMap<KeyMouse, HashSet<GameInput>>, // used in event loop
     pub menubindings: HashMap<MenuInput, Option<KeyMouse>>,
     pub inverse_menubindings: HashMap<KeyMouse, HashSet<MenuInput>>,
+    /// The last key swap that changed an existing binding, for the Keybinds
+    /// page warning. Not saved to disk.
+    pub last_swap: Option<(GameInput, GameInput)>,
 }
 
 impl From<ControlSettingsSerde> for ControlSettings {
@@ -149,6 +152,40 @@ impl ControlSettings {
     }
 
     pub fn modify_binding(&mut self, game_input: GameInput, key_mouse: KeyMouse) {
+        let old_binding = self.get_binding(game_input);
+        self.last_swap = None;
+        // Actions that already use the new key and cannot share it are moved
+        // to the old key of this action. This swaps the two bindings.
+        let mut swapped = self
+            .inverse_keybindings
+            .get(&key_mouse)
+            .map(|other| {
+                other
+                    .iter()
+                    .copied()
+                    .filter(|other| {
+                        *other != game_input && !GameInput::can_share_bindings(game_input, *other)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        swapped.sort();
+        for other in swapped {
+            if let Some(other_set) = self.inverse_keybindings.get_mut(&key_mouse) {
+                other_set.remove(&other);
+            }
+            if let Some(old_binding) = &old_binding {
+                self.inverse_keybindings
+                    .entry(old_binding.clone())
+                    .or_default()
+                    .insert(other);
+                self.keybindings.insert(other, Some(old_binding.clone()));
+                self.last_swap = Some((game_input, other));
+            } else {
+                self.keybindings.insert(other, None);
+                self.last_swap = Some((game_input, other));
+            }
+        }
         // For the KeyMouse->GameInput hashmap, we first need to remove the GameInput
         // from the old binding
         if let Some(old_binding) = self.get_binding(game_input) {
@@ -227,7 +264,7 @@ impl ControlSettings {
             GameInput::WallJump => Key::Named(NamedKey::Space),
             GameInput::Sit => char("K"),
             GameInput::Crawl => Key::Named(NamedKey::ArrowDown),
-            GameInput::Dance => char("J"),
+            GameInput::Dance => char("I"),
             GameInput::Greet => char("H"),
             GameInput::Glide => Key::Named(NamedKey::Control),
             GameInput::SwimUp => Key::Named(NamedKey::Space),
@@ -239,12 +276,20 @@ impl ControlSettings {
             GameInput::Mount => char("F"),
             GameInput::StayFollow => char("V"),
             GameInput::Map => char("M"),
-            GameInput::Inventory => char("I"),
+            GameInput::Inventory => char("E"),
             GameInput::Trade => char("T"),
             GameInput::Social => char("O"),
             GameInput::Crafting => Key::Named(NamedKey::F9),
             GameInput::Diary => char("P"),
-            GameInput::Settings => Key::Named(NamedKey::F10),
+            GameInput::QuickStack => char("["),
+            GameInput::QuickSort => char("\\"),
+            GameInput::PushToTalk => Key::Named(NamedKey::F8),
+            GameInput::SwitchChannel => char("`"),
+            GameInput::EmoteWheel => char("^"),
+            GameInput::Mods => Key::Named(NamedKey::F10),
+            GameInput::Kingdom => char("]"),
+            GameInput::QuestLog => char("J"),
+            GameInput::Settings => char("<"),
             GameInput::Controls => Key::Named(NamedKey::F1),
             GameInput::ToggleInterface => Key::Named(NamedKey::F2),
             GameInput::ToggleDebug => Key::Named(NamedKey::F3),
@@ -339,6 +384,7 @@ impl Default for ControlSettings {
             inverse_keybindings: HashMap::new(),
             menubindings: HashMap::new(),
             inverse_menubindings: HashMap::new(),
+            last_swap: None,
         };
         // Sets the initial keybindings for those GameInputs.
         for game_input in GameInput::iter() {
@@ -347,6 +393,14 @@ impl Default for ControlSettings {
                 Some(default) => new_settings.insert_binding(game_input, default),
             };
         }
+        // The old inventory key (I) keeps working as an extra key.
+        new_settings
+            .inverse_keybindings
+            .entry(KeyMouse::Key(Key::Character(winit::keyboard::SmolStr::new(
+                "I",
+            ))))
+            .or_default()
+            .insert(GameInput::Inventory);
         // Sets the initial keybindings for the MenuInputs
         for menu_input in MenuInput::iter() {
             if let Some(default) = ControlSettings::default_menu_binding(menu_input) {
@@ -354,5 +408,59 @@ impl Default for ControlSettings {
             }
         }
         new_settings
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(s: &str) -> KeyMouse { KeyMouse::Key(Key::Character(winit::keyboard::SmolStr::new(s))) }
+
+    #[test]
+    fn inventory_defaults_to_e_and_i_still_works() {
+        let controls = ControlSettings::default();
+        assert_eq!(controls.get_binding(GameInput::Inventory), Some(key("E")));
+        let i_actions = controls.get_associated_game_inputs(&key("I"));
+        assert!(i_actions.is_some_and(|s| s.contains(&GameInput::Inventory)));
+    }
+
+    #[test]
+    fn default_bindings_include_map_and_crafting() {
+        let controls = ControlSettings::default();
+        assert_eq!(controls.get_binding(GameInput::Map), Some(key("M")));
+        assert_eq!(controls.get_binding(GameInput::Interact), Some(key("E")));
+        assert!(controls.get_binding(GameInput::Crafting).is_some());
+    }
+
+    #[test]
+    fn key_in_use_swaps_the_two_actions() {
+        let mut controls = ControlSettings::default();
+        // Map takes the inventory key (E). Inventory gets the old map key (M).
+        controls.modify_binding(GameInput::Map, key("E"));
+        assert_eq!(controls.get_binding(GameInput::Map), Some(key("E")));
+        assert_eq!(controls.get_binding(GameInput::Inventory), Some(key("M")));
+        assert_eq!(controls.last_swap, Some((GameInput::Map, GameInput::Inventory)));
+    }
+
+    #[test]
+    fn removed_binding_stays_inactive_until_reset() {
+        let mut controls = ControlSettings::default();
+        controls.remove_binding(GameInput::Map);
+        assert_eq!(controls.get_binding(GameInput::Map), None);
+        let reset = ControlSettings::default();
+        assert_eq!(reset.get_binding(GameInput::Map), Some(key("M")));
+    }
+
+    #[test]
+    fn custom_binding_survives_save_and_load() {
+        let mut controls = ControlSettings::default();
+        controls.modify_binding(GameInput::Inventory, key("K"));
+        let saved = ron::to_string(&controls).unwrap();
+        let loaded: ControlSettings = ron::from_str(&saved).unwrap();
+        assert_eq!(loaded.get_binding(GameInput::Inventory), Some(key("K")));
+        assert!(loaded
+            .get_associated_game_inputs(&key("K"))
+            .is_some_and(|s| s.contains(&GameInput::Inventory)));
     }
 }

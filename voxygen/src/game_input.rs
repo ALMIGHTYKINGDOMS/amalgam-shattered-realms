@@ -111,6 +111,22 @@ pub enum GameInput {
     Crafting,
     #[strum(serialize = "gameinput-diary")]
     Diary,
+    #[strum(serialize = "gameinput-quickstack")]
+    QuickStack,
+    #[strum(serialize = "gameinput-quicksort")]
+    QuickSort,
+    #[strum(serialize = "gameinput-pushtotalk")]
+    PushToTalk,
+    #[strum(serialize = "gameinput-switchchannel")]
+    SwitchChannel,
+    #[strum(serialize = "gameinput-emotewheel")]
+    EmoteWheel,
+    #[strum(serialize = "gameinput-mods")]
+    Mods,
+    #[strum(serialize = "gameinput-kingdom")]
+    Kingdom,
+    #[strum(serialize = "gameinput-questlog")]
+    QuestLog,
     #[strum(serialize = "gameinput-chat")]
     Chat,
     #[strum(serialize = "gameinput-social")]
@@ -245,6 +261,12 @@ impl GameInput {
             GameInput::SwimDown | GameInput::Sneak | GameInput::CancelClimb => &[GameInput::Roll],
 
             GameInput::SpectateViewpoint => &[GameInput::MapSetMarker],
+
+            // The inventory key can share a key with interact so E can open the
+            // inventory while E still interacts with the world.
+            GameInput::Inventory | GameInput::Interact => {
+                &[GameInput::Inventory, GameInput::Interact]
+            },
 
             _ => &[],
         }

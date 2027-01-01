@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Tavern",
+    legacy_description: "A tavern building. A tavern raises kingdom happiness.",
+    kind: Block((
+        block: (kind: Wood, data: (165, 85, 95)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

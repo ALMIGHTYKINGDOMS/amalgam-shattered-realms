@@ -27,6 +27,7 @@ use self::{
         handle_create_kingdom_unit, handle_create_kingdom_unit_spawn,
         handle_create_kingdom_villager,
     },
+    quest::handle_create_quest_giver,
     mounting::handle_mount,
     player::{
         handle_character_delete, handle_client_disconnect, handle_exit_ingame, handle_possess,
@@ -44,6 +45,7 @@ mod information;
 mod interaction;
 mod inventory_manip;
 mod kingdom;
+mod quest;
 mod storage;
 mod survival;
 pub mod play;
@@ -120,6 +122,7 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     interaction::register_event_systems(builder);
     invite::register_event_systems(builder);
     kingdom::register_event_systems(builder);
+    quest::register_event_systems(builder);
     group_manip::register_event_systems(builder);
     information::register_event_systems(builder);
     class_path::register_event_systems(builder);
@@ -227,6 +230,7 @@ impl Server {
         self.handle_serial_events(handle_create_kingdom_unit);
         self.handle_serial_events(handle_create_kingdom_villager);
         self.handle_serial_events(handle_create_kingdom_unit_spawn);
+        self.handle_serial_events(handle_create_quest_giver);
     }
 
     pub fn handle_events(&mut self) -> Vec<Event> {

@@ -4,7 +4,7 @@
 use super::EventMapper;
 use crate::{
     AudioFrontend,
-    audio::sfx::{SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
+    audio::sfx::{SFX_DIST_LIMIT_SQR, SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
     ecs::comp::{Footsteps, Interpolated},
     scene::{Camera, FigureMgr, Terrain},
 };
@@ -64,7 +64,6 @@ impl EventMapper for MovementEventMapper {
         let ecs = state.ecs();
 
         let cam_pos = camera.get_pos_with_focus();
-        let carry_distance_sq = audio.get_sound_carry_distance().powi(2);
 
         let mut footsteps = ecs.write_storage::<Footsteps>();
         for (entity, interpolated, vel, body, scale, physics, character) in (
@@ -123,7 +122,7 @@ impl EventMapper for MovementEventMapper {
                 );
             }
 
-            if interpolated.pos.distance_squared(cam_pos) < carry_distance_sq
+            if interpolated.pos.distance_squared(cam_pos) < SFX_DIST_LIMIT_SQR
                 && let Some(character) = character
             {
                 let internal_state = self.event_history.entry(entity).or_default();
