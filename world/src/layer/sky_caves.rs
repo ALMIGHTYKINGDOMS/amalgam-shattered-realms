@@ -243,8 +243,8 @@ fn build_island_chain(
     chain: &IslandChainDef,
     chunk_wpos2d: Vec2<i32>,
     chunk_size: Vec2<i32>,
-    rng: &mut impl Rng,
-    time: Option<&(TimeOfDay, Calendar)>,
+    _rng: &mut impl Rng,
+    _time: Option<&(TimeOfDay, Calendar)>,
 ) {
     let rock = themed_block(BlockKind::SkyStone, [126, 132, 138]);
     let sand = themed_block(BlockKind::SkyStone, [196, 182, 132]);
