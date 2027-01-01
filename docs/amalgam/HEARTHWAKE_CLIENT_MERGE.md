@@ -207,3 +207,146 @@ Client work: on the map HUD, add/select the Hearthwake map layer and render
 `hearthwake_chapter_markers(current_stage)` separately). Use the existing
 `Marker` rendering path; `IS_QUEST` already highlights the current chapter.
 No new image assets are required.
+
+## 6. Round 7 client lines
+
+### 6.1 Per-job Hearthwake villager models, textures and animations
+
+`common::hearthwake_art::HEARTHWAKE_VILLAGER_ART` has one entry for every one
+of the 14 Hearthwake jobs (`VillagerJob::Farmer` through `VillagerJob::Ruler`,
+including `Hearthkeeper` and `Ruler`). Use
+`common::hearthwake_art::villager_art(job)` for the job's own files:
+
+- Model: `assets/voxygen/voxel/realm_villagers/hearthwake_villager_<job>.vox`
+- Texture: `assets/voxygen/texture/realm_villagers/hearthwake_reach/hearthwake_villager_<job>.png`
+- Animation set: `assets/common/realm_art/animations/hearthwake_villager_<job>.ron`
+  with `idle`, `work`, `walk`, `attack` and `death` clips.
+
+Client work: when Voxygen spawns a Hearthwake villager (`RealmStyle::Hearthwake`),
+load the job model and texture from `VillagerArt` instead of the generic biped
+body parts, and use `clip: "idle"` when standing and `clip: "work"` while on
+the job work loop. The asset paths are also fields on `VillagerArt`:
+`model`, `texture`, `idle_animation`, `work_animation`, `sound_family`.
+No Voxygen block-face or map-layer code change is part of this line.
+
+### 6.2 Ten Hearthwake delve bosses with own art and calls
+
+Every entry in `common::bosses::HEARTHWAKE_DELVE_BOSSES` now points at its own
+entity config `common.entity.bosses.hearthwake_delve_<id>`. Each has its own
+model, texture, animation set and sound calls, listed in
+`common::hearthwake_art::HEARTHWAKE_DELVE_BOSS_ART`:
+
+- Model: `assets/voxygen/voxel/realm_delve_bosses/delve_<name>.vox`
+- Texture: `assets/voxygen/texture/realm_delve_bosses/hearthwake_reach/delve_<name>.png`
+- Animation: `assets/common/realm_art/animations/hearthwake_delve_<name>.ron`
+  with `idle`, `walk`, `attack`, `death` clips.
+- Sound family: `hearthwake_delve_<name>`, files
+  `assets/voxygen/audio/sfx/overworld_mobs/hearthwake_delve_<name>_idle_1.ogg`,
+  `_idle_2.ogg`, `_attack_1.ogg`, `_attack_2.ogg`, `_hurt_1.ogg`,
+  `_death_1.ogg`.
+- Loot: `common.loot_tables.bosses.hearthwake_delve_<name>`.
+- Manifest: `assets/common/overworld_art/mob_art.ron` has ten new entries
+  with ids `hearthwake_delve_<name>`.
+
+Client audio work: add a `VoiceKind` for each of the ten
+`hearthwake_delve_<name>` sound families (or map `sound_family` directly to the
+file prefix) and add `Utterance(Idle/Angry/Hurt/Death, ...)` entries in
+`assets/voxygen/audio/sfx.ron` using the six `.ogg` files above. Client model
+work: no code change if Voxygen already reads `overworld_art` entries; the
+ten manifest entries carry the unique model, texture, animation and sound
+family. All ten animations are separate files, not copies of
+`hearthwake_boss.ron` or realm mob art.
+
+### 6.3 Hearthwake entry and return portals
+
+`common::hearthwake_art::HEARTHWAKE_PORTAL_ART` has two `PortalArt` entries:
+
+- `PortalDirection::ToHearthwake` (player-built Embergate): model
+  `assets/voxygen/voxel/realm_portals/hearthwake_portal.vox`, texture
+  `assets/voxygen/texture/realm_portals/hearthwake_portal.png`, glow colour
+  `[255, 150, 60]`, glow strength `14`, sound
+  `assets/voxygen/audio/sfx/ambient/hearthwake_portal_enter.ogg`.
+- `PortalDirection::Return` (paired Homegate): model
+  `assets/voxygen/voxel/realm_portals/hearthwake_return_portal.vox`, texture
+  `assets/voxygen/texture/realm_portals/hearthwake_return_portal.png`, glow
+  colour `[120, 220, 255]`, glow strength `10`, sound
+  `assets/voxygen/audio/sfx/ambient/hearthwake_portal_return.ogg`.
+
+The Hearthwake frame recipe is in `assets/common/realm_portal_recipes.ron`
+(`realm_portal_frame_hearthwake_reach`): 4 Hearthwake Emberbark Iron Bars +
+1 rune stone -> 4 `common.items.realm_portals.hearthwake_reach_frame` blocks.
+The player builds the door frame from those blocks and uses the realm shard
+on it; the paired return portal is recorded at the entry point.
+
+Client work: render the open entry and return portals with the matching
+`PortalArt.model`/`texture`, apply `glow_color` and `glow_strength` to the
+portal glow pass, and play `ambient_sound`/`enter_sound` for the matching
+direction. `portal_art(PortalDirection)` returns the static record.
+
+### 6.4 Side quests and postgame content
+
+`common::hearthwake_sidequests::SIDE_QUESTS` has 24 side quests: two for every
+one of the 12 story chapters. Every side quest names a real named Hearthwake
+villager (`HEARTHWAKE_NAMED_NPCS`) with a matching job and place, and has one
+of three tasks: `Talk`, `SlayBoss(boss_id)` (then report back), or
+`Deliver { item, amount }`. Rewards are coins plus an item. Side quests unlock
+when the player reaches their chapter; the server stores progress in the
+existing Hearthwake story save (`side_progress` in `StorySave`), rewards are
+granted on the normal NPC talk interaction, and a boss kill sends the chat
+notice `Side quest ready: return to <name> in <place> for <title>.`
+
+After chapter 12 (`StoryStage::Completed`), the Steward's talk line appends
+`common::hearthwake_sidequests::postgame_briefing()`. The postgame content is
+`POSTGAME_TRIALS`: four repeatable Hearthwake Vigil trials from capital
+villagers against `delve_ashborn_warden`, `delve_granary_boglight`,
+`delve_deep_keep_gatekeeper` and `delve_tideglass_abyss_walker`, each paying
+coins or rune stones.
+
+Client work: no new network message. Show the normal chat line and inventory
+updates. If a quest log is added, read `SIDE_QUESTS`, `side_quests_for_chapter`,
+`available_side_quest` and `POSTGAME_TRIALS`; show the postgame list only when
+`postgame_unlocked(stage)` is true.
+
+### 6.5 Hearthwake weather, seasons and realm hazards
+
+New common module `common::hearthwake_weather`:
+
+- Seasons: `HearthSeason::Emberwake`, `Highsun`, `Harvestfall`, `Longnight`,
+  each 8 days (`hearth_season_for_day(day)`), unlike the overworld calendar.
+- Weather kinds: `HearthWeatherKind::EmberHaze`, `AshenSquall`, `Sunshower`,
+  `HearthMist`; `hearthwake_weather_for_day(day, pattern)` returns
+  `HearthWeather { kind, season, cloud, rain, wind, ashfall, ember_drift,
+  temperature_c }`. `base_weather()` converts cloud/rain/wind to the base
+  `Weather` for the existing client weather pass.
+- Realm-only hazards: `HearthHazard::EmberDrift` (burning ash, 2.0 damage/s,
+  move x0.95) and `HearthHazard::HearthFrost` (Longnight mist, 1.0 damage/s,
+  move x0.85). `hazards_apply_in(realm_id, weather)` returns hazards only for
+  `hearthwake_reach`; all other realms return none.
+
+Client work: inside Hearthwake Reach use `hearthwake_weather_for_day` (or the
+weather values sent by the server) for sky tint, ash/ember/frost particles,
+wind and ambience; render the two hazard notices from `HearthHazard::notice`
+and the movement multipliers. No overworld weather kind is replaced globally.
+
+### 6.6 Hearthwake retake by its people
+
+`common::kingdom::RealmWars::hearthwake_uprising(day, power)` lets Hearthwake's
+people push back against an occupying kingdom's garrison host. Each call
+spends `power` against the garrison (`REALM_WAR_ATTACK_PER_TROOP`); when the
+garrison reaches zero (or no garrison host remains) the realm control is
+removed and `RealmWarEvent::RealmLiberated { realm, previous_owner_id,
+previous_owner_name }` is returned. Kingdoms can still invade and take
+Hearthwake through the existing `raise_host`/`advance` paths.
+
+Client work: no new client code is required unless the war HUD handles the new
+`RealmWarEvent::RealmLiberated` variant; the server logs it and sends the
+occupier a plain notice `The people of Hearthwake Reach rose up and retook
+their realm.` Existing `RealmWarEvent` handling for conquest and retake stays
+unchanged.
+
+### 6.7 Client-only boundary
+
+The Voxygen block-face binding (`RealmBlockTextures.faces.top/side/bottom` from
+section 5.1) and the Hearthwake map layer / chapter markers (section 5.5) stay
+documented here only. No Voxygen block-face or map-layer source file was
+edited in Round 7; the client merge chat applies those lines.
