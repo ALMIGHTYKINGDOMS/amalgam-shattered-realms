@@ -336,6 +336,21 @@ impl ServerEvent for KingdomActionEvent {
                     }
                     Err(error) => send_info(client, claim_error_message(error)),
                 },
+                KingdomAction::DedicateGod(god) => {
+                    match kingdoms.set_patron_god(uuid, god, day) {
+                        Ok(god) => {
+                            send_info(
+                                client,
+                                Content::localized_with_args(
+                                    "command-kingdom-patron-set",
+                                    [("god", god.name().to_string())],
+                                ),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        },
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                },
                 KingdomAction::SetTaxRate(rate) => match kingdoms.set_tax_rate(uuid, rate) {
                     Ok(rate) => {
                         send_info(

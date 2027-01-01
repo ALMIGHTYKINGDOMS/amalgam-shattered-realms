@@ -8,6 +8,7 @@ pub mod realm_portals;
 pub mod chunk_serialize;
 pub mod class_path;
 pub mod entity_sync;
+pub mod faith;
 pub mod invite_timeout;
 pub mod item;
 pub mod kingdom;
@@ -45,6 +46,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     //Note: server should not depend on interpolation system
     dispatch::<agent::Sys>(dispatch_builder, &[]);
     dispatch::<villagers::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
+    dispatch::<faith::Sys>(dispatch_builder, &[]);
     dispatch::<animals::Sys>(dispatch_builder, &[]);
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);

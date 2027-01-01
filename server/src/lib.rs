@@ -17,6 +17,7 @@ pub mod connection_handler;
 mod data_dir;
 pub mod error;
 pub mod events;
+pub mod faith;
 pub mod input;
 pub mod kingdom;
 pub mod location;
@@ -379,6 +380,7 @@ impl Server {
             data_dir,
             common::kingdom::config().clone(),
         ));
+        state.ecs_mut().insert(faith::FaithManager::default());
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });

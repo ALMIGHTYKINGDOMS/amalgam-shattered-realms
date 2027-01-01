@@ -4462,6 +4462,83 @@ fn handle_kingdom(
             send_kingdom_info(server, target, Content::localized("command-kingdom-hint"));
             Ok(())
         },
+        "pray" => {
+            let god_name = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .ok_or_else(|| Content::localized("command-kingdom-usage-dedicate"))?;
+            let god = common::faith::God::from_id(&god_name)
+                .ok_or_else(|| Content::localized("command-kingdom-usage-dedicate"))?;
+            let event = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::faith::FaithManager>()
+                .dedicate(uuid, god);
+            let message = match event {
+                common::faith::FaithEvent::Blessed { god, .. } => {
+                    Content::localized_with_args(
+                        "command-faith-blessed",
+                        [("god", god.name().to_string())],
+                    )
+                },
+                _ => Content::localized("command-faith-blessed"),
+            };
+            send_kingdom_info(server, target, message);
+            Ok(())
+        },
+        "breakvow" => {
+            let roll: f32 = rand::random();
+            let events = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::faith::FaithManager>()
+                .break_vow(uuid, roll)
+                .ok_or_else(|| Content::localized("command-faith-no_vow"))?;
+            let cursed = events
+                .iter()
+                .any(|event| matches!(event, common::faith::FaithEvent::Cursed { .. }));
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized(if cursed {
+                    "command-faith-cursed"
+                } else {
+                    "command-faith-vow-broken"
+                }),
+            );
+            Ok(())
+        },
+        "dedicate" => {
+            let god_name = args
+                .get(1)
+                .map(|s| s.to_ascii_lowercase())
+                .ok_or_else(|| Content::localized("command-kingdom-usage-dedicate"))?;
+            let god = common::faith::God::from_id(&god_name)
+                .ok_or_else(|| Content::localized("command-kingdom-usage-dedicate"))?;
+            let day = {
+                let time_of_day = server
+                    .state
+                    .ecs()
+                    .read_resource::<common::resources::TimeOfDay>();
+                (time_of_day.0 / 86_400.0).floor().max(0.0) as u64
+            };
+            let god = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::kingdom::KingdomManager>()
+                .set_patron_god(uuid, god, day)
+                .map_err(crate::kingdom::claim_error_message)?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::localized_with_args(
+                    "command-kingdom-patron-set",
+                    [("god", god.name().to_string())],
+                ),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
         "invite" => {
             let target_alias = args
                 .get(1)

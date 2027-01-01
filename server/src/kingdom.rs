@@ -977,6 +977,40 @@ impl KingdomManager {
         Ok(pact)
     }
 
+    /// Dedicate the actor's kingdom to a god. Owner or officer only.
+    pub fn set_patron_god(
+        &mut self,
+        actor: Uuid,
+        god: common::faith::God,
+        day: u64,
+    ) -> Result<common::faith::God, ClaimError> {
+        let (kingdom_id, old_patron, old_day) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            (kingdom.id, kingdom.patron_god, kingdom.patron_since_day)
+        };
+        {
+            let kingdom = self
+                .kingdom_by_id_mut(kingdom_id)
+                .ok_or(ClaimError::NoKingdom)?;
+            kingdom.dedicate_to_god(god, day);
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save patron god: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                kingdom.patron_god = old_patron;
+                kingdom.patron_since_day = old_day;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(god)
+    }
+
     pub fn set_tax_rate(&mut self, actor: Uuid, rate: u32) -> Result<u32, ClaimError> {
         let config = self.config.clone();
         if rate > config.max_tax_rate {

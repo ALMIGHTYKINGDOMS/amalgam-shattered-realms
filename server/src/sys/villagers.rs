@@ -302,12 +302,15 @@ fn build_agent(villager: &Villager, body: &Body) -> Agent {
         .with_patrol_origin(villager.work)
         .with_no_flee_if(true)
         .with_idle_wander_factor(0.12)
-        .with_aggro_range_multiplier(if villager.job == VillagerJob::Guard {
+        .with_aggro_range_multiplier(if matches!(
+            villager.job,
+            VillagerJob::Guard | VillagerJob::Paladin
+        ) {
             1.25
         } else {
             0.5
         });
-    if villager.job == VillagerJob::Guard {
+    if matches!(villager.job, VillagerJob::Guard | VillagerJob::Paladin) {
         agent.mark = Some(Mark::Guard);
     } else if villager.trades() {
         agent.mark = Some(Mark::Merchant);
@@ -352,6 +355,8 @@ fn work_patrol_pos(villager: &Villager, time_secs: f64) -> Vec3<f32> {
         | VillagerJob::Merchant
         | VillagerJob::Innkeeper
         | VillagerJob::Priest
+        | VillagerJob::Acolyte
+        | VillagerJob::Paladin
         | VillagerJob::TownCrier => 0.9,
         _ => 2.8,
     };
@@ -506,7 +511,7 @@ impl<'a> System<'a> for Sys {
             }
             let villager = &live.villager;
 
-            if villager.job == VillagerJob::Guard {
+            if matches!(villager.job, VillagerJob::Guard | VillagerJob::Paladin) {
                 let current_valid = agents.get(entity).and_then(|a| a.target).is_some_and(|t| {
                     t.hostile && healths.get(t.target).is_some_and(|h| !h.is_dead)
                 });
