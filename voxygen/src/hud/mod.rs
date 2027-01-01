@@ -1591,6 +1591,9 @@ pub struct Hud {
     comm_channel: CommChannel,
     local_talking: bool,
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+    /// True after the player opens a realm portal link in this session.
+    realm_portal_linked: bool,
+    hearthwake_stage: common::hearthwake_story::StoryStage,
 }
 
 #[derive(Clone, Copy)]
@@ -1742,6 +1745,8 @@ impl Hud {
             comm_channel: CommChannel::default(),
             local_talking: false,
             voice_speakers: HashMap::new(),
+            realm_portal_linked: false,
+            hearthwake_stage: common::hearthwake_story::StoryStage::default(),
         }
     }
 
@@ -1800,6 +1805,10 @@ impl Hud {
         }
     }
 
+    pub fn set_hearthwake_story(&mut self, stage: common::hearthwake_story::StoryStage) {
+        self.hearthwake_stage = stage;
+    }
+
     pub fn set_shipyard_look(&mut self, pos: Option<Vec3<i32>>) {
         self.shipyard_look = pos;
     }
@@ -1810,7 +1819,7 @@ impl Hud {
                 Some(&kingdom.name),
                 kingdom.treasury,
                 &kingdom.storehouse,
-                0,
+                kingdom.fleet_size,
                 true,
             ),
             None => common::navy::shipyard_view_from_parts(
@@ -5135,6 +5144,8 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                self.realm_portal_linked,
+                self.hearthwake_stage,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -6456,6 +6467,22 @@ impl Hud {
                         self.show.ingame = !self.show.ingame;
                         true
                     },
+                    GameInput::MoveForward if state && self.show.map => {
+                        self.map_drag.y += 4.0;
+                        true
+                    },
+                    GameInput::MoveBack if state && self.show.map => {
+                        self.map_drag.y -= 4.0;
+                        true
+                    },
+                    GameInput::MoveLeft if state && self.show.map => {
+                        self.map_drag.x += 4.0;
+                        true
+                    },
+                    GameInput::MoveRight if state && self.show.map => {
+                        self.map_drag.x -= 4.0;
+                        true
+                    },
                     GameInput::MapZoomIn if state => {
                         handle_map_zoom(2.0, self.world_map.1, &self.show, global_state)
                     },
@@ -6892,6 +6919,9 @@ impl Hud {
             Outcome::BossEvent { kind, .. } => {
                 self.boss_feedback.on_boss_event(kind);
                 match kind {
+                    BossEventKind::PortalOpened { .. } => {
+                        self.realm_portal_linked = true;
+                    },
                     BossEventKind::DelveCleared { delve } => {
                         if let Some(def) = common::delves::delve(delve) {
                             let marker = common::delves::delve_marker(def, true);

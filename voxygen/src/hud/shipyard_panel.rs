@@ -2,7 +2,7 @@ use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
 use common::navy::{ShipKind, ShipyardView};
 use conrod_core::{
-    Color, Colorable, Positionable, Sizeable, Widget, WidgetCommon,
+    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Rectangle, Text},
     widget_ids,
 };

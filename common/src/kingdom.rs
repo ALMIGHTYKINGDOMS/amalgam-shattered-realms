@@ -3932,6 +3932,9 @@ pub struct KingdomView {
     pub diplomacy: Vec<DiplomacyView>,
     #[serde(default)]
     pub town_need_targets: Vec<TownNeedTargetView>,
+    /// Number of ships owned by this kingdom (filled by the server).
+    #[serde(default)]
+    pub fleet_size: usize,
 }
 
 impl KingdomView {
@@ -4062,6 +4065,7 @@ impl KingdomView {
             incoming_trade_offers: Vec::new(),
             outgoing_trade_offers: Vec::new(),
             trade_pacts: Vec::new(),
+            fleet_size: 0,
             is_foreign: false,
             can_offer_trade: false,
             build_jobs: kingdom

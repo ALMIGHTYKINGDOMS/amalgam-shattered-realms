@@ -8,6 +8,8 @@ bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
     pub struct MarkerFlags: u8 {
         const IS_QUEST = 0b0000_0001;
+        /// Show on the map even when the normal filter for this marker kind is off.
+        const ALWAYS_SHOW = 0b0000_0010;
     }
 }
 
@@ -69,6 +71,12 @@ impl Marker {
 
     pub fn with_quest_flag(mut self, is: bool) -> Self {
         self.flags.set(MarkerFlags::IS_QUEST, is);
+        self
+    }
+
+    /// Keep this marker visible even if its kind's map filter is off.
+    pub fn with_always_show(mut self) -> Self {
+        self.flags.insert(MarkerFlags::ALWAYS_SHOW);
         self
     }
 
