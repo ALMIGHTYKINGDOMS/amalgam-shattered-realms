@@ -245,6 +245,7 @@ fn do_command(
         ServerChatCommand::DeleteLocation => handle_delete_location,
         ServerChatCommand::WeatherZone => handle_weather_zone,
         ServerChatCommand::Lightning => handle_lightning,
+        ServerChatCommand::Forecast => handle_forecast,
         ServerChatCommand::Scale => handle_scale,
         ServerChatCommand::RepairEquipment => handle_repair_equipment,
         ServerChatCommand::Tether => handle_tether,
@@ -6674,6 +6675,51 @@ fn handle_delete_location(
     } else {
         Err(action.help_content())
     }
+}
+
+#[cfg(not(feature = "worldgen"))]
+fn handle_forecast(
+    _server: &mut Server,
+    _client: EcsEntity,
+    _target: EcsEntity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    Err(Content::Plain(
+        "The forecast needs worldgen enabled on this server".into(),
+    ))
+}
+
+#[cfg(feature = "worldgen")]
+fn handle_forecast(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = position(server, target, "player")?.0;
+    let (biome_name, text) = {
+        let ecs = server.state.ecs();
+        let world = ecs.read_resource::<std::sync::Arc<world::World>>();
+        let time = ecs.read_resource::<common::resources::TimeOfDay>().0;
+        let sim = world.sim();
+        let chunk = sim.get_wpos(pos.xy().as_());
+        let biome = chunk
+            .map(|c| c.get_biome())
+            .unwrap_or(common::terrain::BiomeKind::Void);
+        let altitude = chunk.map(|c| c.alt).unwrap_or(0.0);
+        let seed = sim.seed as u64;
+        let forecast = common::weather::Forecast::at_time(seed, biome, altitude, time, 5);
+        let name = format!("{biome:?}");
+        (name.clone(), forecast.readout(&name).join("\n"))
+    };
+    let _ = biome_name;
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(text)),
+    );
+    Ok(())
 }
 
 #[cfg(not(feature = "worldgen"))]

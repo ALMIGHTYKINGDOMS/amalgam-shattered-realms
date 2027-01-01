@@ -68,6 +68,7 @@ command-kit-desc = Place a set of items into your inventory.
 command-lantern-desc = Change your lantern's strength and color
 command-light-desc = Spawn entity with light
 command-lightning-desc = Lightning strike at current position
+command-forecast-desc = Show the weather forecast for your area
 command-location-desc = Teleport to a location
 command-make_block-desc = Make a block at your location with a color
 command-make_npc-desc = Spawn entity from config near you.

@@ -416,6 +416,7 @@ pub enum ServerChatCommand {
     Light,
     Lightning,
     Location,
+    Forecast,
     MakeBlock,
     MakeNpc,
     MakeSprite,
@@ -1158,6 +1159,11 @@ impl ServerChatCommand {
                 Content::localized("command-lightning-desc"),
                 Some(Admin),
             ),
+            ServerChatCommand::Forecast => cmd(
+                vec![],
+                Content::localized("command-forecast-desc"),
+                None,
+            ),
             ServerChatCommand::Scale => cmd(
                 vec![
                     Float("factor", 1.0, Required),
@@ -1304,6 +1310,7 @@ impl ServerChatCommand {
             ServerChatCommand::DeleteLocation => "delete_location",
             ServerChatCommand::WeatherZone => "weather_zone",
             ServerChatCommand::Lightning => "lightning",
+            ServerChatCommand::Forecast => "forecast",
             ServerChatCommand::Scale => "scale",
             ServerChatCommand::RepairEquipment => "repair_equipment",
             ServerChatCommand::Tether => "tether",
