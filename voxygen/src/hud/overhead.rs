@@ -43,6 +43,8 @@ widget_ids! {
         // Name
         name_bg,
         name,
+        talking_bg,
+        talking_txt,
 
         // HP
         level,
@@ -76,6 +78,7 @@ pub struct Info<'a> {
     pub hardcore: bool,
     pub stance: Option<&'a Stance>,
     pub marked: bool,
+    pub talking: bool,
 }
 
 /// Determines whether to show the healthbar
@@ -170,6 +173,7 @@ impl Widget for Overhead<'_> {
             hardcore,
             stance,
             marked,
+            talking,
         }) = self.info
         {
             // Used to set healthbar colours based on hp_percentage
@@ -306,6 +310,21 @@ impl Widget for Overhead<'_> {
                 .x_y(0.0, name_y + 1.0)
                 .parent(id)
                 .set(state.ids.name, ui);
+
+            // Small talking indicator for proximity voice speakers.
+            if talking {
+                Rectangle::fill_with([76.0, 18.0], Color::Rgba(0.07, 0.06, 0.09, 0.85))
+                    .x_y(0.0, name_y + 28.0)
+                    .parent(id)
+                    .set(state.ids.talking_bg, ui);
+                Text::new(self.i18n.get_msg("hud-comm-talking").as_ref())
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(12))
+                    .color(SAY_COLOR)
+                    .x_y(0.0, name_y + 29.5)
+                    .parent(id)
+                    .set(state.ids.talking_txt, ui);
+            }
 
             match health {
                 Some(health)

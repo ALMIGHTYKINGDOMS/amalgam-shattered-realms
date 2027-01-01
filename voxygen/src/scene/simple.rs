@@ -433,6 +433,7 @@ impl Scene {
                     None,
                     None,
                     scene_data.outfit,
+                    None,
                 );
             char_state.update(
                 renderer,
@@ -509,6 +510,7 @@ impl Scene {
                 None,
                 None,
                 outfit,
+                None,
             );
 
             if let Some((model, char_state)) = model.zip(self.char_state.as_ref())
@@ -528,6 +530,7 @@ impl Scene {
             Default::default(),
             tick,
             CameraMode::default(),
+            None,
             None,
             None,
         );
