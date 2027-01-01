@@ -55,6 +55,11 @@ pub fn block_type(block: &Block) -> u8 {
                 return t;
             }
         }
+        // Worldgen rock colours are blended from biome stone palettes.
+        // Pick the named stone layer for the biome family from that colour.
+        if kind == 0x10 {
+            return rock_biome_type(r, g, b);
+        }
     }
     // Exact kind fallback for blocks that carry no type colour or item entry.
     match kind {
@@ -166,4 +171,19 @@ fn leaf_palette_type(r: u8, g: u8, b: u8) -> Option<u8> {
     }
     // Only accept a close palette match; otherwise use the kind default.
     best.and_then(|(d, t)| (d <= 900).then_some(t))
+}
+
+/// Named stone layer for a blended biome rock colour.
+fn rock_biome_type(r: u8, g: u8, b: u8) -> u8 {
+    let (r, g, b) = (r as i32, g as i32, b as i32);
+    let sum = r + g + b;
+    // Hot or volcanic stone: near-black rock.
+    if sum < 190 { return 17; }
+    // Cold mountain and tundra stone leans blue.
+    if b - r >= 12 && b >= g - 10 { return 18; }
+    // Desert, mesa and savanna stone leans warm brown or red.
+    if r - b >= 16 && r >= g - 6 { return 19; }
+    // Deep and damp cave stone is cool and dark grey.
+    if b - r >= 7 && sum < 360 { return 20; }
+    16
 }
