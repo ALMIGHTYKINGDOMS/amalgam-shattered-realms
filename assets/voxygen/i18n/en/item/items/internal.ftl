@@ -46,6 +46,15 @@ common-items-crafting_ing-rock = Rock
 common-items-crafting_ing-animal_misc-bone = Thick Bone
     .desc = A thick bone, it seems sturdy enough to craft with.
 
+common-items-crafting_ing-animal_misc-colossus_heart = Colossus Heart
+    .desc = A knot of living bark and green light from the Mossbound Colossus.
+
+common-items-crafting_ing-animal_misc-rime_core = Rime Core
+    .desc = A still-cold core cut from the Rimewarden.
+
+common-items-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember
+    .desc = A hot ember that never cools, torn from the Magma Tyrant.
+
 common-items-crafting_ing-animal_misc-ember = Ember
     .desc = A flicking ember left by a fiery creature.
 

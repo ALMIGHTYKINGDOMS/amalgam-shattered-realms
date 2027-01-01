@@ -5289,7 +5289,6 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
-<<<<<<< HEAD
     "waystone": (
         output: ("common.items.utility.waystone", 1),
         inputs: [
@@ -5300,6 +5299,4 @@
         era: Bronze,
         craft_sprite: Some(CraftingBench),
     ),
-=======
->>>>>>> origin/hearthwake-wire
 }

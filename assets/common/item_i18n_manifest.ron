@@ -3875,6 +3875,15 @@ map: {
             "common.items.crafting_ing.hide.tough_hide",
         ): "sprite-crafting_ing-hide-tough_hide",
         Simple(
+            "common.items.crafting_ing.animal_misc.colossus_heart",
+        ): "common-items-crafting_ing-animal_misc-colossus_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.rime_core",
+        ): "common-items-crafting_ing-animal_misc-rime_core",
+        Simple(
+            "common.items.crafting_ing.animal_misc.tyrant_ember",
+        ): "common-items-crafting_ing-animal_misc-tyrant_ember",
+        Simple(
             "common.items.crafting_ing.animal_misc.bone",
         ): "common-items-crafting_ing-animal_misc-bone",
         Simple(
@@ -10934,11 +10943,8 @@ map: {
         Simple("common.items.food.fish.glow_loach_cooked"): "fish-glow_loach_cooked",
         Simple("common.items.food.fish.abyssal_eel"): "fish-abyssal_eel",
         Simple("common.items.food.fish.abyssal_eel_cooked"): "fish-abyssal_eel_cooked",
+        Simple("common.items.food.fish.ice_cod_cooked"): "fish-ice_cod_cooked",
             // <<< FISHING_ITEMS
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/hearthwake-wire
         // >>> OVERWORLD_LIBRARY_PORTALS_ANIMALS
         Simple("common.items.recipes.overworld_library"): "overworld-library-recipes",
         Simple("common.items.overworld_library.stone_slab"): "overworld-library-stone_slab",
@@ -11869,7 +11875,6 @@ map: {
         Simple("common.items.overworld_library.sulfur_brick_slab"): "overworld-library-sulfur_brick_slab",
         Simple("common.items.overworld_library.sulfur_brick_stair"): "overworld-library-sulfur_brick_stair",
         Simple("common.items.overworld_library.sulfur_brick_wall"): "overworld-library-sulfur_brick_wall",
-<<<<<<< HEAD
         Simple("common.items.recipes.ocean"): "recipe-ocean",
         Simple("common.items.ocean.blocks.reef_rock"): "ocean-blocks-reef-rock",
         Simple("common.items.ocean.blocks.brain_coral_block"): "ocean-blocks-brain-coral-block",
@@ -11928,8 +11933,6 @@ map: {
         Simple("common.items.ocean.tools.treasure_map"): "ocean-life-treasure-map",
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
-=======
->>>>>>> origin/hearthwake-wire
         Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
         Simple("common.items.realm_portals.cinderfall_marches_frame"): "realm-portals-cinderfall_marches-frame",
         Simple("common.items.realm_portals.broken_throne_frame"): "realm-portals-broken_throne-frame",
@@ -12132,12 +12135,9 @@ map: {
         Simple(
             "common.items.weapons.sword.velorite_sword",
         ): "common-items-weapons-sword-velorite_sword",
-<<<<<<< HEAD
         // <<< OCEAN_DEEP_SIMPLE_ITEMS
     // >>> OCEAN_LIFE
     // <<< OCEAN_LIFE
-=======
->>>>>>> origin/hearthwake-wire
     },
     // Templating support
     //

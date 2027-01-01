@@ -556,6 +556,7 @@ ItemDef(
             "animal_bucket",
             "animal_saddle",
             "animal_shears",
+            "waystone",
         ],
     ),
     quality: Common,

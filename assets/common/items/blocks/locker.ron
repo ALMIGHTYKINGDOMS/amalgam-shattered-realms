@@ -1,18 +1,10 @@
 ItemDef(
     legacy_name: "Locker",
-<<<<<<< HEAD
     legacy_description: "A 24-slot locker. Private to its owner unless set to shared.",
-=======
-    legacy_description: "A bronze-banded storage locker. Holds more stacks of goods.",
->>>>>>> origin/hearthwake-wire
     kind: Block((
         block: (kind: Air, data: (2, 0, 213)),
         require_replaceable_target: true,
     )),
-<<<<<<< HEAD
     quality: Common,
-=======
-    quality: Moderate,
->>>>>>> origin/hearthwake-wire
     tags: [],
 )

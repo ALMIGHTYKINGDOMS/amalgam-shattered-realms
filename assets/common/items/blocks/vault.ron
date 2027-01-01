@@ -1,18 +1,10 @@
 ItemDef(
     legacy_name: "Vault",
-<<<<<<< HEAD
     legacy_description: "A 48-slot vault. Private to its owner unless set to shared.",
-=======
-    legacy_description: "An iron vault. Holds the most stacks of goods for a kingdom.",
->>>>>>> origin/hearthwake-wire
     kind: Block((
         block: (kind: Air, data: (2, 0, 214)),
         require_replaceable_target: true,
     )),
-<<<<<<< HEAD
     quality: Common,
-=======
-    quality: High,
->>>>>>> origin/hearthwake-wire
     tags: [],
 )
