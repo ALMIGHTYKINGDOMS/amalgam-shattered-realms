@@ -3,6 +3,7 @@
     (1.0, Item("common.items.navy.pirate_king_coat")),
     (1.0, Item("common.items.navy.pirate_king_hat")),
     (1.0, Item("common.items.navy.pirate_king_cutlass")),
+    (1.0, Item("common.items.navy.pirate_king_crown")),
     (1.0, Item("common.items.navy.treasure_chart")),
     (1.0, MultiDrop(Item("common.items.mineral.ingot.iron"), 4, 6)),
     (1.0, MultiDrop(Item("common.items.consumable.potion_med"), 2, 3)),

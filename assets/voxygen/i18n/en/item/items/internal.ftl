@@ -320,5 +320,6 @@ common-items-weapons-sword-velorite_sword = Velorite Sword
 sprite-navy-pirate_king_coat = Pirate King's Coat
 sprite-navy-pirate_king_hat = Pirate King's Hat
 sprite-navy-pirate_king_cutlass = Pirate King's Cutlass
+sprite-navy-pirate_king_crown = Pirate King's Crown
 sprite-navy-treasure_chart = Pirate Treasure Chart
 sprite-navy-ghost_bane = Ghostbane Flask

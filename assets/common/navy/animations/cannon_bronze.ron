@@ -1,0 +1,147 @@
+// Generated navy animation set for cannon_bronze. Clips: idle, move, attack, hit, death.
+(
+    family: "navy_cannon_bronze",
+    archetype: "cannon_bronze",
+    clips: [
+        (
+            clip: "idle",
+            duration: 2.40,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.00,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 1.20,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.15),
+                    rotation: (0.00, 0.00, 2.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 2.40,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+            ],
+        ),
+        (
+            clip: "move",
+            duration: 1.20,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.00,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.60,
+                    bone: "body",
+                    offset: (0.35, 0.00, 0.20),
+                    rotation: (0.00, 4.00, 6.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 1.20,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+            ],
+        ),
+        (
+            clip: "attack",
+            duration: 0.80,
+            looped: false,
+            keyframes: [
+                (
+                    time: 0.00,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.40,
+                    bone: "body",
+                    offset: (0.60, 0.00, 0.00),
+                    rotation: (0.00, -8.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.80,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+            ],
+        ),
+        (
+            clip: "hit",
+            duration: 0.60,
+            looped: false,
+            keyframes: [
+                (
+                    time: 0.00,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.30,
+                    bone: "body",
+                    offset: (-0.25, 0.00, 0.10),
+                    rotation: (3.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.60,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+            ],
+        ),
+        (
+            clip: "death",
+            duration: 1.60,
+            looped: false,
+            keyframes: [
+                (
+                    time: 0.00,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 0.80,
+                    bone: "body",
+                    offset: (0.00, 0.00, -0.40),
+                    rotation: (0.00, 0.00, -14.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+                (
+                    time: 1.60,
+                    bone: "body",
+                    offset: (0.00, 0.00, 0.00),
+                    rotation: (0.00, 0.00, 0.00),
+                    scale: (1.00, 1.00, 1.00),
+                ),
+            ],
+        ),
+    ],
+)

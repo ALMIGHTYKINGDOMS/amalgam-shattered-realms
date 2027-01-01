@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pirate King's Crown",
+    legacy_description: "A black-gold crown taken from the Pirate King's flagship. It is proof that his fleet is broken.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

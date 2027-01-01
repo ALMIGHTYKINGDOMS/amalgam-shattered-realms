@@ -137,6 +137,9 @@ map: {
             "common.items.navy.pirate_king_cutlass",
         ): "sprite-navy-pirate_king_cutlass",
         Simple(
+            "common.items.navy.pirate_king_crown",
+        ): "sprite-navy-pirate_king_crown",
+        Simple(
             "common.items.navy.treasure_chart",
         ): "sprite-navy-treasure_chart",
         Simple(
