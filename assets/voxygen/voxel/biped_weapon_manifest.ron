@@ -312,6 +312,10 @@
         vox_spec: ("weapon.sword.iron_sword", (-2.0, -3.0, -3.5)),
         color: None
     ),
+    Tool("common.items.weapons.sword.steel_sword"): (
+        vox_spec: ("weapon.sword.steel_sword", (-2.0, -3.0, -3.5)),
+        color: None
+    ),
     Tool("common.items.weapons.sword_1h.starter"): (
         vox_spec: ("weapon.sword.starter_1h", (-2.0, -4.5, -3.0)),
         color: None
@@ -1991,6 +1995,10 @@
     Tool("common.items.npc_weapons.unique.umber_legoom_hook"): (
             vox_spec: ("weapon.biped_small.misc.umber_legoom_hook", (-2.0, -5.0, 2.0)),
             color: None
+    ),
+    Tool("cosmetic_free_weapon_steel_sword"): (
+        vox_spec: ("weapon.sword.starter", (-2.5, -4.0, -4.0)),
+        color: Some((160, 164, 170)),
     ),
     Tool("cosmetic_free_weapon_oak_staff"): (
         vox_spec: ("weapon.staff.firestaff_starter", (-2.5, -3.0, -3.0)),
