@@ -98,6 +98,61 @@ pub fn read_save(path: &Path) -> io::Result<Vec<u8>> {
     })
 }
 
+/// Read a save file. When the main file is missing or unreadable, read the
+/// backup copy instead. Returns the bytes and `true` when the backup was used.
+pub fn read_save_with_backup(path: &Path) -> io::Result<(Vec<u8>, bool)> {
+    match fs::read(path) {
+        Ok(bytes) => Ok((bytes, false)),
+        Err(main_error) => {
+            let backup = backup_path(path);
+            match fs::read(&backup) {
+                Ok(bytes) => Ok((bytes, true)),
+                Err(backup_error) => Err(io::Error::new(
+                    main_error.kind(),
+                    format!(
+                        "could not read save {} ({main_error}) and could not read backup {} ({backup_error})",
+                        path.display(),
+                        backup.display()
+                    ),
+                )),
+            }
+        }
+    }
+}
+
+/// Copy the backup file back over the save through the atomic write path.
+pub fn restore_backup(path: &Path) -> io::Result<()> {
+    let backup = backup_path(path);
+    let bytes = read_save(&backup).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("could not restore backup for {}: {error}", path.display()),
+        )
+    })?;
+    write_save_atomic(path, &bytes, false)
+}
+
+/// Write a save only when its size is at most `max_bytes`.
+/// The existing save is left unchanged when the limit is hit.
+pub fn write_save_checked(
+    path: &Path,
+    bytes: &[u8],
+    keep_backup: bool,
+    max_bytes: usize,
+) -> io::Result<()> {
+    if bytes.len() > max_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "save {} is {} bytes, over the limit of {max_bytes} bytes; existing file left unchanged",
+                path.display(),
+                bytes.len()
+            ),
+        ));
+    }
+    write_save_atomic(path, bytes, keep_backup)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +187,61 @@ mod tests {
         assert_eq!(read_save(&path).unwrap(), b"version 2");
         assert_eq!(read_save(&backup_path(&path)).unwrap(), b"version 1");
         assert_eq!(backup_path(&path).file_name().unwrap(), "world.ron.bak");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn backup_is_used_when_main_file_is_missing() {
+        let dir = test_dir("fallback");
+        let path = dir.join("world.ron");
+        write_save_atomic(&path, b"first", true).unwrap();
+        write_save_atomic(&path, b"second", true).unwrap();
+        fs::remove_file(&path).unwrap();
+        let (bytes, used_backup) = read_save_with_backup(&path).unwrap();
+        assert!(used_backup);
+        assert_eq!(bytes, b"first");
+        // Restore puts the backup back as the main save.
+        restore_backup(&path).unwrap();
+        let (bytes, used_backup) = read_save_with_backup(&path).unwrap();
+        assert!(!used_backup);
+        assert_eq!(bytes, b"first");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn backup_error_names_both_files() {
+        let dir = test_dir("nobackup");
+        let path = dir.join("gone.ron");
+        let error = read_save_with_backup(&path).unwrap_err().to_string();
+        assert!(error.contains("gone.ron"), "{error}");
+        assert!(error.contains("gone.ron.bak"), "{error}");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn checked_write_refuses_oversized_save() {
+        let dir = test_dir("checked");
+        let path = dir.join("world.ron");
+        write_save_checked(&path, b"ok", true, 8).unwrap();
+        let err = write_save_checked(&path, b"this is too long", true, 8).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(err.to_string().contains("over the limit"), "{err}");
+        assert_eq!(read_save(&path).unwrap(), b"ok");
+        assert!(!backup_path(&path).exists());
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn backup_is_used_when_main_file_is_unreadable_as_dir() {
+        let dir = test_dir("fallback_dir");
+        let path = dir.join("world.ron");
+        write_save_atomic(&path, b"saved", true).unwrap();
+        write_save_atomic(&path, b"saved2", true).unwrap();
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        let (bytes, used_backup) = read_save_with_backup(&path).unwrap();
+        assert!(used_backup);
+        assert_eq!(bytes, b"saved");
         fs::remove_dir_all(&dir).ok();
     }
 

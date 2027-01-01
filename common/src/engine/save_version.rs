@@ -6,12 +6,14 @@
 //! run one step at a time. A save from a newer version than this build is not
 //! loaded or overwritten: the caller gets a clear error.
 
+use crate::engine::save_io;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::path::Path;
 
 /// Current version of the save format.
-pub const CURRENT_SAVE_VERSION: u32 = 3;
+pub const CURRENT_SAVE_VERSION: u32 = 4;
 
 /// The first version. Saves without a version field are this version.
 pub const FIRST_SAVE_VERSION: u32 = 1;
@@ -87,6 +89,12 @@ impl SaveMigrator {
             to: 3,
             name: "rename gold to coins",
             apply: v2_to_v3,
+        });
+        m.add(Migration {
+            from: 3,
+            to: 4,
+            name: "add content revision",
+            apply: v3_to_v4,
         });
         m
     }
@@ -186,7 +194,87 @@ impl SaveMigrator {
         });
         serde_json::to_string_pretty(&envelope).map_err(|e| SaveError::Format(e.to_string()))
     }
+
+    /// Migrate save JSON text and return the upgraded JSON text.
+    /// The input text is not changed. A newer or corrupt save returns an error.
+    pub fn migrate_text(&self, text: &str) -> Result<String, SaveError> {
+        let value: Value = serde_json::from_str(text).map_err(|e| SaveError::Corrupt(e.to_string()))?;
+        if value.is_null() {
+            return Err(SaveError::Corrupt("empty save".to_string()));
+        }
+        let migrated = self.migrate_value(&value)?;
+        serde_json::to_string_pretty(&migrated).map_err(|e| SaveError::Format(e.to_string()))
+    }
+
+    /// Load a save file, migrate it and write it back when its version is old.
+    ///
+    /// The old file is kept as `<name>.bak` by the atomic write. A corrupt or
+    /// newer save is never written back: the file is left exactly as it was.
+    /// If the main file is missing or unreadable but the backup is good, the
+    /// main file is repaired from the backup.
+    pub fn upgrade_file(&self, path: &Path) -> Result<UpgradeOutcome, UpgradeError> {
+        let (bytes, used_backup) = save_io::read_save_with_backup(path)
+            .map_err(|e| UpgradeError::Io(e.to_string()))?;
+        let text = String::from_utf8(bytes).map_err(|e| {
+            UpgradeError::Save(SaveError::Corrupt(format!("save is not UTF-8 text: {e}")))
+        })?;
+        let value: Value = serde_json::from_str(&text)
+            .map_err(|e| UpgradeError::Save(SaveError::Corrupt(e.to_string())))?;
+        if value.is_null() {
+            return Err(UpgradeError::Save(SaveError::Corrupt(
+                "empty save".to_string(),
+            )));
+        }
+        let from = Self::version_of(&value);
+        let migrated = self
+            .migrate_value(&value)
+            .map_err(UpgradeError::Save)?;
+        let migrated_text = serde_json::to_string_pretty(&migrated)
+            .map_err(|e| UpgradeError::Save(SaveError::Format(e.to_string())))?;
+        if !used_backup && from == self.target {
+            return Ok(UpgradeOutcome::Unchanged);
+        }
+        save_io::write_save_atomic(path, migrated_text.as_bytes(), !used_backup)
+            .map_err(|e| UpgradeError::Io(e.to_string()))?;
+        if used_backup {
+            Ok(UpgradeOutcome::RepairedFromBackup { to: self.target })
+        } else {
+            Ok(UpgradeOutcome::Migrated {
+                from,
+                to: self.target,
+            })
+        }
+    }
 }
+
+/// What [`SaveMigrator::upgrade_file`] did to a save file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpgradeOutcome {
+    /// The save was already at the current version and nothing was written.
+    Unchanged,
+    /// The save was migrated and written back with a backup of the old file.
+    Migrated { from: u32, to: u32 },
+    /// The main file was missing or unreadable and was rebuilt from backup.
+    RepairedFromBackup { to: u32 },
+}
+
+/// Why [`SaveMigrator::upgrade_file`] did not finish.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpgradeError {
+    Io(String),
+    Save(SaveError),
+}
+
+impl std::fmt::Display for UpgradeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(message) => write!(f, "save file error: {message}"),
+            Self::Save(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for UpgradeError {}
 
 fn v1_to_v2(data: &mut Value) -> Result<(), String> {
     let Some(obj) = data.as_object_mut() else {
@@ -206,6 +294,14 @@ fn v2_to_v3(data: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+fn v3_to_v4(data: &mut Value) -> Result<(), String> {
+    let Some(obj) = data.as_object_mut() else {
+        return Err("save data is not an object".to_string());
+    };
+    obj.entry("content_revision").or_insert(Value::from(0));
+    Ok(())
+}
+
 /// Simple current save format used by tests and tools.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveData {
@@ -214,6 +310,8 @@ pub struct SaveData {
     pub coins: u32,
     #[serde(default)]
     pub blocks_placed: u64,
+    #[serde(default)]
+    pub content_revision: u32,
 }
 
 #[cfg(test)]
@@ -228,6 +326,7 @@ mod tests {
             schema: "amalgam".into(),
             coins: 42,
             blocks_placed: 7,
+            content_revision: 0,
         };
         let text = migrator.save_json(&data).unwrap();
         let raw: Value = serde_json::from_str(&text).unwrap();
@@ -324,5 +423,152 @@ mod tests {
         let before = save.clone();
         let _ = migrator.migrate_value(&save);
         assert_eq!(save, before);
+    }
+
+    #[test]
+    fn version_one_migrates_through_the_whole_chain() {
+        let migrator = SaveMigrator::amalgam();
+        let old = r#"{ "player_name": "Old", "gold": 15 }"#;
+        let (loaded, source) = migrator.load_json::<SaveData>(old).unwrap();
+        assert_eq!(source, 1);
+        assert_eq!(loaded.coins, 15);
+        assert_eq!(loaded.schema, "amalgam");
+        assert_eq!(loaded.content_revision, 0);
+    }
+
+    #[test]
+    fn version_three_gets_content_revision_default() {
+        let migrator = SaveMigrator::amalgam();
+        let v3 = r#"{ "version": 3, "data": { "player_name": "V3", "schema": "amalgam", "coins": 3, "content_revision": 9 } }"#;
+        let (loaded, source) = migrator.load_json::<SaveData>(v3).unwrap();
+        assert_eq!(source, 3);
+        assert_eq!(loaded.content_revision, 9, "existing value must be kept");
+        let v3_plain = r#"{ "version": 3, "data": { "player_name": "V3", "schema": "amalgam", "coins": 3 } }"#;
+        let (loaded, _) = migrator.load_json::<SaveData>(v3_plain).unwrap();
+        assert_eq!(loaded.content_revision, 0);
+    }
+
+    #[test]
+    fn migrate_text_upgrades_without_changing_input() {
+        let migrator = SaveMigrator::amalgam();
+        let old = r#"{ "player_name": "T", "gold": 4 }"#;
+        let text = migrator.migrate_text(old).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["version"], CURRENT_SAVE_VERSION);
+        assert_eq!(value["data"]["coins"], 4);
+        assert_eq!(value["data"]["schema"], "amalgam");
+        assert!(migrator.migrate_text("{ bad").is_err());
+    }
+
+    fn temp_save(name: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("amalgam_save_version_{name}_{nanos}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("player.json")
+    }
+
+    #[test]
+    fn upgrade_file_migrates_and_keeps_backup() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("migrate");
+        let old = r#"{ "version": 2, "data": { "player_name": "U", "schema": "amalgam", "gold": 7 } }"#;
+        std::fs::write(&path, old).unwrap();
+        let outcome = migrator.upgrade_file(&path).unwrap();
+        assert_eq!(
+            outcome,
+            UpgradeOutcome::Migrated {
+                from: 2,
+                to: CURRENT_SAVE_VERSION
+            }
+        );
+        let (loaded, _) = migrator
+            .load_json::<SaveData>(&std::fs::read_to_string(&path).unwrap())
+            .unwrap();
+        assert_eq!(loaded.coins, 7);
+        let backup = save_io::backup_path(&path);
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), old);
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn upgrade_file_leaves_current_and_newer_saves_alone() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("current");
+        let data = SaveData {
+            player_name: "Now".into(),
+            schema: "amalgam".into(),
+            coins: 1,
+            blocks_placed: 0,
+            content_revision: 2,
+        };
+        let text = migrator.save_json(&data).unwrap();
+        std::fs::write(&path, &text).unwrap();
+        assert_eq!(migrator.upgrade_file(&path).unwrap(), UpgradeOutcome::Unchanged);
+        assert!(!save_io::backup_path(&path).exists());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+
+        let newer = format!(
+            r#"{{ "version": {}, "data": {{ "player_name": "Future" }} }}"#,
+            CURRENT_SAVE_VERSION + 9
+        );
+        std::fs::write(&path, &newer).unwrap();
+        let err = migrator.upgrade_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Save(SaveError::TooNew { .. })));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn upgrade_file_refuses_corrupt_save_without_writing() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("corrupt");
+        std::fs::write(&path, "{ broken").unwrap();
+        let err = migrator.upgrade_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Save(SaveError::Corrupt(_))));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ broken");
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn upgrade_file_repairs_missing_main_from_backup() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("repair");
+        let old = r#"{ "player_name": "B", "gold": 3 }"#;
+        std::fs::write(save_io::backup_path(&path), old).unwrap();
+        let outcome = migrator.upgrade_file(&path).unwrap();
+        assert_eq!(
+            outcome,
+            UpgradeOutcome::RepairedFromBackup {
+                to: CURRENT_SAVE_VERSION
+            }
+        );
+        let (loaded, _) = migrator
+            .load_json::<SaveData>(&std::fs::read_to_string(&path).unwrap())
+            .unwrap();
+        assert_eq!(loaded.coins, 3);
+        // The backup stays as it was.
+        assert_eq!(
+            std::fs::read_to_string(save_io::backup_path(&path)).unwrap(),
+            old
+        );
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn failed_step_error_names_the_step() {
+        let mut migrator = SaveMigrator::new(2);
+        migrator.add(Migration {
+            from: 1,
+            to: 2,
+            name: "broken step",
+            apply: |_| Err("nope".into()),
+        });
+        let save = serde_json::json!({ "version": 1, "data": {} });
+        let err = migrator.migrate_value(&save).unwrap_err().to_string();
+        assert!(err.contains("nope"), "{err}");
+        assert!(err.contains("version 1"), "{err}");
     }
 }

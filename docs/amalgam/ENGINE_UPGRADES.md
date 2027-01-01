@@ -2,7 +2,18 @@
 
 Date: 2026-12-31. Engine, render, world, audio and net scope only.
 
-Engine version: 0.1.0 (see `docs/amalgam/ENGINE_RELEASE_NOTES_0.1.0.md`).
+Engine version: 0.1.1 (see `docs/amalgam/ENGINE_RELEASE_0.1.1.md`; 0.1.0 notes are in `docs/amalgam/ENGINE_RELEASE_NOTES_0.1.0.md`).
+
+## Round 3 (engine 0.1.1)
+
+| Area | Where it is wired | Status |
+|---|---|---|
+| Content checks and tool | `common/src/engine/content_check.rs`, `common/tests/amalgam_content_validation.rs`, `common/examples/content_check.rs` | Done. Test and tool run the same checks and print counts and errors. |
+| World generation hotspot | `world/src/civ/nearest_site.rs`, `world/src/civ/mod.rs` | Done. Natural resource pass uses an exact nearest-site grid; stage counters `civ_create`, `civ_sites`, `civ_place`, `civ_resources`, `civ_econ` show the split. |
+| Tick panic guard in release | `common/src/engine/panic_guard.rs`, `Cargo.toml`, `server-cli/src/main.rs`, `voxygen/src/singleplayer/mod.rs` | Done. Dev and release profiles use unwind; guard policy stops a loop after too many panics in a row. |
+| Save safety and migration | `common/src/engine/save_io.rs`, `common/src/engine/save_version.rs`, `server/src/terrain_persistence.rs` | Done. Manifest falls back to `world.ron.bak`; save version 4 with `content_revision`; `upgrade_file` migrates with backup and never writes a corrupt or newer save back. |
+| Lazy asset cache | `common/src/engine/lazy_assets.rs` | Ready. Byte budget, LRU eviction and load-on-first-use; not yet called by the client asset loader. |
+| Perf report | `common/src/engine/perf.rs` | Done. New civ counters, `report_nonzero`, `format_line`, `merge`, `samples_per_sec`. |
 
 ## Round 2 wiring (engine 0.1.0)
 

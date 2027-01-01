@@ -1,11 +1,21 @@
-//! Checks the engine 0.1.0 release notes: it must list at least 10 huge
-//! updates and at least 50 small improvements, and it must name the version.
+//! Checks the engine release notes: each version file must list at least 10
+//! huge updates and at least 50 small improvements, and it must name its
+//! version.
 
 use std::fs;
 use std::path::PathBuf;
 
-fn notes_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/amalgam/ENGINE_RELEASE_NOTES_0.1.0.md")
+const VERSIONS: &[&str] = &["0.1.0", "0.1.1"];
+
+fn notes_path(version: &str) -> PathBuf {
+    let name = if version == "0.1.0" {
+        format!("ENGINE_RELEASE_NOTES_{version}.md")
+    } else {
+        format!("ENGINE_RELEASE_{version}.md")
+    };
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../docs/amalgam")
+        .join(name)
 }
 
 fn count_items_in_section(text: &str, heading: &str) -> usize {
@@ -26,14 +36,26 @@ fn count_items_in_section(text: &str, heading: &str) -> usize {
 
 #[test]
 fn release_notes_have_enough_huge_and_small_items() {
-    let text = fs::read_to_string(notes_path()).expect("read engine release notes");
-    let huge = count_items_in_section(&text, "Huge updates");
-    let small = count_items_in_section(&text, "Small improvements");
-    println!("release notes counts: {huge} huge updates, {small} small improvements");
-    assert!(huge >= 10, "need at least 10 huge updates, found {huge}");
-    assert!(small >= 50, "need at least 50 small improvements, found {small}");
-    assert!(text.contains("0.1.0"), "notes must name engine version 0.1.0");
-    // No empty bullets.
-    let empty = text.lines().filter(|l| l.trim() == "-").count();
-    assert_eq!(empty, 0, "found empty bullet lines");
+    for version in VERSIONS {
+        let path = notes_path(version);
+        let text = fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read engine release notes {}: {e}", path.display()));
+        let huge = count_items_in_section(&text, "Huge updates");
+        let small = count_items_in_section(&text, "Small improvements");
+        println!("engine {version} release notes: {huge} huge updates, {small} small improvements");
+        assert!(huge >= 10, "{version}: need at least 10 huge updates, found {huge}");
+        assert!(
+            small >= 50,
+            "{version}: need at least 50 small improvements, found {small}"
+        );
+        assert!(text.contains(version), "notes must name engine version {version}");
+        // No empty bullets.
+        let empty = text.lines().filter(|l| l.trim() == "-").count();
+        assert_eq!(empty, 0, "{version}: found empty bullet lines");
+        // No placeholder line left in the notes.
+        assert!(
+            !text.to_lowercase().contains("fill in the exact numbers"),
+            "{version}: release notes still have a fill-in placeholder"
+        );
+    }
 }
