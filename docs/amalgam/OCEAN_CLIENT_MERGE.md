@@ -24,7 +24,7 @@ Line numbers below are from this branch before the merge.
 
 3. `SfxEvent` enum, after `OceanBossMegalodonDeath,` at line 133, add the
    generated species clip events. The exact keys are in
-   `assets/voxygen/audio/sfx.ron` lines 2779-3662 inside the
+   `assets/voxygen/audio/sfx.ron` lines 2992-3875 inside the
    `// >>> OCEAN_LIFE` ... `// <<< OCEAN_LIFE` block. There are 31 species
    (including the four legendary fish `EmberKoi`, `FrostWhaleFry`,
    `AbyssKing`, `TideOracle`) with keys in this shape:
@@ -34,7 +34,7 @@ Line numbers below are from this branch before the merge.
     OceanLifeSilverHerringTurn,
     OceanLifeSilverHerringDeath,
     OceanLifeSilverHerringAttack,
-    // ... repeat for every species key listed in sfx.ron lines 2779-3662
+    // ... repeat for every species key listed in sfx.ron lines 2992-3875
     OceanLifeTideOracleAttack,
 ```
 
@@ -53,7 +53,7 @@ Line numbers below are from this branch before the merge.
 ## 2. Sound map: `assets/voxygen/audio/sfx.ron`
 
 5. The generator writes the `// >>> OCEAN_LIFE` ... `// <<< OCEAN_LIFE`
-   block at lines 2779-3662 (closing `}` at line 3664). It contains one event block per species clip with
+   block at lines 2992-3875 (closing `}` at line 3877). It contains one event block per species clip with
    the matching file under `voxygen.audio.sfx.ocean_life.<species>_<clip>`.
    This round adds 4 legendary fish species and their sound files, and
    rewrites the block so it sits inside the top-level map (before the closing
@@ -152,5 +152,56 @@ does not clash.
 
 All new play is usable from chat now. Optional client UI lines can map these
 commands: `/fish [worm|glow|storm|none]`, `/skill`, `/village [worker]`,
-`/boat [buy]`, `/quest`, `/defend`, `/resist`, `/map`, `/dig`, `/sky`,
+`/boat [buy]`, `/port [topic]`, `/quest`, `/defend`, `/resist`, `/map`, `/dig`, `/sky`,
 `/cave`. No Voxygen command/input file was edited.
+
+## 8. Round 5: carved caves, port cities, rogue waves and boss fights
+
+1. Carved caves: `common/src/ocean_round5.rs` builds a walkable `CavePlan`
+   (inland entrance ramp, chamber, dry shelf, water pool, underwater mouth,
+   glowing blocks, ore, chest, cave life). `/cave` in
+   `server/src/cmd_ocean.rs` (helper `cave_block` line 1426, `find_inland_entrance`
+   line 1438, handler line 1478) writes those blocks with `BlockChange`,
+   teleports the player to the inland entrance, spawns cave life, and stores the
+   cave on `OceanState.carved_caves` / `cave_mouth_open`
+   (`server/src/sys/ocean.rs`). `/use` opens the carved chest with loot from
+   `cave_chest_loot`. The tide gate runs in `server/src/sys/ocean_runtime.rs`
+   around line 545 and swaps the mouth blocks between water and rock using
+   `common::ocean_round5::cave_mouth_open`.
+2. Port cities: `common/src/ocean_round5.rs` defines the three ports
+   (`Anchorfall`, `Coralgate`, `Frostharbor`) with Harbour Master, Market,
+   Fishing Guild and Shipwright, per-port/day prices, three guild jobs and a
+   shipyard boat price. New `/port [prices|jobs|job <n>|boat [buy]|<role|name>]`
+   command: variant `ServerChatCommand::Port` in `common/src/cmd.rs` line 440,
+   arm in `server/src/cmd.rs` line 259, handler `handle_port` in
+   `server/src/cmd_ocean.rs` line 1593, desc `command-port-desc` in
+   `assets/voxygen/i18n/en/command.ftl`. Ports are reached through the nearest
+   fishing-village coast; the four staff are named per port.
+3. Weather: storms already damage hulls through
+   `ocean_weather::apply_weather_to_boat` and `BoatSys`
+   (`server/src/sys/ocean_bosses.rs`). Round 5 adds `rogue_wave_at`,
+   `rogue_wave_hit` and `RogueWave` in `common/src/ocean_round5.rs` (line 492);
+   `BoatSys` applies rogue hull damage/push and extra swamp damage to a `Skiff`
+   rowboat (around line 195), and `server/src/sys/ocean_runtime.rs` (around line
+   464) pushes and damages swimming players with a chat warning. Dense fog and
+   ghost lights stay in `ocean_depths::fog_bank_at` / `ghost_lights` and are
+   sent as chat messages; `/sky` now also reports cave-mouth tide state.
+4. Bosses: existing Kraken, Leviathan and Megalodon defs/art/sfx/drops stay in
+   `assets/common/ocean/ocean_bosses.ron` and `common/src/ocean_bosses.rs`;
+   round 5 adds explicit phase names (`boss_phase_name`: Kraken Tentacle Wrap /
+   Ink Cloud / Beak Flurry; Megalodon Circling / Blood Frenzy / Feeding;
+   Leviathan Diving / Surfacing / Surface Attack / Submerging), unique-drop
+   validation, and `BossSys` now marks `flooded_cave` spawn context near a
+   carved cave mouth for Leviathan (`server/src/sys/ocean_bosses.rs` line 508).
+   No client Rust line is needed; bosses use the existing overworld-art mob
+   renderer and `OCEAN_DEEP_BOSSES` sfx block.
+5. Fixtures and merge: `1343cef` and `00df3a8` were cherry-picked from
+   `origin/hearthwake-wire`; `origin/mythic-beasts` was merged at `3a320e1`.
+   `assets/voxygen/audio/sfx.ron` ocean blocks are now at lines 2921-2985
+   (`OCEAN_DEEP_BOSSES`) and 2992-3875 (`OCEAN_LIFE`);
+   `assets/voxygen/item_image_manifest.ron` ocean blocks are at lines
+   12467-12526, with `OCEAN_LIFE` 12503-12525; `assets/common/item_i18n_manifest.ron`
+   has `OCEAN_DEEP_SIMPLE_ITEMS` at 12038-12095.
+6. New shared tests: `cargo test -p veloren-common --lib ocean_round5` covers
+   ports/roles/prices/jobs, carved cave contents, tide gate open/close, rogue
+   waves and boss phases/unique drops.
