@@ -1,0 +1,8 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("frostfang"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.rimewarden"),
+    meta: [],
+)

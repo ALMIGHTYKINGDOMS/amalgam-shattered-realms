@@ -161,6 +161,7 @@ impl ServerEvent for NpcInteractEvent {
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
         Read<'a, EventBus<ChatEvent>>,
+        Write<'a, crate::sys::sky_caves::SkyCaveState>,
     );
 
     fn handle(
@@ -177,6 +178,7 @@ impl ServerEvent for NpcInteractEvent {
             uids,
             villagers,
             chat_events,
+            mut sky_state,
         ): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
@@ -274,33 +276,32 @@ impl ServerEvent for NpcInteractEvent {
                 });
             }
 
-            // Foreman Harel takes coal for the mine forge and pays iron ingots.
+            // Foreman Harel takes hand-ins for the mine forge and pays rewards.
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
                 && stats
                     .get(npc_entity)
                     .and_then(|stats| stats.overworld_art.as_deref())
                     == Some("mine_foreman")
-                && let Some(foreman) = common::sky_caves::MINES
-                    .iter()
-                    .filter_map(|mine| mine.foreman)
-                    .find(|foreman| foreman.npc_id == "mine_foreman")
             {
                 use common::{
                     assets::AssetExt,
                     comp::{InventoryUpdateEvent, Item, item::ItemDef},
                 };
                 use std::sync::Arc;
-                let job = &foreman.job;
-                let coal_def = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
-                let have = inventories
-                    .get(interactor)
-                    .map(|inv| inv.item_count(&coal_def))
-                    .unwrap_or(0);
                 let mut emitter = chat_events.emitter();
-                if have >= u64::from(job.gather_count) {
+                let mut paid = false;
+                for job in &common::sky_caves::FOREMAN_HANDINS {
+                    let need = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
+                    let have = inventories
+                        .get(interactor)
+                        .map(|inv| inv.item_count(&need))
+                        .unwrap_or(0);
+                    if have < u64::from(job.gather_count) {
+                        continue;
+                    }
                     let removed = inventories.get_mut(interactor).and_then(|mut inv| {
-                        inv.remove_item_amount(&coal_def, job.gather_count, &ability_map, &msm)
+                        inv.remove_item_amount(&need, job.gather_count, &ability_map, &msm)
                     });
                     if let Some(removed) = removed {
                         let mut buffer = inventory_update_buffers.get_mut(interactor);
@@ -309,38 +310,214 @@ impl ServerEvent for NpcInteractEvent {
                                 buf.push(InventoryUpdateEvent::Consumed((&item).into()));
                             }
                         }
-                        if let Ok(reward) = Item::new_from_asset(job.reward_item)
-                            && let Some(mut inv) = inventories.get_mut(interactor)
-                            && inv.push(reward.clone()).is_ok()
-                        {
-                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
-                                buf.push(InventoryUpdateEvent::Collected(
-                                    reward.frontend_item(&ability_map, &msm),
-                                ));
+                        if let Ok(reward) = Item::new_from_asset(job.reward_item) {
+                            for _ in 0..job.reward_count {
+                                if let Some(mut inv) = inventories.get_mut(interactor)
+                                    && inv.push(reward.clone()).is_ok()
+                                {
+                                    if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                        buf.push(InventoryUpdateEvent::Collected(
+                                            reward.frontend_item(&ability_map, &msm),
+                                        ));
+                                    }
+                                }
                             }
                             emitter.emit(ChatEvent {
                                 msg: UnresolvedChatMsg::npc_say(
                                     npc_uid,
                                     Content::Plain(format!(
-                                        "Foreman Harel: Good coal! Here are {} iron ingots for your {} coal.",
-                                        job.reward_count, job.gather_count
+                                        "Foreman Harel: {} done! Here are {} for your {}.",
+                                        job.title, job.reward_count, job.gather_count
+                                    )),
+                                ),
+                                from_client: false,
+                            });
+                            paid = true;
+                        }
+                    }
+                    break;
+                }
+                if !paid {
+                    let job = &common::sky_caves::FOREMAN_HANDINS[0];
+                    let need = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
+                    let have = inventories
+                        .get(interactor)
+                        .map(|inv| inv.item_count(&need))
+                        .unwrap_or(0);
+                    emitter.emit(ChatEvent {
+                        msg: UnresolvedChatMsg::npc_say(
+                            npc_uid,
+                            Content::Plain(format!(
+                                "Foreman Harel: Bring me {} ({} of {}: {}, {} of {}: {}, {} of {}: {}).",
+                                job.title,
+                                common::sky_caves::FOREMAN_HANDINS[0].gather_count,
+                                common::sky_caves::FOREMAN_HANDINS[0].gather_item,
+                                common::sky_caves::FOREMAN_HANDINS[0].reward_count,
+                                common::sky_caves::FOREMAN_HANDINS[1].title,
+                                common::sky_caves::FOREMAN_HANDINS[1].gather_count,
+                                common::sky_caves::FOREMAN_HANDINS[1].gather_item,
+                                common::sky_caves::FOREMAN_HANDINS[1].reward_count,
+                                common::sky_caves::FOREMAN_HANDINS[2].title,
+                                common::sky_caves::FOREMAN_HANDINS[2].gather_count,
+                                common::sky_caves::FOREMAN_HANDINS[2].gather_item,
+                                common::sky_caves::FOREMAN_HANDINS[2].reward_count
+                            )),
+                        ),
+                        from_client: false,
+                    });
+                    let _ = have;
+                }
+            }
+
+            // Windwright village: worker trade and the three-quest giver.
+            if within_range
+                && let Some(npc_uid) = uids.get(npc_entity).copied()
+                && let Some(art) = stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+            {
+                use common::{
+                    assets::AssetExt,
+                    comp::{InventoryUpdateEvent, Item, item::ItemDef},
+                };
+                use std::sync::Arc;
+                if let Some(worker) = common::sky_caves::windwright_worker(art) {
+                    let wants = Arc::<ItemDef>::load_expect_cloned(worker.wants_item);
+                    let have = inventories
+                        .get(interactor)
+                        .map(|inv| inv.item_count(&wants))
+                        .unwrap_or(0);
+                    let mut emitter = chat_events.emitter();
+                    if have >= u64::from(worker.wants_count) {
+                        let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                            inv.remove_item_amount(&wants, worker.wants_count, &ability_map, &msm)
+                        });
+                        if let Some(removed) = removed {
+                            let mut buffer = inventory_update_buffers.get_mut(interactor);
+                            for item in removed {
+                                if let Some(buf) = buffer.as_deref_mut() {
+                                    buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                }
+                            }
+                            if let Ok(give) = Item::new_from_asset(worker.gives_item) {
+                                for _ in 0..worker.gives_count {
+                                    if let Some(mut inv) = inventories.get_mut(interactor)
+                                        && inv.push(give.clone()).is_ok()
+                                    {
+                                        if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                            buf.push(InventoryUpdateEvent::Collected(
+                                                give.frontend_item(&ability_map, &msm),
+                                            ));
+                                        }
+                                    }
+                                }
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(format!(
+                                            "{} ({}): A fair trade. {} for your {}.",
+                                            worker.name, worker.role, worker.gives_count, worker.wants_count
+                                        )),
+                                    ),
+                                    from_client: false,
+                                });
+                            }
+                        }
+                    } else {
+                        emitter.emit(ChatEvent {
+                            msg: UnresolvedChatMsg::npc_say(
+                                npc_uid,
+                                Content::Plain(format!(
+                                    "{} ({}): Bring me {} x{} and I will give {} x{}. You have {}.",
+                                    worker.name, worker.role, worker.wants_item, worker.wants_count,
+                                    worker.gives_item, worker.gives_count, have
+                                )),
+                            ),
+                            from_client: false,
+                        });
+                    }
+                } else if art == common::sky_caves::WINDWRIGHT_QUEST_GIVER {
+                    let log = sky_state.quest_logs.entry(interactor).or_default();
+                    let mut emitter = chat_events.emitter();
+                    if let Some(quest) = log.current() {
+                        let objective = Arc::<ItemDef>::load_expect_cloned(quest.objective_item);
+                        let have = inventories
+                            .get(interactor)
+                            .map(|inv| inv.item_count(&objective))
+                            .unwrap_or(0);
+                        if log.can_turn_in(have as u32) {
+                            let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                inv.remove_item_amount(
+                                    &objective,
+                                    quest.objective_count,
+                                    &ability_map,
+                                    &msm,
+                                )
+                            });
+                            if let Some(removed) = removed {
+                                let mut buffer = inventory_update_buffers.get_mut(interactor);
+                                for item in removed {
+                                    if let Some(buf) = buffer.as_deref_mut() {
+                                        buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                    }
+                                }
+                                if let Some((reward_item, reward_count)) = log.turn_in(have as u32) {
+                                    if let Ok(reward) = Item::new_from_asset(reward_item) {
+                                        for _ in 0..reward_count {
+                                            if let Some(mut inv) = inventories.get_mut(interactor)
+                                                && inv.push(reward.clone()).is_ok()
+                                            {
+                                                if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                                    buf.push(InventoryUpdateEvent::Collected(
+                                                        reward.frontend_item(&ability_map, &msm),
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    let next_line = match log.current() {
+                                        Some(next) => format!(
+                                            " Next: {} ({} x{}).",
+                                            next.title, next.objective_count, next.objective_item
+                                        ),
+                                        None => " The village owes you thanks.".to_owned(),
+                                    };
+                                    emitter.emit(ChatEvent {
+                                        msg: UnresolvedChatMsg::npc_say(
+                                            npc_uid,
+                                            Content::Plain(format!(
+                                                "Elder Windrose: {} is done! Take {} x{}.{}",
+                                                quest.title, reward_count, reward_item, next_line
+                                            )),
+                                        ),
+                                        from_client: false,
+                                    });
+                                }
+                            }
+                        } else {
+                            emitter.emit(ChatEvent {
+                                msg: UnresolvedChatMsg::npc_say(
+                                    npc_uid,
+                                    Content::Plain(format!(
+                                        "Elder Windrose: {} ({}/{}). Bring me {} x{}. You have {}.",
+                                        quest.title, 0, quest.objective_count, quest.objective_item,
+                                        quest.objective_count, have
                                     )),
                                 ),
                                 from_client: false,
                             });
                         }
+                    } else {
+                        emitter.emit(ChatEvent {
+                            msg: UnresolvedChatMsg::npc_say(
+                                npc_uid,
+                                Content::Plain(
+                                    "Elder Windrose: You have finished all three quests. The windwrights are grateful.".to_owned(),
+                                ),
+                            ),
+                            from_client: false,
+                        });
                     }
-                } else {
-                    emitter.emit(ChatEvent {
-                        msg: UnresolvedChatMsg::npc_say(
-                            npc_uid,
-                            Content::Plain(format!(
-                                "Foreman Harel: Bring me {} coal and I will pay {} iron ingots. You have {}.",
-                                job.gather_count, job.reward_count, have
-                            )),
-                        ),
-                        from_client: false,
-                    });
                 }
             }
 

@@ -1,0 +1,8 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("dreadhorn"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.magma_tyrant"),
+    meta: [],
+)

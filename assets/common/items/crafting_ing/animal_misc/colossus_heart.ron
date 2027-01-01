@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Colossus Heart",
+    legacy_description: "A knot of living bark and green light from the Mossbound Colossus.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

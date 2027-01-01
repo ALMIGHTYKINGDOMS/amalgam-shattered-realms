@@ -1020,6 +1020,8 @@ pub enum SkyMobKind {
     Mine,
     Foreman,
     SkyLife,
+    Village,
+    CaveBoss,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1035,7 +1037,7 @@ pub struct SkyMobDef {
     pub drops: &'static [(&'static str, u32, u32)],
 }
 
-pub const SKY_MOBS: [SkyMobDef; 22] = [
+pub const SKY_MOBS: [SkyMobDef; 29] = [
     SkyMobDef {
         id: "moss_crawler",
         name: "Moss Crawler",
@@ -1322,6 +1324,97 @@ pub const SKY_MOBS: [SkyMobDef; 22] = [
             ("common.items.utility.coins", 10, 20),
         ],
     },
+    SkyMobDef {
+        id: "windwright_sailmaker",
+        name: "Mira Sailstitch",
+        kind: SkyMobKind::Village,
+        entity_config: "common.entity.sky_caves.windwright_sailmaker",
+        loot_table: "common.loot_tables.creature.sky_caves.windwright_sailmaker",
+        level: 5,
+        scale: 1.0,
+        drops: &[
+            ("common.items.crafting_ing.cloth.linen", 1, 2),
+            ("common.items.utility.coins", 5, 12),
+        ],
+    },
+    SkyMobDef {
+        id: "windwright_carpenter",
+        name: "Corin Beamwright",
+        kind: SkyMobKind::Village,
+        entity_config: "common.entity.sky_caves.windwright_carpenter",
+        loot_table: "common.loot_tables.creature.sky_caves.windwright_carpenter",
+        level: 5,
+        scale: 1.0,
+        drops: &[
+            ("common.items.log.wood", 1, 3),
+            ("common.items.utility.coins", 5, 12),
+        ],
+    },
+    SkyMobDef {
+        id: "windwright_quartermaster",
+        name: "Tessa Windvane",
+        kind: SkyMobKind::Village,
+        entity_config: "common.entity.sky_caves.windwright_quartermaster",
+        loot_table: "common.loot_tables.creature.sky_caves.windwright_quartermaster",
+        level: 5,
+        scale: 1.0,
+        drops: &[
+            ("common.items.mineral.ingot.iron", 1, 1),
+            ("common.items.utility.coins", 8, 16),
+        ],
+    },
+    SkyMobDef {
+        id: "windwright_elder",
+        name: "Elder Windrose",
+        kind: SkyMobKind::Village,
+        entity_config: "common.entity.sky_caves.windwright_elder",
+        loot_table: "common.loot_tables.creature.sky_caves.windwright_elder",
+        level: 8,
+        scale: 1.0,
+        drops: &[
+            ("common.items.utility.coins", 12, 24),
+            ("common.items.mineral.gem.topaz", 1, 1),
+        ],
+    },
+    SkyMobDef {
+        id: "mossbound_colossus",
+        name: "Mossbound Colossus",
+        kind: SkyMobKind::CaveBoss,
+        entity_config: "common.entity.sky_caves.mossbound_colossus",
+        loot_table: "common.loot_tables.creature.sky_caves.mossbound_colossus",
+        level: 26,
+        scale: 1.8,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.colossus_heart", 1, 1),
+            ("common.items.mineral.gem.emerald", 2, 4),
+        ],
+    },
+    SkyMobDef {
+        id: "rimewarden",
+        name: "Rimewarden",
+        kind: SkyMobKind::CaveBoss,
+        entity_config: "common.entity.sky_caves.rimewarden",
+        loot_table: "common.loot_tables.creature.sky_caves.rimewarden",
+        level: 28,
+        scale: 1.7,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.rime_core", 1, 1),
+            ("common.items.mineral.gem.diamond", 2, 4),
+        ],
+    },
+    SkyMobDef {
+        id: "magma_tyrant",
+        name: "Magma Tyrant",
+        kind: SkyMobKind::CaveBoss,
+        entity_config: "common.entity.sky_caves.magma_tyrant",
+        loot_table: "common.loot_tables.creature.sky_caves.magma_tyrant",
+        level: 30,
+        scale: 1.9,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.tyrant_ember", 1, 1),
+            ("common.items.mineral.gem.ruby", 2, 4),
+        ],
+    },
 ];
 
 pub fn sky_mob(id: &str) -> Option<&'static SkyMobDef> {
@@ -1562,6 +1655,9 @@ pub enum IslandFeatureKind {
     VoidWaterfall,
     HangingGarden,
     Nest,
+    WindwrightVillage,
+    DungeonEntrance,
+    TreasureCache,
 }
 
 impl IslandFeatureKind {
@@ -1572,6 +1668,9 @@ impl IslandFeatureKind {
             Self::VoidWaterfall => "void_waterfall",
             Self::HangingGarden => "hanging_garden",
             Self::Nest => "nest",
+            Self::WindwrightVillage => "windwright_village",
+            Self::DungeonEntrance => "dungeon_entrance",
+            Self::TreasureCache => "treasure_cache",
         }
     }
 }
@@ -1654,7 +1753,7 @@ pub struct IslandFeatureDef {
 
 /// Every island has a shrine, a floating ruin, a void waterfall, a hanging
 /// garden and a sky creature nest.
-pub const ISLAND_FEATURES: [IslandFeatureDef; 20] = [
+pub const ISLAND_FEATURES: [IslandFeatureDef; 32] = [
     IslandFeatureDef {
         id: "aerie_verde_shrine",
         island: "aerie_verde",
@@ -1855,6 +1954,126 @@ pub const ISLAND_FEATURES: [IslandFeatureDef; 20] = [
         loot_item: "common.items.crafting_ing.living_embers",
         loot_count: 2,
     },
+    IslandFeatureDef {
+        id: "aerie_verde_village",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Windwright Village",
+        offset: [-10, 12],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_dungeon",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Windward Vault",
+        offset: [12, -12],
+        size: 5,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_cache",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Breeze Cache",
+        offset: [-8, -14],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_village",
+        island: "glass_crown",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Shardwright Village",
+        offset: [-4, 13],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_dungeon",
+        island: "glass_crown",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Glass Sunk Hall",
+        offset: [12, -10],
+        size: 5,
+        loot_item: "common.items.mineral.gem.amethyst",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_cache",
+        island: "glass_crown",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Gale Cache",
+        offset: [8, 12],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
+    IslandFeatureDef {
+        id: "stormspire_village",
+        island: "stormspire",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Stormwright Village",
+        offset: [-12, 6],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "stormspire_dungeon",
+        island: "stormspire",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Thunder Deep",
+        offset: [11, 10],
+        size: 5,
+        loot_item: "common.items.mineral.gem.emerald",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "stormspire_cache",
+        island: "stormspire",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Eye Cache",
+        offset: [-9, 11],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_village",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::WindwrightVillage,
+        name: "Cinderwright Village",
+        offset: [-2, 13],
+        size: 6,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_dungeon",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::DungeonEntrance,
+        name: "Emberhold Hall",
+        offset: [13, -8],
+        size: 5,
+        loot_item: "common.items.mineral.gem.ruby",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_cache",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::TreasureCache,
+        name: "Ember Cache",
+        offset: [-12, -9],
+        size: 4,
+        loot_item: "common.items.mineral.gem.diamond",
+        loot_count: 5,
+    },
 ];
 
 pub fn island_features(island_id: &str) -> impl Iterator<Item = &'static IslandFeatureDef> + '_ {
@@ -1879,7 +2098,10 @@ pub fn feature_placement_ok(island: &SkyIslandDef, feature: &IslandFeatureDef) -
     match feature.kind {
         IslandFeatureKind::Shrine
         | IslandFeatureKind::HangingGarden
-        | IslandFeatureKind::Nest => dist <= island.radius as f32 * 0.85,
+        | IslandFeatureKind::Nest
+        | IslandFeatureKind::WindwrightVillage
+        | IslandFeatureKind::DungeonEntrance
+        | IslandFeatureKind::TreasureCache => dist <= island.radius as f32 * 0.85,
         IslandFeatureKind::VoidWaterfall => {
             dist >= island.radius as f32 * 0.45 && dist <= island.radius as f32 + 2.0
         },
@@ -2326,6 +2548,386 @@ impl OreVein {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Round 5: windwright villages, quests, treasure caches, cave bosses,
+// mine hazards and cave hazards
+// ---------------------------------------------------------------------------
+
+/// NPC id of the windwright quest giver.
+pub const WINDWRIGHT_QUEST_GIVER: &str = "windwright_elder";
+
+/// A named village worker with a simple item trade.
+#[derive(Clone, Copy, Debug)]
+pub struct WindwrightWorkerDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub role: &'static str,
+    /// Item the worker gives the player.
+    pub gives_item: &'static str,
+    pub gives_count: u32,
+    /// Item the player gives the worker.
+    pub wants_item: &'static str,
+    pub wants_count: u32,
+}
+
+pub const WINDWRIGHT_WORKERS: [WindwrightWorkerDef; 3] = [
+    WindwrightWorkerDef {
+        id: "windwright_sailmaker",
+        name: "Mira Sailstitch",
+        role: "Sailmaker",
+        gives_item: "common.items.crafting_ing.cloth.linen",
+        gives_count: 2,
+        wants_item: "common.items.crafting_ing.animal_misc.feather",
+        wants_count: 2,
+    },
+    WindwrightWorkerDef {
+        id: "windwright_carpenter",
+        name: "Corin Beamwright",
+        role: "Carpenter",
+        gives_item: "common.items.log.wood",
+        gives_count: 4,
+        wants_item: "common.items.mineral.ingot.iron",
+        wants_count: 1,
+    },
+    WindwrightWorkerDef {
+        id: "windwright_quartermaster",
+        name: "Tessa Windvane",
+        role: "Quartermaster",
+        gives_item: "common.items.mineral.ingot.iron",
+        gives_count: 2,
+        wants_item: "common.items.mineral.gem.topaz",
+        wants_count: 1,
+    },
+];
+
+pub fn windwright_worker(id: &str) -> Option<&'static WindwrightWorkerDef> {
+    WINDWRIGHT_WORKERS.iter().find(|worker| worker.id == id)
+}
+
+/// One quest in the island quest giver's chain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IslandQuestDef {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub giver: &'static str,
+    pub objective_item: &'static str,
+    pub objective_count: u32,
+    pub reward_item: &'static str,
+    pub reward_count: u32,
+}
+
+/// Three chained quests from Elder Windrose on every windwright village.
+pub const ISLAND_QUESTS: [IslandQuestDef; 3] = [
+    IslandQuestDef {
+        id: "windwright_feathers",
+        title: "Feathers for the Sails",
+        giver: WINDWRIGHT_QUEST_GIVER,
+        objective_item: "common.items.crafting_ing.animal_misc.feather",
+        objective_count: 3,
+        reward_item: "common.items.utility.coins",
+        reward_count: 25,
+    },
+    IslandQuestDef {
+        id: "windwright_spars",
+        title: "Wood for the Spars",
+        giver: WINDWRIGHT_QUEST_GIVER,
+        objective_item: "common.items.log.wood",
+        objective_count: 4,
+        reward_item: "common.items.mineral.ingot.iron",
+        reward_count: 2,
+    },
+    IslandQuestDef {
+        id: "windwright_heart",
+        title: "A Gem for the Windvane",
+        giver: WINDWRIGHT_QUEST_GIVER,
+        objective_item: "common.items.mineral.gem.topaz",
+        objective_count: 1,
+        reward_item: "common.items.mineral.gem.diamond",
+        reward_count: 1,
+    },
+];
+
+/// Per-player progress through the three chained island quests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct IslandQuestLog {
+    pub index: usize,
+    pub completed: u32,
+}
+
+impl IslandQuestLog {
+    pub fn current(&self) -> Option<&'static IslandQuestDef> {
+        ISLAND_QUESTS.get(self.index)
+    }
+
+    /// True when the player has enough of the current objective.
+    pub fn can_turn_in(&self, have: u32) -> bool {
+        self.current().is_some_and(|quest| have >= quest.objective_count)
+    }
+
+    /// Turn in the current quest. Returns the reward and moves to the next quest.
+    pub fn turn_in(&mut self, have: u32) -> Option<(&'static str, u32)> {
+        let quest = *self.current()?;
+        if have < quest.objective_count {
+            return None;
+        }
+        self.index += 1;
+        self.completed += 1;
+        Some((quest.reward_item, quest.reward_count))
+    }
+
+    pub fn is_complete(&self) -> bool { self.index >= ISLAND_QUESTS.len() }
+}
+
+/// Rare treasure cache behind the three-step wind puzzle.
+pub const TREASURE_CACHE_ITEM: &str = "common.items.mineral.gem.diamond";
+pub const TREASURE_CACHE_COUNT: u32 = 5;
+/// Order of the three wind runes: Breeze, Gale, Eye.
+pub const CACHE_PUZZLE_STEPS: [&str; 3] = ["Breeze", "Gale", "Eye"];
+
+/// True when the player touched the three cache runes in the right order.
+pub fn cache_puzzle_solved(order: &[u8]) -> bool {
+    order.len() == CACHE_PUZZLE_STEPS.len()
+        && order.iter().enumerate().all(|(i, step)| *step as usize == i)
+}
+
+/// One phase of a three-phase cave boss.
+#[derive(Clone, Copy, Debug)]
+pub struct CaveBossPhaseDef {
+    pub name: &'static str,
+    /// The phase starts while health is above this fraction.
+    pub health_above: f32,
+    pub ability: &'static str,
+    /// Damage per hit in this phase.
+    pub damage: f32,
+}
+
+/// A three-phase cave boss with its own model, lair room and unique drop.
+#[derive(Clone, Copy, Debug)]
+pub struct CaveBossDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub mob_id: &'static str,
+    pub theme: CaveThemeId,
+    /// Lair room centre offset from the cave centre.
+    pub lair_offset: [i32; 2],
+    pub lair_radius: i32,
+    pub phases: [CaveBossPhaseDef; 3],
+    pub unique_drop: &'static str,
+    /// Own sound family in `mob_art.ron`.
+    pub sound_family: &'static str,
+}
+
+pub const CAVE_BOSSES: [CaveBossDef; 3] = [
+    CaveBossDef {
+        id: "mossbound_colossus",
+        name: "Mossbound Colossus",
+        mob_id: "mossbound_colossus",
+        theme: CaveThemeId::Moss,
+        lair_offset: [30, 0],
+        lair_radius: 7,
+        phases: [
+            CaveBossPhaseDef { name: "Rooted Wake", health_above: 0.66, ability: "stomp", damage: 8.0 },
+            CaveBossPhaseDef { name: "Thorn Frenzy", health_above: 0.33, ability: "thorn_volley", damage: 11.0 },
+            CaveBossPhaseDef { name: "Last Bloom", health_above: 0.0, ability: "spore_burst", damage: 15.0 },
+        ],
+        unique_drop: "common.items.crafting_ing.animal_misc.colossus_heart",
+        sound_family: "mossboundcolossus",
+    },
+    CaveBossDef {
+        id: "rimewarden",
+        name: "Rimewarden",
+        mob_id: "rimewarden",
+        theme: CaveThemeId::Ice,
+        lair_offset: [0, 24],
+        lair_radius: 7,
+        phases: [
+            CaveBossPhaseDef { name: "Cold Grip", health_above: 0.66, ability: "frost_slam", damage: 9.0 },
+            CaveBossPhaseDef { name: "Ice Shards", health_above: 0.33, ability: "shard_ring", damage: 12.0 },
+            CaveBossPhaseDef { name: "Winter's End", health_above: 0.0, ability: "blizzard", damage: 16.0 },
+        ],
+        unique_drop: "common.items.crafting_ing.animal_misc.rime_core",
+        sound_family: "rimewardenboss",
+    },
+    CaveBossDef {
+        id: "magma_tyrant",
+        name: "Magma Tyrant",
+        mob_id: "magma_tyrant",
+        theme: CaveThemeId::Lava,
+        lair_offset: [-30, 0],
+        lair_radius: 7,
+        phases: [
+            CaveBossPhaseDef { name: "Molten Step", health_above: 0.66, ability: "lava_stomp", damage: 10.0 },
+            CaveBossPhaseDef { name: "Eruption", health_above: 0.33, ability: "vent_burst", damage: 13.0 },
+            CaveBossPhaseDef { name: "Caldera", health_above: 0.0, ability: "inferno", damage: 17.0 },
+        ],
+        unique_drop: "common.items.crafting_ing.animal_misc.tyrant_ember",
+        sound_family: "magmatyrantboss",
+    },
+];
+
+pub fn cave_boss(id: &str) -> Option<&'static CaveBossDef> {
+    CAVE_BOSSES.iter().find(|boss| boss.id == id || boss.mob_id == id)
+}
+
+pub fn cave_boss_for_theme(theme: CaveThemeId) -> Option<&'static CaveBossDef> {
+    CAVE_BOSSES.iter().find(|boss| boss.theme == theme)
+}
+
+/// Lair room centre for a boss in world blocks.
+pub fn cave_boss_lair_center(cave: &CaveThemeDef, boss: &CaveBossDef) -> [i32; 2] {
+    [
+        cave.center[0] + boss.lair_offset[0],
+        cave.center[1] + boss.lair_offset[1],
+    ]
+}
+
+/// Phase index (0..=2) for a boss's current health fraction.
+pub fn boss_phase_for_health(boss: &CaveBossDef, health_fraction: f32) -> usize {
+    let fraction = health_fraction.clamp(0.0, 1.0);
+    boss.phases
+        .iter()
+        .position(|phase| fraction > phase.health_above)
+        .unwrap_or(boss.phases.len() - 1)
+}
+
+/// Per-theme cave hazard: a prop cluster that hurts a player who gets too close.
+#[derive(Clone, Copy, Debug)]
+pub struct CaveHazardDef {
+    pub theme: CaveThemeId,
+    pub id: &'static str,
+    pub name: &'static str,
+    pub block: BlockKind,
+    pub damage: f32,
+    pub effect: &'static str,
+}
+
+pub const CAVE_HAZARDS: [CaveHazardDef; 6] = [
+    CaveHazardDef { theme: CaveThemeId::Moss, id: "spore_pods", name: "Spore Pods", block: BlockKind::MossLight, damage: 2.0, effect: "poison" },
+    CaveHazardDef { theme: CaveThemeId::Crystal, id: "shard_spikes", name: "Shard Spikes", block: BlockKind::CrystalCluster, damage: 5.0, effect: "bleed" },
+    CaveHazardDef { theme: CaveThemeId::FungalGlow, id: "spore_cloud", name: "Spore Cloud", block: BlockKind::MushroomShelf, damage: 3.0, effect: "poison" },
+    CaveHazardDef { theme: CaveThemeId::Ice, id: "black_ice", name: "Black Ice", block: BlockKind::IceSpike, damage: 4.0, effect: "freeze" },
+    CaveHazardDef { theme: CaveThemeId::Lava, id: "ember_vent", name: "Ember Vent", block: BlockKind::LavaCrust, damage: 6.0, effect: "burn" },
+    CaveHazardDef { theme: CaveThemeId::DeepAbyss, id: "void_rift", name: "Void Rift", block: BlockKind::AbyssPillar, damage: 5.0, effect: "drain" },
+];
+
+pub fn cave_hazard(cave_id: &str) -> Option<&'static CaveHazardDef> {
+    let cave = cave_theme(cave_id)?;
+    CAVE_HAZARDS.iter().find(|hazard| hazard.theme == cave.theme)
+}
+
+/// Hazard cluster position in world blocks (inside the cave, away from the entry stair).
+pub fn cave_hazard_pos(cave: &CaveThemeDef) -> [i32; 2] {
+    [cave.center[0] - cave.radius / 2, cave.center[1] + cave.radius / 2]
+}
+
+/// True when a player is inside this cave's hazard cluster.
+pub fn cave_hazard_hurts(cave: &CaveThemeDef, pos: Vec3<f32>) -> Option<&'static CaveHazardDef> {
+    let hp = cave_hazard_pos(cave);
+    let dx = pos.x - hp[0] as f32;
+    let dy = pos.y - hp[1] as f32;
+    if dx * dx + dy * dy <= 9.0 {
+        CAVE_HAZARDS.iter().find(|hazard| hazard.theme == cave.theme)
+    } else {
+        None
+    }
+}
+
+/// Gas pockets in the mines: each hurts a player inside it every second.
+#[derive(Clone, Copy, Debug)]
+pub struct MineGasDef {
+    pub mine_id: &'static str,
+    pub offset: [i32; 2],
+    pub radius: i32,
+    pub damage_per_sec: f32,
+}
+
+pub const MINE_GAS_POCKETS: [MineGasDef; 4] = [
+    MineGasDef { mine_id: "hollowpick_mine", offset: [-6, 0], radius: 2, damage_per_sec: 4.0 },
+    MineGasDef { mine_id: "hollowpick_mine", offset: [4, 0], radius: 2, damage_per_sec: 4.0 },
+    MineGasDef { mine_id: "deepdelver_mine", offset: [-5, 0], radius: 2, damage_per_sec: 5.0 },
+    MineGasDef { mine_id: "deepdelver_mine", offset: [4, 0], radius: 2, damage_per_sec: 5.0 },
+];
+
+pub fn mine_gas_pockets(mine_id: &str) -> impl Iterator<Item = &'static MineGasDef> {
+    MINE_GAS_POCKETS.iter().filter(move |gas| gas.mine_id == mine_id)
+}
+
+/// Gas damage per second at a world position, if the player stands in a pocket.
+pub fn mine_gas_damage_at(mine: &MineDef, pos: Vec3<f32>) -> Option<f32> {
+    for gas in mine_gas_pockets(mine.id) {
+        let gx = mine.center[0] as f32 + gas.offset[0] as f32 + 0.5;
+        let gy = mine.center[1] as f32 + gas.offset[1] as f32 + 0.5;
+        let dx = pos.x - gx;
+        let dy = pos.y - gy;
+        if dx * dx + dy * dy <= (gas.radius as f32 + 0.5).powi(2) {
+            return Some(gas.damage_per_sec);
+        }
+    }
+    None
+}
+
+/// All foreman hand-in quests. The first row is the foreman's main job.
+pub const FOREMAN_HANDINS: [ForemanJobDef; 3] = [
+    ForemanJobDef {
+        id: "coal_run",
+        title: "Coal for the Forge",
+        gather_item: "common.items.mineral.ore.coal",
+        gather_count: 4,
+        reward_item: "common.items.mineral.ingot.iron",
+        reward_count: 2,
+    },
+    ForemanJobDef {
+        id: "iron_run",
+        title: "Iron for the Rails",
+        gather_item: "common.items.mineral.ore.iron",
+        gather_count: 6,
+        reward_item: "common.items.mineral.ingot.steel",
+        reward_count: 2,
+    },
+    ForemanJobDef {
+        id: "gem_run",
+        title: "Gems for the Lamp Room",
+        gather_item: "common.items.mineral.gem.topaz",
+        gather_count: 2,
+        reward_item: "common.items.utility.coins",
+        reward_count: 40,
+    },
+];
+
+/// Block kind of the collapsed tunnel plug. It is breakable by a pickaxe.
+pub const COLLAPSED_TUNNEL_BLOCK: BlockKind = BlockKind::SkyStone;
+
+/// First feature of a kind on an island.
+pub fn island_feature(
+    island_id: &str,
+    kind: IslandFeatureKind,
+) -> Option<&'static IslandFeatureDef> {
+    island_features(island_id).find(|feature| feature.kind == kind)
+}
+
+/// World columns of the three wind rune pillars for an island's cache.
+pub fn cache_puzzle_pillars(island: &SkyIslandDef, feature: &IslandFeatureDef) -> [[i32; 2]; 3] {
+    let p = feature_pos(island, feature);
+    [[p[0] - 2, p[1] + 2], [p[0], p[1] + 3], [p[0] + 2, p[1] + 2]]
+}
+
+/// World blocks of the stone doorway plug that hides the cache chest.
+pub fn cache_plug_blocks(island: &SkyIslandDef, feature: &IslandFeatureDef) -> [[i32; 3]; 2] {
+    let p = feature_pos(island, feature);
+    [
+        [p[0], p[1], island.altitude],
+        [p[0], p[1], island.altitude + 1],
+    ]
+}
+
+/// World position of a mine gas pocket centre.
+pub fn mine_gas_pos(mine: &MineDef, gas: &MineGasDef) -> [i32; 2] {
+    [
+        mine.center[0] + gas.offset[0],
+        mine.center[1] + gas.offset[1],
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2486,7 +3088,7 @@ mod tests {
             assert!(mob.entity_config.starts_with("common.entity.sky_caves."));
             assert!(mob.loot_table.starts_with("common.loot_tables.creature.sky_caves."));
         }
-        assert_eq!(SKY_MOBS.len(), 22);
+        assert_eq!(SKY_MOBS.len(), 29);
         for rule in SKY_LIFE_RULES {
             let row = sky_mob(rule.mob_id).expect("sky life mob row");
             assert_eq!(row.kind, SkyMobKind::SkyLife);
