@@ -30,6 +30,10 @@ pub struct PirateIslandLayout {
     pub hoard_room: Aabb<i32>,
     pub hoard_door: Vec3<i32>,
     pub beached_ship: Aabb<i32>,
+    pub tavern: Aabb<i32>,
+    pub captain_pos: Vec3<i32>,
+    pub recruit_positions: [Vec3<i32>; 4],
+    pub moored_boats: [Aabb<i32>; 2],
 }
 
 impl PirateIslandLayout {
@@ -60,6 +64,27 @@ impl PirateIslandLayout {
                 min: c.with_z(base) + Vec3::new(13, -27, 1),
                 max: c.with_z(base) + Vec3::new(31, -21, 8),
             },
+            tavern: Aabb {
+                min: c.with_z(base) + Vec3::new(16, 2, 1),
+                max: c.with_z(base) + Vec3::new(28, 10, 8),
+            },
+            captain_pos: c.with_z(base) + Vec3::new(22, 6, 1),
+            recruit_positions: [
+                c.with_z(base) + Vec3::new(17, 12, 1),
+                c.with_z(base) + Vec3::new(20, 12, 1),
+                c.with_z(base) + Vec3::new(23, 12, 1),
+                c.with_z(base) + Vec3::new(26, 12, 1),
+            ],
+            moored_boats: [
+                Aabb {
+                    min: c.with_z(base) + Vec3::new(-34, -8, -1),
+                    max: c.with_z(base) + Vec3::new(-28, -4, 2),
+                },
+                Aabb {
+                    min: c.with_z(base) + Vec3::new(-34, 3, -1),
+                    max: c.with_z(base) + Vec3::new(-28, 7, 2),
+                },
+            ],
         }
     }
 }
@@ -202,6 +227,27 @@ impl Structure for PirateHideout {
         }
         painter.sprite(layout.jetty_end.with_z(base + 2), SpriteKind::Lantern);
         painter.sprite(layout.jetty_start.with_z(base + 2), SpriteKind::Lantern);
+
+        // 3b. Two small pirate boats moored beside the jetty in the cove.
+        for boat in &layout.moored_boats {
+            painter.aabb(*boat).fill(dark_wood.clone());
+            painter
+                .aabb(Aabb {
+                    min: boat.min + Vec3::new(1, 1, 1),
+                    max: boat.max - Vec3::new(1, 1, 0),
+                })
+                .fill(wood.clone());
+            let mast = Vec3::new(boat.min.x + 3, boat.min.y + 2, base);
+            painter
+                .line(mast, mast + Vec3::new(0, 0, 8), 0.8)
+                .fill(dark_wood.clone());
+            painter
+                .aabb(Aabb {
+                    min: mast + Vec3::new(-1, 0, 3),
+                    max: mast + Vec3::new(2, 0, 7),
+                })
+                .fill(sail.clone());
+        }
 
         // 4. Palisade around the fort and hoard yard, with a west gate gap.
         let pmin = layout.palisade.min;
@@ -404,6 +450,68 @@ impl Structure for PirateHideout {
         painter.sprite(hmin.with_z(hz + 5) + Vec3::new(2, 2, 0), SpriteKind::WallLampSmall);
         painter.sprite(hmin.with_z(hz + 5) + Vec3::new(7, 7, 0), SpriteKind::WallLampSmall);
 
+        // 6b. Pirate tavern east of the fort: bar, tables, lanterns and the
+        // captain's corner. Recruits wait outside the door.
+        let tmin = layout.tavern.min.xy();
+        let tmax = layout.tavern.max.xy();
+        let tz = base + 1;
+        let t_top = layout.tavern.max.z + 1;
+        painter
+            .aabb(Aabb {
+                min: tmin.with_z(tz),
+                max: tmax.with_z(tz + 1),
+            })
+            .fill(stone_dark.clone());
+        painter
+            .aabb(Aabb {
+                min: tmin.with_z(tz + 1),
+                max: tmax.with_z(t_top),
+            })
+            .fill(wood.clone());
+        painter
+            .aabb(Aabb {
+                min: (tmin + 1).with_z(tz + 1),
+                max: (tmax - 1).with_z(t_top),
+            })
+            .clear();
+        // Door gap on the south wall facing the recruit post.
+        for dx in 4..7 {
+            painter
+                .aabb(Aabb {
+                    min: Vec2::new(tmin.x + dx, tmax.y - 1).with_z(tz + 1),
+                    max: Vec2::new(tmin.x + dx + 1, tmax.y).with_z(tz + 4),
+                })
+                .clear();
+        }
+        // Roof and a small sign post.
+        painter
+            .aabb(Aabb {
+                min: tmin.with_z(t_top),
+                max: tmax.with_z(t_top + 1),
+            })
+            .fill(dark_wood.clone());
+        // Bar counter and barrels inside.
+        painter
+            .aabb(Aabb {
+                min: (tmin + Vec2::new(2, 2)).with_z(tz + 1),
+                max: (tmin + Vec2::new(8, 3)).with_z(tz + 2),
+            })
+            .fill(dark_wood.clone());
+        for (bx, by) in [(2, 6), (7, 6), (10, 2)] {
+            painter.sprite(
+                (tmin + Vec2::new(bx, by)).with_z(tz + 1),
+                SpriteKind::Barrel,
+            );
+        }
+        painter.sprite((tmin + Vec2::new(4, 5)).with_z(tz + 1), SpriteKind::Crate);
+        painter.sprite(tmin.with_z(tz + 4) + Vec3::new(1, 1, 0), SpriteKind::WallLampSmall);
+        painter.sprite(
+            tmin.with_z(tz + 4) + Vec3::new(10, 7, 0),
+            SpriteKind::WallLampSmall,
+        );
+        // Captain's table and lantern in the north-east corner.
+        painter.sprite(layout.captain_pos - Vec3::new(2, 0, 0), SpriteKind::Lantern);
+
         // 7. Beached pirate ship on the south-east shore.
         let smin = layout.beached_ship.min.xy();
         let smax = layout.beached_ship.max.xy();
@@ -462,11 +570,21 @@ impl Structure for PirateHideout {
             "common.entity.spot.pirate",
             "common.entity.spot.buccaneer",
             "common.entity.bosses.pirate_king",
+            "common.entity.navy.pirate_captain",
+            "common.entity.spot.pirate",
+            "common.entity.village.bowman",
+            "common.entity.village.guard",
+            "common.entity.spot.witch_dark",
         ];
         let spawn_positions = [
             Vec2::new(fmin.x + 9, fmin.y + 10).with_z(fz + 1),
             (layout.beached_ship.min.xy() + Vec2::new(6, -2)).with_z(base + 1),
             layout.hoard_door.with_z(layout.hoard_door.z + 1) - Vec3::new(2, 0, 0),
+            layout.captain_pos,
+            layout.recruit_positions[0],
+            layout.recruit_positions[1],
+            layout.recruit_positions[2],
+            layout.recruit_positions[3],
         ];
         for (asset, pos) in deps.into_iter().zip(spawn_positions) {
             painter.spawn(
@@ -521,6 +639,22 @@ mod tests {
         assert!(bounds.contains_point(layout.fort.max.xy()));
         assert!(bounds.contains_point(layout.hoard_room.max.xy()));
         assert!(bounds.contains_point(layout.beached_ship.max.xy()));
+        // Tavern, captain, recruits and moored boats are real parts inside the plot.
+        assert!(bounds.contains_point(layout.tavern.min.xy()));
+        assert!(bounds.contains_point(layout.tavern.max.xy()));
+        assert!(bounds.contains_point(layout.captain_pos.xy()));
+        assert!(layout.captain_pos.x > layout.tavern.min.x);
+        assert!(layout.captain_pos.x < layout.tavern.max.x);
+        assert!(layout.captain_pos.y > layout.tavern.min.y);
+        assert!(layout.captain_pos.y < layout.tavern.max.y);
+        for pos in layout.recruit_positions {
+            assert!(bounds.contains_point(pos.xy()));
+        }
+        for boat in layout.moored_boats {
+            assert!(bounds.contains_point(boat.min.xy()));
+            assert!(bounds.contains_point(boat.max.xy()));
+            assert!(boat.max.x < layout.jetty_start.x);
+        }
         // Hoard room is behind its guarded door and east of the fort.
         assert!(layout.hoard_door.x == layout.hoard_room.min.x);
         assert!(layout.hoard_door.y > layout.hoard_room.min.y && layout.hoard_door.y < layout.hoard_room.max.y);

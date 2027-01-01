@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// A deep-water kraken that attacks ships and crews in deep water.
+(
+    name: Translate("name-custom-navy-kraken"),
+    body: RandomWith("dagon"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.navy.kraken"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)
