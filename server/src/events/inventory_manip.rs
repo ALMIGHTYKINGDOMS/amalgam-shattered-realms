@@ -20,8 +20,8 @@ use common::{
     consts::MAX_PICKUP_RANGE,
     event::{
         BuffEvent, ChangeBodyEvent, ChangeStanceEvent, CreateItemDropEvent, CreateObjectEvent,
-        DeleteEvent, EmitExt, HealthChangeEvent, InventoryManipEvent, PoiseChangeEvent,
-        TamePetEvent,
+        CreateShipEvent, DeleteEvent, EmitExt, HealthChangeEvent, InventoryManipEvent,
+        PoiseChangeEvent, TamePetEvent,
     },
     event_emitters, match_some,
     mounting::VolumePos,
@@ -86,6 +86,7 @@ event_emitters! {
         change_body: ChangeBodyEvent,
         outcome: Outcome,
         stance: ChangeStanceEvent,
+        create_ship: CreateShipEvent,
     }
 }
 #[derive(SystemData)]
@@ -804,6 +805,47 @@ impl ServerEvent for InventoryManipEvent {
                                         }
 
                                         Some(InventoryUpdateEvent::Consumed((&item).into()))
+                                    },
+                                    ItemKind::Utility {
+                                        kind: item::Utility::Boat,
+                                        ..
+                                    } => {
+                                        let boat = item
+                                            .item_definition_id()
+                                            .itemdef_id()
+                                            .and_then(common::ocean::boat_by_item_id);
+                                        let placed = boat.and_then(|boat| {
+                                            let pos = data.positions.get(entity)?.0;
+                                            let below = pos.map(|e| e.floor() as i32);
+                                            let in_water = data
+                                                .terrain
+                                                .get(below)
+                                                .ok()
+                                                .is_some_and(|block| {
+                                                    block.kind() == common::terrain::BlockKind::Water
+                                                });
+                                            if !in_water {
+                                                return None;
+                                            }
+                                            common::ocean::place_boat(
+                                                boat.item_id.as_str(),
+                                                pos + Vec3::unit_z(),
+                                                4.0,
+                                            )
+                                        });
+                                        if let Some(placed) = placed {
+                                            emitters.emit(CreateShipEvent {
+                                                pos: comp::Pos(placed.pos),
+                                                ori: placed.ori,
+                                                ship: placed.ship,
+                                                rtsim_actor: None,
+                                                driver: None,
+                                            });
+                                            Some(InventoryUpdateEvent::Consumed((&item).into()))
+                                        } else {
+                                            let _ = inventory.insert_or_stack_at(slot, item);
+                                            Some(InventoryUpdateEvent::Used)
+                                        }
                                     },
                                     ItemKind::Utility {
                                         kind: item::Utility::Collar,

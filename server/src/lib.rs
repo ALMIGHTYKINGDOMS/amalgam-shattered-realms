@@ -408,6 +408,7 @@ impl Server {
             common::survival::SurvivalStore::load_from(data_dir.join("survival.json")),
         );
         state.ecs_mut().insert(sys::play::PlayStore::default());
+        state.ecs_mut().insert(sys::ocean::OceanState::default());
         state
             .ecs_mut()
             .insert(sys::villagers::VillagerStore::load_from(data_dir.join("villagers.json")));
