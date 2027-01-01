@@ -82,14 +82,14 @@ impl<'a> System<'a> for Sys {
             };
             let state = faiths.state(player.uuid());
             if let Some(curse) = state.active_curse() {
-                apply_if_missing(buffs, curse, now);
+                apply_if_missing(&mut buffs, curse, now);
             } else if let Some(blessing) = state.active_blessing() {
-                apply_if_missing(buffs, blessing, now);
+                apply_if_missing(&mut buffs, blessing, now);
             }
             if scan_shrines
                 && let Some(god) = shrine_near(pos.0, &terrain)
             {
-                apply_if_missing(buffs, god.blessing(), now);
+                apply_if_missing(&mut buffs, god.blessing(), now);
             }
         }
     }
