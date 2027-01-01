@@ -32,6 +32,8 @@ pub struct NavyManager {
     tick_clock: f32,
     seed: u64,
     next_raid_day: u64,
+    /// Kingdoms whose harbour town workers were already queued for spawn.
+    spawned_harbours: Vec<Uuid>,
 }
 
 impl Default for NavyManager {
@@ -47,6 +49,7 @@ impl NavyManager {
             tick_clock: 0.0,
             seed: 0x9e37_79b9_7f4a_7c15,
             next_raid_day: PIRATE_RAID_INTERVAL,
+            spawned_harbours: Vec::new(),
         }
     }
 
@@ -223,6 +226,25 @@ impl NavyManager {
                 );
             }
         }
+        // Harbour towns spawn their named workers once per coastal kingdom.
+        let coastal: Vec<Uuid> = kingdoms
+            .kingdoms()
+            .iter()
+            .filter(|kingdom| harbour_of(kingdom).is_some())
+            .map(|kingdom| kingdom.id)
+            .collect();
+        for kingdom_id in coastal {
+            if self.spawned_harbours.contains(&kingdom_id) {
+                continue;
+            }
+            let Some(kingdom) = kingdoms.kingdom_by_id(kingdom_id) else {
+                continue;
+            };
+            if self.state.spawn_harbour_town(kingdom).is_some() {
+                self.spawned_harbours.push(kingdom_id);
+            }
+        }
+
         // Pirate raids run while the seas are not calm.
         if day >= self.next_raid_day && !self.state.seas_are_calm(day) {
             if let Some(cove) = self.state.coves.first().map(|cove| cove.id) {
