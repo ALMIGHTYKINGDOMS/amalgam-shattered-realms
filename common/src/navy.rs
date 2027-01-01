@@ -195,6 +195,53 @@ impl ShipKind {
     }
 }
 
+/// Sub-commands of the player `/ship` command.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShipCommand {
+    Build(ShipKind),
+    Cancel,
+    Patrol(Option<String>),
+    Blockade(Option<String>),
+    Escort(Option<String>),
+    Board(Option<String>),
+    Help,
+}
+
+pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort or /ship board.";
+
+/// Parse the arguments after `/ship`. Empty arguments show the usage help.
+pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
+    let Some(action) = args.first() else {
+        return Ok(ShipCommand::Help);
+    };
+    let rest = args.get(1).map(String::as_str).filter(|s| !s.is_empty());
+    match action.to_ascii_lowercase().as_str() {
+        "help" => Ok(ShipCommand::Help),
+        "build" => {
+            let Some(kind_arg) = rest else {
+                return Err("Which ship? Use /ship build sloop, trade_cog or warship.".to_string());
+            };
+            let id = kind_arg.to_ascii_lowercase().replace('-', "_").replace(' ', "_");
+            let kind = match id.as_str() {
+                "tradecog" | "cog" => Some(ShipKind::TradeCog),
+                other => ShipKind::from_id(other),
+            }
+            .ok_or_else(|| {
+                format!("Unknown ship '{kind_arg}'. Use sloop, trade_cog or warship.")
+            })?;
+            Ok(ShipCommand::Build(kind))
+        },
+        "cancel" => Ok(ShipCommand::Cancel),
+        "patrol" => Ok(ShipCommand::Patrol(rest.map(str::to_owned))),
+        "blockade" => Ok(ShipCommand::Blockade(rest.map(str::to_owned))),
+        "escort" => Ok(ShipCommand::Escort(rest.map(str::to_owned))),
+        "board" => Ok(ShipCommand::Board(rest.map(str::to_owned))),
+        other => Err(format!(
+            "Unknown ship action '{other}'. {SHIP_COMMAND_USAGE}"
+        )),
+    }
+}
+
 /// Who owns a ship.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ShipClass {
@@ -532,13 +579,165 @@ pub fn floating_cargo_for(kind: ShipKind, class: ShipClass) -> Vec<CargoStack> {
 }
 
 /// Why a ship cannot be crafted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShipyardError {
     NoHarbour,
     NotEnoughCoins { need: u64 },
     MissingGoods { item: &'static str, need: u32 },
     HarbourBlockaded,
     FleetFull,
+}
+
+impl ShipyardError {
+    /// Short player-readable reason, used in chat replies and the UI.
+    pub fn player_text(self) -> String {
+        match self {
+            ShipyardError::NoHarbour => {
+                "You need a Shipyard or Fishing Dock in your kingdom first.".to_string()
+            },
+            ShipyardError::NotEnoughCoins { need } => {
+                format!("The treasury needs {need} coins for this ship.")
+            },
+            ShipyardError::MissingGoods { item, need } => {
+                let short = item.rsplit('.').next().unwrap_or(item).replace('_', " ");
+                format!("The storehouse needs {need} x {short} for this ship.")
+            },
+            ShipyardError::HarbourBlockaded => {
+                "Your harbour is blockaded. Break the blockade first.".to_string()
+            },
+            ShipyardError::FleetFull => {
+                format!("Your fleet is full ({MAX_FLEET_SHIPS} ships).")
+            },
+        }
+    }
+}
+
+/// True when the block is a placed Shipyard town building.
+pub fn is_shipyard_block(block: crate::terrain::Block) -> bool {
+    TownBuildingKind::from_block(block) == Some(TownBuildingKind::Shipyard)
+}
+
+/// One ship offered at a shipyard.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShipyardOffer {
+    pub kind: ShipKind,
+    pub coins: u64,
+    pub goods: Vec<CargoStack>,
+    pub can_build: bool,
+    /// Why this ship cannot be built right now, if it cannot.
+    pub reason: Option<String>,
+}
+
+/// Everything the shipyard screen needs: treasury, harbour and all offers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShipyardView {
+    pub has_kingdom: bool,
+    pub treasury: u64,
+    pub has_harbour: bool,
+    pub fleet_size: usize,
+    pub max_fleet: usize,
+    pub offers: Vec<ShipyardOffer>,
+}
+
+/// Build the shipyard menu view for a kingdom (or None when the player has no
+/// kingdom). `fleet_size` counts the ships owned by this kingdom.
+pub fn shipyard_view(kingdom: Option<&Kingdom>, fleet_size: usize) -> ShipyardView {
+    let Some(kingdom) = kingdom else {
+        return shipyard_view_from_parts(None, 0, &BTreeMap::new(), 0, false);
+    };
+    shipyard_view_from_parts(
+        Some(&kingdom.name),
+        kingdom.treasury,
+        &kingdom.storehouse,
+        fleet_size,
+        harbour_of(kingdom).is_some(),
+    )
+}
+
+/// Build the shipyard menu view from cached kingdom fields. The client uses
+/// this with a `KingdomView` so the menu can show costs and the treasury check.
+pub fn shipyard_view_from_parts(
+    kingdom_name: Option<&str>,
+    treasury: u64,
+    storehouse: &BTreeMap<String, u64>,
+    fleet_size: usize,
+    has_harbour: bool,
+) -> ShipyardView {
+    let offers = ShipKind::ALL
+        .into_iter()
+        .map(|kind| {
+            let goods = kind
+                .build_goods()
+                .iter()
+                .map(|(item, amount)| CargoStack {
+                    item: (*item).to_string(),
+                    amount: *amount,
+                })
+                .collect::<Vec<_>>();
+            let (can_build, reason) = match kingdom_name {
+                None => (false, Some("Join or found a kingdom first.".to_string())),
+                Some(_) => {
+                    let check = if has_harbour {
+                        shipyard_check_parts(treasury, storehouse, kind, fleet_size)
+                    } else {
+                        Err(ShipyardError::NoHarbour)
+                    };
+                    (check.is_ok(), check.err().map(ShipyardError::player_text))
+                }
+            };
+            ShipyardOffer {
+                kind,
+                coins: kind.build_coins(),
+                goods,
+                can_build,
+                reason,
+            }
+        })
+        .collect();
+    ShipyardView {
+        has_kingdom: kingdom_name.is_some(),
+        treasury,
+        has_harbour,
+        fleet_size,
+        max_fleet: MAX_FLEET_SHIPS,
+        offers,
+    }
+}
+
+/// Check fleet size, coins and goods for building a ship.
+pub fn shipyard_check_parts(
+    treasury: u64,
+    storehouse: &BTreeMap<String, u64>,
+    kind: ShipKind,
+    fleet_size: usize,
+) -> Result<(), ShipyardError> {
+    if fleet_size >= MAX_FLEET_SHIPS {
+        return Err(ShipyardError::FleetFull);
+    }
+    if treasury < kind.build_coins() {
+        return Err(ShipyardError::NotEnoughCoins {
+            need: kind.build_coins(),
+        });
+    }
+    for (item, need) in kind.build_goods() {
+        let have = storehouse.get(*item).copied().unwrap_or(0);
+        if have < u64::from(*need) {
+            return Err(ShipyardError::MissingGoods { item, need: *need });
+        }
+    }
+    Ok(())
+}
+
+/// Check all conditions for building `kind` without changing anything.
+pub fn shipyard_check(
+    kingdom: &Kingdom,
+    kind: ShipKind,
+    fleet_size: usize,
+) -> Result<(), ShipyardError> {
+    if harbour_of(kingdom).is_none() {
+        return Err(ShipyardError::NoHarbour);
+    }
+    shipyard_check_parts(kingdom.treasury, &kingdom.storehouse, kind, fleet_size)
 }
 
 /// A harbour is a completed fishing dock or shipyard in a kingdom claim.
@@ -561,24 +760,7 @@ pub fn craft_ship(
     day: u64,
 ) -> Result<Ship, ShipyardError> {
     let harbour = harbour_of(kingdom).ok_or(ShipyardError::NoHarbour)?;
-    if fleet_size >= MAX_FLEET_SHIPS {
-        return Err(ShipyardError::FleetFull);
-    }
-    if kingdom.treasury < kind.build_coins() {
-        return Err(ShipyardError::NotEnoughCoins {
-            need: kind.build_coins(),
-        });
-    }
-    for (item, need) in kind.build_goods() {
-        let have = kingdom
-            .storehouse
-            .get(*item)
-            .copied()
-            .unwrap_or(0);
-        if have < u64::from(*need) {
-            return Err(ShipyardError::MissingGoods { item, need: *need });
-        }
-    }
+    shipyard_check(kingdom, kind, fleet_size)?;
     kingdom.treasury -= kind.build_coins();
     for (item, need) in kind.build_goods() {
         if let Some(have) = kingdom.storehouse.get_mut(*item) {
@@ -1308,6 +1490,196 @@ impl NavyState {
 
     pub fn career(&self, player: Uuid) -> Option<&NavalCareer> {
         self.careers.iter().find(|career| career.player == player)
+    }
+
+    /// Number of ships owned by one kingdom (excluding trade cogs and ghost
+    /// ships for the fleet cap, like the shipyard check).
+    pub fn kingdom_fleet_size(&self, kingdom_id: Uuid) -> usize {
+        self.ships
+            .iter()
+            .filter(|ship| {
+                ship.owner == Some(kingdom_id)
+                    && ship.kind != ShipKind::TradeCog
+                    && ship.class != ShipClass::Ghost
+            })
+            .count()
+    }
+
+    /// Find a kingdom ship by id, name, kind or default to the newest one.
+    pub fn owned_ship_id(&self, kingdom_id: Uuid, query: Option<&str>) -> Option<Uuid> {
+        if let Some(query) = query {
+            if let Ok(id) = Uuid::parse_str(query) {
+                return self
+                    .ships
+                    .iter()
+                    .find(|ship| ship.id == id && ship.owner == Some(kingdom_id))
+                    .map(|ship| ship.id);
+            }
+        }
+        self.ships
+            .iter()
+            .rev()
+            .filter(|ship| {
+                ship.owner == Some(kingdom_id)
+                    && ship.is_afloat()
+                    && ship.class != ShipClass::Trade
+            })
+            .find(|ship| {
+                query.is_none_or(|query| {
+                    let query = query.to_ascii_lowercase();
+                    ship.id.to_string().starts_with(&query)
+                        || ship.name.to_ascii_lowercase().contains(&query)
+                        || ship.kind.id() == query
+                })
+            })
+            .map(|ship| ship.id)
+    }
+
+    /// Order a kingdom ship to sail a square patrol loop around its position.
+    pub fn order_patrol(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+    ) -> Result<(Uuid, Uuid), String> {
+        let ship_id = self
+            .owned_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to patrol with.".to_string())?;
+        let pos = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?.pos;
+        let waypoints = vec![
+            pos,
+            pos + Vec2::new(48.0, 0.0),
+            pos + Vec2::new(48.0, 48.0),
+            pos + Vec2::new(0.0, 48.0),
+        ];
+        let route_id = self
+            .set_patrol(kingdom_id, ship_id, waypoints)
+            .ok_or_else(|| "Could not set the patrol route.".to_string())?;
+        Ok((ship_id, route_id))
+    }
+
+    /// Cancel the kingdom's latest naval order (blockade, patrol or trade
+    /// voyage). Returns a short description of what was cancelled.
+    pub fn cancel_latest_order(&mut self, kingdom_id: Uuid) -> Option<String> {
+        if let Some(blockade) = self
+            .blockades
+            .iter_mut()
+            .rev()
+            .find(|blockade| blockade.blockading_kingdom == kingdom_id && !blockade.lifted)
+        {
+            blockade.lifted = true;
+            return Some(format!(
+                "Blockade of the port at {}, {} lifted.",
+                blockade.port.x as i32, blockade.port.y as i32
+            ));
+        }
+        if let Some(index) = self
+            .patrols
+            .iter()
+            .rposition(|patrol| patrol.kingdom_id == kingdom_id)
+        {
+            let patrol = self.patrols.remove(index);
+            if let Some(ship) = self.ship_mut(patrol.ship_id) {
+                ship.route.clear();
+                ship.route_index = 0;
+                ship.state = ShipState::Docked;
+                ship.docked_at = Some(ship.pos);
+            }
+            return Some("Patrol cancelled. Ship is docked.".to_string());
+        }
+        if let Some(voyage) = self
+            .voyages
+            .iter_mut()
+            .rev()
+            .find(|voyage| voyage.origin == kingdom_id && !voyage.settled && voyage.paid == 0)
+        {
+            voyage.settled = true;
+            voyage.escort = None;
+            return Some("Trade voyage cancelled.".to_string());
+        }
+        None
+    }
+
+    /// Assign a kingdom ship as escort to its newest active trade voyage.
+    pub fn assign_escort(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+    ) -> Result<(Uuid, Uuid), String> {
+        let ship_id = self
+            .owned_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to escort with.".to_string())?;
+        let voyage = self
+            .voyages
+            .iter_mut()
+            .rev()
+            .find(|voyage| {
+                (voyage.origin == kingdom_id || voyage.destination == kingdom_id)
+                    && !voyage.settled
+                    && voyage.paid == 0
+            })
+            .ok_or_else(|| "No active trade voyage to escort.".to_string())?;
+        voyage.escort = Some(ship_id);
+        Ok((voyage.id, ship_id))
+    }
+
+    /// Grapple and board the nearest pirate or ghost ship within boarding
+    /// range of a kingdom ship, then fight rounds until the action ends.
+    pub fn board_nearest(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+        seed: &mut u64,
+    ) -> Result<BoardingResult, String> {
+        let ship_id = self
+            .owned_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to board from.".to_string())?;
+        let own_pos = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?.pos;
+        let target_id = self
+            .ships
+            .iter()
+            .filter(|ship| {
+                ship.id != ship_id
+                    && matches!(ship.class, ShipClass::Pirate | ShipClass::Ghost)
+                    && ship.is_afloat()
+            })
+            .filter(|ship| (ship.pos - own_pos).magnitude() <= BOARDING_RANGE)
+            .min_by(|a, b| {
+                (a.pos - own_pos)
+                    .magnitude()
+                    .partial_cmp(&(b.pos - own_pos).magnitude())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|ship| ship.id)
+            .ok_or_else(|| {
+                format!(
+                    "No pirate or ghost ship within boarding range ({BOARDING_RANGE} blocks)."
+                )
+            })?;
+        let action_id = self
+            .grapple(ship_id, target_id)
+            .ok_or_else(|| "Could not grapple the enemy ship.".to_string())?;
+        let party_size = self
+            .ship(ship_id)
+            .map(|ship| ship.crew.len().saturating_sub(1).max(1))
+            .unwrap_or(1);
+        self.board(action_id, party_size)
+            .ok_or_else(|| "No boarding party could cross the deck.".to_string())?;
+        let mut result = None;
+        for _ in 0..16 {
+            let Some(round) = self.boarding_round(action_id, seed) else {
+                break;
+            };
+            result = Some(round);
+            let finished = self
+                .boarding_actions
+                .iter()
+                .find(|action| action.id == action_id)
+                .is_some_and(|action| action.finished);
+            if finished {
+                break;
+            }
+        }
+        result.ok_or_else(|| "Boarding did not start.".to_string())
     }
 
     /// Order a ship to patrol the given route. A route needs at least two
@@ -2781,6 +3153,76 @@ mod tests {
     }
 
     #[test]
+    fn spawn_queues_cover_ships_crew_cargo_and_night_creatures() {
+        let mut state = NavyState::new();
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Trade,
+            "Merchant".into(),
+            Vec2::new(20.0, 20.0),
+        );
+        ship.crew = default_crew(ShipKind::TradeCog);
+        ship.cargo = vec![CargoStack {
+            item: "common.items.log.wood".into(),
+            amount: 6,
+        }];
+        let ship_id = state.add_ship(ship);
+        assert!(state
+            .pending_ship_spawns
+            .iter()
+            .any(|spawn| spawn.ship_id == ship_id && spawn.kind == ShipKind::TradeCog));
+        assert!(state
+            .pending_npc_spawns
+            .iter()
+            .any(|spawn| spawn.npc == NavalNpcKind::NavyCaptain));
+
+        // A sinking ship queues its cargo as real item drops.
+        state.ship_mut(ship_id).unwrap().damage_hull(10_000.0);
+        let dropped = state.tick_sinking(SINK_SECONDS + 1.0);
+        assert_eq!(dropped.len(), 1);
+        assert!(state.pending_item_drops.iter().any(|drop| drop
+            .items
+            .iter()
+            .any(|stack| stack.item == "common.items.log.wood")));
+
+        // Night in fog near deep water queues ghost ship, mermaid and serpent
+        // NPC spawns through the same runtime queue.
+        let mut night = NavyState::new();
+        let player = Uuid::new_v4();
+        let mut seed = 123u64;
+        night.add_ship(Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Watcher".into(),
+            Vec2::new(0.0, 0.0),
+        ));
+        night.pending_npc_spawns.clear();
+        night.tick_night_encounters(
+            NIGHT_ENCOUNTER_INTERVAL + 1.0,
+            SeaConditions {
+                time_of_day: 0.0,
+                fog: true,
+                deep_water: true,
+            },
+            Some((player, Vec2::new(0.0, 0.0))),
+            &mut seed,
+        );
+        for npc in [
+            NavalNpcKind::GhostShip,
+            NavalNpcKind::Mermaid,
+            NavalNpcKind::SeaSerpent,
+        ] {
+            assert!(
+                night.pending_npc_spawns.iter().any(|spawn| spawn.npc == npc),
+                "missing pending spawn for {}",
+                npc.id()
+            );
+        }
+    }
+
+    #[test]
     fn every_naval_npc_has_drops() {
         for npc in NavalNpcKind::ALL {
             let drops = npc.drops();
@@ -2808,6 +3250,311 @@ mod tests {
                 NightEncounterKind::SeaSerpent => NavalNpcKind::SeaSerpent,
             };
             assert!(!npc.drops().is_empty());
+        }
+    }
+
+    #[test]
+    fn ship_and_rank_commands_parse_with_clear_help() {
+        assert_eq!(parse_ship_command(&[]), Ok(ShipCommand::Help));
+        assert_eq!(
+            parse_ship_command(&["build".into(), "sloop".into()]),
+            Ok(ShipCommand::Build(ShipKind::Sloop))
+        );
+        assert_eq!(
+            parse_ship_command(&["build".into(), "trade-cog".into()]),
+            Ok(ShipCommand::Build(ShipKind::TradeCog))
+        );
+        assert_eq!(
+            parse_ship_command(&["build".into(), "WARSHIP".into()]),
+            Ok(ShipCommand::Build(ShipKind::Warship))
+        );
+        assert!(parse_ship_command(&["build".into()]).is_err());
+        assert!(parse_ship_command(&["build".into(), "submarine".into()]).is_err());
+        assert_eq!(parse_ship_command(&["cancel".into()]), Ok(ShipCommand::Cancel));
+        assert_eq!(
+            parse_ship_command(&["patrol".into()]),
+            Ok(ShipCommand::Patrol(None))
+        );
+        assert_eq!(
+            parse_ship_command(&["blockade".into(), "Red".into()]),
+            Ok(ShipCommand::Blockade(Some("Red".into())))
+        );
+        assert_eq!(
+            parse_ship_command(&["escort".into()]),
+            Ok(ShipCommand::Escort(None))
+        );
+        assert_eq!(
+            parse_ship_command(&["board".into()]),
+            Ok(ShipCommand::Board(None))
+        );
+        assert!(parse_ship_command(&["fire".into()]).is_err());
+        assert!(parse_ship_command(&["help".into()]) == Ok(ShipCommand::Help));
+        assert!(SHIP_COMMAND_USAGE.contains("/ship build"));
+    }
+
+    #[test]
+    fn shipyard_view_shows_costs_and_treasury_check() {
+        let mut coastal = kingdom("Coastal", true);
+        fill_storehouse(&mut coastal);
+        let view = shipyard_view(Some(&coastal), 0);
+        assert!(view.has_kingdom && view.has_harbour);
+        assert_eq!(view.treasury, 10_000);
+        assert_eq!(view.offers.len(), 3);
+        for offer in &view.offers {
+            assert!(offer.can_build, "{:?} should be buildable", offer.kind);
+            assert!(offer.coins > 0 && !offer.goods.is_empty());
+            assert_eq!(offer.coins, offer.kind.build_coins());
+            assert!(offer.reason.is_none());
+        }
+        assert_eq!(
+            view.offers
+                .iter()
+                .find(|offer| offer.kind == ShipKind::Warship)
+                .unwrap()
+                .goods
+                .iter()
+                .map(|stack| stack.item.as_str())
+                .collect::<Vec<_>>(),
+            vec!["common.items.log.wood", "common.items.crafting_ing.cloth.linen", "common.items.mineral.ingot.iron"]
+        );
+
+        coastal.treasury = 100;
+        let poor = shipyard_view(Some(&coastal), 0);
+        let warship = poor
+            .offers
+            .iter()
+            .find(|offer| offer.kind == ShipKind::Warship)
+            .unwrap();
+        assert!(!warship.can_build);
+        assert_eq!(
+            warship.reason.as_deref(),
+            Some("The treasury needs 320 coins for this ship.")
+        );
+        let sloop = poor
+            .offers
+            .iter()
+            .find(|offer| offer.kind == ShipKind::Sloop)
+            .unwrap();
+        assert!(sloop.can_build, "sloop is still affordable with 100 coins");
+
+        coastal.treasury = 10_000;
+        coastal.storehouse.insert("common.items.log.wood".into(), 2);
+        let no_goods = shipyard_view(Some(&coastal), 0);
+        let sloop = no_goods
+            .offers
+            .iter()
+            .find(|offer| offer.kind == ShipKind::Sloop)
+            .unwrap();
+        assert!(!sloop.can_build);
+        assert_eq!(
+            sloop.reason.as_deref(),
+            Some("The storehouse needs 12 x wood for this ship.")
+        );
+
+        let full = shipyard_view(Some(&coastal), MAX_FLEET_SHIPS);
+        assert!(full.offers.iter().all(|offer| !offer.can_build));
+        assert!(full.offers[0]
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("fleet is full"));
+
+        let inland = kingdom("Inland", false);
+        let dry = shipyard_view(Some(&inland), 0);
+        assert!(!dry.has_harbour);
+        assert!(dry.offers.iter().all(|offer| !offer.can_build));
+        let no_kingdom = shipyard_view(None, 0);
+        assert!(!no_kingdom.has_kingdom);
+        assert!(no_kingdom.offers.iter().all(|offer| !offer.can_build));
+    }
+
+    #[test]
+    fn shipyard_block_matches_the_placed_shipyard_building() {
+        let shipyard_block = TownBuildingKind::Shipyard.block();
+        assert!(is_shipyard_block(shipyard_block));
+        assert!(!is_shipyard_block(TownBuildingKind::FishingDock.block()));
+        assert!(!is_shipyard_block(TownBuildingKind::Inn.block()));
+    }
+
+    #[test]
+    fn ship_commands_order_cancel_escort_and_board() {
+        let kingdom_id = Uuid::new_v4();
+        let other_id = Uuid::new_v4();
+        let mut state = NavyState::new();
+        let mut patrol_ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Patrol".into(),
+            Vec2::new(10.0, 10.0),
+        );
+        patrol_ship.owner = Some(kingdom_id);
+        let patrol_ship_id = state.add_ship(patrol_ship);
+
+        // /ship patrol gives the newest owned ship a looping route.
+        let (ship_id, route_id) = state.order_patrol(kingdom_id, None).unwrap();
+        assert_eq!(ship_id, patrol_ship_id);
+        assert!(state.patrols.iter().any(|p| p.id == route_id));
+        assert_eq!(state.ship(ship_id).unwrap().route.len(), 4);
+        assert_eq!(
+            state.order_patrol(other_id, None),
+            Err("You have no navy ship to patrol with.".to_string())
+        );
+
+        // /ship escort attaches the ship to the kingdom's newest voyage.
+        let voyage_id = state.start_trade_voyage(
+            kingdom_id,
+            Vec2::new(0.0, 0.0),
+            Uuid::new_v4(),
+            Vec2::new(20.0, 0.0),
+            vec![CargoStack {
+                item: "common.items.log.wood".into(),
+                amount: 4,
+            }],
+            40,
+            None,
+        );
+        let (escorted_voyage, escort_ship) = state.assign_escort(kingdom_id, None).unwrap();
+        assert_eq!(escorted_voyage, voyage_id);
+        assert_eq!(escort_ship, patrol_ship_id);
+        assert_eq!(
+            state.voyages.iter().find(|v| v.id == voyage_id).unwrap().escort,
+            Some(patrol_ship_id)
+        );
+
+        // /ship cancel lifts the newest blockade first, then cancels patrols.
+        let blockade = state
+            .start_blockade(
+                kingdom_id,
+                other_id,
+                Vec2::new(5.0, 5.0),
+                vec![patrol_ship_id],
+                1,
+            )
+            .unwrap();
+        let cancelled = state.cancel_latest_order(kingdom_id).unwrap();
+        assert!(cancelled.contains("Blockade"));
+        assert!(state.blockades.iter().find(|b| b.id == blockade.id).unwrap().lifted);
+        let cancelled = state.cancel_latest_order(kingdom_id).unwrap();
+        assert!(cancelled.contains("Patrol"));
+        assert_eq!(state.ship(patrol_ship_id).unwrap().state, ShipState::Docked);
+        assert!(state.cancel_latest_order(other_id).is_none());
+
+        // /ship board grapples the nearest pirate ship in boarding range.
+        let mut board_state = NavyState::new();
+        let mut own = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Warship,
+            ShipClass::Navy,
+            "Flagship".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        own.owner = Some(kingdom_id);
+        let own_id = board_state.add_ship(own);
+        let mut pirate = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Pirate,
+            "Black Gull".into(),
+            Vec2::new(5.0, 0.0),
+        );
+        pirate.crew = vec![CrewRole::Captain];
+        let pirate_id = board_state.add_ship(pirate);
+        let mut seed = 7u64;
+        let result = board_state.board_nearest(kingdom_id, None, &mut seed).unwrap();
+        assert!(result.attackers_lost <= 1);
+        assert!(
+            board_state
+                .boarding_actions
+                .iter()
+                .any(|a| a.attacker_ship == own_id && a.defender_ship == pirate_id)
+        );
+        // With no enemy in range the command explains why.
+        let mut empty = NavyState::new();
+        let mut lonely = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Lonely".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        lonely.owner = Some(kingdom_id);
+        empty.add_ship(lonely);
+        let mut seed = 1u64;
+        assert!(empty
+            .board_nearest(kingdom_id, None, &mut seed)
+            .unwrap_err()
+            .contains("No pirate or ghost ship within boarding range"));
+    }
+
+    #[test]
+    fn navy_asset_configs_and_loot_tables_load_through_asset_pipeline() {
+        use crate::assets::{AssetExt, Ron};
+        use crate::comp::Item;
+        use crate::generation::EntityConfig;
+        use crate::lottery::{LootSpec, Lottery};
+
+        let navy_entities = [
+            (
+                "common.entity.navy.ghost_ship",
+                "common.loot_tables.navy.ghost_ship",
+            ),
+            ("common.entity.navy.mermaid", "common.loot_tables.navy.mermaid"),
+            (
+                "common.entity.navy.sea_serpent",
+                "common.loot_tables.navy.sea_serpent",
+            ),
+            (
+                "common.entity.bosses.pirate_king",
+                "common.loot_tables.navy.pirate_king",
+            ),
+        ];
+        for (entity, loot_table) in navy_entities {
+            let config_asset = Ron::<EntityConfig>::load(entity)
+                .unwrap_or_else(|e| panic!("could not load {entity}: {e:?}"));
+            let config = config_asset.read();
+            match &config.0.loot {
+                LootSpec::LootTable(table) => assert_eq!(table, loot_table),
+                _ => panic!("{entity} must use loot table {loot_table}"),
+            }
+            let lottery = Lottery::<LootSpec<String>>::load(loot_table)
+                .unwrap_or_else(|e| panic!("could not load {loot_table}: {e:?}"))
+                .read();
+            assert!(
+                lottery.iter().count() >= 2,
+                "{loot_table} must have drop entries"
+            );
+            assert!(lottery.total() > 0.0);
+            for (_weight, spec) in lottery.iter() {
+                match spec {
+                    LootSpec::Item(item) => {
+                        Item::new_from_asset_expect(item);
+                    }
+                    LootSpec::MultiDrop(inner, min, max) => {
+                        assert!(min <= max);
+                        if let LootSpec::Item(item) = inner.as_ref() {
+                            Item::new_from_asset_expect(item);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // Every navy NPC references an entity config that exists and loads.
+        for npc in NavalNpcKind::ALL {
+            Ron::<EntityConfig>::load(npc.entity_config()).unwrap_or_else(|e| {
+                panic!("could not load {} for {}: {e:?}", npc.entity_config(), npc.id())
+            });
+        }
+        // The shipyard block item and all navy drops exist as item assets.
+        for item in [
+            SHIPYARD_BLOCK_ITEM,
+            CREW_RELIC_ITEM,
+            GHOST_SAILS_ITEM,
+            MERMAID_PEARL_ITEM,
+            SERPENT_FANG_ITEM,
+        ] {
+            Item::new_from_asset_expect(item);
         }
     }
 

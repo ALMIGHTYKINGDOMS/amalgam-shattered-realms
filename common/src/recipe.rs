@@ -535,6 +535,12 @@ impl Asset for RecipeBookManifest {
             .cloned()
             .into_inner();
         raw.extend(overworld_raw);
+        // Merge the overworld block library recipes (see overworld_blocks.rs).
+        let overworld_library_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.overworld_library_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(overworld_library_raw);
         // Merge player-built realm portal frame recipes.
         let realm_portals_raw = cache
             .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.realm_portal_recipes")?

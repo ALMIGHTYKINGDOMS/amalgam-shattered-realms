@@ -428,6 +428,7 @@ pub enum ServerChatCommand {
     Players,
     Poise,
     Portal,
+    Rank,
     Region,
     ReloadChunks,
     RemoveLights,
@@ -971,25 +972,18 @@ impl ServerChatCommand {
                 Content::localized("command-set_body_type-desc"),
                 Some(Admin),
             ),
+            ServerChatCommand::Rank => cmd(
+                vec![],
+                Content::localized("command-rank-desc"),
+                None,
+            ),
             ServerChatCommand::Ship => cmd(
                 vec![
-                    Enum(
-                        "kind",
-                        comp::ship::ALL_SHIPS
-                            .iter()
-                            .map(|b| format!("{b:?}"))
-                            .collect(),
-                        Optional,
-                    ),
-                    Boolean(
-                        "Whether the ship should be tethered to the target (or its mount)",
-                        "false".to_string(),
-                        Optional,
-                    ),
-                    Float("destination_degrees_ccw_of_east", 90.0, Optional),
+                    Any("action", Optional),
+                    Any("ship or target", Optional),
                 ],
                 Content::localized("command-ship-desc"),
-                Some(Admin),
+                None,
             ),
             // Uses Message because site names can contain spaces,
             // which would be assumed to be separators otherwise
@@ -1261,6 +1255,7 @@ impl ServerChatCommand {
             ServerChatCommand::Players => "players",
             ServerChatCommand::Poise => "poise",
             ServerChatCommand::Portal => "portal",
+            ServerChatCommand::Rank => "rank",
             ServerChatCommand::ResetRecipes => "reset_recipes",
             ServerChatCommand::Region => "region",
             ServerChatCommand::ReloadChunks => "reload_chunks",
