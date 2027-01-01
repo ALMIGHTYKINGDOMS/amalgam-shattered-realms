@@ -4,6 +4,6 @@ ItemDef(
     kind: Ingredient(
         descriptor: "Ashen Map Fragment",
     ),
-    quality: Rare,
+    quality: High,
     tags: [],
 )

@@ -464,3 +464,7 @@ mythic-mythic-warden-charm = Bridge Warden Charm
 
 mythic-mythic-dragonfire-ingot = Dragonfire Ingot
     .desc = A glowing ingot smelted from dragonfire ore and phoenix ember.
+
+sprite-crafting_ing-animal_misc-colossus_heart = Colossus Heart
+sprite-crafting_ing-animal_misc-rime_core = Rime Core
+sprite-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember

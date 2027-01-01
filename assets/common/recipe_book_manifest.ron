@@ -5249,4 +5249,44 @@
         era: Bronze,
         craft_sprite: Some(CraftingBench),
     ),
+    "velorite_foot": (
+        output: ("common.items.armor.mail.velorite.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "velorite_hand": (
+        output: ("common.items.armor.mail.velorite.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_foot": (
+        output: ("common.items.armor.mail.lodestone.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_hand": (
+        output: ("common.items.armor.mail.lodestone.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
 }
