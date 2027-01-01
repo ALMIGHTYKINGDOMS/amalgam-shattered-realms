@@ -53,8 +53,13 @@ fn every_god_has_shrine_block_blessing_and_bane() {
         let shrine = repo_read(&shrine_rel)
             .unwrap_or_else(|| panic!("missing shrine item asset {shrine_rel}"));
         assert!(shrine.contains("kind: Block("), "{shrine_rel} is not a block item");
+        let color = god.shrine_block().get_color().expect("shrine block color");
         assert!(
-            shrine.contains(&format!("{god_id}", god_id = god.id())),
+            shrine.contains(&format!("({}, {}, {})", color.r, color.g, color.b)),
+            "{shrine_rel} does not place the god's shrine block"
+        );
+        assert!(
+            shrine.to_ascii_lowercase().contains(god.id()),
             "{shrine_rel} does not name its god"
         );
 
