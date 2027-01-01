@@ -143,6 +143,7 @@ impl World {
         report_stage: &(dyn Fn(WorldGenerateStage) + Send + Sync),
     ) -> (Self, IndexOwned) {
         prof_span!("World::generate");
+        let _perf = common::engine::perf::scope(&common::engine::perf::WORLD_GEN);
         // NOTE: Generating index first in order to quickly fail if the color manifest
         // is broken.
         threadpool.install(|| {
@@ -169,17 +170,14 @@ impl World {
                 .values()
                 .map(|site| site.center * TerrainChunkSize::RECT_SIZE.map(|e| e as i32))
                 .collect();
+            let land = Land::from_sim(&sim);
             let overworld_features = std::sync::Arc::new(
-                layer::overworld::plan_overworld_features(
-                    seed,
-                    &Land::from_sim(&sim),
-                    &site_centers,
-                ),
+                layer::overworld::plan_overworld_features(seed, &land, &site_centers),
             );
             let overworld_places = std::sync::Arc::new(
                 layer::overworld_places::plan_overworld_places(
                     seed,
-                    &Land::from_sim(&sim),
+                    &land,
                     &site_centers,
                     &overworld_features,
                 ),

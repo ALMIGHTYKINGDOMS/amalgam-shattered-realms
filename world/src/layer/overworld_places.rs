@@ -603,9 +603,6 @@ pub fn plan_overworld_places(
                     }
                     Vec2::zero()
                 };
-                if kind != PlaceKind::Dock && !footprint_is_dry_land(land, center, radius) {
-                    continue;
-                }
                 if site_centers
                     .iter()
                     .any(|site| !far_enough(center, *site, radius + SITE_CLEARANCE))
