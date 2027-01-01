@@ -41,6 +41,8 @@ pub enum VillagerJob {
     Innkeeper,
     Priest,
     TownCrier,
+    /// The ruler of Hearthwake Capital. Only the capital roster has one.
+    Ruler,
 }
 
 impl VillagerJob {
@@ -60,6 +62,7 @@ impl VillagerJob {
             Self::Innkeeper => "innkeeper",
             Self::Priest => "priest",
             Self::TownCrier => "town_crier",
+            Self::Ruler => "ruler",
         }
     }
 
@@ -77,6 +80,7 @@ impl VillagerJob {
             Self::Innkeeper => "Innkeeper",
             Self::Priest => "Priest",
             Self::TownCrier => "Town Crier",
+            Self::Ruler => "Ruler",
         }
     }
 
@@ -92,6 +96,7 @@ impl VillagerJob {
             Self::Merchant => "common.loadout.village.merchant",
             Self::Priest => "common.loadout.village.alchemist",
             Self::TownCrier => "common.loadout.village.villager",
+            Self::Ruler => "common.loadout.village.guard",
         }
     }
 
@@ -110,6 +115,7 @@ impl VillagerJob {
             Self::Innkeeper => "Rest your feet. A bed and a hot meal are ready.",
             Self::Priest => "May the light keep you on the road.",
             Self::TownCrier => "Hear the news of the realm!",
+            Self::Ruler => "I am the Steward of Hearthwake Reach. Stand tall; the realm is counting on you.",
         }
     }
 
@@ -167,7 +173,7 @@ impl VillagerJob {
                 TradeOffer { item: "common.items.consumable.potion_minor", stock: 6, price: 12 },
                 TradeOffer { item: "common.items.consumable.potion_med", stock: 2, price: 28 },
             ],
-            Self::Guard | Self::TownCrier => &[],
+            Self::Guard | Self::TownCrier | Self::Ruler => &[],
         }
     }
 }
@@ -406,6 +412,8 @@ impl Villager {
     pub fn trades(&self) -> bool {
         !self.goods().is_empty()
     }
+
+    pub fn is_ruler(&self) -> bool { self.job == VillagerJob::Ruler }
 }
 
 const FIRST_NAMES: &[&str] = &[
@@ -544,6 +552,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(q(1, 4), 0),
             VillagerJob::Priest => Vec2::new(0, -q(1, 4)),
             VillagerJob::TownCrier => Vec2::new(0, q(1, 8) + (index as i32 % 2)),
+            VillagerJob::Ruler => Vec2::new(0, 0),
         };
     }
     let layout = info.layout % 3;
@@ -563,6 +572,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => well + Vec2::new(-3, 3),
             VillagerJob::Priest => well + Vec2::new(3, -2),
             VillagerJob::TownCrier => Vec2::new(2, 2),
+            VillagerJob::Ruler => Vec2::new(0, 0),
         },
         PlaceKind::Town => match job {
             VillagerJob::Farmer => Vec2::new(-40, 40),
@@ -577,6 +587,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(27, 27),
             VillagerJob::Priest => Vec2::new(-27, -27),
             VillagerJob::TownCrier => Vec2::new(0, -4),
+            VillagerJob::Ruler => Vec2::new(0, -4),
         },
         PlaceKind::City | PlaceKind::Capital => match job {
             VillagerJob::Farmer => Vec2::new(-30, 30),
@@ -593,6 +604,7 @@ pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32
             VillagerJob::Innkeeper => Vec2::new(12, 12),
             VillagerJob::Priest => Vec2::new(-46, -46),
             VillagerJob::TownCrier => Vec2::new(0, -6),
+            VillagerJob::Ruler => Vec2::new(0, -10),
         },
         PlaceKind::Farmstead => match job {
             VillagerJob::Farmer => Vec2::new(0, 9),
@@ -656,6 +668,11 @@ fn job_roster(info: &PlaceInfo, count: usize) -> Vec<VillagerJob> {
                     extra[(i - VILLAGER_JOBS.len()) % extra.len()]
                 });
             }
+            if info.kind == PlaceKind::Capital {
+                if let Some(first) = jobs.first_mut() {
+                    *first = VillagerJob::Ruler;
+                }
+            }
         },
     }
     jobs.truncate(count);
@@ -689,6 +706,9 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
             if !used_names.insert(name.clone()) {
                 name = format!("{first} {last} {}", i + 1);
                 used_names.insert(name.clone());
+            }
+            if job == VillagerJob::Ruler {
+                name = "Steward of Hearthwake".to_owned();
             }
             let shift = (mix(seed, i as u32 + 99) % 3) as u8;
             let schedule = DaySchedule {
@@ -938,6 +958,9 @@ mod tests {
         let capital_people = plan_residents(capital);
         assert!(capital_people.iter().any(|p| p.job == VillagerJob::TownCrier));
         assert!(capital_people.iter().any(|p| p.job == VillagerJob::Priest));
+        let rulers: Vec<_> = capital_people.iter().filter(|p| p.is_ruler()).collect();
+        assert_eq!(rulers.len(), 1, "capital has one ruler");
+        assert_eq!(rulers[0].name, crate::hearthwake_story::CAPITAL_RULER_TITLE);
     }
 
     #[test]
@@ -963,6 +986,7 @@ mod tests {
         let capital_people = plan_residents(&capital);
         assert!(capital_people.iter().any(|v| v.job == VillagerJob::TownCrier));
         assert!(capital_people.iter().any(|v| v.job == VillagerJob::Priest));
+        assert_eq!(capital_people.iter().filter(|v| v.is_ruler()).count(), 1);
         let dock = place(PlaceKind::Dock, 0, Vec2::new(0, 0));
         let dock_people = plan_residents(&dock);
         assert!(dock_people.iter().any(|v| v.job == VillagerJob::Fisherman));

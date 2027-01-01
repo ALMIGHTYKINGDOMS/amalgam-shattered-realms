@@ -1053,12 +1053,43 @@ pub fn hearthwake_map_markers() -> Vec<Marker> {
     for place in HEARTHWAKE_PLACES {
         markers.push(
             Marker::at(Vec2::new(place.center[0] as f32, place.center[1] as f32))
-                .with_kind(MarkerKind::Town)
+                .with_kind(match place.kind {
+                    HearthPlaceKind::Capital => MarkerKind::Castle,
+                    HearthPlaceKind::Village | HearthPlaceKind::Town => MarkerKind::Town,
+                })
                 .with_label(Content::Plain(place.name.to_owned()))
                 .with_desc(Content::Plain(format!(
                     "{} {} built with Hearthwake materials and Hearthwake folk.",
                     place.kind.label(),
                     place.name
+                )))
+                .with_quest_flag(true),
+        );
+    }
+    markers
+}
+
+/// Every Hearthwake map marker the world map needs: delve entrances, the
+/// settlements including the capital, and the Hearthwake realm portal.
+pub fn hearthwake_required_map_markers() -> Vec<Marker> {
+    let mut markers = hearthwake_map_markers();
+    markers.extend(
+        crate::delves::DELVES
+            .iter()
+            .filter(|delve| delve.realm == crate::bosses::REALM_HEARTHWAKE)
+            .map(|delve| crate::delves::delve_marker(delve, false)),
+    );
+    if let Some(portal) = crate::bosses::REALM_PORTALS
+        .iter()
+        .find(|portal| portal.realm == crate::bosses::REALM_HEARTHWAKE)
+    {
+        markers.push(
+            Marker::at(Vec2::new(portal.frame_pos[0] as f32, portal.frame_pos[1] as f32))
+                .with_kind(MarkerKind::Unknown)
+                .with_label(Content::Plain(format!("Realm portal: {}", portal.name)))
+                .with_desc(Content::Plain(format!(
+                    "The {} portal in Hearthwake Reach. It opens {}. You can build a gate at any chosen frame spot.",
+                    portal.name, portal.opens_realm
                 )))
                 .with_quest_flag(true),
         );
@@ -1315,6 +1346,43 @@ mod tests {
                 "missing {name}"
             );
         }
+    }
+
+    #[test]
+    fn hearthwake_map_marks_every_delve_capital_and_realm_portal() {
+        let markers = hearthwake_required_map_markers();
+        let delve_markers: Vec<_> = markers
+            .iter()
+            .filter(|marker| marker.kind == MarkerKind::Delve)
+            .collect();
+        assert_eq!(delve_markers.len(), 10, "one delve marker per Hearthwake biome");
+        for def in crate::delves::DELVES
+            .iter()
+            .filter(|def| def.realm == crate::bosses::REALM_HEARTHWAKE)
+        {
+            assert!(
+                delve_markers.iter().any(|marker| {
+                    marker.wpos == Vec2::new(def.marker_pos[0] as f32, def.marker_pos[1] as f32)
+                }),
+                "missing delve marker for {}",
+                def.id
+            );
+        }
+        let capital = markers
+            .iter()
+            .find(|marker| {
+                matches!(&marker.label, Some(Content::Plain(text)) if text == "Hearthwake Capital")
+            })
+            .expect("capital marker");
+        assert_eq!(capital.kind, MarkerKind::Castle);
+        let portal = markers
+            .iter()
+            .find(|marker| {
+                matches!(&marker.label, Some(Content::Plain(text)) if text == "Realm portal: Ashen Gate")
+            })
+            .expect("realm portal marker");
+        assert_eq!(portal.wpos, Vec2::new(208.0, 48.0));
+        assert!(portal.desc.is_some());
     }
 
     #[test]

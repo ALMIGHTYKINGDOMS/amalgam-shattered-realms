@@ -154,12 +154,13 @@ impl ServerEvent for NpcInteractEvent {
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
+        WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
         Read<'a, EventBus<ChatEvent>>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut agents, positions, uids, villagers, chat_events): Self::SystemData<'_>,
+        (mut agents, positions, uids, villagers, mut story, chat_events): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
             let within_range = {
@@ -174,8 +175,18 @@ impl ServerEvent for NpcInteractEvent {
 
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && let Some(line) = villagers.talk_line(npc_entity)
+                && let Some(default_line) = villagers.talk_line(npc_entity)
             {
+                let line = if let Some(villager) = villagers.villager_for_entity(npc_entity)
+                    && villager.realm == common::villagers::RealmStyle::Hearthwake
+                    && let Some(interactor_uid) = uids.get(interactor).copied()
+                {
+                    // Hearthwake villagers and the capital ruler speak the
+                    // story chapter lines and advance the Ember Shard quest.
+                    story.talk(interactor_uid, villager.is_ruler()).text.to_owned()
+                } else {
+                    default_line
+                };
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
                     msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),

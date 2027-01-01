@@ -342,6 +342,7 @@ impl<'a> System<'a> for Sys {
         Write<'a, BossManager>,
         WriteExpect<'a, RealmPortalState>,
         WriteExpect<'a, BlockChange>,
+        WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
     );
 
     const NAME: &'static str = "boss";
@@ -375,10 +376,11 @@ impl<'a> System<'a> for Sys {
             mut manager,
             mut portal_state,
             mut block_change,
+            mut hearthwake_story,
         ): Self::SystemData,
     ) {
         let now = time.0;
-        let mut emitters = events.get_emitters();
+        let mut emitters = events.get_emitters(        );
 
         let players_now: Vec<(EcsEntity, Uid, Vec3<f32>)> = (
             &entities,
@@ -614,6 +616,14 @@ impl<'a> System<'a> for Sys {
                                             def.name, era_name
                                         ))),
                                     ),
+                                ));
+                            }
+                            if def.id == "ashen_warden"
+                                && let Some(line) = hearthwake_story.boss_slain(player_uid)
+                            {
+                                let _ = client.send_fallible(ServerGeneral::server_msg(
+                                    ChatType::CommandInfo,
+                                    Content::Plain(line.text.to_owned()),
                                 ));
                             }
                         }

@@ -402,6 +402,11 @@ impl Server {
             .ecs_mut()
             .insert(sys::delves::DelveState::load_from(data_dir.join("delve_lockouts.json")));
         state.ecs_mut().insert(
+            sys::hearthwake_story::HearthwakeStoryStore::load_from(
+                data_dir.join("hearthwake_story.json"),
+            ),
+        );
+        state.ecs_mut().insert(
             common::player_storage::StorageStore::load_from(data_dir.join("player_storage.json")),
         );
         state.ecs_mut().insert(
