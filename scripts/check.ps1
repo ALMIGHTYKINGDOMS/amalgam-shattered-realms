@@ -57,9 +57,13 @@ function Invoke-Cargo {
     # Runs cargo, prints every line live, and returns the exit code and error lines.
     param([string[]]$CargoArgs)
     $lines = New-Object System.Collections.Generic.List[string]
+    # cmd.exe merges stdout and stderr into plain text lines. Without it,
+    # Windows PowerShell turns every stderr line into an ErrorRecord and prints
+    # an extra "System.Management.Automation.RemoteException" line.
+    $cmdLine = "cargo " + ($CargoArgs -join " ") + " 2>&1"
     Push-Location $repo
     try {
-        & cargo @CargoArgs 2>&1 | ForEach-Object {
+        & cmd.exe /d /s /c $cmdLine | ForEach-Object {
             $line = "$_"
             $lines.Add($line)
             Write-Host $line
@@ -69,11 +73,15 @@ function Invoke-Cargo {
     finally {
         Pop-Location
     }
-    $errors = 0
+    # Count each error line once. Skip cargo's own summary lines ("error: could
+    # not compile ...") so the count matches the real compile errors.
+    $errorLines = @{}
     foreach ($line in $lines) {
-        if ($line -match '^error(\[|:)') { $errors++ }
+        if ($line -match '^error(\[|:)' -and $line -notmatch '^error: (could not compile|aborting due to|build failed)') {
+            $errorLines[$line] = $true
+        }
     }
-    return [pscustomobject]@{ ExitCode = $code; Errors = $errors }
+    return [pscustomobject]@{ ExitCode = $code; Errors = $errorLines.Count }
 }
 
 $results = @()
