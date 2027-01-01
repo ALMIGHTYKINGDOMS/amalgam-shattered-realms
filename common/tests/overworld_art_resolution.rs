@@ -11,7 +11,7 @@ fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
     assert_eq!(
         manifest.mobs.len(),
-        238,
+        243,
         "expected overworld wild, boss, ocean life, village, navy, mythic and sky life mobs"
     );
 
@@ -67,7 +67,7 @@ fn every_mob_id_resolves_to_a_new_model() {
             }
         }
     }
-    assert_eq!(files, 188);
+    assert_eq!(files, 191);
 }
 
 #[test]

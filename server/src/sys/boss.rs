@@ -1293,7 +1293,12 @@ mod tests {
             PortalTurnIn::Locked
         );
         assert!(!state.is_open(portal.id));
-        assert_eq!(inv.slots_with_id().count(), 10);
+        assert_eq!(
+            inv.slots_with_id()
+                .filter(|(_, slot)| slot.is_some())
+                .count(),
+            10
+        );
         let _ = fs::remove_file(&path);
     }
 
