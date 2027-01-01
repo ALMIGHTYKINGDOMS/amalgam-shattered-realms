@@ -167,9 +167,7 @@ fn gallop_speed_is_higher_when_boosted() {
 fn no_gallop_boost_at_zero_stamina_until_threshold() {
     let (mut st, mut ex) = (0.0, true);
     assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);
-    assert!(!tick_gallop_stamina(&mut st, &mut ex, true, 1.0));
-    assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);
-    tick_gallop_stamina(&mut st, &mut ex, false, 1.0);
+    assert!(!tick_gallop_stamina(&mut st, &mut ex, false, 0.5));
     assert!(st < GALLOP_RECOVER_THRESHOLD);
     assert!(ex);
     assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);

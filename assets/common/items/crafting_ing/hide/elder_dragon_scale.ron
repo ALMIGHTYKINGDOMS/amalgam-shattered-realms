@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Elder Dragon Scale",
+    legacy_description: "Ancient gold-black scale of an elder dragon. It hums with old fire.",
+    kind: Ingredient(
+        descriptor: "Elder Dragon Scale",
+    ),
+    quality: Legendary,
+    tags: [MaterialKind(Hide), Material(Dragonscale)],
+)

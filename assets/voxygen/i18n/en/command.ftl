@@ -58,6 +58,7 @@ command-group_kick-desc = Remove a player from a group
 command-group_leave-desc = Leave the current group
 command-group_promote-desc = Promote a player to group leader
 command-health-desc = Set your current health
+command-hunt-desc = Hunt named beasts: /hunt board, /hunt accept <id>, /hunt track, /hunt bait, /hunt skin, /hunt trophies
 command-into_npc-desc = Convert yourself to an NPC. Be careful!
 command-join_faction-desc = Join/leave the specified faction
 command-jump-desc = Offset your current position

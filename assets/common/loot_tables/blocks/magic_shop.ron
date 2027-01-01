@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.blocks.magic_shop"), 1, 1),
+    ])),
+]

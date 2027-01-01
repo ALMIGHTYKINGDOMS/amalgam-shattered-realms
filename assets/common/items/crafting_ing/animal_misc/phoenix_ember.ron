@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Phoenix Ember",
+    legacy_description: "A live ember that fell from an ember phoenix. It stays warm for years.",
+    kind: Ingredient(
+        descriptor: "Phoenix Ember",
+    ),
+    quality: Legendary,
+    tags: [],
+)

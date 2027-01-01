@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Phoenix Ash",
+    legacy_description: "Warm ash left where an ember phoenix rose from its own fire.",
+    kind: Ingredient(
+        descriptor: "Phoenix Ash",
+    ),
+    quality: Epic,
+    tags: [],
+)

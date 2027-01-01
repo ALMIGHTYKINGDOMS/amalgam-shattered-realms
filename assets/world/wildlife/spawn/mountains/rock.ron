@@ -1,0 +1,16 @@
+SpawnEntry (
+    name: "Mountain rock wildlife.",
+    note: "High mountain ledges: circling griffins, wyrms, elder dragons and the ancient titan.",
+    rules: [
+        Pack(
+            groups: [
+                (4, (1, 1, "common.entity.wild.aggressive.wyrm")),
+                (3, (1, 1, "common.entity.wild.aggressive.griffin")),
+                (1, (1, 1, "common.entity.wild.aggressive.elder_dragon")),
+                (1, (1, 1, "common.entity.wild.aggressive.ancient_titan")),
+            ],
+            spawn_mode: Land,
+            day_period: [Night, Morning, Noon, Evening],
+        ),
+    ],
+)

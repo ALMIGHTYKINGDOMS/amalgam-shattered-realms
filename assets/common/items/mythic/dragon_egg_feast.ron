@@ -1,0 +1,27 @@
+ItemDef(
+    legacy_name: "Dragon Egg Feast",
+    legacy_description: "A lair egg cooked with herbs. Royal food with a strong healing warmth.",
+    kind: Consumable(
+        kind: ComplexFood,
+        effects: All([
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 14.0,
+                    duration: Some(12),
+                ),
+                cat_ids: [],
+            )),
+            Buff((
+                kind: Regeneration,
+                data: (
+                    strength: 1.8,
+                    duration: Some(45),
+                ),
+                cat_ids: [],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Food],
+)

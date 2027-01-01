@@ -1193,7 +1193,11 @@ mod tests {
     };
 
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("test-temp");
+        let _ = fs::create_dir_all(&dir);
+        dir.join(format!(
             "amalgam_realm_portals_{}_{}.json",
             tag,
             std::process::id()
@@ -1293,7 +1297,20 @@ mod tests {
             PortalTurnIn::Locked
         );
         assert!(!state.is_open(portal.id));
-        assert_eq!(inv.slots_with_id().count(), 10);
+        inv.push(Item::new_from_asset_expect(shards[9]))
+            .expect("last shard fits");
+        assert_eq!(turn_in_shard(portal, &mut inv, &mut state), PortalTurnIn::Opened);
+        assert!(state.is_open(portal.id));
+        assert_eq!(
+            inv.slots_with_id()
+                .filter(|(_, slot)| slot.is_some())
+                .count(),
+            10
+        );
+        assert_eq!(
+            turn_in_shard(portal, &mut inv, &mut state),
+            PortalTurnIn::AlreadyOpen
+        );
         let _ = fs::remove_file(&path);
     }
 

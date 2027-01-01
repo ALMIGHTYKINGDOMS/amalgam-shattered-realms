@@ -1,0 +1,38 @@
+// Generated lair and arena prop manifest.
+[
+    (
+        id: "hoard_pile",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/hoard_pile.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/hoard_pile.png",
+    ),
+    (
+        id: "dragon_egg_clutch",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/dragon_egg_clutch.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/dragon_egg_clutch.png",
+    ),
+    (
+        id: "bone_field",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/bone_field.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/bone_field.png",
+    ),
+    (
+        id: "perch",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/perch.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/perch.png",
+    ),
+    (
+        id: "arena_pillars",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/arena_pillars.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/arena_pillars.png",
+    ),
+    (
+        id: "arena_ring",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/arena_ring.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/arena_ring.png",
+    ),
+    (
+        id: "mural_warning",
+        model: "assets/voxygen/voxel/overworld_mobs/mythic_props/mural_warning.vox",
+        texture: "assets/voxygen/texture/overworld_mobs/mythic_props/mural_warning.png",
+    ),
+]

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ashen Map Fragment",
+    legacy_description: "A scorched map fragment. It marks a hidden ash arena where the Cinder Colossus waits.",
+    kind: Ingredient(
+        descriptor: "Ashen Map Fragment",
+    ),
+    quality: Moderate,
+    tags: [],
+)

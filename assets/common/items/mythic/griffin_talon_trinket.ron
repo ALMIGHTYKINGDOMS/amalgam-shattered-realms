@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Griffin Talon Trinket",
+    legacy_description: "Three hooked griffin talons bound in storm-grey cord.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.3,
+                    duration: Some(38),
+                    secondary_duration: Some(8),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Epic,
+    tags: [Charm],
+)

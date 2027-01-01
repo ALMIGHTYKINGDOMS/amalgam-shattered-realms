@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Dragonfire Ingot",
+    legacy_description: "A glowing ingot smelted from dragonfire ore and phoenix ember.",
+    kind: Ingredient(
+        descriptor: "Dragonfire Ingot",
+    ),
+    quality: Legendary,
+    tags: [MaterialKind(Metal)],
+)

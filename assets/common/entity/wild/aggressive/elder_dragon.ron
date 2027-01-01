@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Elder dragon: a rare ancient dragon that sleeps on its hoard in a lair of bones.
+(
+    name: Translate("name-custom-mythic-elder-dragon"),
+    body: RandomWith("wyvern_flame"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.5,
+        idle_wander_factor: 0.2,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.elder_dragon"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 2.0,
+)

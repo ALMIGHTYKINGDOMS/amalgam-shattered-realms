@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hydra Scale",
+    legacy_description: "A thick green-black scale from a swamp hydra. Cut heads cannot regrow from a burned scale wound.",
+    kind: Ingredient(
+        descriptor: "Hydra Scale",
+    ),
+    quality: Legendary,
+    tags: [],
+)

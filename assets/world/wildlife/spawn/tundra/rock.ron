@@ -5,6 +5,8 @@ SpawnEntry (
         Pack(
             groups: [
                 (1, (1, 1, "common.entity.wild.peaceful.arctic_hare")),
+                (1, (1, 1, "common.entity.wild.aggressive.wyrm")),
+                (1, (1, 1, "common.entity.wild.aggressive.griffin")),
             ],
             spawn_mode: Land,
             day_period: [Night, Morning, Noon, Evening],

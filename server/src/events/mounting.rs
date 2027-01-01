@@ -237,7 +237,7 @@ pub fn pick_unmount_offset(mut free: impl FnMut(i32, i32) -> bool, mut dry: impl
     const CANDIDATES: [(i32, i32); 16] = [
         (1, 0), (-1, 0), (0, 1), (0, -1),
         (1, 1), (1, -1), (-1, 1), (-1, -1),
-        (2, 0), (-2, 0), (0, 2), (0, -2),
+        (0, 2), (0, -2), (2, 0), (-2, 0),
         (2, 1), (-2, 1), (2, -1), (-2, -1),
     ];
     for (x, y) in CANDIDATES {

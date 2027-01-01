@@ -849,6 +849,7 @@ impl ServerEvent for DestroyEvent {
                         pos: pos.0,
                         kind: common::comp::UtteranceKind::Death,
                         body: stats.original_body,
+                        art: stats.overworld_art.clone(),
                     });
                 }
             }
@@ -3769,14 +3770,22 @@ impl ServerEvent for RegrowHeadEvent {
         Read<'a, Time>,
         WriteStorage<'a, Heads>,
         ReadStorage<'a, Health>,
+        ReadStorage<'a, comp::Buffs>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (health_change_events, time, mut heads, healths): Self::SystemData<'_>,
+        (health_change_events, time, mut heads, healths, buffs): Self::SystemData<'_>,
     ) {
         let mut health_change_emitter = health_change_events.emitter();
         for ev in events {
+            // A burning wound seals the stump, so a burned hydra head never regrows.
+            let burned = buffs
+                .get(ev.entity)
+                .is_some_and(|buffs| buffs.contains(comp::BuffKind::Burning));
+            if burned {
+                continue;
+            }
             if let Some(mut heads) = heads.get_mut(ev.entity)
                 && heads.regrow_oldest()
                 && let Some(health) = healths.get(ev.entity)

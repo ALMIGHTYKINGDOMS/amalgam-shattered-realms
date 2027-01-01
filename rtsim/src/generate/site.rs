@@ -49,9 +49,14 @@ impl Site {
                 | SiteKind::DwarvenMine,
             ) => Some(false),
             // Neutral
-            Some(SiteKind::GiantTree | SiteKind::GliderCourse | SiteKind::Bridge(..)) | None => {
-                None
-            },
+            Some(
+                SiteKind::GiantTree
+                | SiteKind::GliderCourse
+                | SiteKind::Bridge(..)
+                | SiteKind::DragonLair
+                | SiteKind::SecretArena
+            )
+            | None => None,
         };
 
         Self {
