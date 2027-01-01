@@ -32,7 +32,7 @@ use common::{
     },
     figure::{Cell, DynaUnionizer, MatCell, MatSegment, Material, Segment},
     terrain::Block,
-    vol::{FilledVox, IntoFullPosIterator, ReadVol},
+    vol::{FilledVox, IntoFullPosIterator, ReadVol, WriteVol},
     volumes::dyna::Dyna,
 };
 use hashbrown::HashMap;
