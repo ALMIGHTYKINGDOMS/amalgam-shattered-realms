@@ -1,0 +1,19 @@
+ItemDef(
+    legacy_name: "Frost-Seared Ice Cod",
+    legacy_description: "Firm white flesh seared crisp.",
+    kind: Consumable(
+        kind: Food,
+        effects: One(
+            Buff((
+                kind: Saturation,
+                data: (
+                    strength: 3.6,
+                    duration: Some(12.0),
+                ),
+                cat_ids: [],
+            )),
+        ),
+    ),
+    quality: Moderate,
+    tags: [Food],
+)

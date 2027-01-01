@@ -1,15 +1,15 @@
 [
     (1.0, All([
         Lottery([
-            (0.5, MultiDrop(Item("common.items.ocean.drops.drowned_guard_token"), 2, 1)),
+            (0.5, MultiDrop(Item("common.items.ocean.drops.drowned_guard_token"), 1, 2)),
             (0.5, Nothing),
         ]),
         Lottery([
-            (0.5, MultiDrop(Item("common.items.mineral.ingot.iron"), 2, 1)),
+            (0.5, MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 2)),
             (0.5, Nothing),
         ]),
         Lottery([
-            (0.8, MultiDrop(Item("common.items.food.meat.fish_raw"), 2, 1)),
+            (0.8, MultiDrop(Item("common.items.food.meat.fish_raw"), 1, 2)),
             (0.2, Nothing),
         ]),
     ])),

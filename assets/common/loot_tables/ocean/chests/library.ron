@@ -1,15 +1,15 @@
 [
     (1.0, All([
         Lottery([
-            (0.5, MultiDrop(Item("common.items.ocean.drops.brain_coral"), 2, 1)),
+            (0.5, MultiDrop(Item("common.items.ocean.drops.brain_coral"), 1, 2)),
             (0.5, Nothing),
         ]),
         Lottery([
-            (0.5, MultiDrop(Item("common.items.ocean.drops.kelp_frond"), 2, 1)),
+            (0.5, MultiDrop(Item("common.items.ocean.drops.kelp_frond"), 1, 2)),
             (0.5, Nothing),
         ]),
         Lottery([
-            (0.4, MultiDrop(Item("common.items.ocean.drops.clam_pearl"), 2, 1)),
+            (0.4, MultiDrop(Item("common.items.ocean.drops.clam_pearl"), 1, 2)),
             (0.6, Nothing),
         ]),
     ])),
