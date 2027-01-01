@@ -216,9 +216,19 @@ fn run_server(mut server: Server, stop_server_r: Receiver<()>, paused: Arc<Atomi
             paused.store(false, Ordering::SeqCst);
         }
 
-        let events = server
-            .tick(Input::default(), clock.game_dt())
-            .expect("Failed to tick server!");
+        let events = match common::engine::panic_guard::guard_tick(|| {
+            server.tick(Input::default(), clock.game_dt())
+        }) {
+            Ok(Ok(events)) => events,
+            Ok(Err(err)) => {
+                warn!(?err, "Server tick failed");
+                Vec::new()
+            },
+            Err(panic) => {
+                warn!(panic, "Server tick panicked; continuing");
+                Vec::new()
+            },
+        };
 
         for event in events {
             match event {

@@ -320,9 +320,19 @@ fn server_loop(
             break;
         }
 
-        let events = server
-            .tick(Input::default(), clock.game_dt())
-            .expect("Failed to tick server");
+        let events = match common::engine::panic_guard::guard_tick(|| {
+            server.tick(Input::default(), clock.game_dt())
+        }) {
+            Ok(Ok(events)) => events,
+            Ok(Err(err)) => {
+                tracing::error!(?err, tick = tick_no, "Server tick failed");
+                Vec::new()
+            },
+            Err(panic) => {
+                tracing::error!(panic, tick = tick_no, "Server tick panicked; continuing");
+                Vec::new()
+            },
+        };
 
         for event in events {
             match event {

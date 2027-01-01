@@ -40,6 +40,7 @@ impl<'a> System<'a> for Sys {
         (read_data, events, mut agents, mut controllers): Self::SystemData,
     ) {
         job.cpu_stats.measure(ParMode::Rayon);
+        let _perf = common::engine::perf::scope(&common::engine::perf::AI_TICK);
 
         (
             &read_data.entities,

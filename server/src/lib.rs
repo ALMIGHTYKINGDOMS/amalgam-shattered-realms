@@ -76,6 +76,7 @@ use common::terrain::TerrainChunkSize;
 use common::{
     assets::AssetExt,
     calendar::Calendar,
+    engine::perf,
     character::{CharacterId, CharacterItem},
     cmd::ServerChatCommand,
     comp::{self, ChatType, Content},
@@ -907,13 +908,16 @@ impl Server {
         // in sys/terrain.rs
         let mut state_tick_metrics = Default::default();
         let server_constants = (*self.state.ecs().read_resource::<ServerConstants>()).clone();
-        self.state.tick(
-            dt,
-            false,
-            Some(&mut state_tick_metrics),
-            &server_constants,
-            on_block_update,
-        );
+        {
+            let _perf = perf::scope(&perf::ENTITY_TICK);
+            self.state.tick(
+                dt,
+                false,
+                Some(&mut state_tick_metrics),
+                &server_constants,
+                on_block_update,
+            );
+        }
 
         let before_handle_events = Instant::now();
 
