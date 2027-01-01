@@ -241,8 +241,10 @@ impl PlacesPlan {
                     PlaceKind::Bridge => "A stone bridge with a toll post and a chest.".to_string(),
                     PlaceKind::Dock => "A wooden pier, a dock house, crates and a chest.".to_string(),
                 };
+                let desc = format!("Kind: {}. {}", place.kind.label(), desc);
                 Marker::at(place.center.map(|e| e as f32))
                     .with_kind(place.kind.marker_kind())
+                    .with_always_show()
                     .with_label(Content::Plain(label))
                     .with_desc(Content::Plain(desc))
                     .with_id((
