@@ -84,6 +84,8 @@ ocean-drops-drowned-relic = Drowned Relic
 
 ocean-drops-guardian-core = Guardian Core
     .desc = The still-beating core of a drowned guardian.
+ocean-drops-sanctum-guardian-sigil = Sanctum Guardian Sigil
+    .desc = A glowing sigil from the Sanctum Guardian. It opens the sealed treasury vault.
 
 ocean-drops-kraken-ink-sac = Kraken Ink Sac
     .desc = A heavy ink sac from the Kraken. The ink still stains everything it touches.

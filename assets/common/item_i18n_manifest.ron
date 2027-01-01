@@ -2727,6 +2727,7 @@ map: {
         Simple("common.items.ocean.drops.drowned_guard_token"): "ocean-drops-drowned-guard-token",
         Simple("common.items.ocean.drops.drowned_relic"): "ocean-drops-drowned-relic",
         Simple("common.items.ocean.drops.guardian_core"): "ocean-drops-guardian-core",
+        Simple("common.items.ocean.drops.sanctum_guardian_sigil"): "ocean-drops-sanctum-guardian-sigil",
         Simple("common.items.ocean.drops.kraken_ink_sac"): "ocean-drops-kraken-ink-sac",
         Simple("common.items.ocean.drops.leviathan_scale"): "ocean-drops-leviathan-scale",
         Simple("common.items.ocean.drops.megalodon_tooth"): "ocean-drops-megalodon-tooth",
