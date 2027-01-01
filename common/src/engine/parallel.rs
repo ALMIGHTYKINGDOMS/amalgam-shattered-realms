@@ -129,18 +129,26 @@ impl ParallelBench {
 /// Run the same meshing work sequentially and in parallel and time both.
 pub fn benchmark_meshing(chunk_count: usize) -> ParallelBench {
     let chunks: Vec<TestChunk> = (0..chunk_count as u32).map(TestChunk::generated).collect();
-    // Warm up rayon and caches.
-    let seq_out = mesh_all_sequential(&chunks[..chunk_count.min(4)]);
-    let par_out = mesh_all_parallel(&chunks[..chunk_count.min(4)]);
+    // Warm up rayon, allocator pages and caches with the full workload.
+    let seq_out = mesh_all_sequential(&chunks);
+    let par_out = mesh_all_parallel(&chunks);
     assert_eq!(seq_out, par_out);
 
-    let start = Instant::now();
-    let seq = mesh_all_sequential(&chunks);
-    let sequential = start.elapsed();
+    // Take the fastest of several interleaved runs so scheduler noise on a
+    // busy machine does not decide the result.
+    let mut sequential = Duration::MAX;
+    let mut parallel = Duration::MAX;
+    let mut seq = Vec::new();
+    let mut par = Vec::new();
+    for _ in 0..5 {
+        let start = Instant::now();
+        seq = mesh_all_sequential(&chunks);
+        sequential = sequential.min(start.elapsed());
 
-    let start = Instant::now();
-    let par = mesh_all_parallel(&chunks);
-    let parallel = start.elapsed();
+        let start = Instant::now();
+        par = mesh_all_parallel(&chunks);
+        parallel = parallel.min(start.elapsed());
+    }
 
     assert_eq!(seq, par, "parallel meshing changed the output");
     ParallelBench {
