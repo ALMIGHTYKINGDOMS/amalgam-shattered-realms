@@ -4,7 +4,8 @@
 
 use crate::fishing::{self, FishRarity, WaterKind};
 use crate::ocean_weather::SeaWeather;
-use std::collections::HashMap;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
 const FISHING_RECIPES_RON: &str = include_str!("../../assets/common/fishing_recipes.ron");
 const OCEAN_RECIPES_RON: &str = include_str!("../../assets/common/ocean_crafting_recipes.ron");
@@ -160,7 +161,7 @@ pub fn weight_range(species: &str, rarity: FishRarity) -> (f32, f32) {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Catch {
     pub item_id: String,
     pub species: String,
@@ -188,7 +189,7 @@ pub fn make_catch(entry: &CatchEntry, roll: f32) -> Catch {
 }
 
 /// Best catch per species. A bigger fish replaces the record.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TrophyBook {
     best: HashMap<String, Catch>,
 }
@@ -209,6 +210,8 @@ impl TrophyBook {
     }
 
     pub fn best(&self, species: &str) -> Option<&Catch> { self.best.get(species) }
+
+    pub fn all(&self) -> Vec<&Catch> { self.best.values().collect() }
 
     pub fn trophies(&self) -> Vec<&Catch> {
         self.best.values().filter(|c| c.trophy).collect()
@@ -269,6 +272,152 @@ impl NetState {
         }
         new_catches
     }
+}
+
+/// One of the three new ocean cooking recipes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OceanCookingRecipe {
+    pub id: &'static str,
+    pub output: &'static str,
+    pub inputs: &'static [(&'static str, u32)],
+}
+
+pub const OCEAN_COOKING_RECIPES: [OceanCookingRecipe; 3] = [
+    OceanCookingRecipe {
+        id: "ocean_life_vent_worm_skillet",
+        output: "common.items.food.fish.blue_mackerel_cooked",
+        inputs: &[
+            ("common.items.ocean.dive_finds.vent_worm_meat", 1),
+            ("common.items.food.fish.blue_mackerel", 1),
+        ],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_blind_fish_stew",
+        output: "common.items.food.fish.sea_sprat_cooked",
+        inputs: &[
+            ("common.items.ocean.dive_finds.blind_fish", 1),
+            ("common.items.food.fish.sea_sprat", 1),
+        ],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_abyss_stalker_steak",
+        output: "common.items.food.fish.storm_marlin_cooked",
+        inputs: &[
+            ("common.items.ocean.dive_finds.abyss_stalker_tooth", 1),
+            ("common.items.food.fish.storm_marlin", 1),
+        ],
+    },
+];
+
+pub fn ocean_recipe(id: &str) -> Option<&'static OceanCookingRecipe> {
+    OCEAN_COOKING_RECIPES.iter().find(|r| r.id == id)
+}
+
+/// True when all species in `ocean_life.ron` have their own model, texture,
+/// animation set and sound files (no shared placeholder assets).
+pub fn species_asset_uniqueness_errors() -> Vec<String> {
+    use crate::ocean_life::all_life;
+    let mut errors = Vec::new();
+    let mut models = HashSet::new();
+    let mut textures = HashSet::new();
+    let mut animations = HashSet::new();
+    let mut sounds = HashSet::new();
+    for def in all_life() {
+        if !models.insert(def.model.clone()) {
+            errors.push(format!("{} reuses model {}", def.id, def.model));
+        }
+        if !textures.insert(def.texture.clone()) {
+            errors.push(format!("{} reuses texture {}", def.id, def.texture));
+        }
+        if !animations.insert(def.animation.clone()) {
+            errors.push(format!("{} reuses animation {}", def.id, def.animation));
+        }
+        if def.sounds.is_empty() {
+            errors.push(format!("{} has no sounds", def.id));
+        }
+        for sound in &def.sounds {
+            if !sound.contains(&def.id) {
+                errors.push(format!("{} reuses shared sound {}", def.id, sound));
+            }
+            if !sounds.insert(sound.clone()) {
+                errors.push(format!("{} reuses sound {}", def.id, sound));
+            }
+        }
+        if def.kind != "plant" {
+            let path = crate::ocean_life::repo_path(&def.animation);
+            let Ok(text) = std::fs::read_to_string(path) else { continue };
+            for clip in ["swim", "turn", "death"] {
+                if !text.contains(&format!("clip: \"{clip}\"")) {
+                    errors.push(format!("{} animation missing clip {clip}", def.id));
+                }
+            }
+            if def.damage > 0.0 && !text.contains("clip: \"attack\"") {
+                errors.push(format!("{} biting species missing attack clip", def.id));
+            }
+        }
+    }
+    errors
+}
+
+/// Find sea water near a player for a fishing cast or net. Returns the water
+/// block, its depth in blocks, and the life zone.
+pub fn nearby_sea_water(
+    terrain: &crate::terrain::TerrainGrid,
+    pos: vek::Vec3<f32>,
+) -> Option<(vek::Vec3<i32>, f32, &'static str)> {
+    use crate::ocean;
+    use crate::terrain::BlockKind;
+    use crate::vol::ReadVol;
+    let origin = pos.map(|e| e.floor() as i32);
+    let mut best: Option<(vek::Vec3<i32>, f32, f32)> = None;
+    for dx in -10..=10 {
+        for dy in -10..=10 {
+            let dist = ((dx * dx + dy * dy) as f32).sqrt();
+            if dist > 10.0 {
+                continue;
+            }
+            for dz in -4..=10 {
+                let p = origin + vek::Vec3::new(dx, dy, dz);
+                let is_water = terrain
+                    .get(p)
+                    .ok()
+                    .is_some_and(|b| b.kind() == BlockKind::Water);
+                if !is_water {
+                    continue;
+                }
+                let above_air = !terrain
+                    .get(p + vek::Vec3::unit_z())
+                    .ok()
+                    .is_some_and(|b| b.kind() == BlockKind::Water);
+                if !above_air {
+                    continue;
+                }
+                if ocean::water_at(terrain, p).is_none_or(|(w, _)| w != WaterKind::Sea) {
+                    continue;
+                }
+                let mut depth = 0.0;
+                for d in 0..64 {
+                    let q = p - vek::Vec3::unit_z() * d;
+                    if terrain
+                        .get(q)
+                        .ok()
+                        .is_some_and(|b| b.kind() == BlockKind::Water)
+                    {
+                        depth += 1.0;
+                    } else {
+                        break;
+                    }
+                }
+                if best.is_none_or(|(_, _, bd)| dist < bd) {
+                    best = Some((p, depth, dist));
+                }
+            }
+        }
+    }
+    best.map(|(p, depth, _)| {
+        let zone = crate::ocean_life::zone_for(0.2, depth, depth <= 20.0);
+        (p, depth, zone)
+    })
 }
 
 /// True when a raw catch has a cooking recipe.
@@ -354,6 +503,30 @@ mod tests {
         assert_eq!(book.best("storm_marlin").unwrap().weight_kg, big.weight_kg);
         assert!(!book.trophies().is_empty());
         assert_eq!(book.len(), 1);
+    }
+
+    #[test]
+    fn ocean_cooking_recipes_match_assets_and_trophy_book_serializes() {
+        for recipe in &OCEAN_COOKING_RECIPES {
+            assert!(ocean_recipe(recipe.id).is_some());
+            assert!(OCEAN_RECIPES_RON.contains(recipe.id), "recipe {} missing from ron", recipe.id);
+            assert!(OCEAN_RECIPES_RON.contains(recipe.output));
+            for (input, _) in recipe.inputs {
+                assert!(OCEAN_RECIPES_RON.contains(input));
+            }
+        }
+        let entry = Catch {
+            item_id: "common.items.food.fish.sea_sprat".to_string(),
+            species: "sea_sprat".to_string(),
+            rarity: FishRarity::Common,
+            weight_kg: 3.0,
+            trophy: false,
+        };
+        let mut book = TrophyBook::new();
+        assert!(book.record(&entry));
+        let text = serde_json::to_string(&book).expect("serialize trophy book");
+        let back: TrophyBook = serde_json::from_str(&text).expect("deserialize trophy book");
+        assert_eq!(back.best("sea_sprat").map(|c| c.weight_kg), Some(3.0));
     }
 
     #[test]

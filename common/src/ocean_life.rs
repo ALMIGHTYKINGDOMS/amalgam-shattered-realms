@@ -48,6 +48,12 @@ struct LifeFile {
     birds: Vec<LifeDef>,
 }
 
+pub fn repo_path(relative: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(relative)
+}
+
 fn file() -> &'static LifeFile {
     static FILE: OnceLock<LifeFile> = OnceLock::new();
     FILE.get_or_init(|| ron::from_str(LIFE_RON).expect("valid ocean_life.ron"))
@@ -338,6 +344,40 @@ pub fn content_errors() -> Vec<String> {
                 errors.push(format!("{} entity config missing: {}", def.id, def.entity));
             }
         }
+    }
+    let prop_names = [
+        "prop_brazier", "prop_mural_tide", "prop_statue_guardian", "prop_throne",
+        "prop_altar", "prop_pillar", "prop_lever", "prop_chest",
+    ];
+    let parts = ["house", "dock", "market", "net_rack", "drying_rack", "lighthouse"];
+    let villages = ["harbor_village", "reef_village", "trench_village"];
+    let mut prop_files = Vec::new();
+    for name in prop_names {
+        prop_files.push(name.to_owned());
+    }
+    for vid in villages {
+        for part in parts {
+            prop_files.push(format!("village_{vid}_{part}"));
+        }
+    }
+    for name in &prop_files {
+        let vox = format!("assets/voxygen/voxel/ocean_life/props/{name}.vox");
+        let tex = format!("assets/voxygen/texture/ocean_life/props/{name}.png");
+        if !asset_path(&vox).is_file() {
+            errors.push(format!("ocean prop model missing: {vox}"));
+        }
+        if !asset_path(&tex).is_file() {
+            errors.push(format!("ocean prop texture missing: {tex}"));
+        }
+    }
+    for gear in ["pressure_suit", "heat_suit"] {
+        let item = format!("assets/common/items/ocean/tools/{gear}.ron");
+        if !asset_path(&item).is_file() {
+            errors.push(format!("ocean gear item missing: {item}"));
+        }
+    }
+    for error in crate::ocean_fishing::species_asset_uniqueness_errors() {
+        errors.push(error);
     }
     errors
 }
