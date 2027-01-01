@@ -8,11 +8,12 @@
 use common::{
     comp::{Buffs, Health, Player, Pos},
     faith::{DivineEffect, God},
+    resources::Time,
     terrain::TerrainGrid,
+    vol::ReadVol,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use common::resources::Time;
-use specs::{Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
+use specs::{Entities, Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
 use vek::Vec3;
 
 use crate::faith::FaithManager;
@@ -53,6 +54,7 @@ impl<'a> System<'a> for Sys {
         WriteExpect<'a, FaithManager>,
         ReadExpect<'a, Time>,
         ReadExpect<'a, TerrainGrid>,
+        Entities<'a>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Health>,
@@ -65,16 +67,19 @@ impl<'a> System<'a> for Sys {
 
     fn run(
         _job: &mut Job<Self>,
-        (mut faiths, time, terrain, players, positions, healths, mut buffs): Self::SystemData,
+        (mut faiths, time, terrain, entities, players, positions, healths, mut buffs): Self::SystemData,
     ) {
         let now = time.0;
         let scan_shrines = faiths.shrine_scan_due();
-        for (player, pos, health, buffs) in
-            (&players, &positions, &healths, &mut buffs).join()
+        for (entity, player, pos, health) in
+            (&entities, &players, &positions, &healths).join()
         {
             if health.is_dead {
                 continue;
             }
+            let Some(buffs) = buffs.get_mut(entity) else {
+                continue;
+            };
             let state = faiths.state(player.uuid());
             if let Some(curse) = state.active_curse() {
                 apply_if_missing(buffs, curse, now);
