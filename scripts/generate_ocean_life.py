@@ -90,26 +90,26 @@ def write_vox(path: Path, vox: dict):
 DROPS = [
     # id, name, description, quality
     ("common.items.ocean.dive_finds.siren_pearl", "Siren Pearl", "A deep pearl that hums with a tide-song. Found only in drowned shrines and coral chests.", "Epic"),
-    ("common.items.ocean.dive_finds.sun_coral", "Sun Coral", "Living coral that keeps a golden glow even in the dark water of the abyss.", "Rare"),
-    ("common.items.ocean.dive_finds.ancient_coin", "Ancient Drowned Coin", "A minted coin from a city that sank beneath the waves long ago.", "Rare"),
-    ("common.items.ocean.dive_finds.cell_key", "Drowned Cell Key", "A heavy iron key from a prison cell in the drowned city.", "Uncommon"),
+    ("common.items.ocean.dive_finds.sun_coral", "Sun Coral", "Living coral that keeps a golden glow even in the dark water of the abyss.", "Moderate"),
+    ("common.items.ocean.dive_finds.ancient_coin", "Ancient Drowned Coin", "A minted coin from a city that sank beneath the waves long ago.", "Moderate"),
+    ("common.items.ocean.dive_finds.cell_key", "Drowned Cell Key", "A heavy iron key from a prison cell in the drowned city.", "Common"),
     ("common.items.ocean.dive_finds.vent_worm_meat", "Vent Worm Meat", "Rich red meat from a worm that lives by a volcanic vent.", "Common"),
     ("common.items.ocean.dive_finds.blind_fish", "Blind Fish", "A pale blind fish from the deep trench water.", "Common"),
-    ("common.items.ocean.dive_finds.abyss_stalker_tooth", "Abyss Stalker Tooth", "A long glassy fang from the large predator of the trench.", "Rare"),
+    ("common.items.ocean.dive_finds.abyss_stalker_tooth", "Abyss Stalker Tooth", "A long glassy fang from the large predator of the trench.", "Moderate"),
     ("common.items.ocean.tools.pressure_suit", "Pressure Suit", "A reinforced diving suit that lets you dive past the diving bell's depth limit.", "High"),
     ("common.items.ocean.tools.heat_suit", "Heat Suit", "A heat-shielded suit that cuts the burn of hot trench vents to a quarter.", "High"),
     ("common.items.ocean.tools.rod_basic", "Basic Fishing Rod", "A simple rod for coastal fishing.", "Common"),
-    ("common.items.ocean.tools.rod_reinforced", "Reinforced Fishing Rod", "A stronger rod that helps hook rarer fish.", "Uncommon"),
-    ("common.items.ocean.tools.rod_master", "Master Fishing Rod", "A master-crafted rod that reads deep currents and rare bites.", "Rare"),
+    ("common.items.ocean.tools.rod_reinforced", "Reinforced Fishing Rod", "A stronger rod that helps hook rarer fish.", "Common"),
+    ("common.items.ocean.tools.rod_master", "Master Fishing Rod", "A master-crafted rod that reads deep currents and rare bites.", "Moderate"),
     ("common.items.ocean.tools.rod_legendary", "Legendary Fishing Rod", "A glowing rod that can hook legendary fish.", "Epic"),
     ("common.items.ocean.bait.worm_bait", "Worm Bait", "Common bait that draws in small and medium fish.", "Common"),
-    ("common.items.ocean.bait.glow_bait", "Glow Bait", "Bright deep-water bait that attracts rare fish.", "Uncommon"),
-    ("common.items.ocean.bait.storm_bait", "Storm Bait", "Sharp-smelling bait that draws legendary fish in storms.", "Rare"),
+    ("common.items.ocean.bait.glow_bait", "Glow Bait", "Bright deep-water bait that attracts rare fish.", "Common"),
+    ("common.items.ocean.bait.storm_bait", "Storm Bait", "Sharp-smelling bait that draws legendary fish in storms.", "Moderate"),
     ("common.items.ocean.dive_finds.legendary_ember_koi", "Ember Koi", "A legendary warm-water koi that glows like a coal.", "Epic"),
     ("common.items.ocean.dive_finds.legendary_frost_whale_fry", "Frost Whale Fry", "A legendary young whale that carries cold mist.", "Epic"),
     ("common.items.ocean.dive_finds.legendary_abyss_king", "Abyss King", "A legendary deep-sea fish with a crown of spines.", "Epic"),
     ("common.items.ocean.dive_finds.legendary_tide_oracle", "Tide Oracle", "A legendary fish said to foretell the tide.", "Epic"),
-    ("common.items.ocean.tools.treasure_map", "Buried Treasure Map", "A salt-stained map. Use /map to read it, then /dig at the spot.", "Rare"),
+    ("common.items.ocean.tools.treasure_map", "Buried Treasure Map", "A salt-stained map. Use /map to read it, then /dig at the spot.", "Moderate"),
 ]
 
 # id, name, kind, zone, biome text, body, palette, scale, school_min, school_max, health, damage, depth_min, depth_max, drops, spawn rule
@@ -544,9 +544,21 @@ def append_manifest(path, entries, close_marker):
         if a > 0 and text[a - 1] == "\n":
             a -= 1
         text = text[:a] + text[b:]
+    if path == I18N:
+        filtered = []
+        for entry in entries:
+            key = entry.strip().split("):", 1)[0]
+            if key not in text:
+                filtered.append(entry)
+        entries = filtered
+        frag = text.index("    fragments: {")
+        pos = text.rfind("    },", 0, frag)
     block = "\n".join([start, *entries, end])
-    pos = text.rfind(close_marker)
-    text = text[:pos] + block + "\n" + text[pos:]
+    if path == I18N:
+        text = text[:pos] + block + "\n" + text[pos:]
+    else:
+        pos = text.rfind(close_marker)
+        text = text[:pos] + block + "\n" + text[pos:]
     write_lf(path, text)
 
 PROP_DIR = VOX_DIR / "props"

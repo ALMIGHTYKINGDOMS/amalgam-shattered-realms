@@ -64,16 +64,17 @@ Line numbers below are from this branch before the merge.
 
 ## 3. New item icons and i18n
 
-7. `assets/common/item_i18n_manifest.ron` lines appended in the
-   `// >>> OCEAN_DEEP` block hold the new item names for rods, baits,
-   legendary fish and the treasure map. `assets/voxygen/i18n/en/command.ftl`
+7. `assets/common/item_i18n_manifest.ron` lines 11759-11772 in the
+   `// >>> OCEAN_DEEP_SIMPLE_ITEMS` map block hold the new item names for rods,
+   baits, legendary fish and the treasure map. `assets/voxygen/i18n/en/command.ftl`
    has the new command descriptions appended at the end (lines after
    `command-use-desc`).
 
 8. New icons are at
    `assets/voxygen/texture/items/icon_rod_*.png`, `icon_worm_bait.png`,
    `icon_glow_bait.png`, `icon_storm_bait.png`, `icon_treasure_map.png` and
-   `icon_legendary_*.png`; the item manifest points at them. No client Rust
+   `icon_legendary_*.png`; `assets/voxygen/item_image_manifest.ron`
+   `// >>> OCEAN_LIFE` block lines 12503-12525 points at them. No client Rust
    line is needed; the item renderer loads them by manifest.
 
 ## 4. New ocean species art

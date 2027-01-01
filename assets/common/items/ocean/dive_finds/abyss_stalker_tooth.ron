@@ -4,6 +4,6 @@ ItemDef(
     kind: Ingredient(
         descriptor: "",
     ),
-    quality: Rare,
+    quality: Moderate,
     tags: [],
 )
