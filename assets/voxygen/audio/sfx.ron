@@ -4084,7 +4084,6 @@
         subtitle: None,
     ),
     // <<< OCEAN_LIFE
-<<<<<<< HEAD
     // >>> NAVY
     NavyCreakWood: (
         files: [
@@ -4198,13 +4197,3 @@
     ),
     // <<< MYTHIC_THEMES
 }
-=======
-
-
-
-
-
-
-
-
->>>>>>> origin/ocean-deep
