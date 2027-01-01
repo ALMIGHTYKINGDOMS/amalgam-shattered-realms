@@ -161,5 +161,12 @@
             start: 0,
             end: 480000,
         ),
+        (
+            path: "voxygen.audio.ambience.ocean_ambience",
+            tag: Ocean,
+            looping: true,
+            start: 0,
+            end: 520000,
+        ),
     ]
 )

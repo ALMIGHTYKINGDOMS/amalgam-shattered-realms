@@ -3097,7 +3097,6 @@
         subtitle: None,
     ),
     // <<< OCEAN_DEEP_BOSSES
-}
     // >>> OCEAN_LIFE
     OceanLifeFishSwim: (
         files: [
@@ -3191,6 +3190,58 @@
         subtitle: None,
     ),
     // <<< OCEAN_LIFE
+    // >>> NAVY
+    NavyGhostBell: (
+        files: [
+            "voxygen.audio.sfx.navy.ghost_bell",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyGhostMoan: (
+        files: [
+            "voxygen.audio.sfx.navy.ghost_moan",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyMermaidLure: (
+        files: [
+            "voxygen.audio.sfx.navy.mermaid_lure",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyMermaidSplash: (
+        files: [
+            "voxygen.audio.sfx.navy.mermaid_splash",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyPirateKingRoar: (
+        files: [
+            "voxygen.audio.sfx.navy.pirate_king_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavySerpentHiss: (
+        files: [
+            "voxygen.audio.sfx.navy.serpent_hiss",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavySerpentStrike: (
+        files: [
+            "voxygen.audio.sfx.navy.serpent_strike",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< NAVY
+}
 
 
 

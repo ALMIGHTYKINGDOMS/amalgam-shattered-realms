@@ -2731,6 +2731,52 @@
             sound_family: "worker",
         ),
     // <<< OCEAN_LIFE
+    // >>> NAVY
+    (
+        id: "mermaid",
+        name: "Mermaid",
+        body: "humanoid",
+        group: "navy",
+        archetype: "npc",
+        model: "assets/voxygen/voxel/npc/navy/mermaid.vox",
+        texture: "assets/voxygen/texture/navy/mermaid.png",
+        animation: "assets/common/overworld_art/animations/biped_large.ron",
+        sound_family: "beast",
+    ),
+    (
+        id: "sea_serpent",
+        name: "Sea Serpent",
+        body: "dragon",
+        group: "navy",
+        archetype: "dragon",
+        model: "assets/voxygen/voxel/npc/navy/sea_serpent.vox",
+        texture: "assets/voxygen/texture/navy/sea_serpent.png",
+        animation: "assets/common/overworld_art/animations/quadruped_medium.ron",
+        sound_family: "beast",
+    ),
+    (
+        id: "ghost_ship",
+        name: "Ghost Ship",
+        body: "galleon",
+        group: "navy",
+        archetype: "ship",
+        model: "assets/voxygen/voxel/npc/navy/ghost_ship.vox",
+        texture: "assets/voxygen/texture/navy/ghost_ship.png",
+        animation: "assets/common/overworld_art/animations/quadruped_medium.ron",
+        sound_family: "beast",
+    ),
+    (
+        id: "pirate_king",
+        name: "Pirate King",
+        body: "humanoid",
+        group: "navy",
+        archetype: "boss",
+        model: "assets/voxygen/voxel/npc/navy/pirate_king.vox",
+        texture: "assets/voxygen/texture/navy/pirate_king.png",
+        animation: "assets/common/overworld_art/animations/biped_large.ron",
+        sound_family: "beast",
+    ),
+    // <<< NAVY
     ],
     sounds: {
         beast: (

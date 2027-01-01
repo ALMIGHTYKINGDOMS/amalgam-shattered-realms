@@ -9,7 +9,11 @@ fn repo_path(rel: &str) -> PathBuf {
 #[test]
 fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
-    assert_eq!(manifest.mobs.len(), 186, "expected 173 wild + 13 bosses");
+    assert_eq!(
+        manifest.mobs.len(),
+        232,
+        "expected overworld wild, boss, ocean life, village and navy mobs"
+    );
 
     let mut ids = HashSet::new();
     for entry in &manifest.mobs {
@@ -21,7 +25,13 @@ fn every_mob_id_resolves_to_a_new_model() {
         );
         let spec = veloren_common::overworld_art::asset_spec_for_model(&entry.model)
             .unwrap_or_else(|| panic!("{}: bad model path {}", entry.id, entry.model));
-        assert!(spec.starts_with("voxygen.voxel.overworld_mobs."), "{}: {spec}", entry.id);
+        let navy = matches!(entry.id.as_str(), "mermaid" | "sea_serpent" | "ghost_ship" | "pirate_king");
+        assert!(
+            spec.starts_with("voxygen.voxel.overworld_mobs.")
+                || (navy && spec.starts_with("voxygen.voxel.npc.navy.")),
+            "{}: {spec}",
+            entry.id
+        );
         assert!(repo_path(&entry.model).is_file(), "{}: missing {}", entry.id, entry.model);
         assert!(repo_path(&entry.texture).is_file(), "{}: missing {}", entry.id, entry.texture);
         assert!(!entry.body.is_empty(), "{}: missing body key", entry.id);
@@ -48,7 +58,7 @@ fn every_mob_id_resolves_to_a_new_model() {
             }
         }
     }
-    assert_eq!(files, 186);
+    assert_eq!(files, 187);
 }
 
 #[test]

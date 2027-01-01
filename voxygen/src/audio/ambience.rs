@@ -366,6 +366,18 @@ impl AmbienceMgr {
                 let wind = (client.weather_at_player().wind.magnitude() / 12.0).min(1.0);
                 height * (0.55 + 0.45 * wind) * (1.0 - tree_density * 0.5)
             }
+            AmbienceChannelTag::Ocean => {
+                if let Some(distance) = self.distance_to_closest_river_block {
+                    let hearing_distance = (TerrainChunk::RECT_SIZE.x * 3) as f32;
+                    let listener_factor = ((hearing_distance - distance) / hearing_distance)
+                        .clamp(0.0, 1.0);
+                    // Ocean waves only near the sea surface at low altitude.
+                    let low = (1.0 - (self.cam_pos.z - 40.0) / 80.0).clamp(0.0, 1.0);
+                    listener_factor * low
+                } else {
+                    0.0
+                }
+            }
             AmbienceChannelTag::LakeWater => {
                 if let Some(distance) = self.distance_to_closest_river_block {
                     let hearing_distance = (TerrainChunk::RECT_SIZE.x * 2) as f32;
@@ -564,6 +576,7 @@ impl AmbienceChannelTag {
             AmbienceChannelTag::SnowHush => 0.75,
             AmbienceChannelTag::StormWind => 1.15,
             AmbienceChannelTag::HearthwakeAmbient => 0.8,
+            AmbienceChannelTag::Ocean => 0.95,
         }
     }
 }
