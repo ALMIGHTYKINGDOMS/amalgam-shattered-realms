@@ -65,11 +65,19 @@ pub struct RealmRecipeItem {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct RealmBlockFaces {
+    pub top: String,
+    pub side: String,
+    pub bottom: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct RealmBlockTextures {
     pub albedo: String,
     pub normal: String,
     pub roughness: String,
     pub emission: Option<String>,
+    pub faces: RealmBlockFaces,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -477,6 +485,43 @@ pub fn cooking_recipe(key: &str) -> Option<CookingRecipeDef> {
     all_cooking_recipes().into_iter().find(|recipe| recipe.key == key)
 }
 
+/// A Hearthwake tavern buy order for a cooked realm meal. The tavern pays
+/// coins for the dish, so growing crops and cooking them pays more than raw
+/// crop sales.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TavernMealOffer {
+    pub item_id: String,
+    pub realm_id: &'static str,
+    pub crop_id: String,
+    pub price: u32,
+}
+
+pub fn all_tavern_buy_offers() -> Vec<TavernMealOffer> {
+    let mut offers = Vec::new();
+    for realm in all_realms() {
+        for crop in &realm.crops.crops {
+            for dish in &crop.dishes {
+                let prep: u32 = dish.ingredients.iter().map(|ing| ing.amount).sum();
+                let pie_bonus = if dish.id.contains("pie") { 2 } else { 0 };
+                offers.push(TavernMealOffer {
+                    item_id: dish.item_id.clone(),
+                    realm_id: realm.id,
+                    crop_id: crop.id.clone(),
+                    price: 8 + prep * 2 + pie_bonus,
+                });
+            }
+        }
+    }
+    offers
+}
+
+/// Tavern buy order for one cooked realm meal, if the item is a realm dish.
+pub fn tavern_buy_offer(item_id: &str) -> Option<TavernMealOffer> {
+    all_tavern_buy_offers()
+        .into_iter()
+        .find(|offer| offer.item_id == item_id)
+}
+
 /// Generated realm seed for grass at a world position, if the position is in a
 /// generated realm. `roll` is in `[0, 1)`.
 pub fn common_seed_for_position(pos: Vec2<f32>, roll: f32) -> Option<String> {
@@ -646,6 +691,7 @@ pub fn content_errors() -> Vec<String> {
     let mut normal_hashes = HashSet::new();
     let mut roughness_hashes = HashSet::new();
     let mut emission_hashes = HashSet::new();
+    let mut face_hashes = HashSet::new();
     let mut recipes_in_group = HashSet::new();
 
     let i18n_dir = repo_path("assets/voxygen/i18n");
@@ -742,6 +788,63 @@ pub fn content_errors() -> Vec<String> {
                     "{realm_id}: block {} emission map does not match glow",
                     block.id
                 ));
+            }
+            for (face_name, spec) in [
+                ("top", &block.textures.faces.top),
+                ("side", &block.textures.faces.side),
+                ("bottom", &block.textures.faces.bottom),
+            ] {
+                if spec.is_empty() {
+                    errors.push(format!(
+                        "{realm_id}: block {} is missing its {face_name} face texture",
+                        block.id
+                    ));
+                    continue;
+                }
+                if !all_texture_paths.insert(spec.clone()) {
+                    errors.push(format!(
+                        "{realm_id}: block {} shares {face_name} face path {spec}",
+                        block.id
+                    ));
+                }
+                let path = texture_path(spec);
+                match std::fs::read(&path) {
+                    Ok(bytes) => {
+                        match png_size(&bytes) {
+                            Some((w, h)) if w >= 16 && h >= 16 => {}
+                            Some((w, h)) => errors.push(format!(
+                                "{realm_id}: block {} {face_name} face is only {w}x{h}",
+                                block.id
+                            )),
+                            None => errors.push(format!(
+                                "{realm_id}: block {} {face_name} face is not a PNG",
+                                block.id
+                            )),
+                        }
+                        let digest = content_hash(&bytes);
+                        if !face_hashes.insert(digest) {
+                            errors.push(format!(
+                                "{realm_id}: block {} shares its {face_name} face texture",
+                                block.id
+                            ));
+                        }
+                        if albedo_hashes.contains(&digest)
+                            || normal_hashes.contains(&digest)
+                            || roughness_hashes.contains(&digest)
+                            || emission_hashes.contains(&digest)
+                        {
+                            errors.push(format!(
+                                "{realm_id}: block {} {face_name} face copies another texture",
+                                block.id
+                            ));
+                        }
+                    }
+                    Err(err) => errors.push(format!(
+                        "{realm_id}: block {} is missing {face_name} face {}: {err}",
+                        block.id,
+                        path.display()
+                    )),
+                }
             }
             for (map_name, spec, hashes) in [
                 ("albedo", Some(&block.textures.albedo), &mut albedo_hashes),
@@ -1349,6 +1452,36 @@ mod tests {
             let again = harvest_spots(realm.id);
             assert_eq!(spots[0].pos, again[0].pos);
             assert_eq!(spots[0].blocks, again[0].blocks);
+        }
+    }
+
+    #[test]
+    fn hearthwake_crops_grow_in_four_stages_and_dishes_have_tavern_buy_prices() {
+        let realm = realm_content("hearthwake_reach").expect("hearthwake realm");
+        assert_eq!(realm.crops.crops.len(), EXPECTED_CROPS);
+        let offers = all_tavern_buy_offers();
+        let hearthwake_offers: Vec<_> = offers
+            .iter()
+            .filter(|offer| offer.realm_id == "hearthwake_reach")
+            .collect();
+        assert_eq!(hearthwake_offers.len(), EXPECTED_DISHES);
+        for crop in &realm.crops.crops {
+            assert_eq!(crop.stages.len(), EXPECTED_STAGES);
+            assert_eq!(crop.stage_count as usize, EXPECTED_STAGES);
+            assert_eq!(crop.dishes.len(), EXPECTED_DISHES_PER_CROP);
+            let stage_textures: HashSet<_> = crop.stages.iter().map(|s| s.texture.as_str()).collect();
+            assert_eq!(stage_textures.len(), EXPECTED_STAGES, "crop {} stage textures", crop.id);
+            for dish in &crop.dishes {
+                let offer = tavern_buy_offer(&dish.item_id)
+                    .unwrap_or_else(|| panic!("dish {} has no tavern offer", dish.id));
+                assert_eq!(offer.crop_id, crop.id);
+                assert!(offer.price >= 10, "dish {} price too low", dish.id);
+                assert!(
+                    item_asset_path(&dish.item_id).is_some_and(|p| p.exists()),
+                    "dish {} item asset missing",
+                    dish.id
+                );
+            }
         }
     }
 }

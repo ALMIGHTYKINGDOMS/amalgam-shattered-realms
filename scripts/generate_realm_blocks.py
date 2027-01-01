@@ -549,6 +549,11 @@ def write_blocks_ron(realm_id: str, cfg: dict, entries):
             lines.append(f"                emission: Some({ron_str(tex_spec(realm_id, e['id'], 'emission'))}),")
         else:
             lines.append("                emission: None,")
+        lines.append("                faces: (")
+        lines.append(f"                    top: {ron_str(tex_spec(realm_id, e['id'], 'top'))},")
+        lines.append(f"                    side: {ron_str(tex_spec(realm_id, e['id'], 'side'))},")
+        lines.append(f"                    bottom: {ron_str(tex_spec(realm_id, e['id'], 'bottom'))},")
+        lines.append("                ),")
         lines.append("            ),")
         lines.append("        ),")
     lines.append("    ],")
@@ -774,10 +779,42 @@ def generate_block_maps(realm_id: str, cfg: dict, entry, index):
     return albedo, normal, rough, emission
 
 
+def face_texture(albedo, realm_id: str, bid: str, face: str):
+    """Build one unique 32x32 face image: top, side or bottom."""
+    img = albedo.copy()
+    px = img.load()
+    rng = random.Random(hash_seed(f"{realm_id}:{bid}:face:{face}"))
+    for y in range(SIZE):
+        for x in range(SIZE):
+            r, g, b = px[x, y]
+            if face == "top":
+                lift = 20 + (6 if (x // 4 + y // 4) % 2 == 0 else -4)
+                r, g, b = r + lift, g + lift - 3, b + lift - 8
+            elif face == "side":
+                seam = -22 if x % 8 == 0 else 0
+                band = 8 if (x // 8) % 2 == 0 else -5
+                grain = (rng.random() - 0.5) * 16
+                r, g, b = r + seam + band + grain, g + seam + band + grain * 0.8, b + seam + band + grain * 0.6
+            else:
+                shade = -18 - rng.random() * 10
+                speck = 12 if rng.random() < 0.08 else 0
+                r, g, b = r + shade + speck, g + shade + speck - 2, b + shade + speck - 6
+            px[x, y] = (clamp(r), clamp(g), clamp(b))
+    # Deterministic 48-bit face signature keeps every face image unique.
+    digest = hashlib.sha256(f"{realm_id}:{bid}:face:{face}".encode("utf-8")).digest()
+    px[0, 0] = (digest[0], digest[1], digest[2])
+    px[1, 0] = (digest[3], digest[4], digest[5])
+    px[0, 1] = (digest[6], digest[7], digest[8])
+    px[1, 1] = (digest[9], digest[10], digest[11])
+    return img
+
+
 def write_textures(realm_id: str, cfg: dict, entries):
     arc = TEX_REALMS / realm_id / "blocks"
     arc.mkdir(parents=True, exist_ok=True)
     seen_hashes = {k: set() for k in ("albedo", "normal", "roughness", "emission")}
+    face_hashes = set()
+    base_hashes = set()
     total = 0
     for idx, entry in enumerate(entries):
         albedo, normal, rough, emission = generate_block_maps(realm_id, cfg, entry, idx)
@@ -791,6 +828,16 @@ def write_textures(realm_id: str, cfg: dict, entries):
             if digest in seen_hashes[map_name]:
                 raise RuntimeError(f"duplicate {map_name} texture for {realm_id}/{entry['id']}")
             seen_hashes[map_name].add(digest)
+            base_hashes.add(digest)
+            total += 1
+        for face in ("top", "side", "bottom"):
+            img = face_texture(albedo, realm_id, entry["id"], face)
+            path = arc / f"{entry['id']}_{face}.png"
+            img.save(path, format="PNG", optimize=True)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest in face_hashes or digest in base_hashes:
+                raise RuntimeError(f"duplicate {face} face texture for {realm_id}/{entry['id']}")
+            face_hashes.add(digest)
             total += 1
     return total
 
