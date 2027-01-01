@@ -363,6 +363,9 @@ impl SessionState {
                     let mut seam_completed = None;
 
                     for inv_event in inv_events {
+                        if matches!(inv_event, InventoryUpdateEvent::Craft) {
+                            self.hud.notify_craft_result(true, "Crafted");
+                        }
                         if matches!(inv_event, InventoryUpdateEvent::Craft)
                             && let Some((pos, _)) = seam_fx
                         {
@@ -2375,6 +2378,9 @@ impl PlayState for SessionState {
                                 craft_sprite,
                                 amount,
                             );
+                        } else {
+                            self.hud
+                                .notify_craft_result(false, "Cannot craft: missing ingredients");
                         }
                     },
 

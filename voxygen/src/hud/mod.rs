@@ -3,6 +3,9 @@ mod animation;
 mod bag;
 mod inventory_tabs;
 mod recipe_browser;
+mod motion;
+mod toast;
+mod ui_icons;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -77,6 +80,8 @@ use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
 use popup::Popup;
+use motion::{PanelMotion, with_alpha};
+use toast::{ToastKind, ToastQueue};
 use prompt_dialog::PromptDialog;
 use quest::Quest;
 use race_choice::RaceChoice;
@@ -334,6 +339,8 @@ widget_ids! {
         map,
         world_map,
         popup,
+        toast_bg,
+        toast_text,
         minimap,
         prompt_dialog,
         race_choice,
@@ -1540,6 +1547,9 @@ pub struct Hud {
     new_loot_messages: VecDeque<LootMessage>,
     new_messages: VecDeque<comp::ChatMsg>,
     new_notifications: VecDeque<UserNotification>,
+    bag_motion: PanelMotion,
+    settings_motion: PanelMotion,
+    toast_queue: ToastQueue,
     speech_bubbles: HashMap<Uid, comp::SpeechBubble>,
     content_bubbles: Vec<(Vec3<f32>, comp::SpeechBubble)>,
     pub persisted_state: Rc<RefCell<PersistedHudState>>,
@@ -1685,6 +1695,9 @@ impl Hud {
             new_loot_messages: VecDeque::new(),
             new_messages: VecDeque::new(),
             new_notifications: VecDeque::new(),
+            bag_motion: PanelMotion::new(),
+            settings_motion: PanelMotion::new(),
+            toast_queue: ToastQueue::new(),
             persisted_state,
             speech_bubbles: HashMap::new(),
             content_bubbles: Vec::new(),
@@ -1846,6 +1859,16 @@ impl Hud {
                     .then(|| block.get_sprite().map(|sprite| (*volume_pos, sprite)))
                     .flatten()
             });
+        let dt_secs = dt.as_secs_f32();
+        let reduce_motion = global_state.settings.interface.reduce_motion;
+        self.bag_motion
+            .update(dt_secs, self.show.bag, reduce_motion);
+        self.settings_motion.update(
+            dt_secs,
+            matches!(self.show.open_windows, Windows::Settings),
+            reduce_motion,
+        );
+        self.toast_queue.update(dt_secs);
         self.survival_view = client.survival_view().clone();
         self.survival_looked_bed = client.survival_looked_bed();
         self.survival_looked_pot = client.survival_looked_pot();
@@ -3719,6 +3742,28 @@ impl Hud {
         )
         .set(self.ids.popup, ui_widgets);
 
+        // Craft and keybind toasts.
+        if let Some((toast, alpha)) = self.toast_queue.current() {
+            let text = toast.text.clone();
+            let text_color = match toast.kind {
+                ToastKind::CraftFail => Color::Rgba(1.0, 0.45, 0.4, alpha),
+                ToastKind::CraftSuccess | ToastKind::KeybindSaved => {
+                    Color::Rgba(0.93, 0.89, 0.74, alpha)
+                },
+            };
+            Image::new(self.imgs.button)
+                .w_h(360.0, 36.0)
+                .mid_top_with_margin_on(ui_widgets.window, 78.0)
+                .color(Some(with_alpha(UI_MAIN, alpha)))
+                .set(self.ids.toast_bg, ui_widgets);
+            Text::new(&text)
+                .mid_top_with_margin_on(self.ids.toast_bg, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(15))
+                .color(text_color)
+                .set(self.ids.toast_text, ui_widgets);
+        }
+
         if let Some(prompt_dialog_settings) = &self.show.prompt_dialog {
             // Prompt Dialog
             match PromptDialog::new(
@@ -4071,7 +4116,7 @@ impl Hud {
         drop(persisted_state);
 
         // Bag contents
-        if self.show.bag
+        if (self.show.bag || self.bag_motion.is_visible())
             && let (
                 Some(player_stats),
                 Some(skill_set),
@@ -4113,6 +4158,8 @@ impl Hud {
                 poise,
                 &self.menu_events,
                 nearby_craft_sprite,
+                self.bag_motion.alpha(),
+                self.bag_motion.slide_y(),
             )
             .set(self.ids.bag, ui_widgets)
             {
@@ -4410,7 +4457,7 @@ impl Hud {
         }
 
         // Settings
-        if let Windows::Settings = self.show.open_windows {
+        if matches!(self.show.open_windows, Windows::Settings) || self.settings_motion.is_visible() {
             for event in SettingsWindow::new(
                 global_state,
                 &self.show,
@@ -4419,6 +4466,8 @@ impl Hud {
                 i18n,
                 client.server_view_distance_limit(),
                 fps as f32,
+                self.settings_motion.alpha(),
+                self.settings_motion.slide_y(),
             )
             .set(self.ids.settings_window, ui_widgets)
             {
@@ -4434,6 +4483,8 @@ impl Hud {
                         global_state
                             .settings
                             .save_to_file_warn(&global_state.config_dir);
+                        self.toast_queue
+                            .push(ToastKind::KeybindSaved, "Keybinds saved");
 
                         self.show.settings(false)
                     },
@@ -5822,6 +5873,22 @@ impl Hud {
                 }
             },
         }
+    }
+
+    pub fn notify_craft_result(&mut self, success: bool, text: impl Into<String>) {
+        self.toast_queue.push(
+            if success {
+                ToastKind::CraftSuccess
+            } else {
+                ToastKind::CraftFail
+            },
+            text,
+        );
+    }
+
+    pub fn notify_keybind_saved(&mut self) {
+        self.toast_queue
+            .push(ToastKind::KeybindSaved, "Keybinds saved");
     }
 
     pub fn new_message(&mut self, msg: comp::ChatMsg) { self.new_messages.push_back(msg); }

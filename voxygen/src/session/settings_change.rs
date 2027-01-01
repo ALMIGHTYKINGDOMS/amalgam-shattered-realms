@@ -155,6 +155,7 @@ pub enum Interface {
     ToggleChat(bool),
     ToggleDraggableWindows(bool),
     ToggleTips(bool),
+    ToggleReduceMotion(bool),
     ToggleBiomeChangePopups(bool),
     ToggleHotkeyHints(bool),
 
@@ -737,6 +738,9 @@ impl SettingsChange {
                     },
                     Interface::ToggleTips(loading_tips) => {
                         settings.interface.loading_tips = loading_tips;
+                    },
+                    Interface::ToggleReduceMotion(reduce_motion) => {
+                        settings.interface.reduce_motion = reduce_motion;
                     },
                     Interface::ToggleBiomeChangePopups(toggle_biome_change_popups) => {
                         settings.interface.toggle_biome_change_popups = toggle_biome_change_popups;

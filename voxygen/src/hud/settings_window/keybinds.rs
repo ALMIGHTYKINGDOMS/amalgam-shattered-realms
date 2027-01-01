@@ -8,7 +8,10 @@ use super::{RESET_BUTTONS_HEIGHT, RESET_BUTTONS_WIDTH};
 use crate::{
     GlobalState,
     game_input::GameInput,
-    hud::{TEXT_BIND_CONFLICT_COLOR, TEXT_COLOR, img_ids::Imgs},
+    hud::{
+        TEXT_BIND_CONFLICT_COLOR, TEXT_COLOR, img_ids::Imgs,
+        ui_icons::{self, ICON_SIZE, IconSlot},
+    },
     session::settings_change::Control::{self as ControlChange, *},
     ui::fonts::Fonts,
     window::RemappingMode,
@@ -32,6 +35,8 @@ widget_ids! {
         bottom_spacer,
         key_labels[],
         key_buttons[],
+        key_icons[],
+        reset_icon,
     }
 }
 
@@ -102,14 +107,19 @@ impl Widget for Keybinds<'_> {
         };
         if state.ids.key_labels.len() < sorted_inputs.len()
             || state.ids.key_buttons.len() < sorted_inputs.len()
+            || state.ids.key_icons.len() < sorted_inputs.len()
         {
             state.update(|s| {
+                let len = sorted_inputs.len();
                 s.ids
                     .key_labels
-                    .resize(sorted_inputs.len(), &mut ui.widget_id_generator());
+                    .resize(len, &mut ui.widget_id_generator());
                 s.ids
                     .key_buttons
-                    .resize(sorted_inputs.len(), &mut ui.widget_id_generator());
+                    .resize(len, &mut ui.widget_id_generator());
+                s.ids
+                    .key_icons
+                    .resize(len, &mut ui.widget_id_generator());
             });
         }
 
@@ -152,12 +162,13 @@ impl Widget for Keybinds<'_> {
         }
 
         let controls = &self.global_state.settings.controls;
-        for (game_input, (&text_id, &button_id)) in sorted_inputs.iter().zip(
+        for (game_input, ((&text_id, &button_id), &icon_id)) in sorted_inputs.iter().zip(
             state
                 .ids
                 .key_labels
                 .iter()
-                .zip(state.ids.key_buttons.iter()),
+                .zip(state.ids.key_buttons.iter())
+                .zip(state.ids.key_icons.iter()),
         ) {
             let (key_string, key_color) = if let RemappingMode::RemapKeyboard(r_input) =
                 self.global_state.window.remapping_mode
@@ -198,14 +209,15 @@ impl Widget for Keybinds<'_> {
                 .color(TEXT_COLOR)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(18));
-            let button_widget = Button::new()
+            let button_widget = Button::image(self.imgs.button)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
                 .label(&key_string)
                 .label_color(key_color)
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_font_size(self.fonts.cyri.scale(15))
-                .w(150.0)
-                .rgba(0.0, 0.0, 0.0, 0.0)
-                .border_rgba(0.0, 0.0, 0.0, 255.0)
+                .w_h(150.0, 28.0)
+                .label_x(Relative::Scalar(14.0))
                 .label_y(Relative::Scalar(3.0));
             let text_widget = match previous_element_id {
                 None => text_widget.top_left_with_margins_on(state.ids.window, 10.0, 5.0),
@@ -216,6 +228,10 @@ impl Widget for Keybinds<'_> {
             button_widget
                 .right_from(text_id, 350.0 - text_width)
                 .set(button_id, ui);
+            Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindKey))
+                .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
+                .top_left_with_margins_on(button_id, 4.0, 4.0)
+                .set(icon_id, ui);
 
             for _ in ui.widget_input(button_id).clicks().left() {
                 events.push(ChangeBindingKeyboard(*game_input));
@@ -236,12 +252,17 @@ impl Widget for Keybinds<'_> {
                 .label_font_size(self.fonts.cyri.scale(14))
                 .label_color(TEXT_COLOR)
                 .label_font_id(self.fonts.cyri.conrod_id)
+                .label_x(Relative::Scalar(12.0))
                 .label_y(Relative::Scalar(2.0))
                 .set(state.ids.reset_button, ui)
                 .was_clicked()
             {
                 events.push(ResetKeyBindingsKeyboard);
             }
+            Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindReset))
+                .w_h(ICON_SIZE, ICON_SIZE)
+                .top_left_with_margins_on(state.ids.reset_button, 7.0, 8.0)
+                .set(state.ids.reset_icon, ui);
             Rectangle::fill_with([1.0, 1.0], color::TRANSPARENT)
                 .down_from(state.ids.reset_button, 10.0)
                 .set(state.ids.bottom_spacer, ui);

@@ -51,6 +51,7 @@ hud-settings-lock_chat = Lock Chat Size/Position
 hud-settings-chat_character_name = Character Names in Chat
 hud-settings-show_chat_timestamp = Show Timestamps in Chat
 hud-settings-loading_tips = Loading Screen Tips
+hud-settings-reduce_motion = Reduce motion
 hud-settings-reset_interface = Reset to Defaults
 hud-settings-pan_sensitivity = Pan Sensitivity
 hud-settings-zoom_sensitivity = Zoom Sensitivity

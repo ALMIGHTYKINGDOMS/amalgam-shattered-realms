@@ -12,6 +12,8 @@ use super::{
     TEXT_COLOR, TEXT_GRAY_COLOR, UI_MAIN,
     img_ids::Imgs,
     item_imgs::ItemImgs,
+    motion::PanelMotion,
+    ui_icons::{self, ICON_SIZE, IconSlot},
 };
 use crate::{
     GlobalState,
@@ -212,7 +214,12 @@ pub enum RecipeBrowserEvent {
 
 widget_ids! {
     struct Ids {
+        panel_anchor,
         search_bg,
+        search_icon,
+        craftable_icon,
+        craft_icon,
+        pin_icon,
         search_input,
         search_placeholder,
         craftable_toggle,
@@ -255,6 +262,7 @@ pub struct RecipeBrowser<'a> {
     nearby_station: Option<CraftingStation>,
     craft_sprite: Option<(VolumePos, SpriteKind)>,
     select_request: Option<&'a str>,
+    open: bool,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -276,6 +284,7 @@ impl<'a> RecipeBrowser<'a> {
         nearby_station: Option<CraftingStation>,
         craft_sprite: Option<(VolumePos, SpriteKind)>,
         select_request: Option<&'a str>,
+        open: bool,
     ) -> Self {
         Self {
             global_state,
@@ -292,6 +301,7 @@ impl<'a> RecipeBrowser<'a> {
             nearby_station,
             craft_sprite,
             select_request,
+            open,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -314,6 +324,7 @@ pub struct State {
     craftable_only: bool,
     selected: Option<String>,
     last_select_request: Option<String>,
+    motion: PanelMotion,
 }
 
 impl Widget for RecipeBrowser<'_> {
@@ -331,6 +342,7 @@ impl Widget for RecipeBrowser<'_> {
             craftable_only: false,
             selected: None,
             last_select_request: None,
+            motion: PanelMotion::new(),
         }
     }
 
@@ -495,14 +507,32 @@ impl Widget for RecipeBrowser<'_> {
             });
         }
 
+        // Panel motion: slide in on open and out on close.
+        let dt = self.global_state.clock.real_dt().as_secs_f32();
+        state.motion.update(
+            dt,
+            self.open,
+            self.global_state.settings.interface.reduce_motion,
+        );
+        let slide_y = state.motion.slide_y() as f64;
+        let panel_alpha = state.motion.alpha();
+        Rectangle::fill_with([424.0, 860.0], Color::Rgba(0.0, 0.0, 0.0, 0.0))
+            .top_left_with_margins_on(self.bg_ids.bg_frame, slide_y, 0.0)
+            .set(state.ids.panel_anchor, ui);
+        let _ = panel_alpha;
+
         // --- Search row ---
         Rectangle::fill_with([240.0, 24.0], Color::Rgba(0.0, 0.0, 0.0, 0.7))
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 182.0, 12.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 182.0, 12.0)
             .set(state.ids.search_bg, ui);
+        Image::new(ui_icons::recipe_button_icon(self.imgs, IconSlot::RecipeSearch))
+            .w_h(ICON_SIZE, ICON_SIZE)
+            .top_left_with_margins_on(state.ids.search_bg, 2.0, 3.0)
+            .set(state.ids.search_icon, ui);
         let query: String = state.query.clone();
         if let Some(new_query) = TextEdit::new(&query)
-            .top_left_with_margins_on(state.ids.search_bg, 2.0, 5.0)
-            .w_h(228.0, 20.0)
+            .top_left_with_margins_on(state.ids.search_bg, 2.0, 26.0)
+            .w_h(208.0, 20.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(14))
             .color(TEXT_COLOR)
@@ -513,7 +543,7 @@ impl Widget for RecipeBrowser<'_> {
         }
         if state.query.is_empty() {
             Text::new("Search recipes...")
-                .top_left_with_margins_on(state.ids.search_bg, 4.0, 7.0)
+                .top_left_with_margins_on(state.ids.search_bg, 4.0, 28.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_GRAY_COLOR)
@@ -530,16 +560,21 @@ impl Widget for RecipeBrowser<'_> {
             .w_h(154.0, 24.0)
             .hover_image(self.imgs.selection_hover)
             .press_image(self.imgs.selection_press)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 182.0, 258.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 182.0, 258.0)
             .label("Craftable now")
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_font_size(self.fonts.cyri.scale(12))
             .label_color(TEXT_COLOR)
+            .label_x(Relative::Scalar(10.0))
             .set(state.ids.craftable_toggle, ui)
             .was_clicked()
         {
             state.update(|s| s.craftable_only = !s.craftable_only);
         }
+        Image::new(ui_icons::recipe_button_icon(self.imgs, IconSlot::RecipeCraftable))
+            .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
+            .top_left_with_margins_on(state.ids.craftable_toggle, 3.0, 4.0)
+            .set(state.ids.craftable_icon, ui);
 
         // Count and key/controller hints, read from the keybind store.
         let count_text = if state.craftable_only {
@@ -548,7 +583,7 @@ impl Widget for RecipeBrowser<'_> {
             format!("{} recipes", state.entries.len())
         };
         Text::new(&count_text)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 211.0, 14.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 211.0, 14.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(11))
             .color(TEXT_COLOR)
@@ -568,7 +603,7 @@ impl Widget for RecipeBrowser<'_> {
             key_name(MenuInput::Right, "Right"),
         );
         Text::new(&hint_text)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 227.0, 14.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 227.0, 14.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(10))
             .color(TEXT_GRAY_COLOR)
@@ -576,12 +611,12 @@ impl Widget for RecipeBrowser<'_> {
 
         // --- Recipe list ---
         Rectangle::fill_with([190.0, 596.0], color::TRANSPARENT)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 246.0, 10.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 246.0, 10.0)
             .scroll_kids_vertically()
             .set(state.ids.list_container, ui);
         Image::new(self.imgs.pixel)
             .w_h(7.0, 590.0)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 249.0, 205.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 249.0, 205.0)
             .color(Some(UI_MAIN))
             .set(state.ids.scroll_bg, ui);
         Scrollbar::y_axis(state.ids.list_container)
@@ -598,7 +633,7 @@ impl Widget for RecipeBrowser<'_> {
             let list_is_empty = filtered.is_empty();
             if list_is_empty {
                 Text::new("No recipes match.")
-                    .top_left_with_margins_on(self.bg_ids.bg_frame, 280.0, 20.0)
+                    .top_left_with_margins_on(state.ids.panel_anchor, 280.0, 20.0)
                     .font_id(self.fonts.cyri.conrod_id)
                     .font_size(self.fonts.cyri.scale(13))
                     .color(TEXT_COLOR)
@@ -666,10 +701,10 @@ impl Widget for RecipeBrowser<'_> {
 
             Image::new(self.item_icon(&entry.output))
                 .w_h(40.0, 40.0)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 250.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 250.0, 214.0)
                 .set(state.ids.result_icon, ui);
             Text::new(&shorten(&name, 22))
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 250.0, 260.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 250.0, 260.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(13))
                 .color(TEXT_COLOR)
@@ -680,7 +715,7 @@ impl Widget for RecipeBrowser<'_> {
                 entry.category.name(),
                 entry.era.name()
             ))
-            .top_left_with_margins_on(self.bg_ids.bg_frame, 269.0, 260.0)
+            .top_left_with_margins_on(state.ids.panel_anchor, 269.0, 260.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(10))
             .color(TEXT_GRAY_COLOR)
@@ -691,7 +726,7 @@ impl Widget for RecipeBrowser<'_> {
                 None => "Station: none (hand craft)".to_owned(),
             };
             Text::new(&station_text)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 296.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 296.0, 214.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(11))
                 .color(TEXT_COLOR)
@@ -701,14 +736,14 @@ impl Widget for RecipeBrowser<'_> {
                 None => "Nearby station: none".to_owned(),
             };
             Text::new(&state_text)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 311.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 311.0, 214.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(10))
                 .color(TEXT_GRAY_COLOR)
                 .set(state.ids.category_line, ui);
 
             Text::new("Ingredients")
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 330.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 330.0, 214.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_COLOR)
@@ -734,10 +769,10 @@ impl Widget for RecipeBrowser<'_> {
                 let label = format!("{} x{}", shorten(&ing_name, 17), ing.amount);
                 Image::new(self.item_icon(&ing.item))
                     .w_h(18.0, 18.0)
-                    .top_left_with_margins_on(self.bg_ids.bg_frame, y, 214.0)
+                    .top_left_with_margins_on(state.ids.panel_anchor, y, 214.0)
                     .set(state.ids.ingredient_icons[i], ui);
                 Text::new(&label)
-                    .top_left_with_margins_on(self.bg_ids.bg_frame, y - 1.0, 236.0)
+                    .top_left_with_margins_on(state.ids.panel_anchor, y - 1.0, 236.0)
                     .font_id(self.fonts.cyri.conrod_id)
                     .font_size(self.fonts.cyri.scale(11))
                     .color(TEXT_COLOR)
@@ -748,7 +783,7 @@ impl Widget for RecipeBrowser<'_> {
                     common::crafting::overworld_sources(),
                 );
                 Text::new(&shorten(&source, 34))
-                    .top_left_with_margins_on(self.bg_ids.bg_frame, y + 13.0, 236.0)
+                    .top_left_with_margins_on(state.ids.panel_anchor, y + 13.0, 236.0)
                     .font_id(self.fonts.cyri.conrod_id)
                     .font_size(self.fonts.cyri.scale(9))
                     .color(TEXT_GRAY_COLOR)
@@ -767,7 +802,7 @@ impl Widget for RecipeBrowser<'_> {
                 "Ready to craft".to_owned()
             };
             Text::new(&status)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 738.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 738.0, 214.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(11))
                 .color(if craftable {
@@ -781,7 +816,7 @@ impl Widget for RecipeBrowser<'_> {
                 .w_h(198.0, 32.0)
                 .hover_image(self.imgs.button_hover)
                 .press_image(self.imgs.button_press)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 760.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 760.0, 214.0)
                 .label("Craft")
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_font_size(self.fonts.cyri.scale(15))
@@ -790,6 +825,7 @@ impl Widget for RecipeBrowser<'_> {
                 } else {
                     TEXT_GRAY_COLOR
                 })
+                .label_x(Relative::Scalar(14.0))
                 .set(state.ids.craft_button, ui)
                 .was_clicked()
                 && craftable
@@ -799,6 +835,10 @@ impl Widget for RecipeBrowser<'_> {
                     craft_sprite: self.craft_sprite,
                 });
             }
+            Image::new(ui_icons::recipe_button_icon(self.imgs, IconSlot::RecipeCraft))
+                .w_h(ICON_SIZE, ICON_SIZE)
+                .top_left_with_margins_on(state.ids.craft_button, 6.0, 10.0)
+                .set(state.ids.craft_icon, ui);
 
             let pinned = is_pinned(self.pins, &entry.key);
             let pin_label = if pinned {
@@ -812,11 +852,12 @@ impl Widget for RecipeBrowser<'_> {
                 .w_h(198.0, 26.0)
                 .hover_image(self.imgs.button_hover)
                 .press_image(self.imgs.button_press)
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 798.0, 214.0)
+                .top_left_with_margins_on(state.ids.panel_anchor, 798.0, 214.0)
                 .label(pin_label)
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_font_size(self.fonts.cyri.scale(12))
                 .label_color(TEXT_COLOR)
+                .label_x(Relative::Scalar(12.0))
                 .set(state.ids.pin_button, ui)
                 .was_clicked()
             {
@@ -824,6 +865,10 @@ impl Widget for RecipeBrowser<'_> {
                     recipe_key: entry.key.clone(),
                 });
             }
+            Image::new(ui_icons::recipe_button_icon(self.imgs, IconSlot::RecipePin))
+                .w_h(ICON_SIZE, ICON_SIZE)
+                .top_left_with_margins_on(state.ids.pin_button, 6.0, 8.0)
+                .set(state.ids.pin_icon, ui);
         }
 
         events
