@@ -1999,6 +1999,26 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "velorite_chest": (
+        output: ("common.items.armor.mail.velorite.chest", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.veloritefrag"), 14, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 7, false),
+            (Item("common.items.mineral.gem.sapphire"), 7, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_chest": (
+        output: ("common.items.armor.mail.lodestone.chest", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.bloodsteel"), 14, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 7, false),
+            (Item("common.items.mineral.gem.sapphire"), 7, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "cobalt_feet": (
         output: ("common.items.armor.mail.cobalt.foot", 1),
         inputs: [
@@ -2027,6 +2047,26 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "velorite_pants": (
+        output: ("common.items.armor.mail.velorite.pants", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.veloritefrag"), 12, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 7, false),
+            (Item("common.items.mineral.gem.sapphire"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_pants": (
+        output: ("common.items.armor.mail.lodestone.pants", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.bloodsteel"), 12, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 7, false),
+            (Item("common.items.mineral.gem.sapphire"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "cobalt_shoulder": (
         output: ("common.items.armor.mail.cobalt.shoulder", 1),
         inputs: [
@@ -2043,6 +2083,26 @@
             (Item("common.items.mineral.ingot.cobalt"), 3, false),
             (Item("common.items.crafting_ing.cloth.wool"), 2, false),
             (Item("common.items.mineral.ingot.silver"), 2, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "velorite_head": (
+        output: ("common.items.armor.mail.velorite.head", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.veloritefrag"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_head": (
+        output: ("common.items.armor.mail.lodestone.head", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.bloodsteel"), 7, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 6, false),
+            (Item("common.items.mineral.ingot.silver"), 6, false),
         ],
         era: Steel,
         craft_sprite: Some(Anvil),

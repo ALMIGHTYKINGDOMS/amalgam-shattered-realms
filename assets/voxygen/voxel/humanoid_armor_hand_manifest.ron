@@ -410,6 +410,26 @@
                 color: None
             )
         ),
+        "common.items.armor.mail.lodestone.hand": (
+            left: (
+                vox_spec: ("armor.mail.lodestone", (-3.0, -2.5, -2.5), 3),
+                color: None
+            ),
+            right: (
+                vox_spec: ("armor.mail.lodestone", (-2.0, -2.5, -2.5), 3),
+                color: None
+            )
+        ),
+        "common.items.armor.mail.velorite.hand": (
+            left: (
+                vox_spec: ("armor.mail.velorite", (-3.0, -2.5, -2.5), 3),
+                color: None
+            ),
+            right: (
+                vox_spec: ("armor.mail.velorite", (-2.0, -2.5, -2.5), 3),
+                color: None
+            )
+        ),
         "common.items.armor.mail.bloodsteel.hand": (
             left: (
                 vox_spec: ("armor.mail.bloodsteel", (-3.0, -1.5, -2.5), 3),

@@ -1,0 +1,14 @@
+ItemDef(
+    legacy_name: "Lodestone Chestplate",
+    legacy_description: "Lodestone plate armour forged for battle.",
+    kind: Armor((
+        kind: Chest,
+        stats: FromSet("Lodestone"),
+    )),
+    seam_traits: [Tidetouched, Stonewrought, Seamweaver],
+    quality: Legendary,
+    tags: [
+        Material(Bloodsteel),
+        SalvageInto(Bloodsteel, 3),
+    ],
+)

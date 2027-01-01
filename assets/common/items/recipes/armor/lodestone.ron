@@ -1,0 +1,15 @@
+ItemDef(
+    legacy_name: "",
+    legacy_description: "",
+    kind: RecipeGroup(
+        recipes: [
+            "lodestone_chest",
+            "lodestone_pants",
+            "lodestone_foot",
+            "lodestone_hand",
+            "lodestone_head",
+        ],
+    ),
+    quality: Legendary,
+    tags: [],
+)

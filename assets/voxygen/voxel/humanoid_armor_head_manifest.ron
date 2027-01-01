@@ -2307,48 +2307,144 @@
             vox_spec: ("armor.mail.cobalt", (-4.0, -5.0, -2.0), 0),
             color: None
         ),
+        (Human, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-4.0, -5.0, -2.0), 0),
+            color: None
+        ),
+        (Human, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-4.0, -5.0, -2.0), 0),
+            color: None
+        ),
         (Human, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-4.0, -4.0, -2.0), 0),
+            color: None
+        ),
+        (Human, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-4.0, -4.0, -2.0), 0),
+            color: None
+        ),
+        (Human, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-4.0, -4.0, -2.0), 0),
             color: None
         ),
         (Elf, Male, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-3.0, -5.5, -2.0), 0),
             color: None
         ),
+        (Elf, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-3.0, -5.5, -2.0), 0),
+            color: None
+        ),
+        (Elf, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-3.0, -5.5, -2.0), 0),
+            color: None
+        ),
         (Elf, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-3.0, -5.0, -2.0), 0),
+            color: None
+        ),
+        (Elf, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-3.0, -5.0, -2.0), 0),
+            color: None
+        ),
+        (Elf, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-3.0, -5.0, -2.0), 0),
             color: None
         ),
         (Dwarf, Male, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-5.0, -4.5, -2.0), 0),
             color: None
         ),
+        (Dwarf, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-5.0, -4.5, -2.0), 0),
+            color: None
+        ),
+        (Dwarf, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-5.0, -4.5, -2.0), 0),
+            color: None
+        ),
         (Dwarf, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-5.0, -4.5, -2.0), 0),
+            color: None
+        ),
+        (Dwarf, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-5.0, -4.5, -2.0), 0),
+            color: None
+        ),
+        (Dwarf, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-5.0, -4.5, -2.0), 0),
             color: None
         ),
         (Danari, Male, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-2.0, -5.5, -0.0), 0),
             color: None
         ),
+        (Danari, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-2.0, -5.5, -0.0), 0),
+            color: None
+        ),
+        (Danari, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-2.0, -5.5, -0.0), 0),
+            color: None
+        ),
         (Danari, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-2.0, -5.5, -0.0), 0),
+            color: None
+        ),
+        (Danari, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-2.0, -5.5, -0.0), 0),
+            color: None
+        ),
+        (Danari, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-2.0, -5.5, -0.0), 0),
             color: None
         ),
         (Draugr, Male, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-6.0, -5.0, -1.0), 0),
             color: None
         ),
+        (Draugr, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-6.0, -5.0, -1.0), 0),
+            color: None
+        ),
+        (Draugr, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-6.0, -5.0, -1.0), 0),
+            color: None
+        ),
         (Draugr, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-6.0, -5.0, -1.5), 0),
+            color: None
+        ),
+        (Draugr, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-6.0, -5.0, -1.5), 0),
+            color: None
+        ),
+        (Draugr, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-6.0, -5.0, -1.5), 0),
             color: None
         ),
         (Orc, Male, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-3.0, -3.5, 1.0), 0),
             color: None
         ),
+        (Orc, Male, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-3.0, -3.5, 1.0), 0),
+            color: None
+        ),
+        (Orc, Male, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-3.0, -3.5, 1.0), 0),
+            color: None
+        ),
         (Orc, Female, "common.items.armor.mail.cobalt.head"): (
             vox_spec: ("armor.mail.cobalt", (-3.0, -6.5, -2.0), 0),
+            color: None
+        ),
+        (Orc, Female, "common.items.armor.mail.lodestone.head"): (
+            vox_spec: ("armor.mail.lodestone", (-3.0, -6.5, -2.0), 0),
+            color: None
+        ),
+        (Orc, Female, "common.items.armor.mail.velorite.head"): (
+            vox_spec: ("armor.mail.velorite", (-3.0, -6.5, -2.0), 0),
             color: None
         ),
         // Bloodsteel Helmet
