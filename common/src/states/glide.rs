@@ -238,6 +238,8 @@ impl CharacterBehavior for Data {
 
             // Sky island wind currents and the island breeze push gliders.
             crate::sky_caves::apply_glider_wind(&mut update.vel.0, data.pos.0, data.dt.0);
+            // Moving air columns: updrafts lift and downdrafts push down.
+            crate::sky_caves::apply_vertical_wind(&mut update.vel.0, data.pos.0, data.dt.0);
 
             // Don't override gained booster, if any, otherwise set to None
             let next_booster = if let CharacterState::Glide(Data {

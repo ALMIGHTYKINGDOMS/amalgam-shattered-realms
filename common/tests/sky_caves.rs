@@ -1290,3 +1290,124 @@ fn round8_use_key_upgrades_homes_sky_bosses_and_groups_work() {
     }
     assert!(sky_mob(SKY_SHIPWRIGHT_ID).is_some());
 }
+
+
+#[test]
+fn round9_pirates_routes_winds_clouds_and_six_island_looks_work() {
+    // Six islands, six looks: unique ground block/art, unique plant texture,
+    // disjoint creature sets and unique creature art per set.
+    let mut ground_kinds = HashSet::new();
+    let mut ground_arts = HashSet::new();
+    let mut plant_textures = HashSet::new();
+    let mut creature_sets: Vec<&[&str]> = Vec::new();
+    let mut used_creatures = HashSet::new();
+    let mut used_creature_textures = HashSet::new();
+    assert_eq!(ISLAND_LOOKS.len(), SKY_ISLANDS.len());
+    for island in SKY_ISLANDS {
+        let look = island_look(island.id).unwrap_or_else(|| panic!("{} has no look", island.id));
+        assert!(ground_kinds.insert(look.ground_block), "{} shared ground block", island.id);
+        assert!(ground_arts.insert(look.ground_art), "{} shared ground art", island.id);
+        let art = SKY_BLOCK_ART
+            .iter()
+            .find(|a| a.id == look.ground_art)
+            .expect("ground art row");
+        assert_eq!(art.kind, look.ground_block);
+        for face in ["top", "side"] {
+            for map in ["albedo", "normal", "roughness"] {
+                let path = sky_block_face_path(look.ground_art, face, map);
+                assert!(repo_path(&path).exists(), "missing ground texture {path}");
+            }
+        }
+        assert!(mining_rule_for_block(themed_block(look.ground_block, [1, 2, 3])).is_some());
+        assert!(plant_textures.insert(look.plant_texture), "{} shared plant texture", island.id);
+        let png = fs::read(repo_path(look.plant_texture)).expect("plant texture");
+        assert!(png.starts_with(b"\x89PNG") && png.len() > 200);
+        assert!(Item::new_from_asset(look.plant_item).is_ok());
+        assert!(!look.creatures.is_empty());
+        assert!(!creature_sets.contains(&look.creatures), "shared creature set");
+        creature_sets.push(look.creatures);
+        for creature in look.creatures {
+            assert!(used_creatures.insert(*creature), "creature {creature} shared between islands");
+            let entry = island_creature_art(creature).expect("island creature art");
+            assert!(used_creature_textures.insert(entry.texture.clone()), "shared creature texture");
+            assert!(repo_path(&entry.texture).exists(), "missing {}", entry.texture);
+            assert!(repo_path(&entry.model).exists(), "missing {}", entry.model);
+        }
+    }
+
+    // Sky pirates: attack a route target, take deck damage, board and take.
+    for def in SKY_PIRATES {
+        let route = trade_route(def.route_id).expect("pirate route");
+        assert!(sky_island(route.from).is_some() && sky_island(route.to).is_some());
+        let mut st = sky_pirate_state(&def);
+        assert_eq!(st.hull, def.hull_max);
+        let spawn = Vec3::from(st.pos);
+        let target = spawn + Vec3::new(1.0, 0.0, 0.0);
+        let dmg = sky_pirate_tick(&def, &mut st, Some(target), 0.5);
+        assert!(dmg > 0.0 && st.attacking);
+        // Out of range: no damage.
+        assert_eq!(sky_pirate_tick(&def, &mut st, None, 0.5), 0.0);
+        // Deck fire breaks the hull.
+        assert!(!sky_pirate_board(&def, &mut st, spawn));
+        assert!(sky_pirate_deck_fire(&def, &mut st, spawn, 30.0, 18.0).is_some());
+        assert!(sky_pirate_deck_fire(&def, &mut st, spawn + Vec3::new(100.0, 0.0, 0.0), 30.0, 18.0).is_none());
+        while st.hull > def.hull_max * 0.5 {
+            assert!(sky_pirate_deck_fire(&def, &mut st, spawn, 30.0, 18.0).is_some());
+        }
+        assert!(sky_pirate_board(&def, &mut st, spawn + Vec3::new(50.0, 0.0, 0.0)) == false);
+        assert!(sky_pirate_board(&def, &mut st, spawn));
+        assert!(sky_pirate_board(&def, &mut st, spawn) == false);
+        let reward = sky_pirate_take(&def, &mut st).expect("pirate reward");
+        assert_eq!(reward.item, def.loot_item);
+        assert_eq!(reward.count, def.loot_count);
+        assert_eq!(reward.coins, def.bounty_coins);
+        assert!(st.taken);
+        assert!(sky_pirate_take(&def, &mut st).is_none());
+    }
+
+    // Docks and routes: route list, schedule, cargo price and paid run.
+    for route in TRADE_ROUTES {
+        assert!(sky_island(route.from).is_some() && sky_island(route.to).is_some());
+        assert!(Item::new_from_asset(route.cargo_item).is_ok());
+        assert_eq!(route_cargo_price(&route, route.cargo_item), Some(route.cargo_price));
+        assert_eq!(route_cargo_price(&route, "not-an-item"), None);
+        assert!(route_departure_in(&route, 0.0) >= 0.0);
+        let dep = route_departure_at(&route, 12.5);
+        assert!(dep >= 12.5 && dep <= 12.5 + route.depart_interval_secs as f64);
+        let listed: Vec<_> = trade_routes_from(route.from).collect();
+        assert!(listed.iter().any(|r| r.id == route.id));
+        assert_eq!(join_trade_run(&route, 10.0, false, true, false), Err(RunJoinError::NotAtDock));
+        assert_eq!(join_trade_run(&route, 10.0, true, false, false), Err(RunJoinError::NoCargo));
+        assert_eq!(join_trade_run(&route, 10.0, true, true, true), Err(RunJoinError::AlreadyRunning));
+        let mut run = join_trade_run(&route, 10.0, true, true, false).expect("join run");
+        assert_eq!(collect_trade_run_pay(&mut run, 10.0), None);
+        let done = 10.0 + route.duration_secs as f64 + 1.0;
+        assert!(run.is_done(done));
+        assert_eq!(collect_trade_run_pay(&mut run, done), Some(route.pay_coins));
+        assert_eq!(collect_trade_run_pay(&mut run, done + 10.0), None);
+    }
+
+    // Moving air: updrafts lift, downdrafts push down, cloud platforms land.
+    let up = vertical_wind("verde_lift").expect("updraft");
+    let down = vertical_wind("crown_drop").expect("downdraft");
+    assert_eq!(up.kind, VerticalWindKind::Updraft);
+    assert_eq!(down.kind, VerticalWindKind::Downdraft);
+    let up_pos = Vec3::new(up.center[0] as f32, up.center[1] as f32, (up.min_y + up.max_y) as f32 / 2.0);
+    let down_pos = Vec3::new(down.center[0] as f32, down.center[1] as f32, (down.min_y + down.max_y) as f32 / 2.0);
+    assert!(vertical_wind_at(up_pos).z > 0.0);
+    assert!(vertical_wind_at(down_pos).z < 0.0);
+    let mut vel = Vec3::zero();
+    apply_vertical_wind(&mut vel, up_pos, 0.5);
+    assert!(vel.z > 0.0);
+    let mut vel = Vec3::zero();
+    apply_vertical_wind(&mut vel, down_pos, 0.5);
+    assert!(vel.z < 0.0);
+    assert_eq!(vertical_wind_at(Vec3::new(0.0, 0.0, 0.0)), Vec3::zero());
+    for platform in CLOUD_PLATFORMS {
+        assert!(platform.radius >= 5 && platform.thickness >= 1);
+        let top = Vec3::new(platform.center[0] as f32, platform.center[1] as f32, platform.top_y as f32);
+        let found = cloud_platform_at(top).expect("cloud platform landing");
+        assert_eq!(found.id, platform.id);
+        assert!(cloud_platform_at(Vec3::new(platform.center[0] as f32, platform.center[1] as f32, platform.top_y as f32 + 20.0)).is_none());
+    }
+}

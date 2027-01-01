@@ -4857,6 +4857,585 @@ pub fn sky_group_panic(group: &SkyGroupDef, member_pos: Vec3<f32>, lightning_pos
     away.try_normalized().map(|dir| dir * group.cohesion * 18.0)
 }
 
+// ---------------------------------------------------------------------------
+// Round 9: client-bound sky content, pirates, island looks, docks/routes and
+// moving air
+// ---------------------------------------------------------------------------
+
+/// A pirate airship that hunts a trade route.
+#[derive(Clone, Copy, Debug)]
+pub struct SkyPirateDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub route_id: &'static str,
+    pub hull_max: f32,
+    pub speed: f32,
+    pub attack_range: f32,
+    pub damage_per_sec: f32,
+    pub board_range: f32,
+    pub loot_item: &'static str,
+    pub loot_count: u32,
+    pub bounty_coins: u32,
+}
+
+pub const SKY_PIRATES: [SkyPirateDef; 3] = [
+    SkyPirateDef {
+        id: "red_keel",
+        name: "Red Keel",
+        route_id: "verde_crown_run",
+        hull_max: 60.0,
+        speed: 7.0,
+        attack_range: 28.0,
+        damage_per_sec: 5.0,
+        board_range: 7.0,
+        loot_item: "common.items.crafting_ing.cloth.linen",
+        loot_count: 3,
+        bounty_coins: 35,
+    },
+    SkyPirateDef {
+        id: "storm_jackdaw",
+        name: "Storm Jackdaw",
+        route_id: "storm_dusk_run",
+        hull_max: 80.0,
+        speed: 8.0,
+        attack_range: 32.0,
+        damage_per_sec: 7.0,
+        board_range: 7.0,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 2,
+        bounty_coins: 55,
+    },
+    SkyPirateDef {
+        id: "ash_hook",
+        name: "Ash Hook",
+        route_id: "cinder_sun_run",
+        hull_max: 100.0,
+        speed: 6.0,
+        attack_range: 30.0,
+        damage_per_sec: 9.0,
+        board_range: 7.0,
+        loot_item: "common.items.mineral.ingot.iron",
+        loot_count: 3,
+        bounty_coins: 70,
+    },
+];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkyPirateState {
+    pub id: &'static str,
+    pub hull: f32,
+    pub pos: [f32; 3],
+    pub heading: f32,
+    pub attacking: bool,
+    pub boarded: bool,
+    pub taken: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PirateReward {
+    pub item: &'static str,
+    pub count: u32,
+    pub coins: u32,
+}
+
+pub fn sky_pirate(id: &str) -> Option<&'static SkyPirateDef> {
+    SKY_PIRATES.iter().find(|pirate| pirate.id == id)
+}
+
+/// Mid-point of the pirate's route, high above the islands.
+pub fn sky_pirate_spawn_pos(def: &SkyPirateDef) -> [f32; 3] {
+    let route = trade_route(def.route_id);
+    let (a, b) = route
+        .and_then(|r| Some((sky_island(r.from)?, sky_island(r.to)?)))
+        .unwrap_or_else(|| {
+            let isl = &SKY_ISLANDS[0];
+            (isl, isl)
+        });
+    [
+        (a.center[0] + b.center[0]) as f32 / 2.0 + 12.0,
+        (a.center[1] + b.center[1]) as f32 / 2.0 + 12.0,
+        (a.altitude + b.altitude) as f32 / 2.0 + 18.0,
+    ]
+}
+
+pub fn sky_pirate_state(def: &SkyPirateDef) -> SkyPirateState {
+    SkyPirateState {
+        id: def.id,
+        hull: def.hull_max,
+        pos: sky_pirate_spawn_pos(def),
+        heading: 0.0,
+        attacking: false,
+        boarded: false,
+        taken: false,
+    }
+}
+
+/// Move a pirate toward a target and return the damage it deals this tick.
+pub fn sky_pirate_tick(
+    def: &SkyPirateDef,
+    state: &mut SkyPirateState,
+    target_pos: Option<Vec3<f32>>,
+    dt: f32,
+) -> f32 {
+    if state.taken || dt <= 0.0 {
+        state.attacking = false;
+        return 0.0;
+    }
+    let Some(target) = target_pos else {
+        state.attacking = false;
+        return 0.0;
+    };
+    let cur = Vec3::from(state.pos);
+    let delta = target - cur;
+    let dist = delta.magnitude();
+    if dist > def.attack_range {
+        let step = def.speed * dt.min(0.25);
+        let new_pos = cur + delta.try_normalized().unwrap_or(Vec3::zero()) * step.min(dist);
+        state.pos = [new_pos.x, new_pos.y, new_pos.z];
+        state.heading = delta.y.atan2(delta.x);
+        state.attacking = false;
+        0.0
+    } else {
+        state.heading = delta.y.atan2(delta.x);
+        state.attacking = true;
+        def.damage_per_sec * dt.min(0.25)
+    }
+}
+
+/// Fire on a pirate from the player's deck. Returns hull damage applied.
+pub fn sky_pirate_deck_fire(
+    def: &SkyPirateDef,
+    state: &mut SkyPirateState,
+    from_pos: Vec3<f32>,
+    range: f32,
+    damage: f32,
+) -> Option<f32> {
+    if state.taken || damage <= 0.0 {
+        return None;
+    }
+    if Vec3::from(state.pos).distance(from_pos) > range {
+        return None;
+    }
+    let applied = damage.min(state.hull.max(0.0));
+    state.hull = (state.hull - applied).max(0.0);
+    Some(applied)
+}
+
+/// Board a pirate ship after its hull is broken below half. Returns true on success.
+pub fn sky_pirate_board(def: &SkyPirateDef, state: &mut SkyPirateState, player_pos: Vec3<f32>) -> bool {
+    if state.taken || state.boarded {
+        return false;
+    }
+    if state.hull > def.hull_max * 0.5 {
+        return false;
+    }
+    if Vec3::from(state.pos).distance(player_pos) > def.board_range {
+        return false;
+    }
+    state.boarded = true;
+    true
+}
+
+/// Take a boarded pirate ship for its loot and bounty.
+pub fn sky_pirate_take(def: &SkyPirateDef, state: &mut SkyPirateState) -> Option<PirateReward> {
+    if state.taken || !state.boarded {
+        return None;
+    }
+    state.taken = true;
+    Some(PirateReward {
+        item: def.loot_item,
+        count: def.loot_count,
+        coins: def.bounty_coins,
+    })
+}
+
+/// One scheduled trade run between two sky islands.
+#[derive(Clone, Copy, Debug)]
+pub struct TradeRouteDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub from: &'static str,
+    pub to: &'static str,
+    pub depart_interval_secs: f32,
+    pub depart_offset_secs: f32,
+    pub duration_secs: f32,
+    pub cargo_item: &'static str,
+    pub cargo_amount: u32,
+    pub cargo_price: u32,
+    pub pay_coins: u32,
+}
+
+pub const TRADE_ROUTES: [TradeRouteDef; 6] = [
+    TradeRouteDef {
+        id: "verde_crown_run",
+        name: "Verde Crown Cloth Run",
+        from: "aerie_verde",
+        to: "glass_crown",
+        depart_interval_secs: 180.0,
+        depart_offset_secs: 20.0,
+        duration_secs: 90.0,
+        cargo_item: "common.items.crafting_ing.cloth.linen",
+        cargo_amount: 2,
+        cargo_price: 12,
+        pay_coins: 30,
+    },
+    TradeRouteDef {
+        id: "storm_dusk_run",
+        name: "Storm Dusk Gem Run",
+        from: "stormspire",
+        to: "duskhollow",
+        depart_interval_secs: 240.0,
+        depart_offset_secs: 60.0,
+        duration_secs: 110.0,
+        cargo_item: "common.items.mineral.gem.topaz",
+        cargo_amount: 1,
+        cargo_price: 25,
+        pay_coins: 55,
+    },
+    TradeRouteDef {
+        id: "cinder_sun_run",
+        name: "Cinder Sun Iron Run",
+        from: "cinderfloat",
+        to: "sunspire",
+        depart_interval_secs: 210.0,
+        depart_offset_secs: 100.0,
+        duration_secs: 100.0,
+        cargo_item: "common.items.mineral.ingot.iron",
+        cargo_amount: 2,
+        cargo_price: 20,
+        pay_coins: 45,
+    },
+    TradeRouteDef {
+        id: "crown_verde_run",
+        name: "Crown Verde Timber Run",
+        from: "glass_crown",
+        to: "aerie_verde",
+        depart_interval_secs: 200.0,
+        depart_offset_secs: 40.0,
+        duration_secs: 90.0,
+        cargo_item: "common.items.log.wood",
+        cargo_amount: 4,
+        cargo_price: 10,
+        pay_coins: 26,
+    },
+    TradeRouteDef {
+        id: "dusk_storm_run",
+        name: "Dusk Storm Emerald Run",
+        from: "duskhollow",
+        to: "stormspire",
+        depart_interval_secs: 260.0,
+        depart_offset_secs: 80.0,
+        duration_secs: 115.0,
+        cargo_item: "common.items.mineral.gem.emerald",
+        cargo_amount: 1,
+        cargo_price: 30,
+        pay_coins: 65,
+    },
+    TradeRouteDef {
+        id: "sun_cinder_run",
+        name: "Sun Cinder Meat Run",
+        from: "sunspire",
+        to: "cinderfloat",
+        depart_interval_secs: 230.0,
+        depart_offset_secs: 130.0,
+        duration_secs: 105.0,
+        cargo_item: "common.items.food.meat.bird_raw",
+        cargo_amount: 2,
+        cargo_price: 8,
+        pay_coins: 24,
+    },
+];
+
+pub fn trade_route(id: &str) -> Option<&'static TradeRouteDef> {
+    TRADE_ROUTES.iter().find(|route| route.id == id)
+}
+
+/// Routes that leave from a dock on `island`.
+pub fn trade_routes_from(island: &str) -> impl Iterator<Item = &'static TradeRouteDef> {
+    TRADE_ROUTES.iter().filter(move |route| route.from == island)
+}
+
+/// Absolute time of the next departure at or after `time`.
+pub fn route_departure_at(route: &TradeRouteDef, time: f64) -> f64 {
+    let period = route.depart_interval_secs.max(1.0) as f64;
+    let shifted = (time - route.depart_offset_secs as f64).rem_euclid(period);
+    let wait = (period - shifted).rem_euclid(period);
+    time + wait
+}
+
+/// Seconds until the next scheduled departure.
+pub fn route_departure_in(route: &TradeRouteDef, time: f64) -> f32 {
+    (route_departure_at(route, time) - time) as f32
+}
+
+/// Price of one unit of cargo on a route.
+pub fn route_cargo_price(route: &TradeRouteDef, item: &str) -> Option<u32> {
+    (route.cargo_item == item).then_some(route.cargo_price)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunJoinError {
+    UnknownRoute,
+    NotAtDock,
+    NoCargo,
+    AlreadyRunning,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TradeRunState {
+    pub route_id: &'static str,
+    pub started_at: f64,
+    pub arrives_at: f64,
+    pub paid: bool,
+}
+
+impl TradeRunState {
+    pub fn new(route: &TradeRouteDef, time: f64) -> Self {
+        Self {
+            route_id: route.id,
+            started_at: time,
+            arrives_at: time + route.duration_secs as f64,
+            paid: false,
+        }
+    }
+
+    pub fn remaining(&self, time: f64) -> f32 {
+        (self.arrives_at - time).max(0.0) as f32
+    }
+
+    pub fn arrival_time(&self) -> f64 {
+        self.arrives_at
+    }
+
+    pub fn is_done(&self, time: f64) -> bool {
+        time >= self.arrives_at
+    }
+}
+
+/// Join a scheduled trade run from a dock. The cargo must be in the hold.
+pub fn join_trade_run(
+    route: &TradeRouteDef,
+    time: f64,
+    at_from_dock: bool,
+    cargo_loaded: bool,
+    already_running: bool,
+) -> Result<TradeRunState, RunJoinError> {
+    if already_running {
+        return Err(RunJoinError::AlreadyRunning);
+    }
+    if !at_from_dock {
+        return Err(RunJoinError::NotAtDock);
+    }
+    if !cargo_loaded {
+        return Err(RunJoinError::NoCargo);
+    }
+    Ok(TradeRunState::new(route, time))
+}
+
+/// Collect the run pay once when the ship reaches the destination dock.
+pub fn collect_trade_run_pay(run: &mut TradeRunState, time: f64) -> Option<u32> {
+    if run.paid || !run.is_done(time) {
+        return None;
+    }
+    run.paid = true;
+    trade_route(run.route_id).map(|route| route.pay_coins)
+}
+
+/// One moving vertical wind column. Updrafts lift a glider and airship;
+/// downdrafts push them down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VerticalWindKind {
+    Updraft,
+    Downdraft,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct VerticalWindDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub kind: VerticalWindKind,
+    pub center: [i32; 2],
+    pub radius: i32,
+    pub min_y: i32,
+    pub max_y: i32,
+    pub strength: f32,
+}
+
+pub const VERTICAL_WINDS: [VerticalWindDef; 6] = [
+    VerticalWindDef { id: "verde_lift", name: "Verde Updraft", kind: VerticalWindKind::Updraft, center: [585, 520], radius: 12, min_y: 170, max_y: 430, strength: 8.0 },
+    VerticalWindDef { id: "crown_drop", name: "Crown Downdraft", kind: VerticalWindKind::Downdraft, center: [612, 512], radius: 12, min_y: 180, max_y: 445, strength: 7.0 },
+    VerticalWindDef { id: "spire_lift", name: "Spire Updraft", kind: VerticalWindKind::Updraft, center: [632, 650], radius: 12, min_y: 170, max_y: 478, strength: 9.0 },
+    VerticalWindDef { id: "cinder_drop", name: "Cinder Downdraft", kind: VerticalWindKind::Downdraft, center: [520, 620], radius: 12, min_y: 180, max_y: 435, strength: 8.0 },
+    VerticalWindDef { id: "dusk_lift", name: "Dusk Updraft", kind: VerticalWindKind::Updraft, center: [705, 650], radius: 12, min_y: 170, max_y: 460, strength: 8.5 },
+    VerticalWindDef { id: "sun_drop", name: "Sun Downdraft", kind: VerticalWindKind::Downdraft, center: [500, 685], radius: 12, min_y: 180, max_y: 445, strength: 7.5 },
+];
+
+pub fn vertical_wind(id: &str) -> Option<&'static VerticalWindDef> {
+    VERTICAL_WINDS.iter().find(|w| w.id == id)
+}
+
+/// Vertical push at `pos` in blocks/second. Positive z is up.
+pub fn vertical_wind_at(pos: Vec3<f32>) -> Vec3<f32> {
+    let mut push = 0.0;
+    for wind in &VERTICAL_WINDS {
+        let dx = pos.x - wind.center[0] as f32;
+        let dy = pos.y - wind.center[1] as f32;
+        if (dx * dx + dy * dy).sqrt() > wind.radius as f32 {
+            continue;
+        }
+        if pos.z < wind.min_y as f32 || pos.z > wind.max_y as f32 {
+            continue;
+        }
+        push += match wind.kind {
+            VerticalWindKind::Updraft => wind.strength,
+            VerticalWindKind::Downdraft => -wind.strength,
+        };
+    }
+    Vec3::new(0.0, 0.0, push)
+}
+
+/// Apply moving air to a glider or airship velocity.
+pub fn apply_vertical_wind(vel: &mut Vec3<f32>, pos: Vec3<f32>, dt: f32) {
+    vel.z += vertical_wind_at(pos).z * dt;
+}
+
+/// A solid cloud platform high in the sky. The player can land on it.
+#[derive(Clone, Copy, Debug)]
+pub struct CloudPlatformDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub island: &'static str,
+    pub center: [i32; 2],
+    pub radius: i32,
+    pub top_y: i32,
+    pub thickness: i32,
+    pub color: [u8; 3],
+}
+
+pub const CLOUD_PLATFORMS: [CloudPlatformDef; 4] = [
+    CloudPlatformDef { id: "verde_cloud_step", name: "Verde Cloud Step", island: "aerie_verde", center: [585, 520], radius: 8, top_y: 380, thickness: 3, color: [236, 240, 248] },
+    CloudPlatformDef { id: "crown_cloud_step", name: "Crown Cloud Step", island: "glass_crown", center: [612, 512], radius: 7, top_y: 400, thickness: 3, color: [224, 236, 250] },
+    CloudPlatformDef { id: "spire_cloud_step", name: "Spire Cloud Step", island: "stormspire", center: [632, 650], radius: 8, top_y: 420, thickness: 3, color: [210, 222, 238] },
+    CloudPlatformDef { id: "dusk_cloud_step", name: "Dusk Cloud Step", island: "duskhollow", center: [705, 650], radius: 7, top_y: 410, thickness: 3, color: [196, 204, 224] },
+];
+
+pub fn cloud_platform(id: &str) -> Option<&'static CloudPlatformDef> {
+    CLOUD_PLATFORMS.iter().find(|platform| platform.id == id)
+}
+
+/// The cloud platform under a position when the position is at its top.
+pub fn cloud_platform_at(pos: Vec3<f32>) -> Option<&'static CloudPlatformDef> {
+    CLOUD_PLATFORMS.iter().find(|platform| {
+        let dx = pos.x - platform.center[0] as f32;
+        let dy = pos.y - platform.center[1] as f32;
+        let horizontal = (dx * dx + dy * dy).sqrt() <= platform.radius as f32
+            && pos.z >= (platform.top_y - platform.thickness) as f32
+            && pos.z <= platform.top_y as f32 + 0.6;
+        horizontal
+    })
+}
+
+/// One distinct look for each sky island: its own ground block and texture,
+/// plant texture and creature set. No two islands share a set.
+#[derive(Clone, Copy, Debug)]
+pub struct IslandLookDef {
+    pub island: &'static str,
+    pub ground_block: BlockKind,
+    pub ground_art: &'static str,
+    pub ground_color: [u8; 3],
+    pub accent_color: [u8; 3],
+    pub plant_id: &'static str,
+    pub plant_name: &'static str,
+    pub plant_texture: &'static str,
+    pub plant_item: &'static str,
+    pub creatures: &'static [&'static str],
+}
+
+pub const ISLAND_LOOKS: [IslandLookDef; 6] = [
+    IslandLookDef {
+        island: "aerie_verde",
+        ground_block: BlockKind::MossStone,
+        ground_art: "moss_stone",
+        ground_color: [92, 142, 78],
+        accent_color: [142, 210, 104],
+        plant_id: "windbell_reed",
+        plant_name: "Windbell Reed",
+        plant_texture: "assets/voxygen/texture/sky_islands/aerie_verde_plant.png",
+        plant_item: "common.items.crafting_ing.cloth.linen",
+        creatures: &["high_skylark", "sky_drifter"],
+    },
+    IslandLookDef {
+        island: "glass_crown",
+        ground_block: BlockKind::CrystalStone,
+        ground_art: "crystal_stone",
+        ground_color: [140, 168, 204],
+        accent_color: [196, 232, 255],
+        plant_id: "glassbloom",
+        plant_name: "Glassbloom",
+        plant_texture: "assets/voxygen/texture/sky_islands/glass_crown_plant.png",
+        plant_item: "common.items.mineral.gem.topaz",
+        creatures: &["sky_whale"],
+    },
+    IslandLookDef {
+        island: "stormspire",
+        ground_block: BlockKind::FungalStone,
+        ground_art: "fungal_stone",
+        ground_color: [86, 108, 124],
+        accent_color: [168, 196, 228],
+        plant_id: "stormthistle",
+        plant_name: "Stormthistle",
+        plant_texture: "assets/voxygen/texture/sky_islands/stormspire_plant.png",
+        plant_item: "common.items.crafting_ing.animal_misc.viscous_ooze",
+        creatures: &["sky_stalker"],
+    },
+    IslandLookDef {
+        island: "cinderfloat",
+        ground_block: BlockKind::LavaStone,
+        ground_art: "lava_stone",
+        ground_color: [112, 82, 66],
+        accent_color: [214, 132, 82],
+        plant_id: "cinderroot",
+        plant_name: "Cinderroot",
+        plant_texture: "assets/voxygen/texture/sky_islands/cinderfloat_plant.png",
+        plant_item: "common.items.mineral.ingot.iron",
+        creatures: &["mossdrake"],
+    },
+    IslandLookDef {
+        island: "duskhollow",
+        ground_block: BlockKind::IceStone,
+        ground_art: "ice_stone",
+        ground_color: [108, 130, 158],
+        accent_color: [184, 208, 236],
+        plant_id: "duskcap",
+        plant_name: "Duskcap",
+        plant_texture: "assets/voxygen/texture/sky_islands/duskhollow_plant.png",
+        plant_item: "common.items.mineral.gem.sapphire",
+        creatures: &["dusk_stormcaller"],
+    },
+    IslandLookDef {
+        island: "sunspire",
+        ground_block: BlockKind::AbyssStone,
+        ground_art: "abyss_stone",
+        ground_color: [72, 64, 92],
+        accent_color: [150, 128, 200],
+        plant_id: "sunpetal",
+        plant_name: "Sunpetal",
+        plant_texture: "assets/voxygen/texture/sky_islands/sunspire_plant.png",
+        plant_item: "common.items.mineral.gem.emerald",
+        creatures: &["sunspire_abyss_warden"],
+    },
+];
+
+pub fn island_look(island_id: &str) -> Option<&'static IslandLookDef> {
+    ISLAND_LOOKS.iter().find(|look| look.island == island_id)
+}
+
+/// Client art entry for an island creature's own model and texture.
+pub fn island_creature_art(mob_id: &str) -> Option<&'static crate::overworld_art::MobArtEntry> {
+    crate::overworld_art::resolve_mob_art(mob_id)
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
