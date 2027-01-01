@@ -12,6 +12,20 @@
     inventory: (
         loadout: FromBody,
     ),
+    // Death burst: the killer is chilled by the wyrm's last frost breath.
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Chilled,
+                dur_secs: 4.0,
+                strength: Value(0.5),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
     meta: [],
     scale: 1.5,
 )

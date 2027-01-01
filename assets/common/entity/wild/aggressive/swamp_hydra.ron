@@ -12,6 +12,20 @@
     inventory: (
         loadout: FromBody,
     ),
+    // Death burst: the killer is poisoned by the hydra's last venom spray.
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Poisoned,
+                dur_secs: 5.0,
+                strength: DamageFraction(0.2),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
     meta: [],
     scale: 2.0,
 )

@@ -12,6 +12,20 @@
     inventory: (
         loadout: FromBody,
     ),
+    // Death burst: the killer is set alight by the drake's last flame.
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Burning,
+                dur_secs: 4.0,
+                strength: DamageFraction(0.5),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
     meta: [],
     scale: 1.25,
 )

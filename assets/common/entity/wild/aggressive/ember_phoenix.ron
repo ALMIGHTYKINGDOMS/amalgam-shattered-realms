@@ -19,6 +19,17 @@
             requirements: [],
             modifications: [],
         ),
+        (
+            target: Target,
+            effect: Buff((
+                kind: Burning,
+                dur_secs: 4.0,
+                strength: DamageFraction(0.5),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
     ],
     meta: [],
     scale: 1.5,
