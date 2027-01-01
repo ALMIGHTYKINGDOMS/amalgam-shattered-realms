@@ -8,6 +8,7 @@ use common::{
     comp::{Inventory, Item, Ori, PickupItem, Player, Pos, ship::Body as ShipBody, agent::Alignment},
     event::{CreateItemDropEvent, CreateNpcEvent, CreateShipEvent, EventBus},
     navy::{GHOST_BANE_ITEM, NavalNpcKind, SeaDepth, SeaScout},
+    outcome::Outcome,
     resources::{ProgramTime, Time, TimeOfDay},
     terrain::{BlockKind, TerrainGrid},
     vol::ReadVol,
@@ -38,6 +39,7 @@ impl<'a> System<'a> for Sys {
         Read<'a, EventBus<CreateNpcEvent>>,
         Read<'a, EventBus<CreateShipEvent>>,
         Read<'a, EventBus<CreateItemDropEvent>>,
+        Read<'a, EventBus<Outcome>>,
     );
 
     const NAME: &'static str = "navy";
@@ -59,6 +61,7 @@ impl<'a> System<'a> for Sys {
             npc_bus,
             ship_bus,
             drop_bus,
+            outcome_bus,
         ): Self::SystemData,
     ) {
         // Fixed step keeps ship sailing deterministic per server tick.
@@ -99,6 +102,12 @@ impl<'a> System<'a> for Sys {
         );
 
         let base_z = player.map(|(_, pos)| pos.z).unwrap_or(64.0);
+        for sfx in std::mem::take(&mut navy.state.pending_sfx) {
+            outcome_bus.emit_now(Outcome::NavySfx {
+                pos: Vec3::new(sfx.pos.x, sfx.pos.y, base_z),
+                kind: sfx.kind,
+            });
+        }
         for spawn in std::mem::take(&mut navy.state.pending_ship_spawns) {
             let ev = ship_spawn_event(
                 spawn.kind,
