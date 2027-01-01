@@ -1,0 +1,50 @@
+(
+    eras: [
+        (
+            id: Stone,
+            name: "Stone Age",
+            research_cost: [],
+            boss_id: None,
+            boss_name: None,
+        ),
+        (
+            id: Bronze,
+            name: "Bronze Age",
+            research_cost: [
+                (item: "common.items.crafting_ing.stones", amount: 12),
+                (item: "common.items.log.wood", amount: 8),
+            ],
+            boss_id: Some("ashen_warden"),
+            boss_name: Some("Ashen Warden"),
+        ),
+        (
+            id: Iron,
+            name: "Iron Age",
+            research_cost: [
+                (item: "common.items.mineral.ingot.bronze", amount: 8),
+            ],
+            boss_id: Some("cinder_colossus"),
+            boss_name: Some("Cinder Colossus"),
+        ),
+        (
+            id: Steel,
+            name: "Steel Age",
+            research_cost: [
+                (item: "common.items.mineral.ingot.iron", amount: 12),
+            ],
+            boss_id: Some("shattered_king"),
+            boss_name: Some("The Shattered King"),
+        ),
+        (
+            id: Arcane,
+            name: "Arcane Age",
+            research_cost: [
+                (item: "common.items.crafting_ing.alkahest", amount: 2),
+                (item: "common.items.mineral.ore.veloritefrag", amount: 6),
+            ],
+            boss_id: Some("the_unmade"),
+            boss_name: Some("The Unmade"),
+        ),
+    ],
+    race_recipes: [],
+)

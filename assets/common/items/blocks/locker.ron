@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Locker",
+    legacy_description: "A bronze-banded storage locker. Holds more stacks of goods.",
+    kind: Block((
+        block: (kind: Air, data: (2, 0, 213)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)
