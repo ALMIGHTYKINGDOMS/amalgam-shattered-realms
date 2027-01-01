@@ -289,6 +289,7 @@ pub struct UpdateCharacterDataEvent {
         comp::Race,
         comp::Outfit,
         comp::TechEra,
+        comp::CharacterCreation,
     ),
     pub metadata: UpdateCharacterMetadata,
 }

@@ -7,8 +7,8 @@ use common::{
     },
     combat::{DamageContributor, DamageSource},
     comp::{
-        Alignment, Buff, BuffData, BuffKind, BuffSource, Buffs, ChatType, Content,         Energy, Group,
-        Health, HealthChange, Mass, Pos, Stats,
+        Alignment, Buff, BuffData, BuffKind, BuffSource, Buffs, CharacterCreation, ChatType,
+        Content, Energy, Group, Health, HealthChange, Mass, Pos, Race, Stats,
         buff::DestInfo,
         item::Reagent,
     },
@@ -200,12 +200,19 @@ impl ServerEvent for CastClassSkillEvent {
 }
 
 impl ServerEvent for PickClassEvent {
-    type SystemData<'a> = (WriteStorage<'a, ClassPath>, ReadStorage<'a, Client>);
+    type SystemData<'a> = (
+        WriteStorage<'a, ClassPath>,
+        ReadStorage<'a, Race>,
+        ReadStorage<'a, CharacterCreation>,
+        WriteStorage<'a, Stats>,
+        ReadStorage<'a, Client>,
+    );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut class_paths, clients): Self::SystemData<'_>,
+        (mut class_paths, races, creations, mut stats, clients): Self::SystemData<'_>,
     ) {
+        let default_creation = CharacterCreation::default();
         for PickClassEvent { entity, path_id } in events {
             let Some(def) = common::class_path::path_def(&path_id) else {
                 send_msg(&clients, entity, format!("Unknown class path '{path_id}'."));
@@ -223,7 +230,24 @@ impl ServerEvent for PickClassEvent {
                 );
                 continue;
             }
+            let race = races.get(entity);
+            let creation = creations.get(entity).unwrap_or(&default_creation);
+            let old_mods = common::character_creation::saved_passive_modifiers(
+                race.and_then(Race::race_id),
+                &class_path,
+                creation,
+            );
             *class_path = ClassPath::new(def.id.clone());
+            let new_mods = common::character_creation::saved_passive_modifiers(
+                race.and_then(Race::race_id),
+                &class_path,
+                creation,
+            );
+            if let Some(mut stat) = stats.get_mut(entity) {
+                common::character_creation::apply_passive_change_to_stats(
+                    &mut stat, old_mods, new_mods,
+                );
+            }
             let active = def
                 .first_active()
                 .map(|s| format!(" Your opening skill {} is on key Z.", s.name))
@@ -241,12 +265,19 @@ impl ServerEvent for PickClassEvent {
 }
 
 impl ServerEvent for UnlockClassSkillEvent {
-    type SystemData<'a> = (WriteStorage<'a, ClassPath>, ReadStorage<'a, Client>);
+    type SystemData<'a> = (
+        WriteStorage<'a, ClassPath>,
+        ReadStorage<'a, Race>,
+        ReadStorage<'a, CharacterCreation>,
+        WriteStorage<'a, Stats>,
+        ReadStorage<'a, Client>,
+    );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut class_paths, clients): Self::SystemData<'_>,
+        (mut class_paths, races, creations, mut stats, clients): Self::SystemData<'_>,
     ) {
+        let default_creation = CharacterCreation::default();
         for UnlockClassSkillEvent { entity, skill_id } in events {
             let Some(mut class_path) = class_paths.get_mut(entity) else {
                 continue;
@@ -260,16 +291,35 @@ impl ServerEvent for UnlockClassSkillEvent {
                 );
                 continue;
             };
+            let race_id = races.get(entity).and_then(Race::race_id).map(str::to_owned);
+            let creation = creations.get(entity).unwrap_or(&default_creation).clone();
+            let old_mods = common::character_creation::saved_passive_modifiers(
+                race_id.as_deref(),
+                &class_path,
+                &creation,
+            );
             let skill_name = def
                 .skill(&skill_id)
                 .map(|s| s.name.clone())
                 .unwrap_or_else(|| skill_id.clone());
             let max_rank = def.skill(&skill_id).map(|s| s.ranks).unwrap_or(0);
             let result = match class_path.unlock_skill(def, &skill_id) {
-                Ok(rank) => format!(
-                    "Unlocked {} rank {}/{}. Class points left: {}.",
-                    skill_name, rank, max_rank, class_path.points
-                ),
+                Ok(rank) => {
+                    let new_mods = common::character_creation::saved_passive_modifiers(
+                        race_id.as_deref(),
+                        &class_path,
+                        &creation,
+                    );
+                    if let Some(mut stat) = stats.get_mut(entity) {
+                        common::character_creation::apply_passive_change_to_stats(
+                            &mut stat, old_mods, new_mods,
+                        );
+                    }
+                    format!(
+                        "Unlocked {} rank {}/{}. Class points left: {}.",
+                        skill_name, rank, max_rank, class_path.points
+                    )
+                },
                 Err(err) => format!("Cannot unlock {}: {}", skill_name, err),
             };
             send_msg(&clients, entity, result);

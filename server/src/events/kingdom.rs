@@ -895,7 +895,7 @@ mod tests {
     use super::*;
     use common::{
         comp::{Alignment, Body, Stats, object::Body as ObjectBody},
-        kingdom::{KingdomConfig, UNIT_BASE_HIT_DAMAGE},
+        kingdom::{KingdomConfig, UNIT_BASE_HIT_DAMAGE, UnitKind},
     };
 
     #[test]

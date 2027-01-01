@@ -27,6 +27,9 @@ pub enum CreationError {
     InvalidWeapon,
     InvalidBody,
     InvalidAlias,
+    InvalidRace,
+    InvalidClass,
+    InvalidCreation,
 }
 
 pub fn create_character(
@@ -37,6 +40,12 @@ pub fn create_character(
     character_offhand: Option<String>,
     body: Body,
     hardcore: bool,
+    race_id: String,
+    origin: String,
+    class_id: String,
+    birth_sign: String,
+    patron_god: String,
+    flaw: Option<String>,
     character_updater: &mut WriteExpect<'_, CharacterUpdater>,
     waypoint: Option<Waypoint>,
 ) -> Result<(), CreationError> {
@@ -62,7 +71,29 @@ pub fn create_character(
         .build();
     let mut inventory = Inventory::with_loadout_humanoid(loadout);
 
-    let stats = Stats::new(Content::Plain(character_alias.to_string()), body);
+    let Some(race_def) = common::race::race_def(&race_id) else {
+        return Err(CreationError::InvalidRace);
+    };
+    let Some(class_def) = common::class_path::path_def(&class_id) else {
+        return Err(CreationError::InvalidClass);
+    };
+    let creation = common::comp::CharacterCreation::new(origin, birth_sign, patron_god, flaw);
+    if !creation.is_valid() {
+        return Err(CreationError::InvalidCreation);
+    }
+    let mut class_path = common::comp::ClassPath::new(class_def.id.clone());
+    class_path.points = class_path
+        .points
+        .saturating_add(creation.extra_class_points());
+    let race = common::comp::Race::new(race_def.id.clone(), 0);
+
+    let mut stats = Stats::new(Content::Plain(character_alias.to_string()), body);
+    let passive_mods = common::character_creation::saved_passive_modifiers(
+        race.race_id(),
+        &class_path,
+        &creation,
+    );
+    common::character_creation::apply_passive_modifiers_to_stats(&mut stats, passive_mods);
     let skill_set = SkillSet::default();
     // Default items for new characters
     inventory
@@ -94,10 +125,11 @@ pub fn create_character(
         pets: Vec::new(),
         active_abilities: common::comp::ActiveAbilities::default_limited(BASE_ABILITY_LIMIT),
         map_marker,
-        class_path: common::comp::ClassPath::default(),
-        race: common::comp::Race::default(),
+        class_path,
+        race,
         outfit: common::comp::Outfit::default(),
         tech_era: common::comp::TechEra::default(),
+        creation,
     });
     Ok(())
 }
@@ -144,6 +176,12 @@ impl core::fmt::Display for CreationError {
             CreationError::InvalidAlias => write!(
                 f,
                 "Invalid Alias.\nServer and client might be partially incompatible"
+            ),
+            CreationError::InvalidRace => write!(f, "Invalid race choice."),
+            CreationError::InvalidClass => write!(f, "Invalid class choice."),
+            CreationError::InvalidCreation => write!(
+                f,
+                "Invalid origin, birth sign, patron god or flaw choice."
             ),
         }
     }

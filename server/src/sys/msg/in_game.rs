@@ -89,7 +89,8 @@ impl Sys {
         player_physics_setting: Option<&mut PlayerPhysicsSetting>,
         server_physics_forced: bool,
         maybe_admin: &Option<&Admin>,
-        _player: Option<&Player>,
+        #[cfg_attr(not(feature = "persistent_world"), allow(unused_variables))]
+        player: Option<&Player>,
         time_for_vd_changes: Instant,
         msg: ClientGeneral,
         player_physics: &mut Option<(Pos, Vel, Ori)>,
@@ -280,7 +281,7 @@ impl Sys {
                                                 blocks: vec![
                                                     crate::terrain_persistence::BlockMutation {
                                                         pos,
-                                                        before: old_block,
+                                                        before: _old_block,
                                                         after: new_block,
                                                     },
                                                 ],

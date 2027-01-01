@@ -33,6 +33,7 @@ pub type CharacterUpdateData = (
     comp::Race,
     comp::Outfit,
     comp::TechEra,
+    comp::CharacterCreation,
     common::uuid::Uuid,
     u64,
 );
@@ -440,6 +441,7 @@ fn execute_batch_update(
             race,
             outfit,
             tech_era,
+            creation,
             world_id,
             terrain_edit_cursor,
         )) => super::character::update(
@@ -454,6 +456,7 @@ fn execute_batch_update(
             race,
             outfit,
             tech_era,
+            creation,
             world_id,
             terrain_edit_cursor,
             &mut transaction,

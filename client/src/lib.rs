@@ -1308,6 +1308,12 @@ impl Client {
         body: comp::Body,
         hardcore: bool,
         start_site: Option<SiteId>,
+        race: String,
+        origin: String,
+        class: String,
+        birth_sign: String,
+        patron_god: String,
+        flaw: Option<String>,
     ) {
         self.character_list.loading = true;
         self.send_msg(ClientGeneral::CreateCharacter {
@@ -1317,6 +1323,12 @@ impl Client {
             body,
             hardcore,
             start_site,
+            race,
+            origin,
+            class,
+            birth_sign,
+            patron_god,
+            flaw,
         });
     }
 

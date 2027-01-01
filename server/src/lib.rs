@@ -1173,6 +1173,7 @@ impl Server {
                                         race,
                                         outfit,
                                         tech_era,
+                                        creation,
                                     } = character_data;
                                     let character_data = (
                                         body,
@@ -1188,6 +1189,7 @@ impl Server {
                                         race,
                                         outfit,
                                         tech_era,
+                                        creation,
                                     );
                                     // TODO: Does this need to be a server event? E.g. we could
                                     // just handle it here.

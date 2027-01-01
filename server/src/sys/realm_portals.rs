@@ -408,7 +408,7 @@ mod tests {
     use super::*;
     use common::{
         comp::Item,
-        realm_portals::ReadBlockVol,
+        realm_portals::{FrameAxis, ReadBlockVol},
         terrain::Block,
     };
 

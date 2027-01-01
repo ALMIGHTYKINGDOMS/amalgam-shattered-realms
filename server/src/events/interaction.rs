@@ -8,6 +8,8 @@ use specs::{
     DispatcherBuilder, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect, WriteStorage,
 };
 use tracing::error;
+#[cfg(feature = "persistent_world")]
+use tracing::warn;
 use vek::*;
 
 use common::{

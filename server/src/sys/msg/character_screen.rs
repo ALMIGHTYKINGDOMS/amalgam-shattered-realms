@@ -174,6 +174,12 @@ impl Sys {
                 start_site,
                 #[cfg(not(feature = "worldgen"))]
                     start_site: _,
+                race,
+                origin,
+                class,
+                birth_sign,
+                patron_god,
+                flaw,
             } => {
                 if !common::character::verify_character_name(&alias) {
                     client.send(ServerGeneral::CharacterActionError(
@@ -241,6 +247,12 @@ impl Sys {
                         offhand.clone(),
                         body,
                         hardcore,
+                        race,
+                        origin,
+                        class,
+                        birth_sign,
+                        patron_god,
+                        flaw,
                         character_updater,
                         waypoint,
                     ) {

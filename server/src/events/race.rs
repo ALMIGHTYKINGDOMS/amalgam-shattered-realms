@@ -2,7 +2,7 @@
 
 use crate::client::Client;
 use common::{
-    comp::{Body, ChatType, Content, Race, Stats},
+    comp::{Body, CharacterCreation, ChatType, ClassPath, Content, Race, Stats},
     event::{ChangeBodyEvent, EventBus, PermanentChange, PickRaceEvent},
 };
 use specs::{DispatcherBuilder, Read, ReadStorage, WriteStorage};
@@ -27,14 +27,25 @@ impl ServerEvent for PickRaceEvent {
         WriteStorage<'a, Race>,
         WriteStorage<'a, Body>,
         WriteStorage<'a, Stats>,
+        ReadStorage<'a, ClassPath>,
+        ReadStorage<'a, CharacterCreation>,
         ReadStorage<'a, Client>,
         Read<'a, EventBus<ChangeBodyEvent>>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut races, bodies, mut stats, clients, change_body): Self::SystemData<'_>,
+        (
+            mut races,
+            bodies,
+            mut stats,
+            class_paths,
+            creations,
+            clients,
+            change_body,
+        ): Self::SystemData<'_>,
     ) {
+        let default_creation = CharacterCreation::default();
         let mut change_body_emitter = change_body.emitter();
         for PickRaceEvent { entity, race_id, color } in events {
             let Some(def) = common::race::race_def(&race_id) else {
@@ -49,8 +60,28 @@ impl ServerEvent for PickRaceEvent {
                 continue;
             }
             let color = color.min(def.appearance.color_choices.len().saturating_sub(1) as u8);
+            let old_mods = class_paths.get(entity).map(|class_path| {
+                common::character_creation::saved_passive_modifiers(
+                    race.race.as_deref(),
+                    class_path,
+                    creations.get(entity).unwrap_or(&default_creation),
+                )
+            });
             race.race = Some(def.id.clone());
             race.color = color;
+            if let Some(old_mods) = old_mods
+                && let Some(class_path) = class_paths.get(entity)
+                && let Some(mut stat) = stats.get_mut(entity)
+            {
+                let new_mods = common::character_creation::saved_passive_modifiers(
+                    race.race.as_deref(),
+                    class_path,
+                    creations.get(entity).unwrap_or(&default_creation),
+                );
+                common::character_creation::apply_passive_change_to_stats(
+                    &mut stat, old_mods, new_mods,
+                );
+            }
 
             if let Some(old_body) = bodies.get(entity).copied()
                 && let Some(new_body) = def.body(color)

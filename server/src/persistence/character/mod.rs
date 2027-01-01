@@ -372,6 +372,16 @@ pub fn load_character_data(
         .and_then(|data| serde_json::from_str(&data).ok())
         .unwrap_or_default();
 
+    let creation: comp::CharacterCreation = connection
+        .query_row(
+            "SELECT data FROM character_creation WHERE character_id = ?1",
+            [char_id.0],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|data| serde_json::from_str(&data).ok())
+        .unwrap_or_default();
+
     let (skill_set, skill_set_persistence_load_error) =
         convert_skill_set_from_database(&skill_group_data);
     let body = convert_body_from_database(&body_data.variant, &body_data.body_data)?;
@@ -400,6 +410,7 @@ pub fn load_character_data(
             race,
             outfit,
             tech_era,
+            creation,
         },
         UpdateCharacterMetadata {
             skill_set_persistence_load_error,
@@ -539,6 +550,7 @@ pub fn create_character(
         race,
         outfit,
         tech_era,
+        creation,
     } = persisted_components;
 
     // Fetch new entity IDs for character, inventory, loadout, overflow items, and
@@ -701,6 +713,14 @@ pub fn create_character(
             "INSERT INTO character_tech_era (character_id, data) VALUES (?1, ?2)",
         )?;
         stmt.execute([&character_id as &dyn ToSql, &tech_era_json])?;
+    }
+
+    {
+        let creation_json = serde_json::to_string(&creation).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_creation (character_id, data) VALUES (?1, ?2)",
+        )?;
+        stmt.execute([&character_id as &dyn ToSql, &creation_json])?;
     }
 
     let db_skill_groups =
@@ -889,6 +909,12 @@ pub fn delete_character(
 
     let mut stmt = transaction.prepare_cached(
         "DELETE FROM character_tech_era WHERE character_id = ?1",
+    )?;
+    stmt.execute([&char_id.0])?;
+    drop(stmt);
+
+    let mut stmt = transaction.prepare_cached(
+        "DELETE FROM character_creation WHERE character_id = ?1",
     )?;
     stmt.execute([&char_id.0])?;
     drop(stmt);
@@ -1261,6 +1287,7 @@ pub fn update(
     race: comp::Race,
     outfit: comp::Outfit,
     tech_era: comp::TechEra,
+    creation: comp::CharacterCreation,
     world_id: common::uuid::Uuid,
     terrain_edit_cursor: u64,
     transaction: &mut Transaction,
@@ -1528,5 +1555,99 @@ pub fn update(
         stmt.execute((&char_id.0, &tech_era_json))?;
     }
 
+    {
+        let creation_json = serde_json::to_string(&creation).unwrap_or_default();
+        let mut stmt = transaction.prepare_cached(
+            "INSERT INTO character_creation (character_id, data)
+             VALUES (?1, ?2)
+             ON CONFLICT (character_id) DO UPDATE SET
+                data = excluded.data",
+        )?;
+        stmt.execute((&char_id.0, &creation_json))?;
+    }
+
     Ok(())
+}
+
+#[cfg(test)]
+mod creation_persistence_tests {
+    use super::*;
+    use crate::persistence::{ConnectionMode, DatabaseSettings, SqlLogMode, run_migrations};
+    use common::comp::CharacterCreation;
+
+    #[test]
+    fn created_character_choices_save_and_reload_from_database() {
+        let unique = format!(
+            "veloren-creation-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let db_dir = std::env::temp_dir().join(unique);
+        let settings = DatabaseSettings {
+            db_dir: db_dir.clone(),
+            sql_log_mode: SqlLogMode::Disabled,
+        };
+        run_migrations(&settings);
+        let mut conn =
+            crate::persistence::establish_connection(&settings, ConnectionMode::ReadWrite);
+
+        let body = common::race::race_def("elf")
+            .and_then(|def| def.body(0))
+            .expect("elf body");
+        let race = comp::Race::new("elf", 0);
+        let class_def = common::class_path::path_def("mage").expect("mage class");
+        let mut class_path = comp::ClassPath::new("mage");
+        class_path.unlock_skill(class_def, "firebolt").expect("rank up");
+        let creation = CharacterCreation::new(
+            "temple_acolyte",
+            "the_sage",
+            "dawnfather",
+            Some("fragile".into()),
+        );
+        let persisted = PersistedComponents {
+            body,
+            hardcore: None,
+            stats: comp::Stats::empty(body),
+            skill_set: comp::SkillSet::default(),
+            inventory: comp::Inventory::with_empty(),
+            waypoint: None,
+            pets: Vec::new(),
+            active_abilities: comp::ActiveAbilities::default(),
+            map_marker: None,
+            class_path: class_path.clone(),
+            race: race.clone(),
+            outfit: comp::Outfit::default(),
+            tech_era: comp::TechEra::default(),
+            creation: creation.clone(),
+        };
+        let uuid = "creation-test-player";
+        let mut tx = conn.connection.transaction().expect("transaction");
+        let (character_id, _) = create_character(uuid, "TestHero", persisted, &mut tx)
+            .expect("create character");
+        tx.commit().expect("commit");
+
+        let (loaded_id, loaded, _, _) = load_character_data(
+            uuid.to_string(),
+            character_id,
+            common::uuid::Uuid::nil(),
+            &conn.connection,
+        )
+        .expect("reload character");
+        assert_eq!(loaded_id, character_id);
+        assert_eq!(loaded.creation, creation);
+        assert_eq!(loaded.creation.origin, "temple_acolyte");
+        assert_eq!(loaded.creation.birth_sign, "the_sage");
+        assert_eq!(loaded.creation.patron_god, "dawnfather");
+        assert_eq!(loaded.creation.flaw.as_deref(), Some("fragile"));
+        assert_eq!(loaded.race.race_id(), Some("elf"));
+        assert_eq!(loaded.class_path.path_id(), Some("mage"));
+        assert_eq!(loaded.class_path.rank("firebolt"), 2);
+        assert_eq!(loaded.class_path.points, class_path.points);
+        assert_eq!(loaded.class_path.spent_points, 1);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&db_dir);
+    }
 }
