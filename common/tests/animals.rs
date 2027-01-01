@@ -92,3 +92,56 @@ fn farm_tools_and_milk_bucket_are_real_items_with_icons_and_text() {
         assert!(root().join(format!("assets/voxygen/voxel/item/utility/{slug}.vox")).is_file());
     }
 }
+
+#[test]
+fn baby_follows_parent_and_stays_near_it() {
+    let parent = [10.0, 0.0, 0.0];
+    let mut baby = [0.0, 0.0, 0.0];
+    for _ in 0..30 { baby = follow_parent_step(baby, parent, 0.5); }
+    let d = ((parent[0] - baby[0]).powi(2) + (parent[1] - baby[1]).powi(2) + (parent[2] - baby[2]).powi(2)).sqrt();
+    assert!(d <= FOLLOW_DISTANCE + 0.01, "baby stayed {d} blocks from parent");
+    let resting = follow_parent_step(baby, parent, 1.0);
+    assert_eq!(resting, baby, "baby inside follow range must not wander");
+}
+
+#[test]
+fn feeding_two_adults_creates_one_baby() {
+    assert!(!feed_adult("common.items.mineral.ingot.iron"));
+    let wheat = "common.items.overworld_library.crop_wheat_ripe";
+    let seeds = "common.items.crafting_ing.sentient_seed";
+    let milk = "common.items.food.milk";
+    assert!(feed_adult(wheat) && feed_adult(seeds) && feed_adult(milk));
+    assert!(breed_baby(AnimalKind::Cow, AnimalKind::Cow, feed_adult(wheat), feed_adult(wheat)).is_some());
+    assert!(breed_baby(AnimalKind::Sheep, AnimalKind::Sheep, feed_adult(seeds), feed_adult(seeds)).is_some());
+    assert!(breed_baby(AnimalKind::Cow, AnimalKind::Cow, true, false).is_none());
+    assert!(breed_baby(AnimalKind::Cow, AnimalKind::Sheep, true, true).is_none());
+    let baby = breed_baby(AnimalKind::Pig, AnimalKind::Pig, true, true).unwrap();
+    assert!(baby.is_baby());
+    assert_eq!(baby.age, 0.0);
+}
+
+#[test]
+fn baby_grows_to_adult_full_size_after_growth_time() {
+    let mut age = AnimalAge::new_baby(AnimalKind::Cow);
+    assert!(age.scale() < 0.7);
+    assert!(!age.tick(GROWTH_TIME - 1.0));
+    assert!(age.is_baby());
+    assert!(age.tick(1.0));
+    assert!(age.is_adult());
+    assert_eq!(age.scale(), 1.0);
+    assert!(!age.tick(10.0));
+}
+
+#[test]
+fn save_and_reload_keeps_animal_age() {
+    let mut age = AnimalAge::new_baby(AnimalKind::Sheep);
+    age.tick(35.0);
+    let saved = serde_json::to_string(&age).unwrap();
+    let loaded: AnimalAge = serde_json::from_str(&saved).unwrap();
+    assert_eq!(loaded, age);
+    assert_eq!(loaded.age, 35.0);
+    assert!(!loaded.is_adult());
+    let stats_saved = serde_json::to_string(&serde_json::json!({"animal_age": loaded})).unwrap();
+    let stats_loaded: serde_json::Value = serde_json::from_str(&stats_saved).unwrap();
+    assert_eq!(stats_loaded["animal_age"]["age"], 35.0);
+}

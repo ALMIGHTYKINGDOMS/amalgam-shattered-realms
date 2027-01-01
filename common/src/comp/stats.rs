@@ -81,6 +81,8 @@ pub struct Stats {
     pub overworld_art: Option<String>,
     #[serde(default)]
     pub animal_produce_ready: f64,
+    #[serde(default)]
+    pub animal_age: Option<crate::animals::AnimalAge>,
     pub original_body: Body,
     pub damage_reduction: StatsSplit,
     pub poise_reduction: StatsSplit,
@@ -132,6 +134,7 @@ impl Stats {
             name,
             overworld_art: None,
             animal_produce_ready: 0.0,
+            animal_age: None,
             original_body: body,
             damage_reduction: StatsSplit::default(),
             poise_reduction: StatsSplit::default(),

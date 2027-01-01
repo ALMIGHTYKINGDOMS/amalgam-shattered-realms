@@ -2,8 +2,9 @@
 //! and simple behaviour choices. Uses existing item ids for produce.
 
 use crate::comp::Item;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AnimalKind { Cow, Sheep, Goat, Pig, Chicken, Horse }
 
 impl AnimalKind {
@@ -12,7 +13,7 @@ impl AnimalKind {
         match self { Self::Cow => "Cow", Self::Sheep => "Sheep", Self::Goat => "Goat", Self::Pig => "Pig", Self::Chicken => "Chicken", Self::Horse => "Horse" }
     }
     pub const fn baby_name(self) -> Option<&'static str> {
-        match self { Self::Cow => Some("Calf"), Self::Sheep => Some("Lamb"), Self::Pig => Some("Piglet"), _ => None }
+        match self { Self::Cow => Some("Calf"), Self::Sheep => Some("Lamb"), Self::Goat => Some("Kid"), Self::Pig => Some("Piglet"), Self::Chicken => Some("Chick"), Self::Horse => None }
     }
     pub const fn herd_size(self) -> (u8, u8) {
         match self { Self::Cow => (2, 4), Self::Sheep => (3, 6), Self::Goat => (2, 4), Self::Pig => (2, 5), Self::Chicken => (2, 4), Self::Horse => (1, 3) }
@@ -121,4 +122,61 @@ pub fn produce_offer(body: &crate::comp::Body, held_item_id: &str) -> Option<(&'
         },
         _ => None,
     }
+}
+
+/// How long a baby takes to become a full-size adult, in seconds.
+pub const GROWTH_TIME: f32 = 90.0;
+/// A baby stays within this distance of its parent, in blocks.
+pub const FOLLOW_DISTANCE: f32 = 3.0;
+/// Baby walk speed toward its parent, in blocks per second.
+pub const FOLLOW_SPEED: f32 = 4.0;
+
+/// Stored animal age. Persisted on the entity so save and reload keep it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AnimalAge {
+    pub kind: AnimalKind,
+    pub age: f32,
+}
+
+impl AnimalAge {
+    pub fn new_baby(kind: AnimalKind) -> Self { Self { kind, age: 0.0 } }
+    pub fn tick(&mut self, dt: f32) -> bool {
+        let was_adult = self.is_adult();
+        self.age = (self.age + dt.max(0.0)).min(GROWTH_TIME);
+        !was_adult && self.is_adult()
+    }
+    pub fn is_adult(&self) -> bool { self.age >= GROWTH_TIME }
+    pub fn is_baby(&self) -> bool { !self.is_adult() }
+    /// Body scale from 0.6 as a baby up to 1.0 as an adult.
+    pub fn scale(&self) -> f32 { 0.6 + 0.4 * (self.age / GROWTH_TIME).clamp(0.0, 1.0) }
+}
+
+/// Move a baby toward its parent, but stop at FOLLOW_DISTANCE.
+/// A baby inside that range does not move, so it stays near its parent.
+pub fn follow_parent_step(baby: [f32; 3], parent: [f32; 3], dt: f32) -> [f32; 3] {
+    let d = [parent[0] - baby[0], parent[1] - baby[1], parent[2] - baby[2]];
+    let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if dist <= FOLLOW_DISTANCE || dist <= f32::EPSILON { return baby; }
+    let step = (dist - FOLLOW_DISTANCE).min(FOLLOW_SPEED * dt.max(0.0));
+    let k = step / dist;
+    [baby[0] + d[0] * k, baby[1] + d[1] * k, baby[2] + d[2] * k]
+}
+
+/// Item ids that can feed an adult animal: wheat, seeds or animal food.
+pub const FEED_ITEMS: [&str; 5] = [
+    "common.items.overworld_library.crop_wheat_ripe",
+    "common.items.crafting_ing.sentient_seed",
+    "common.items.food.milk",
+    "common.items.food.egg",
+    "common.items.utility.milk_bucket",
+];
+
+pub fn is_feed_item(item_id: &str) -> bool { FEED_ITEMS.contains(&item_id) }
+
+/// Try to feed an adult. Returns true if the item is valid feed.
+pub fn feed_adult(item_id: &str) -> bool { is_feed_item(item_id) }
+
+/// A fed pair of adults makes one baby of the same kind.
+pub fn breed_baby(kind_a: AnimalKind, kind_b: AnimalKind, fed_a: bool, fed_b: bool) -> Option<AnimalAge> {
+    can_breed(kind_a, kind_b, fed_a, fed_b).then(|| AnimalAge::new_baby(kind_a))
 }
