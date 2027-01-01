@@ -43,6 +43,20 @@ impl InventoryTab {
         }
     }
 
+    /// Short label for the eight-tab strip at the top of the bag window.
+    pub fn short_title(self) -> &'static str {
+        match self {
+            InventoryTab::Gear => "Gear",
+            InventoryTab::Inventory => "Bag",
+            InventoryTab::Crafting => "Craft",
+            InventoryTab::Skills => "Skills",
+            InventoryTab::Kingdoms => "Realm",
+            InventoryTab::Map => "Map",
+            InventoryTab::Mods => "Mods",
+            InventoryTab::Settings => "Setup",
+        }
+    }
+
     pub fn next(self) -> Self {
         let i = Self::ALL.iter().position(|t| *t == self).unwrap_or(0);
         Self::ALL[(i + 1) % Self::ALL.len()]
@@ -88,6 +102,15 @@ pub enum QuickAction {
     Drop,
     OpenMap,
 }
+
+/// The quick bar shown under the inventory tabs: action and label.
+pub const QUICK_ACTIONS: [(QuickAction, &str); 5] = [
+    (QuickAction::Craft, "Craft"),
+    (QuickAction::Repair, "Repair"),
+    (QuickAction::EquipGear, "Wear gear"),
+    (QuickAction::Drop, "Drop"),
+    (QuickAction::OpenMap, "Map"),
+];
 
 /// One big action button: label and action.
 pub struct HubButton {
