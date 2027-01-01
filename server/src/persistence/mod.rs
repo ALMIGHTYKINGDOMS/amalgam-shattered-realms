@@ -42,6 +42,7 @@ pub struct PersistedComponents {
     pub class_path: comp::ClassPath,
     pub race: comp::Race,
     pub outfit: comp::Outfit,
+    pub tech_era: comp::TechEra,
 }
 
 pub type EditableComponents = (comp::Body,);
