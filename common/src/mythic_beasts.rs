@@ -903,10 +903,10 @@ pub fn hydra_heads_tick(heads: u8, burned: bool, seconds_since_cut: f32) -> u8 {
 
 /// Health a phoenix returns with from its own ashes, if it still has a rebirth.
 pub fn phoenix_rebirth_health(max_health: f32, times_risen: u32, burned: bool) -> Option<f32> {
-    if phoenix_rises(times_risen) || burned {
-        None
-    } else {
+    if phoenix_rises(times_risen) && !burned {
         Some(max_health * PHOENIX_RISE_HEALTH_FRACTION)
+    } else {
+        None
     }
 }
 
