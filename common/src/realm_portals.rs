@@ -5,7 +5,7 @@
 //! have no generated content yet stay locked and show a "coming soon" message.
 
 use crate::{
-    bosses::{BOSSES, REALMS, RealmDef},
+    bosses::{BOSSES, REALMS, RealmDef, RealmPortalDef},
     comp::{Inventory, inventory::item::tool::ToolKind},
     realm_blocks,
     terrain::{Block, BlockKind, block::BlockMiningRule},
@@ -131,8 +131,26 @@ pub fn shard_item_for_realm(realm_id: &str) -> Option<&'static str> {
     })
 }
 
+/// Realms that are finished and playable. All other realms stay locked with
+/// the "Coming soon" message, even when they have block and crop data.
+pub const PLAYABLE_REALMS: [&str; 1] = ["hearthwake_reach"];
+
 pub fn realm_has_content(realm_id: &str) -> bool {
-    realm_blocks::realm_content(realm_id).is_some()
+    PLAYABLE_REALMS.contains(&realm_id) && realm_blocks::realm_content(realm_id).is_some()
+}
+
+/// True when a fixed realm gate opens a playable realm.
+pub fn portal_opens_playable_realm(portal: &RealmPortalDef) -> bool {
+    REALMS
+        .iter()
+        .any(|realm| realm.name == portal.opens_realm && realm_has_content(realm.id))
+}
+
+pub fn locked_message_for_name(realm_name: &str) -> String {
+    match REALMS.iter().find(|realm| realm.name == realm_name) {
+        Some(realm) => locked_message(realm.id),
+        None => format!("{realm_name} is not ready yet. Coming soon!"),
+    }
 }
 
 pub fn realm_display_name(realm_id: &str) -> &'static str {
@@ -644,6 +662,58 @@ mod tests {
         }
         // The shard is kept and no portal opens.
         assert_eq!(inv.slots_with_id().count(), before);
+    }
+
+    #[test]
+    fn other_realms_stay_coming_soon_even_with_content() {
+        for realm in REALMS {
+            if realm.id == "hearthwake_reach" {
+                assert!(realm_has_content(realm.id));
+            } else {
+                assert!(
+                    !realm_has_content(realm.id),
+                    "{} must stay locked",
+                    realm.id
+                );
+            }
+        }
+        // Cinderfall has block and crop data, but no playable loading path yet.
+        let mut vol = TestVol::default();
+        build_frame(
+            &mut vol,
+            "cinderfall_marches",
+            FrameAxis::X,
+            [30, 5, 10],
+            4,
+
+            4,
+        );
+        let mut inv = Inventory::with_empty();
+        inv.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_cinder"))
+            .unwrap();
+        let before = inv.slots_with_id().count();
+        let outcome = use_portal_at(
+            &vol,
+            Vec3::new(30, 5, 10),
+            &mut inv,
+            Vec3::new(224.5, 160.5, 70.0),
+        );
+        match outcome {
+            PortalUseOutcome::Locked { realm, message } => {
+                assert_eq!(realm, "cinderfall_marches");
+                assert!(message.contains("Coming soon"), "message was {message}");
+            }
+            other => panic!("cinderfall must stay locked: {other:?}"),
+        }
+        assert_eq!(inv.slots_with_id().count(), before);
+        for portal in crate::bosses::REALM_PORTALS {
+            assert!(
+                !portal_opens_playable_realm(portal),
+                "fixed gate {} must stay locked",
+                portal.id
+            );
+            assert!(locked_message_for_name(portal.opens_realm).contains("Coming soon"));
+        }
     }
 
     #[test]

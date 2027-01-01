@@ -128,7 +128,7 @@ impl VillagerJob {
                 TradeOffer { item: "common.items.log.wood", stock: 20, price: 4 },
                 TradeOffer { item: "common.items.consumable.potion_minor", stock: 8, price: 14 },
                 TradeOffer { item: "common.items.weapons.sword.iron_sword", stock: 3, price: 52 },
-                TradeOffer { item: "common.items.armor.misc.chest.worker_blue_0", stock: 4, price: 18 },
+                TradeOffer { item: "common.items.armor.misc.chest.worker_green_0", stock: 4, price: 18 },
             ],
             Self::Baker => &[
                 TradeOffer { item: "common.items.survival.hearthwake_reach.hearth_salt_bread", stock: 20, price: 5 },
@@ -208,6 +208,8 @@ pub enum RealmStyle {
     Violet,
     Goldplain,
     Frost,
+    /// Hearthwake Reach folk wear Hearthwake Reach armour.
+    Hearthwake,
 }
 
 impl RealmStyle {
@@ -232,6 +234,7 @@ impl RealmStyle {
             Self::Violet => "Violet Coast",
             Self::Goldplain => "Goldplain",
             Self::Frost => "Frostmere",
+            Self::Hearthwake => "Hearthwake",
         }
     }
 
@@ -244,6 +247,7 @@ impl RealmStyle {
             Self::Violet => "common.items.armor.misc.chest.worker_purple_0",
             Self::Goldplain => "common.items.armor.misc.chest.worker_yellow_0",
             Self::Frost => "common.items.armor.misc.chest.worker_blue_0",
+            Self::Hearthwake => "common.items.realm.armor.hearthwake_reach_chest",
         }
     }
 
@@ -260,6 +264,39 @@ impl RealmStyle {
                 | VillagerJob::Priest
         )
     }
+}
+
+/// The three Hearthwake Reach settlements as villager places. `base_z` gives
+/// the ground height for a settlement centre.
+pub fn hearthwake_place_infos<F: Fn(Vec2<i32>) -> i32>(base_z: F) -> Vec<PlaceInfo> {
+    use crate::realm_hearthwake::world::{HEARTHWAKE_PLACES, HEARTHWAKE_REALM_ID, HearthPlaceKind};
+    HEARTHWAKE_PLACES
+        .iter()
+        .map(|place| {
+            let kind = match place.kind {
+                HearthPlaceKind::Village => PlaceKind::Village,
+                HearthPlaceKind::Town => PlaceKind::Town,
+                HearthPlaceKind::Capital => PlaceKind::Capital,
+            };
+            let layout = match place.kind {
+                HearthPlaceKind::Village => 0,
+                HearthPlaceKind::Town => 1,
+                HearthPlaceKind::Capital => 2,
+            };
+            let center = Vec2::new(place.center[0], place.center[1]);
+            PlaceInfo {
+                id: format!("{HEARTHWAKE_REALM_ID}-{}", place.kind.id()),
+                name: place.name.to_owned(),
+                kind,
+                center,
+                base_z: base_z(center),
+                radius: place.radius,
+                layout,
+                facing: Vec2::new(1, 0),
+                realm: RealmStyle::Hearthwake,
+            }
+        })
+        .collect()
 }
 
 /// A planned place from the world generator, reduced to what the people need.
@@ -489,6 +526,26 @@ fn home_offset(info: &PlaceInfo, index: usize, seed: u32) -> Vec2<i32> {
 
 /// Where a job does its work inside the place.
 pub fn work_offset(info: &PlaceInfo, job: VillagerJob, index: usize) -> Vec2<i32> {
+    if info.realm == RealmStyle::Hearthwake {
+        // Hearthwake settlements are compact: keep every work spot inside the
+        // cleared settlement pad.
+        let r = info.radius.max(8);
+        let q = |num: i32, den: i32| (r * num) / den;
+        return match job {
+            VillagerJob::Farmer => Vec2::new(0, -q(2, 3)),
+            VillagerJob::Blacksmith => Vec2::new(q(1, 2), -q(1, 2)),
+            VillagerJob::Baker => Vec2::new(-q(1, 2), -q(1, 2)),
+            VillagerJob::Butcher => Vec2::new(q(1, 2), q(1, 2)),
+            VillagerJob::Fisherman => Vec2::new(q(1, 4), q(1, 4)),
+            VillagerJob::Miner => Vec2::new(-q(3, 4), 0),
+            VillagerJob::Woodcutter => Vec2::new(q(3, 4), 0),
+            VillagerJob::Guard => Vec2::new(0, q(2, 5)),
+            VillagerJob::Merchant => Vec2::new(-q(1, 4), 0),
+            VillagerJob::Innkeeper => Vec2::new(q(1, 4), 0),
+            VillagerJob::Priest => Vec2::new(0, -q(1, 4)),
+            VillagerJob::TownCrier => Vec2::new(0, q(1, 8) + (index as i32 % 2)),
+        };
+    }
     let layout = info.layout % 3;
     let (well, farm, storage) = village_layout(layout);
     let dir = if info.facing == Vec2::zero() { Vec2::new(1, 0) } else { info.facing };
@@ -843,6 +900,44 @@ mod tests {
             .expect("a village should have a merchant");
         assert!(merchant.trades());
         assert!(merchant.goods().iter().any(|g| g.item.contains("cheese")));
+    }
+
+    #[test]
+    fn hearthwake_places_have_jobs_homes_and_realm_clothes() {
+        let infos = hearthwake_place_infos(|_| 70);
+        assert_eq!(infos.len(), 3);
+        let capital = infos
+            .iter()
+            .find(|info| info.kind == PlaceKind::Capital)
+            .expect("hearthwake capital");
+        assert!(plan_residents(capital).len() >= 100);
+        let shirt = RealmStyle::Hearthwake.shirt_asset();
+        assert!(crate::comp::Item::new_from_asset(shirt).is_ok());
+        for info in &infos {
+            assert_eq!(info.realm, RealmStyle::Hearthwake);
+            let people = plan_residents(info);
+            assert!(people.len() >= 12);
+            let mut jobs = std::collections::HashSet::new();
+            for person in &people {
+                assert_eq!(person.realm, RealmStyle::Hearthwake);
+                assert_eq!(person.place_name, info.name);
+                assert!(jobs.insert(person.job));
+                let home = Vec2::new(person.home.x, person.home.y);
+                let center = Vec2::new(info.center.x as f32, info.center.y as f32);
+                assert!((home - center).magnitude() <= info.radius as f32 + 1.0);
+                let work = Vec2::new(person.work.x, person.work.y);
+                assert!((work - center).magnitude() <= info.radius as f32 + 1.0);
+                assert_ne!(person.home, person.work);
+                assert!(!person.voice.is_empty());
+            }
+            assert!(jobs.contains(&VillagerJob::Farmer));
+            assert!(jobs.contains(&VillagerJob::Blacksmith));
+            assert!(jobs.contains(&VillagerJob::Merchant));
+            assert!(jobs.contains(&VillagerJob::Guard));
+        }
+        let capital_people = plan_residents(capital);
+        assert!(capital_people.iter().any(|p| p.job == VillagerJob::TownCrier));
+        assert!(capital_people.iter().any(|p| p.job == VillagerJob::Priest));
     }
 
     #[test]
