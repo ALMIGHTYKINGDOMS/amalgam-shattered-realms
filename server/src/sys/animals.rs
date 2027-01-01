@@ -1,5 +1,6 @@
 use common::{
-    animals::{AnimalKind, follow_parent_step, gallop_speed, tick_gallop_stamina},
+    comp::Inventory,
+    animals::{AnimalKind, follow_parent_step, gallop_speed, tick_gallop_stamina_with_multiplier},
     comp::{Pos, Stats},
     mounting::{Mount, Rider},
     link::Is,
@@ -21,6 +22,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Is<Mount>>,
         ReadStorage<'a, Is<Rider>>,
         ReadStorage<'a, Controller>,
+        ReadStorage<'a, Inventory>,
         ReadExpect<'a, IdMaps>,
     );
 
@@ -30,7 +32,7 @@ impl<'a> System<'a> for Sys {
 
     fn run(
         _job: &mut Job<Self>,
-        (entities, mut stats, mut positions, is_mounts, is_riders, controllers, id_maps): Self::SystemData,
+        (entities, mut stats, mut positions, is_mounts, is_riders, controllers, id_maps, inventories): Self::SystemData,
     ) {
         const DT: f32 = 0.05;
         let mut list: Vec<(Entity, AnimalKind)> = Vec::new();
@@ -38,11 +40,23 @@ impl<'a> System<'a> for Sys {
             // Mounted horses tick gallop stamina. Sprinting is read from the rider
             // later; for now only mounted horses use the stamina path.
             if is_mounts.get(entity).is_some() {
-                let sprinting = (&entities, &is_riders, &controllers).join().any(|(_, r, c)| {
-                    id_maps.uid_entity(r.mount) == Some(entity) && c.inputs.sprinting
-                });
+                let (sprinting, recovery_mult) = (&entities, &is_riders, &controllers)
+                    .join()
+                    .find_map(|(rider, r, c)| {
+                        if id_maps.uid_entity(r.mount) == Some(entity) {
+                            let mult = inventories
+                                .get(rider)
+                                .and_then(|inv| common::combat::equipped_armor_set(inv))
+                                .map(common::combat::set_stamina_recovery_multiplier)
+                                .unwrap_or(1.0);
+                            Some((c.inputs.sprinting, mult))
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or((false, 1.0));
                 if let Some(st) = stats.get_mut(entity) {
-                    tick_mounted_horse(st, true, sprinting, DT);
+                    tick_mounted_horse_with_recovery(st, true, sprinting, DT, recovery_mult);
                 }
             }
             if let Some(mut st) = stats.get_mut(entity)
@@ -90,14 +104,25 @@ impl<'a> System<'a> for Sys {
 /// Tick a mounted horse's gallop stamina and set its movement speed modifier.
 /// Returns the speed multiplier applied (1.0 walking, or the gallop boost).
 pub fn tick_mounted_horse(stats: &mut Stats, mounted: bool, sprinting: bool, dt: f32) -> f32 {
+    tick_mounted_horse_with_recovery(stats, mounted, sprinting, dt, 1.0)
+}
+
+pub fn tick_mounted_horse_with_recovery(
+    stats: &mut Stats,
+    mounted: bool,
+    sprinting: bool,
+    dt: f32,
+    recovery_multiplier: f32,
+) -> f32 {
     if !mounted {
         return 1.0;
     }
-    let _galloping = tick_gallop_stamina(
+    let _galloping = tick_gallop_stamina_with_multiplier(
         &mut stats.animal_stamina,
         &mut stats.animal_gallop_exhausted,
         sprinting,
         dt,
+        recovery_multiplier,
     );
     let mult = gallop_speed(1.0, stats.animal_stamina, stats.animal_gallop_exhausted, sprinting);
     stats.move_speed_modifier = mult;

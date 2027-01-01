@@ -206,6 +206,16 @@ pub const GALLOP_SPEED_MULTIPLIER: f32 = 1.5;
 /// Tick horse stamina. Galloping drains it; resting recovers it.
 /// Returns true if the horse is galloping this tick.
 pub fn tick_gallop_stamina(stamina: &mut f32, exhausted: &mut bool, sprinting: bool, dt: f32) -> bool {
+    tick_gallop_stamina_with_multiplier(stamina, exhausted, sprinting, dt, 1.0)
+}
+
+pub fn tick_gallop_stamina_with_multiplier(
+    stamina: &mut f32,
+    exhausted: &mut bool,
+    sprinting: bool,
+    dt: f32,
+    recovery_multiplier: f32,
+) -> bool {
     let dt = dt.max(0.0);
     if sprinting && !*exhausted && *stamina > 0.0 {
         *stamina = (*stamina - GALLOP_DRAIN_PER_SEC * dt).max(0.0);
@@ -214,7 +224,7 @@ pub fn tick_gallop_stamina(stamina: &mut f32, exhausted: &mut bool, sprinting: b
         }
         true
     } else {
-        *stamina = (*stamina + STAMINA_RECOVER_PER_SEC * dt).min(MAX_STAMINA);
+        *stamina = (*stamina + STAMINA_RECOVER_PER_SEC * recovery_multiplier * dt).min(MAX_STAMINA);
         if *exhausted && *stamina >= GALLOP_RECOVER_THRESHOLD {
             *exhausted = false;
         }

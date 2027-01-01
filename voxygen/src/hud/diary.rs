@@ -180,6 +180,7 @@ widget_ids! {
         race_passives,
         outfit_text,
         outfit_change_btn,
+        tech_era_text,
         // Recipes
         recipe_groups[],
     }
@@ -216,6 +217,7 @@ pub struct Diary<'a> {
     class_path: Option<&'a comp::ClassPath>,
     race: Option<&'a comp::Race>,
     outfit: Option<&'a comp::Outfit>,
+    tech_era: Option<&'a comp::TechEra>,
 
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
@@ -271,6 +273,7 @@ impl<'a> Diary<'a> {
         class_path: Option<&'a comp::ClassPath>,
         race: Option<&'a comp::Race>,
         outfit: Option<&'a comp::Outfit>,
+        tech_era: Option<&'a comp::TechEra>,
     ) -> Self {
         Self {
             show,
@@ -302,6 +305,7 @@ impl<'a> Diary<'a> {
             class_path,
             race,
             outfit,
+            tech_era,
             common: widget::CommonBuilder::default(),
             created_btns_top_l: 0,
             created_btns_top_r: 0,
@@ -1292,6 +1296,59 @@ impl Widget for Diary<'_> {
                         .set(state.ids.class_passives, ui);
                 }
 
+                // Tech era and next unlock.
+                {
+                    let era = self.tech_era.cloned().unwrap_or_default();
+                    let current_name = self
+                        .localized_strings
+                        .try_msg(&era.current.name_key())
+                        .map(|s| s.into_owned())
+                        .unwrap_or_else(|| era.current.name().to_string());
+                    let mut text = format!(
+                        "{} {}\n",
+                        self.localized_strings.get_msg("hud-tech_era-current"),
+                        current_name
+                    );
+                    if let Some(next) = common::tech_era::next_research(era.current) {
+                        let next_name = self
+                            .localized_strings
+                            .try_msg(&next.id.name_key())
+                            .map(|s| s.into_owned())
+                            .unwrap_or_else(|| next.name.clone());
+                        text.push_str(&format!(
+                            "{} {}\n{}: {}",
+                            self.localized_strings.get_msg("hud-tech_era-next-era"),
+                            next_name,
+                            self.localized_strings.get_msg("hud-tech_era-research-cost"),
+                            common::tech_era::research_cost_text(next),
+                        ));
+                        if let Some(boss) = next.boss_name.as_deref() {
+                            text.push_str(&format!(
+                                "\n{} {}",
+                                self.localized_strings.get_msg("hud-tech_era-boss-line"),
+                                boss
+                            ));
+                        }
+                        text.push_str(&format!(
+                            "\n{} {}",
+                            self.localized_strings.get_msg("hud-tech_era-next-unlock"),
+                            self.localized_strings
+                                .try_msg(&next.id.unlock_key())
+                                .map(|s| s.into_owned())
+                                .unwrap_or_default()
+                        ));
+                    } else {
+                        text.push_str(&self.localized_strings.get_msg("hud-tech_era-max-era"));
+                    }
+                    Text::new(&text)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(14))
+                        .color(BLACK)
+                        .top_left_with_margins_on(state.ids.spellbook_art, 20.0, 620.0)
+                        .w(570.0)
+                        .set(state.ids.tech_era_text, ui);
+                }
+
                 // Outfit slots and locked supporter looks.
                 {
                     let mut text = String::from("Outfit (looks only, no stat change)\n");
@@ -1439,7 +1496,17 @@ impl Widget for Diary<'_> {
                             let protection =
                                 combat::compute_protection(Some(self.inventory), self.msm);
                             match protection {
-                                Some(prot) => formatted_float(prot, 2),
+                                Some(prot) => {
+                                    let bonus = combat::equipped_armor_set(self.inventory).map(|set| match set {
+                                        combat::ArmorSetBonus::Lodestone => "Lodestone +40 defence, slower movement",
+                                        combat::ArmorSetBonus::Velorite => "Velorite +50% stamina recovery",
+                                        combat::ArmorSetBonus::Bloodstone => "Bloodstone 5% life steal",
+                                    });
+                                    match bonus {
+                                        Some(text) => format!("{} ({})", formatted_float(prot, 2), text),
+                                        None => formatted_float(prot, 2),
+                                    }
+                                }
                                 None => String::from("Invincible"),
                             }
                         },

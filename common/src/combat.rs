@@ -2279,12 +2279,63 @@ pub fn stealth_multiplier_from_items(
 /// Computes the total protection provided from armor. Is used to determine the
 /// damage reduction applied to damage received by an entity None indicates that
 /// the armor equipped makes the entity invulnerable
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArmorSetBonus {
+    Velorite,
+    Lodestone,
+    Bloodstone,
+}
+
+/// Returns the full five-piece set the player is wearing, if any.
+pub fn equipped_armor_set(inventory: &Inventory) -> Option<ArmorSetBonus> {
+    let ids: Vec<&str> = inventory
+        .equipped_items()
+        .filter_map(|item| item.item_definition_id().itemdef_id())
+        .collect();
+    for (tier, bonus) in [
+        ("velorite", ArmorSetBonus::Velorite),
+        ("lodestone", ArmorSetBonus::Lodestone),
+        ("bloodsteel", ArmorSetBonus::Bloodstone),
+    ] {
+        let all = ["chest", "pants", "foot", "hand", "head"].iter().all(|slot| {
+            let want = format!("common.items.armor.mail.{tier}.{slot}");
+            ids.iter().any(|id| *id == want)
+        });
+        if all {
+            return Some(bonus);
+        }
+    }
+    None
+}
+
+pub fn set_protection_bonus(set: ArmorSetBonus) -> f32 {
+    match set {
+        ArmorSetBonus::Lodestone => 40.0,
+        _ => 0.0,
+    }
+}
+
+pub fn set_stamina_recovery_multiplier(set: ArmorSetBonus) -> f32 {
+    match set {
+        ArmorSetBonus::Velorite => 1.5,
+        _ => 1.0,
+    }
+}
+
+pub fn set_lifesteal_fraction(set: ArmorSetBonus) -> f32 {
+    match set {
+        ArmorSetBonus::Bloodstone => 0.05,
+        _ => 0.0,
+    }
+}
+
 pub fn compute_protection(
     inventory: Option<&Inventory>,
     msm: &MaterialStatManifest,
 ) -> Option<f32> {
     inventory.map_or(Some(0.0), |inv| {
-        inv.equipped_items()
+        let base = inv
+            .equipped_items()
             .filter_map(|item| {
                 if let ItemKind::Armor(armor) = &*item.kind() {
                     item.armor_stats(armor, msm).protection
@@ -2296,7 +2347,8 @@ pub fn compute_protection(
                 Protection::Normal(protection) => Some(protection),
                 Protection::Invincible => None,
             })
-            .sum::<Option<f32>>()
+            .sum::<Option<f32>>();
+        base.map(|p| p + equipped_armor_set(inv).map_or(0.0, set_protection_bonus))
     })
 }
 
