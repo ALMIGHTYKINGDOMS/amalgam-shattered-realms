@@ -1582,6 +1582,8 @@ pub struct Hud {
     comm_channel: CommChannel,
     local_talking: bool,
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+    /// True after the player opens a realm portal link in this session.
+    realm_portal_linked: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -1731,6 +1733,7 @@ impl Hud {
             comm_channel: CommChannel::default(),
             local_talking: false,
             voice_speakers: HashMap::new(),
+            realm_portal_linked: false,
         }
     }
 
@@ -5056,6 +5059,7 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                self.realm_portal_linked,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -6364,6 +6368,22 @@ impl Hud {
                         self.show.ingame = !self.show.ingame;
                         true
                     },
+                    GameInput::MoveForward if state && self.show.map => {
+                        self.map_drag.y += 4.0;
+                        true
+                    },
+                    GameInput::MoveBack if state && self.show.map => {
+                        self.map_drag.y -= 4.0;
+                        true
+                    },
+                    GameInput::MoveLeft if state && self.show.map => {
+                        self.map_drag.x += 4.0;
+                        true
+                    },
+                    GameInput::MoveRight if state && self.show.map => {
+                        self.map_drag.x -= 4.0;
+                        true
+                    },
                     GameInput::MapZoomIn if state => {
                         handle_map_zoom(2.0, self.world_map.1, &self.show, global_state)
                     },
@@ -6800,6 +6820,9 @@ impl Hud {
             Outcome::BossEvent { kind, .. } => {
                 self.boss_feedback.on_boss_event(kind);
                 match kind {
+                    BossEventKind::PortalOpened { .. } => {
+                        self.realm_portal_linked = true;
+                    },
                     BossEventKind::DelveCleared { delve } => {
                         if let Some(def) = common::delves::delve(delve) {
                             let marker = common::delves::delve_marker(def, true);
