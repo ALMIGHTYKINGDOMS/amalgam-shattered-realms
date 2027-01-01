@@ -201,6 +201,7 @@ impl ServerEvent for KingdomActionEvent {
         WriteStorage<'a, comp::Inventory>,
         ReadExpect<'a, AbilityMap>,
         ReadExpect<'a, MaterialStatManifest>,
+        ReadExpect<'a, crate::navy::NavyManager>,
     );
 
     fn handle(
@@ -216,6 +217,7 @@ impl ServerEvent for KingdomActionEvent {
             mut inventories,
             ability_map,
             msm,
+            navy,
         ): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
@@ -228,16 +230,25 @@ impl ServerEvent for KingdomActionEvent {
             match event.action {
                 KingdomAction::Request => {
                     if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::KingdomUpdate(
-                            kingdoms.view_for(uuid),
-                        ));
+                        let mut view = kingdoms.view_for(uuid);
+                        if let (Some(view), Some(kingdom)) =
+                            (view.as_mut(), kingdoms.kingdom_of(uuid))
+                        {
+                            view.fleet_size = navy.state.kingdom_fleet_size(kingdom.id);
+                        }
+                        client.send_fallible(ServerGeneral::KingdomUpdate(view));
                     }
                 }
                 KingdomAction::RequestAt(pos) => {
                     if let Some(client) = client {
-                        let view = kingdoms
+                        let mut view = kingdoms
                             .view_at_for(uuid, pos)
                             .or_else(|| kingdoms.view_for(uuid));
+                        if let (Some(view), Some(kingdom)) =
+                            (view.as_mut(), kingdoms.kingdom_of(uuid))
+                        {
+                            view.fleet_size = navy.state.kingdom_fleet_size(kingdom.id);
+                        }
                         client.send_fallible(ServerGeneral::KingdomUpdate(view));
                     }
                 },

@@ -195,6 +195,8 @@ widget_ids! {
         spellbook_art,
         sb_page_left_align,
         sb_page_right_align,
+        bestiary_left,
+        bestiary_right,
         spellbook_skills_bg,
         ability_page_left,
         ability_page_right,
@@ -371,6 +373,7 @@ pub enum DiarySection {
     AbilitySelection,
     Character,
     Recipes,
+    Bestiary,
 }
 
 impl DiarySection {
@@ -380,8 +383,49 @@ impl DiarySection {
             DiarySection::AbilitySelection => "hud-diary-sections-abilities-title",
             DiarySection::Character => "hud-diary-sections-character-title",
             DiarySection::Recipes => "hud-diary-sections-recipes-title",
+            DiarySection::Bestiary => "hud-diary-sections-bestiary-title",
         }
     }
+}
+
+/// Build the bestiary entries from the live game definition tables.
+fn bestiary_lines() -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push("== MYTHIC BEASTS ==".to_string());
+    for b in common::mythic_beasts::MYTHIC_BEASTS {
+        let lair = b.lair.map(|l| format!("{l:?}")).unwrap_or_else(|| "none".into());
+        lines.push(format!("{} ({})", b.name, b.biome));
+        lines.push(format!("  lair: {lair}"));
+    }
+    lines.push("== OCEAN BOSSES ==".to_string());
+    for b in common::ocean_bosses::all_bosses() {
+        lines.push(format!(
+            "{} ({} hp, {} dmg)",
+            b.name,
+            b.health as i64,
+            b.damage as i64
+        ));
+    }
+    lines.push("== SECRET BOSSES ==".to_string());
+    for b in common::mythic_beasts::SECRET_BOSSES {
+        lines.push(format!("{} (level {}+)", b.name, b.min_player_level));
+    }
+    lines.push("== DRAGON LAIRS ==".to_string());
+    for d in common::mythic_beasts::DRAGON_LAIR_VARIANTS {
+        lines.push(format!(
+            "{:?} lair (level {}+)",
+            d.variant, d.min_level
+        ));
+    }
+    lines.push("== NAVY ==".to_string());
+    for name in ["Mermaid", "Sea Serpent", "Ghost Ship", "Pirate King"] {
+        lines.push(name.to_string());
+    }
+    lines.push("== OCEAN LIFE ==".to_string());
+    for life in common::ocean_life::all_life() {
+        lines.push(format!("{} ({})", life.name, life.kind));
+    }
+    lines
 }
 
 // Represents the SkillGroupKind items
@@ -542,6 +586,7 @@ impl Widget for Diary<'_> {
                     DiarySection::SkillTrees => self.imgs.skilltree_ico,
                     DiarySection::Character => self.imgs.stats_ico,
                     DiarySection::Recipes => self.imgs.crafting_ico,
+                    DiarySection::Bestiary => self.imgs.spellbook_ico,
                 };
 
                 if i == 0 {
@@ -1699,6 +1744,29 @@ impl Widget for Diary<'_> {
                     number.set(state.ids.stat_values[i], ui);
                 }
 
+                events
+            },
+            DiarySection::Bestiary => {
+                Image::new(self.imgs.book_bg)
+                    .w_h(299.0 * 4.0, 184.0 * 4.0)
+                    .mid_top_with_margin_on(state.ids.content_align, 4.0)
+                    .set(state.ids.spellbook_art, ui);
+                let lines = bestiary_lines();
+                let split = lines.len().div_ceil(2);
+                let left_text = lines[..split].join("\n");
+                let right_text = lines[split..].join("\n");
+                Text::new(&left_text)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(8))
+                    .color(BLACK)
+                    .top_left_with_margins_on(state.ids.spellbook_art, 28.0, 30.0)
+                    .set(state.ids.bestiary_left, ui);
+                Text::new(&right_text)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(8))
+                    .color(BLACK)
+                    .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 30.0)
+                    .set(state.ids.bestiary_right, ui);
                 events
             },
             DiarySection::Recipes => {

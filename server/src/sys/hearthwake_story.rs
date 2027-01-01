@@ -33,6 +33,7 @@ pub struct HearthwakeStoryStore {
     path: PathBuf,
     save: StorySave,
     dirty: bool,
+    last_sent: HashMap<Uid, StoryStage>,
 }
 
 impl Default for HearthwakeStoryStore {
@@ -49,6 +50,7 @@ impl HearthwakeStoryStore {
             path,
             save,
             dirty: false,
+            last_sent: HashMap::new(),
         }
     }
 
@@ -60,6 +62,17 @@ impl HearthwakeStoryStore {
             .get(&Self::key(uid))
             .copied()
             .unwrap_or_default()
+    }
+
+    /// Return the stage when it differs from what the client was last sent.
+    pub fn stage_update(&mut self, uid: Uid) -> Option<StoryStage> {
+        let stage = self.stage(uid);
+        if self.last_sent.get(&uid) == Some(&stage) {
+            None
+        } else {
+            self.last_sent.insert(uid, stage);
+            Some(stage)
+        }
     }
 
     fn set_stage(&mut self, uid: Uid, stage: StoryStage) {
@@ -157,6 +170,9 @@ impl<'a> System<'a> for Sys {
         {
             if health.is_dead || health.current() <= 0.0 {
                 continue;
+            }
+            if let Some(stage) = story.stage_update(*uid) {
+                let _ = client.send_fallible(ServerGeneral::HearthwakeStory(stage));
             }
             let pos2 = pos.0.xy().map(|e| e.floor() as i32);
             if !hearthwake_contains(pos2) {

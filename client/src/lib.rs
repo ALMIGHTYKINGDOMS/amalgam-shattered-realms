@@ -135,6 +135,7 @@ pub enum Event {
     Dialogue(Uid, rtsim::Dialogue<true>),
     Gizmos(Vec<Gizmos>),
     KingdomUpdate(Option<common::kingdom::KingdomView>),
+    HearthwakeStory(common::hearthwake_story::StoryStage),
     VoiceState {
         from: Uid,
         from_name: String,
@@ -370,6 +371,7 @@ pub struct Client {
     survival_looked_pot: Option<Vec3<i32>>,
     fishing_view: common::fishing::FishingView,
     smithing_view: common::smithing::SmithingView,
+    hearthwake_story: common::hearthwake_story::StoryStage,
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1071,6 +1073,7 @@ impl Client {
             survival_looked_pot: None,
             fishing_view: common::fishing::FishingView::default(),
             smithing_view: common::smithing::SmithingView::default(),
+            hearthwake_story: common::hearthwake_story::StoryStage::default(),
         })
     }
 
@@ -2393,6 +2396,8 @@ impl Client {
 
     pub fn survival_view(&self) -> &common::survival::SurvivalSnapshot { &self.survival_view }
 
+    pub fn hearthwake_story(&self) -> common::hearthwake_story::StoryStage { self.hearthwake_story }
+
     pub fn survival_looked_bed(&self) -> Option<Vec3<i32>> { self.survival_looked_bed }
 
     pub fn survival_looked_pot(&self) -> Option<Vec3<i32>> { self.survival_looked_pot }
@@ -3320,6 +3325,10 @@ impl Client {
             },
             ServerGeneral::KingdomUpdate(view) => {
                 frontend_events.push(Event::KingdomUpdate(view));
+            },
+            ServerGeneral::HearthwakeStory(stage) => {
+                self.hearthwake_story = stage;
+                frontend_events.push(Event::HearthwakeStory(stage));
             },
             ServerGeneral::WeatherUpdate(weather) => {
                 self.weather.weather_update(weather);

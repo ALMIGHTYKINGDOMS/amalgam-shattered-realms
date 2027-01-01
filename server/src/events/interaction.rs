@@ -264,12 +264,11 @@ impl ServerEvent for NpcInteractEvent {
                 }
                 Some(common::mythic_beasts::troll_toll_dialogue(paid, can_pay).to_string())
             } else {
-                villagers.talk_line(npc_entity)
+                None
             };
 
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && let Some(troll_line) = troll_line
                 && let Some(default_line) = villagers.talk_line(npc_entity)
             {
                 let line = if let Some(line) = troll_line {

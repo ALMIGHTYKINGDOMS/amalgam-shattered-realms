@@ -479,6 +479,7 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
+                client::Event::HearthwakeStory(stage) => self.hud.set_hearthwake_story(stage),
                 client::Event::VoiceState {
                     from,
                     from_name,

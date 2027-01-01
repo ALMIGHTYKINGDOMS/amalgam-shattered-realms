@@ -2562,32 +2562,49 @@ fn run_ship_command(
             [("usage", SHIP_COMMAND_USAGE.to_string())],
         )),
         ShipCommand::Build(kind) => {
-            let ecs = server.state.ecs();
-            let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
-            let mut kingdoms = ecs.write_resource::<crate::kingdom::KingdomManager>();
-            match navy.craft_ship(actor, kind, day, &mut kingdoms) {
-                Ok(_) => {
-                    let fleet = kingdoms
-                        .kingdom_of(actor)
-                        .map(|kingdom| navy.state.kingdom_fleet_size(kingdom.id))
-                        .unwrap_or(0);
-                    Ok(Content::localized_with_args(
-                        "command-ship-built",
+            let (result, update) = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let mut kingdoms = ecs.write_resource::<crate::kingdom::KingdomManager>();
+                let result = match navy.craft_ship(actor, kind, day, &mut kingdoms) {
+                    Ok(_) => {
+                        let fleet = kingdoms
+                            .kingdom_of(actor)
+                            .map(|kingdom| navy.state.kingdom_fleet_size(kingdom.id))
+                            .unwrap_or(0);
+                        Ok(Content::localized_with_args(
+                            "command-ship-built",
+                            [
+                                ("ship", ship_kind_name(kind).to_string()),
+                                ("fleet", fleet.to_string()),
+                                ("max", MAX_FLEET_SHIPS.to_string()),
+                            ],
+                        ))
+                    },
+                    Err(err) => Ok(Content::localized_with_args(
+                        "command-ship-build-failed",
                         [
                             ("ship", ship_kind_name(kind).to_string()),
-                            ("fleet", fleet.to_string()),
-                            ("max", MAX_FLEET_SHIPS.to_string()),
+                            ("reason", err.player_text()),
                         ],
-                    ))
-                },
-                Err(err) => Ok(Content::localized_with_args(
-                    "command-ship-build-failed",
-                    [
-                        ("ship", ship_kind_name(kind).to_string()),
-                        ("reason", err.player_text()),
-                    ],
-                )),
+                    )),
+                };
+                let update = if result.is_ok() {
+                    kingdoms.view_for(actor).map(|mut view| {
+                        if let Some(kingdom) = kingdoms.kingdom_of(actor) {
+                            view.fleet_size = navy.state.kingdom_fleet_size(kingdom.id);
+                        }
+                        view
+                    })
+                } else {
+                    None
+                };
+                (result, update)
+            };
+            if let Some(view) = update {
+                server.notify_client(target, ServerGeneral::KingdomUpdate(Some(view)));
             }
+            result
         },
         ShipCommand::Cancel => {
             let ecs = server.state.ecs();
