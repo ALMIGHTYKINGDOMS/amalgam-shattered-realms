@@ -56,6 +56,10 @@ pub enum Utility {
     AbilityReq,
     Boat,
     DivingBell,
+    DivingMask,
+    DivingFins,
+    DivingLantern,
+    AirBladder,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]

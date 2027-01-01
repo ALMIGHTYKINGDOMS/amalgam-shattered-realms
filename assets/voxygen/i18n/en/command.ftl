@@ -493,3 +493,6 @@ command-kingdom-realm-line-owned = { $realm }: { $owner } | Tax { $tax }% | Trib
 command-kingdom-realm-line-free = { $realm }: free. Use /kingdom host { $id } to invade.
 command-kingdom-realm-line-coming_soon = { $realm }: coming soon. Nothing can enter yet.
 command-kingdom-host-line = { $kingdom }: { $captain } ({ $realm }) | { $troops } troops | { $phase }
+command-city-desc = Inspect the nearest drowned city or enter it from a carved cave
+command-contest-desc = Start or view the fishing contest and its record board
+command-trade-desc = List freight jobs, accept one, check status or deliver cargo

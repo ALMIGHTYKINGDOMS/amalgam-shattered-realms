@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Air Bladder",
+    legacy_description: "A lung of stored air that gives extra minutes below the waves.",
+    kind: Utility(
+        kind: AirBladder,
+    ),
+    quality: High,
+    tags: [],
+)

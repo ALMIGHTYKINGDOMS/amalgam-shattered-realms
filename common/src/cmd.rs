@@ -380,9 +380,11 @@ pub enum ServerChatCommand {
     Build,
     Campfire,
     Cave,
+    City,
     Class,
     ClassPoint,
     ClearPersistedTerrain,
+    Contest,
     Cook,
     CreateLocation,
     DeathEffect,
@@ -477,6 +479,7 @@ pub enum ServerChatCommand {
     Time,
     TimeScale,
     Tp,
+    Trade,
     Trophy,
     Unban,
     UnbanIp,
@@ -1312,6 +1315,21 @@ impl ServerChatCommand {
                 Content::localized("command-port-desc"),
                 None,
             ),
+            ServerChatCommand::City => cmd(
+                vec![Any("action", Optional)],
+                Content::localized("command-city-desc"),
+                None,
+            ),
+            ServerChatCommand::Contest => cmd(
+                vec![Any("action", Optional)],
+                Content::localized("command-contest-desc"),
+                None,
+            ),
+            ServerChatCommand::Trade => cmd(
+                vec![Any("action", Optional), Any("job", Optional)],
+                Content::localized("command-trade-desc"),
+                None,
+            ),
         }
     }
 
@@ -1426,6 +1444,9 @@ impl ServerChatCommand {
             ServerChatCommand::Sky => "sky",
             ServerChatCommand::Cave => "cave",
             ServerChatCommand::Port => "port",
+            ServerChatCommand::City => "city",
+            ServerChatCommand::Contest => "contest",
+            ServerChatCommand::Trade => "trade",
             ServerChatCommand::Version => "version",
             ServerChatCommand::SetWaypoint => "set_waypoint",
             ServerChatCommand::Wiring => "wiring",

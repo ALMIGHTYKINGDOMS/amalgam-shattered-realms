@@ -148,4 +148,8 @@
     (1.0, Item("common.items.ocean.drops.tube_coral")),
     (1.0, Item("common.items.ocean.drops.urchin_spine")),
     (1.0, Item("common.items.ocean.tools.treasure_map")),
+    (1.0, Item("common.items.ocean.tools.diving_mask")),
+    (1.0, Item("common.items.ocean.tools.diving_fins")),
+    (1.0, Item("common.items.ocean.tools.diving_lantern")),
+    (1.0, Item("common.items.ocean.tools.air_bladder")),
 ]

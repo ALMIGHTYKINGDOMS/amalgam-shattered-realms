@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Diving Lantern",
+    legacy_description: "A sealed lantern that lights the dark deep past the reach of the sun.",
+    kind: Utility(
+        kind: DivingLantern,
+    ),
+    quality: Moderate,
+    tags: [],
+)

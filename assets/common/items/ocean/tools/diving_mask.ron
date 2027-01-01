@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Diving Mask",
+    legacy_description: "A glass mask that clears your eyes and lets you breathe longer under water.",
+    kind: Utility(
+        kind: DivingMask,
+    ),
+    quality: Moderate,
+    tags: [],
+)
