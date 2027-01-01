@@ -232,15 +232,59 @@ impl TerrainPersistence {
 
         let manifest_path = root.join("world.ron");
         let mut manifest = if manifest_path.exists() {
-            let bytes = save_io::read_save(&manifest_path).unwrap_or_else(|error| {
-                panic!("Failed to load terrain manifest: {error}");
-            });
-            ron::de::from_bytes::<TerrainManifest>(&bytes).unwrap_or_else(|error| {
+            let (bytes, used_backup) = save_io::read_save_with_backup(&manifest_path)
+                .unwrap_or_else(|error| {
+                    panic!("Failed to load terrain manifest: {error}");
+                });
+            let parsed = ron::de::from_bytes::<TerrainManifest>(&bytes);
+            let (parsed, repaired_from_backup) = match parsed {
+                Ok(manifest) => (Ok(manifest), used_backup),
+                Err(main_error) if !used_backup => {
+                    // The main manifest is corrupt. Try the backup copy once,
+                    // and put it back as the main file if it is valid.
+                    let backup_path = save_io::backup_path(&manifest_path);
+                    if backup_path.exists() {
+                        let backup_bytes = save_io::read_save(&backup_path).unwrap_or_else(|error| {
+                            panic!("Failed to load terrain manifest backup: {error}");
+                        });
+                        match ron::de::from_bytes::<TerrainManifest>(&backup_bytes) {
+                            Ok(manifest) => {
+                                warn!(
+                                    "Terrain manifest {} is invalid ({main_error}); restored backup {}",
+                                    manifest_path.display(),
+                                    backup_path.display()
+                                );
+                                save_io::write_save_atomic(&manifest_path, &backup_bytes, false)
+                                    .unwrap_or_else(|error| {
+                                        panic!("Failed to restore terrain manifest backup: {error}");
+                                    });
+                                (Ok(manifest), false)
+                            }
+                            Err(_) => (Err(main_error), false),
+                        }
+                    } else {
+                        (Err(main_error), false)
+                    }
+                }
+                Err(main_error) => (Err(main_error), false),
+            };
+            let manifest = parsed.unwrap_or_else(|error| {
                 panic!(
                     "Terrain manifest {} is invalid; refusing to create a different world: {error}",
                     manifest_path.display()
                 )
-            })
+            });
+            if repaired_from_backup {
+                warn!(
+                    "Terrain manifest {} was unreadable; loaded backup {}",
+                    manifest_path.display(),
+                    save_io::backup_path(&manifest_path).display()
+                );
+                save_io::write_save_atomic(&manifest_path, &bytes, false).unwrap_or_else(|error| {
+                    panic!("Failed to restore terrain manifest backup: {error}");
+                });
+            }
+            manifest
         } else {
             let manifest = TerrainManifest {
                 schema_version: MANIFEST_VERSION,
