@@ -188,8 +188,85 @@ fn handle_mount_volume(server: &mut Server, rider: EcsEntity, volume_pos: Volume
 
 fn handle_unmount(server: &mut Server, rider: EcsEntity) {
     let state = server.state_mut();
+    let mount_uid = state
+        .ecs()
+        .read_storage::<Is<Rider>>()
+        .get(rider)
+        .map(|r| r.mount);
     state.ecs().write_storage::<Is<Rider>>().remove(rider);
     state.ecs().write_storage::<Is<VolumeRider>>().remove(rider);
+
+    if let Some(mount_uid) = mount_uid
+        && let Some(mount) = state.ecs().read_resource::<common::uid::IdMaps>().uid_entity(mount_uid)
+    {
+        let horse_pos = state.ecs().read_storage::<comp::Pos>().get(mount).map(|p| p.0);
+        if let Some(horse_pos) = horse_pos {
+            let terrain = state.terrain();
+            let free = |x: i32, y: i32| {
+                let bx = horse_pos.x.floor() as i32 + x;
+                let by = horse_pos.y.floor() as i32 + y;
+                let bz = horse_pos.z.floor() as i32;
+                let feet = terrain.get(Vec3::new(bx, by, bz)).ok().copied().unwrap_or_default();
+                let head = terrain.get(Vec3::new(bx, by, bz + 1)).ok().copied().unwrap_or_default();
+                let ground = terrain.get(Vec3::new(bx, by, bz - 1)).ok().copied().unwrap_or_default();
+                !feet.is_solid() && !head.is_solid() && ground.is_solid()
+            };
+            let dry = |x: i32, y: i32| {
+                let bx = horse_pos.x.floor() as i32 + x;
+                let by = horse_pos.y.floor() as i32 + y;
+                let bz = horse_pos.z.floor() as i32;
+                !terrain.get(Vec3::new(bx, by, bz)).ok().is_some_and(|b| b.is_liquid())
+            };
+            let (ox, oy) = pick_unmount_offset(free, dry);
+            if let Some(pos) = state.ecs().write_storage::<comp::Pos>().get_mut(rider) {
+                pos.0 = Vec3::new(
+                    horse_pos.x.floor() + ox as f32 + 0.5,
+                    horse_pos.y.floor() + oy as f32 + 0.5,
+                    horse_pos.z,
+                );
+            }
+        }
+    }
+}
+
+/// Pick an offset beside the horse: prefer a free dry block, then free wet, then
+/// a fallback neighbour so the rider never stays inside the horse's block.
+pub fn pick_unmount_offset(mut free: impl FnMut(i32, i32) -> bool, mut dry: impl FnMut(i32, i32) -> bool) -> (i32, i32) {
+    const CANDIDATES: [(i32, i32); 16] = [
+        (1, 0), (-1, 0), (0, 1), (0, -1),
+        (1, 1), (1, -1), (-1, 1), (-1, -1),
+        (2, 0), (-2, 0), (0, 2), (0, -2),
+        (2, 1), (-2, 1), (2, -1), (-2, -1),
+    ];
+    for (x, y) in CANDIDATES {
+        if free(x, y) && dry(x, y) {
+            return (x, y);
+        }
+    }
+    for (x, y) in CANDIDATES {
+        if free(x, y) {
+            return (x, y);
+        }
+    }
+    (1, 0)
+}
+
+#[cfg(test)]
+mod unmount_tests {
+    use super::pick_unmount_offset;
+
+    #[test]
+    fn unmount_picks_free_dry_block_in_tight_spot() {
+        let free = |x: i32, y: i32| !matches!((x, y), (1, 0) | (-1, 0) | (0, 1) | (0, -1) | (1, 1) | (1, -1) | (-1, 1) | (-1, -1));
+        let wet = |x: i32, y: i32| (x, y) == (2, 0);
+        assert_eq!(pick_unmount_offset(free, |x, y| !wet(x, y)), (0, 2));
+    }
+
+    #[test]
+    fn unmount_uses_wet_free_block_when_no_dry_exists() {
+        let free = |x: i32, y: i32| (x, y) == (1, 0);
+        assert_eq!(pick_unmount_offset(free, |_, _| false), (1, 0));
+    }
 }
 
 /// Why a player cannot mount an animal.
