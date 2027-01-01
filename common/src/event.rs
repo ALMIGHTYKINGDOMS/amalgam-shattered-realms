@@ -187,6 +187,50 @@ pub struct ClientDisconnectWithoutPersistenceEvent(pub EcsEntity);
 
 pub struct CommandEvent(pub EcsEntity, pub String, pub Vec<String>);
 
+/// First-time race choice from the character creation / first login panel.
+pub struct PickRaceEvent {
+    pub entity: EcsEntity,
+    pub race_id: String,
+    pub color: u8,
+}
+
+/// Change one outfit slot from the outfit picker or the P (Character) panel.
+pub struct SetCosmeticEvent {
+    pub entity: EcsEntity,
+    pub slot: u8,
+    pub cosmetic_id: Option<String>,
+}
+
+/// Finish or skip the first-login outfit prompt.
+pub struct FinishOutfitEvent {
+    pub entity: EcsEntity,
+}
+
+/// First-time class path choice from the character creation / first login panel.
+pub struct PickClassEvent {
+    pub entity: EcsEntity,
+    pub path_id: String,
+}
+
+/// Request to cast the active skill assigned to a cast slot (Z, X, C).
+pub struct CastClassSkillEvent {
+    pub entity: EcsEntity,
+    pub slot: u8,
+}
+
+/// Request to spend a class point on the next rank of a skill.
+pub struct UnlockClassSkillEvent {
+    pub entity: EcsEntity,
+    pub skill_id: String,
+}
+
+/// Request to put an unlocked active skill on a cast slot (Z, X, C).
+pub struct AssignClassSkillEvent {
+    pub entity: EcsEntity,
+    pub slot: u8,
+    pub skill_id: String,
+}
+
 pub struct CreateSpecialEntityEvent {
     pub pos: Vec3<f32>,
     pub entity: SpecialEntity,
@@ -241,6 +285,10 @@ pub struct UpdateCharacterDataEvent {
         Vec<(comp::Pet, comp::Body, comp::Stats)>,
         comp::ActiveAbilities,
         Option<comp::MapMarker>,
+        comp::ClassPath,
+        comp::Race,
+        comp::Outfit,
+        comp::TechEra,
     ),
     pub metadata: UpdateCharacterMetadata,
 }
@@ -305,6 +353,12 @@ pub struct ChatEvent {
     pub from_client: bool,
 }
 
+/// Player communication request: channel text, voice state/frame or emote.
+pub struct CommRequestEvent {
+    pub entity: EcsEntity,
+    pub action: crate::player_comm::CommAction,
+}
+
 pub struct CreateNpcEvent {
     pub pos: Pos,
     pub ori: Ori,
@@ -319,6 +373,22 @@ pub struct CreateKingdomUnitEvent {
     pub npc: NpcBuilder,
     pub owner: EcsEntity,
     pub unit: crate::kingdom::UnitKind,
+}
+
+/// Spawns a real villager NPC for a kingdom's villager count.
+pub struct CreateKingdomVillagerEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub kingdom_id: crate::uuid::Uuid,
+}
+
+/// Spawns a real army unit NPC for a persisted or restored kingdom unit.
+pub struct CreateKingdomUnitSpawnEvent {
+    pub pos: Pos,
+    pub ori: Ori,
+    pub kingdom_id: crate::uuid::Uuid,
+    pub kind: crate::kingdom::UnitKind,
+    pub owner: crate::uuid::Uuid,
 }
 
 pub struct CreateNpcGroupEvent {
@@ -514,10 +584,29 @@ pub struct PlaceBlockIntentEvent {
     pub request_id: u64,
 }
 
+/// Request from a player to inspect or act on a placed storage block.
+pub struct StorageRequestEvent {
+    pub entity: EcsEntity,
+    pub pos: Vec3<i32>,
+    pub action: crate::player_storage::StorageAction,
+}
+
 /// Request from a player to act on a garden bed or cooking pot.
 pub struct SurvivalRequestEvent {
     pub entity: EcsEntity,
     pub action: crate::survival::SurvivalAction,
+}
+
+/// Request from a player to cast or reel a fishing line.
+pub struct FishingActionEvent {
+    pub entity: EcsEntity,
+    pub action: crate::fishing::FishingAction,
+}
+
+/// Request from a player to heat, pull, or quench a blade.
+pub struct SmithingActionEvent {
+    pub entity: EcsEntity,
+    pub action: crate::smithing::SmithingAction,
 }
 
 /// Request from a player to view or act on their kingdom panel.

@@ -53,6 +53,12 @@ Headless checks:
   `assets/common/fishing_recipes.ron`, merged by `common/src/recipe.rs` and
   taught through `assets/common/items/recipes/fishing.ron` and `default.ron`.
 * The fishing rod recipe is `ow_tool_fishing_rod` at the crafting table.
+* Player flow: hold the rod in the active main hand and right-click water to
+  cast. The server finds the water block and water type, starts a session and
+  sends `FishingView` to the client. The HUD shows the water type, the rarity
+  table, a float line, the wait countdown and the bite prompt. Click or press
+  Interact to reel. A wrong click (reel before the bite, quench without water,
+  and so on) or a miss sends a chat message and sets a 1.5 s cooldown.
 * Headless checks: `common/tests/fishing.rs`.
 
 ## Smithing
@@ -70,10 +76,15 @@ Headless checks:
   also accepts an `Anvil` next to the item slot; the repair bench still repairs
   for free.
 * The finish is saved in character persistence.
+* Player flow: hold a tool or weapon and right-click a Forge to start heating.
+  The HUD shows the heat percent. Click or press Interact to pull the blade
+  out. Then right-click water (or press Interact while looking at water) to
+  quench. The HUD shows Poor, Good or Master and the power bonus. A blade left
+  hot too long cools to Poor.
 * Headless checks: `common/tests/smithing.rs`.
 
 ## Limits
 
-* The fishing cast/bite/reel state machine and the smithing rules are headless
-  systems. The client UI for a fishing bar, heat meter and quench timing is
-  owned by the inventory/HUD UI work and is not part of this pass.
+* The HUD shows the float, wait timer and bite prompt as screen text. There is
+  no 3D bobber model or fishing line mesh yet.
+* The heat and quench step uses a text HUD line, not a separate crafting window.

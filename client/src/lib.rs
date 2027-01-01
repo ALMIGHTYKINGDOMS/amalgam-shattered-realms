@@ -135,6 +135,19 @@ pub enum Event {
     Dialogue(Uid, rtsim::Dialogue<true>),
     Gizmos(Vec<Gizmos>),
     KingdomUpdate(Option<common::kingdom::KingdomView>),
+    VoiceState {
+        from: Uid,
+        from_name: String,
+        channel: common::player_comm::CommChannel,
+        talking: bool,
+    },
+    VoiceFrame {
+        from: Uid,
+        from_name: String,
+        channel: common::player_comm::CommChannel,
+        samples: Vec<i16>,
+        gain: f32,
+    },
 }
 
 /// A message for the user to be displayed through the UI.
@@ -349,9 +362,14 @@ pub struct Client {
     connected_server_constants: ServerConstants,
     /// Requested but not yet received plugins
     missing_plugins: HashSet<PluginHash>,
+
+    storage_view: Option<common::player_storage::StorageView>,
+    storage_look: Option<common::player_storage::StorageInfo>,
     survival_view: common::survival::SurvivalSnapshot,
     survival_looked_bed: Option<Vec3<i32>>,
     survival_looked_pot: Option<Vec3<i32>>,
+    fishing_view: common::fishing::FishingView,
+    smithing_view: common::smithing::SmithingView,
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1046,9 +1064,13 @@ impl Client {
 
             connected_server_constants: server_constants,
             missing_plugins: missing_plugins_set,
+            storage_view: None,
+            storage_look: None,
             survival_view: common::survival::SurvivalSnapshot::default(),
             survival_looked_bed: None,
             survival_looked_pot: None,
+            fishing_view: common::fishing::FishingView::default(),
+            smithing_view: common::smithing::SmithingView::default(),
         })
     }
 
@@ -1158,10 +1180,24 @@ impl Client {
                     | ClientGeneral::BreakBlock(_)
                     | ClientGeneral::PlaceBlock(_, _)
                     | ClientGeneral::PlaceBlockFromInventory { .. }
+                    | ClientGeneral::StorageAction { .. }
                     | ClientGeneral::SurvivalAction(_)
+                    | ClientGeneral::FishingAction(_)
+                    | ClientGeneral::SmithingAction(_)
+                    | ClientGeneral::CommChat { .. }
+                    | ClientGeneral::VoiceState { .. }
+                    | ClientGeneral::VoiceFrame { .. }
+                    | ClientGeneral::Emote(_)
                     | ClientGeneral::ExitInGame
                     | ClientGeneral::PlayerPhysics { .. }
                     | ClientGeneral::UnlockSkill(_)
+                    | ClientGeneral::CastClassSkill(_)
+                    | ClientGeneral::PickRace { .. }
+                    | ClientGeneral::SetCosmetic { .. }
+                    | ClientGeneral::FinishOutfit
+                    | ClientGeneral::PickClass(_)
+                    | ClientGeneral::UnlockClassSkill(_)
+                    | ClientGeneral::AssignClassSkill { .. }
                     | ClientGeneral::RequestSiteInfo(_)
                     | ClientGeneral::RequestPlayerPhysics { .. }
                     | ClientGeneral::RequestLossyTerrainCompression { .. }
@@ -1518,10 +1554,27 @@ impl Client {
             .get(self.entity())
         {
             let rbm = self.state.ecs().read_resource::<RecipeBookManifest>();
+            let tech_eras = self.state.ecs().read_storage::<comp::TechEra>();
+            let races = self.state.ecs().read_storage::<comp::Race>();
+            let current_era = tech_eras
+                .get(self.entity())
+                .map(|era| era.current)
+                .unwrap_or_default();
+            let race_id = races
+                .get(self.entity())
+                .and_then(|race| race.race.clone());
+            let unlocked = rbm.get(recipe).is_some_and(|r| {
+                common::tech_era::can_use_recipe(
+                    recipe,
+                    r.era,
+                    current_era,
+                    race_id.as_deref(),
+                )
+            });
             let (can_craft, required_sprite) = inventory.can_craft_recipe(recipe, 1, &rbm);
             let has_sprite =
                 required_sprite.is_none_or(|s| Some(s) == craft_sprite.map(|(_, s)| s));
-            (can_craft, has_sprite)
+            (can_craft && unlocked, has_sprite)
         } else {
             (false, false)
         };
@@ -1713,11 +1766,29 @@ impl Client {
     fn update_available_recipes(&mut self) {
         let rbm = self.state.ecs().read_resource::<RecipeBookManifest>();
         let inventories = self.state.ecs().read_storage::<comp::Inventory>();
+        let tech_eras = self.state.ecs().read_storage::<comp::TechEra>();
+        let races = self.state.ecs().read_storage::<comp::Race>();
+        let current_era = tech_eras
+            .get(self.entity())
+            .map(|era| era.current)
+            .unwrap_or_default();
+        let race_id = races
+            .get(self.entity())
+            .and_then(|race| race.race.clone());
         if let Some(inventory) = inventories.get(self.entity()) {
             self.available_recipes = inventory
                 .recipes_iter()
                 .cloned()
                 .filter_map(|name| {
+                    let recipe = rbm.get(&name)?;
+                    if !common::tech_era::can_use_recipe(
+                        &name,
+                        recipe.era,
+                        current_era,
+                        race_id.as_deref(),
+                    ) {
+                        return None;
+                    }
                     let (can_craft, required_sprite) = inventory.can_craft_recipe(&name, 1, &rbm);
                     if can_craft {
                         Some((name, required_sprite))
@@ -1727,6 +1798,17 @@ impl Client {
                 })
                 .collect();
         }
+    }
+
+    /// Ask the server to run the tech-era research step at a Seamforge.
+    pub fn research_era(&mut self, sprite_pos: Option<VolumePos>) -> bool {
+        self.send_msg(ClientGeneral::ControlEvent(ControlEvent::InventoryEvent(
+            InventoryEvent::CraftRecipe {
+                craft_event: CraftEvent::ResearchEra,
+                craft_sprite: sprite_pos,
+            },
+        )));
+        true
     }
 
     /// Unstable, likely to be removed in a future release
@@ -2076,6 +2158,34 @@ impl Client {
         }
     }
 
+    pub fn cast_class_skill(&mut self, slot: u8) {
+        self.send_msg(ClientGeneral::CastClassSkill(slot));
+    }
+
+    pub fn pick_class(&mut self, path_id: String) {
+        self.send_msg(ClientGeneral::PickClass(path_id));
+    }
+
+    pub fn pick_race(&mut self, race_id: String, color: u8) {
+        self.send_msg(ClientGeneral::PickRace { race_id, color });
+    }
+
+    pub fn set_cosmetic(&mut self, slot: u8, cosmetic_id: Option<String>) {
+        self.send_msg(ClientGeneral::SetCosmetic { slot, cosmetic_id });
+    }
+
+    pub fn finish_outfit(&mut self) {
+        self.send_msg(ClientGeneral::FinishOutfit);
+    }
+
+    pub fn unlock_class_skill(&mut self, skill_id: String) {
+        self.send_msg(ClientGeneral::UnlockClassSkill(skill_id));
+    }
+
+    pub fn assign_class_skill(&mut self, slot: u8, skill_id: String) {
+        self.send_msg(ClientGeneral::AssignClassSkill { slot, skill_id });
+    }
+
     pub fn activate_portal(&mut self, portal: EcsEntity) {
         if let Some(portal_uid) = self.state.read_component_copied(portal) {
             self.send_msg(ClientGeneral::ControlEvent(ControlEvent::ActivatePortal(
@@ -2253,6 +2363,22 @@ impl Client {
         self.send_msg(ClientGeneral::BreakBlock(pos));
     }
 
+    pub fn storage_view(&self) -> Option<&common::player_storage::StorageView> {
+        self.storage_view.as_ref()
+    }
+
+    pub fn storage_look(&self) -> Option<&common::player_storage::StorageInfo> {
+        self.storage_look.as_ref()
+    }
+
+    pub fn storage_action(&mut self, pos: Vec3<i32>, action: common::player_storage::StorageAction) {
+        self.send_msg(ClientGeneral::StorageAction { pos, action });
+    }
+
+    pub fn fishing_view(&self) -> &common::fishing::FishingView { &self.fishing_view }
+
+    pub fn smithing_view(&self) -> &common::smithing::SmithingView { &self.smithing_view }
+
     pub fn survival_view(&self) -> &common::survival::SurvivalSnapshot { &self.survival_view }
 
     pub fn survival_looked_bed(&self) -> Option<Vec3<i32>> { self.survival_looked_bed }
@@ -2268,6 +2394,41 @@ impl Client {
 
     pub fn survival_action(&mut self, action: common::survival::SurvivalAction) {
         self.send_msg(ClientGeneral::SurvivalAction(action));
+    }
+
+    pub fn fishing_action(&mut self, action: common::fishing::FishingAction) {
+        self.send_msg(ClientGeneral::FishingAction(action));
+    }
+
+    pub fn smithing_action(&mut self, action: common::smithing::SmithingAction) {
+        self.send_msg(ClientGeneral::SmithingAction(action));
+    }
+
+    pub fn send_comm_chat(&mut self, channel: common::player_comm::CommChannel, text: String) {
+        self.send_msg(ClientGeneral::CommChat {
+            channel,
+            content: comp::Content::Plain(text),
+        });
+    }
+
+    pub fn send_voice_state(
+        &mut self,
+        channel: common::player_comm::CommChannel,
+        talking: bool,
+    ) {
+        self.send_msg(ClientGeneral::VoiceState { channel, talking });
+    }
+
+    pub fn send_voice_frame(
+        &mut self,
+        channel: common::player_comm::CommChannel,
+        samples: Vec<i16>,
+    ) {
+        self.send_msg(ClientGeneral::VoiceFrame { channel, samples });
+    }
+
+    pub fn send_emote(&mut self, emote: common::player_comm::Emote) {
+        self.send_msg(ClientGeneral::Emote(emote));
     }
 
     pub fn collect_block(&mut self, pos: Vec3<i32>) {
@@ -3065,8 +3226,48 @@ impl Client {
                 // allowed view distance.
                 self.server_view_distance_limit = Some(vd);
             },
+            ServerGeneral::StorageUpdate(view) => {
+                self.storage_view = view;
+            },
+            ServerGeneral::StorageLook(info) => {
+                self.storage_look = info;
+            },
             ServerGeneral::SurvivalUpdate(snapshot) => {
                 self.survival_view = snapshot;
+            }
+            ServerGeneral::FishingUpdate(view) => {
+                self.fishing_view = view;
+            }
+            ServerGeneral::SmithingUpdate(view) => {
+                self.smithing_view = view;
+            },
+            ServerGeneral::VoiceState {
+                from,
+                from_name,
+                channel,
+                talking,
+            } => {
+                frontend_events.push(Event::VoiceState {
+                    from,
+                    from_name,
+                    channel,
+                    talking,
+                });
+            },
+            ServerGeneral::VoiceFrame {
+                from,
+                from_name,
+                channel,
+                samples,
+                gain,
+            } => {
+                frontend_events.push(Event::VoiceFrame {
+                    from,
+                    from_name,
+                    channel,
+                    samples,
+                    gain,
+                });
             },
             ServerGeneral::TerrainEditResult { request_id, result } => match result {
                 Ok(sequence) => {

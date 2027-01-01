@@ -1,6 +1,7 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
+mod inventory_tabs;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -19,6 +20,7 @@ mod hotbar;
 mod kingdom_panel;
 mod storage;
 mod survival;
+mod fishing_smithing;
 mod loot_scroller;
 mod map;
 mod minimap;
@@ -71,6 +73,7 @@ use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
 use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
+use fishing_smithing::FishingSmithingHud;
 use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
@@ -350,6 +353,7 @@ widget_ids! {
         storage_look,
         survival_hover,
         survival_cooking,
+        fishing_smithing,
         comm_hud,
         emote_wheel,
         skillbar,
@@ -4134,6 +4138,91 @@ impl Hud {
                     bag::BagEvent::SwapEquippedWeapons => {
                         self.events.push(Event::SwapEquippedWeapons)
                     },
+                    bag::BagEvent::HubAction(action) => {
+                        use inventory_tabs::HubAction;
+                        match action {
+                            HubAction::OpenCrafting => {
+                                global_state.profile.tutorial.event_open_crafting();
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                            },
+                            HubAction::OpenRepair => {
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                                self.show.crafting_fields.initialize_repair = true;
+                            },
+                            HubAction::OpenDismantle => {
+                                self.show.open_crafting_tab(CraftingTab::Dismantle, None);
+                            },
+                            HubAction::OpenSeamcraft => {
+                                self.show.open_crafting_tab(CraftingTab::Seamcraft, None);
+                            },
+                            HubAction::OpenSkills => {
+                                self.show.toggle_class_tree();
+                            },
+                            HubAction::OpenDiary => {
+                                global_state.profile.tutorial.event_open_diary();
+                                self.show.toggle_diary();
+                            },
+                            HubAction::OpenKingdoms => {
+                                self.show.open_kingdom_panel();
+                                self.events.push(Event::KingdomAction(
+                                    common::kingdom::KingdomAction::Request,
+                                ));
+                            },
+                            HubAction::OpenMap => {
+                                global_state.profile.tutorial.event_open_map();
+                                self.show.toggle_map();
+                            },
+                            HubAction::OpenMods => {
+                                self.show.toggle_mods();
+                                if self.show.mods {
+                                    self.refresh_mods(&global_state.settings.mods);
+                                }
+                            },
+                            HubAction::OpenSettings => {
+                                self.show.toggle_settings(global_state);
+                            },
+                            HubAction::OpenKeybinds => {
+                                self.show.toggle_settings(global_state);
+                                self.show.settings_tab = SettingsTab::Keybinds;
+                            },
+                        }
+                    },
+                    bag::BagEvent::QuickAction(action) => {
+                        use inventory_tabs::QuickAction;
+                        match action {
+                            QuickAction::Craft => {
+                                global_state.profile.tutorial.event_open_crafting();
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                            },
+                            QuickAction::Repair => {
+                                self.show.open_crafting_tab(CraftingTab::All, None);
+                                self.show.crafting_fields.initialize_repair = true;
+                            },
+                            QuickAction::EquipGear => {
+                                // Switch to the gear tab.
+                            },
+                            QuickAction::Drop => {
+                                // Drop the first item in the bag.
+                                let first_slot = client
+                                    .inventories()
+                                    .get(info.viewpoint_entity)
+                                    .and_then(|inv| {
+                                        inv.slots_with_id().find_map(|(id, slot)| {
+                                            slot.as_ref().map(|_| id)
+                                        })
+                                    });
+                                if let Some(slot) = first_slot {
+                                    self.events.push(Event::DropSlot(
+                                        comp::slot::Slot::Inventory(slot),
+                                    ));
+                                }
+                            },
+                            QuickAction::OpenMap => {
+                                global_state.profile.tutorial.event_open_map();
+                                self.show.toggle_map();
+                            },
+                        }
+                    },
                 }
             }
         }
@@ -4319,6 +4408,10 @@ impl Hud {
                         global_state.unpause();
                         self.show.want_grab = true;
                         self.force_ungrab = false;
+                        // Save keybind changes made in the settings pages.
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
 
                         self.show.settings(false)
                     },
@@ -4765,6 +4858,14 @@ impl Hud {
                 }
             }
         }
+        FishingSmithingHud::new(
+            &self.fonts,
+            i18n,
+            client.fishing_view(),
+            client.smithing_view(),
+            self.pulse,
+        )
+        .set(self.ids.fishing_smithing, ui_widgets);
         // Communication HUD and emote wheel
         CommHud::new(
             &self.fonts,

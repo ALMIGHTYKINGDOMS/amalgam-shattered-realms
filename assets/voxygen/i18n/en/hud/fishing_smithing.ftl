@@ -1,0 +1,39 @@
+# HUD text for fishing and blade heat/quench.
+
+hud-fishing-title = Fishing
+hud-fishing-water-river = River
+hud-fishing-water-lake = Lake
+hud-fishing-water-sea = Sea
+hud-fishing-water-cave = Cave Pool
+hud-fishing-waiting = Float in water. Waiting for a bite... { $secs }s
+hud-fishing-biting = BITE! Click or press Interact to reel! { $secs }s
+hud-fishing-rarity = Rarity
+hud-fishing-float = Right-click water to cast. Click or press Interact to reel.
+hud-fishing-caught = Caught
+hud-fishing-caught-bycatch = Fish Meat
+hud-fishing-cooldown = Cooldown: { $secs }s
+hud-fishing-need-rod = You need a fishing rod in hand to fish.
+hud-fishing-not-water = Cast the line into water.
+hud-fishing-too-far = Move closer to the water.
+hud-fishing-busy = You are already fishing.
+hud-fishing-cooldown-msg = Wait a moment before casting again.
+hud-fishing-no-cast = Cast your line before you reel.
+hud-fishing-too-early = Too early! The fish spooked.
+hud-fishing-missed = The fish got away.
+hud-fishing-inventory-full = Your inventory is full. The fish got away.
+
+hud-smith-title = Smithing
+hud-smith-heating = Heating blade: { $heat }% — click or press Interact to pull it out.
+hud-smith-hot = Hot blade! Right-click water to quench. Quench window: { $secs }s
+hud-smith-result = Result: { $quality } blade (power { $bonus })
+hud-smith-poor = Poor
+hud-smith-good = Good
+hud-smith-master = Master
+hud-smith-need-blade = Hold a tool or weapon in hand to heat it.
+hud-smith-need-forge = Look at a forge to heat the blade.
+hud-smith-need-water = Look at water to quench the blade.
+hud-smith-too-far = Move closer to the station.
+hud-smith-busy = You are already working a blade.
+hud-smith-no-session = No blade is being heated.
+hud-smith-cooled = The blade cooled too much. Result: Poor.
+hud-smith-result-chat = Blade finished: { $quality }.

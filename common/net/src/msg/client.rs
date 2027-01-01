@@ -4,6 +4,7 @@ use common::{
     character::CharacterId,
     comp::{self, AdminRole, Skill, inventory::slot::InvSlotId},
     event::PluginHash,
+    kingdom::KingdomAction,
     resources::BattleMode,
     terrain::block::Block,
 };
@@ -105,6 +106,34 @@ pub enum ClientGeneral {
         slot: InvSlotId,
         request_id: u64,
     },
+    /// Inspect or act on a placed storage block.
+    StorageAction {
+        pos: Vec3<i32>,
+        action: common::player_storage::StorageAction,
+    },
+    /// Act on a personal garden bed or cooking pot.
+    SurvivalAction(common::survival::SurvivalAction),
+    /// Cast or reel a fishing line.
+    FishingAction(common::fishing::FishingAction),
+    /// Heat, pull, or quench a blade.
+    SmithingAction(common::smithing::SmithingAction),
+    /// Send a text message on the selected communication channel.
+    CommChat {
+        channel: common::player_comm::CommChannel,
+        content: comp::Content,
+    },
+    /// Push-to-talk state change.
+    VoiceState {
+        channel: common::player_comm::CommChannel,
+        talking: bool,
+    },
+    /// Mono 16-bit PCM microphone frame.
+    VoiceFrame {
+        channel: common::player_comm::CommChannel,
+        samples: Vec<i16>,
+    },
+    /// Play an emote animation.
+    Emote(common::player_comm::Emote),
     ExitInGame,
     PlayerPhysics {
         pos: comp::Pos,
@@ -123,6 +152,7 @@ pub enum ClientGeneral {
     RequestSiteInfo(SiteId),
     UpdateMapMarker(comp::MapMarkerChange),
     SetBattleMode(BattleMode),
+    KingdomAction(KingdomAction),
 
     SpectatePosition(Vec3<f32>),
     SpectateEntity(Option<common::uid::Uid>),
@@ -180,6 +210,14 @@ impl ClientMsg {
                         | ClientGeneral::BreakBlock(_)
                         | ClientGeneral::PlaceBlock(_, _)
                         | ClientGeneral::PlaceBlockFromInventory { .. }
+                        | ClientGeneral::StorageAction { .. }
+                        | ClientGeneral::SurvivalAction(_)
+                        | ClientGeneral::FishingAction(_)
+                        | ClientGeneral::SmithingAction(_)
+                        | ClientGeneral::CommChat { .. }
+                        | ClientGeneral::VoiceState { .. }
+                        | ClientGeneral::VoiceFrame { .. }
+                        | ClientGeneral::Emote(_)
                         | ClientGeneral::ExitInGame
                         | ClientGeneral::PlayerPhysics { .. }
                         | ClientGeneral::TerrainChunkRequest { .. }
@@ -195,7 +233,8 @@ impl ClientMsg {
                         | ClientGeneral::RequestPlayerPhysics { .. }
                         | ClientGeneral::RequestLossyTerrainCompression { .. }
                         | ClientGeneral::UpdateMapMarker(_)
-                        | ClientGeneral::SetBattleMode(_) => {
+                        | ClientGeneral::SetBattleMode(_)
+                        | ClientGeneral::KingdomAction(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         ClientGeneral::SpectatePosition(_) | ClientGeneral::SpectateEntity(_) => {

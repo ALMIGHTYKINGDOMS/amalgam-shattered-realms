@@ -23,7 +23,10 @@ use self::{
     },
     entity_manipulation::{handle_delete, handle_start_interaction, handle_transform},
     interaction::handle_tame_pet,
-    kingdom::handle_create_kingdom_unit,
+    kingdom::{
+        handle_create_kingdom_unit, handle_create_kingdom_unit_spawn,
+        handle_create_kingdom_villager,
+    },
     mounting::handle_mount,
     player::{
         handle_character_delete, handle_client_disconnect, handle_exit_ingame, handle_possess,
@@ -31,6 +34,8 @@ use self::{
     trade::handle_process_trade_action,
 };
 
+mod class_path;
+mod comm;
 mod entity_creation;
 mod entity_manipulation;
 mod event_types;
@@ -39,10 +44,14 @@ mod information;
 mod interaction;
 mod inventory_manip;
 mod kingdom;
+mod storage;
 mod survival;
+pub mod play;
 mod invite;
 mod mounting;
 mod player;
+mod race;
+mod cosmetic;
 mod trade;
 
 pub(crate) use event_types::register_event_busses;
@@ -113,7 +122,13 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     kingdom::register_event_systems(builder);
     group_manip::register_event_systems(builder);
     information::register_event_systems(builder);
+    class_path::register_event_systems(builder);
+    race::register_event_systems(builder);
+    cosmetic::register_event_systems(builder);
+    storage::register_event_systems(builder);
     survival::register_event_systems(builder);
+    play::register_event_systems(builder);
+    comm::register_event_systems(builder);
 }
 
 /// Server frontend events.
@@ -210,6 +225,8 @@ impl Server {
         self.handle_serial_events(handle_process_trade_action);
         self.handle_serial_events(handle_set_battle_mode);
         self.handle_serial_events(handle_create_kingdom_unit);
+        self.handle_serial_events(handle_create_kingdom_villager);
+        self.handle_serial_events(handle_create_kingdom_unit_spawn);
     }
 
     pub fn handle_events(&mut self) -> Vec<Event> {

@@ -18,8 +18,10 @@ use crate::comp::{
         slot::InvSlotId,
     },
 };
+use crate::comp::inventory::slot::EquipSlot;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
+use vek::Vec3;
 
 /// Finish of a blade from the heat and quench steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -49,6 +51,67 @@ impl BladeQuality {
             Self::Master => "Master",
         }
     }
+}
+
+/// Time to heat a blade to full heat at the forge, in seconds.
+pub const HEAT_TIME_SECS: f32 = 2.0;
+/// Maximum distance from the player to a forge or water block, in blocks.
+pub const SMITHING_RANGE: f32 = 10.0;
+/// How long a quench result stays on the HUD, in seconds.
+pub const SMITHING_RESULT_SECS: f32 = 5.0;
+/// A hot blade cools to a Poor result after this delay, in seconds.
+pub const HOT_TIMEOUT_SECS: f32 = 4.0;
+
+/// A smithing input from a player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SmithingAction {
+    /// Start heating the held blade at a forge block.
+    Heat { pos: Vec3<i32> },
+    /// Pull the blade out of the forge.
+    Pull,
+    /// Quench the hot blade in water at a block position.
+    Quench { pos: Vec3<i32> },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SmithingPhase {
+    Idle,
+    Heating,
+    Hot,
+}
+
+/// State of a player's heat and quench step, sent to the client and shown by
+/// the HUD.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SmithingView {
+    pub phase: SmithingPhase,
+    /// Current heat in `[0, 1]` while heating, or final heat after pulling.
+    pub heat: f32,
+    /// Seconds until full heat, or seconds left in the quench window.
+    pub seconds_left: f32,
+    pub quality: Option<BladeQuality>,
+    pub item_id: Option<String>,
+}
+
+impl Default for SmithingView {
+    fn default() -> Self {
+        Self {
+            phase: SmithingPhase::Idle,
+            heat: 0.0,
+            seconds_left: 0.0,
+            quality: None,
+            item_id: None,
+        }
+    }
+}
+
+/// Slot of the blade held in the active main hand, if it is a tool or weapon.
+pub fn held_blade_slot(inventory: &Inventory) -> Option<InvSlotId> {
+    let item = inventory.equipped(EquipSlot::ActiveMainhand)?;
+    if !is_blade(item) {
+        return None;
+    }
+    inventory.get_slot_from_hash(item.item_hash())
 }
 
 /// Ideal forge heat range, in `[0, 1]`.

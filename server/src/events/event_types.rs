@@ -2,18 +2,22 @@ pub use common::event::{
     ArcingEvent, AssignClassSkillEvent, AuraEvent, BonkEvent, BuffEvent, CastClassSkillEvent,
     ChangeAbilityEvent, ChangeBodyEvent, PickClassEvent, PickRaceEvent, UnlockClassSkillEvent,
     ChangeStanceEvent, ChatEvent, ClientDisconnectEvent, ClientDisconnectWithoutPersistenceEvent,
-    ComboChangeEvent, CommandEvent, CreateAuraEntityEvent, CreateItemDropEvent, CreateNpcEvent,
+    ComboChangeEvent, CommandEvent, CommRequestEvent, CreateAuraEntityEvent, CreateItemDropEvent,
+    CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, CreateNpcEvent,
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
     DialogueEvent, DownedEvent, EnergyChangeEvent, EntityAttackedHookEvent, EventBus,
-    ExitIngameEvent, ExplosionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
+    ExitIngameEvent, ExplosionEvent, FishingActionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
     InitializeCharacterEvent, InitializeSpectatorEvent, InitiateInviteEvent, InventoryManipEvent,
-    InviteResponseEvent, KillEvent, KnockbackEvent, LandOnGroundEvent, MakeAdminEvent,
+    InviteResponseEvent, KillEvent, KingdomActionEvent, KnockbackEvent, LandOnGroundEvent,
+    MakeAdminEvent,
     MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PlaceBlockIntentEvent,
     PoiseChangeEvent, PossessEvent, ProcessTradeActionEvent, RegrowHeadEvent,
     RemoveLightEmitterEvent, RequestSiteInfoEvent,
     RespawnEvent, SetBattleModeEvent, SetLanternEvent, SetPetStayEvent, ShockwaveEvent, ShootEvent,
-    SoundEvent, StartInteractionEvent, StartTeleportingEvent, SummonBeamPillarsEvent, TamePetEvent,
+    SoundEvent, StartInteractionEvent, StartTeleportingEvent, StorageRequestEvent,
+    SurvivalRequestEvent, SmithingActionEvent,
+    SummonBeamPillarsEvent, TamePetEvent,
     TeleportToEvent, TeleportToPositionEvent, ThrowEvent, ToggleSpriteLightEvent, TransformEvent,
     UpdateCharacterDataEvent, UpdateMapMarkerEvent,
 };
@@ -37,6 +41,9 @@ macro_rules! server_events {
             AssignClassSkillEvent
             CreateSpecialEntityEvent
             CreateNpcEvent
+            CreateKingdomUnitEvent
+            CreateKingdomVillagerEvent
+            CreateKingdomUnitSpawnEvent
             CreateNpcGroupEvent
             CreateShipEvent
             CreateItemDropEvent
@@ -79,6 +86,11 @@ macro_rules! server_events {
             RequestSiteInfoEvent
             MineBlockEvent
             PlaceBlockIntentEvent
+            StorageRequestEvent
+            SurvivalRequestEvent
+            FishingActionEvent
+            SmithingActionEvent
+            CommRequestEvent
             TeleportToEvent
             SoundEvent
             CreateSpriteEvent
@@ -102,6 +114,7 @@ macro_rules! server_events {
             SummonBeamPillarsEvent
             ArcingEvent
             CreatePoolEvent
+            KingdomActionEvent
         }
 
         #[cfg(feature = "plugins")]

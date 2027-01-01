@@ -5,13 +5,22 @@
 //! a raw item and a cooked item, both with their own icon and text. Raw fish
 //! cook at the cooking pot.
 
-use serde::Deserialize;
+use crate::{
+    comp::{
+        Inventory,
+        inventory::slot::EquipSlot,
+    },
+    terrain::{BiomeKind, BlockKind, TerrainGrid},
+    vol::ReadVol,
+};
+use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
+use vek::Vec3;
 
 const FISH_RON: &str = include_str!("../../assets/common/crafting/fishing_fish.ron");
 
 /// Where the player casts the line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum WaterKind {
     River,
     Lake,
@@ -56,7 +65,7 @@ impl WaterKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
 pub enum FishRarity {
     Common,
     Uncommon,
@@ -149,8 +158,69 @@ pub const BYCATCH_ITEM: &str = "common.items.food.meat.fish_raw";
 pub const CAST_TO_BITE_SECS: f32 = 2.5;
 /// Window after the bite to reel in, in seconds.
 pub const REEL_WINDOW_SECS: f32 = 1.6;
+/// Wait after a cast ends before the next cast, in seconds.
+pub const FISHING_COOLDOWN_SECS: f32 = 1.5;
+/// Maximum distance from the player to the water block, in blocks.
+pub const FISHING_CAST_RANGE: f32 = 12.0;
+/// How long a catch or miss result stays on the HUD, in seconds.
+pub const FISHING_RESULT_SECS: f32 = 4.0;
+/// Item id of the fishing rod.
+pub const ROD_ITEM_ID: &str = "common.items.weapons.tool.fishing_rod";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A fishing input from a player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FishingAction {
+    /// Cast the line at a block position under the cursor.
+    Cast { pos: Vec3<i32> },
+    /// Reel the line in.
+    Reel,
+}
+
+/// What the line last caught or lost.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum FishingResultView {
+    Caught {
+        item_id: String,
+        rarity: Option<FishRarity>,
+        bycatch: bool,
+    },
+    Spooked,
+    Missed,
+}
+
+/// State of a player's fishing line, sent to the client and shown by the HUD.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FishingView {
+    pub water: Option<WaterKind>,
+    pub phase: FishingPhase,
+    pub active: bool,
+    /// Seconds until the bite, or seconds left in the bite window.
+    pub seconds_left: f32,
+    /// Rarity weights `(Common, Uncommon, Rare, Epic)` for the water type.
+    pub rarity_weights: [u32; 4],
+    pub result: Option<FishingResultView>,
+    pub cooldown_secs: f32,
+}
+
+impl Default for FishingView {
+    fn default() -> Self {
+        Self {
+            water: None,
+            phase: FishingPhase::Done,
+            active: false,
+            seconds_left: 0.0,
+            rarity_weights: [0; 4],
+            result: None,
+            cooldown_secs: 0.0,
+        }
+    }
+}
+
+impl FishingView {
+    pub fn is_active(&self) -> bool { self.active }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FishingPhase {
     Waiting,
     Biting,
@@ -321,4 +391,53 @@ pub fn pick_catch(water: WaterKind, roll: f32) -> Catch {
 
 fn rarity_weight(water: WaterKind, rarity: FishRarity) -> u32 {
     water.rarity_weights()[rarity.weight_index()]
+}
+
+/// True when the player holds the fishing rod in the active main hand.
+pub fn is_holding_rod(inventory: &Inventory) -> bool {
+    inventory
+        .equipped(EquipSlot::ActiveMainhand)
+        .is_some_and(|item| {
+            item.item_definition_id().itemdef_id() == Some(ROD_ITEM_ID)
+        })
+}
+
+/// Find water at `pos` or in the column above it (river and lake beds sit
+/// below the water surface). Returns the water type and the water block.
+pub fn find_water(terrain: &TerrainGrid, pos: Vec3<i32>) -> Option<(WaterKind, Vec3<i32>)> {
+    let water_pos = (0..=48)
+        .map(|dz| pos + Vec3::unit_z() * dz)
+        .find(|p| {
+            terrain
+                .get(*p)
+                .ok()
+                .is_some_and(|block| block.kind() == BlockKind::Water)
+        })?;
+    let mut roofed = false;
+    for dz in 1..=24 {
+        let Ok(block) = terrain.get(water_pos + Vec3::unit_z() * dz) else {
+            break;
+        };
+        if block.kind() == BlockKind::Water || block.kind() == BlockKind::Air {
+            if block.kind() == BlockKind::Air {
+                break;
+            }
+            continue;
+        }
+        if block.is_solid() {
+            roofed = true;
+        }
+        break;
+    }
+    if roofed {
+        return Some((WaterKind::CavePool, water_pos));
+    }
+    let meta = terrain.pos_chunk(water_pos).map(|chunk| chunk.meta());
+    let water = match meta.map(|meta| meta.biome()) {
+        Some(BiomeKind::Ocean) => WaterKind::Sea,
+        Some(BiomeKind::Lake) => WaterKind::Lake,
+        _ if meta.is_some_and(|meta| meta.contains_river()) => WaterKind::River,
+        _ => WaterKind::Lake,
+    };
+    Some((water, water_pos))
 }

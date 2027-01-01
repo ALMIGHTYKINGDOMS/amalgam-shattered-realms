@@ -80,6 +80,11 @@ use voxygen_egui::EguiDebugInfo;
 */
 const ZOOM_LOCK_SCROLL_DELTA_INTENT: f32 = 14.0;
 
+enum PlayAction {
+    Fishing(common::fishing::FishingAction),
+    Smithing(common::smithing::SmithingAction),
+}
+
 /// The action to perform after a tick
 enum TickAction {
     // Continue executing
@@ -918,6 +923,7 @@ impl PlayState for SessionState {
 
             // filled block in line of sight
             let default_select_pos = terrain_target.map(|tt| tt.position);
+            let play_target_pos = terrain_target.map(|tt| tt.position_int());
 
             // Throw out distance info, it will be useful in the future
             self.target_entity = entity_target.map(|t| t.kind.0);
@@ -931,9 +937,23 @@ impl PlayState for SessionState {
                     let client = self.client.borrow();
                     let inventories = client.inventories();
                     let inventory = inventories.get(client.entity());
-                    if self
-                        .hud
-                        .handle_event(event.clone(), global_state, inventory)
+                    // If the inventory key is the same as the interact key, do
+                    // not open the inventory while an interaction is available.
+                    let controls = &global_state.settings.controls;
+                    let suppress_inventory_for_interact = matches!(
+                        event,
+                        Event::InputUpdate(GameInput::Inventory, true)
+                    ) && controls.get_binding(GameInput::Inventory).is_some()
+                        && controls.get_binding(GameInput::Inventory)
+                            == controls.get_binding(GameInput::Interact)
+                        && self
+                            .interactables
+                            .input_map
+                            .contains_key(&GameInput::Interact);
+                    if !suppress_inventory_for_interact
+                        && self
+                            .hud
+                            .handle_event(event.clone(), global_state, inventory)
                     {
                         continue;
                     }
@@ -952,11 +972,18 @@ impl PlayState for SessionState {
                             GameInput::Primary => {
                                 self.walking_speed = false;
                                 let mut client = self.client.borrow_mut();
-                                // Building inputs take precedence... but only if there's an active
-                                // building target.
-                                if let Some(build_target) =
+                                if state && client.fishing_view().active {
+                                    client.fishing_action(common::fishing::FishingAction::Reel);
+                                } else if state
+                                    && client.smithing_view().phase
+                                        == common::smithing::SmithingPhase::Heating
+                                {
+                                    client.smithing_action(common::smithing::SmithingAction::Pull);
+                                } else if let Some(build_target) =
                                     build_target.filter(|_| state && can_build)
                                 {
+                                    // Building inputs take precedence... but only if there's an
+                                    // active building target.
                                     client.remove_block(build_target.position_int());
                                 } else {
                                     client.handle_input(
@@ -970,7 +997,66 @@ impl PlayState for SessionState {
                             GameInput::Secondary => {
                                 self.walking_speed = false;
                                 let mut client = self.client.borrow_mut();
-                                if let Some(build_target) = build_target.filter(|_| state) {
+                                let play_action = if state {
+                                    let c = &*client;
+                                    let target = play_target_pos;
+                                    if c.fishing_view().active {
+                                        Some(PlayAction::Fishing(
+                                            common::fishing::FishingAction::Reel,
+                                        ))
+                                    } else {
+                                        let player_entity = c.entity();
+                                        let inventories = c.inventories();
+                                        let inventory = inventories.get(player_entity);
+                                        if inventory.is_some_and(common::fishing::is_holding_rod)
+                                        {
+                                            target.map(|pos| {
+                                                PlayAction::Fishing(
+                                                    common::fishing::FishingAction::Cast { pos },
+                                                )
+                                            })
+                                        } else if inventory.is_some_and(|inv| {
+                                            common::smithing::held_blade_slot(inv).is_some()
+                                        }) {
+                                            let pos = target.unwrap_or(Vec3::new(i32::MIN, 0, 0));
+                                            match c.smithing_view().phase {
+                                                common::smithing::SmithingPhase::Heating => {
+                                                    Some(PlayAction::Smithing(
+                                                        common::smithing::SmithingAction::Pull,
+                                                    ))
+                                                },
+                                                common::smithing::SmithingPhase::Hot => {
+                                                    Some(PlayAction::Smithing(
+                                                        common::smithing::SmithingAction::Quench {
+                                                            pos,
+                                                        },
+                                                    ))
+                                                },
+                                                common::smithing::SmithingPhase::Idle => {
+                                                    target.map(|pos| {
+                                                        PlayAction::Smithing(
+                                                            common::smithing::SmithingAction::Heat {
+                                                                pos,
+                                                            },
+                                                        )
+                                                    })
+                                                },
+                                            }
+                                        } else {
+                                            None
+                                        }
+                                    }
+                                } else {
+                                    None
+                                };
+                                if let Some(action) = play_action {
+                                    match action {
+                                        PlayAction::Fishing(action) => client.fishing_action(action),
+                                        PlayAction::Smithing(action) => {
+                                            client.smithing_action(action)
+                                        },
+                                    }
+                                } else if let Some(build_target) = build_target.filter(|_| state) {
                                     let selected_pos =
                                         build_target.kind.0.map(|p| p.floor() as i32);
                                     if can_build {
@@ -1266,6 +1352,32 @@ impl PlayState for SessionState {
                             },
                             GameInput::Interact => {
                                 if state {
+                                    let play_interact = {
+                                        let client = self.client.borrow();
+                                        if client.fishing_view().active {
+                                            Some(PlayAction::Fishing(
+                                                common::fishing::FishingAction::Reel,
+                                            ))
+                                        } else {
+                                            match client.smithing_view().phase {
+                                                common::smithing::SmithingPhase::Heating => {
+                                                    Some(PlayAction::Smithing(
+                                                        common::smithing::SmithingAction::Pull,
+                                                    ))
+                                                },
+                                                common::smithing::SmithingPhase::Hot => {
+                                                    let pos = play_target_pos
+                                                        .unwrap_or(Vec3::new(i32::MIN, 0, 0));
+                                                    Some(PlayAction::Smithing(
+                                                        common::smithing::SmithingAction::Quench {
+                                                            pos,
+                                                        },
+                                                    ))
+                                                },
+                                                common::smithing::SmithingPhase::Idle => None,
+                                            }
+                                        }
+                                    };
                                     let survival_action = {
                                         let client = self.client.borrow();
                                         if let Some(pos) = client.survival_looked_bed() {
@@ -1317,7 +1429,16 @@ impl PlayState for SessionState {
                                         }
                                     };
                                     let mut client = self.client.borrow_mut();
-                                    if let Some(action) = survival_action {
+                                    if let Some(action) = play_interact {
+                                        match action {
+                                            PlayAction::Fishing(action) => {
+                                                client.fishing_action(action)
+                                            },
+                                            PlayAction::Smithing(action) => {
+                                                client.smithing_action(action)
+                                            },
+                                        }
+                                    } else if let Some(action) = survival_action {
                                         client.survival_action(action);
                                     } else if let Some((_, interactable)) =
                                         self.interactables.input_map.get(&GameInput::Interact)

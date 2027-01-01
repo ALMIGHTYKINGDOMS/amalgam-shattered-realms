@@ -57,6 +57,12 @@ event_emitters! {
         pick_class: event::PickClassEvent,
         unlock_class_skill: event::UnlockClassSkillEvent,
         assign_class_skill: event::AssignClassSkillEvent,
+        kingdom_action: event::KingdomActionEvent,
+        storage_request: event::StorageRequestEvent,
+        survival_request: event::SurvivalRequestEvent,
+        fishing_action: event::FishingActionEvent,
+        smithing_action: event::SmithingActionEvent,
+        comm_request: event::CommRequestEvent,
     }
 }
 
@@ -344,6 +350,48 @@ impl Sys {
                     *spectating_entity = Some(uid);
                 }
             },
+            ClientGeneral::KingdomAction(action) => {
+                emitters.emit(event::KingdomActionEvent { entity, action });
+            }
+            ClientGeneral::StorageAction { pos, action } => {
+                emitters.emit(event::StorageRequestEvent { entity, pos, action });
+            }
+            ClientGeneral::SurvivalAction(action) => {
+                emitters.emit(event::SurvivalRequestEvent { entity, action });
+            }
+            ClientGeneral::FishingAction(action) => {
+                emitters.emit(event::FishingActionEvent { entity, action });
+            }
+            ClientGeneral::SmithingAction(action) => {
+                emitters.emit(event::SmithingActionEvent { entity, action });
+            }
+            ClientGeneral::CommChat { channel, content } => {
+                emitters.emit(event::CommRequestEvent {
+                    entity,
+                    action: common::player_comm::CommAction::Chat {
+                        channel,
+                        text: content.as_plain().unwrap_or("").to_string(),
+                    },
+                });
+            }
+            ClientGeneral::VoiceState { channel, talking } => {
+                emitters.emit(event::CommRequestEvent {
+                    entity,
+                    action: common::player_comm::CommAction::VoiceState { channel, talking },
+                });
+            }
+            ClientGeneral::VoiceFrame { channel, samples } => {
+                emitters.emit(event::CommRequestEvent {
+                    entity,
+                    action: common::player_comm::CommAction::VoiceFrame { channel, samples },
+                });
+            }
+            ClientGeneral::Emote(emote) => {
+                emitters.emit(event::CommRequestEvent {
+                    entity,
+                    action: common::player_comm::CommAction::Emote(emote),
+                });
+            }
             ClientGeneral::SetBattleMode(battle_mode) => {
                 emitters.emit(event::SetBattleModeEvent {
                     entity,
@@ -359,14 +407,14 @@ impl Sys {
                     race_id,
                     color,
                 });
-            },
+            }
             ClientGeneral::SetCosmetic { slot, cosmetic_id } => {
                 emitters.emit(event::SetCosmeticEvent {
                     entity,
                     slot,
                     cosmetic_id,
                 });
-            },
+            }
             ClientGeneral::FinishOutfit => {
                 emitters.emit(event::FinishOutfitEvent { entity });
             },

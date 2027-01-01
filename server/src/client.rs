@@ -193,10 +193,18 @@ impl Client {
                     | ServerGeneral::GroupInventoryUpdate(_, _)
                     | ServerGeneral::Dialogue(_, _)
                     | ServerGeneral::SetViewDistance(_)
+                    | ServerGeneral::StorageUpdate(_)
+                    | ServerGeneral::StorageLook(_)
+                    | ServerGeneral::SurvivalUpdate(_)
+                    | ServerGeneral::FishingUpdate(_)
+                    | ServerGeneral::SmithingUpdate(_)
+                    | ServerGeneral::VoiceState { .. }
+                    | ServerGeneral::VoiceFrame { .. }
                     | ServerGeneral::TerrainEditResult { .. }
                     | ServerGeneral::Outcomes(_)
                     | ServerGeneral::Knockback(_)
                     | ServerGeneral::SiteEconomy(_)
+                    | ServerGeneral::KingdomUpdate(_)
                     | ServerGeneral::UpdatePendingTrade(_, _, _)
                     | ServerGeneral::FinishedTrade(_)
                     | ServerGeneral::MapMarker(_)

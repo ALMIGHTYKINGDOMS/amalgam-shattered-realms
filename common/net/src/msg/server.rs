@@ -14,6 +14,7 @@ use common::{
     lod,
     outcome::Outcome,
     recipe::{ComponentRecipeBook, RecipeBookManifest},
+    kingdom::KingdomView,
     resources::{BattleMode, Time, TimeOfDay, TimeScale},
     rtsim,
     shared_server_config::ServerConstants,
@@ -188,6 +189,31 @@ pub enum ServerGeneral {
     /// modified). So we just need to send the terrain VD back to the client
     /// if corrections are made.
     SetViewDistance(u32),
+    /// Updated view of the storage block the player has open.
+    StorageUpdate(Option<common::player_storage::StorageView>),
+    /// Name and owner of the nearby storage block the player is looking at.
+    StorageLook(Option<common::player_storage::StorageInfo>),
+    /// Snapshot of all garden beds and cooking jobs.
+    SurvivalUpdate(common::survival::SurvivalSnapshot),
+    /// State of the player's fishing line.
+    FishingUpdate(common::fishing::FishingView),
+    /// State of the player's blade heat and quench step.
+    SmithingUpdate(common::smithing::SmithingView),
+    /// A speaker started or stopped talking on a voice channel.
+    VoiceState {
+        from: Uid,
+        from_name: String,
+        channel: common::player_comm::CommChannel,
+        talking: bool,
+    },
+    /// A voice frame with the distance gain already applied by the server.
+    VoiceFrame {
+        from: Uid,
+        from_name: String,
+        channel: common::player_comm::CommChannel,
+        samples: Vec<i16>,
+        gain: f32,
+    },
     /// Authoritative result of a player terrain edit request. `Ok` carries the
     /// committed edit sequence number.
     TerrainEditResult {
@@ -196,6 +222,9 @@ pub enum ServerGeneral {
     },
     Outcomes(Vec<Outcome>),
     Knockback(Vec3<f32>),
+    /// The current kingdom view of the receiver, or `None` when the receiver
+    /// does not belong to a kingdom.
+    KingdomUpdate(Option<KingdomView>),
     // Ingame related AND terrain stream
     TerrainChunkUpdate {
         key: Vec2<i32>,
@@ -265,6 +294,17 @@ pub enum TerrainEditRejectReason {
     RateLimited,
     /// The configured stored-edit limit was reached.
     EditLimitReached,
+    /// The cell is inside a kingdom claim and the player is not its owner or
+    /// an officer.
+    ClaimDenied,
+    /// A farm plot was placed outside any kingdom claim.
+    ClaimRequired,
+    /// The kingdom reached its claim or farm limit.
+    ClaimLimitReached,
+    /// The new claim is too close to another kingdom's claim.
+    ClaimTooClose,
+    /// The player already belongs to a kingdom or cannot found another one.
+    AlreadyInKingdom,
 }
 
 impl ServerGeneral {
@@ -403,13 +443,21 @@ impl ServerMsg {
                         | ServerGeneral::TerrainChunkUpdate { .. }
                         | ServerGeneral::TerrainBlockUpdates(_)
                         | ServerGeneral::SetViewDistance(_)
-                        | ServerGeneral::TerrainEditResult { .. }
+                        | ServerGeneral::StorageUpdate(_)
+    | ServerGeneral::StorageLook(_)
+                        | ServerGeneral::SurvivalUpdate(_)
+                        | ServerGeneral::FishingUpdate(_)
+                        | ServerGeneral::SmithingUpdate(_)
+    | ServerGeneral::VoiceState { .. }
+    | ServerGeneral::VoiceFrame { .. }
+    | ServerGeneral::TerrainEditResult { .. }
                         | ServerGeneral::Outcomes(_)
                         | ServerGeneral::Knockback(_)
                         | ServerGeneral::UpdatePendingTrade(_, _, _)
                         | ServerGeneral::FinishedTrade(_)
                         | ServerGeneral::SiteEconomy(_)
                         | ServerGeneral::MapMarker(_)
+                        | ServerGeneral::KingdomUpdate(_)
                         | ServerGeneral::WeatherUpdate(_)
                         | ServerGeneral::LocalWindUpdate(_)
                         | ServerGeneral::SpectatePosition(_)
