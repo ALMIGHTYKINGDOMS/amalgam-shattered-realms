@@ -3195,6 +3195,84 @@
         ],
         threshold: 0.5,
     ),
+    Utterance(Calm, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_death_1",
+        ],
+        threshold: 0.5,
+    ),
     //
     // Material mining impacts
     //

@@ -122,17 +122,17 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    assert_eq!(families.len(), 28, "expected 28 sound families");
+    assert_eq!(families.len(), 31, "expected 31 sound families");
     let ambient_only = ["ocean_life", "worker"];
     let voiced: Vec<_> = families
         .iter()
         .filter(|family| !ambient_only.contains(&family.as_str()))
         .collect();
-    assert_eq!(voiced.len(), 26, "expected 26 voiced sound families");
+    assert_eq!(voiced.len(), 29, "expected 29 voiced sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            26,
+            29,
             "missing {kind} utterance for a family"
         );
     }
@@ -152,7 +152,7 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
             );
         }
     }
-    assert_eq!(checked, 104);
+    assert_eq!(checked, 116);
     let ocean_clips = [
         "bird_cry", "coral_bubble", "dock_creak", "fish_flee", "fish_scatter", "fish_swim",
         "jelly_drift", "jelly_sting", "kelp_sway", "market_coin", "whale_call",

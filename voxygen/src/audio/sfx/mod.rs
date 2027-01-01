@@ -340,6 +340,9 @@ pub enum VoiceKind {
     MobLeviathan,
     MobAshenColossus,
     MobStarfallHerald,
+    MobMossboundColossus,
+    MobRimewarden,
+    MobMagmaTyrant,
 }
 
 fn voice_for_family(family: &str) -> Option<VoiceKind> {
@@ -370,6 +373,9 @@ fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "leviathan" => VoiceKind::MobLeviathan,
         "ashen_colossus" => VoiceKind::MobAshenColossus,
         "starfall_herald" => VoiceKind::MobStarfallHerald,
+        "mossboundcolossus" => VoiceKind::MobMossboundColossus,
+        "rimewardenboss" => VoiceKind::MobRimewarden,
+        "magmatyrantboss" => VoiceKind::MobMagmaTyrant,
         _ => return None,
     })
 }

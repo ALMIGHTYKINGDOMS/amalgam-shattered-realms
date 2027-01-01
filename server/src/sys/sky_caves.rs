@@ -16,8 +16,8 @@
 use common::{
     combat::DamageSource,
     comp::{
-        Body, Buffs, CharacterState, ChatType, Content, HealthChange, LightEmitter, Mass, Ori,
-        Player, Pos, Stats, Vel,
+        Body, Buffs, CharacterState, ChatType, Content, Health, HealthChange, LightEmitter, Mass,
+        Ori, Player, Pos, Stats, Vel,
         agent::{Sound, SoundKind},
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo},
         item::ToolKind,
@@ -28,15 +28,18 @@ use common::{
     outcome::Outcome,
     resources::{DeltaTime, Secs, Time, TimeOfDay},
     sky_caves::{
-        self, CAVE_THEMES, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
-        SKY_LIFE_RULES, SKY_ISLANDS, SkyLifeRole, feature_pos, island_blessing,
+        self, CAVE_BOSSES, CAVE_THEMES, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
+        SKY_LIFE_RULES, SKY_ISLANDS, SkyLifeRole, boss_phase_for_health, cache_plug_blocks,
+        cache_puzzle_pillars, cache_puzzle_solved, cave_boss,
+        cave_hazard_hurts, feature_pos, island_blessing, island_feature,
+        mine_gas_damage_at,
     },
     terrain::{Block, BlockKind, TerrainGrid},
     vol::ReadVol,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use common_state::BlockChange;
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 use specs::{
     Builder, Entities, Entity, Join, LazyUpdate, Read, ReadExpect, ReadStorage, WriteExpect,
     WriteStorage,
@@ -59,6 +62,24 @@ pub struct SkyCaveState {
     ore_veins: HashMap<Vec3<i32>, sky_caves::OreVein>,
     ore_scanned: bool,
     predator_next_hit: HashMap<Entity, f64>,
+    /// Quest progress for each player at the windwright quest giver.
+    pub quest_logs: HashMap<Entity, sky_caves::IslandQuestLog>,
+    /// Wind rune order already touched by each player at a treasure cache.
+    pub cache_order: HashMap<Entity, Vec<u8>>,
+    /// Players who already opened a treasure cache.
+    pub cache_done: HashSet<Entity>,
+    gas_next_hit: HashMap<Entity, f64>,
+    hazard_next_hit: HashMap<Entity, f64>,
+    boss_next_hit: HashMap<Entity, f64>,
+    boss_phase: HashMap<Entity, usize>,
+    next_lightning: f64,
+    cloud_warned: HashSet<Entity>,
+    /// Merchant airship docks the player has built.
+    pub docks_built: HashSet<&'static str>,
+    /// Lore entry each player reads next from Elder Windrose.
+    pub lore_index: HashMap<Entity, usize>,
+    /// Docks whose finished airship blocks are already placed.
+    dock_blocks_placed: HashSet<&'static str>,
 }
 
 #[derive(Default)]
@@ -80,6 +101,7 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, TerrainGrid>,
         WriteExpect<'a, BlockChange>,
         ReadStorage<'a, Stats>,
+        ReadStorage<'a, Health>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Body>,
         ReadStorage<'a, Player>,
@@ -112,6 +134,7 @@ impl<'a> System<'a> for Sys {
             terrain,
             mut block_change,
             stats,
+            health,
             positions,
             bodies,
             players,
@@ -271,6 +294,76 @@ impl<'a> System<'a> for Sys {
             .shrine_claimed
             .retain(|entity, _| entities.is_alive(*entity));
 
+        // Sky weather: gust winds and the void wind push gliders and walkers;
+        // lightning strikes the highest point of a storm island; a cloud bank
+        // hides the landing and warns once per entry.
+        let mut weather_chat = chat_events.emitter();
+        let mut weather_damage = Vec::new();
+        for (entity, pos, _player) in (&entities, &positions, &players).join() {
+            let gliding = character_states
+                .get(entity)
+                .is_some_and(|state| state.is_glide() || state.is_glide_wielded());
+            if pos.0.z > sky_caves::CLOUD_ALTITUDE as f32 - 20.0 {
+                let push = sky_caves::sky_weather_push(pos.0, time.0);
+                if push != Vec3::zero()
+                    && let Some(vel) = velocities.get_mut(entity)
+                {
+                    // Gusts can throw a walker off a bridge; gliders feel the full push.
+                    let scale = if gliding { 1.0 } else { 0.55 };
+                    vel.0 += push * dt.0 as f32 * scale;
+                }
+            }
+            let mut in_cloud = false;
+            for island in &SKY_ISLANDS {
+                if sky_caves::cloud_bank_covers(island, pos.0) {
+                    in_cloud = true;
+                    break;
+                }
+            }
+            if in_cloud {
+                if state.cloud_warned.insert(entity) {
+                    weather_chat.emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(
+                            "A cloud bank hides the landing. Watch your step.".to_owned(),
+                        )),
+                        from_client: false,
+                    });
+                }
+            } else {
+                state.cloud_warned.remove(&entity);
+            }
+        }
+        state.cloud_warned.retain(|e| entities.is_alive(*e));
+        // Lightning strikes the highest point of an active storm island.
+        if time.0 >= state.next_lightning {
+            for island in &SKY_ISLANDS {
+                if !sky_caves::lightning_strike_due(island, time.0, 6.0) {
+                    continue;
+                }
+                let top = Vec3::new(
+                    island.center[0] as f32 + 0.5,
+                    island.center[1] as f32 + 0.5,
+                    (island.altitude + 9) as f32,
+                );
+                for (pe, ppos, _player) in (&entities, &positions, &players).join() {
+                    let dx = ppos.0.x - top.x;
+                    let dy = ppos.0.y - top.y;
+                    if dx * dx + dy * dy <= 9.0 && ppos.0.z >= island.altitude as f32 - 1.0 {
+                        weather_damage.push(pe);
+                    }
+                }
+                weather_chat.emit(ChatEvent {
+                    msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                        "Lightning strikes the highest point of {}!",
+                        island.name
+                    ))),
+                    from_client: false,
+                });
+                state.next_lightning = time.0 + 6.0;
+                break;
+            }
+        }
+
         // Mine carts: roll along the rail when a player pushes or rides them.
         let cart_block = Block::new(BlockKind::Minecart, Rgb::new(152, 112, 70));
         for rail in &MINE_RAILS {
@@ -302,6 +395,7 @@ impl<'a> System<'a> for Sys {
             let cart_xy = sky_caves::rail_pos_at(rail, along);
             let cart_w = Vec3::new(cart_xy[0] as f32 + 0.5, cart_xy[1] as f32 + 0.5, floor_y as f32);
             let mut new_speed = speed;
+            let mut rider: Option<Entity> = None;
             for (entity, pos, _player) in (&entities, &positions, &players).join() {
                 let dx = pos.0.x - cart_w.x;
                 let dy = pos.0.y - cart_w.y;
@@ -310,9 +404,10 @@ impl<'a> System<'a> for Sys {
                     continue;
                 }
                 if d2 < 0.9 {
-                    // Riding: the cart rolls toward the end it faces.
+                    // Riding: the cart rolls toward the end it faces and carries the rider.
                     let dir = if speed < 0.0 { -1.0 } else { 1.0 };
                     new_speed = sky_caves::cart_ride_speed(dir);
+                    rider = Some(entity);
                 } else {
                     // Pushing: shove the cart away from the player along the rail.
                     let dir = if speed.abs() < 0.1 { 1.0 } else { speed.signum() };
@@ -333,6 +428,15 @@ impl<'a> System<'a> for Sys {
                     let new_pos = Vec3::new(np[0], np[1], floor_y);
                     block_change.set(new_pos, cart_block);
                     state.cart_blocks.insert(rail.mine_id, new_pos);
+                    if let Some(rider_entity) = rider {
+                        let cur = sky_caves::rail_pos_at(rail, along);
+                        let step = dt.0.max(0.001) as f32;
+                        if let Some(vel) = velocities.get_mut(rider_entity) {
+                            vel.0.x = (np[0] - cur[0]) as f32 / step;
+                            vel.0.y = (np[1] - cur[1]) as f32 / step;
+                            vel.0.z = 0.0;
+                        }
+                    }
                 }
             }
         }
@@ -378,10 +482,227 @@ impl<'a> System<'a> for Sys {
             }
         }
 
-        // Sky predator: the sky stalker dives at gliding players above the
-        // clouds and hits them when it gets close.
         let mut health_emitter = health_events.emitter();
         let mut knockback_emitter = knockback_events.emitter();
+        let mut misc_chat = chat_events.emitter();
+
+        for pe in weather_damage {
+            health_emitter.emit(HealthChangeEvent {
+                entity: pe,
+                change: HealthChange {
+                    amount: -sky_caves::LIGHTNING_DAMAGE,
+                    by: None,
+                    cause: Some(DamageSource::Other),
+                    time: *time,
+                    precise: false,
+                    instance: 0,
+                },
+            });
+        }
+        // Built airship docks: place the finished airship beside the dock mast.
+        for island in &SKY_ISLANDS {
+            if !state.docks_built.contains(island.id) || state.dock_blocks_placed.contains(island.id) {
+                continue;
+            }
+            let Some(feature) = island_feature(island.id, IslandFeatureKind::AirshipDock) else {
+                continue;
+            };
+            let fp = feature_pos(island, feature);
+            for (dx, dy, dz, kind, color) in sky_caves::AIRSHIP_SHIP_BLOCKS {
+                block_change.set(
+                    Vec3::new(fp[0] + dx + 3, fp[1] + dy, island.altitude + dz),
+                    Block::new(kind, Rgb::new(color[0], color[1], color[2])),
+                );
+            }
+            state.dock_blocks_placed.insert(island.id);
+        }
+
+        // Mine gas pockets and depth-level hazards hurt a player who stands in them once per second.
+        for (entity, pos, _player) in (&entities, &positions, &players).join() {
+            for mine in &MINES {
+                let dps = mine_gas_damage_at(mine, pos.0).or_else(|| {
+                    sky_caves::mine_level_hazard_at(mine, pos.0).map(|level| level.hazard_damage)
+                });
+                let Some(dps) = dps else {
+                    continue;
+                };
+                let next = state.gas_next_hit.entry(entity).or_insert(0.0);
+                if time.0 < *next {
+                    continue;
+                }
+                *next = time.0 + 1.0;
+                health_emitter.emit(HealthChangeEvent {
+                    entity,
+                    change: HealthChange {
+                        amount: -dps,
+                        by: None,
+                        cause: Some(DamageSource::Other),
+                        time: *time,
+                        precise: false,
+                        instance: 0,
+                    },
+                });
+                break;
+            }
+        }
+        state.gas_next_hit.retain(|e, _| entities.is_alive(*e));
+
+        // Cave theme hazards hurt a player who steps into the hazard cluster.
+        for (entity, pos, _player) in (&entities, &positions, &players).join() {
+            for cave in &CAVE_THEMES {
+                let Some(hazard) = cave_hazard_hurts(cave, pos.0) else {
+                    continue;
+                };
+                let next = state.hazard_next_hit.entry(entity).or_insert(0.0);
+                if time.0 < *next {
+                    continue;
+                }
+                *next = time.0 + 1.5;
+                health_emitter.emit(HealthChangeEvent {
+                    entity,
+                    change: HealthChange {
+                        amount: -hazard.damage,
+                        by: None,
+                        cause: Some(DamageSource::Other),
+                        time: *time,
+                        precise: false,
+                        instance: 0,
+                    },
+                });
+                misc_chat.emit(ChatEvent {
+                    msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                        "{}: {} ({})",
+                        hazard.name, hazard.effect, -hazard.damage
+                    ))),
+                    from_client: false,
+                });
+                break;
+            }
+        }
+        state.hazard_next_hit.retain(|e, _| entities.is_alive(*e));
+
+        // Wind rune treasure cache: touch the three runes in order to open the vault.
+        for island in &SKY_ISLANDS {
+            let Some(feature) = island_feature(island.id, IslandFeatureKind::TreasureCache) else {
+                continue;
+            };
+            let pillars = cache_puzzle_pillars(island, feature);
+            for (entity, pos, _player) in (&entities, &positions, &players).join() {
+                if state.cache_done.contains(&entity) {
+                    continue;
+                }
+                if (pos.0.z - (island.altitude + 1) as f32).abs() > 3.0 {
+                    continue;
+                }
+                let touched = pillars.iter().position(|p| {
+                    let dx = pos.0.x - (p[0] as f32 + 0.5);
+                    let dy = pos.0.y - (p[1] as f32 + 0.5);
+                    dx * dx + dy * dy <= 4.0
+                });
+                let Some(index) = touched else {
+                    continue;
+                };
+                let index = index as u8;
+                let solved = {
+                    let order = state.cache_order.entry(entity).or_default();
+                    if order.last().copied() == Some(index) {
+                        continue;
+                    }
+                    if order.len() <= index as usize {
+                        order.push(index);
+                    } else {
+                        order.clear();
+                        if index == 0 {
+                            order.push(0);
+                        }
+                    }
+                    cache_puzzle_solved(order)
+                };
+                if solved {
+                    for plug in cache_plug_blocks(island, feature) {
+                        block_change.set(Vec3::new(plug[0], plug[1], plug[2]), Block::empty());
+                    }
+                    state.cache_done.insert(entity);
+                    state.cache_order.remove(&entity);
+                    misc_chat.emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                            "The {} unlocks. The treasure vault is open.", feature.name
+                        ))),
+                        from_client: false,
+                    });
+                }
+            }
+        }
+        state.cache_order.retain(|e, _| entities.is_alive(*e));
+        state.cache_done.retain(|e| entities.is_alive(*e));
+
+        // Three-phase cave bosses: announce phase changes and strike nearby players.
+        for (entity, stats_row, health_row, pos) in (&entities, &stats, &health, &positions).join() {
+            let Some(boss) = stats_row
+                .overworld_art
+                .as_deref()
+                .and_then(cave_boss)
+                .or_else(|| {
+                    stats_row
+                        .overworld_art
+                        .as_deref()
+                        .and_then(|id| CAVE_BOSSES.iter().find(|b| b.mob_id == id))
+                })
+            else {
+                continue;
+            };
+            let phase = boss_phase_for_health(boss, health_row.fraction());
+            let last = state.boss_phase.entry(entity).or_insert(phase);
+            if *last != phase {
+                *last = phase;
+                misc_chat.emit(ChatEvent {
+                    msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                        "{} enters phase {}: {}!",
+                        boss.name,
+                        phase + 1,
+                        boss.phases[phase].name
+                    ))),
+                    from_client: false,
+                });
+            }
+            let next = state.boss_next_hit.entry(entity).or_insert(0.0);
+            if time.0 < *next {
+                continue;
+            }
+            let mut target = None;
+            for (pe, ppos, _player) in (&entities, &positions, &players).join() {
+                let d = (ppos.0 - pos.0).magnitude();
+                if d <= 9.0 && target.is_none() {
+                    target = Some((pe, ppos.0, d));
+                }
+            }
+            if let Some((pe, ppos, _d)) = target {
+                *next = time.0 + 2.5;
+                let to = ppos - pos.0;
+                health_emitter.emit(HealthChangeEvent {
+                    entity: pe,
+                    change: HealthChange {
+                        amount: -boss.phases[phase].damage,
+                        by: None,
+                        cause: Some(DamageSource::Other),
+                        time: *time,
+                        precise: false,
+                        instance: 0,
+                    },
+                });
+                if let Some(dir) = to.try_normalized() {
+                    knockback_emitter.emit(KnockbackEvent {
+                        entity: pe,
+                        impulse: dir * 5.0,
+                    });
+                }
+            }
+        }
+        state.boss_next_hit.retain(|e, _| entities.is_alive(*e));
+        state.boss_phase.retain(|e, _| entities.is_alive(*e));
+
+        // Sky predator: the sky stalker dives at gliding players above the
+        // clouds and hits them when it gets close.
         let predator_rule = SKY_LIFE_RULES
             .iter()
             .find(|rule| rule.role == SkyLifeRole::Predator && rule.hunts_gliders);

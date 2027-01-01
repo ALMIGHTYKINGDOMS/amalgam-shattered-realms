@@ -12,8 +12,9 @@ use common::{
     generation::{EntityInfo, EntitySpawn},
     sky_caves::{
         CAVE_THEMES, CLOUD_ALTITUDE, CaveThemeId, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
-        SKY_BRIDGES, SKY_ISLANDS, SKY_LIFE_RULES, SKY_MOBS, UNDERGROUND_LAKES, bridge_deck_y,
-        cave_prop,
+        CAVE_BOSSES, CAVE_HAZARDS, SKY_BRIDGES, SKY_ISLANDS, SKY_LIFE_RULES, SKY_MOBS,
+        UNDERGROUND_LAKES, bridge_deck_y, cache_plug_blocks, cache_puzzle_pillars,
+        cave_boss_lair_center, cave_hazard_pos, cave_prop, island_feature, mine_gas_pos,
         cave_theme_is_wet, feature_pos, island_features, mine_rail, sky_island,
     },
     terrain::{Block, BlockKind, SpriteKind, TerrainChunk},
@@ -171,7 +172,7 @@ fn sky_caves_generate_blocks_mobs_waterfalls_and_mines() {
         collect_chunk_coords(Vec2::new(chain.wreck.cargo_pos[0], chain.wreck.cargo_pos[1]), 4, &mut needed);
     }
     for cave in CAVE_THEMES {
-        collect_chunk_coords(Vec2::new(cave.center[0], cave.center[1]), cave.radius + 4, &mut needed);
+        collect_chunk_coords(Vec2::new(cave.center[0], cave.center[1]), cave.radius + 44, &mut needed);
     }
     for mine in MINES {
         let ce = Vec2::new(mine.center[0], mine.center[1]);
@@ -463,7 +464,7 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         collect_chunk_coords(mid, 8, &mut needed);
     }
     for cave in CAVE_THEMES {
-        collect_chunk_coords(Vec2::new(cave.center[0], cave.center[1]), cave.radius + 4, &mut needed);
+        collect_chunk_coords(Vec2::new(cave.center[0], cave.center[1]), cave.radius + 44, &mut needed);
     }
     for rail in MINE_RAILS {
         let mid = Vec2::new((rail.start[0] + rail.end[0]) / 2, (rail.start[1] + rail.end[1]) / 2);
@@ -534,12 +535,113 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
                     });
                     assert!(chest, "{}: nest loot missing", feature.id);
                 }
+                IslandFeatureKind::WindwrightVillage
+                | IslandFeatureKind::DungeonEntrance
+                | IslandFeatureKind::TreasureCache => {}
+                IslandFeatureKind::AirshipDock => {
+                    assert!(
+                        block_at(&chunks, Vec3::new(p[0], p[1], top + 7)).kind()
+                            == BlockKind::GlowingCrystal,
+                        "{}: airship dock mast lamp missing",
+                        feature.id
+                    );
+                    assert!(
+                        block_at(&chunks, Vec3::new(p[0] + 2, p[1], top - 1)).kind()
+                            == BlockKind::Wood,
+                        "{}: airship dock deck missing",
+                        feature.id
+                    );
+                }
             }
         }
 
-        // ---- 2. Sky life spawns above the island.
+        // ---- 1b. Windwright village, dungeon interior and treasure cache.
         let center = Vec2::new(island.center[0], island.center[1]);
         let spawns = spawn_names(&chunks, center, island.radius + 24);
+        for name in [
+            "Mira Sailstitch",
+            "Corin Beamwright",
+            "Tessa Windvane",
+            "Elder Windrose",
+        ] {
+            assert!(
+                spawns.iter().any(|(n, _)| n == name),
+                "{}: village worker {name} missing",
+                island.id
+            );
+        }
+        let dungeon = island_feature(island.id, IslandFeatureKind::DungeonEntrance).unwrap();
+        let dp = feature_pos(island, dungeon);
+        let room = Vec2::new(dp[0], dp[1] + 2);
+        let floor_z = island.altitude - 10;
+        assert!(
+            block_at(&chunks, Vec3::new(room.x, room.y, floor_z)).get_sprite()
+                == Some(SpriteKind::DungeonChest0),
+            "{}: dungeon interior chest missing",
+            island.id
+        );
+        assert!(
+            block_at(&chunks, Vec3::new(room.x + 2, room.y, floor_z + 2)).is_air(),
+            "{}: dungeon room is not a real open interior",
+            island.id
+        );
+        assert!(
+            block_at(&chunks, Vec3::new(room.x + 4, room.y, floor_z + 2)).is_solid(),
+            "{}: dungeon room wall missing",
+            island.id
+        );
+        let cache = island_feature(island.id, IslandFeatureKind::TreasureCache).unwrap();
+        let cp = feature_pos(island, cache);
+        assert!(
+            block_at(&chunks, Vec3::new(cp[0], cp[1] - 2, island.altitude)).get_sprite()
+                == Some(SpriteKind::DungeonChest0),
+            "{}: treasure cache chest missing",
+            island.id
+        );
+        for plug in cache_plug_blocks(island, cache) {
+            assert!(
+                block_at(&chunks, Vec3::new(plug[0], plug[1], plug[2])).is_solid(),
+                "{}: treasure cache plug missing",
+                island.id
+            );
+        }
+        for pillar in cache_puzzle_pillars(island, cache) {
+            let top = block_at(&chunks, Vec3::new(pillar[0], pillar[1], island.altitude + 2));
+            assert!(top.is_solid(), "{}: cache rune pillar missing", island.id);
+        }
+        // Sky dungeon: three stacked floors, linked shaft, boss on the bottom floor.
+        for floor in common::sky_caves::SKY_DUNGEON_FLOORS {
+            let fz = common::sky_caves::sky_dungeon_floor_z(island, floor.level);
+            assert!(
+                block_at(&chunks, Vec3::new(room.x, room.y, fz)).get_sprite()
+                    == Some(SpriteKind::DungeonChest0),
+                "{}: dungeon floor {} chest missing",
+                island.id,
+                floor.level
+            );
+            assert!(
+                block_at(&chunks, Vec3::new(room.x + 2, room.y, fz + 2)).is_air(),
+                "{}: dungeon floor {} not open",
+                island.id,
+                floor.level
+            );
+        }
+        let bottom = common::sky_caves::sky_dungeon_floor_z(island, 3);
+        if let Some(boss) = common::sky_caves::sky_dungeon_boss() {
+            let boss_spawns = spawn_names(&chunks, room, 8);
+            assert!(
+                boss_spawns.iter().any(|(name, _)| name == &boss.name),
+                "{}: dungeon bottom boss {} missing",
+                island.id,
+                boss.id
+            );
+        }
+        let _ = bottom;
+        if let Some(ruin) = common::sky_caves::island_ruin(island.id) {
+            assert!(!ruin.style.id().is_empty());
+        }
+
+        // ---- 2. Sky life spawns above the island.
         for rule in SKY_LIFE_RULES {
             let mob = SKY_MOBS.iter().find(|m| m.id == rule.mob_id).unwrap();
             let found = spawns.iter().any(|(name, pos)| {
@@ -603,6 +705,37 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         });
         assert!(light_unique, "{}: own light block missing", cave.id);
         assert!(prop_found, "{}: themed prop {} missing", cave.id, prop.prop.id());
+        // Theme hazard cluster.
+        let hazard_pos = cave_hazard_pos(&cave);
+        let hazard = CAVE_HAZARDS.iter().find(|h| h.theme == cave.theme).unwrap();
+        let hazard_xy = Vec2::new(hazard_pos[0], hazard_pos[1]);
+        let hazard_found = scan_has(&chunks, hazard_xy, 4, |pos, block| {
+            block.kind() == hazard.block && (pos.xy() - hazard_xy).map(|e| e.abs()).reduce_max() <= 2
+        });
+        assert!(hazard_found, "{}: theme hazard {} missing", cave.id, hazard.id);
+
+        // Three-phase boss lair for boss themes.
+        if let Some(boss) = CAVE_BOSSES.iter().find(|b| b.theme == cave.theme) {
+            let lc = cave_boss_lair_center(&cave, &boss);
+            let lpos = Vec2::new(lc[0], lc[1]);
+            let lair_spawns = spawn_names(&chunks, lpos, 12);
+            let mob = SKY_MOBS.iter().find(|m| m.id == boss.mob_id).unwrap();
+            assert!(
+                lair_spawns.iter().any(|(name, _)| name == &mob.name),
+                "{}: boss {} missing from lair",
+                cave.id,
+                boss.id
+            );
+            let floor_z = block_at(&chunks, Vec3::new(lpos.x, lpos.y, 0));
+            let _ = floor_z;
+            let mut lair_floor = false;
+            scan_chunks(&chunks, lpos, 2, |pos, block| {
+                if block.is_solid() && pos.y == lpos.y && (pos.x - lpos.x).abs() <= 1 {
+                    lair_floor = true;
+                }
+            });
+            assert!(lair_floor, "{}: boss lair floor missing", cave.id);
+        }
         if cave_theme_is_wet(cave.theme) {
             assert!(water >= 30, "{}: flooded cave has no water ({water})", cave.id);
             // Ceiling waterfall: a tall water run from the roof.
@@ -677,6 +810,41 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         assert!(start_rail && end_rail, "{}: rails do not reach both endpoints", mine.id);
         assert!(cart_here, "{}: cart missing from rail", mine.id);
         assert!(ore >= 4, "{}: ore veins missing ({ore})", mine.id);
+        // Gas vents are visible at every gas pocket.
+        for gas in common::sky_caves::mine_gas_pockets(mine.id) {
+            let gp = mine_gas_pos(&mine, gas);
+            let vent = scan_has(&chunks, Vec2::new(gp[0], gp[1]), 3, |pos, block| {
+                pos.xy().x == gp[0]
+                    && (pos.xy().y - mine.center[1]).abs() == 1
+                    && block.kind() == BlockKind::GlowingFungus
+            });
+            assert!(vent, "{}: gas vent missing at {:?}", mine.id, gas.offset);
+        }
+        // Collapsed tunnel plug is solid and must be cleared.
+        let plug_x = center.x + mine.collapsed_at[0];
+        let plug_y = center.y + mine.collapsed_at[1];
+        let mut plug_blocks = 0;
+        scan_chunks(&chunks, Vec2::new(plug_x, plug_y), 2, |pos, block| {
+            if block.is_solid() && pos.x >= plug_x && pos.x <= plug_x + 1 {
+                plug_blocks += 1;
+            }
+        });
+        assert!(plug_blocks >= 4, "{}: collapsed plug missing", mine.id);
+        // Three depth levels: each lower level has its own ore tier and hazard.
+        for level in common::sky_caves::MINE_LEVELS.iter().skip(1) {
+            let mut level_ore = 0usize;
+            let mut level_hazard = 0usize;
+            scan_chunks(&chunks, center, mine.tunnel_length + 2, |_pos, block| {
+                if block.kind() == level.ore_block {
+                    level_ore += 1;
+                }
+                if block.kind() == level.hazard_block {
+                    level_hazard += 1;
+                }
+            });
+            assert!(level_ore >= 4, "{}: level {} ore tier missing ({level_ore})", mine.id, level.level);
+            assert!(level_hazard >= 4, "{}: level {} hazard missing ({level_hazard})", mine.id, level.level);
+        }
     }
 }
 

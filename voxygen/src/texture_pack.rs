@@ -514,9 +514,9 @@ mod tests {
         assert_eq!(pack.tile_size, 512);
         assert_eq!(pack.atlas_tile_size, 256);
         assert_eq!(pack.columns, 16);
-        assert_eq!(pack.rows, 16);
+        assert_eq!(pack.rows, 17);
         assert_eq!(pack.variants, 2);
-        assert_eq!(pack.layers.len(), 214);
+        assert_eq!(pack.layers.len(), 268);
         assert!(pack.block_types.len() >= 75);
         pack.validate().expect("overworld pack should validate");
     }
