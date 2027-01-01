@@ -1,6 +1,6 @@
 use super::{
     MapMarkers, QUALITY_COMMON, QUALITY_EPIC, QUALITY_HIGH, QUALITY_LOW, QUALITY_MODERATE, TEXT_BG,
-    TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, UI_MAIN,
+    TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0,
     img_ids::{Imgs, ImgsRot},
 };
 use crate::{
@@ -291,17 +291,15 @@ impl Widget for Map<'_> {
         .desc_font_size(self.fonts.cyri.scale(12))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
-        // Frame
-        Image::new(self.imgs.map_bg)
+        // Frame: painted wood and gold trim.
+        Image::new(self.imgs.panel_wood_wide)
             .w_h(1202.0, 886.0)
             .mid_top_with_margin_on(ui.window, 5.0)
-            .color(Some(UI_MAIN))
+            .color(None)
             .set(state.ids.bg, ui);
 
-        Image::new(self.imgs.map_frame)
-            .w_h(1202.0, 886.0)
+        Rectangle::fill_with([1202.0, 886.0], color::TRANSPARENT)
             .middle_of(state.ids.bg)
-            .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Map Content Alignment

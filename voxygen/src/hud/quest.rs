@@ -175,20 +175,19 @@ impl Widget for Quest<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut event = None;
 
-        // Window BG
-        // TODO: It would be nice to use `RoundedRectangle` here, but unfortunately it
-        // seems to not propagate scroll events properly!
-        Rectangle::fill_with([tweak!(130.0), tweak!(100.0)], color::TRANSPARENT)
+        // Window BG: painted wood and gold trim.
+        Image::new(self._imgs.panel_quest)
             .mid_bottom_with_margin_on(ui.window, 80.0)
             .w_h(749.0, 234.0)
+            .color(None)
             .set(state.ids.bg, ui);
-        // Window frame
+        // Window frame anchor
         Rectangle::fill_with([tweak!(130.0), tweak!(100.0)], color::TRANSPARENT)
             .middle_of(state.ids.bg)
             .w_h(749.0, tweak!(234.0))
             .set(state.ids.frame, ui);
 
-        const BACKGROUND: Color = Color::Rgba(0.0, 0.0, 0.0, 0.85);
+        const BACKGROUND: Color = Color::Rgba(0.17, 0.10, 0.05, 0.45);
 
         // Content Alignment
         // Text Left

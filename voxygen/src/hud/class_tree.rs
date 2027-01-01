@@ -79,8 +79,10 @@ impl Widget for ClassTree<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([720.0, 570.0], Color::Rgba(0.07, 0.06, 0.09, 0.95))
+        Image::new(self.imgs.panel_class)
+            .w_h(720.0, 570.0)
             .mid_top_with_margin_on(ui.window, 35.0)
+            .color(None)
             .set(state.ids.bg, ui);
 
         let Some(def) = self.class_path.def() else {
@@ -201,7 +203,7 @@ impl Widget for ClassTree<'_> {
 
         // Action buttons for the selected skill.
         if let Some(skill) = selected_skill {
-            if Button::image(self.imgs.pixel)
+            if Button::image(self.imgs.art_button)
                 .w_h(210.0, 26.0)
                 .bottom_left_with_margins_on(state.ids.bg, 16.0, 50.0)
                 .label("Unlock rank [Space]")
@@ -220,7 +222,7 @@ impl Widget for ClassTree<'_> {
                     1 => state.ids.assign_x,
                     _ => state.ids.assign_c,
                 };
-                if Button::image(self.imgs.pixel)
+                if Button::image(self.imgs.art_button)
                     .w_h(70.0, 26.0)
                     .bottom_left_with_margins_on(
                         state.ids.bg,
@@ -247,7 +249,7 @@ impl Widget for ClassTree<'_> {
             .top_left_with_margins_on(state.ids.bg, 16.0, 488.0)
             .set(state.ids.hint, ui);
 
-        if Button::image(self.imgs.pixel)
+        if Button::image(self.imgs.art_button)
             .w_h(80.0, 24.0)
             .bottom_right_with_margins_on(state.ids.bg, 12.0, 8.0)
             .label("Close")

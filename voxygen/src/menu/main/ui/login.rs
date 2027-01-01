@@ -108,12 +108,12 @@ impl Screen {
 
         let info_window = BackgroundContainer::new(
             CompoundGraphic::from_graphics(vec![
-                Graphic::rect(Rgba::new(0, 0, 0, 240), [500, 300], [0, 0]),
+                Graphic::rect(Rgba::new(44, 28, 15, 236), [500, 300], [0, 0]),
                 // Note: a way to tell it to keep the height of this one piece constant and
                 // unstreched would be nice, I suppose we could just break this out into a
                 // column and use Length::Units
                 Graphic::image(imgs.banner_gradient_bottom, [500, 50], [0, 300])
-                    .color(Rgba::new(0, 0, 0, 240)),
+                    .color(Rgba::new(44, 28, 15, 236)),
             ])
             .height(Length::Shrink),
             Text::new(intro_text).size(fonts.cyri.scale(18)),

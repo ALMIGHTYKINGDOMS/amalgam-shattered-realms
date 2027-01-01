@@ -1,4 +1,4 @@
-use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
+use super::{TEXT_COLOR, UI_HIGHLIGHT_0, img_ids::Imgs};
 use crate::ui::fonts::Fonts;
 use common::kingdom::{
     ArmyPhase, BuildingKind, ContractKind, KingdomOffice, KingdomRole, KingdomShortage,
@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use common::uuid::Uuid;
 use conrod_core::{
     Borderable, Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
-    widget::{self, Button, Rectangle, Text, TextBox},
+    widget::{self, Button, Image, Rectangle, Text, TextBox},
     widget_ids,
 };
 use i18n::Localization;
@@ -149,11 +149,13 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([880.0, 1068.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Image::new(self.imgs.panel_wood)
+            .w_h(880.0, 1068.0)
             .middle_of(ui.window)
+            .color(None)
             .set(state.ids.bg, ui);
         Rectangle::outline([880.0, 1068.0])
-            .color(UI_MAIN)
+            .color(UI_HIGHLIGHT_0)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
 

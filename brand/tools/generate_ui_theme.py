@@ -55,18 +55,27 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "assets/voxygen/element/ui/generic"
 
-INK_DEEP = (4, 10, 18)
-INK = (8, 19, 32)
-INK_RAISED = (15, 32, 48)
-STEEL = (24, 54, 70)
-STEEL_LINE = (46, 84, 100)
-BRONZE = (134, 100, 54)
-BRONZE_LIGHT = (182, 140, 78)
-AMBER = (242, 188, 104)
-GOLD = (255, 208, 120)
-GOLD_HOT = (255, 228, 170)
-TEAL = (46, 217, 200)
-TEAL_DEEP = (22, 110, 116)
+# Painted wood, carved stone, parchment and warm gold trim.
+WOOD_DEEP = (36, 22, 13)
+INK_DEEP = WOOD_DEEP
+INK = (58, 36, 20)
+INK_RAISED = (86, 56, 30)
+STEEL = (116, 80, 44)
+STEEL_LINE = (154, 112, 56)
+BRONZE = (118, 80, 34)
+BRONZE_LIGHT = (196, 148, 60)
+AMBER = (232, 186, 96)
+GOLD = (240, 198, 104)
+GOLD_HOT = (255, 230, 168)
+TEAL = (170, 124, 60)
+TEAL_DEEP = (110, 76, 36)
+PARCHMENT_DARK = (196, 168, 118)
+PARCHMENT = (230, 210, 164)
+PARCHMENT_LIGHT = (245, 233, 198)
+STONE_DARK = (58, 54, 48)
+STONE = (96, 90, 78)
+STONE_LIGHT = (134, 126, 110)
+INK_LINE = (52, 34, 18)
 
 
 def render(w: int, h: int, draw_fn, ss: int = 4) -> Image.Image:
@@ -414,6 +423,135 @@ def banner_top_art() -> Image.Image:
     return glow
 
 
+def _textured_base(w: int, h: int, seed: int, top: tuple[int, int, int], bottom: tuple[int, int, int], amp: float) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    base = np.array(top, dtype=np.float32)[None, :] * (1.0 - ys) + np.array(bottom, dtype=np.float32)[None, :] * ys
+    arr = np.repeat(base[:, None, :], w, axis=1)
+    grain = rng.normal(0.0, amp, (h, w)).astype(np.float32)
+    # Horizontal brushed grain, stronger than vertical noise (painted wood / parchment fibres).
+    horizontal = np.cumsum(rng.normal(0.0, amp * 0.35, (h, max(1, w // 12))).astype(np.float32), axis=1)
+    horizontal = np.repeat(horizontal, 13, axis=1)[:, :w]
+    horizontal -= horizontal.mean(axis=1, keepdims=True)
+    arr += (grain + horizontal)[..., None]
+    return np.clip(arr, 0, 255)
+
+
+def _rounded_mask(w: int, h: int, radius: int) -> Image.Image:
+    ss = 4
+    mask = Image.new("L", (w * ss, h * ss), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), radius=radius * ss, fill=255)
+    return mask.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def _trim(img: Image.Image, w: int, h: int, border: int, wood: bool) -> None:
+    d = ImageDraw.Draw(img)
+    r = max(6, min(18, min(w, h) // 18))
+    # Outer dark wood/stone lip, then a bright gold trim line and a darker inner shadow.
+    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, outline=(*WOOD_DEEP, 255), width=border)
+    d.rounded_rectangle((border - 1, border - 1, w - border, h - border), radius=max(2, r - border // 2), outline=(*GOLD, 255), width=max(2, border // 4))
+    d.rounded_rectangle((border + 2, border + 2, w - border - 3, h - border - 3), radius=max(1, r - border // 2), outline=(*INK_LINE, 170), width=max(1, border // 8))
+    if wood:
+        # Plank seams and iron rivets.
+        for x in range(border * 3, w - border * 2, max(48, w // 5)):
+            d.line((x, border, x, h - border), fill=(*WOOD_DEEP, 55), width=1)
+        stud = max(4, border // 2)
+        for cx, cy in ((border, border), (w - border, border), (border, h - border), (w - border, h - border)):
+            d.ellipse((cx - stud, cy - stud, cx + stud, cy + stud), fill=(*GOLD, 255), outline=(*WOOD_DEEP, 255))
+            d.ellipse((cx - stud // 2, cy - stud // 2, cx + stud // 3, cy + stud // 3), fill=(*GOLD_HOT, 220))
+
+
+def parchment_panel_art(w: int, h: int) -> Image.Image:
+    border = max(14, min(28, min(w, h) // 16))
+    arr = _textured_base(w, h, 11, PARCHMENT_LIGHT, PARCHMENT_DARK, 3.4)
+    # Mottled parchment blotches.
+    rng = np.random.default_rng(5)
+    small = rng.normal(0.0, 10.0, (max(3, h // 24), max(3, w // 24))).astype(np.float32)
+    blot = np.asarray(Image.fromarray(small).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32)
+    arr += blot[..., None]
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    img.putalpha(_rounded_mask(w, h, max(8, border // 2)))
+    # Painted wood frame around the parchment.
+    frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(frame)
+    r = max(8, border // 2)
+    fd.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, outline=(*WOOD_DEEP, 255), width=border + 2)
+    fd.rounded_rectangle((border // 3, border // 3, w - 1 - border // 3, h - 1 - border // 3), radius=r, outline=(*GOLD, 255), width=max(2, border // 4))
+    fd.rounded_rectangle((border, border, w - 1 - border, h - 1 - border), radius=max(2, r // 2), outline=(*INK_LINE, 130), width=2)
+    wood_px = _textured_base(w, h, 17, (104, 68, 36), (62, 38, 20), 2.2)
+    wood_img = Image.fromarray(wood_px.astype(np.uint8)).convert("RGBA")
+    mask = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(mask)
+    md.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255)
+    md.rounded_rectangle((border, border, w - 1 - border, h - 1 - border), radius=max(2, r // 2), fill=0)
+    frame = Image.composite(wood_img, frame, mask)
+    fd = ImageDraw.Draw(frame)
+    fd.rounded_rectangle((border // 3, border // 3, w - 1 - border // 3, h - 1 - border // 3), radius=r, outline=(*GOLD, 255), width=max(2, border // 4))
+    for cx, cy in ((border, border), (w - border, border), (border, h - border), (w - border, h - border)):
+        st = max(3, border // 3)
+        fd.ellipse((cx - st, cy - st, cx + st, cy + st), fill=(*GOLD, 255), outline=(*WOOD_DEEP, 255))
+    img.alpha_composite(frame)
+    return img
+
+
+def wood_panel_art(w: int, h: int) -> Image.Image:
+    border = max(14, min(26, min(w, h) // 18))
+    arr = _textured_base(w, h, 23, (96, 62, 34), (48, 29, 16), 2.8)
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    img.putalpha(_rounded_mask(w, h, max(8, border // 2)))
+    _trim(img, w, h, border, True)
+    return img
+
+
+def stone_panel_art(w: int, h: int) -> Image.Image:
+    border = max(14, min(26, min(w, h) // 18))
+    arr = _textured_base(w, h, 31, STONE_LIGHT, STONE_DARK, 4.0)
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    img.putalpha(_rounded_mask(w, h, max(8, border // 2)))
+    d = ImageDraw.Draw(img)
+    rng = np.random.default_rng(7)
+    for _ in range(max(4, (w * h) // 90000)):
+        x = int(rng.integers(border * 2, max(border * 2 + 1, w - border * 2)))
+        y = int(rng.integers(border * 2, max(border * 2 + 1, h - border * 2)))
+        d.line((x, y, x + int(rng.integers(-28, 28)), y + int(rng.integers(18, 48))), fill=(*STONE_DARK, 180), width=2)
+    _trim(img, w, h, border, False)
+    d.rounded_rectangle((border + 4, border + 4, w - border - 5, h - border - 5), radius=max(2, border // 2), outline=(*STONE_DARK, 170), width=2)
+    return img
+
+
+def hud_plate_art(w: int, h: int) -> Image.Image:
+    arr = _textured_base(w, h, 41, (80, 52, 30), (34, 21, 12), 2.4)
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    img = img.resize((w, h), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((2, 2, w - 3, h - 3), radius=16, fill=235)
+    img.putalpha(mask)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((2, 2, w - 3, h - 3), radius=16, outline=(*WOOD_DEEP, 255), width=4)
+    d.rounded_rectangle((6, 6, w - 7, h - 7), radius=12, outline=(*GOLD, 235), width=2)
+    d.rounded_rectangle((10, 10, w - 11, h - 11), radius=8, outline=(*INK_LINE, 130), width=1)
+    for cx in (16, w - 17, w // 2):
+        st = 3
+        d.ellipse((cx - st, 8 - st, cx + st, 8 + st), fill=(*GOLD, 255), outline=(*WOOD_DEEP, 255))
+        d.ellipse((cx - st, h - 9 - st, cx + st, h - 9 + st), fill=(*GOLD, 255), outline=(*WOOD_DEEP, 255))
+    return img
+
+
+def painted_slot_art() -> Image.Image:
+    w = h = 40
+    ss = 4
+    arr = _textured_base(w * ss, h * ss, 53, (72, 46, 27), (36, 22, 13), 2.0)
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((1, 1, w - 2, h - 2), radius=6, fill=245)
+    img.putalpha(mask)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((1, 1, w - 2, h - 2), radius=6, outline=(*WOOD_DEEP, 255), width=3)
+    d.rounded_rectangle((4, 4, w - 5, h - 5), radius=4, outline=(*GOLD, 235), width=1)
+    d.line((7, 5, w - 8, 5), fill=(*GOLD_HOT, 90), width=1)
+    return img
+
+
 def save(path: Path, image: Image.Image) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, optimize=True)
@@ -444,6 +582,13 @@ def main() -> None:
         ("buttons/key_button.png", key_button_art(False)),
         ("buttons/key_button_press.png", key_button_art(True)),
         ("frames/banner_top.png", banner_top_art()),
+        ("frames/panel_parchment.png", parchment_panel_art(601, 443)),
+        ("frames/panel_wood.png", wood_panel_art(440, 534)),
+        ("frames/panel_wood_wide.png", wood_panel_art(601, 443)),
+        ("frames/panel_quest.png", wood_panel_art(749, 234)),
+        ("frames/panel_class.png", stone_panel_art(720, 570)),
+        ("frames/panel_stone.png", stone_panel_art(512, 512)),
+        ("frames/hud_plate.png", hud_plate_art(512, 96)),
     ]
     for state in ("inactive", "inactive_hover", "press", "active", "hover"):
         outputs.append((f"buttons/checkbox/{state}.png", checkbox_art(state)))
@@ -451,7 +596,11 @@ def main() -> None:
 
     for rel, image in outputs:
         save(UI / rel, image)
-    print(f"Generated {len(outputs)} Amalgam UI theme images under assets/voxygen/element/ui/generic/")
+
+    # HUD hotbar slots share the painted wood and gold trim.
+    skillbar_dir = ROOT / "assets/voxygen/element/ui/skillbar"
+    painted_slot_art().save(skillbar_dir / "slot.png", optimize=True)
+    print(f"Generated {len(outputs)} painted wood/stone/parchment/gold UI images")
 
 
 if __name__ == "__main__":

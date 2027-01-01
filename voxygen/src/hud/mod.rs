@@ -5723,9 +5723,10 @@ impl Hud {
                         self.show.want_grab = false;
                         let quest_headline = i18n.get_msg("hud-temp_quest_headline");
                         let quest_text = i18n.get_msg("hud-temp_quest_text");
-                        Image::new(self.imgs.quest_bg0)
+                        Image::new(self.imgs.panel_wood)
                             .w_h(404.0, 858.0)
                             .middle_of(ui_widgets.window)
+                            .color(None)
                             .set(self.ids.quest_bg, ui_widgets);
 
                         Text::new(&quest_headline)
