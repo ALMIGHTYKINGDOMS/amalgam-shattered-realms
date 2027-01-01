@@ -102,7 +102,7 @@ pub fn apply_mob_level(
     if let Some(maximum) = health.needs_maximum_update(stats.max_health_modifiers) {
         health.update_internal_integer_maximum(maximum);
     }
-    health.set_amount(health.maximum());
+    health.set_fraction(1.0);
     true
 }
 
@@ -212,7 +212,7 @@ mod tests {
     }
 
     fn wolf_builder() -> (NpcBuilder, Body, Health) {
-        let body = Body::Object(ObjectBody::TrainingDummy);
+        let body = Body::Object(ObjectBody::TerracottaStatue);
         let stats = Stats::new(Content::Plain("Wolf".to_owned()), body);
         let health = Health::new(body);
         let npc = NpcBuilder::new(stats, body, Alignment::Wild).with_health(health.clone());

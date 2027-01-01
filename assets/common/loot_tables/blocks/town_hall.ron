@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.blocks.town_hall"), 1, 1),
+    ])),
+]

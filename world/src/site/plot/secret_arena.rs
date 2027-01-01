@@ -54,8 +54,7 @@ impl SecretArena {
             max: site.tile_wpos(tile_aabr.max),
         };
         let center = site.tile_center_wpos(tile_aabr.center());
-        let secret_index = ((center.x.unsigned_abs() ^ center.y.unsigned_abs()) as usize)
-            % SECRET_BOSSES.len();
+        let secret_index = common::mythic_beasts::secret_arena_index(center);
         Self {
             bounds,
             alt: land.get_alt_approx(center) as i32 + 2,

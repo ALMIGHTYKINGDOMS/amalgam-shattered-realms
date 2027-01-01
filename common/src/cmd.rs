@@ -413,6 +413,7 @@ pub enum ServerChatCommand {
     GroupLeave,
     GroupPromote,
     Health,
+    Hunt,
     IntoNpc,
     JoinFaction,
     Jump,
@@ -787,6 +788,11 @@ impl ServerChatCommand {
                 vec![Integer("hp", 100, Required)],
                 Content::localized("command-health-desc"),
                 Some(Admin),
+            ),
+            ServerChatCommand::Hunt => cmd(
+                vec![Any("subcommand", Optional)],
+                Content::localized("command-hunt-desc"),
+                None,
             ),
             ServerChatCommand::Respawn => cmd(
                 vec![],
@@ -1375,6 +1381,7 @@ impl ServerChatCommand {
             ServerChatCommand::GroupLeave => "group_leave",
             ServerChatCommand::GroupPromote => "group_promote",
             ServerChatCommand::Health => "health",
+            ServerChatCommand::Hunt => "hunt",
             ServerChatCommand::IntoNpc => "into_npc",
             ServerChatCommand::JoinFaction => "join_faction",
             ServerChatCommand::Jump => "jump",

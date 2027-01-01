@@ -127,3 +127,63 @@ are in place. The client merge chat must add the lines below.
     (`Bones`, `Gold`, `FireBowlGround`, `StreetLamp`) so it works before the
     merge. The client renderer can point these prop VOX/PNG files at the matching
     sprite or figure slots when it wants the dedicated prop models in the world.
+
+## Round 6: territories, gear sets and titans
+
+12. Territory searching is server-side: `/hunt territory [beast]` reports the
+    owned region, lair position, biome, weather, prey and local signs. No new
+    client command variant is needed. If the client shows weather or ambience
+    regions, map these territory names to the existing biome tags:
+    - `Emberfall Mire` -> lowlands
+    - `Frostspine Heights` -> mountains
+    - `Crown of Cinders` -> rare lair
+    - `Old Stonewater Bridge` -> river bridge
+    - `Stormpeak Eyrie` -> high peaks
+    - `Ssethra's Mire` -> swamp
+    - `Cinder Dunes` -> desert / volcanic
+    - `Titan's Sleeping Vale` -> mountains / wasteland
+    - `Meridian Deep` -> deep ocean
+
+13. The three-step hunt now uses `/hunt bait` with the contract's own bait item
+    and `/hunt trap` with the contract's own trap item. `/hunt gear [beast]`
+    lists the beast's weapon, armour and trinket with stats and set bonus. The
+    server sends the short beast story in the `/hunt skin` result. No new client
+    command variant is needed; existing `ServerChatCommand::Hunt` parser data
+    covers all subcommands.
+
+14. New mythic gear item assets are in `assets/common/items/mythic/` and use
+    existing item kinds only (`Tool(Sword/Spear/Hammer)`, `Armor(Chest/Shoulder/
+    Legs/Back)`, `Consumable(Charm)`). They need no new client enum or renderer
+    code. The client merge should confirm item icons/translation keys load for
+    these 20 new files and for the existing 7 mythic set pieces:
+    - Drakes: `drake_ember_maul`, `drake_scale_harness`, `drake_heart_charm`
+    - Wyrms: `wyrm_frost_glaive`, `wyrm_scale_hauberk`, `wyrm_fang_pendant`
+    - Elder Dragon: `elder_dragon_greatblade`, `elder_dragon_wing_mail`,
+      `elder_dragon_eye`
+    - Bridge Troll: `troll_bridge_club`, `troll_hide_belt`, `troll_tooth_charm`
+    - Griffin: existing `griffin_greatsword`, `griffin_chestguard` +
+      `griffin_talon_trinket`
+    - Swamp Hydra: existing `hydra_spear`, `hydra_leggings` +
+      `hydra_venom_flask`
+    - Ember Phoenix: existing `phoenix_blade` + `phoenix_feather_mantle`,
+      `phoenix_ember_ring`
+    - Ancient Titan: existing `titan_breaker`, `titan_plate_chest` +
+      `titan_core_sigil`
+    - Meridian Leviathan: `leviathan_tide_trident`, `leviathan_scale_coat`,
+      `leviathan_pearl_amulet`
+    Each set gives a 2-piece damage bonus and a 3-piece damage + armour + effect
+    bonus (see `common/src/mythic_content.rs`). The client only needs to display
+    the item names and stats already provided by item assets.
+
+15. Titans: `ancient_titan` and `emberheart_titan` are group fights (4+ players)
+    with three phases and a readable lair hazard (`rubble_rings` and `lava_vents`
+    with 2.0-2.5s telegraphs). `/hunt territory ancient_titan` and `/hunt
+    territory emberheart_titan` show the phase names and hazard text. If the
+    client adds hazard ground markers later, use existing warning ring/VFX
+    systems; no new network message is required for the server rules.
+
+16. Drop tables: every mythic mob, ripe crop and breakable block now owns a
+    unique table under `assets/common/loot_tables/creature/overworld/`,
+    `.../bosses/`, `.../crops/` or `.../blocks/`. All new crop/block tables yield
+    their own item and are covered by `common/tests/mythic_round6.rs`; no client
+    asset code changes are needed for these data-only tables.

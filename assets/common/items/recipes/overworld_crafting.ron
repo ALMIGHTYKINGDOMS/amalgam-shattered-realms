@@ -307,6 +307,7 @@ ItemDef(
             "ow_armor_witch_hat",
             "ow_armor_witch_pants",
             "ow_armor_witch_shoulder",
+            // Mythic hunt gear, food and secret boss trophies
             "mythic_griffin_greatsword",
             "mythic_griffin_chestguard",
             "mythic_hydra_leggings",

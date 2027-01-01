@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Elder Dragon Greatblade",
+    legacy_description: "A black greatblade forged in an elder dragon's hoard. It carries old fire.",
+    kind: Tool((
+        kind: Sword,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.4,
+            power: 2.45,
+            effect_power: 1.35,
+            speed: 0.7,
+            range: 1.1,
+            energy_efficiency: 0.8,
+            buff_strength: 1.25,
+        ),
+    )),
+    quality: Legendary,
+    tags: [],
+    ability_spec: None,
+)

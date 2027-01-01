@@ -4,6 +4,6 @@ ItemDef(
     kind: Ingredient(
         descriptor: "Book of Falling Stars",
     ),
-    quality: Epic,
+    quality: Moderate,
     tags: [],
 )

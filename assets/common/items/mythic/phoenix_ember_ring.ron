@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Phoenix Ember Ring",
+    legacy_description: "A ring of red gold with a living ember caught in the setting.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.4,
+                    duration: Some(44),
+                    secondary_duration: Some(10),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)
