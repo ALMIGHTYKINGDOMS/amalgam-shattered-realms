@@ -49,6 +49,7 @@ pub mod figure;
 pub mod generation;
 pub mod gear_tier;
 pub mod grid;
+pub mod mob_scaling;
 pub mod interaction;
 pub mod kingdom;
 pub mod link;
