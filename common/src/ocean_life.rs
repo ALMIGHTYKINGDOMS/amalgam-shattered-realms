@@ -350,7 +350,7 @@ pub fn content_errors() -> Vec<String> {
         "prop_altar", "prop_pillar", "prop_lever", "prop_chest",
     ];
     let parts = ["house", "dock", "market", "net_rack", "drying_rack", "lighthouse"];
-    let villages = ["harbor_village", "reef_village", "trench_village"];
+    let villages = ["saltmere", "coralreach", "frostquay"];
     let mut prop_files = Vec::new();
     for name in prop_names {
         prop_files.push(name.to_owned());
