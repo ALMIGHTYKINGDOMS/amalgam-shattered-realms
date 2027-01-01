@@ -467,6 +467,9 @@ map: {
             "common.items.navy.mermaid_pearl",
         ): "sprite-navy-mermaid_pearl",
         Simple(
+            "common.items.navy.mermaid_trident",
+        ): "sprite-navy-mermaid_trident",
+        Simple(
             "common.items.navy.serpent_fang",
         ): "sprite-navy-serpent_fang",
         Simple(
@@ -478,6 +481,9 @@ map: {
         Simple(
             "common.items.navy.pirate_king_cutlass",
         ): "sprite-navy-pirate_king_cutlass",
+        Simple(
+            "common.items.navy.pirate_king_crown",
+        ): "sprite-navy-pirate_king_crown",
         Simple(
             "common.items.navy.treasure_chart",
         ): "sprite-navy-treasure_chart",

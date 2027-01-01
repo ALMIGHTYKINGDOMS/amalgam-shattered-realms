@@ -21,7 +21,7 @@ pub const ALL_BODIES: [Body; 6] = [
 ];
 
 pub const ALL_AIRSHIPS: [Body; 2] = [Body::DefaultAirship, Body::AirBalloon];
-pub const ALL_SHIPS: [Body; 7] = [
+pub const ALL_SHIPS: [Body; 12] = [
     Body::SailBoat,
     Body::Galleon,
     Body::Skiff,
@@ -29,6 +29,11 @@ pub const ALL_SHIPS: [Body; 7] = [
     Body::Carriage,
     Body::Cart,
     Body::Train,
+    Body::NavySloop,
+    Body::NavyTradeCog,
+    Body::NavyWarship,
+    Body::GhostShip,
+    Body::PirateKingShip,
 ];
 
 #[derive(
@@ -46,6 +51,11 @@ pub enum Body {
     Carriage = 7,
     Cart = 8,
     Train = 9,
+    NavySloop = 10,
+    NavyTradeCog = 11,
+    NavyWarship = 12,
+    GhostShip = 13,
+    PirateKingShip = 14,
 }
 
 impl From<Body> for super::Body {
@@ -80,6 +90,11 @@ impl Body {
             Body::Cart => Some("cart.structure"),
             Body::Volume => None,
             Body::Train => Some("train.loco"),
+            Body::NavySloop => Some("skiff.structure"),
+            Body::NavyTradeCog => Some("sail_boat.structure"),
+            Body::NavyWarship => Some("galleon.structure"),
+            Body::GhostShip => Some("galleon.structure"),
+            Body::PirateKingShip => Some("galleon.structure"),
         }
     }
 
@@ -94,6 +109,11 @@ impl Body {
             Body::Carriage => Vec3::new(5.0, 12.0, 2.0),
             Body::Cart => Vec3::new(3.0, 6.0, 1.0),
             Body::Train => Vec3::new(7.0, 32.0, 5.0),
+            Body::NavySloop => Vec3::new(7.0, 15.0, 10.0),
+            Body::NavyTradeCog => Vec3::new(12.0, 32.0, 6.0),
+            Body::NavyWarship => Vec3::new(14.0, 48.0, 10.0),
+            Body::GhostShip => Vec3::new(14.0, 48.0, 10.0),
+            Body::PirateKingShip => Vec3::new(16.0, 52.0, 12.0),
         }
     }
 
@@ -163,7 +183,17 @@ impl Body {
     }
 
     pub fn has_water_thrust(&self) -> bool {
-        matches!(self, Body::SailBoat | Body::Galleon | Body::Skiff)
+        matches!(
+            self,
+            Body::SailBoat
+                | Body::Galleon
+                | Body::Skiff
+                | Body::NavySloop
+                | Body::NavyTradeCog
+                | Body::NavyWarship
+                | Body::GhostShip
+                | Body::PirateKingShip
+        )
     }
 
     pub fn has_wheels(&self) -> bool { matches!(self, Body::Carriage | Body::Cart | Body::Train) }
@@ -218,6 +248,11 @@ impl Body {
             Body::SailBoat => 5.0,
             Body::Galleon => 6.0,
             Body::Skiff => 6.0,
+            Body::NavySloop => 7.5,
+            Body::NavyTradeCog => 4.5,
+            Body::NavyWarship => 5.5,
+            Body::GhostShip => 5.5,
+            Body::PirateKingShip => 6.0,
             Body::Submarine => 4.0,
             Body::Train => 12.0,
             _ => 10.0,

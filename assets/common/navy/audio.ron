@@ -1,13 +1,113 @@
-// Original synthesized 3D audio for the navy systems.
-[
-    (event: "CreakWood", asset: "voxygen.audio.sfx.navy.creak_wood", file: "assets/voxygen/audio/sfx/navy/creak_wood.ogg"),
-    (event: "SailFlap", asset: "voxygen.audio.sfx.navy.sail_flap", file: "assets/voxygen/audio/sfx/navy/sail_flap.ogg"),
-    (event: "CannonFire", asset: "voxygen.audio.sfx.navy.cannon_fire", file: "assets/voxygen/audio/sfx/navy/cannon_fire.ogg"),
-    (event: "HullHit", asset: "voxygen.audio.sfx.navy.hull_hit", file: "assets/voxygen/audio/sfx/navy/hull_hit.ogg"),
-    (event: "WaterLapping", asset: "voxygen.audio.sfx.navy.water_lapping", file: "assets/voxygen/audio/sfx/navy/water_lapping.ogg"),
-    (event: "CrewShout", asset: "voxygen.audio.sfx.navy.crew_shout", file: "assets/voxygen/audio/sfx/navy/crew_shout.ogg"),
-    (event: "SeaSerpentRoar", asset: "voxygen.audio.sfx.navy.serpent_roar", file: "assets/voxygen/audio/sfx/navy/serpent_roar.ogg"),
-    (event: "MermaidSong", asset: "voxygen.audio.sfx.navy.mermaid_song", file: "assets/voxygen/audio/sfx/navy/mermaid_song.ogg"),
-    (event: "GhostShipBell", asset: "voxygen.audio.sfx.navy.ghost_ship_bell", file: "assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg"),
-    (event: "PirateKingTheme", asset: "voxygen.audio.sfx.navy.pirate_king_theme", file: "assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg"),
-]
+// Sea sound events. All files are original synthesized OGG Vorbis.
+(
+    sounds: [
+        (
+            event: "CannonFire",
+            asset: "voxygen.audio.sfx.navy.cannon_fire",
+            file: "assets/voxygen/audio/sfx/navy/cannon_fire.ogg",
+            usage: "ship broadside cannon fire",
+        ),
+        (
+            event: "HullHit",
+            asset: "voxygen.audio.sfx.navy.hull_hit",
+            file: "assets/voxygen/audio/sfx/navy/hull_hit.ogg",
+            usage: "cannon ball hits the hull",
+        ),
+        (
+            event: "HullCreak",
+            asset: "voxygen.audio.sfx.navy.creak_wood",
+            file: "assets/voxygen/audio/sfx/navy/creak_wood.ogg",
+            usage: "wooden hull creak",
+        ),
+        (
+            event: "SailFlap",
+            asset: "voxygen.audio.sfx.navy.sail_flap",
+            file: "assets/voxygen/audio/sfx/navy/sail_flap.ogg",
+            usage: "sail flap in the wind",
+        ),
+        (
+            event: "WaterLapping",
+            asset: "voxygen.audio.sfx.navy.water_lapping",
+            file: "assets/voxygen/audio/sfx/navy/water_lapping.ogg",
+            usage: "water lapping at the hull",
+        ),
+        (
+            event: "CrewShout",
+            asset: "voxygen.audio.sfx.navy.crew_shout",
+            file: "assets/voxygen/audio/sfx/navy/crew_shout.ogg",
+            usage: "crew shout and orders",
+        ),
+        (
+            event: "SeaSerpentRoar",
+            asset: "voxygen.audio.sfx.navy.serpent_roar",
+            file: "assets/voxygen/audio/sfx/navy/serpent_roar.ogg",
+            usage: "sea serpent roar",
+        ),
+        (
+            event: "MermaidSong",
+            asset: "voxygen.audio.sfx.navy.mermaid_song",
+            file: "assets/voxygen/audio/sfx/navy/mermaid_song.ogg",
+            usage: "mermaid song",
+        ),
+        (
+            event: "GhostShipBell",
+            asset: "voxygen.audio.sfx.navy.ghost_ship_bell",
+            file: "assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg",
+            usage: "ghost ship bell",
+        ),
+        (
+            event: "PirateKingTheme",
+            asset: "voxygen.audio.sfx.navy.pirate_king_theme",
+            file: "assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg",
+            usage: "Pirate King theme",
+        ),
+        (
+            event: "CannonReload",
+            asset: "voxygen.audio.sfx.navy.cannon_reload",
+            file: "assets/voxygen/audio/sfx/navy/cannon_reload.ogg",
+            usage: "cannon reload ratchet and rammer",
+        ),
+        (
+            event: "WaveWash",
+            asset: "voxygen.audio.sfx.navy.wave_wash",
+            file: "assets/voxygen/audio/sfx/navy/wave_wash.ogg",
+            usage: "wave wash against the hull",
+        ),
+        (
+            event: "Rigging",
+            asset: "voxygen.audio.sfx.navy.rigging",
+            file: "assets/voxygen/audio/sfx/navy/rigging.ogg",
+            usage: "rope rigging and block creak",
+        ),
+        (
+            event: "BoardingClash",
+            asset: "voxygen.audio.sfx.navy.boarding_clash",
+            file: "assets/voxygen/audio/sfx/navy/boarding_clash.ogg",
+            usage: "steel and timber boarding clash",
+        ),
+        (
+            event: "PirateKingVoice",
+            asset: "voxygen.audio.sfx.navy.pirate_king_voice",
+            file: "assets/voxygen/audio/sfx/navy/pirate_king_voice.ogg",
+            usage: "Pirate King voice line",
+        ),
+        (
+            event: "GhostWhisper",
+            asset: "voxygen.audio.sfx.navy.ghost_whisper",
+            file: "assets/voxygen/audio/sfx/navy/ghost_whisper.ogg",
+            usage: "ghost ship whisper",
+        ),
+        (
+            event: "KrakenCall",
+            asset: "voxygen.audio.sfx.navy.kraken_call",
+            file: "assets/voxygen/audio/sfx/navy/kraken_call.ogg",
+            usage: "kraken deep call",
+        ),
+        (
+            event: "LeviathanCall",
+            asset: "voxygen.audio.sfx.navy.leviathan_call",
+            file: "assets/voxygen/audio/sfx/navy/leviathan_call.ogg",
+            usage: "leviathan horn call",
+        ),
+    ],
+)

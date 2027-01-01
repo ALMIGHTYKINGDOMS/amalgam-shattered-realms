@@ -841,6 +841,7 @@ impl ParticleMgr {
             | Outcome::RealmSpecialWindup { .. }
             | Outcome::RealmSpecialHit { .. }
             | Outcome::PortalHum { .. }
+            | Outcome::NavySfx { .. }
             | Outcome::LaserBeam { .. } => {},
         }
     }

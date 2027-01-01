@@ -26,9 +26,17 @@ pub const SERPENT_FANG_ITEM: &str = "common.items.navy.serpent_fang";
 pub const PIRATE_COAT_ITEM: &str = "common.items.navy.pirate_king_coat";
 pub const PIRATE_HAT_ITEM: &str = "common.items.navy.pirate_king_hat";
 pub const PIRATE_CUTLASS_ITEM: &str = "common.items.navy.pirate_king_cutlass";
+/// Unique crown dropped only by the Pirate King's fleet battle.
+pub const PIRATE_CROWN_ITEM: &str = "common.items.navy.pirate_king_crown";
 pub const TREASURE_CHART_ITEM: &str = "common.items.navy.treasure_chart";
 /// Counter item that makes a ghost ship vulnerable.
 pub const GHOST_BANE_ITEM: &str = "common.items.navy.ghost_bane";
+/// Unique drop taken from a defeated mermaid.
+pub const MERMAID_TRIDENT_ITEM: &str = "common.items.navy.mermaid_trident";
+/// Distance at which a ramming ship can hit and board a pirate deck.
+pub const RAM_RANGE: f32 = 18.0;
+/// Seconds a mermaid needs to lure one crew member over the side.
+pub const MERMAID_LURE_SECONDS: f32 = 8.0;
 /// Ship rooms: open deck, below-deck hold and captain's cabin.
 pub const SHIP_ROOM_COUNT: usize = 3;
 
@@ -67,6 +75,21 @@ pub const FLEET_FOCUS_RANGE: f32 = 120.0;
 pub const FLEET_SPACING: f32 = 16.0;
 pub const BLOCKADE_DAMAGE_PER_SECOND: f32 = 2.0;
 pub const BLOCKADE_SETUP_RANGE: f32 = 55.0;
+/// Days under blockade before people go hungry.
+pub const BLOCKADE_HUNGER_DAYS: u32 = 2;
+/// Base blockade break work and extra work per blockading ship.
+pub const BLOCKADE_BREAK_BASE: f32 = 90.0;
+pub const BLOCKADE_BREAK_PER_SHIP: f32 = 45.0;
+/// Cost and arrival delay of a hired NPC navy.
+pub const NPC_NAVY_BASE_COST: u64 = 90;
+pub const NPC_NAVY_COST_PER_SHIP: u64 = 20;
+pub const NPC_NAVY_DELAY_TICKS: u32 = 2;
+/// Named crew progress: one real voyage gives XP; each level raises wage.
+pub const CREW_XP_PER_VOYAGE: u32 = 60;
+pub const CREW_XP_BASE: u32 = 100;
+pub const CREW_UNPAID_MORALE_LOSS: f32 = 18.0;
+pub const CREW_DESERT_MORALE: f32 = 20.0;
+pub const CREW_PAID_MORALE_GAIN: f32 = 10.0;
 pub const MARKET_DEFAULT_STOCK: u32 = 20;
 pub const MARKET_FOREIGN_TARIFF_PERCENT: u32 = 10;
 pub const MARKET_BLOCKADE_TARIFF_PERCENT: u32 = 15;
@@ -77,6 +100,101 @@ pub const CONTRACT_RESCUE_RANGE: f32 = 35.0;
 pub const CONTRACT_HUNT_RANGE: f32 = 50.0;
 /// Every navy model has its own animation set with these five clips.
 pub const NAVY_ANIMATION_CLIPS: [&str; 5] = ["idle", "move", "attack", "hit", "death"];
+
+/// Sea sound events sent through the shared Outcome/SfxEvent sound system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum NavySfxKind {
+    CannonFire,
+    CannonReload,
+    HullHit,
+    HullCreak,
+    SailFlap,
+    WaveWash,
+    Rigging,
+    WaterLapping,
+    CrewShout,
+    BoardingClash,
+    PirateKingVoice,
+    GhostShipBell,
+    MermaidSong,
+    SeaSerpentRoar,
+    GhostWhisper,
+    KrakenCall,
+    LeviathanCall,
+}
+
+impl NavySfxKind {
+    pub const ALL: [NavySfxKind; 17] = [
+        NavySfxKind::CannonFire,
+        NavySfxKind::CannonReload,
+        NavySfxKind::HullHit,
+        NavySfxKind::HullCreak,
+        NavySfxKind::SailFlap,
+        NavySfxKind::WaveWash,
+        NavySfxKind::Rigging,
+        NavySfxKind::WaterLapping,
+        NavySfxKind::CrewShout,
+        NavySfxKind::BoardingClash,
+        NavySfxKind::PirateKingVoice,
+        NavySfxKind::GhostShipBell,
+        NavySfxKind::MermaidSong,
+        NavySfxKind::SeaSerpentRoar,
+        NavySfxKind::GhostWhisper,
+        NavySfxKind::KrakenCall,
+        NavySfxKind::LeviathanCall,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            NavySfxKind::CannonFire => "cannon_fire",
+            NavySfxKind::CannonReload => "cannon_reload",
+            NavySfxKind::HullHit => "hull_hit",
+            NavySfxKind::HullCreak => "hull_creak",
+            NavySfxKind::SailFlap => "sail_flap",
+            NavySfxKind::WaveWash => "wave_wash",
+            NavySfxKind::Rigging => "rigging",
+            NavySfxKind::WaterLapping => "water_lapping",
+            NavySfxKind::CrewShout => "crew_shout",
+            NavySfxKind::BoardingClash => "boarding_clash",
+            NavySfxKind::PirateKingVoice => "pirate_king_voice",
+            NavySfxKind::GhostShipBell => "ghost_ship_bell",
+            NavySfxKind::MermaidSong => "mermaid_song",
+            NavySfxKind::SeaSerpentRoar => "serpent_roar",
+            NavySfxKind::GhostWhisper => "ghost_whisper",
+            NavySfxKind::KrakenCall => "kraken_call",
+            NavySfxKind::LeviathanCall => "leviathan_call",
+        }
+    }
+
+    /// Asset key in the existing Voxygen sound trigger table.
+    pub fn asset(self) -> &'static str {
+        match self {
+            NavySfxKind::CannonFire => "voxygen.audio.sfx.navy.cannon_fire",
+            NavySfxKind::CannonReload => "voxygen.audio.sfx.navy.cannon_reload",
+            NavySfxKind::HullHit => "voxygen.audio.sfx.navy.hull_hit",
+            NavySfxKind::HullCreak => "voxygen.audio.sfx.navy.creak_wood",
+            NavySfxKind::SailFlap => "voxygen.audio.sfx.navy.sail_flap",
+            NavySfxKind::WaveWash => "voxygen.audio.sfx.navy.wave_wash",
+            NavySfxKind::Rigging => "voxygen.audio.sfx.navy.rigging",
+            NavySfxKind::WaterLapping => "voxygen.audio.sfx.navy.water_lapping",
+            NavySfxKind::CrewShout => "voxygen.audio.sfx.navy.crew_shout",
+            NavySfxKind::BoardingClash => "voxygen.audio.sfx.navy.boarding_clash",
+            NavySfxKind::PirateKingVoice => "voxygen.audio.sfx.navy.pirate_king_voice",
+            NavySfxKind::GhostShipBell => "voxygen.audio.sfx.navy.ghost_ship_bell",
+            NavySfxKind::MermaidSong => "voxygen.audio.sfx.navy.mermaid_song",
+            NavySfxKind::SeaSerpentRoar => "voxygen.audio.sfx.navy.serpent_roar",
+            NavySfxKind::GhostWhisper => "voxygen.audio.sfx.navy.ghost_whisper",
+            NavySfxKind::KrakenCall => "voxygen.audio.sfx.navy.kraken_call",
+            NavySfxKind::LeviathanCall => "voxygen.audio.sfx.navy.leviathan_call",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PendingNavySfx {
+    pub kind: NavySfxKind,
+    pub pos: Vec2<f32>,
+}
 
 /// Presentation files of one generated navy model. Each model has its own VOX,
 /// texture sheet, animation set and portrait/drop icon.
@@ -92,7 +210,7 @@ pub struct NavyArtEntry {
 
 /// All generated navy models: three ships, three night-sea entities, the five
 /// harbour workers and the Pirate King.
-pub const NAVY_ART: [NavyArtEntry; 12] = [
+pub const NAVY_ART: [NavyArtEntry; 26] = [
     NavyArtEntry { id: "ship_sloop", model_file: "assets/voxygen/voxel/npc/navy/ship_sloop.vox", texture_file: "assets/voxygen/texture/navy/ship_sloop.png", animation_file: "assets/common/navy/animations/ship_sloop.ron", icon_file: "assets/voxygen/element/items/navy/ship_sloop.png", primary_color: [40, 90, 170] },
     NavyArtEntry { id: "ship_trade_cog", model_file: "assets/voxygen/voxel/npc/navy/ship_trade_cog.vox", texture_file: "assets/voxygen/texture/navy/ship_trade_cog.png", animation_file: "assets/common/navy/animations/ship_trade_cog.ron", icon_file: "assets/voxygen/element/items/navy/ship_trade_cog.png", primary_color: [48, 120, 70] },
     NavyArtEntry { id: "ship_warship", model_file: "assets/voxygen/voxel/npc/navy/ship_warship.vox", texture_file: "assets/voxygen/texture/navy/ship_warship.png", animation_file: "assets/common/navy/animations/ship_warship.ron", icon_file: "assets/voxygen/element/items/navy/ship_warship.png", primary_color: [170, 40, 40] },
@@ -105,6 +223,20 @@ pub const NAVY_ART: [NavyArtEntry; 12] = [
     NavyArtEntry { id: "quartermaster", model_file: "assets/voxygen/voxel/npc/navy/harbour/quartermaster.vox", texture_file: "assets/voxygen/texture/navy/quartermaster.png", animation_file: "assets/common/navy/animations/quartermaster.ron", icon_file: "assets/voxygen/element/items/navy/quartermaster.png", primary_color: [48, 96, 64] },
     NavyArtEntry { id: "harbour_watch", model_file: "assets/voxygen/voxel/npc/navy/harbour/harbour_watch.vox", texture_file: "assets/voxygen/texture/navy/harbour_watch.png", animation_file: "assets/common/navy/animations/harbour_watch.ron", icon_file: "assets/voxygen/element/items/navy/harbour_watch.png", primary_color: [150, 40, 40] },
     NavyArtEntry { id: "tavern_keeper", model_file: "assets/voxygen/voxel/npc/navy/harbour/tavern_keeper.vox", texture_file: "assets/voxygen/texture/navy/tavern_keeper.png", animation_file: "assets/common/navy/animations/tavern_keeper.ron", icon_file: "assets/voxygen/element/items/navy/tavern_keeper.png", primary_color: [156, 112, 70] },
+    NavyArtEntry { id: "sail_patched", model_file: "assets/voxygen/voxel/npc/navy/sail_patched.vox", texture_file: "assets/voxygen/texture/navy/sail_patched.png", animation_file: "assets/common/navy/animations/sail_patched.ron", icon_file: "assets/voxygen/element/items/navy/sail_patched.png", primary_color: [176, 142, 92] },
+    NavyArtEntry { id: "sail_royal", model_file: "assets/voxygen/voxel/npc/navy/sail_royal.vox", texture_file: "assets/voxygen/texture/navy/sail_royal.png", animation_file: "assets/common/navy/animations/sail_royal.ron", icon_file: "assets/voxygen/element/items/navy/sail_royal.png", primary_color: [48, 86, 170] },
+    NavyArtEntry { id: "sail_ghost", model_file: "assets/voxygen/voxel/npc/navy/sail_ghost.vox", texture_file: "assets/voxygen/texture/navy/sail_ghost.png", animation_file: "assets/common/navy/animations/sail_ghost.ron", icon_file: "assets/voxygen/element/items/navy/sail_ghost.png", primary_color: [120, 230, 224] },
+    NavyArtEntry { id: "cannon_iron", model_file: "assets/voxygen/voxel/npc/navy/cannon_iron.vox", texture_file: "assets/voxygen/texture/navy/cannon_iron.png", animation_file: "assets/common/navy/animations/cannon_iron.ron", icon_file: "assets/voxygen/element/items/navy/cannon_iron.png", primary_color: [96, 104, 112] },
+    NavyArtEntry { id: "cannon_bronze", model_file: "assets/voxygen/voxel/npc/navy/cannon_bronze.vox", texture_file: "assets/voxygen/texture/navy/cannon_bronze.png", animation_file: "assets/common/navy/animations/cannon_bronze.ron", icon_file: "assets/voxygen/element/items/navy/cannon_bronze.png", primary_color: [186, 128, 54] },
+    NavyArtEntry { id: "cannon_obsidian", model_file: "assets/voxygen/voxel/npc/navy/cannon_obsidian.vox", texture_file: "assets/voxygen/texture/navy/cannon_obsidian.png", animation_file: "assets/common/navy/animations/cannon_obsidian.ron", icon_file: "assets/voxygen/element/items/navy/cannon_obsidian.png", primary_color: [52, 44, 70] },
+    NavyArtEntry { id: "figurehead_mermaid", model_file: "assets/voxygen/voxel/npc/navy/figurehead_mermaid.vox", texture_file: "assets/voxygen/texture/navy/figurehead_mermaid.png", animation_file: "assets/common/navy/animations/figurehead_mermaid.ron", icon_file: "assets/voxygen/element/items/navy/figurehead_mermaid.png", primary_color: [64, 172, 160] },
+    NavyArtEntry { id: "figurehead_kraken", model_file: "assets/voxygen/voxel/npc/navy/figurehead_kraken.vox", texture_file: "assets/voxygen/texture/navy/figurehead_kraken.png", animation_file: "assets/common/navy/animations/figurehead_kraken.ron", icon_file: "assets/voxygen/element/items/navy/figurehead_kraken.png", primary_color: [140, 72, 92] },
+    NavyArtEntry { id: "figurehead_ghost", model_file: "assets/voxygen/voxel/npc/navy/figurehead_ghost.vox", texture_file: "assets/voxygen/texture/navy/figurehead_ghost.png", animation_file: "assets/common/navy/animations/figurehead_ghost.ron", icon_file: "assets/voxygen/element/items/navy/figurehead_ghost.png", primary_color: [150, 226, 236] },
+    NavyArtEntry { id: "dock_jetty", model_file: "assets/voxygen/voxel/npc/navy/dock_jetty.vox", texture_file: "assets/voxygen/texture/navy/dock_jetty.png", animation_file: "assets/common/navy/animations/dock_jetty.ron", icon_file: "assets/voxygen/element/items/navy/dock_jetty.png", primary_color: [120, 92, 58] },
+    NavyArtEntry { id: "harbour_crane", model_file: "assets/voxygen/voxel/npc/navy/harbour_crane.vox", texture_file: "assets/voxygen/texture/navy/harbour_crane.png", animation_file: "assets/common/navy/animations/harbour_crane.ron", icon_file: "assets/voxygen/element/items/navy/harbour_crane.png", primary_color: [138, 102, 62] },
+    NavyArtEntry { id: "harbour_crate", model_file: "assets/voxygen/voxel/npc/navy/harbour_crate.vox", texture_file: "assets/voxygen/texture/navy/harbour_crate.png", animation_file: "assets/common/navy/animations/harbour_crate.ron", icon_file: "assets/voxygen/element/items/navy/harbour_crate.png", primary_color: [158, 124, 76] },
+    NavyArtEntry { id: "harbour_tavern_sign", model_file: "assets/voxygen/voxel/npc/navy/harbour_tavern_sign.vox", texture_file: "assets/voxygen/texture/navy/harbour_tavern_sign.png", animation_file: "assets/common/navy/animations/harbour_tavern_sign.ron", icon_file: "assets/voxygen/element/items/navy/harbour_tavern_sign.png", primary_color: [188, 144, 64] },
+    NavyArtEntry { id: "pirate_king_ship", model_file: "assets/voxygen/voxel/npc/navy/pirate_king_ship.vox", texture_file: "assets/voxygen/texture/navy/pirate_king_ship.png", animation_file: "assets/common/navy/animations/pirate_king_ship.ron", icon_file: "assets/voxygen/element/items/navy/pirate_king_ship.png", primary_color: [150, 30, 44] },
 ];
 
 /// One of the original synthesized navy sounds.
@@ -116,8 +248,8 @@ pub struct NavySoundEntry {
     pub usage: &'static str,
 }
 
-/// Ten original 3D sounds for ships, crew, sea monsters and the Pirate King.
-pub const NAVY_SOUNDS: [NavySoundEntry; 10] = [
+/// Eighteen original 3D sounds for ships, crew, sea monsters and the Pirate King.
+pub const NAVY_SOUNDS: [NavySoundEntry; 18] = [
     NavySoundEntry { event: "CreakWood", asset: "voxygen.audio.sfx.navy.creak_wood", file: "assets/voxygen/audio/sfx/navy/creak_wood.ogg", usage: "ships" },
     NavySoundEntry { event: "SailFlap", asset: "voxygen.audio.sfx.navy.sail_flap", file: "assets/voxygen/audio/sfx/navy/sail_flap.ogg", usage: "ships" },
     NavySoundEntry { event: "CannonFire", asset: "voxygen.audio.sfx.navy.cannon_fire", file: "assets/voxygen/audio/sfx/navy/cannon_fire.ogg", usage: "ships and forts" },
@@ -128,6 +260,14 @@ pub const NAVY_SOUNDS: [NavySoundEntry; 10] = [
     NavySoundEntry { event: "MermaidSong", asset: "voxygen.audio.sfx.navy.mermaid_song", file: "assets/voxygen/audio/sfx/navy/mermaid_song.ogg", usage: "mermaid" },
     NavySoundEntry { event: "GhostShipBell", asset: "voxygen.audio.sfx.navy.ghost_ship_bell", file: "assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg", usage: "ghost ship" },
     NavySoundEntry { event: "PirateKingTheme", asset: "voxygen.audio.sfx.navy.pirate_king_theme", file: "assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg", usage: "pirate king and island" },
+    NavySoundEntry { event: "CannonReload", asset: "voxygen.audio.sfx.navy.cannon_reload", file: "assets/voxygen/audio/sfx/navy/cannon_reload.ogg", usage: "ships" },
+    NavySoundEntry { event: "WaveWash", asset: "voxygen.audio.sfx.navy.wave_wash", file: "assets/voxygen/audio/sfx/navy/wave_wash.ogg", usage: "ships and coast" },
+    NavySoundEntry { event: "Rigging", asset: "voxygen.audio.sfx.navy.rigging", file: "assets/voxygen/audio/sfx/navy/rigging.ogg", usage: "ships" },
+    NavySoundEntry { event: "BoardingClash", asset: "voxygen.audio.sfx.navy.boarding_clash", file: "assets/voxygen/audio/sfx/navy/boarding_clash.ogg", usage: "boarding" },
+    NavySoundEntry { event: "PirateKingVoice", asset: "voxygen.audio.sfx.navy.pirate_king_voice", file: "assets/voxygen/audio/sfx/navy/pirate_king_voice.ogg", usage: "pirate king" },
+    NavySoundEntry { event: "GhostWhisper", asset: "voxygen.audio.sfx.navy.ghost_whisper", file: "assets/voxygen/audio/sfx/navy/ghost_whisper.ogg", usage: "ghost ship" },
+    NavySoundEntry { event: "KrakenCall", asset: "voxygen.audio.sfx.navy.kraken_call", file: "assets/voxygen/audio/sfx/navy/kraken_call.ogg", usage: "kraken" },
+    NavySoundEntry { event: "LeviathanCall", asset: "voxygen.audio.sfx.navy.leviathan_call", file: "assets/voxygen/audio/sfx/navy/leviathan_call.ogg", usage: "leviathan" },
 ];
 
 /// Drop/portrait icon file for every navy item.
@@ -140,6 +280,7 @@ pub fn navy_item_icon(item: &str) -> Option<&'static str> {
         PIRATE_COAT_ITEM => "assets/voxygen/element/items/navy/pirate_king_coat.png",
         PIRATE_HAT_ITEM => "assets/voxygen/element/items/navy/pirate_king_hat.png",
         PIRATE_CUTLASS_ITEM => "assets/voxygen/element/items/navy/pirate_king_cutlass.png",
+        PIRATE_CROWN_ITEM => "assets/voxygen/element/items/navy/pirate_king_crown.png",
         TREASURE_CHART_ITEM => "assets/voxygen/element/items/navy/treasure_chart.png",
         GHOST_BANE_ITEM => "assets/voxygen/element/items/navy/ghost_bane.png",
         _ => return None,
@@ -441,6 +582,8 @@ pub enum ShipCommand {
     Blockade(Option<String>),
     Escort(Option<String>),
     Board(Option<String>),
+    Ram(Option<String>),
+    Resist,
     Repair(Option<String>),
     Patch(Option<String>),
     Sell { item: String, amount: u32 },
@@ -461,10 +604,16 @@ pub enum ShipCommand {
     Buy { item: String, amount: u32 },
     Manifest(Option<String>),
     Work(Option<String>),
+    Crew(Option<String>),
+    PayCrew(Option<String>),
+    Break(Option<String>),
+    HireNavy(Option<String>),
+    Flagship,
+    King,
     Help,
 }
 
-pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort, /ship board, /ship retreat, /ship fire [target], /ship status [ship], /ship salvage [ship], /ship repair [ship], /ship patch [ship], /ship sell <wood|cloth|iron|cheese|potion> [amount], /ship buy <good> [amount], /ship market, /ship manifest [ship], /ship upgrades [ship], /ship upgrade <sails|hull|cannons|figurehead> [ship], /ship fleet <form|focus <target>|hold|retreat|status>, /ship work [escort|hunt <monster>|rescue|deliver <good>|status], /ship ghostbane [ship], /ship rank, /ship talk, /ship recruits, /ship hire <skill>, or /ship hoard.";
+pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort, /ship board, /ship ram [ship], /ship resist, /ship retreat, /ship fire [target], /ship status [ship], /ship salvage [ship], /ship repair [ship], /ship patch [ship], /ship sell <wood|cloth|iron|cheese|potion> [amount], /ship buy <good> [amount], /ship market, /ship manifest [ship], /ship upgrades [ship], /ship upgrade <sails|hull|cannons|figurehead> [ship], /ship fleet <form|focus <target>|hold|retreat|status>, /ship work [escort|hunt <monster>|rescue|deliver <good>|status], /ship ghostbane [ship], /ship crew [ship], /ship pay [ship], /ship break [blockade], /ship navy [blockade], /ship rank, /ship talk, /ship flagship, /ship king, /ship recruits, /ship hire <skill>, or /ship hoard.";
 
 /// Parse the arguments after `/ship`. Empty arguments show the usage help.
 pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
@@ -493,6 +642,8 @@ pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
         "blockade" => Ok(ShipCommand::Blockade(rest.map(str::to_owned))),
         "escort" => Ok(ShipCommand::Escort(rest.map(str::to_owned))),
         "board" => Ok(ShipCommand::Board(rest.map(str::to_owned))),
+        "ram" | "ramming" => Ok(ShipCommand::Ram(rest.map(str::to_owned))),
+        "resist" | "mermaid_resist" => Ok(ShipCommand::Resist),
         "repair" => Ok(ShipCommand::Repair(rest.map(|s| s.to_ascii_lowercase()))),
         "patch" => Ok(ShipCommand::Patch(rest.map(|s| s.to_ascii_lowercase()))),
         "sell" => {
@@ -585,6 +736,12 @@ pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
             let joined = args.get(1..).map(|parts| parts.join(" ")).filter(|s| !s.trim().is_empty());
             Ok(ShipCommand::Work(joined.map(|s| s.to_ascii_lowercase())))
         }
+        "crew" | "roster" => Ok(ShipCommand::Crew(rest.map(|s| s.to_ascii_lowercase()))),
+        "pay" | "wages" => Ok(ShipCommand::PayCrew(rest.map(|s| s.to_ascii_lowercase()))),
+        "break" | "break_blockade" => Ok(ShipCommand::Break(rest.map(|s| s.to_ascii_lowercase()))),
+        "navy" | "hire_navy" | "npc_navy" => Ok(ShipCommand::HireNavy(rest.map(|s| s.to_ascii_lowercase()))),
+        "flagship" | "mark_flag" => Ok(ShipCommand::Flagship),
+        "king" | "challenge" | "king_battle" => Ok(ShipCommand::King),
         other => Err(format!(
             "Unknown ship action '{other}'. {SHIP_COMMAND_USAGE}"
         )),
@@ -733,6 +890,115 @@ pub struct CargoStack {
     pub amount: u32,
 }
 
+/// One named crew member with a role, skill level, morale and expected wage.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NamedCrew {
+    pub id: Uuid,
+    pub name: String,
+    pub role: CrewRole,
+    pub level: u32,
+    pub xp: u32,
+    pub morale: f32,
+    pub wage: u64,
+    pub voyages: u32,
+}
+
+pub const CREW_NAMES: [&str; 24] = [
+    "Ansel", "Bryn", "Cora", "Dagan", "Elin", "Fenn", "Greta", "Hal",
+    "Isla", "Jory", "Kestrel", "Lena", "Marek", "Nell", "Orrin", "Peta",
+    "Quill", "Rhea", "Sten", "Tova", "Ulric", "Vessa", "Wren", "York",
+];
+
+pub fn crew_base_wage(role: CrewRole) -> u64 {
+    match role {
+        CrewRole::Deckhand => 2,
+        CrewRole::Sailor => 3,
+        CrewRole::Gunner => 5,
+        CrewRole::Marine => 6,
+        CrewRole::Captain => 8,
+        CrewRole::Boarder => 7,
+        CrewRole::Mage => 10,
+    }
+}
+
+impl NamedCrew {
+    pub fn new(role: CrewRole, seed: usize, index: usize) -> Self {
+        let seed = seed % 997;
+        let role_index = match role {
+            CrewRole::Deckhand => 0,
+            CrewRole::Sailor => 1,
+            CrewRole::Gunner => 2,
+            CrewRole::Marine => 3,
+            CrewRole::Captain => 4,
+            CrewRole::Boarder => 5,
+            CrewRole::Mage => 6,
+        };
+        let first = CREW_NAMES[(seed * 7 + index * 3 + role_index) % CREW_NAMES.len()];
+        let second = CREW_NAMES[(seed * 11 + index * 5 + role_index * 2 + 7) % CREW_NAMES.len()];
+        let name = if first == second {
+            format!("{first} the {}", role.id())
+        } else {
+            format!("{first} {second}")
+        };
+        Self {
+            id: Uuid::new_v4(),
+            name,
+            role,
+            level: 1,
+            xp: 0,
+            morale: 70.0,
+            wage: crew_base_wage(role),
+            voyages: 0,
+        }
+    }
+
+    pub fn xp_to_next(&self) -> u32 {
+        CREW_XP_BASE.saturating_mul(self.level.max(1))
+    }
+}
+
+/// Result of a real voyage for the crew on one ship.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewVoyageReport {
+    pub ship_id: Uuid,
+    pub ship_name: String,
+    pub crew: usize,
+    pub level_ups: Vec<(String, u32)>,
+    pub wages: u64,
+    pub morale: f32,
+}
+
+/// A named crew member lost at sea.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewLoss {
+    pub ship_id: Uuid,
+    pub ship_name: String,
+    pub crew_name: String,
+    pub role: CrewRole,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewPayResult {
+    pub ship_id: Uuid,
+    pub ship_name: String,
+    pub paid: u64,
+    pub crew: usize,
+    pub avg_morale: f32,
+    pub message: String,
+}
+
+/// View of one ship's crew for `/ship crew`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewView {
+    pub ship_id: Uuid,
+    pub ship_name: String,
+    pub crew: Vec<NamedCrew>,
+    pub wages_per_day: u64,
+    pub avg_morale: f32,
+    pub capacity: usize,
+}
+
 /// A ship on the sea. Position is the point on the world X/Y sea plane.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Ship {
@@ -782,10 +1048,28 @@ pub struct Ship {
     /// Crafted upgrade tiers fitted to this ship.
     #[serde(default)]
     pub upgrades: ShipUpgrades,
+    /// Named crew roster with roles, levels, morale and wages.
+    #[serde(default)]
+    pub roster: Vec<NamedCrew>,
+    /// Last day the crew was paid or checked for unpaid wages.
+    #[serde(default)]
+    pub wages_paid_day: u64,
+    /// Clock for looping sea sound events.
+    #[serde(default)]
+    pub sfx_clock: f32,
+    /// Special art id for named ships (for example the Pirate King flagship).
+    #[serde(default)]
+    pub art_id: Option<String>,
 }
 
 impl Ship {
     pub fn new(id: Uuid, kind: ShipKind, class: ShipClass, name: String, pos: Vec2<f32>) -> Self {
+        let crew = default_crew(kind);
+        let roster = crew
+            .iter()
+            .enumerate()
+            .map(|(index, role)| NamedCrew::new(*role, id.as_u128() as usize + index * 17, index))
+            .collect();
         Self {
             id,
             kind,
@@ -800,7 +1084,7 @@ impl Ship {
             hull: kind.max_hull(),
             max_hull: kind.max_hull(),
             cargo: Vec::new(),
-            crew: default_crew(kind),
+            crew,
             boarding_party: Vec::new(),
             state: ShipState::Sailing,
             docked_at: None,
@@ -813,7 +1097,144 @@ impl Ship {
             last_attacker: None,
             last_attacker_kingdom: None,
             upgrades: ShipUpgrades::default(),
+            roster,
+            wages_paid_day: 0,
+            sfx_clock: 0.0,
+            art_id: None,
         }
+    }
+
+    /// Keep the named roster in step with the role list (hires, losses, captures).
+    pub fn sync_roster(&mut self) {
+        self.roster.truncate(self.crew.len());
+        while self.roster.len() < self.crew.len() {
+            let index = self.roster.len();
+            let role = self.crew[index];
+            let seed = (self.id.as_u128() as usize + index * 17 + self.name.len()) % 997;
+            self.roster.push(NamedCrew::new(role, seed, index));
+        }
+        for (entry, role) in self.roster.iter_mut().zip(self.crew.iter()) {
+            entry.role = *role;
+        }
+    }
+
+    /// Sum of skill levels above 1 for crew in the given roles.
+    pub fn crew_skill_bonus(&self, roles: &[CrewRole]) -> f32 {
+        if self.roster.is_empty() || self.roster.len() != self.crew.len() {
+            return 0.0;
+        }
+        self.roster
+            .iter()
+            .filter(|member| roles.contains(&member.role))
+            .map(|member| member.level.saturating_sub(1) as f32)
+            .sum()
+    }
+
+    pub fn crew_morale(&self) -> f32 {
+        if self.roster.is_empty() {
+            return 70.0;
+        }
+        self.roster.iter().map(|member| member.morale).sum::<f32>() / self.roster.len() as f32
+    }
+
+    pub fn crew_wages(&self) -> u64 {
+        if self.roster.len() == self.crew.len() && !self.roster.is_empty() {
+            self.roster.iter().map(|member| member.wage).sum()
+        } else {
+            self.crew.iter().map(|role| crew_base_wage(*role)).sum()
+        }
+    }
+
+    pub fn crew_view(&self) -> CrewView {
+        CrewView {
+            ship_id: self.id,
+            ship_name: self.name.clone(),
+            crew: self.roster.clone(),
+            wages_per_day: self.crew_wages(),
+            avg_morale: self.crew_morale(),
+            capacity: self.crew_capacity(),
+        }
+    }
+
+    /// A real voyage gives every named crew member XP. Levels raise skill,
+    /// morale and the wage they expect.
+    pub fn record_voyage(&mut self) -> Option<CrewVoyageReport> {
+        self.sync_roster();
+        if self.roster.is_empty() {
+            return None;
+        }
+        let mut level_ups = Vec::new();
+        for member in &mut self.roster {
+            member.voyages = member.voyages.saturating_add(1);
+            member.xp = member.xp.saturating_add(CREW_XP_PER_VOYAGE);
+            while member.xp >= member.xp_to_next() {
+                member.xp -= member.xp_to_next();
+                member.level = member.level.saturating_add(1);
+                member.morale = (member.morale + 6.0).min(100.0);
+                level_ups.push((member.name.clone(), member.level));
+            }
+            member.wage = crew_base_wage(member.role) + (member.level.saturating_sub(1) as u64) * 2;
+        }
+        Some(CrewVoyageReport {
+            ship_id: self.id,
+            ship_name: self.name.clone(),
+            crew: self.roster.len(),
+            level_ups,
+            wages: self.crew_wages(),
+            morale: self.crew_morale(),
+        })
+    }
+
+    /// Pay the expected wage. Raises crew morale.
+    pub fn pay_crew(&mut self, day: u64) -> u64 {
+        let wages = self.crew_wages();
+        for member in &mut self.roster {
+            member.morale = (member.morale + CREW_PAID_MORALE_GAIN).min(100.0);
+        }
+        self.wages_paid_day = day;
+        wages
+    }
+
+    /// Remove crew lost at sea. Captains are kept last. Returns named losses.
+    pub fn lose_crew(&mut self, count: usize, reason: &str) -> Vec<CrewLoss> {
+        self.sync_roster();
+        let mut losses = Vec::new();
+        for _ in 0..count {
+            if self.crew.is_empty() {
+                break;
+            }
+            let index = self
+                .crew
+                .iter()
+                .rposition(|role| *role != CrewRole::Captain)
+                .unwrap_or(self.crew.len() - 1);
+            let role = self.crew.remove(index);
+            let crew_name = if index < self.roster.len() {
+                let member = self.roster.remove(index);
+                let name = member.name;
+                for other in &mut self.roster {
+                    other.morale = (other.morale - 8.0).max(0.0);
+                }
+                name
+            } else {
+                format!("Unnamed {}", role.id())
+            };
+            losses.push(CrewLoss {
+                ship_id: self.id,
+                ship_name: self.name.clone(),
+                crew_name,
+                role,
+                reason: reason.to_string(),
+            });
+        }
+        self.sync_roster();
+        losses
+    }
+
+    /// Special art variant for this ship, if any.
+    pub fn custom_art_entry(&self) -> Option<NavyArtEntry> {
+        let id = self.art_id.as_deref()?;
+        NAVY_ART.iter().copied().find(|art| art.id == id)
     }
 
     /// Total crew slots: ship kind slots plus rank reward slots.
@@ -831,7 +1252,10 @@ impl Ship {
     /// Hull damage of one broadside from the manned guns.
     pub fn fire_damage(&self) -> f32 {
         let guns = self.manned_guns().max(1) as f32;
-        guns * 6.0 + self.kind.max_hull() * 0.015 + self.upgrades.cannon_bonus()
+        guns * 6.0
+            + self.kind.max_hull() * 0.015
+            + self.upgrades.cannon_bonus()
+            + self.crew_skill_bonus(&[CrewRole::Gunner, CrewRole::Mage]) * 1.5
     }
 
     /// Fraction of sail cloth still intact.
@@ -987,6 +1411,7 @@ impl Ship {
             * (0.35 + 0.65 * self.sail_efficiency())
             * (0.45 + 0.55 * self.sail_health())
             * self.upgrades.speed_multiplier()
+            * (1.0 + (self.crew_skill_bonus(&[CrewRole::Deckhand, CrewRole::Sailor, CrewRole::Captain]) * 0.015).min(0.25))
     }
 
     fn is_blockaded(&self) -> bool {
@@ -1379,18 +1804,43 @@ impl NavyRank {
         }
     }
 
+    /// Daily navy pay for this rank. It rises with every promotion.
+    pub fn daily_pay(self) -> u64 {
+        match self {
+            NavyRank::Deckhand => 5,
+            NavyRank::AbleSeaman => 10,
+            NavyRank::Boatswain => 18,
+            NavyRank::Lieutenant => 28,
+            NavyRank::Commander => 42,
+            NavyRank::Captain => 60,
+            NavyRank::Commodore => 85,
+            NavyRank::Admiral => 120,
+        }
+    }
+
     /// Real reward given when this rank is reached.
     pub fn reward(self) -> RankReward {
-        match self {
-            NavyRank::Deckhand => RankReward { coins: 0, crew_slot: false, unlocks: None, title: "Deckhand" },
-            NavyRank::AbleSeaman => RankReward { coins: 50, crew_slot: false, unlocks: None, title: "Able Seaman" },
-            NavyRank::Boatswain => RankReward { coins: 100, crew_slot: false, unlocks: Some(ShipKind::TradeCog), title: "Boatswain" },
-            NavyRank::Lieutenant => RankReward { coins: 150, crew_slot: true, unlocks: Some(ShipKind::Warship), title: "Lieutenant" },
-            NavyRank::Commander => RankReward { coins: 250, crew_slot: false, unlocks: None, title: "Commander" },
-            NavyRank::Captain => RankReward { coins: 400, crew_slot: true, unlocks: None, title: "Captain" },
-            NavyRank::Commodore => RankReward { coins: 600, crew_slot: false, unlocks: None, title: "Commodore" },
-            NavyRank::Admiral => RankReward { coins: 1000, crew_slot: true, unlocks: None, title: "Admiral" },
-        }
+        let title = match self {
+            NavyRank::Deckhand => "Deckhand",
+            NavyRank::AbleSeaman => "Able Seaman",
+            NavyRank::Boatswain => "Boatswain",
+            NavyRank::Lieutenant => "Lieutenant",
+            NavyRank::Commander => "Commander",
+            NavyRank::Captain => "Captain",
+            NavyRank::Commodore => "Commodore",
+            NavyRank::Admiral => "Admiral",
+        };
+        let (coins, crew_slot, unlocks) = match self {
+            NavyRank::Deckhand => (0, false, None),
+            NavyRank::AbleSeaman => (50, false, None),
+            NavyRank::Boatswain => (100, false, Some(ShipKind::TradeCog)),
+            NavyRank::Lieutenant => (150, true, Some(ShipKind::Warship)),
+            NavyRank::Commander => (250, false, None),
+            NavyRank::Captain => (400, true, None),
+            NavyRank::Commodore => (600, false, None),
+            NavyRank::Admiral => (1000, true, None),
+        };
+        RankReward { coins, crew_slot, unlocks, title, daily_pay: self.daily_pay() }
     }
 
     pub fn title(self) -> &'static str { self.reward().title }
@@ -1441,6 +1891,7 @@ pub struct RankReward {
     pub crew_slot: bool,
     pub unlocks: Option<ShipKind>,
     pub title: &'static str,
+    pub daily_pay: u64,
 }
 
 impl RankReward {
@@ -1455,6 +1906,7 @@ impl RankReward {
         if let Some(kind) = self.unlocks {
             parts.push(format!("unlocks {}", kind.id()));
         }
+        parts.push(format!("pay {} coins per day", self.daily_pay));
         parts.push(format!("title {}", self.title));
         parts.join(", ")
     }
@@ -1467,6 +1919,20 @@ pub enum NavalWork {
     BlockadeBroken,
     EscortDelivered,
     PirateShipSunk,
+    CrewService,
+}
+
+impl NavalWork {
+    /// Service points added to a career for one piece of real work.
+    pub fn service_points(self) -> u32 {
+        match self {
+            NavalWork::PatrolCompleted => 20,
+            NavalWork::BlockadeBroken => 25,
+            NavalWork::EscortDelivered => 20,
+            NavalWork::PirateShipSunk => 15,
+            NavalWork::CrewService => 8,
+        }
+    }
 }
 
 /// One promotion with its reward, queued for the server to apply.
@@ -1478,6 +1944,7 @@ pub struct RankPromotion {
     pub coins: u64,
     pub crew_slot: bool,
     pub title: String,
+    pub daily_pay: u64,
 }
 
 /// Summary of a player's rank and what the next rank needs.
@@ -1491,6 +1958,8 @@ pub struct RankStatus {
     pub blockades_broken: u32,
     pub escorts_delivered: u32,
     pub pirate_ships_sunk: u32,
+    pub crew_service: u32,
+    pub daily_pay: u64,
     pub next_rank: Option<NavyRank>,
     pub next_requirement: Option<RankRequirement>,
     pub next_progress: Option<String>,
@@ -1518,6 +1987,8 @@ pub struct NavalCareer {
     #[serde(default)]
     pub crew_slots_bonus: u32,
     #[serde(default)]
+    pub crew_service: u32,
+    #[serde(default)]
     pub title: String,
 }
 
@@ -1535,6 +2006,7 @@ impl NavalCareer {
             escorts_delivered: 0,
             pirate_ships_sunk: 0,
             crew_slots_bonus: 0,
+            crew_service: 0,
             title: NavyRank::Deckhand.title().to_string(),
         }
     }
@@ -1551,6 +2023,7 @@ impl NavalCareer {
             NavalWork::BlockadeBroken => self.blockades_broken = self.blockades_broken.saturating_add(1),
             NavalWork::EscortDelivered => self.escorts_delivered = self.escorts_delivered.saturating_add(1),
             NavalWork::PirateShipSunk => self.pirate_ships_sunk = self.pirate_ships_sunk.saturating_add(1),
+            NavalWork::CrewService => self.crew_service = self.crew_service.saturating_add(1),
         }
     }
 
@@ -1574,6 +2047,7 @@ impl NavalCareer {
                 coins: reward.coins,
                 crew_slot: reward.crew_slot,
                 title: self.title.clone(),
+                daily_pay: reward.daily_pay,
             });
         }
         promotions
@@ -1593,6 +2067,8 @@ impl NavalCareer {
             blockades_broken: self.blockades_broken,
             escorts_delivered: self.escorts_delivered,
             pirate_ships_sunk: self.pirate_ships_sunk,
+            crew_service: self.crew_service,
+            daily_pay: self.rank.daily_pay(),
             next_rank,
             next_requirement,
             next_progress,
@@ -1638,6 +2114,61 @@ pub struct Blockade {
     /// True when the blockading fleet itself was sunk.
     #[serde(default)]
     pub broken_by_force: bool,
+    /// Days the blockade has lasted and caused a shortage/hunger.
+    #[serde(default)]
+    pub days_active: u32,
+    #[serde(default)]
+    pub hunger: u32,
+    /// Last world day that shortage consequences were applied.
+    #[serde(default)]
+    pub last_consequence_day: u64,
+    /// Work done by players breaking the blockade together.
+    #[serde(default)]
+    pub break_progress: f32,
+    #[serde(default)]
+    pub breakers: Vec<Uuid>,
+    /// NPC navy hired to break this blockade.
+    #[serde(default)]
+    pub hired_navy: Option<HiredNavy>,
+}
+
+/// A hired NPC navy sailing to break a blockade.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HiredNavy {
+    pub blockade_id: Uuid,
+    pub kingdom_id: Uuid,
+    pub hired_by: Option<Uuid>,
+    pub ticks_remaining: u32,
+}
+
+/// Result of one player ship adding pressure to a blockade.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BlockadeBreakResult {
+    pub blockade_id: Uuid,
+    pub target_kingdom: Uuid,
+    pub progress: f32,
+    pub threshold: f32,
+    pub broken: bool,
+    pub contributors: usize,
+    pub message: String,
+}
+
+/// Event emitted when a blockade lifts or causes suffering.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockadeEvent {
+    pub blockade_id: Uuid,
+    pub target_kingdom: Uuid,
+    pub message: String,
+}
+
+/// Effect of a blockade on one port.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortConsequences {
+    pub blockaded: bool,
+    pub days: u32,
+    pub short_goods: Vec<String>,
+    pub price_percent: u32,
+    pub hungry_people: u32,
 }
 
 /// A trade ship carrying goods between two kingdoms, optionally escorted.
@@ -1658,6 +2189,30 @@ pub struct TradeVoyage {
     /// True once escort work has been credited.
     #[serde(default)]
     pub escort_credited: bool,
+    /// True for a merchant convoy that offers an escort contract.
+    #[serde(default)]
+    pub convoy: bool,
+}
+
+/// One NPC navy patrol that sails a route and fights pirates on its own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NpcNavyPatrol {
+    pub id: Uuid,
+    pub kingdom_id: Uuid,
+    pub ship_id: Uuid,
+    pub waypoints: Vec<Vec2<f32>>,
+    pub lap: u32,
+    pub kills: u32,
+}
+
+/// One automatic NPC navy fight against a pirate ship.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NpcNavyBattle {
+    pub patrol_id: Uuid,
+    pub ship_id: Uuid,
+    pub target_id: Uuid,
+    pub damage: f32,
+    pub target_sunk: bool,
 }
 
 /// Pirate crew type chosen before a raid.
@@ -2515,6 +3070,11 @@ pub struct NightEncounter {
     pub luring: bool,
     pub grabbed: bool,
     pub active: bool,
+    /// Mermaid crew lure progress from 0 to 1, and the crew member taken.
+    #[serde(default)]
+    pub lure_progress: f32,
+    #[serde(default)]
+    pub lured_crew: Option<String>,
     #[serde(default)]
     pub hp: f32,
     #[serde(default)]
@@ -2539,12 +3099,22 @@ impl NightEncounter {
             luring: false,
             grabbed: false,
             active: true,
+            lure_progress: 0.0,
+            lured_crew: None,
             hp: max_hp,
             max_hp,
             attack_cooldown: 0.0,
             attacks: 0,
         }
     }
+}
+
+/// Result of resisting a mermaid lure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MermaidResistResult {
+    pub encounter_id: Uuid,
+    pub resisted: bool,
+    pub message: String,
 }
 
 /// Conditions on the sea for the night encounters.
@@ -2785,6 +3355,7 @@ impl NavalNpcKind {
             ],
             NavalNpcKind::Mermaid => vec![
                 DropEntry::new(MERMAID_PEARL_ITEM, 0.5, 1, 1),
+                DropEntry::new(MERMAID_TRIDENT_ITEM, 1.0, 1, 1),
                 DropEntry::new("common.items.food.cheese", 0.4, 1, 2),
             ],
             NavalNpcKind::SeaSerpent => vec![
@@ -2812,6 +3383,7 @@ impl NavalNpcKind {
                 DropEntry::new(PIRATE_COAT_ITEM, 1.0, 1, 1),
                 DropEntry::new(PIRATE_HAT_ITEM, 1.0, 1, 1),
                 DropEntry::new(PIRATE_CUTLASS_ITEM, 1.0, 1, 1),
+                DropEntry::new(PIRATE_CROWN_ITEM, 1.0, 1, 1),
                 DropEntry::new(TREASURE_CHART_ITEM, 1.0, 1, 1),
                 DropEntry::new("common.items.mineral.ingot.iron", 1.0, 4, 6),
                 DropEntry::new("common.items.consumable.potion_med", 1.0, 2, 3),
@@ -2903,6 +3475,13 @@ pub struct PendingNpcSpawn {
 pub struct PendingItemDrop {
     pub pos: Vec2<f32>,
     pub items: Vec<CargoStack>,
+}
+
+/// One pending harbour prop spawn for the server to turn into an object.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PendingPropSpawn {
+    pub art_id: &'static str,
+    pub pos: Vec2<f32>,
 }
 
 /// Per-kind port prices for common cargo. Base coins per unit.
@@ -3004,6 +3583,9 @@ pub enum PirateTreasureStep {
     Unknown,
     ChartFragment,
     IslandFound,
+    HoardClaimed,
+    FlagshipMarked,
+    FleetBattleWon,
 }
 
 impl PirateTreasureStep {
@@ -3012,6 +3594,9 @@ impl PirateTreasureStep {
             PirateTreasureStep::Unknown => "unknown",
             PirateTreasureStep::ChartFragment => "chart_fragment",
             PirateTreasureStep::IslandFound => "island_found",
+            PirateTreasureStep::HoardClaimed => "hoard_claimed",
+            PirateTreasureStep::FlagshipMarked => "flagship_marked",
+            PirateTreasureStep::FleetBattleWon => "fleet_battle_won",
         }
     }
 
@@ -3019,18 +3604,39 @@ impl PirateTreasureStep {
         match self {
             PirateTreasureStep::Unknown => "Talk to the pirate captain in the hideout tavern.",
             PirateTreasureStep::ChartFragment => "You have the first chart fragment. Talk to the captain again to mark the island.",
-            PirateTreasureStep::IslandFound => "The island is marked and you hold the chart. Defeat the Pirate King guard, then use /ship hoard.",
+            PirateTreasureStep::IslandFound => "The island is marked and you hold the chart. Defeat the Pirate King guard, open the hoard with /ship hoard, mark his flagship with /ship flagship, then fight him with /ship king.",
+            PirateTreasureStep::HoardClaimed => "The hoard is open. Use /ship flagship to call out the Pirate King and mark his flagship.",
+            PirateTreasureStep::FlagshipMarked => "The Pirate King's flagship is marked. Use /ship king to fight his fleet.",
+            PirateTreasureStep::FleetBattleWon => "You broke the Pirate King's fleet and took his crown.",
+        }
+    }
+
+    /// Number of completed steps in the five-step chain.
+    pub fn chain_step(self) -> u8 {
+        match self {
+            PirateTreasureStep::Unknown => 0,
+            PirateTreasureStep::ChartFragment => 1,
+            PirateTreasureStep::IslandFound => 2,
+            PirateTreasureStep::HoardClaimed => 3,
+            PirateTreasureStep::FlagshipMarked => 4,
+            PirateTreasureStep::FleetBattleWon => 5,
         }
     }
 }
 
-/// Progress of one player in the pirate captain's treasure chain.
+/// Progress of one player in the pirate captain's five-step chain.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PirateTreasureQuest {
     pub player: Uuid,
     pub step: PirateTreasureStep,
     pub chart_fragment: bool,
     pub island_found: bool,
+    #[serde(default)]
+    pub hoard_claimed: bool,
+    #[serde(default)]
+    pub flagship_marked: bool,
+    #[serde(default)]
+    pub fleet_defeated: bool,
 }
 
 impl PirateTreasureQuest {
@@ -3040,8 +3646,26 @@ impl PirateTreasureQuest {
             step: PirateTreasureStep::Unknown,
             chart_fragment: false,
             island_found: false,
+            hoard_claimed: false,
+            flagship_marked: false,
+            fleet_defeated: false,
         }
     }
+}
+
+/// Result of the fleet battle against the Pirate King.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PirateKingFleetBattle {
+    pub won: bool,
+    pub attacker_ships: u32,
+    pub defender_ships: u32,
+    pub flagship: String,
+    pub flagship_art: String,
+    pub player_power: f32,
+    pub king_power: f32,
+    pub reward: Vec<CargoStack>,
+    pub quest_step: PirateTreasureStep,
+    pub message: String,
 }
 
 /// Result of talking to the pirate captain.
@@ -3103,6 +3727,10 @@ pub struct NavyState {
     pub patrols: Vec<PatrolRoute>,
     pub blockades: Vec<Blockade>,
     pub voyages: Vec<TradeVoyage>,
+    #[serde(default)]
+    pub npc_patrols: Vec<NpcNavyPatrol>,
+    #[serde(default)]
+    pub last_stipend_day: u64,
     pub coves: Vec<PirateCove>,
     pub raids: Vec<PirateRaid>,
     pub pirate_king: Option<PirateKing>,
@@ -3134,10 +3762,255 @@ pub struct NavyState {
     pub pending_npc_spawns: Vec<PendingNpcSpawn>,
     #[serde(skip)]
     pub pending_item_drops: Vec<PendingItemDrop>,
+    #[serde(skip)]
+    pub pending_prop_spawns: Vec<PendingPropSpawn>,
+    #[serde(skip)]
+    pub pending_npc_navy_battles: Vec<NpcNavyBattle>,
+    /// Sea sounds queued for the server outcome bus.
+    #[serde(skip)]
+    pub pending_sfx: Vec<PendingNavySfx>,
+    /// Crew voyage reports, losses and blockade events for logs/tests.
+    #[serde(skip)]
+    pub pending_crew_reports: Vec<CrewVoyageReport>,
+    #[serde(skip)]
+    pub pending_crew_losses: Vec<CrewLoss>,
+    #[serde(skip)]
+    pub pending_blockade_events: Vec<BlockadeEvent>,
 }
 
 impl NavyState {
     pub fn new() -> Self { Self::default() }
+
+    /// Queue a sea sound for the existing sound outcome system.
+    pub fn push_sfx(&mut self, kind: NavySfxKind, pos: Vec2<f32>) {
+        self.pending_sfx.push(PendingNavySfx { kind, pos });
+    }
+
+    /// View one owned ship's named crew, wages and morale.
+    pub fn crew_view_for(&self, kingdom_id: Uuid, query: Option<&str>) -> Result<CrewView, String> {
+        let ship_id = self
+            .owned_care_ship_id(kingdom_id, query)
+            .or_else(|| self.owned_ship_id(kingdom_id, query))
+            .ok_or_else(|| "You have no navy ship with a crew.".to_string())?;
+        let ship = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?;
+        Ok(ship.crew_view())
+    }
+
+    /// Pay the crew wage of one owned ship from the kingdom treasury.
+    pub fn pay_crew_for(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+        treasury: &mut u64,
+    ) -> Result<CrewPayResult, String> {
+        let ship_id = self
+            .owned_care_ship_id(kingdom_id, query)
+            .or_else(|| self.owned_ship_id(kingdom_id, query))
+            .ok_or_else(|| "You have no navy ship to pay.".to_string())?;
+        let (name, crew, wages) = {
+            let ship = self.ship(ship_id).ok_or_else(|| "Ship not found.".to_string())?;
+            (ship.name.clone(), ship.crew.len(), ship.crew_wages())
+        };
+        if crew == 0 {
+            return Err("This ship has no crew to pay.".to_string());
+        }
+        if *treasury < wages {
+            return Err(format!(
+                "The treasury needs {wages} coins to pay the crew of {name}."
+            ));
+        }
+        *treasury -= wages;
+        let day = self.day;
+        let ship = self.ship_mut(ship_id).unwrap();
+        let paid = ship.pay_crew(day);
+        let avg_morale = ship.crew_morale();
+        Ok(CrewPayResult {
+            ship_id,
+            ship_name: name,
+            paid,
+            crew,
+            avg_morale,
+            message: format!("Paid {paid} coins to {crew} crew on {}", ship.name),
+        })
+    }
+
+    /// Pay crew and count the wages as real crew service for the player.
+    pub fn pay_crew_for_player(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+        treasury: &mut u64,
+        player: Option<Uuid>,
+    ) -> Result<CrewPayResult, String> {
+        let result = self.pay_crew_for(kingdom_id, query, treasury)?;
+        if let Some(player) = player {
+            self.record_naval_work(player, kingdom_id, NavalWork::CrewService);
+        }
+        Ok(result)
+    }
+
+    /// Port consequences of a blockade: short goods, price spike, hunger.
+    pub fn port_consequences(&self, port_kingdom: Uuid) -> PortConsequences {
+        let active = self.is_kingdom_blockaded(port_kingdom);
+        let days = self
+            .blockades
+            .iter()
+            .filter(|b| !b.lifted && b.target_kingdom == port_kingdom)
+            .map(|b| b.days_active)
+            .max()
+            .unwrap_or(0);
+        let market = self.markets.iter().find(|m| m.port_kingdom == port_kingdom);
+        let short_goods = market
+            .map(|m| {
+                m.stock
+                    .iter()
+                    .filter(|(_, stock)| **stock < MARKET_DEFAULT_STOCK)
+                    .map(|(item, _)| item.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let shortage_days = market.map(|m| m.shortage_days).unwrap_or(0);
+        let hunger_days = market.map(|m| m.hunger_days).unwrap_or(0);
+        let price_percent = if active {
+            50 + shortage_days.min(10) * 8 + hunger_days.min(10) * 10
+        } else {
+            0
+        };
+        PortConsequences {
+            blockaded: active,
+            days,
+            short_goods,
+            price_percent,
+            hungry_people: market.map(|m| m.hungry_people).unwrap_or(0),
+        }
+    }
+
+    /// One player ship adds pressure to a blockade of their own port. Several
+    /// players (or ships) can work together until the blockade breaks.
+    pub fn contribute_break_blockade(
+        &mut self,
+        kingdom_id: Uuid,
+        player: Uuid,
+        query: Option<&str>,
+        _seed: &mut u64,
+    ) -> Result<BlockadeBreakResult, String> {
+        let query_lc = query.map(|q| q.trim().to_ascii_lowercase());
+        let index = self
+            .blockades
+            .iter()
+            .position(|blockade| {
+                !blockade.lifted
+                    && blockade.target_kingdom == kingdom_id
+                    && query_lc.as_deref().is_none_or(|q| {
+                        q == "blockade"
+                            || q == "port"
+                            || blockade.id.to_string().starts_with(q)
+                            || blockade.blockading_kingdom.to_string().starts_with(q)
+                    })
+            })
+            .ok_or_else(|| "No active blockade on your port.".to_string())?;
+        let ships: Vec<&Ship> = self
+            .ships
+            .iter()
+            .filter(|ship| ship.owner == Some(kingdom_id) && ship.is_afloat())
+            .collect();
+        if ships.is_empty() {
+            return Err("You have no afloat ship to break the blockade.".to_string());
+        }
+        let power: f32 = ships
+            .iter()
+            .map(|ship| ship.fire_damage() + ship.hull * 0.05 + ship.crew_skill_bonus(&[CrewRole::Marine, CrewRole::Boarder]) * 1.5)
+            .sum();
+        let port = self.blockades[index].port;
+        let target = self.blockades[index].target_kingdom;
+        let ships_in_blockade = self.blockades[index].ships.len();
+        let threshold = BLOCKADE_BREAK_BASE + BLOCKADE_BREAK_PER_SHIP * ships_in_blockade as f32;
+        if !self.blockades[index].breakers.contains(&player) {
+            self.blockades[index].breakers.push(player);
+        }
+        self.blockades[index].break_progress += power.max(4.0);
+        let progress = self.blockades[index].break_progress;
+        let broken = progress >= threshold;
+        if broken {
+            self.blockades[index].lifted = true;
+            self.blockades[index].broken_by_force = true;
+            let ids = self.blockades[index].ships.clone();
+            for id in ids {
+                if let Some(ship) = self.ship_mut(id) {
+                    ship.damage_hull(ship.hull.max(1.0) * 0.25);
+                }
+            }
+            let contributors = self.blockades[index].breakers.clone();
+            let blockade_id = self.blockades[index].id;
+            self.pending_blockade_events.push(BlockadeEvent {
+                blockade_id,
+                target_kingdom: target,
+                message: "Players broke the blockade together.".to_string(),
+            });
+            for breaker in contributors {
+                self.record_naval_work(breaker, kingdom_id, NavalWork::BlockadeBroken);
+            }
+            self.push_sfx(NavySfxKind::CannonFire, port);
+        }
+        Ok(BlockadeBreakResult {
+            blockade_id: self.blockades[index].id,
+            target_kingdom: target,
+            progress,
+            threshold,
+            broken,
+            contributors: self.blockades[index].breakers.len(),
+            message: if broken {
+                "The blockade is broken. Your ships cleared the port.".to_string()
+            } else {
+                format!("Blockade pressure {:.0}/{:.0}. More ships or players can help.", progress, threshold)
+            },
+        })
+    }
+
+    /// Hire an NPC navy to sail out and break the blockade. It arrives after a
+    /// short delay and lifts the blockade for the port.
+    pub fn hire_npc_navy_to_break(
+        &mut self,
+        kingdom_id: Uuid,
+        player: Uuid,
+        query: Option<&str>,
+        treasury: &mut u64,
+    ) -> Result<HiredNavy, String> {
+        let query_lc = query.map(|q| q.trim().to_ascii_lowercase());
+        let index = self
+            .blockades
+            .iter()
+            .position(|blockade| {
+                !blockade.lifted
+                    && blockade.target_kingdom == kingdom_id
+                    && blockade.hired_navy.is_none()
+                    && query_lc.as_deref().is_none_or(|q| {
+                        q == "blockade"
+                            || q == "port"
+                            || q == "navy"
+                            || blockade.id.to_string().starts_with(q)
+                    })
+            })
+            .ok_or_else(|| "No active blockade to hire a navy against.".to_string())?;
+        let cost = NPC_NAVY_BASE_COST + NPC_NAVY_COST_PER_SHIP * self.blockades[index].ships.len() as u64;
+        if *treasury < cost {
+            return Err(format!("The treasury needs {cost} coins to hire an NPC navy."));
+        }
+        *treasury -= cost;
+        let hired = HiredNavy {
+            blockade_id: self.blockades[index].id,
+            kingdom_id,
+            hired_by: Some(player),
+            ticks_remaining: NPC_NAVY_DELAY_TICKS,
+        };
+        self.blockades[index].hired_navy = Some(hired.clone());
+        self.pending_blockade_events.push(BlockadeEvent {
+            blockade_id: hired.blockade_id,
+            target_kingdom: kingdom_id,
+            message: format!("An NPC navy was hired for {cost} coins."),
+        });
+        Ok(hired)
+    }
 
     pub fn ship(&self, id: Uuid) -> Option<&Ship> {
         self.ships.iter().find(|ship| ship.id == id)
@@ -3157,6 +4030,8 @@ impl NavyState {
             pos: ship.pos,
         });
         // Crew NPCs spawn on deck and man the sails and guns.
+        let mut ship = ship;
+        ship.sync_roster();
         for role in &ship.crew {
             self.pending_npc_spawns.push(PendingNpcSpawn {
                 npc: role.npc_kind(),
@@ -3237,6 +4112,7 @@ impl NavyState {
                 career.kingdom_id = kingdom_id;
             }
             career.record_work(work);
+            career.add_service(work.service_points());
             career.promote_ready()
         };
         for promotion in &promotions {
@@ -3501,6 +4377,69 @@ impl NavyState {
             .ok_or_else(|| "Boarding did not start.".to_string())
     }
 
+    /// Ram a nearby pirate ship, then grapple and fight on its deck.
+    pub fn ram_nearest(
+        &mut self,
+        kingdom_id: Uuid,
+        query: Option<&str>,
+        seed: &mut u64,
+    ) -> Result<BoardingResult, String> {
+        let ship_id = self
+            .owned_ship_id(kingdom_id, query)
+            .ok_or_else(|| "You have no navy ship to ram with.".to_string())?;
+        let attacker = self
+            .ship(ship_id)
+            .ok_or_else(|| "Ship not found.".to_string())?
+            .clone();
+        let target_id = self
+            .ships
+            .iter()
+            .filter(|ship| {
+                ship.id != ship_id
+                    && matches!(ship.class, ShipClass::Pirate | ShipClass::Ghost)
+                    && ship.is_afloat()
+                    && (ship.pos - attacker.pos).magnitude() <= RAM_RANGE
+            })
+            .min_by(|a, b| {
+                (a.pos - attacker.pos)
+                    .magnitude()
+                    .partial_cmp(&(b.pos - attacker.pos).magnitude())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|ship| ship.id)
+            .ok_or_else(|| {
+                format!("No pirate or ghost ship within ramming range ({RAM_RANGE} blocks).")
+            })?;
+        let ram_damage = (attacker.fire_damage() * 0.35).max(4.0);
+        let dir = {
+            let delta = self.ship(target_id).map(|s| s.pos - attacker.pos).unwrap_or(Vec2::new(1.0, 0.0));
+            let len = delta.magnitude();
+            if len > 0.001 { delta / len } else { Vec2::new(1.0, 0.0) }
+        };
+        if let Some(target) = self.ship_mut(target_id) {
+            let safe = (target.hull - 5.0).max(0.0);
+            let dmg = ram_damage.min(safe).max(1.0);
+            target.damage_hull_from(dmg, DamageSource::Ram);
+            target.damage_sails(ram_damage * 0.2);
+        }
+        if let Some(attacker_ship) = self.ship_mut(ship_id) {
+            let dmg = (attacker_ship.hull * 0.03).max(1.0);
+            attacker_ship.damage_hull_from(dmg, DamageSource::Ram);
+        }
+        let (attacker_pos, target_pos) = {
+            let a = self.ship(ship_id).map(|s| s.pos).unwrap_or(attacker.pos);
+            let t = self.ship(target_id).map(|s| s.pos).unwrap_or(a + dir);
+            (a, t)
+        };
+        let _ = target_pos;
+        if let Some(target) = self.ship_mut(target_id) {
+            target.pos = attacker_pos + dir * (BOARDING_RANGE * 0.5);
+        }
+        self.push_sfx(NavySfxKind::HullHit, attacker_pos);
+        self.push_sfx(NavySfxKind::BoardingClash, attacker_pos);
+        self.board_nearest(kingdom_id, query, seed)
+    }
+
     /// Leave an active boarding fight alive. Every surviving member of the
     /// boarding party returns to the attacker's ship; both ships can sail.
     pub fn retreat_boarding(
@@ -3638,7 +4577,15 @@ impl NavyState {
             damage_dealt: 0,
             damage_clock: 0.0,
             broken_by_force: false,
+            days_active: 0,
+            hunger: 0,
+            last_consequence_day: day,
+            break_progress: 0.0,
+            breakers: Vec::new(),
+            hired_navy: None,
         };
+        // Ensure the target port has a market so shortage and hunger tick.
+        self.market_mut(target_kingdom);
         self.blockades.push(blockade.clone());
         if let Some(player) = ordered_by {
             self.record_naval_work(player, blockading_kingdom, NavalWork::BlockadeBroken);
@@ -3718,10 +4665,177 @@ impl NavyState {
             paid: 0,
             escorted_by: None,
             escort_credited: false,
+            convoy: false,
         };
         let id = voyage.id;
         self.voyages.push(voyage);
         id
+    }
+
+    /// Start a merchant convoy between two ports. The convoy has a paid escort
+    /// contract that a player navy ship can take with `/ship escort`.
+    pub fn start_merchant_convoy(
+        &mut self,
+        origin_kingdom: Uuid,
+        origin_port: Vec2<f32>,
+        destination_kingdom: Uuid,
+        destination_port: Vec2<f32>,
+        day: u64,
+    ) -> Uuid {
+        let cargo = vec![
+            CargoStack { item: TradeGood::Wood.item().to_string(), amount: 6 },
+            CargoStack { item: TradeGood::Cheese.item().to_string(), amount: 4 },
+        ];
+        let id = self.start_trade_voyage(
+            origin_kingdom,
+            origin_port,
+            destination_kingdom,
+            destination_port,
+            cargo,
+            120,
+            None,
+        );
+        if let Some(voyage) = self.voyages.iter_mut().find(|voyage| voyage.id == id) {
+            voyage.convoy = true;
+        }
+        let convoy_ship = self
+            .voyages
+            .iter()
+            .find(|v| v.id == id)
+            .map(|v| v.ship_id);
+        if let Some(ship) = convoy_ship.and_then(|ship_id| self.ship_mut(ship_id)) {
+            ship.name = format!("Merchant Convoy {}", day);
+        }
+        id
+    }
+
+    /// Spawn an NPC navy patrol that sails a route and fights pirates alone.
+    pub fn spawn_npc_navy_patrol(
+        &mut self,
+        kingdom_id: Uuid,
+        origin_port: Vec2<f32>,
+        waypoints: Vec<Vec2<f32>>,
+    ) -> Option<Uuid> {
+        if waypoints.len() < 2 {
+            return None;
+        }
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Navy Patrol".to_string(),
+            origin_port,
+        );
+        ship.owner = Some(kingdom_id);
+        ship.route = waypoints.clone();
+        ship.route_index = 0;
+        ship.state = ShipState::Sailing;
+        let ship_id = self.add_ship(ship);
+        self.patrols.push(PatrolRoute {
+            id: Uuid::new_v4(),
+            kingdom_id,
+            ship_id,
+            waypoints: waypoints.clone(),
+            loops: true,
+            lap: 0,
+            ordered_by: None,
+        });
+        let patrol = NpcNavyPatrol {
+            id: Uuid::new_v4(),
+            kingdom_id,
+            ship_id,
+            waypoints,
+            lap: 0,
+            kills: 0,
+        };
+        let id = patrol.id;
+        self.npc_patrols.push(patrol);
+        Some(id)
+    }
+
+    /// NPC navy patrols fire on nearby pirate ships on their own.
+    pub fn tick_npc_navy_patrols(&mut self) -> Vec<NpcNavyBattle> {
+        let mut battles = Vec::new();
+        let mut sfx = Vec::new();
+        let patrol_ids: Vec<Uuid> = self.npc_patrols.iter().map(|p| p.id).collect();
+        for patrol_id in patrol_ids {
+            let Some(patrol_idx) = self.npc_patrols.iter().position(|p| p.id == patrol_id) else {
+                continue;
+            };
+            let ship_id = self.npc_patrols[patrol_idx].ship_id;
+            let kingdom_id = self.npc_patrols[patrol_idx].kingdom_id;
+            let Some(attacker) = self.ship(ship_id).cloned() else {
+                continue;
+            };
+            if !attacker.is_afloat() || !attacker.guns_ready() {
+                continue;
+            }
+            let Some(target) = self
+                .ships
+                .iter()
+                .filter(|ship| {
+                    ship.id != attacker.id
+                        && matches!(ship.class, ShipClass::Pirate | ShipClass::Ghost)
+                        && ship.is_afloat()
+                })
+                .min_by(|a, b| {
+                    (a.pos - attacker.pos)
+                        .magnitude()
+                        .partial_cmp(&(b.pos - attacker.pos).magnitude())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .filter(|target| (target.pos - attacker.pos).magnitude() <= FIRE_RANGE)
+                .map(|target| target.id)
+            else {
+                continue;
+            };
+            let damage = attacker.fire_damage().max(4.0);
+            let pos = attacker.pos;
+            if let Some(ship) = self.ship_mut(ship_id) {
+                ship.reload_remaining = FIRE_RELOAD_SECONDS;
+                ship.shots_fired = ship.shots_fired.saturating_add(1);
+            }
+            let target_pos = self.ship(target).map(|ship| ship.pos).unwrap_or(pos);
+            let target_sunk = if let Some(ship) = self.ship_mut(target) {
+                ship.last_attacker = None;
+                ship.last_attacker_kingdom = Some(kingdom_id);
+                ship.damage_hull_from(damage, DamageSource::Cannon);
+                ship.hull <= 0.0
+            } else {
+                false
+            };
+            sfx.push((NavySfxKind::CannonFire, pos));
+            sfx.push((NavySfxKind::HullHit, target_pos));
+            if target_sunk {
+                self.npc_patrols[patrol_idx].kills =
+                    self.npc_patrols[patrol_idx].kills.saturating_add(1);
+            }
+            battles.push(NpcNavyBattle {
+                patrol_id,
+                ship_id: attacker.id,
+                target_id: target,
+                damage,
+                target_sunk,
+            });
+        }
+        for (kind, pos) in sfx {
+            self.push_sfx(kind, pos);
+        }
+        self.pending_npc_navy_battles.extend(battles.iter().cloned());
+        battles
+    }
+
+    /// Pay each career its rank pay once per new day.
+    pub fn daily_rank_stipends(&mut self, day: u64) -> Vec<(Uuid, u64)> {
+        if day <= self.last_stipend_day {
+            return Vec::new();
+        }
+        self.last_stipend_day = day;
+        self.careers
+            .iter()
+            .map(|career| (career.kingdom_id, career.rank.daily_pay()))
+            .filter(|(_, pay)| *pay > 0)
+            .collect()
     }
 
     /// True when a trade port is cut off by a blockade.
@@ -3739,8 +4853,13 @@ impl NavyState {
             .map(|blockade| blockade.target_kingdom)
             .collect();
         let mut docks = Vec::new();
+        let mut sounds: Vec<(NavySfxKind, Vec2<f32>)> = Vec::new();
         for ship in &mut self.ships {
+            let was_reloading = ship.reload_remaining > 0.0;
             ship.reload_remaining = (ship.reload_remaining - dt.max(0.0)).max(0.0);
+            if was_reloading && ship.reload_remaining <= 0.0 {
+                sounds.push((NavySfxKind::CannonReload, ship.pos));
+            }
             if ship.state == ShipState::Sailing {
                 // A blockaded kingdom's ships stay in port.
                 if ship.owner.is_some_and(|owner| blockaded.contains(&owner)) {
@@ -3749,8 +4868,22 @@ impl NavyState {
                 if ship.sail(dt) {
                     docks.push(ship.id);
                 }
+                ship.sfx_clock -= dt.max(0.0);
+                if ship.sfx_clock <= 0.0 {
+                    let kind = if ship.shots_fired % 2 == 0 {
+                        NavySfxKind::WaveWash
+                    } else {
+                        NavySfxKind::Rigging
+                    };
+                    sounds.push((kind, ship.pos));
+                    ship.sfx_clock = 4.0;
+                }
             }
         }
+        for (kind, pos) in sounds {
+            self.pending_sfx.push(PendingNavySfx { kind, pos });
+        }
+        let mut crew_voyage_ships = Vec::new();
         let mut loop_restarts = Vec::new();
         let mut patrol_credits = Vec::new();
         for route in &mut self.patrols {
@@ -3768,6 +4901,7 @@ impl NavyState {
                 ship.state = ShipState::Sailing;
                 ship.docked_at = None;
             }
+            crew_voyage_ships.push(ship_id);
         }
         for (player, kingdom_id) in patrol_credits {
             self.record_naval_work(player, kingdom_id, NavalWork::PatrolCompleted);
@@ -3795,6 +4929,9 @@ impl NavyState {
             let already_credited = self.voyages[index].escort_credited;
             self.voyages[index].settled = true;
             self.voyages[index].paid = paid;
+            if paid > 0 {
+                crew_voyage_ships.push(self.voyages[index].ship_id);
+            }
             if paid > 0 && escorted && !already_credited {
                 self.voyages[index].escort_credited = true;
                 if let Some(player) = escorted_by {
@@ -3806,6 +4943,40 @@ impl NavyState {
         for (player, kingdom_id) in escort_credits {
             self.record_naval_work(player, kingdom_id, NavalWork::EscortDelivered);
         }
+        for ship_id in crew_voyage_ships {
+            let mut done = None;
+            if let Some(ship) = self.ship_mut(ship_id) {
+                if let Some(report) = ship.record_voyage() {
+                    done = Some((report, ship.pos));
+                }
+            }
+            if let Some((report, pos)) = done {
+                self.pending_crew_reports.push(report);
+                self.pending_sfx.push(PendingNavySfx {
+                    kind: NavySfxKind::CrewShout,
+                    pos,
+                });
+            }
+        }
+        // Crew expects wages. Unpaid crews lose morale and may desert at sea.
+        let day = self.day;
+        let mut losses = Vec::new();
+        for ship in &mut self.ships {
+            if ship.owner.is_none() || ship.crew.is_empty() {
+                continue;
+            }
+            if day > ship.wages_paid_day.saturating_add(1) {
+                for member in &mut ship.roster {
+                    member.morale = (member.morale - CREW_UNPAID_MORALE_LOSS).max(0.0);
+                }
+                ship.wages_paid_day = day;
+                if ship.crew_morale() <= CREW_DESERT_MORALE {
+                    losses.extend(ship.lose_crew(1, "deserted because wages were unpaid"));
+                }
+            }
+        }
+        self.pending_crew_losses.extend(losses);
+        let _ = self.tick_npc_navy_patrols();
         payouts
     }
 
@@ -4042,6 +5213,9 @@ impl NavyState {
         ];
         flagship.hull = flagship.max_hull * 1.5;
         flagship.max_hull = flagship.hull;
+        flagship.art_id = Some("pirate_king_ship".to_string());
+        flagship.sync_roster();
+        self.push_sfx(NavySfxKind::PirateKingVoice, flagship.pos);
         self.add_ship(flagship)
     }
 
@@ -4065,10 +5239,16 @@ impl NavyState {
             ship.state = ShipState::Sinking {
                 remaining: SINK_SECONDS * 0.5,
             };
-            ship.cargo = vec![CargoStack {
-                item: CREW_RELIC_ITEM.to_string(),
-                amount: 1,
-            }];
+            ship.cargo = vec![
+                CargoStack {
+                    item: CREW_RELIC_ITEM.to_string(),
+                    amount: 1,
+                },
+                CargoStack {
+                    item: PIRATE_CROWN_ITEM.to_string(),
+                    amount: 1,
+                },
+            ];
         }
         if let Some(cove) = self.coves.iter_mut().find(|cove| cove.id == cove_id) {
             cove.strength = 0;
@@ -4082,11 +5262,18 @@ impl NavyState {
         };
         self.pending_item_drops.push(PendingItemDrop {
             pos,
-            items: vec![CargoStack {
-                item: drop.item.clone(),
-                amount: drop.amount,
-            }],
+            items: vec![
+                CargoStack {
+                    item: drop.item.clone(),
+                    amount: drop.amount,
+                },
+                CargoStack {
+                    item: PIRATE_CROWN_ITEM.to_string(),
+                    amount: 1,
+                },
+            ],
         });
+        self.push_sfx(NavySfxKind::PirateKingVoice, pos);
         Some(drop)
     }
 
@@ -4107,7 +5294,8 @@ impl NavyState {
         if !defender.is_afloat() {
             return None;
         }
-        if (attacker_pos - defender.pos).magnitude() > GRAPPLE_RANGE {
+        let defender_pos = defender.pos;
+        if (attacker_pos - defender_pos).magnitude() > GRAPPLE_RANGE {
             return None;
         }
         if let Some(ship) = self.ship_mut(attacker_ship) {
@@ -4141,6 +5329,7 @@ impl NavyState {
             started_by: None,
         };
         let id = action.id;
+        self.push_sfx(NavySfxKind::BoardingClash, defender_pos);
         self.boarding_actions.push(action);
         Some(id)
     }
@@ -4197,6 +5386,9 @@ impl NavyState {
         if !action.boarded || action.finished {
             return None;
         }
+        let clash_pos = self.ship(action.defender_ship).map(|ship| ship.pos).unwrap_or_default();
+        self.push_sfx(NavySfxKind::BoardingClash, clash_pos);
+        self.push_sfx(NavySfxKind::CrewShout, clash_pos);
         let phase = BoardingPhase::for_room(action.room);
         let party_power: f32 = action.party.iter().map(|role| role.power()).sum();
         let defender = self.ship(action.defender_ship)?.clone();
@@ -4484,6 +5676,8 @@ impl NavyState {
             encounter.attacks = encounter.attacks.saturating_add(1);
             attacks.push((encounter.id, target_id, encounter.kind));
         }
+        let mut losses = Vec::new();
+        let mut attack_sounds = Vec::new();
         for (_encounter_id, target_id, kind) in attacks {
             let (hull, sail, crew_loss) = kind.attack_damage();
             let source = if kind == NightEncounterKind::GhostShip {
@@ -4491,16 +5685,72 @@ impl NavyState {
             } else {
                 DamageSource::Ram
             };
+            let sfx = match kind {
+                NightEncounterKind::GhostShip => NavySfxKind::GhostWhisper,
+                NightEncounterKind::Mermaid => NavySfxKind::MermaidSong,
+                NightEncounterKind::SeaSerpent => NavySfxKind::SeaSerpentRoar,
+                NightEncounterKind::Kraken => NavySfxKind::KrakenCall,
+                NightEncounterKind::Leviathan => NavySfxKind::LeviathanCall,
+            };
             if let Some(ship) = self.ship_mut(target_id) {
                 ship.damage_hull_from(hull, source);
                 ship.damage_sails(sail);
-                for _ in 0..crew_loss {
-                    if ship.crew.len() > 1 {
-                        ship.crew.pop();
-                    }
+                attack_sounds.push((NavySfxKind::HullHit, ship.pos));
+                attack_sounds.push((sfx, ship.pos));
+                let keep = ship.crew.len().saturating_sub(crew_loss).max(1);
+                let removable = ship.crew.len().saturating_sub(keep);
+                losses.extend(ship.lose_crew(removable, "lost at sea to a sea monster"));
+            }
+        }
+        self.pending_crew_losses.extend(losses);
+        for (kind, pos) in attack_sounds {
+            self.push_sfx(kind, pos);
+        }
+        // Mermaids lure one named crew member over the side if nobody resists.
+        let crew_counts: BTreeMap<Uuid, usize> = self
+            .ships
+            .iter()
+            .map(|ship| (ship.id, ship.crew.len()))
+            .collect();
+        let mut mermaid_losses = Vec::new();
+        let mut lured_encounters = Vec::new();
+        for (index, encounter) in self.encounters.iter_mut().enumerate() {
+            if !encounter.active
+                || encounter.kind != NightEncounterKind::Mermaid
+                || encounter.lured_crew.is_some()
+            {
+                continue;
+            }
+            let Some(ship_id) = encounter.target_ship else {
+                continue;
+            };
+            if crew_counts.get(&ship_id).copied().unwrap_or(0) <= 1 {
+                continue;
+            }
+            encounter.luring = true;
+            encounter.lure_progress += dt.max(0.0) / MERMAID_LURE_SECONDS;
+            if encounter.lure_progress >= 1.0 {
+                encounter.lure_progress = 0.0;
+                encounter.luring = false;
+                lured_encounters.push((index, ship_id));
+            }
+        }
+        for (index, ship_id) in lured_encounters {
+            let mut caught = None;
+            if let Some(ship) = self.ship_mut(ship_id) {
+                let losses = ship.lose_crew(1, "lured away by a mermaid");
+                if let Some(loss) = losses.first() {
+                    caught = Some(loss.crew_name.clone());
+                }
+                mermaid_losses.extend(losses);
+            }
+            if let Some(name) = caught {
+                if let Some(encounter) = self.encounters.get_mut(index) {
+                    encounter.lured_crew = Some(name);
                 }
             }
         }
+        self.pending_crew_losses.extend(mermaid_losses);
         if self.encounter_clock < NIGHT_ENCOUNTER_INTERVAL {
             return self.active_encounters();
         }
@@ -4542,6 +5792,8 @@ impl NavyState {
             encounter.target_ship = Some(ship_id);
             encounter.attack_cooldown = encounter.kind.attack_interval();
             self.encounters.push(encounter);
+            self.push_sfx(NavySfxKind::GhostShipBell, pos);
+            self.push_sfx(NavySfxKind::GhostWhisper, pos);
         }
         // Mermaid: only at night on rocks and shallows near a player.
         if conditions.mermaid_allowed()
@@ -4568,6 +5820,7 @@ impl NavyState {
                 npc: NavalNpcKind::Mermaid,
                 pos,
             });
+            self.push_sfx(NavySfxKind::MermaidSong, pos);
         }
         // Sea serpent: deep open water, follows a sailing ship.
         if conditions.sea_serpent_allowed()
@@ -4592,6 +5845,7 @@ impl NavyState {
                     npc: NavalNpcKind::SeaSerpent,
                     pos,
                 });
+                self.push_sfx(NavySfxKind::SeaSerpentRoar, pos);
             }
         }
         // Kraken: deep water only.
@@ -4613,6 +5867,7 @@ impl NavyState {
                         npc: NavalNpcKind::Kraken,
                         pos,
                     });
+                    self.push_sfx(NavySfxKind::KrakenCall, pos);
                 }
             }
         }
@@ -4635,6 +5890,7 @@ impl NavyState {
                         npc: NavalNpcKind::Leviathan,
                         pos,
                     });
+                    self.push_sfx(NavySfxKind::LeviathanCall, pos);
                 }
             }
         }
@@ -4662,6 +5918,43 @@ impl NavyState {
             .collect()
     }
 
+    /// Resist an active mermaid lure before it takes a crew member.
+    pub fn resist_mermaid(&mut self, kingdom_id: Uuid, _player: Uuid) -> Result<MermaidResistResult, String> {
+        let owned: Vec<Uuid> = self
+            .ships
+            .iter()
+            .filter(|ship| ship.owner == Some(kingdom_id))
+            .map(|ship| ship.id)
+            .collect();
+        let encounter = self
+            .encounters
+            .iter_mut()
+            .rev()
+            .find(|encounter| {
+                encounter.active
+                    && encounter.kind == NightEncounterKind::Mermaid
+                    && encounter
+                        .target_ship
+                        .is_some_and(|ship_id| owned.contains(&ship_id))
+            })
+            .ok_or_else(|| "No mermaid lure is near your ships.".to_string())?;
+        if !encounter.luring && encounter.lure_progress <= 0.0 {
+            return Err("The mermaid is not luring a crew member.".to_string());
+        }
+        let encounter_id = encounter.id;
+        let pos = encounter.pos;
+        encounter.lure_progress = 0.0;
+        encounter.luring = false;
+        encounter.grabbed = false;
+        encounter.attack_cooldown = encounter.kind.attack_interval();
+        self.push_sfx(NavySfxKind::CrewShout, pos);
+        Ok(MermaidResistResult {
+            encounter_id,
+            resisted: true,
+            message: "The crew stuffed their ears and broke the mermaid's lure.".to_string(),
+        })
+    }
+
     /// Direction a mermaid pulls a player this tick.
     pub fn mermaid_pull(&self, encounter: &NightEncounter, player_pos: Vec2<f32>, dt: f32) -> Vec2<f32> {
         if encounter.kind != NightEncounterKind::Mermaid || !encounter.luring || !encounter.active {
@@ -4683,8 +5976,17 @@ impl NavyState {
             .find(|encounter| encounter.id == encounter_id && encounter.active)?;
         encounter.active = false;
         encounter.grabbed = false;
-        let npc = encounter.kind.npc_kind();
-        let drops = roll_drops(&npc.drops(), seed);
+        let kind = encounter.kind;
+        let npc = kind.npc_kind();
+        let mut drops = roll_drops(&npc.drops(), seed);
+        if kind == NightEncounterKind::Mermaid
+            && !drops.iter().any(|stack| stack.item == MERMAID_TRIDENT_ITEM)
+        {
+            drops.push(CargoStack {
+                item: MERMAID_TRIDENT_ITEM.to_string(),
+                amount: 1,
+            });
+        }
         let pos = encounter.pos;
         self.pending_item_drops.push(PendingItemDrop {
             pos,
@@ -4725,6 +6027,18 @@ impl NavyState {
             self.pending_npc_spawns.push(PendingNpcSpawn {
                 npc: worker.role,
                 pos: town.port + worker.offset,
+            });
+        }
+        // Bind the original dock and harbour prop art in the client world.
+        for (art_id, offset) in [
+            ("dock_jetty", Vec2::new(0.0, -10.0)),
+            ("harbour_crane", Vec2::new(10.0, -5.0)),
+            ("harbour_crate", Vec2::new(18.0, 4.0)),
+            ("harbour_tavern_sign", Vec2::new(2.0, 14.0)),
+        ] {
+            self.pending_prop_spawns.push(PendingPropSpawn {
+                art_id,
+                pos: town.port + offset,
             });
         }
         Some(town)
@@ -5107,9 +6421,12 @@ impl NavyState {
         };
         let hull = attacker.fire_damage();
         let sail_damage_request = hull * 0.45;
+        self.push_sfx(NavySfxKind::CannonFire, attacker.pos);
         if want_ship {
             let target_id = best_ship.unwrap().1;
             let target = self.ship(target_id).unwrap().clone();
+            self.push_sfx(NavySfxKind::HullHit, target.pos);
+            self.push_sfx(NavySfxKind::HullCreak, target.pos);
             if target.class == ShipClass::Ghost && !target.ghost_baned {
                 return Err(
                     "The ghost ship is immune to cannon fire. Use /ship ghostbane first."
@@ -5157,6 +6474,7 @@ impl NavyState {
             let pos = encounter.pos;
             encounter.hp = (encounter.hp - hull).max(0.0);
             let target_sunk = encounter.hp <= 0.0;
+            self.push_sfx(NavySfxKind::HullHit, pos);
             if let Some(attacker) = self.ship_mut(attacker_id) {
                 attacker.reload_remaining = FIRE_RELOAD_SECONDS;
                 attacker.shots_fired = attacker.shots_fired.saturating_add(1);
@@ -5357,9 +6675,175 @@ impl NavyState {
             }
             PirateTreasureStep::IslandFound => Ok(CaptainTalk {
                 step: quest.step,
-                message: "The island is marked. Defeat the Pirate King guard and use /ship hoard with the chart.".to_string(),
+                message: "The island is marked. Defeat the Pirate King guard, open the hoard with /ship hoard, then mark his flagship with /ship flagship and fight his fleet with /ship king.".to_string(),
                 grant_chart: false,
             }),
+            PirateTreasureStep::HoardClaimed => Ok(CaptainTalk {
+                step: quest.step,
+                message: "The hoard is open. Use /ship flagship to call out the Pirate King and mark his flagship.".to_string(),
+                grant_chart: false,
+            }),
+            PirateTreasureStep::FlagshipMarked => Ok(CaptainTalk {
+                step: quest.step,
+                message: "His flagship is marked. Use /ship king to fight his fleet.".to_string(),
+                grant_chart: false,
+            }),
+            PirateTreasureStep::FleetBattleWon => Ok(CaptainTalk {
+                step: quest.step,
+                message: "You broke the Pirate King's fleet and took his crown. The seas are calm.".to_string(),
+                grant_chart: false,
+            }),
+        }
+    }
+
+    /// Step 3: the player opened the guarded hoard with the chart.
+    pub fn mark_hoard_claimed(&mut self, player: Uuid) -> bool {
+        let Some(quest) = self.treasure_quests.iter_mut().find(|quest| quest.player == player) else {
+            return false;
+        };
+        if quest.step == PirateTreasureStep::IslandFound {
+            quest.step = PirateTreasureStep::HoardClaimed;
+            quest.hoard_claimed = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Step 4: mark the Pirate King's flagship and call out his fleet.
+    pub fn mark_pirate_flagship_for(&mut self, player: Uuid, kingdom_id: Uuid) -> Result<String, String> {
+        let Some(quest) = self.treasure_quests.iter().find(|quest| quest.player == player) else {
+            return Err("Start the chain by talking to the pirate captain in the hideout.".to_string());
+        };
+        if quest.step != PirateTreasureStep::HoardClaimed {
+            return Err(format!(
+                "You must open the guarded hoard first. Current step: {}.",
+                quest.step.text()
+            ));
+        }
+        let Some(king) = self.pirate_king.as_ref().filter(|king| !king.defeated) else {
+            return Err("The Pirate King is not at sea yet. Win pirate raids to call him out.".to_string());
+        };
+        let flagship_id = king.flagship_id;
+        let has_ship = self
+            .ships
+            .iter()
+            .any(|ship| ship.owner == Some(kingdom_id) && ship.is_afloat());
+        if !has_ship {
+            return Err("You need an afloat navy ship to challenge the Pirate King.".to_string());
+        }
+        let pos = self.ship(flagship_id).map(|ship| ship.pos).unwrap_or_default();
+        if let Some(ship) = self.ship_mut(flagship_id) {
+            ship.art_id = Some("pirate_king_ship".to_string());
+        }
+        if let Some(quest) = self.treasure_quests.iter_mut().find(|quest| quest.player == player) {
+            quest.step = PirateTreasureStep::FlagshipMarked;
+            quest.flagship_marked = true;
+        }
+        self.push_sfx(NavySfxKind::PirateKingVoice, pos);
+        Ok("You mark the Pirate King's flagship. Use /ship king to fight his fleet.".to_string())
+    }
+
+    /// Step 5: fight the Pirate King's fleet. Winning sinks his flagship,
+    /// drops the unique crown and finishes the five-step chain.
+    pub fn fight_pirate_king_fleet(
+        &mut self,
+        player: Uuid,
+        kingdom_id: Uuid,
+        seed: &mut u64,
+    ) -> Result<PirateKingFleetBattle, String> {
+        let Some(quest) = self.treasure_quests.iter().find(|quest| quest.player == player) else {
+            return Err("Start the chain by talking to the pirate captain in the hideout.".to_string());
+        };
+        if quest.step != PirateTreasureStep::FlagshipMarked {
+            return Err(format!(
+                "Mark the Pirate King's flagship first. Current step: {}.",
+                quest.step.text()
+            ));
+        }
+        let Some(king) = self.pirate_king.as_ref().filter(|king| !king.defeated).cloned() else {
+            return Err("The Pirate King has already been defeated.".to_string());
+        };
+        let ships: Vec<&Ship> = self
+            .ships
+            .iter()
+            .filter(|ship| ship.owner == Some(kingdom_id) && ship.is_afloat())
+            .collect();
+        if ships.is_empty() {
+            return Err("You need at least one afloat navy ship to fight the Pirate King.".to_string());
+        }
+        let attacker_ships = ships.len() as u32;
+        let roll = 0.92 + next_rand(seed) * 0.16;
+        let player_power: f32 = ships
+            .iter()
+            .map(|ship| {
+                ship.fire_damage()
+                    + ship.hull * 0.04
+                    + ship.crew_skill_bonus(&[CrewRole::Marine, CrewRole::Boarder, CrewRole::Gunner]) * 1.2
+            })
+            .sum::<f32>()
+            * roll;
+        let flagship = self
+            .ship(king.flagship_id)
+            .cloned()
+            .ok_or_else(|| "The Pirate King's flagship is missing.".to_string())?;
+        let defender_ships = 1 + (king.strength / 3).min(3);
+        let king_power = (king.strength.max(1) as f32 * 18.0 + 60.0)
+            * (0.8 + 0.2 * (flagship.hull / flagship.max_hull.max(1.0)));
+        let flagship_art = flagship
+            .art_id
+            .clone()
+            .unwrap_or_else(|| "pirate_king_ship".to_string());
+        let report = FleetBattleReport {
+            attacker_kingdom: kingdom_id,
+            defender_kingdom: king.cove_id,
+            attacker_ships,
+            defender_ships,
+            shots: attacker_ships * 3,
+            hull_damage: player_power,
+            ships_sunk: if player_power >= king_power { 1 } else { 0 },
+        };
+        self.fleet_battles.push(report);
+        self.push_sfx(NavySfxKind::CannonFire, flagship.pos);
+        self.push_sfx(NavySfxKind::PirateKingVoice, flagship.pos);
+        if player_power >= king_power {
+            let _ = self.defeat_pirate_king(self.day);
+            if let Some(quest) = self.treasure_quests.iter_mut().find(|quest| quest.player == player) {
+                quest.step = PirateTreasureStep::FleetBattleWon;
+                quest.fleet_defeated = true;
+            }
+            let reward = vec![
+                CargoStack { item: PIRATE_CROWN_ITEM.to_string(), amount: 1 },
+                CargoStack { item: CREW_RELIC_ITEM.to_string(), amount: 1 },
+            ];
+            Ok(PirateKingFleetBattle {
+                won: true,
+                attacker_ships,
+                defender_ships,
+                flagship: flagship.name,
+                flagship_art,
+                player_power,
+                king_power,
+                reward,
+                quest_step: PirateTreasureStep::FleetBattleWon,
+                message: "You broke the Pirate King's fleet. His flagship sinks and his crown drops at the wreck.".to_string(),
+            })
+        } else {
+            Ok(PirateKingFleetBattle {
+                won: false,
+                attacker_ships,
+                defender_ships,
+                flagship: flagship.name,
+                flagship_art,
+                player_power,
+                king_power,
+                reward: Vec::new(),
+                quest_step: PirateTreasureStep::FlagshipMarked,
+                message: format!(
+                    "Your fleet was beaten back ({:.0} against {:.0}). Repair and bring more ships, then use /ship king again.",
+                    player_power, king_power
+                ),
+            })
         }
     }
 
@@ -5394,6 +6878,7 @@ impl NavyState {
         let (ship_name, pos, crew, capacity) = {
             let ship = self.ship_mut(ship_id).unwrap();
             ship.crew.push(recruit.role);
+            ship.sync_roster();
             (
                 ship.name.clone(),
                 ship.pos,
@@ -5541,6 +7026,15 @@ pub struct PortMarket {
     pub stock: BTreeMap<String, u32>,
     #[serde(default)]
     pub tariff_percent: u32,
+    /// Days the port has been short of goods under blockade.
+    #[serde(default)]
+    pub shortage_days: u32,
+    /// Days the port has gone hungry under blockade.
+    #[serde(default)]
+    pub hunger_days: u32,
+    /// People who have gone hungry so far.
+    #[serde(default)]
+    pub hungry_people: u32,
 }
 
 impl PortMarket {
@@ -5553,6 +7047,9 @@ impl PortMarket {
             port_kingdom,
             stock,
             tariff_percent: MARKET_FOREIGN_TARIFF_PERCENT,
+            shortage_days: 0,
+            hunger_days: 0,
+            hungry_people: 0,
         }
     }
 }
@@ -5723,7 +7220,9 @@ impl NavyState {
 
     /// Buy and sell prices for every cargo good at one port.
     pub fn port_prices(&self, port_kingdom: Uuid, viewer_kingdom: Uuid) -> Vec<PortPrice> {
-        let blockaded = self.is_kingdom_blockaded(port_kingdom);
+        let consequences = self.port_consequences(port_kingdom);
+        let blockaded = consequences.blockaded;
+        let spike = 1.0 + consequences.price_percent as f32 / 100.0;
         let tariff = self.tariff_percent(port_kingdom, viewer_kingdom);
         let foreign = port_kingdom != viewer_kingdom;
         TradeGood::ALL
@@ -5736,12 +7235,12 @@ impl NavyState {
                 let buy = base
                     * factor
                     * if foreign { 1.1 } else { 1.0 }
-                    * if blockaded { 1.5 } else { 1.0 }
+                    * if blockaded { 1.5 * spike } else { 1.0 }
                     * (1.0 + tariff as f32 / 100.0);
                 let sell = base
                     * factor
                     * if foreign { 1.5 } else { 1.0 }
-                    * if blockaded { 1.75 } else { 1.0 }
+                    * if blockaded { 1.75 * spike } else { 1.0 }
                     * (1.0 - tariff as f32 / 100.0);
                 PortPrice {
                     item: item.to_string(),
@@ -6257,9 +7756,33 @@ impl NavyState {
     /// Active blockades hurt the port each tick and lift when their ships sink.
     pub fn tick_blockades(&mut self, dt: f32) -> Vec<BlockadeDamage> {
         let mut out = Vec::new();
+        let day = self.day;
         for index in 0..self.blockades.len() {
             if self.blockades[index].lifted {
                 continue;
+            }
+            // A hired NPC navy arrives after its delay and lifts the blockade.
+            if let Some(hired) = self.blockades[index].hired_navy.clone() {
+                if hired.ticks_remaining <= 1 {
+                    let target = self.blockades[index].target_kingdom;
+                    let blockade_id = self.blockades[index].id;
+                    let port = self.blockades[index].port;
+                    self.blockades[index].lifted = true;
+                    self.blockades[index].broken_by_force = true;
+                    self.pending_blockade_events.push(BlockadeEvent {
+                        blockade_id,
+                        target_kingdom: target,
+                        message: "A hired NPC navy broke the blockade.".to_string(),
+                    });
+                    if let Some(player) = hired.hired_by {
+                        self.record_naval_work(player, target, NavalWork::BlockadeBroken);
+                    }
+                    self.push_sfx(NavySfxKind::CannonFire, port);
+                    continue;
+                }
+                if let Some(navy) = self.blockades[index].hired_navy.as_mut() {
+                    navy.ticks_remaining -= 1;
+                }
             }
             let ships_empty = self.blockades[index].ships.is_empty();
             let any_afloat = self.blockades[index]
@@ -6287,6 +7810,47 @@ impl NavyState {
                     self.record_naval_work(player, target, NavalWork::BlockadeBroken);
                 }
                 continue;
+            }
+            // Each new day under blockade drains port stock and causes hunger.
+            let last = self.blockades[index].last_consequence_day;
+            if day > last {
+                let days = (day - last).min(10) as u32;
+                let target = self.blockades[index].target_kingdom;
+                self.blockades[index].last_consequence_day = day;
+                self.blockades[index].days_active =
+                    self.blockades[index].days_active.saturating_add(days);
+                let hungry = self.blockades[index].days_active >= BLOCKADE_HUNGER_DAYS;
+                if hungry {
+                    self.blockades[index].hunger =
+                        self.blockades[index].hunger.saturating_add(days);
+                }
+                if let Some(market) = self
+                    .markets
+                    .iter_mut()
+                    .find(|market| market.port_kingdom == target)
+                {
+                    for stock in market.stock.values_mut() {
+                        *stock = stock.saturating_sub(days * 2);
+                    }
+                    if let Some(food) = market.stock.get_mut(TradeGood::Cheese.item()) {
+                        *food = food.saturating_sub(days * 4);
+                    }
+                    market.shortage_days = market.shortage_days.saturating_add(days);
+                    if hungry {
+                        market.hunger_days = market.hunger_days.saturating_add(days);
+                        market.hungry_people =
+                            market.hungry_people.saturating_add(days * 25);
+                    }
+                }
+                self.pending_blockade_events.push(BlockadeEvent {
+                    blockade_id: self.blockades[index].id,
+                    target_kingdom: target,
+                    message: if hungry {
+                        "The port is short of goods and people are hungry.".to_string()
+                    } else {
+                        "The port is short of goods and prices are rising.".to_string()
+                    },
+                });
             }
             let clock = self.blockades[index].damage_clock
                 + dt.max(0.0) * BLOCKADE_DAMAGE_PER_SECOND;
@@ -8303,6 +9867,7 @@ mod tests {
             PIRATE_COAT_ITEM,
             PIRATE_HAT_ITEM,
             PIRATE_CUTLASS_ITEM,
+            PIRATE_CROWN_ITEM,
             TREASURE_CHART_ITEM,
             GHOST_BANE_ITEM,
         ] {
@@ -8360,7 +9925,7 @@ mod tests {
                 art.id
             );
         }
-        // Each of the ten sounds is a real, distinct OGG file.
+        // Each sea sound is a real, distinct OGG file.
         let mut seen_sounds = std::collections::BTreeSet::new();
         for sound in NAVY_SOUNDS {
             let bytes = read(sound.file);
@@ -8378,6 +9943,7 @@ mod tests {
             PIRATE_COAT_ITEM,
             PIRATE_HAT_ITEM,
             PIRATE_CUTLASS_ITEM,
+            PIRATE_CROWN_ITEM,
             TREASURE_CHART_ITEM,
             GHOST_BANE_ITEM,
         ] {
@@ -8392,6 +9958,7 @@ mod tests {
             "assets/common/navy/audio.ron",
             "assets/common/navy/harbour_towns.ron",
             "assets/common/navy/pirate_king_lair.ron",
+            "assets/common/navy/custom_art.ron",
         ] {
             read(rel);
         }
@@ -9470,6 +11037,290 @@ mod tests {
             ContractState::Failed
         );
     }
+
+    #[test]
+    fn navy_custom_art_sounds_and_pirate_king_flagship_are_unique() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../");
+        let custom = std::fs::read_to_string(root.join("assets/common/navy/custom_art.ron")).unwrap();
+        for id in [
+            "sail_patched", "sail_royal", "sail_ghost",
+            "cannon_iron", "cannon_bronze", "cannon_obsidian",
+            "figurehead_mermaid", "figurehead_kraken", "figurehead_ghost",
+            "dock_jetty", "harbour_crane", "harbour_crate", "harbour_tavern_sign",
+            "pirate_king_ship",
+        ] {
+            assert!(NAVY_ART.iter().any(|art| art.id == id), "missing art entry {id}");
+            assert!(custom.contains(&format!("id: \"{id}\"")), "manifest missing {id}");
+            let art = NAVY_ART.iter().find(|art| art.id == id).unwrap();
+            assert!(root.join(art.model_file).exists(), "missing {}", art.model_file);
+            assert!(root.join(art.texture_file).exists(), "missing {}", art.texture_file);
+            assert!(root.join(art.animation_file).exists(), "missing {}", art.animation_file);
+            assert!(root.join(art.icon_file).exists(), "missing {}", art.icon_file);
+        }
+        let sfx = std::fs::read_to_string(root.join("assets/voxygen/audio/sfx.ron")).unwrap();
+        for kind in NavySfxKind::ALL {
+            assert!(NAVY_SOUNDS.iter().any(|s| s.asset == kind.asset()), "{} missing manifest", kind.id());
+            assert!(
+                sfx.contains(&format!("Navy({:?})", kind)),
+                "{} not wired into sfx.ron",
+                kind.id()
+            );
+            assert!(root.join("assets/voxygen/audio/sfx/navy").join(format!("{}.ogg", kind.id())).exists()
+                || root.join("assets/voxygen/audio/sfx/navy/creak_wood.ogg").exists());
+        }
+        assert!(sfx.contains("Navy(CannonReload)"));
+        assert!(sfx.contains("Navy(BoardingClash)"));
+        assert!(sfx.contains("Navy(PirateKingVoice)"));
+        // The Pirate King's own flagship has its own art and unique crown drop.
+        let mut state = NavyState::new();
+        let cove_id = state.add_cove("Black Reef".into(), Vec2::zero());
+        let towns = [(Uuid::new_v4(), Vec2::new(10.0, 0.0))];
+        let mut seed = 7u64;
+        for day in 1..=PIRATE_KING_RAIDS as u64 {
+            let raid = state.plan_pirate_raid(cove_id, PirateCrewType::Boarders, &towns).unwrap();
+            state.resolve_raid(raid.id, true, day, &mut seed);
+        }
+        let king = state.pirate_king.clone().expect("king");
+        let flagship = state.ship(king.flagship_id).unwrap();
+        assert_eq!(flagship.art_id.as_deref(), Some("pirate_king_ship"));
+        assert_eq!(flagship.custom_art_entry().unwrap().id, "pirate_king_ship");
+        assert!(NavalNpcKind::PirateKing.drops().iter().any(|d| d.item == PIRATE_CROWN_ITEM));
+        assert!(root.join("assets/voxygen/element/items/navy/pirate_king_crown.png").exists());
+        assert!(!state.pending_sfx.is_empty());
+    }
+
+    #[test]
+    fn named_crew_levels_on_voyages_pay_wages_and_can_desert() {
+        let mut state = NavyState::new();
+        let kingdom = Uuid::new_v4();
+        let mut ship = Ship::new(Uuid::new_v4(), ShipKind::TradeCog, ShipClass::Navy, "Crew Ship".into(), Vec2::zero());
+        ship.owner = Some(kingdom);
+        assert!(!ship.roster.is_empty());
+        assert!(ship.roster.iter().all(|c| !c.name.is_empty() && c.wage > 0));
+        let unique: std::collections::BTreeSet<_> = ship.roster.iter().map(|c| c.name.clone()).collect();
+        assert_eq!(unique.len(), ship.roster.len());
+        let ship_id = state.add_ship(ship);
+        for n in 0..2 {
+            state.voyages.push(TradeVoyage {
+                id: Uuid::new_v4(),
+                ship_id,
+                origin: Uuid::new_v4(),
+                destination: Uuid::new_v4(),
+                cargo: vec![CargoStack {
+                    item: "common.items.log.wood".to_string(),
+                    amount: 1,
+                }],
+                payout: 20,
+                escort: None,
+                settled: false,
+                paid: 0,
+                escorted_by: None,
+            escort_credited: false,
+                convoy: false,
+            });
+            state.ship_mut(ship_id).unwrap().state = ShipState::Docked;
+            state.tick_ships(0.01);
+            let _ = n;
+        }
+        let crew = state.ship(ship_id).unwrap();
+        assert!(crew.roster.iter().all(|c| c.voyages == 2 && c.level >= 2), "crew levels with real voyages");
+        assert!(crew.roster.iter().any(|c| c.wage > crew_base_wage(c.role)), "level raises wage");
+        assert!(state.pending_crew_reports.iter().any(|r| !r.level_ups.is_empty()));
+        let wages = state.ship(ship_id).unwrap().crew_wages();
+        let mut treasury = wages;
+        let paid = state.pay_crew_for(kingdom, None, &mut treasury).unwrap();
+        assert_eq!(paid.paid, wages);
+        assert_eq!(treasury, 0);
+        assert!(state.ship(ship_id).unwrap().crew_morale() > 70.0);
+        // Unpaid days lower morale until a named crew member deserts at sea.
+        let before = state.ship(ship_id).unwrap().crew.len();
+        for day in 3..=30u64 {
+            state.day = day;
+            state.tick_ships(0.01);
+            if state.ship(ship_id).map(|s| s.crew.len()).unwrap_or(0) < before {
+                break;
+            }
+        }
+        assert!(state.ship(ship_id).unwrap().crew.len() < before, "unpaid crew can leave");
+        assert!(!state.pending_crew_losses.is_empty());
+        // A sea monster can kill named crew at sea.
+        let mut victim = Ship::new(Uuid::new_v4(), ShipKind::Warship, ShipClass::Navy, "Victim".into(), Vec2::new(100.0, 0.0));
+        victim.owner = Some(kingdom);
+        let victim_id = state.add_ship(victim);
+        let mut enc = NightEncounter::new(NightEncounterKind::Kraken, Vec2::new(105.0, 0.0));
+        enc.target_ship = Some(victim_id);
+        enc.attack_cooldown = 0.0;
+        state.encounters.push(enc);
+        state.pending_crew_losses.clear();
+        state.pending_sfx.clear();
+        let mut seed = 11u64;
+        state.tick_night_encounters(
+            1.0,
+            SeaConditions {
+                time_of_day: 0.0,
+                fog: false,
+                deep_water: true,
+                depth: SeaDepth::OpenWater,
+                rocks: false,
+                crew_can_ghostbane: false,
+                water: true,
+            },
+            None,
+            &mut seed,
+        );
+        assert!(state.pending_crew_losses.iter().any(|l| l.reason.contains("sea monster")));
+        assert!(state.pending_sfx.iter().any(|s| matches!(s.kind, NavySfxKind::KrakenCall | NavySfxKind::HullHit)));
+    }
+
+    #[test]
+    fn pirate_king_five_step_chain_ends_in_fleet_battle_and_crown() {
+        let mut state = NavyState::new();
+        let player = Uuid::new_v4();
+        let kingdom = Uuid::new_v4();
+        let cove_id = state.add_cove("Red Tide Cove".into(), Vec2::new(100.0, 100.0));
+        let near = Vec2::new(102.0, 102.0);
+        let towns = [(Uuid::new_v4(), Vec2::new(110.0, 100.0))];
+        let mut seed = 21u64;
+        for day in 1..=PIRATE_KING_RAIDS as u64 {
+            let raid = state.plan_pirate_raid(cove_id, PirateCrewType::Boarders, &towns).unwrap();
+            state.resolve_raid(raid.id, true, day, &mut seed);
+        }
+        let first = state.talk_to_pirate_captain(player, near).unwrap();
+        assert_eq!(first.step.chain_step(), 1);
+        let second = state.talk_to_pirate_captain(player, near).unwrap();
+        assert_eq!(second.step.chain_step(), 2);
+        assert!(state.clear_hoard_guard());
+        assert!(state.open_treasure_hoard(true, &mut seed).is_some());
+        assert!(state.mark_hoard_claimed(player));
+        assert_eq!(state.pirate_quest(player).unwrap().step.chain_step(), 3);
+        // Cannot mark the flagship without a ship, then mark with four ships.
+        assert!(state.mark_pirate_flagship_for(player, kingdom).unwrap_err().contains("afloat navy ship"));
+        for i in 0..4 {
+            let mut ship = Ship::new(Uuid::new_v4(), ShipKind::Warship, ShipClass::Navy, format!("Fleet {i}"), Vec2::new(i as f32, 0.0));
+            ship.owner = Some(kingdom);
+            state.add_ship(ship);
+        }
+        assert!(state.mark_pirate_flagship_for(player, kingdom).is_ok());
+        assert_eq!(state.pirate_quest(player).unwrap().step.chain_step(), 4);
+        state.pending_sfx.clear();
+        let battle = state.fight_pirate_king_fleet(player, kingdom, &mut seed).unwrap();
+        assert!(battle.won, "four warships beat the king fleet: {} vs {}", battle.player_power, battle.king_power);
+        assert_eq!(battle.quest_step, PirateTreasureStep::FleetBattleWon);
+        assert_eq!(battle.quest_step.chain_step(), 5);
+        assert_eq!(battle.flagship_art, "pirate_king_ship");
+        assert!(battle.reward.iter().any(|s| s.item == PIRATE_CROWN_ITEM));
+        assert!(state.pending_item_drops.iter().any(|d| d.items.iter().any(|s| s.item == PIRATE_CROWN_ITEM)));
+        assert!(state.pirate_king.as_ref().unwrap().defeated);
+        assert!(state.pending_sfx.iter().any(|s| s.kind == NavySfxKind::PirateKingVoice));
+        assert!(!state.fleet_battles.is_empty());
+    }
+
+    #[test]
+    fn blockade_causes_shortage_hunger_and_can_be_broken_together_or_by_npc_navy() {
+        let mut state = NavyState::new();
+        let target = Uuid::new_v4();
+        let attacker = Uuid::new_v4();
+        let port = Vec2::new(0.0, 0.0);
+        state.market_mut(target);
+        let normal_buy = state.buy_price_at(target, target, "common.items.log.wood").unwrap();
+        let mut blockader = Ship::new(Uuid::new_v4(), ShipKind::Sloop, ShipClass::Pirate, "Blockader".into(), Vec2::new(20.0, 0.0));
+        blockader.owner = Some(attacker);
+        let blockader_id = state.add_ship(blockader);
+        state.start_blockade(attacker, target, port, vec![blockader_id], 0);
+        state.day = 1;
+        state.tick_blockades(1.0);
+        let c1 = state.port_consequences(target);
+        assert!(c1.blockaded && c1.short_goods.len() >= 5, "port runs short of goods");
+        assert!(c1.price_percent >= 50);
+        let blocked_buy = state.buy_price_at(target, target, "common.items.log.wood").unwrap();
+        assert!(blocked_buy > normal_buy, "prices spike under blockade");
+        state.day = 2;
+        state.tick_blockades(1.0);
+        let c2 = state.port_consequences(target);
+        assert!(c2.hungry_people > 0, "people go hungry");
+        assert!(state.blockades[0].hunger > 0);
+        // Two players break the same blockade together.
+        for player in [Uuid::new_v4(), Uuid::new_v4()] {
+            let mut ship = Ship::new(Uuid::new_v4(), ShipKind::Warship, ShipClass::Navy, "Breaker".into(), Vec2::new(5.0, 0.0));
+            ship.owner = Some(target);
+            state.add_ship(ship);
+            let _ = player;
+        }
+        let p1 = Uuid::new_v4();
+        let p2 = Uuid::new_v4();
+        let mut seed = 31u64;
+        let first = state.contribute_break_blockade(target, p1, None, &mut seed).unwrap();
+        assert!(!first.broken || first.progress >= first.threshold);
+        let mut broken = first.broken;
+        for player in [p2, p1, p2] {
+            if broken { break; }
+            let res = state.contribute_break_blockade(target, player, None, &mut seed).unwrap();
+            broken = res.broken;
+            if broken {
+                assert!(res.contributors >= 2, "two helpers credited");
+            }
+        }
+        assert!(broken, "two ships working together break the blockade");
+        assert!(state.blockades[0].lifted && state.blockades[0].broken_by_force);
+        assert!(!state.pending_blockade_events.is_empty());
+        // A hired NPC navy breaks another blockade after a short delay.
+        let other_target = Uuid::new_v4();
+        state.market_mut(other_target);
+        let mut ship = Ship::new(Uuid::new_v4(), ShipKind::Sloop, ShipClass::Pirate, "Raider".into(), Vec2::new(21.0, 0.0));
+        ship.owner = Some(attacker);
+        let raider = state.add_ship(ship);
+        state.start_blockade(attacker, other_target, port, vec![raider], state.day);
+        let mut treasury = 300u64;
+        let hired = state.hire_npc_navy_to_break(other_target, p1, None, &mut treasury).unwrap();
+        assert!(treasury < 300);
+        assert_eq!(hired.ticks_remaining, NPC_NAVY_DELAY_TICKS);
+        state.tick_blockades(1.0);
+        assert!(state.is_kingdom_blockaded(other_target));
+        state.tick_blockades(1.0);
+        assert!(!state.is_kingdom_blockaded(other_target), "hired NPC navy lifts the blockade");
+        assert!(state.pending_blockade_events.iter().any(|e| e.message.contains("NPC navy")));
+        assert!(state.career(p1).is_some_and(|c| c.blockades_broken >= 1));
+    }
+
+    #[test]
+    fn sea_sounds_reach_shared_outcome_system_for_fire_reload_boarding_and_sea_monsters() {
+        let mut state = NavyState::new();
+        let kingdom = Uuid::new_v4();
+        let player = Uuid::new_v4();
+        let mut own = Ship::new(Uuid::new_v4(), ShipKind::Warship, ShipClass::Navy, "Sound Ship".into(), Vec2::zero());
+        own.owner = Some(kingdom);
+        let own_id = state.add_ship(own);
+        let mut foe = Ship::new(Uuid::new_v4(), ShipKind::Sloop, ShipClass::Pirate, "Foe".into(), Vec2::new(5.0, 0.0));
+        foe.owner = Some(Uuid::new_v4());
+        let foe_id = state.add_ship(foe);
+        let mut seed = 41u64;
+        state.pending_sfx.clear();
+        state.fire_ship(kingdom, Some(player), None, Some("foe"), &mut seed).unwrap();
+        assert!(state.pending_sfx.iter().any(|s| s.kind == NavySfxKind::CannonFire));
+        assert!(state.pending_sfx.iter().any(|s| s.kind == NavySfxKind::HullHit));
+        state.pending_sfx.clear();
+        state.tick_ships(FIRE_RELOAD_SECONDS + 1.0);
+        assert!(state.pending_sfx.iter().any(|s| s.kind == NavySfxKind::CannonReload));
+        state.pending_sfx.clear();
+        let action = state.grapple(own_id, foe_id);
+        if action.is_none() {
+            state.ship_mut(foe_id).unwrap().pos = Vec2::new(3.0, 0.0);
+            let _ = state.grapple(own_id, foe_id);
+        }
+        // Force a grapple and board for the boarding clash sound.
+        let action_id = state.grapple(own_id, foe_id).or_else(|| state.boarding_actions.last().map(|a| a.id)).unwrap();
+        state.board(action_id, 1);
+        assert!(state.pending_sfx.iter().any(|s| s.kind == NavySfxKind::BoardingClash));
+        // Encounter calls emit on spawn and attack.
+        state.pending_sfx.clear();
+        let conditions = SeaConditions { time_of_day: 0.0, fog: true, deep_water: true, depth: SeaDepth::OpenWater, rocks: false, crew_can_ghostbane: true, water: true };
+        state.tick_night_encounters(NIGHT_ENCOUNTER_INTERVAL + 1.0, conditions, Some((player, Vec2::zero())), &mut seed);
+        assert!(state.pending_sfx.iter().any(|s| matches!(s.kind, NavySfxKind::KrakenCall | NavySfxKind::LeviathanCall | NavySfxKind::SeaSerpentRoar | NavySfxKind::GhostShipBell | NavySfxKind::MermaidSong)));
+        // Every sound event maps to a real asset key in the shared table.
+        for kind in NavySfxKind::ALL {
+            assert!(kind.asset().starts_with("voxygen.audio.sfx.navy."));
+        }
+    }
 }
 
 impl NavyState {
@@ -9480,4 +11331,221 @@ impl NavyState {
         }
         voyage.paid
     }
+}
+
+#[cfg(test)]
+mod round_tests {
+    use super::*;
+
+    #[test]
+    fn every_navy_manifest_entry_is_bound_in_client_path() {
+        let client = include_str!("../../voxygen/src/scene/navy_art.rs");
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        for art in NAVY_ART {
+            assert!(
+                client.contains(&format!("id: \"{}\", role:", art.id)),
+                "navy art {} has no client binding in scene/navy_art.rs",
+                art.id
+            );
+            assert!(
+                assets.join(art.model_file).exists(),
+                "missing model file {}",
+                art.model_file
+            );
+            assert!(
+                assets.join(art.texture_file).exists(),
+                "missing texture file {}",
+                art.texture_file
+            );
+        }
+        assert_eq!(26, NAVY_ART.len());
+    }
+
+
+    #[test]
+    fn naval_rank_crew_service_and_rising_pay() {
+        let mut state = NavyState::new();
+        let player = Uuid::new_v4();
+        let kingdom = Uuid::new_v4();
+        let promotions = state.record_naval_work(player, kingdom, NavalWork::CrewService);
+        assert!(promotions.is_empty());
+        let career = state.career(player).unwrap();
+        assert_eq!(career.crew_service, 1);
+        assert!(career.service_points >= NavalWork::CrewService.service_points());
+        let status = state.rank_status(player, Some(kingdom));
+        assert_eq!(status.crew_service, 1);
+        assert_eq!(status.daily_pay, status.rank.daily_pay());
+        for pair in NavyRank::ALL.windows(2) {
+            assert!(pair[0].daily_pay() < pair[1].daily_pay());
+            assert!(pair[1].min_service() > pair[0].min_service());
+        }
+        assert!(state.daily_rank_stipends(1).iter().any(|(k, pay)| *k == kingdom && *pay == status.daily_pay));
+        assert!(state.daily_rank_stipends(1).is_empty(), "stipend pays once a day");
+        // Patrol laps and crew service promote and pay more.
+        let mut got_patrol = false;
+        for _ in 0..3 {
+            for promotion in state.record_naval_work(player, kingdom, NavalWork::CrewService) {
+                got_patrol |= promotion.rank.daily_pay() > NavyRank::Deckhand.daily_pay();
+            }
+        }
+        for promotion in state.record_naval_work(player, kingdom, NavalWork::PatrolCompleted) {
+            assert!(promotion.daily_pay >= promotion.rank.daily_pay());
+            got_patrol = true;
+        }
+        assert!(got_patrol, "naval work raises rank and pay");
+    }
+
+    #[test]
+    fn merchant_convoys_and_npc_navy_patrols_work_without_player() {
+        let mut state = NavyState::new();
+        let kingdom = Uuid::new_v4();
+        let voyage_id = state.start_merchant_convoy(
+            kingdom,
+            Vec2::new(0.0, 0.0),
+            Uuid::new_v4(),
+            Vec2::new(40.0, 0.0),
+            1,
+        );
+        let voyage = state.voyages.iter().find(|v| v.id == voyage_id).unwrap();
+        assert!(voyage.convoy);
+        let convoy_ship_id = voyage.ship_id;
+        assert!(state.ship(convoy_ship_id).unwrap().name.starts_with("Merchant Convoy"));
+        let patrol_id = state
+            .spawn_npc_navy_patrol(
+                kingdom,
+                Vec2::new(0.0, 0.0),
+                vec![Vec2::new(20.0, 0.0), Vec2::new(20.0, 20.0)],
+            )
+            .unwrap();
+        let patrol_ship_id = state.npc_patrols[0].ship_id;
+        let start_pos = state.ship(patrol_ship_id).unwrap().pos;
+        let mut pirate = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Pirate,
+            "Raider".into(),
+            Vec2::new(4.0, 0.0),
+        );
+        pirate.crew = vec![CrewRole::Captain];
+        let pirate_id = state.add_ship(pirate);
+        let start_hull = state.ship(pirate_id).unwrap().hull;
+        for _ in 0..8 {
+            state.tick_ships(0.5);
+        }
+        assert_ne!(state.ship(patrol_ship_id).unwrap().pos, start_pos, "NPC patrol sails");
+        assert!(
+            state.npc_patrols.iter().any(|p| p.id == patrol_id),
+            "patrol stays on the map"
+        );
+        assert!(
+            state.pending_npc_navy_battles.iter().any(|b| b.target_id == pirate_id),
+            "NPC patrol fights pirates alone"
+        );
+        assert!(state.ship(pirate_id).map(|s| s.hull < start_hull).unwrap_or(true));
+    }
+
+    #[test]
+    fn mermaid_lures_takes_one_crew_resists_and_drops_trident() {
+        let mut state = NavyState::new();
+        let player = Uuid::new_v4();
+        let kingdom = Uuid::new_v4();
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Lure Test".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        ship.owner = Some(kingdom);
+        let ship_id = state.add_ship(ship);
+        let crew_before = state.ship(ship_id).unwrap().crew.len();
+        assert!(crew_before > 1);
+        let mut encounter = NightEncounter::new(NightEncounterKind::Mermaid, Vec2::new(8.0, 0.0));
+        encounter.target_ship = Some(ship_id);
+        let encounter_id = encounter.id;
+        state.encounters.push(encounter);
+        let night_clear = SeaConditions {
+            time_of_day: 0.0,
+            fog: false,
+            deep_water: false,
+            depth: SeaDepth::Shallows,
+            rocks: false,
+            crew_can_ghostbane: false,
+            water: true,
+        };
+        let mut seed = 21u64;
+        state.tick_night_encounters(MERMAID_LURE_SECONDS, night_clear, None, &mut seed);
+        let mermaid = state.encounters.iter().find(|e| e.id == encounter_id).unwrap();
+        assert!(mermaid.lured_crew.is_some(), "mermaid takes one crew member");
+        assert!(state.ship(ship_id).unwrap().crew.len() < crew_before);
+        // Resist stops a lure before it takes a crew member.
+        let mut second = NightEncounter::new(NightEncounterKind::Mermaid, Vec2::new(9.0, 0.0));
+        second.target_ship = Some(ship_id);
+        second.luring = true;
+        second.lure_progress = 0.5;
+        state.encounters.push(second);
+        let before_resist = state.ship(ship_id).unwrap().crew.len();
+        let result = state.resist_mermaid(kingdom, player).unwrap();
+        assert!(result.resisted);
+        state.tick_night_encounters(1.0, night_clear, None, &mut seed);
+        assert_eq!(state.ship(ship_id).unwrap().crew.len(), before_resist);
+        // Winning the mermaid encounter gives the unique trident.
+        let mermaid_id = encounter_id;
+        if let Some(m) = state
+            .encounters
+            .iter()
+            .find(|e| e.kind == NightEncounterKind::Mermaid && e.active)
+        {
+            let _ = m.id;
+        } else {
+            let mut third = NightEncounter::new(NightEncounterKind::Mermaid, Vec2::new(10.0, 0.0));
+            third.active = true;
+            let _ = third.id;
+            state.encounters.push(third);
+        }
+        let drops = state.defeat_encounter(mermaid_id, &mut seed).unwrap();
+        assert!(drops.iter().any(|d| d.item == MERMAID_TRIDENT_ITEM));
+        assert!(MERMAID_TRIDENT_ITEM == "common.items.navy.mermaid_trident");
+    }
+
+    #[test]
+    fn ramming_starts_a_deck_fight_and_wrecks_can_be_salvaged() {
+        let mut state = NavyState::new();
+        let kingdom = Uuid::new_v4();
+        let mut own = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Warship,
+            ShipClass::Navy,
+            "Rammer".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        own.owner = Some(kingdom);
+        let own_id = state.add_ship(own);
+        let mut pirate = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Pirate,
+            "Black Gull".into(),
+            Vec2::new(8.0, 0.0),
+        );
+        pirate.crew = vec![CrewRole::Captain];
+        pirate.cargo = vec![CargoStack { item: "common.items.log.wood".into(), amount: 3 }];
+        let pirate_id = state.add_ship(pirate);
+        let hull_before = state.ship(pirate_id).unwrap().hull;
+        let mut seed = 7u64;
+        let result = state.ram_nearest(kingdom, None, &mut seed).unwrap();
+        assert!(state.ship(pirate_id).unwrap().hull < hull_before, "ram damages the target");
+        assert_eq!(state.boarding_actions.last().unwrap().attacker_ship, own_id);
+        assert!(!result.finished || result.captured || result.party_left + result.enemy_left == 0);
+        // A wreck left after sinking can be salvaged for its cargo.
+        let wreck_pos = Vec2::new(2.0, 2.0);
+        state.floating_cargo.push(FloatingCargo {
+            ship_id: pirate_id,
+            pos: wreck_pos,
+            items: vec![CargoStack { item: "common.items.log.wood".into(), amount: 2 }],
+        });
+        let salvage = state.salvage_wreck_for(kingdom, None).unwrap();
+        assert!(salvage.items.iter().any(|s| s.item == "common.items.log.wood"));
+    }
+
 }

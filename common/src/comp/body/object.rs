@@ -90,7 +90,40 @@ enum_iter! {
         NapalmShot = 73,
         NapalmPool = 74,
         ThornStake = 75,
+        NavySailPatched = 76,
+        NavySailRoyal = 77,
+        NavySailGhost = 78,
+        NavyCannonIron = 79,
+        NavyCannonBronze = 80,
+        NavyCannonObsidian = 81,
+        NavyFigureheadMermaid = 82,
+        NavyFigureheadKraken = 83,
+        NavyFigureheadGhost = 84,
+        NavyDockJetty = 85,
+        NavyHarbourCrane = 86,
+        NavyHarbourCrate = 87,
+        NavyHarbourTavernSign = 88,
     }
+}
+
+/// Object body for one original navy prop art id.
+pub fn navy_prop_body(art_id: &str) -> Option<Body> {
+    Some(match art_id {
+        "sail_patched" => Body::NavySailPatched,
+        "sail_royal" => Body::NavySailRoyal,
+        "sail_ghost" => Body::NavySailGhost,
+        "cannon_iron" => Body::NavyCannonIron,
+        "cannon_bronze" => Body::NavyCannonBronze,
+        "cannon_obsidian" => Body::NavyCannonObsidian,
+        "figurehead_mermaid" => Body::NavyFigureheadMermaid,
+        "figurehead_kraken" => Body::NavyFigureheadKraken,
+        "figurehead_ghost" => Body::NavyFigureheadGhost,
+        "dock_jetty" => Body::NavyDockJetty,
+        "harbour_crane" => Body::NavyHarbourCrane,
+        "harbour_crate" => Body::NavyHarbourCrate,
+        "harbour_tavern_sign" => Body::NavyHarbourTavernSign,
+        _ => return None,
+    })
 }
 
 impl Body {
@@ -185,6 +218,19 @@ impl Body {
             Body::NapalmShot => "napalm_shot",
             Body::NapalmPool => "napalm_pool",
             Body::ThornStake => "thorn_stake",
+            Body::NavySailPatched => "navy_sail_patched",
+            Body::NavySailRoyal => "navy_sail_royal",
+            Body::NavySailGhost => "navy_sail_ghost",
+            Body::NavyCannonIron => "navy_cannon_iron",
+            Body::NavyCannonBronze => "navy_cannon_bronze",
+            Body::NavyCannonObsidian => "navy_cannon_obsidian",
+            Body::NavyFigureheadMermaid => "navy_figurehead_mermaid",
+            Body::NavyFigureheadKraken => "navy_figurehead_kraken",
+            Body::NavyFigureheadGhost => "navy_figurehead_ghost",
+            Body::NavyDockJetty => "navy_dock_jetty",
+            Body::NavyHarbourCrane => "navy_harbour_crane",
+            Body::NavyHarbourCrate => "navy_harbour_crate",
+            Body::NavyHarbourTavernSign => "navy_harbour_tavern_sign",
         }
     }
 
@@ -294,6 +340,19 @@ impl Body {
             Body::LightningBolt | Body::SpearIcicle => 20000.0,
             Body::Portal | Body::PortalActive => 10.0, // I dont know really
             Body::Crux => 100.0,
+            Body::NavySailPatched
+            | Body::NavySailRoyal
+            | Body::NavySailGhost
+            | Body::NavyCannonIron
+            | Body::NavyCannonBronze
+            | Body::NavyCannonObsidian
+            | Body::NavyFigureheadMermaid
+            | Body::NavyFigureheadKraken
+            | Body::NavyFigureheadGhost
+            | Body::NavyDockJetty
+            | Body::NavyHarbourCrane
+            | Body::NavyHarbourCrate
+            | Body::NavyHarbourTavernSign => 20.0,
         };
 
         Mass(m)

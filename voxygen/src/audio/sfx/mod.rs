@@ -97,6 +97,7 @@ use common::{
         poise::PoiseState,
         quadruped_low, quadruped_medium, quadruped_small,
     },
+    navy::NavySfxKind,
     outcome::{BossEventKind, Outcome, SurvivalSfxKind},
     fishing::FishingResultView,
     mining::{self, MiningMaterial, MiningSound, ToolClass},
@@ -393,6 +394,8 @@ pub enum SfxEvent {
     TrainSpeed,
     ThemeAshenColossus,
     ThemeStarfallHerald,
+    /// Sea sounds from ships, sea monsters, boarding and the Pirate King.
+    Navy(NavySfxKind),
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Deserialize, Hash, Eq)]
@@ -850,6 +853,18 @@ impl SfxMgr {
                 if let Some(event) = event {
                     audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(2.4), SfxTag::Combat);
                 }
+            Outcome::NavySfx { pos, kind } => {
+                let tag = match kind {
+                    NavySfxKind::CannonFire
+                    | NavySfxKind::HullHit
+                    | NavySfxKind::BoardingClash
+                    | NavySfxKind::PirateKingVoice => SfxTag::Combat,
+                    NavySfxKind::WaveWash
+                    | NavySfxKind::Rigging
+                    | NavySfxKind::WaterLapping => SfxTag::Ambient,
+                    _ => SfxTag::Utterance,
+                let event = SfxEvent::Navy(*kind);
+                audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(1.0), tag);
             }
             Outcome::SurvivalSfx { pos, kind } => {
                 let event = match kind {

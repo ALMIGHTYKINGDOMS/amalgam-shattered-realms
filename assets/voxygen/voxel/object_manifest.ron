@@ -758,4 +758,17 @@
             central: ("armor.empty"),
         )
     ),
+    NavySailPatched: ( bone0: ( offset: (-22.0, -16.0, 0.0), central: ("npc.navy.sail_patched") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavySailRoyal: ( bone0: ( offset: (-22.0, -16.0, 0.0), central: ("npc.navy.sail_royal") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavySailGhost: ( bone0: ( offset: (-22.0, -16.0, 0.0), central: ("npc.navy.sail_ghost") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyCannonIron: ( bone0: ( offset: (-20.0, -13.0, 0.0), central: ("npc.navy.cannon_iron") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyCannonBronze: ( bone0: ( offset: (-20.0, -13.0, 0.0), central: ("npc.navy.cannon_bronze") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyCannonObsidian: ( bone0: ( offset: (-20.0, -13.0, 0.0), central: ("npc.navy.cannon_obsidian") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyFigureheadMermaid: ( bone0: ( offset: (-18.0, -15.0, 0.0), central: ("npc.navy.figurehead_mermaid") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyFigureheadKraken: ( bone0: ( offset: (-18.0, -15.0, 0.0), central: ("npc.navy.figurehead_kraken") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyFigureheadGhost: ( bone0: ( offset: (-18.0, -15.0, 0.0), central: ("npc.navy.figurehead_ghost") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyDockJetty: ( bone0: ( offset: (-32.0, -11.0, 0.0), central: ("npc.navy.dock_jetty") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyHarbourCrane: ( bone0: ( offset: (-24.0, -17.0, 0.0), central: ("npc.navy.harbour_crane") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyHarbourCrate: ( bone0: ( offset: (-20.0, -15.0, 0.0), central: ("npc.navy.harbour_crate") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
+    NavyHarbourTavernSign: ( bone0: ( offset: (-21.0, -14.0, 0.0), central: ("npc.navy.harbour_tavern_sign") ), bone1: ( offset: (0.0, 0.0, 0.0), central: ("armor.empty") ) ),
 })

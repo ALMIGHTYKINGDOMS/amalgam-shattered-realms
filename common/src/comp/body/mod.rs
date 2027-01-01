@@ -1901,6 +1901,11 @@ impl Body {
                 ship::Body::Cart => (1.0, -2.0, 2.0),
                 ship::Body::Volume => (0.0, 0.0, 0.0),
                 ship::Body::Train => (1.0, -2.0, 2.0),
+                ship::Body::NavySloop => (1.0, -2.0, 2.0),
+                ship::Body::NavyTradeCog => (-2.0, -5.0, 4.0),
+                ship::Body::NavyWarship => (-2.0, -5.0, 4.0),
+                ship::Body::GhostShip => (-2.0, -5.0, 4.0),
+                ship::Body::PirateKingShip => (-2.0, -5.0, 4.0),
             },
             _ => (0.0, 0.0, 0.0),
         }

@@ -162,6 +162,11 @@ pub enum Outcome {
         /// their own voice even when they share a body with other mobs.
         art: Option<String>,
     },
+    /// Sea sound from a ship, sea monster, boarding fight or the Pirate King.
+    NavySfx {
+        pos: Vec3<f32>,
+        kind: crate::navy::NavySfxKind,
+    },
     Glider {
         pos: Vec3<f32>,
         wielded: bool,
@@ -316,6 +321,7 @@ impl Outcome {
             | Outcome::FireLowShockwave { pos }
             | Outcome::IceCrack { pos }
             | Outcome::Utterance { pos, .. }
+            | Outcome::NavySfx { pos, .. }
             | Outcome::CyclopsCharge { pos }
             | Outcome::FlamethrowerCharge { pos }
             | Outcome::FireBreathCharge { pos }

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Mermaid's Trident",
+    legacy_description: "A coral trident dropped when a night mermaid is driven off. It hums with the tide.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)
