@@ -7,8 +7,9 @@
         MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 3),
         MultiDrop(Item("common.items.crafting_ing.stones"), 1, 3),
         Lottery([
+            (0.08, Item("common.items.crafting_ing.animal_misc.bridge_warden")),
             (0.15, Item("common.items.mineral.gem.amethyst")),
-            (0.85, Nothing),
+            (0.77, Nothing),
         ]),
     ])),
 ]

@@ -3833,6 +3833,27 @@ map: {
             "common.items.crafting_ing.animal_misc.titan_core",
         ): "sprite-crafting_ing-animal_misc-titan_core",
         Simple(
+            "common.items.crafting_ing.animal_misc.bridge_warden",
+        ): "sprite-crafting_ing-animal_misc-bridge_warden",
+        Simple(
+            "common.items.crafting_ing.animal_misc.dragon_egg",
+        ): "sprite-crafting_ing-animal_misc-dragon_egg",
+        Simple(
+            "common.items.mineral.ore.dragonfire",
+        ): "sprite-mineral-ore-dragonfire",
+        Simple(
+            "common.items.crafting_ing.animal_misc.clue_ashen_map",
+        ): "sprite-crafting_ing-animal_misc-clue_ashen_map",
+        Simple(
+            "common.items.crafting_ing.animal_misc.clue_starfall_book",
+        ): "sprite-crafting_ing-animal_misc-clue_starfall_book",
+        Simple(
+            "common.items.crafting_ing.animal_misc.crown_of_ash",
+        ): "sprite-crafting_ing-animal_misc-crown_of_ash",
+        Simple(
+            "common.items.crafting_ing.animal_misc.starfall_sigil",
+        ): "sprite-crafting_ing-animal_misc-starfall_sigil",
+        Simple(
             "common.items.crafting_ing.animal_misc.raptor_feather",
         ): "object-raptor_feather",
         Simple(

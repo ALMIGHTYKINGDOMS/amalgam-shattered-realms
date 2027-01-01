@@ -147,6 +147,13 @@ sprite-crafting_ing-animal_misc-hydra_heart = Hydra Heart
 sprite-crafting_ing-animal_misc-troll_heart = Troll Heart
 sprite-crafting_ing-animal_misc-phoenix_ash = Phoenix Ash
 sprite-crafting_ing-animal_misc-titan_core = Titan Core
+sprite-crafting_ing-animal_misc-bridge_warden = Bridge Warden
+sprite-mineral-ore-dragonfire = Dragonfire Ore
+sprite-crafting_ing-animal_misc-dragon_egg = Dragon Egg
+sprite-crafting_ing-animal_misc-clue_ashen_map = Ashen Map Fragment
+sprite-crafting_ing-animal_misc-clue_starfall_book = Book of Falling Stars
+sprite-crafting_ing-animal_misc-crown_of_ash = Crown of Ash
+sprite-crafting_ing-animal_misc-starfall_sigil = Starfall Sigil
     .desc = Said to have magical properties.
 
 sprite-crafting_ing-animal_misc-sharp_fang = Sharp Fang

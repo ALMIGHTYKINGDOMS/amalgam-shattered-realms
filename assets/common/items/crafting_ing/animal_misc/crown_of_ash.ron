@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crown of Ash",
+    legacy_description: "A black crown left by the Ashen Colossus. It is warm as a banked fire.",
+    kind: Ingredient(
+        descriptor: "Crown of Ash",
+    ),
+    quality: Legendary,
+    tags: [],
+)

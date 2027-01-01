@@ -285,3 +285,126 @@ fn beast_combat_rules_and_lair_are_wired_into_real_systems() {
     assert!(repo_read("world/src/site/plot/mod.rs").unwrap_or_default().contains("PlotKind::DragonLair"));
     assert!(repo_read("world/src/civ/mod.rs").unwrap_or_default().contains("SiteKind::DragonLair"));
 }
+
+#[test]
+fn phases_spawn_rules_and_special_moves_are_wired() {
+    let common = repo_read("common/src/mythic_beasts.rs").unwrap_or_default();
+    for needle in [
+        "AttackAction::GriffinDiveGrab",
+        "AttackAction::HydraHeadRegrow",
+        "AttackAction::PhoenixRebirth",
+        "AttackAction::LeviathanWakeDive",
+        "AttackAction::TitanGroundSlam",
+        "AttackStep::Telegraph",
+        "AttackStep::WeaknessWindow",
+        "BeastSoundKind::PhaseChange",
+        "TROLL_TOLL_LINE",
+        "BRIDGE_WARDEN_ITEM",
+        "DRAGON_LAIR_VARIANTS",
+        "LAIR_ONLY_ORE",
+        "LAIR_ONLY_EGG",
+        "SECRET_BOSSES",
+        "SPAWN_RULES",
+    ] {
+        assert!(common.contains(needle), "common rules miss {needle}");
+    }
+    let server_sys = repo_read("server/src/sys/mythic_beasts.rs").unwrap_or_default();
+    for needle in [
+        "BossEventKind::PhaseChange",
+        "weakness_damage_multiplier",
+        "secret_boss_for_art",
+        "attack_step_at",
+    ] {
+        assert!(server_sys.contains(needle), "server phase wiring misses {needle}");
+    }
+    let interaction = repo_read("server/src/events/interaction.rs").unwrap_or_default();
+    assert!(interaction.contains("TROLL_TOLL_ITEM"));
+    assert!(interaction.contains("troll_toll_dialogue"));
+    let cave = repo_read("world/src/site/plot/troll_cave.rs").unwrap_or_default();
+    assert!(cave.contains("common.entity.wild.aggressive.bridge_troll"));
+    let places = repo_read("world/src/layer/overworld_places.rs").unwrap_or_default();
+    assert!(places.contains("SECRET_BOSSES"));
+    assert!(places.contains("clue_loot_table"));
+}
+
+#[test]
+fn new_drop_tables_items_and_lair_wiring_are_present() {
+    let mut errors = Vec::new();
+    let check_table = |rel: &str, required: &[&str], errors: &mut Vec<String>| {
+        let Some(text) = repo_read(rel) else {
+            errors.push(format!("missing loot table {rel}"));
+            return;
+        };
+        for item in required {
+            if !text.contains(item) {
+                errors.push(format!("{rel} misses {item}"));
+            }
+            let rel_item = format!("assets/common/items/{}.ron", item.trim_start_matches("common.items.").replace('.', "/"));
+            if !repo_path(&rel_item).is_file() {
+                errors.push(format!("{rel}: item {item} has no file {rel_item}"));
+            }
+        }
+    };
+    check_table(
+        "assets/common/loot_tables/creature/overworld/bridge_troll.ron",
+        &["common.items.crafting_ing.animal_misc.bridge_warden"],
+        &mut errors,
+    );
+    check_table(
+        "assets/common/loot_tables/creature/overworld/dragon_lair_hoard.ron",
+        &[
+            "common.items.mineral.ore.dragonfire",
+            "common.items.crafting_ing.animal_misc.dragon_egg",
+        ],
+        &mut errors,
+    );
+    check_table(
+        "assets/common/loot_tables/secret/ashen_map_cache.ron",
+        &["common.items.crafting_ing.animal_misc.clue_ashen_map"],
+        &mut errors,
+    );
+    check_table(
+        "assets/common/loot_tables/secret/starfall_book_cache.ron",
+        &["common.items.crafting_ing.animal_misc.clue_starfall_book"],
+        &mut errors,
+    );
+    check_table(
+        "assets/common/loot_tables/bosses/cinder_colossus.ron",
+        &["common.items.crafting_ing.animal_misc.crown_of_ash"],
+        &mut errors,
+    );
+    check_table(
+        "assets/common/loot_tables/bosses/starfall_archon.ron",
+        &["common.items.crafting_ing.animal_misc.starfall_sigil"],
+        &mut errors,
+    );
+    assert!(errors.is_empty(), "drop table errors:\n{}", errors.join("\n"));
+
+    let plot = repo_read("world/src/site/plot/dragon_lair.rs").unwrap_or_default();
+    for needle in [
+        "LairPart::NarrowEntrance",
+        "LairPart::Perch",
+        "LairPart::BoneField",
+        "LAIR_HOARD_LOOT_TABLE",
+        "dragon_lair_dragon_for",
+        "dragon_lair_variant_for",
+    ] {
+        assert!(plot.contains(needle), "dragon lair misses {needle}");
+    }
+    let arena = repo_read("world/src/site/plot/secret_arena.rs").unwrap_or_default();
+    for needle in [
+        "ArenaPart::OuterRing",
+        "ArenaPart::StoneFloor",
+        "ArenaPart::FourPillars",
+        "ArenaPart::ClueChest",
+        "ArenaPart::BossSpawn",
+        "clue_loot_table",
+    ] {
+        assert!(arena.contains(needle), "secret arena misses {needle}");
+    }
+    assert!(repo_read("world/src/site/mod.rs").unwrap_or_default().contains("generate_secret_arena"));
+    assert!(repo_read("world/src/civ/mod.rs").unwrap_or_default().contains("SiteKind::SecretArena"));
+    assert!(repo_read("rtsim/src/generate/site.rs").unwrap_or_default().contains("SiteKind::SecretArena"));
+    let manifest = repo_read("assets/world/wildlife/spawn/temperate/ocean.ron").unwrap_or_default();
+    assert!(manifest.contains("common.entity.bosses.meridian_leviathan"));
+}

@@ -40,4 +40,50 @@ burned head stays severed; a normal cut grows back.
 ## Rebirth
 
 The ember phoenix transforms on death into `common.entity.spot.ember_phoenix_risen`.
-The risen phoenix keeps the same drop table and dies for good.
+The risen phoenix keeps the same drop table and dies for good. It can also rebirth
+once from its own ashes at half health unless fire was used on the body.
+
+## Combat depth
+
+Every mythic beast has a `CombatPatternDef` in `common/src/mythic_beasts.rs` with at
+least two phases. Each phase owns a telegraph, a strike, a weakness window where it
+takes double damage, and a recovery. The server system drives the phase change,
+weakness bonus, special strike, phase-change event and hit voice.
+
+- Griffin: dive and grab from range, with a tighter telegraph in phase two.
+- Swamp hydra: cut heads regrow after 8 seconds unless the cut was burned. Phase two
+  adds stronger poison strikes.
+- Ember phoenix: rises once from its ashes. Phase two starts low on health.
+- Meridian leviathan: wakes below water when a player comes close, dives to recover,
+  then strikes with a wake-and-dive slam and chill.
+- Ancient titan: ground slam with knockback. The titan is staggered after a slam and
+takes extra damage during the weakness window.
+
+Each family owns hit, death and phase-change clips in `sfx.ron`.
+
+## Troll bridges and dens
+
+Bridge trolls guard bridges (`world/src/site/plot/bridge.rs`) and caves
+(`world/src/site/plot/troll_cave.rs`). Interacting with a bridge troll starts a toll
+check: 3 gold ore lets the player cross in peace, and refusal turns the troll
+hostile. The troll drop table has a rare Bridge Warden item.
+
+## Dragon lairs and hoards
+
+Dragon lairs are placed in mountains and badlands. Each lair has a hoard room, a
+perch, a narrow entrance and a bone field outside. The lair picks a Wyrm, Drake or
+Elder Dragon variant by biome and player level. The hoard chest is the only source
+of Dragonfire Ore and Dragon Eggs.
+
+## Secret bosses
+
+Two secret bosses sit in hidden `SecretArena` sites placed by world generation.
+Each arena has a clue chest. Ruin chests can also hold the clue map fragment or
+book. A boss stays passive unless a player carries the clue item. Each boss drops
+one unique item.
+
+## Distribution
+
+`SPAWN_RULES` sets biome, level band, weight and structure for each beast. Rarer
+beasts have smaller weights so they stay special. Leviathan joins the temperate and
+tropical ocean spawn sets.

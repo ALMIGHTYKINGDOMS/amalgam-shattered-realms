@@ -464,9 +464,774 @@ pub const MYTHIC_BEASTS: &[MythicBeastDef] = &[
     },
 ];
 
+/// Meridian Leviathan is an existing sea boss with own art in the overworld
+/// manifest. It joins the mythic rules without duplicating art assets.
+pub const MERIDIAN_LEVIATHAN: MythicBeastDef = MythicBeastDef {
+    id: "meridian_leviathan",
+    name: "Meridian Leviathan",
+    entity_config: "common.entity.bosses.meridian_leviathan",
+    loot_table: "common.loot_tables.bosses.meridian_leviathan",
+    biome: "deep ocean",
+    spawn_sets: &[
+        "assets/world/wildlife/spawn/temperate/ocean.ron",
+        "assets/world/wildlife/spawn/tropical/ocean.ron",
+    ],
+    spawn_weight: 1,
+    rare_chance_per_minute: 0.004,
+    signature_drops: &["common.items.boss_drops.realm_shard_tide"],
+    sound_family: "giant",
+    lair: None,
+    lair_features: NO_LAIR,
+    flies: false,
+    has_breath: None,
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 0.5,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 0,
+    rises_once: false,
+    has_fire_trail: false,
+    territory_radius: 0.0,
+    speed_multiplier: 1.2,
+};
+
 pub fn mythic_beast(id: &str) -> Option<&'static MythicBeastDef> {
+    if id == "leviathan" || id == "meridian_leviathan" {
+        return Some(&MERIDIAN_LEVIATHAN);
+    }
     MYTHIC_BEASTS.iter().find(|beast| beast.id == id)
 }
+
+// ---------------------------------------------------------------------------
+// Boss combat depth: phases, telegraphs, weakness windows, special moves
+// ---------------------------------------------------------------------------
+
+/// Which special move a beast uses in a combat phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttackAction {
+    GriffinDiveGrab,
+    HydraHeadRegrow,
+    PhoenixRebirth,
+    LeviathanWakeDive,
+    TitanGroundSlam,
+    DrakeBreath,
+    WyrmBreath,
+    ElderBreath,
+    TrollRockThrow,
+}
+
+/// Step inside one attack cycle. Big hits always come after a telegraph and
+/// leave a weakness window before the beast recovers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttackStep {
+    Telegraph,
+    Strike,
+    WeaknessWindow,
+    Recovery,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PhaseDef {
+    pub phase: u8,
+    /// This phase starts when health fraction falls to this value or lower.
+    /// Phase 1 always uses 1.0.
+    pub enters_at_fraction: f32,
+    pub action: AttackAction,
+    pub telegraph_secs: f32,
+    pub strike_secs: f32,
+    pub weakness_secs: f32,
+    pub damage: f32,
+    pub radius: f32,
+}
+
+/// Sound kinds each mythic beast must own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BeastSoundKind {
+    Hit,
+    Death,
+    PhaseChange,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CombatPatternDef {
+    pub beast_id: &'static str,
+    pub sound_family: &'static str,
+    pub phases: &'static [PhaseDef],
+}
+
+const GRIFFIN_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::GriffinDiveGrab,
+        telegraph_secs: 0.9,
+        strike_secs: 0.35,
+        weakness_secs: 1.5,
+        damage: 18.0,
+        radius: 6.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::GriffinDiveGrab,
+        telegraph_secs: 0.7,
+        strike_secs: 0.3,
+        weakness_secs: 2.0,
+        damage: 26.0,
+        radius: 7.0,
+    },
+];
+
+const HYDRA_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::HydraHeadRegrow,
+        telegraph_secs: 1.0,
+        strike_secs: 0.4,
+        weakness_secs: 1.8,
+        damage: 16.0,
+        radius: 8.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::HydraHeadRegrow,
+        telegraph_secs: 0.8,
+        strike_secs: 0.4,
+        weakness_secs: 2.2,
+        damage: 24.0,
+        radius: 10.0,
+    },
+];
+
+const PHOENIX_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::PhoenixRebirth,
+        telegraph_secs: 0.8,
+        strike_secs: 0.3,
+        weakness_secs: 1.5,
+        damage: 20.0,
+        radius: 8.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.35,
+        action: AttackAction::PhoenixRebirth,
+        telegraph_secs: 0.6,
+        strike_secs: 0.3,
+        weakness_secs: 2.0,
+        damage: 30.0,
+        radius: 10.0,
+    },
+];
+
+const LEVIATHAN_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::LeviathanWakeDive,
+        telegraph_secs: 1.2,
+        strike_secs: 0.5,
+        weakness_secs: 2.0,
+        damage: 24.0,
+        radius: 10.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::LeviathanWakeDive,
+        telegraph_secs: 0.9,
+        strike_secs: 0.5,
+        weakness_secs: 2.5,
+        damage: 36.0,
+        radius: 13.0,
+    },
+];
+
+const TITAN_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::TitanGroundSlam,
+        telegraph_secs: 1.3,
+        strike_secs: 0.4,
+        weakness_secs: 2.5,
+        damage: 28.0,
+        radius: 9.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.45,
+        action: AttackAction::TitanGroundSlam,
+        telegraph_secs: 1.0,
+        strike_secs: 0.4,
+        weakness_secs: 2.0,
+        damage: 40.0,
+        radius: 12.0,
+    },
+];
+
+const DRAKE_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::DrakeBreath,
+        telegraph_secs: 0.9,
+        strike_secs: 0.35,
+        weakness_secs: 1.5,
+        damage: 18.0,
+        radius: 10.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::DrakeBreath,
+        telegraph_secs: 0.7,
+        strike_secs: 0.35,
+        weakness_secs: 2.0,
+        damage: 26.0,
+        radius: 12.0,
+    },
+];
+
+const WYRM_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::WyrmBreath,
+        telegraph_secs: 1.0,
+        strike_secs: 0.35,
+        weakness_secs: 1.6,
+        damage: 24.0,
+        radius: 10.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::WyrmBreath,
+        telegraph_secs: 0.8,
+        strike_secs: 0.35,
+        weakness_secs: 2.0,
+        damage: 32.0,
+        radius: 12.0,
+    },
+];
+
+const ELDER_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::ElderBreath,
+        telegraph_secs: 1.1,
+        strike_secs: 0.4,
+        weakness_secs: 1.8,
+        damage: 38.0,
+        radius: 12.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.4,
+        action: AttackAction::ElderBreath,
+        telegraph_secs: 0.8,
+        strike_secs: 0.4,
+        weakness_secs: 2.4,
+        damage: 52.0,
+        radius: 15.0,
+    },
+];
+
+const TROLL_PHASES: &[PhaseDef] = &[
+    PhaseDef {
+        phase: 1,
+        enters_at_fraction: 1.0,
+        action: AttackAction::TrollRockThrow,
+        telegraph_secs: 1.2,
+        strike_secs: 0.3,
+        weakness_secs: 1.5,
+        damage: 14.0,
+        radius: 8.0,
+    },
+    PhaseDef {
+        phase: 2,
+        enters_at_fraction: 0.5,
+        action: AttackAction::TrollRockThrow,
+        telegraph_secs: 0.9,
+        strike_secs: 0.3,
+        weakness_secs: 2.0,
+        damage: 20.0,
+        radius: 10.0,
+    },
+];
+
+pub const COMBAT_PATTERNS: &[CombatPatternDef] = &[
+    CombatPatternDef {
+        beast_id: "griffin",
+        sound_family: "griffin",
+        phases: GRIFFIN_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "swamp_hydra",
+        sound_family: "hydra",
+        phases: HYDRA_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "ember_phoenix",
+        sound_family: "phoenix",
+        phases: PHOENIX_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "meridian_leviathan",
+        sound_family: "giant",
+        phases: LEVIATHAN_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "ancient_titan",
+        sound_family: "titan",
+        phases: TITAN_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "drake",
+        sound_family: "dragon",
+        phases: DRAKE_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "wyrm",
+        sound_family: "wyrm",
+        phases: WYRM_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "elder_dragon",
+        sound_family: "elder_dragon",
+        phases: ELDER_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "bridge_troll",
+        sound_family: "troll",
+        phases: TROLL_PHASES,
+    },
+];
+
+pub fn combat_pattern(beast_id: &str) -> Option<&'static CombatPatternDef> {
+    let id = match beast_id {
+        "leviathan" | "meridian_leviathan" => "meridian_leviathan",
+        "hydra" | "swamp_hydra" => "swamp_hydra",
+        "phoenix" | "ember_phoenix" => "ember_phoenix",
+        "titan" | "ancient_titan" => "ancient_titan",
+        other => other,
+    };
+    COMBAT_PATTERNS.iter().find(|p| p.beast_id == id)
+}
+
+/// Pick the active phase for a health fraction. A phase with a lower entry
+/// threshold always wins once health drops to it.
+pub fn phase_for_health(pattern: &CombatPatternDef, health_fraction: f32) -> &'static PhaseDef {
+    let health_fraction = health_fraction.clamp(0.0, 1.0);
+    pattern
+        .phases
+        .iter()
+        .filter(|p| health_fraction <= p.enters_at_fraction)
+        .max_by_key(|p| p.phase)
+        .unwrap_or(&pattern.phases[0])
+}
+
+/// Position in the attack cycle at `elapsed` seconds after the cycle started.
+pub fn attack_step_at(phase: &PhaseDef, elapsed: f32) -> AttackStep {
+    let t = elapsed.max(0.0);
+    if t < phase.telegraph_secs {
+        AttackStep::Telegraph
+    } else if t < phase.telegraph_secs + phase.strike_secs {
+        AttackStep::Strike
+    } else if t < phase.telegraph_secs + phase.strike_secs + phase.weakness_secs {
+        AttackStep::WeaknessWindow
+    } else {
+        AttackStep::Recovery
+    }
+}
+
+/// Length of one full attack cycle in seconds.
+pub const ATTACK_RECOVERY_SECS: f32 = 1.2;
+
+pub fn attack_cycle_secs(phase: &PhaseDef) -> f32 {
+    phase.telegraph_secs + phase.strike_secs + phase.weakness_secs + ATTACK_RECOVERY_SECS
+}
+
+/// Damage multiplier on the beast while it is in a weakness window.
+pub const WEAKNESS_DAMAGE_MULTIPLIER: f32 = 2.0;
+
+pub fn weakness_damage_multiplier(step: AttackStep) -> f32 {
+    if step == AttackStep::WeaknessWindow {
+        WEAKNESS_DAMAGE_MULTIPLIER
+    } else {
+        1.0
+    }
+}
+
+/// Clip id for a beast-owned hit, death or phase-change sound.
+pub fn beast_sound_clip(family: &str, kind: BeastSoundKind) -> String {
+    let clip = match kind {
+        BeastSoundKind::Hit => "hurt_1",
+        BeastSoundKind::Death => "death_1",
+        BeastSoundKind::PhaseChange => "attack_2",
+    };
+    format!("voxygen.audio.sfx.overworld_mobs.{family}_{clip}")
+}
+
+// Special move tuning -------------------------------------------------------
+
+pub const GRIFFIN_DIVE_MIN_RANGE: f32 = 8.0;
+pub const GRIFFIN_DIVE_MAX_RANGE: f32 = 26.0;
+pub const GRIFFIN_GRAB_SECS: f32 = 2.5;
+
+pub fn griffin_can_dive(distance: f32) -> bool {
+    (GRIFFIN_DIVE_MIN_RANGE..=GRIFFIN_DIVE_MAX_RANGE).contains(&distance)
+}
+
+pub const HYDRA_HEAD_REGROW_SECS: f32 = 8.0;
+pub const HYDRA_MAX_HEADS: u8 = 3;
+
+/// Heads after a cut and time passing. A burned cut never regrows.
+pub fn hydra_heads_tick(heads: u8, burned: bool, seconds_since_cut: f32) -> u8 {
+    if !burned && seconds_since_cut >= HYDRA_HEAD_REGROW_SECS {
+        (heads + 1).min(HYDRA_MAX_HEADS)
+    } else {
+        heads
+    }
+}
+
+/// Health a phoenix returns with from its own ashes, if it still has a rebirth.
+pub fn phoenix_rebirth_health(max_health: f32, times_risen: u32, burned: bool) -> Option<f32> {
+    if phoenix_rises(times_risen) || burned {
+        None
+    } else {
+        Some(max_health * PHOENIX_RISE_HEALTH_FRACTION)
+    }
+}
+
+pub const PHOENIX_ASH_BURN_SECS: f32 = 4.0;
+pub const LEVIATHAN_WAKE_RANGE: f32 = 22.0;
+pub const LEVIATHAN_DIVE_RANGE: f32 = 14.0;
+
+/// A leviathan sleeps below water and wakes when a player comes close.
+pub fn leviathan_wakes(distance: f32, submerged: bool) -> bool {
+    submerged && distance <= LEVIATHAN_WAKE_RANGE
+}
+
+/// A leviathan dives away once its target leaves or while it recovers.
+pub fn leviathan_dives(distance: f32, in_recovery: bool) -> bool {
+    in_recovery || distance > LEVIATHAN_WAKE_RANGE + 10.0
+}
+
+pub const TITAN_SLAM_KNOCKBACK: f32 = 8.0;
+pub const TITAN_STAGGER_SECS: f32 = 3.0;
+pub const TITAN_STAGGER_DAMAGE_MULTIPLIER: f32 = 1.5;
+
+/// True when a target is inside the ground slam radius.
+pub fn titan_slam_hits(phase: &PhaseDef, distance: f32) -> bool {
+    phase.action == AttackAction::TitanGroundSlam && distance <= phase.radius
+}
+
+/// Titans take extra damage while staggered after a slam.
+pub fn titan_damage_multiplier(staggered: bool) -> f32 {
+    if staggered {
+        TITAN_STAGGER_DAMAGE_MULTIPLIER
+    } else {
+        1.0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Bridge trolls: toll dialogue, den and rare bridge-warden item
+// ---------------------------------------------------------------------------
+
+pub const TROLL_TOLL_ITEM: &str = "common.items.mineral.ore.gold";
+pub const TROLL_TOLL_AMOUNT: u32 = 3;
+pub const TROLL_TOLL_LINE: &str = "Halt. This bridge is mine. Pay three gold ore, or turn back.";
+pub const TROLL_PAID_LINE: &str = "Toll paid. Cross in peace, little traveller.";
+pub const TROLL_REFUSAL_LINE: &str = "Then I break your bones and keep your purse.";
+pub const BRIDGE_WARDEN_ITEM: &str = "common.items.crafting_ing.animal_misc.bridge_warden";
+pub const BRIDGE_WARDEN_DROP_CHANCE: f32 = 0.08;
+pub const TROLL_DEN_ENTITY: &str = "common.entity.wild.aggressive.bridge_troll";
+
+pub fn troll_toll_can_pay(gold_ore: u32) -> bool { gold_ore >= TROLL_TOLL_AMOUNT }
+
+pub fn troll_toll_dialogue(paid: bool, can_pay: bool) -> &'static str {
+    if paid {
+        TROLL_PAID_LINE
+    } else if can_pay {
+        TROLL_TOLL_LINE
+    } else {
+        TROLL_REFUSAL_LINE
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dragon lairs: variants, spawns, hoard-only drops
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragonLairVariant {
+    Wyrm,
+    Drake,
+    ElderDragon,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DragonLairVariantDef {
+    pub variant: DragonLairVariant,
+    pub dragons: &'static [&'static str],
+    pub biomes: &'static [&'static str],
+    pub min_level: u16,
+    pub spawn_chance: f32,
+    pub entrance_width: u8,
+}
+
+pub const DRAGON_LAIR_VARIANTS: &[DragonLairVariantDef] = &[
+    DragonLairVariantDef {
+        variant: DragonLairVariant::Wyrm,
+        dragons: &["common.entity.wild.aggressive.wyrm"],
+        biomes: &["mountains", "tundra"],
+        min_level: 15,
+        spawn_chance: 0.45,
+        entrance_width: 3,
+    },
+    DragonLairVariantDef {
+        variant: DragonLairVariant::Drake,
+        dragons: &["common.entity.wild.aggressive.drake"],
+        biomes: &["badlands", "desert"],
+        min_level: 8,
+        spawn_chance: 0.55,
+        entrance_width: 5,
+    },
+    DragonLairVariantDef {
+        variant: DragonLairVariant::ElderDragon,
+        dragons: &["common.entity.wild.aggressive.elder_dragon"],
+        biomes: &["mountains", "badlands"],
+        min_level: 25,
+        spawn_chance: 0.12,
+        entrance_width: 3,
+    },
+];
+
+pub const LAIR_ONLY_ORE: &str = "common.items.mineral.ore.dragonfire";
+pub const LAIR_ONLY_EGG: &str = "common.items.crafting_ing.animal_misc.dragon_egg";
+pub const LAIR_HOARD_LOOT_TABLE: &str = "common.loot_tables.creature.overworld.dragon_lair_hoard";
+
+pub fn dragon_lair_variant_for(biome: &str) -> DragonLairVariant {
+    let biome = biome.to_ascii_lowercase();
+    if biome.contains("mount") || biome.contains("tundra") || biome.contains("rock") {
+        DragonLairVariant::Wyrm
+    } else if biome.contains("bad") || biome.contains("desert") {
+        DragonLairVariant::Drake
+    } else {
+        DragonLairVariant::ElderDragon
+    }
+}
+
+pub fn dragon_lair_variant_def(variant: DragonLairVariant) -> &'static DragonLairVariantDef {
+    DRAGON_LAIR_VARIANTS
+        .iter()
+        .find(|def| def.variant == variant)
+        .unwrap()
+}
+
+pub fn dragon_lair_dragon_for(variant: DragonLairVariant) -> &'static str {
+    dragon_lair_variant_def(variant).dragons[0]
+}
+
+/// A lair spawns its dragon only for a player at or above the variant level.
+pub fn dragon_lair_spawns_for(variant: DragonLairVariant, player_level: u16, roll: f32) -> bool {
+    let def = dragon_lair_variant_def(variant);
+    (0.0..1.0).contains(&roll) && player_level >= def.min_level && roll < def.spawn_chance
+}
+
+/// Lair hoard holds the only best ore and dragon egg source.
+pub fn lair_hoard_contains_only_source(item: &str) -> bool {
+    item == LAIR_ONLY_ORE || item == LAIR_ONLY_EGG
+}
+
+// ---------------------------------------------------------------------------
+// Secret bosses: clues in the world, arena gate and unique drop
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClueKind {
+    MapFragment,
+    Book,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SecretBossDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub entity_config: &'static str,
+    pub clue_item: &'static str,
+    pub clue_kind: ClueKind,
+    pub clue_loot_table: &'static str,
+    pub arena_site: &'static str,
+    pub min_player_level: u16,
+    pub unique_drop: &'static str,
+}
+
+pub const SECRET_BOSSES: &[SecretBossDef] = &[
+    SecretBossDef {
+        id: "ashen_colossus",
+        name: "The Ashen Colossus",
+        entity_config: "common.entity.bosses.cinder_colossus",
+        clue_item: "common.items.crafting_ing.animal_misc.clue_ashen_map",
+        clue_kind: ClueKind::MapFragment,
+        clue_loot_table: "common.loot_tables.secret.ashen_map_cache",
+        arena_site: "SecretArenaAsh",
+        min_player_level: 20,
+        unique_drop: "common.items.crafting_ing.animal_misc.crown_of_ash",
+    },
+    SecretBossDef {
+        id: "starfall_herald",
+        name: "The Starfall Herald",
+        entity_config: "common.entity.bosses.starfall_archon",
+        clue_item: "common.items.crafting_ing.animal_misc.clue_starfall_book",
+        clue_kind: ClueKind::Book,
+        clue_loot_table: "common.loot_tables.secret.starfall_book_cache",
+        arena_site: "SecretArenaStarfall",
+        min_player_level: 25,
+        unique_drop: "common.items.crafting_ing.animal_misc.starfall_sigil",
+    },
+];
+
+pub fn secret_boss(id: &str) -> Option<&'static SecretBossDef> {
+    SECRET_BOSSES.iter().find(|def| def.id == id)
+}
+
+pub fn secret_boss_for_entity(entity_config: &str) -> Option<&'static SecretBossDef> {
+    SECRET_BOSSES
+        .iter()
+        .find(|def| def.entity_config == entity_config)
+}
+
+pub fn secret_boss_for_art(art: &str) -> Option<&'static SecretBossDef> {
+    SECRET_BOSSES
+        .iter()
+        .find(|def| def.entity_config.rsplit('.').next() == Some(art))
+}
+
+pub fn secret_boss_for_clue(clue_item: &str) -> Option<&'static SecretBossDef> {
+    SECRET_BOSSES.iter().find(|def| def.clue_item == clue_item)
+}
+
+/// A secret arena opens only for a player with the clue item and enough level.
+pub fn secret_arena_open(def: &SecretBossDef, has_clue: bool, player_level: u16) -> bool {
+    has_clue && player_level >= def.min_player_level
+}
+
+// ---------------------------------------------------------------------------
+// Distribution: level and biome spawn rules, rarity tuned per beast
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpawnRuleDef {
+    pub beast_id: &'static str,
+    pub biomes: &'static [&'static str],
+    pub min_level: u16,
+    pub max_level: u16,
+    pub weight: u32,
+    pub structure: Option<&'static str>,
+}
+
+pub const SPAWN_RULES: &[SpawnRuleDef] = &[
+    SpawnRuleDef {
+        beast_id: "drake",
+        biomes: &["temperate_plains", "badlands"],
+        min_level: 5,
+        max_level: 40,
+        weight: 3,
+        structure: Some("DragonLair"),
+    },
+    SpawnRuleDef {
+        beast_id: "wyrm",
+        biomes: &["tundra_rock", "mountains"],
+        min_level: 15,
+        max_level: 60,
+        weight: 2,
+        structure: Some("DragonLair"),
+    },
+    SpawnRuleDef {
+        beast_id: "elder_dragon",
+        biomes: &["mountains", "badlands"],
+        min_level: 25,
+        max_level: 60,
+        weight: 1,
+        structure: Some("DragonLair"),
+    },
+    SpawnRuleDef {
+        beast_id: "bridge_troll",
+        biomes: &["river", "bridge"],
+        min_level: 5,
+        max_level: 60,
+        weight: 6,
+        structure: Some("TrollDen"),
+    },
+    SpawnRuleDef {
+        beast_id: "griffin",
+        biomes: &["tundra_rock", "desert_rock", "mountains"],
+        min_level: 12,
+        max_level: 60,
+        weight: 2,
+        structure: Some("MountainNest"),
+    },
+    SpawnRuleDef {
+        beast_id: "swamp_hydra",
+        biomes: &["tropical_river", "swamp"],
+        min_level: 15,
+        max_level: 60,
+        weight: 1,
+        structure: Some("SwampDen"),
+    },
+    SpawnRuleDef {
+        beast_id: "ember_phoenix",
+        biomes: &["desert_hot", "wasteland", "volcanic"],
+        min_level: 18,
+        max_level: 60,
+        weight: 1,
+        structure: None,
+    },
+    SpawnRuleDef {
+        beast_id: "ancient_titan",
+        biomes: &["temperate_rare", "desert_wasteland"],
+        min_level: 25,
+        max_level: 60,
+        weight: 1,
+        structure: Some("TitanTerritory"),
+    },
+    SpawnRuleDef {
+        beast_id: "meridian_leviathan",
+        biomes: &["ocean", "deep_ocean"],
+        min_level: 20,
+        max_level: 60,
+        weight: 1,
+        structure: None,
+    },
+];
+
+pub fn spawn_rule(beast_id: &str) -> Option<&'static SpawnRuleDef> {
+    let id = match beast_id {
+        "leviathan" | "meridian_leviathan" => "meridian_leviathan",
+        "hydra" => "swamp_hydra",
+        "phoenix" => "ember_phoenix",
+        "titan" => "ancient_titan",
+        other => other,
+    };
+    SPAWN_RULES.iter().find(|rule| rule.beast_id == id)
+}
+
+pub fn spawn_allowed(rule: &SpawnRuleDef, biome: &str, player_level: u16) -> bool {
+    rule.biomes.contains(&biome) && player_level >= rule.min_level && player_level <= rule.max_level
+}
+
+/// Chance weight compared with a common beast weight of 10. Rarer beasts have
+/// a smaller weight so they stay special.
+pub fn spawn_weight_share(rule: &SpawnRuleDef) -> f32 { rule.weight as f32 / 10.0 }
 
 pub fn mythic_beast_for_entity(entity_config: &str) -> Option<&'static MythicBeastDef> {
     MYTHIC_BEASTS
@@ -806,5 +1571,120 @@ mod tests {
         assert!(pos.x >= 32.0);
         assert!(tracks_lead_to_beast(2));
         assert!(!tracks_lead_to_beast(1));
+    }
+
+    #[test]
+    fn every_combat_pattern_has_two_phases_telegraph_and_weakness() {
+        for id in [
+            "griffin",
+            "swamp_hydra",
+            "ember_phoenix",
+            "leviathan",
+            "ancient_titan",
+        ] {
+            let pattern = combat_pattern(id).unwrap_or_else(|| panic!("{id}: no pattern"));
+            assert!(pattern.phases.len() >= 2, "{id}: needs at least two phases");
+            for phase in pattern.phases {
+                assert!(phase.telegraph_secs > 0.0, "{id}: no telegraph");
+                assert!(phase.weakness_secs > 0.0, "{id}: no weakness window");
+                let step = attack_step_at(phase, phase.telegraph_secs * 0.5);
+                assert_eq!(step, AttackStep::Telegraph);
+                let weak = phase.telegraph_secs + phase.strike_secs + 0.01;
+                assert_eq!(attack_step_at(phase, weak), AttackStep::WeaknessWindow);
+                assert_eq!(weakness_damage_multiplier(AttackStep::WeaknessWindow), 2.0);
+                assert_eq!(weakness_damage_multiplier(AttackStep::Strike), 1.0);
+            }
+            let p1 = phase_for_health(pattern, 1.0);
+            let p2 = phase_for_health(pattern, 0.2);
+            assert_eq!(p1.phase, 1);
+            assert!(p2.phase >= 2);
+            for kind in [BeastSoundKind::Hit, BeastSoundKind::Death, BeastSoundKind::PhaseChange] {
+                let clip = beast_sound_clip(pattern.sound_family, kind);
+                assert!(clip.starts_with("voxygen.audio.sfx.overworld_mobs."));
+            }
+        }
+    }
+
+    #[test]
+    fn special_moves_do_their_job() {
+        let griffin = combat_pattern("griffin").unwrap();
+        assert_eq!(griffin.phases[0].action, AttackAction::GriffinDiveGrab);
+        assert!(griffin_can_dive(14.0));
+        assert!(!griffin_can_dive(2.0));
+
+        assert_eq!(hydra_heads_tick(2, false, HYDRA_HEAD_REGROW_SECS + 1.0), 3);
+        assert_eq!(hydra_heads_tick(2, true, HYDRA_HEAD_REGROW_SECS + 1.0), 2);
+        assert_eq!(hydra_heads_after_cut(3, true), 2);
+
+        let phoenix = mythic_beast("ember_phoenix").unwrap();
+        assert_eq!(phoenix_rebirth_health(80.0, 0, false), Some(40.0));
+        assert_eq!(phoenix_rebirth_health(80.0, 1, false), None);
+        assert_eq!(phoenix_rebirth_health(80.0, 0, true), None);
+        assert!(phoenix.rises_once);
+
+        let leviathan = combat_pattern("leviathan").unwrap();
+        assert_eq!(leviathan.phases[0].action, AttackAction::LeviathanWakeDive);
+        assert!(leviathan_wakes(10.0, true));
+        assert!(!leviathan_wakes(10.0, false));
+        assert!(leviathan_dives(60.0, false));
+
+        let titan = combat_pattern("ancient_titan").unwrap();
+        assert_eq!(titan.phases[0].action, AttackAction::TitanGroundSlam);
+        assert!(titan_slam_hits(&titan.phases[0], 5.0));
+        assert!(!titan_slam_hits(&titan.phases[0], 30.0));
+        assert_eq!(titan_damage_multiplier(true), 1.5);
+    }
+
+    #[test]
+    fn troll_toll_and_rare_drop_rules() {
+        assert!(troll_toll_can_pay(TROLL_TOLL_AMOUNT));
+        assert!(!troll_toll_can_pay(TROLL_TOLL_AMOUNT - 1));
+        assert_eq!(troll_toll_dialogue(false, true), TROLL_TOLL_LINE);
+        assert_eq!(troll_toll_dialogue(true, true), TROLL_PAID_LINE);
+        assert_eq!(troll_toll_dialogue(false, false), TROLL_REFUSAL_LINE);
+        assert!(BRIDGE_WARDEN_DROP_CHANCE > 0.0 && BRIDGE_WARDEN_DROP_CHANCE < 0.2);
+    }
+
+    #[test]
+    fn dragon_lair_variants_spawn_and_hold_only_drops() {
+        let mountain = dragon_lair_variant_for("mountains");
+        assert_eq!(mountain, DragonLairVariant::Wyrm);
+        assert_eq!(dragon_lair_variant_for("badlands"), DragonLairVariant::Drake);
+        assert_eq!(
+            dragon_lair_dragon_for(DragonLairVariant::Wyrm),
+            "common.entity.wild.aggressive.wyrm"
+        );
+        assert!(dragon_lair_spawns_for(DragonLairVariant::ElderDragon, 30, 0.05));
+        assert!(!dragon_lair_spawns_for(DragonLairVariant::ElderDragon, 10, 0.05));
+        assert!(lair_hoard_contains_only_source(LAIR_ONLY_ORE));
+        assert!(lair_hoard_contains_only_source(LAIR_ONLY_EGG));
+    }
+
+    #[test]
+    fn secret_bosses_need_their_clue_and_level() {
+        assert_eq!(SECRET_BOSSES.len(), 2);
+        for def in SECRET_BOSSES {
+            assert!(!def.clue_item.is_empty());
+            assert_ne!(def.unique_drop, def.clue_item);
+            assert_eq!(secret_boss_for_clue(def.clue_item).unwrap().id, def.id);
+            assert_eq!(secret_boss_for_entity(def.entity_config).unwrap().id, def.id);
+            assert!(!secret_arena_open(def, false, 60));
+            assert!(!secret_arena_open(def, true, 1));
+            assert!(secret_arena_open(def, true, def.min_player_level));
+        }
+    }
+
+    #[test]
+    fn spawn_rules_are_level_and_biome_gated_with_special_rarity() {
+        let drake = spawn_rule("drake").unwrap();
+        let elder = spawn_rule("elder_dragon").unwrap();
+        let secret_leviathan = spawn_rule("leviathan").unwrap();
+        assert!(spawn_allowed(drake, "temperate_plains", 10));
+        assert!(!spawn_allowed(drake, "temperate_plains", 1));
+        assert!(!spawn_allowed(drake, "ocean", 30));
+        assert!(spawn_allowed(elder, "mountains", 30));
+        assert!(!spawn_allowed(elder, "mountains", 10));
+        assert!(elder.weight < drake.weight);
+        assert!(spawn_weight_share(secret_leviathan) <= 0.1);
     }
 }

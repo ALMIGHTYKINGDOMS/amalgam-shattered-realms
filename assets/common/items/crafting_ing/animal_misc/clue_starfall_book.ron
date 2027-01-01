@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Book of Falling Stars",
+    legacy_description: "A slim book of star charts. The last chapter names a hidden arena under a fallen star.",
+    kind: Ingredient(
+        descriptor: "Book of Falling Stars",
+    ),
+    quality: Rare,
+    tags: [],
+)
