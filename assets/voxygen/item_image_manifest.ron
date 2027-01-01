@@ -1479,6 +1479,26 @@
         "voxel.weapon.staff.cobalt_staff",
         (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
     ),
+    Simple("common.items.weapons.staff.velorite_staff_topaz"): VoxTrans(
+        "voxel.weapon.staff.velorite_staff",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
+    Simple("common.items.weapons.staff.velorite_staff_ruby"): VoxTrans(
+        "voxel.weapon.staff.velorite_staff",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
+    Simple("common.items.weapons.staff.velorite_staff_sapphire"): VoxTrans(
+        "voxel.weapon.staff.velorite_staff",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
+    Simple("common.items.weapons.staff.velorite_staff_amethyst"): VoxTrans(
+        "voxel.weapon.staff.velorite_staff",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
+    Simple("common.items.weapons.staff.velorite_staff_emerald"): VoxTrans(
+        "voxel.weapon.staff.velorite_staff",
+        (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.1,
+    ),
     Simple("common.items.weapons.staff.starter_staff"): VoxTrans(
         "voxel.weapon.staff.firestaff_starter",
         (1.0, 0.0, 0.0), (-130., 90.0, 0.0), 1.2,
