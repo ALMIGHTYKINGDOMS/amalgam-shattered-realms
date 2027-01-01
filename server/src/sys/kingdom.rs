@@ -186,7 +186,7 @@ impl<'a> System<'a> for Sys {
                     };
                     if let Ok(mut item) = Item::new_from_asset("common.items.utility.coins") {
                         let _ = item.set_amount(outcome.reward_coins.min(u64::from(u32::MAX)) as u32);
-                        if let Some(inventory) = inventories.get_mut(*entity) {
+                        if let Some(mut inventory) = inventories.get_mut(*entity) {
                             let _ = inventory.push(item);
                         }
                     }
