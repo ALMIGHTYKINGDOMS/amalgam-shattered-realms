@@ -11,6 +11,76 @@ use common_state::State;
 use hashbrown::HashMap;
 use specs::{Entity, Join, WorldExt};
 
+/// Pick the species clip event for an ocean life art id, when the data has one.
+fn species_clip_event(id: &str, count: u32) -> Option<SfxEvent> {
+    let clip = if count % 2 == 0 { "Swim" } else { "Turn" };
+    match (id, clip) {
+        ("silver_herring", "Swim") => Some(SfxEvent::OceanLifeSilverHerringSwim),
+        ("silver_herring", "Turn") => Some(SfxEvent::OceanLifeSilverHerringTurn),
+        ("emerald_perch", "Swim") => Some(SfxEvent::OceanLifeEmeraldPerchSwim),
+        ("emerald_perch", "Turn") => Some(SfxEvent::OceanLifeEmeraldPerchTurn),
+        ("clown_reef_fish", "Swim") => Some(SfxEvent::OceanLifeClownReefFishSwim),
+        ("clown_reef_fish", "Turn") => Some(SfxEvent::OceanLifeClownReefFishTurn),
+        ("parrot_wrasse", "Swim") => Some(SfxEvent::OceanLifeParrotWrasseSwim),
+        ("parrot_wrasse", "Turn") => Some(SfxEvent::OceanLifeParrotWrasseTurn),
+        ("lantern_angler", "Swim") => Some(SfxEvent::OceanLifeLanternAnglerSwim),
+        ("lantern_angler", "Turn") => Some(SfxEvent::OceanLifeLanternAnglerTurn),
+        ("pale_gulper", "Swim") => Some(SfxEvent::OceanLifePaleGulperSwim),
+        ("pale_gulper", "Turn") => Some(SfxEvent::OceanLifePaleGulperTurn),
+        ("ice_cod", "Swim") => Some(SfxEvent::OceanLifeIceCodSwim),
+        ("ice_cod", "Turn") => Some(SfxEvent::OceanLifeIceCodTurn),
+        ("frost_capelin", "Swim") => Some(SfxEvent::OceanLifeFrostCapelinSwim),
+        ("frost_capelin", "Turn") => Some(SfxEvent::OceanLifeFrostCapelinTurn),
+        ("giant_kelp", "Swim") => Some(SfxEvent::OceanLifeGiantKelpSwim),
+        ("giant_kelp", "Turn") => Some(SfxEvent::OceanLifeGiantKelpTurn),
+        ("bull_kelp", "Swim") => Some(SfxEvent::OceanLifeBullKelpSwim),
+        ("bull_kelp", "Turn") => Some(SfxEvent::OceanLifeBullKelpTurn),
+        ("sea_grass", "Swim") => Some(SfxEvent::OceanLifeSeaGrassSwim),
+        ("sea_grass", "Turn") => Some(SfxEvent::OceanLifeSeaGrassTurn),
+        ("brain_coral", "Swim") => Some(SfxEvent::OceanLifeBrainCoralSwim),
+        ("brain_coral", "Turn") => Some(SfxEvent::OceanLifeBrainCoralTurn),
+        ("tube_coral", "Swim") => Some(SfxEvent::OceanLifeTubeCoralSwim),
+        ("tube_coral", "Turn") => Some(SfxEvent::OceanLifeTubeCoralTurn),
+        ("fan_coral", "Swim") => Some(SfxEvent::OceanLifeFanCoralSwim),
+        ("fan_coral", "Turn") => Some(SfxEvent::OceanLifeFanCoralTurn),
+        ("sea_anemone", "Swim") => Some(SfxEvent::OceanLifeSeaAnemoneSwim),
+        ("sea_anemone", "Turn") => Some(SfxEvent::OceanLifeSeaAnemoneTurn),
+        ("barrel_sponge", "Swim") => Some(SfxEvent::OceanLifeBarrelSpongeSwim),
+        ("barrel_sponge", "Turn") => Some(SfxEvent::OceanLifeBarrelSpongeTurn),
+        ("sea_urchin", "Swim") => Some(SfxEvent::OceanLifeSeaUrchinSwim),
+        ("sea_urchin", "Turn") => Some(SfxEvent::OceanLifeSeaUrchinTurn),
+        ("starfish", "Swim") => Some(SfxEvent::OceanLifeStarfishSwim),
+        ("starfish", "Turn") => Some(SfxEvent::OceanLifeStarfishTurn),
+        ("moon_jellyfish", "Swim") => Some(SfxEvent::OceanLifeMoonJellyfishSwim),
+        ("moon_jellyfish", "Turn") => Some(SfxEvent::OceanLifeMoonJellyfishTurn),
+        ("lantern_jellyfish", "Swim") => Some(SfxEvent::OceanLifeLanternJellyfishSwim),
+        ("lantern_jellyfish", "Turn") => Some(SfxEvent::OceanLifeLanternJellyfishTurn),
+        ("grey_whale", "Swim") => Some(SfxEvent::OceanLifeGreyWhaleSwim),
+        ("grey_whale", "Turn") => Some(SfxEvent::OceanLifeGreyWhaleTurn),
+        ("humpback_singer", "Swim") => Some(SfxEvent::OceanLifeHumpbackSingerSwim),
+        ("humpback_singer", "Turn") => Some(SfxEvent::OceanLifeHumpbackSingerTurn),
+        ("gull", "Swim") => Some(SfxEvent::OceanLifeGullSwim),
+        ("gull", "Turn") => Some(SfxEvent::OceanLifeGullTurn),
+        ("tern", "Swim") => Some(SfxEvent::OceanLifeTernSwim),
+        ("tern", "Turn") => Some(SfxEvent::OceanLifeTernTurn),
+        ("vent_worm", "Swim") => Some(SfxEvent::OceanLifeVentWormSwim),
+        ("vent_worm", "Turn") => Some(SfxEvent::OceanLifeVentWormTurn),
+        ("blind_fish", "Swim") => Some(SfxEvent::OceanLifeBlindFishSwim),
+        ("blind_fish", "Turn") => Some(SfxEvent::OceanLifeBlindFishTurn),
+        ("abyss_stalker", "Swim") => Some(SfxEvent::OceanLifeAbyssStalkerSwim),
+        ("abyss_stalker", "Turn") => Some(SfxEvent::OceanLifeAbyssStalkerTurn),
+        ("ember_koi", "Swim") => Some(SfxEvent::OceanLifeEmberKoiSwim),
+        ("ember_koi", "Turn") => Some(SfxEvent::OceanLifeEmberKoiTurn),
+        ("frost_whale_fry", "Swim") => Some(SfxEvent::OceanLifeFrostWhaleFrySwim),
+        ("frost_whale_fry", "Turn") => Some(SfxEvent::OceanLifeFrostWhaleFryTurn),
+        ("abyss_king", "Swim") => Some(SfxEvent::OceanLifeAbyssKingSwim),
+        ("abyss_king", "Turn") => Some(SfxEvent::OceanLifeAbyssKingTurn),
+        ("tide_oracle", "Swim") => Some(SfxEvent::OceanLifeTideOracleSwim),
+        ("tide_oracle", "Turn") => Some(SfxEvent::OceanLifeTideOracleTurn),
+        _ => None,
+    }
+}
+
 use super::EventMapper;
 use crate::{
     AudioFrontend,
@@ -112,6 +182,16 @@ fn sound_for(
         return Some((event, 0.75, Duration::from_secs(5)));
     }
     if let Some(def) = ocean_life::life_def(art) {
+        if let Some(event) = species_clip_event(&def.id, count) {
+            let vol = match def.kind.as_str() {
+                "whale" => 1.2,
+                "jellyfish" => 0.75,
+                "plant" => 0.65,
+                _ => 0.75,
+            };
+            let secs = if def.kind == "whale" { 9 } else { 5 };
+            return Some((event, vol, Duration::from_secs(secs)));
+        }
         let (event, vol, secs) = match (def.kind.as_str(), count % 2) {
             ("fish", 0) => (SfxEvent::OceanLifeFishSwim, 0.7, 4),
             ("fish", _) => (SfxEvent::OceanLifeFishFlee, 0.8, 6),
