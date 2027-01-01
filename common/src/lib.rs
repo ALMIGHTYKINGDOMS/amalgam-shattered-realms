@@ -73,6 +73,7 @@ pub mod ocean_bosses;
 pub mod ocean_depths;
 pub mod ocean_fishing;
 pub mod ocean_life;
+pub mod ocean_round5;
 pub mod ocean_trench;
 pub mod ocean_villages;
 pub mod ocean_weather;

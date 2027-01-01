@@ -437,6 +437,7 @@ pub enum ServerChatCommand {
     PermitBuild,
     Players,
     Poise,
+    Port,
     Portal,
     Quest,
     Recipes,
@@ -1306,6 +1307,11 @@ impl ServerChatCommand {
                 Content::localized("command-cave-desc"),
                 None,
             ),
+            ServerChatCommand::Port => cmd(
+                vec![Any("topic", Optional)],
+                Content::localized("command-port-desc"),
+                None,
+            ),
         }
     }
 
@@ -1419,6 +1425,7 @@ impl ServerChatCommand {
             ServerChatCommand::Dig => "dig",
             ServerChatCommand::Sky => "sky",
             ServerChatCommand::Cave => "cave",
+            ServerChatCommand::Port => "port",
             ServerChatCommand::Version => "version",
             ServerChatCommand::SetWaypoint => "set_waypoint",
             ServerChatCommand::Wiring => "wiring",
