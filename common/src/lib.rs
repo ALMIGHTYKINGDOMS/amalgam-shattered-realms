@@ -63,6 +63,7 @@ pub mod mods;
 pub mod mounting;
 pub mod npc;
 pub mod outcome;
+pub mod overworld_map;
 pub mod animals;
 pub mod overworld_art;
 pub mod overworld_blocks;
