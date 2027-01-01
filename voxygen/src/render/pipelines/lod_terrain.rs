@@ -71,6 +71,12 @@ impl LodData {
         tgt_detail: u32,
         //border_color: gfx::texture::PackedColor,
     ) -> Self {
+        // GLES devices without GL_EXT_texture_border_clamp cannot use ClampToBorder.
+        let border_address_mode = if renderer.supports_clamp_to_border() {
+            wgpu::AddressMode::ClampToBorder
+        } else {
+            wgpu::AddressMode::ClampToEdge
+        };
         let mut create_texture = |format, data, filter| {
             let texture_info = wgpu::TextureDescriptor {
                 label: None,
@@ -157,9 +163,9 @@ impl LodData {
 
             let sampler_info = wgpu::SamplerDescriptor {
                 label: None,
-                address_mode_u: wgpu::AddressMode::ClampToBorder,
-                address_mode_v: wgpu::AddressMode::ClampToBorder,
-                address_mode_w: wgpu::AddressMode::ClampToBorder,
+                address_mode_u: border_address_mode,
+                address_mode_v: border_address_mode,
+                address_mode_w: border_address_mode,
                 mag_filter: wgpu::FilterMode::Linear,
                 min_filter: wgpu::FilterMode::Linear,
                 mipmap_filter: wgpu::FilterMode::Nearest,

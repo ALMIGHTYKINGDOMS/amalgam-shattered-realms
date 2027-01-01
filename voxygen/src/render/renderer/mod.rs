@@ -212,8 +212,9 @@ impl Renderer {
         // Note that since we only have to enable this once globally, there is no point
         // in doing this on rerender.
         // Self::enable_seamless_cube_maps(&mut device);
-        let backends = std::env::var("WGPU_BACKEND")
-            .ok()
+        let env_backend = std::env::var("WGPU_BACKEND").ok();
+        let backends = env_backend
+            .as_deref()
             .and_then(|backend| match backend.to_lowercase().as_str() {
                 "vulkan" | "vk" => Some(wgpu::Backends::VULKAN),
                 "metal" => Some(wgpu::Backends::METAL),
@@ -224,7 +225,14 @@ impl Renderer {
                 "all" => Some(wgpu::Backends::all()),
                 _ => None,
             })
-            .unwrap_or(wgpu::Backends::PRIMARY | wgpu::Backends::SECONDARY);
+            .unwrap_or_else(|| {
+                if cfg!(target_os = "android") {
+                    // Vulkan first, GLES (OpenGL ES 3) as the fallback backend.
+                    wgpu::Backends::VULKAN | wgpu::Backends::GL
+                } else {
+                    wgpu::Backends::PRIMARY | wgpu::Backends::SECONDARY
+                }
+            });
 
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,
@@ -258,22 +266,48 @@ impl Renderer {
 
         let adapter = match std::env::var("WGPU_ADAPTER").ok() {
             Some(filter) if !filter.is_empty() => adapters
-                .into_iter()
+                .iter()
                 .enumerate()
                 .find_map(|(i, adapter)| {
                     let info = adapter.get_info();
 
                     let full_name = format!("#{} {} {:?}", i, info.name, info.device_type,);
 
-                    full_name.contains(&filter).then_some(adapter)
+                    full_name.contains(&filter).then(|| adapter.clone())
                 })
                 .ok_or(RenderError::CouldNotFindAdapter)?,
             Some(_) | None => {
-                runtime.block_on(instance.request_adapter(&wgpu::RequestAdapterOptionsBase {
-                    power_preference: wgpu::PowerPreference::HighPerformance,
-                    compatible_surface: Some(&surface),
-                    force_fallback_adapter: false,
-                }))?
+                // On Android prefer Vulkan and fall back to GLES when there is no
+                // Vulkan adapter that can present to the window. If WGPU_BACKEND is
+                // set, respect the user's choice instead.
+                let mut preferred = None;
+                if cfg!(target_os = "android") && env_backend.is_none() {
+                    for backend in [wgpu::Backend::Vulkan, wgpu::Backend::Gl] {
+                        if let Some(found) = adapters.iter().find(|a| {
+                            a.get_info().backend == backend && a.is_surface_supported(&surface)
+                        }) {
+                            info!(?backend, "Selected Android graphics backend");
+                            preferred = Some(found.clone());
+                            break;
+                        }
+                    }
+                    if preferred.is_none() {
+                        warn!(
+                            "No Vulkan or GLES adapter can present to the window, trying wgpu's \
+                             default adapter request"
+                        );
+                    }
+                }
+                match preferred {
+                    Some(adapter) => adapter,
+                    None => runtime.block_on(instance.request_adapter(
+                        &wgpu::RequestAdapterOptionsBase {
+                            power_preference: wgpu::PowerPreference::HighPerformance,
+                            compatible_surface: Some(&surface),
+                            force_fallback_adapter: false,
+                        },
+                    ))?,
+                }
             },
         };
 
@@ -290,11 +324,18 @@ impl Renderer {
         );
         let graphics_backend = info.backend;
 
+        let adapter_features = adapter.features();
+        let adapter_limits = adapter.limits();
         let required_limits = wgpu::Limits {
             max_texture_dimension_1d: 0,
-            max_texture_dimension_2d: supported_limits.max_texture_dimension_2d.min(8192),
+            max_texture_dimension_2d: adapter_limits.max_texture_dimension_2d.min(8192),
             max_texture_dimension_3d: 0,
-            max_push_constant_size: 64,
+            // Only the wgpu adapters that expose push constants accept a non-zero limit.
+            max_push_constant_size: if adapter_features.contains(wgpu::Features::PUSH_CONSTANTS) {
+                adapter_limits.max_push_constant_size.min(64)
+            } else {
+                0
+            },
             ..Default::default()
         };
 
@@ -330,17 +371,22 @@ impl Renderer {
             runtime.block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 // TODO
                 label: None,
-                required_features: wgpu::Features::DEPTH_CLIP_CONTROL
-                    | wgpu::Features::ADDRESS_MODE_CLAMP_TO_BORDER
-                    | wgpu::Features::PUSH_CONSTANTS
-                    // Only used for `ExperimentalShader::Wireframe`, so don't gate all builds on
-                    // its presence.
-                    | if ExperimentalShader::Wireframe.is_supported() {
-                        wgpu::Features::POLYGON_MODE_LINE
-                    } else {
-                        wgpu::Features::empty()
-                    }
-                    | (adapter.features() & wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES),
+                // Ask only for features this adapter has: GLES adapters may lack
+                // depth clip control or clamp-to-border.
+                required_features: {
+                    let desired = wgpu::Features::DEPTH_CLIP_CONTROL
+                        | wgpu::Features::ADDRESS_MODE_CLAMP_TO_BORDER
+                        | wgpu::Features::PUSH_CONSTANTS
+                        // Only used for `ExperimentalShader::Wireframe`, so don't gate all
+                        // builds on its presence.
+                        | if ExperimentalShader::Wireframe.is_supported() {
+                            wgpu::Features::POLYGON_MODE_LINE
+                        } else {
+                            wgpu::Features::empty()
+                        }
+                        | wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES;
+                    desired & adapter_features
+                },
                 required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
@@ -694,6 +740,13 @@ impl Renderer {
 
     /// Get the graphics backend being used.
     pub fn graphics_backend(&self) -> wgpu::Backend { self.graphics_backend }
+
+    /// Whether this device supports clamp-to-border samplers (some GLES devices do not).
+    pub fn supports_clamp_to_border(&self) -> bool {
+        self.device
+            .features()
+            .contains(wgpu::Features::ADDRESS_MODE_CLAMP_TO_BORDER)
+    }
 
     /// Check the status of the intial pipeline creation
     /// Returns `None` if complete

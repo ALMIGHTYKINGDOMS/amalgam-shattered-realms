@@ -1,8 +1,15 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 use tracing::warn;
+
+/// Process-wide override set by platform glue (on Android: the app-private data folder).
+static USERDATA_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
+
+/// Set the userdata directory from platform code before `userdata_dir()` is first used.
+pub fn set_userdata_dir(path: PathBuf) { let _ = USERDATA_OVERRIDE.set(path); }
 
 const AMALGAM_USERDATA_ENV: &str = "AMALGAM_USERDATA";
 const VELOREN_USERDATA_ENV: &str = "VELOREN_USERDATA";
@@ -38,6 +45,8 @@ pub fn userdata_dir() -> PathBuf {
     std::env::var_os(AMALGAM_USERDATA_ENV)
         .or_else(|| std::env::var_os(VELOREN_USERDATA_ENV))
         .map(PathBuf::from)
+        // 1b. Platform override (Android app-private data folder)
+        .or_else(|| USERDATA_OVERRIDE.get().cloned())
         // 2. The AMALGAM_USERDATA_STRATEGY compile time environment variable
         .or_else(|| {
             match option_env!("AMALGAM_USERDATA_STRATEGY")

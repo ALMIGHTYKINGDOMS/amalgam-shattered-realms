@@ -237,6 +237,14 @@ impl Event {
         }
     }
 
+    pub fn try_from_window_event(
+        event: &WindowEvent,
+        window: &winit::window::Window,
+        modifiers: winit::keyboard::ModifiersState,
+    ) -> Option<Self> {
+        conrod_convert_event(event, window, modifiers).map(Self)
+    }
+
     pub fn is_keyboard_or_mouse(&self) -> bool {
         matches!(
             self.0,

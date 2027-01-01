@@ -1,51 +1,276 @@
 use crate::{
     Direction, GlobalState, PlayState, PlayStateResult,
+    audio::AudioFrontend,
     menu::main::MainMenuState,
-    settings::get_fps,
+    profile::Profile,
+    scene::terrain::SpriteRenderContext,
+    settings::{AudioOutput, Settings, get_fps},
     ui,
-    window::{Event, EventLoop},
+    window::{Event, Window},
 };
-use common_base::{prof_span, span};
-use std::{mem, time::Duration};
-use tracing::debug;
-use winit::event_loop::ActiveEventLoop;
+use common::clock::Clock;
+use common_base::span;
+use i18n::{self, LocalizationHandle};
+use std::{
+    mem,
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+};
+use tokio::runtime::Runtime;
+use tracing::{debug, info, warn};
+use winit::{
+    application::ApplicationHandler,
+    event::{DeviceEvent, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow},
+    window::WindowId,
+};
 
-pub fn run(
-    mut global_state: GlobalState,
-    event_loop: EventLoop,
-) -> Result<(), winit::error::EventLoopError> {
-    // Set up the initial play state.
-    let mut states: Vec<Box<dyn PlayState>> = vec![Box::new(MainMenuState::new(&mut global_state))];
-    states.last_mut().map(|current_state| {
-        current_state.enter(&mut global_state, Direction::Forwards);
-        let current_state = current_state.name();
-        debug!(?current_state, "Started game with state");
-    });
-
-    // Used to ignore every other `MainEventsCleared`
+/// Running game state. Dropped on Android suspend (the render surface must be
+/// released) and recreated on resume.
+struct Running {
+    global_state: GlobalState,
+    states: Vec<Box<dyn PlayState>>,
+    // Used to ignore every other `about_to_wait`.
     // This is a workaround for a bug on macos in which mouse motion events are only
-    // reported every other cycle of the event loop
+    // reported every other cycle of the event loop.
     // See: https://github.com/rust-windowing/winit/issues/1418
-    let mut polled_twice = false;
+    polled_twice: bool,
+}
 
-    let mut poll_span = None;
-    let mut event_span = None;
+/// The winit application handler shared by desktop and Android.
+pub struct App {
+    config_dir: PathBuf,
+    userdata_dir: PathBuf,
+    args: crate::cli::Args,
+    tokio_runtime: Arc<Runtime>,
+    running: Option<Running>,
+}
 
-    #[expect(deprecated)]
-    event_loop.run(move |event, event_loop| {
-        // Continuously run loop since we handle sleeping
-        event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+impl App {
+    pub fn new(
+        args: crate::cli::Args,
+        config_dir: PathBuf,
+        userdata_dir: PathBuf,
+        tokio_runtime: Arc<Runtime>,
+    ) -> Self {
+        Self {
+            config_dir,
+            userdata_dir,
+            args,
+            tokio_runtime,
+            running: None,
+        }
+    }
+
+    fn create_running(&mut self, event_loop: &ActiveEventLoop) -> Option<Running> {
+        info!("Window resumed, creating window and game state");
+
+        // Load the settings
+        let mut settings = Settings::load(&self.config_dir);
+        settings.display_warnings();
+
+        // Setup audio
+        let mut audio = match settings.audio.output {
+            AudioOutput::Off => AudioFrontend::no_audio(),
+            AudioOutput::Automatic => AudioFrontend::new(
+                settings.audio.num_sfx_channels,
+                settings.audio.num_ui_channels,
+                settings.audio.subtitles,
+                // settings.audio.combat_music_enabled,
+                false, // We're disabling combat music for now
+                settings.audio.buffer_size.samples,
+                settings.audio.sample_rate,
+            ),
+        };
+
+        audio.set_master_volume(settings.audio.master_volume.get_checked());
+        audio.set_music_volume(settings.audio.music_volume.get_checked());
+        audio.set_sfx_volume(settings.audio.sfx_volume.get_checked());
+        audio.set_instrument_volume(settings.audio.instrument_volume.get_checked());
+        audio.set_ambience_volume(settings.audio.ambience_volume.get_checked());
+        audio.set_mob_volume(settings.audio.mob_volume.get_checked());
+        audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
+        audio.set_music_spacing(settings.audio.music_spacing);
+
+        // Load the profile.
+        let profile = Profile::load(&self.config_dir);
+
+        let mut i18n = LocalizationHandle::load(&settings.language.selected_language)
+            .unwrap_or_else(|error| {
+                let selected_language = &settings.language.selected_language;
+                warn!(
+                    ?error,
+                    ?selected_language,
+                    "Impossible to load language: change to the default language (English) \
+                     instead.",
+                );
+                i18n::REFERENCE_LANG.clone_into(&mut settings.language.selected_language);
+                LocalizationHandle::load_expect(&settings.language.selected_language)
+            });
+        i18n.set_english_fallback(settings.language.use_english_fallback);
+
+        // Create window (and GPU surface)
+        use crate::{error::Error, render::RenderError};
+        let mut window = match Window::new(event_loop, &settings, &self.tokio_runtime) {
+            Ok(ok) => ok,
+            // Custom panic message when a graphics backend could not be found
+            Err(Error::RenderError(RenderError::CouldNotFindAdapter)) => {
+                #[cfg(target_os = "windows")]
+                const POTENTIAL_FIX: &str =
+                    " Updating the graphics drivers on this system may resolve this issue.";
+                #[cfg(target_os = "macos")]
+                const POTENTIAL_FIX: &str = "";
+                #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+                const POTENTIAL_FIX: &str =
+                    " Installing or updating vulkan drivers may resolve this issue.";
+
+                panic!(
+                    "Failed to select a rendering backend! No compatible backends were found. We \
+                     currently support vulkan, metal, dx12, and opengl.{} If the issue persists, \
+                     please include the operating system and GPU details in your bug report to \
+                     help us identify the cause.",
+                    POTENTIAL_FIX
+                );
+            },
+            Err(error) => panic!("Failed to create window!: {:?}", error),
+        };
+
+        let clipboard = ui::ice::Clipboard::connect(window.window());
+
+        let lazy_init = SpriteRenderContext::new(window.renderer_mut());
 
         #[cfg(feature = "egui-ui")]
-        if let winit::event::Event::WindowEvent { event, .. } = &event {
-            let enabled_for_current_state = states.last().is_some_and(|state| state.egui_enabled());
+        let egui_state = crate::ui::egui::EguiState::new(&window);
+
+        #[cfg(feature = "discord")]
+        let discord = if settings.networking.enable_discord_integration {
+            crate::discord::Discord::start(&self.tokio_runtime)
+        } else {
+            crate::discord::Discord::Inactive
+        };
+
+        let clock = Clock::new(Duration::from_secs_f64(
+            1.0 / get_fps(settings.graphics.max_fps) as f64,
+        ));
+
+        let global_state = GlobalState {
+            userdata_dir: self.userdata_dir.clone(),
+            config_dir: self.config_dir.clone(),
+            audio,
+            profile,
+            window,
+            tokio_runtime: Arc::clone(&self.tokio_runtime),
+            #[cfg(feature = "egui-ui")]
+            egui_state,
+            lazy_init,
+            clock,
+            settings,
+            info_message: None,
+            #[cfg(feature = "singleplayer")]
+            singleplayer: crate::singleplayer::SingleplayerState::None,
+            i18n,
+            clipboard,
+            clear_shadows_next_frame: false,
+            #[cfg(feature = "discord")]
+            discord,
+            args: self.args.clone(),
+            frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
+        };
+
+        let mut running = Running {
+            global_state,
+            states: Vec::new(),
+            polled_twice: false,
+        };
+
+        // Set up the initial play state.
+        let initial_state: Box<dyn PlayState> =
+            Box::new(MainMenuState::new(&mut running.global_state));
+        running.states.push(initial_state);
+        if let Some(current_state) = running.states.last_mut() {
+            current_state.enter(&mut running.global_state, Direction::Forwards);
+            let current_state = current_state.name();
+            debug!(?current_state, "Started game with state");
+        }
+
+        Some(running)
+    }
+
+    fn save_state(&mut self) {
+        if let Some(running) = self.running.as_ref() {
+            running
+                .global_state
+                .settings
+                .save_to_file_warn(&self.config_dir);
+            running
+                .global_state
+                .profile
+                .save_to_file_warn(&self.config_dir);
+        }
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        // Continuously run loop since we handle sleeping
+        event_loop.set_control_flow(ControlFlow::Poll);
+
+        // Back-to-back Resumed events are allowed; keep the running state.
+        if self.running.is_some() {
+            info!("Resumed event with existing window, ignoring");
+            return;
+        }
+
+        self.running = self.create_running(event_loop);
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        info!("Suspended event, saving state and releasing the render surface");
+        self.save_state();
+        // Drop states first, then GlobalState (which drops the window and the
+        // wgpu surface). On Android the render surface must be released before
+        // this callback returns.
+        if let Some(running) = self.running.take() {
+            let Running {
+                global_state,
+                states,
+                ..
+            } = running;
+            drop(states);
+            drop(global_state);
+        }
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        let Some(running) = self.running.as_mut() else {
+            return;
+        };
+        if running.global_state.window.window().id() != window_id {
+            return;
+        }
+
+        span!(guard, "Handle WindowEvent");
+
+        #[cfg(feature = "egui-ui")]
+        {
+            let enabled_for_current_state = running
+                .states
+                .last()
+                .is_some_and(|state| state.egui_enabled());
 
             // Only send events to the egui UI when it is being displayed.
-            if enabled_for_current_state && global_state.settings.interface.egui_enabled() {
-                let response = global_state
+            if enabled_for_current_state && running.global_state.settings.interface.egui_enabled() {
+                let response = running
+                    .global_state
                     .egui_state
                     .winit_state
-                    .on_window_event(global_state.window.window(), event);
+                    .on_window_event(running.global_state.window.window(), &event);
                 if response.consumed {
                     return;
                 }
@@ -56,84 +281,99 @@ pub fn run(
         // - deduplicating them
         // - generating resize events for the ui
         // - ensuring consistent sizes are passed to the ui and to the renderer
-        if !matches!(&event, winit::event::Event::WindowEvent {
-            event: winit::event::WindowEvent::Resized(_),
-            ..
-        }) {
-            let window = &mut global_state.window;
+        if !matches!(&event, WindowEvent::Resized(_)) {
+            let window = &mut running.global_state.window;
             // Get events for the ui.
-            if let Some(event) = ui::Event::try_from(&event, window.window(), window.modifiers()) {
+            if let Some(event) =
+                ui::Event::try_from_window_event(&event, window.window(), window.modifiers())
+            {
                 window.send_event(Event::Ui(event));
             }
             // iced ui events
-            if let winit::event::Event::WindowEvent { event, .. } = &event
-                && let Some(event) =
-                    ui::ice::window_event(event, window.scale_factor(), window.modifiers())
+            if let Some(event) = ui::ice::window_event(&event, window.scale_factor(), window.modifiers())
             {
                 window.send_event(Event::IcedUi(event));
             }
         }
 
-        match event {
-            winit::event::Event::NewEvents(_) => {
-                event_span.take();
-                prof_span!(span, "Process Events");
-                event_span = Some(span);
-            },
-            winit::event::Event::AboutToWait => {
-                event_span.take();
-                poll_span.take();
-                if polled_twice {
-                    handle_main_events_cleared(&mut states, event_loop, &mut global_state);
-                }
-                prof_span!(span, "Poll Winit");
-                poll_span = Some(span);
-                polled_twice = !polled_twice;
-            },
-            winit::event::Event::WindowEvent { event, .. } => {
-                span!(_guard, "Handle WindowEvent");
-
-                if let winit::event::WindowEvent::Focused(focused) = event {
-                    global_state.audio.set_master_volume(if focused {
-                        global_state.settings.audio.master_volume.get_checked()
-                    } else {
-                        global_state
+        if let WindowEvent::Focused(focused) = &event {
+            running
+                .global_state
+                .audio
+                .set_master_volume(if *focused {
+                    running
+                        .global_state
+                        .settings
+                        .audio
+                        .master_volume
+                        .get_checked()
+                } else {
+                    running
+                        .global_state
+                        .settings
+                        .audio
+                        .inactive_master_volume_perc
+                        .get_checked()
+                        * running
+                            .global_state
                             .settings
                             .audio
-                            .inactive_master_volume_perc
+                            .master_volume
                             .get_checked()
-                            * global_state.settings.audio.master_volume.get_checked()
-                    });
-                }
-
-                global_state
-                    .window
-                    .handle_window_event(event, &mut global_state.settings)
-            },
-            winit::event::Event::DeviceEvent { event, .. } => {
-                span!(_guard, "Handle DeviceEvent");
-                global_state.window.handle_device_event(event)
-            },
-            winit::event::Event::LoopExiting => {
-                // Save any unsaved changes to settings and profile
-                global_state
-                    .settings
-                    .save_to_file_warn(&global_state.config_dir);
-                global_state
-                    .profile
-                    .save_to_file_warn(&global_state.config_dir);
-            },
-            _ => {},
+                });
         }
-    })
+
+        let global_state = &mut running.global_state;
+        global_state
+            .window
+            .handle_window_event(event, &mut global_state.settings);
+
+        // The state system may request an exit (or push/pop states) from the
+        // next tick in `about_to_wait`; nothing else to do here.
+        let _ = event_loop;
+        drop(guard);
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
+        event: DeviceEvent,
+    ) {
+        let Some(running) = self.running.as_mut() else {
+            return;
+        };
+        span!(_guard, "Handle DeviceEvent");
+        running.global_state.window.handle_device_event(event);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(running) = self.running.as_mut() else {
+            return;
+        };
+
+        // Ignore every other `about_to_wait` (macOS mouse motion workaround).
+        if running.polled_twice {
+            handle_main_events_cleared(running, event_loop);
+        }
+        running.polled_twice = !running.polled_twice;
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        info!("Event loop exiting, saving settings and profile");
+        self.save_state();
+        self.running = None;
+    }
 }
 
-fn handle_main_events_cleared(
-    states: &mut Vec<Box<dyn PlayState>>,
-    event_loop: &ActiveEventLoop,
-    global_state: &mut GlobalState,
-) {
+fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoop) {
     span!(guard, "Handle MainEventsCleared");
+    let Running {
+        global_state,
+        states,
+        ..
+    } = running;
+
     // Screenshot / Fullscreen toggle
     global_state
         .window
@@ -142,7 +382,7 @@ fn handle_main_events_cleared(
 
     // What's going on here?
     // ---------------------
-    // The state system used by Voxygen allows for the easy development of
+    // The state system used by Voxygen allows for the easy development of a
     // stack-based menus. For example, you may want a "title" state
     // that can push a "main menu" state on top of it, which can in
     // turn push a "settings" state or a "game session" state on top of it.
@@ -294,4 +534,5 @@ fn handle_main_events_cleared(
         // Maintain global state.
         global_state.maintain();
     }
+
 }

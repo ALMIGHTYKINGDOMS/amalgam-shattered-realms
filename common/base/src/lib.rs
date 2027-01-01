@@ -1,6 +1,6 @@
 pub mod userdata_dir;
 
-pub use userdata_dir::{migrate_legacy_dir, userdata_dir};
+pub use userdata_dir::{migrate_legacy_dir, set_userdata_dir, userdata_dir};
 
 /// Panic in debug or tests, log error/warn in release
 #[macro_export]

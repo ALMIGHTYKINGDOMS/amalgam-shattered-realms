@@ -22,6 +22,7 @@ members = [
     "server-cli",
     "services/amalgam-auth",
     "voxygen",
+    "voxygen/android/glue",
     "voxygen/anim",
     "voxygen/credentialstore",
     "voxygen/egui",

@@ -11,6 +11,7 @@
 
 #[macro_use]
 pub mod ui;
+pub mod app;
 pub mod audio;
 pub mod cli;
 pub mod cmd;

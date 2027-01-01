@@ -1,4 +1,3 @@
-use directories_next::UserDirs;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -59,23 +58,33 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let user_dirs = UserDirs::new().expect("System's $HOME directory path not found!");
-
         // Chooses a path to store the screenshots by the following order:
-        //  - The VOXYGEN_SCREENSHOT environment variable
+        //  - The AMALGAM_SCREENSHOT environment variable
+        //  - Android: the app-private userdata folder
         //  - The user's picture directory
         //  - The executable's directory
+        //  - The userdata folder (fallback if there is no home/picture directory)
         // This only selects if there isn't already an entry in the settings file
         let screenshots_path = std::env::var_os("AMALGAM_SCREENSHOT")
             .or_else(|| std::env::var_os("VOXYGEN_SCREENSHOT"))
             .map(PathBuf::from)
-            .or_else(|| user_dirs.picture_dir().map(|dir| dir.join("amalgam")))
             .or_else(|| {
-                std::env::current_exe()
-                    .ok()
-                    .and_then(|dir| dir.parent().map(PathBuf::from))
+                #[cfg(target_os = "android")]
+                {
+                    Some(common_base::userdata_dir().join("screenshots"))
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    directories_next::UserDirs::new()
+                        .and_then(|dirs| dirs.picture_dir().map(|dir| dir.join("amalgam")))
+                        .or_else(|| {
+                            std::env::current_exe()
+                                .ok()
+                                .and_then(|dir| dir.parent().map(PathBuf::from))
+                        })
+                }
             })
-            .expect("Couldn't choose a place to store the screenshots");
+            .unwrap_or_else(|| common_base::userdata_dir().join("screenshots"));
 
         Settings {
             chat: ChatSettings::default(),

@@ -134,6 +134,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "amalgam-android"
+version = "0.18.0"
+dependencies = [
+ "flate2",
+ "ndk",
+ "veloren-common",
+ "veloren-common-base",
+ "veloren-voxygen",
+ "winit",
+]
+
+[[package]]
 name = "amalgam-auth"
 version = "0.1.0"
 dependencies = [

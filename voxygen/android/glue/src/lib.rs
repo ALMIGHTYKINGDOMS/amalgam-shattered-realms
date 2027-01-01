@@ -1,0 +1,248 @@
+//! Android entry point for Amalgam: The Shattered Realms.
+//!
+//! `android_main` is called by `android-activity` on the Android UI thread.
+//! It prepares the app-private folders, extracts the asset archive from the APK
+//! on first run, then starts the shared Voxygen application loop.
+
+use flate2::read::DeflateDecoder;
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Seek, SeekFrom, Write},
+    path::{Component, Path, PathBuf},
+};
+use winit::platform::android::activity::AndroidApp;
+
+const EXTRACT_MARKER: &str = ".assets_extracted";
+
+fn boot_log(files_dir: &Path, message: &str) {
+    eprintln!("[amalgam] {message}");
+    let log_path = files_dir.join("amalgam-boot.log");
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log_path) {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
+fn read_u16(data: &[u8], offset: usize) -> Option<u16> {
+    let bytes: [u8; 2] = data.get(offset..offset + 2)?.try_into().ok()?;
+    Some(u16::from_le_bytes(bytes))
+}
+
+fn read_u32(data: &[u8], offset: usize) -> Option<u32> {
+    let bytes: [u8; 4] = data.get(offset..offset + 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(bytes))
+}
+
+/// Find the End Of Central Directory record at the end of a zip file.
+fn find_eocd<R: Read + Seek>(reader: &mut R) -> io::Result<(u64, usize)> {
+    let file_len = reader.seek(SeekFrom::End(0))?;
+    if file_len < 22 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "asset archive is too small",
+        ));
+    }
+    let search_len = file_len.min(22 + 65535);
+    let start = file_len - search_len;
+    reader.seek(SeekFrom::Start(start))?;
+    let mut tail = vec![0u8; search_len as usize];
+    reader.read_exact(&mut tail)?;
+    // End of central directory signature 0x06054b50, scan backwards.
+    if let Some(pos) = tail
+        .windows(4)
+        .rposition(|window| window == [0x50, 0x4b, 0x05, 0x06])
+    {
+        let central_offset = read_u32(&tail, pos + 16)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "bad EOCD offset"))?
+            as u64;
+        let entry_count = read_u16(&tail, pos + 10)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "bad EOCD count"))?
+            as usize;
+        Ok((central_offset, entry_count))
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "asset archive has no EOCD record",
+        ))
+    }
+}
+
+fn safe_relative_path(name: &str) -> Option<PathBuf> {
+    let path = Path::new(name);
+    let mut clean = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => clean.push(part),
+            Component::CurDir => {},
+            _ => return None,
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+/// Extract every file of the asset zip into `dest_dir`.
+fn extract_zip<R: Read + Seek>(reader: &mut R, dest_dir: &Path) -> io::Result<()> {
+    let (central_offset, entry_count) = find_eocd(reader)?;
+
+    // Read the whole central directory (small compared to the assets).
+    reader.seek(SeekFrom::Start(central_offset))?;
+    let mut central_header = [0u8; 46];
+    let mut extracted_files = 0usize;
+    for _ in 0..entry_count {
+        reader.read_exact(&mut central_header)?;
+        if &central_header[0..4] != b"PK\x01\x02" {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "bad zip central directory entry",
+            ));
+        }
+        let method = read_u16(&central_header, 10).unwrap_or(0xffff);
+        let compressed_size = read_u32(&central_header, 20).unwrap_or(0) as u64;
+        let uncompressed_size = read_u32(&central_header, 24).unwrap_or(0) as u64;
+        let name_len = read_u16(&central_header, 28).unwrap_or(0) as usize;
+        let extra_len = read_u16(&central_header, 30).unwrap_or(0) as usize;
+        let comment_len = read_u16(&central_header, 32).unwrap_or(0) as usize;
+        let local_offset = read_u32(&central_header, 42).unwrap_or(0) as u64;
+
+        let mut name_bytes = vec![0u8; name_len];
+        reader.read_exact(&mut name_bytes)?;
+        let mut skip = vec![0u8; extra_len + comment_len];
+        reader.read_exact(&mut skip)?;
+        let name = String::from_utf8_lossy(&name_bytes).replace('\\', "/");
+
+        let Some(relative) = safe_relative_path(&name) else {
+            continue;
+        };
+        let out_path = dest_dir.join(&relative);
+        if name.ends_with('/') {
+            fs::create_dir_all(&out_path)?;
+            continue;
+        }
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        // Read the local file header to find where the data starts.
+        let current_pos = reader.stream_position()?;
+        reader.seek(SeekFrom::Start(local_offset))?;
+        let mut local_header = [0u8; 30];
+        reader.read_exact(&mut local_header)?;
+        if &local_header[0..4] != b"PK\x03\x04" {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "bad zip local header",
+            ));
+        }
+        let local_name_len = read_u16(&local_header, 26).unwrap_or(0) as u64;
+        let local_extra_len = read_u16(&local_header, 28).unwrap_or(0) as u64;
+        reader.seek(SeekFrom::Start(
+            local_offset + 30 + local_name_len + local_extra_len,
+        ))?;
+
+        let mut output = File::create(&out_path)?;
+        match method {
+            0 => {
+                // Stored (no compression).
+                let mut remaining = compressed_size;
+                let mut buffer = [0u8; 64 * 1024];
+                while remaining > 0 {
+                    let to_read = remaining.min(buffer.len() as u64) as usize;
+                    reader.read_exact(&mut buffer[..to_read])?;
+                    output.write_all(&buffer[..to_read])?;
+                    remaining -= to_read as u64;
+                }
+            },
+            8 => {
+                // Deflate.
+                let mut decoder = DeflateDecoder::new(reader.by_ref().take(compressed_size));
+                io::copy(&mut decoder, &mut output)?;
+            },
+            other => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("unsupported zip method {other} for {name}"),
+                ));
+            },
+        }
+        let _ = uncompressed_size;
+        extracted_files += 1;
+
+        // Return to the next central directory entry.
+        reader.seek(SeekFrom::Start(current_pos))?;
+    }
+    eprintln!("[amalgam] extracted {extracted_files} asset files");
+    Ok(())
+}
+
+/// Extract the asset archive from the APK into `assets_dir` when needed.
+fn ensure_assets(app: &AndroidApp, files_dir: &Path, assets_dir: &Path) -> Result<(), String> {
+    let mut asset = {
+        let manager = app.asset_manager();
+        manager
+            .open(c"assets.zip")
+            .ok_or_else(|| "assets.zip is missing from the APK".to_string())?
+    };
+    let archive_len = asset.length();
+    let marker_path = assets_dir.join(EXTRACT_MARKER);
+    let archive_key = format!("{archive_len}");
+    let already_extracted = fs::read_to_string(&marker_path)
+        .map(|existing| existing.trim() == archive_key)
+        .unwrap_or(false)
+        && assets_dir.join("common").is_dir()
+        && assets_dir.join("voxygen").is_dir();
+
+    if already_extracted {
+        boot_log(files_dir, "assets already extracted, skipping");
+        return Ok(());
+    }
+
+    boot_log(
+        files_dir,
+        &format!("extracting assets archive ({archive_len} bytes) from APK, first run may take a while"),
+    );
+    if assets_dir.exists() {
+        fs::remove_dir_all(assets_dir).map_err(|err| format!("cannot clear old assets: {err}"))?;
+    }
+    fs::create_dir_all(assets_dir).map_err(|err| format!("cannot create assets dir: {err}"))?;
+    extract_zip(&mut asset, assets_dir).map_err(|err| format!("asset extraction failed: {err}"))?;
+    fs::write(&marker_path, archive_key).map_err(|err| format!("cannot write marker: {err}"))?;
+    boot_log(files_dir, "assets extraction finished");
+    Ok(())
+}
+
+#[unsafe(no_mangle)]
+pub extern "Rust" fn android_main(app: AndroidApp) {
+    let files_dir = app
+        .internal_data_path()
+        .unwrap_or_else(|| PathBuf::from("/data/user/0/com.amalgam.shatteredrealms/files"));
+    let _ = fs::create_dir_all(&files_dir);
+    boot_log(&files_dir, "android_main started");
+
+    let userdata_dir = files_dir.join("userdata");
+    let _ = fs::create_dir_all(&userdata_dir);
+    // Set app-private userdata before any Veloren code reads it.
+    common_base::set_userdata_dir(userdata_dir);
+
+    let assets_dir = files_dir.join("assets");
+    match ensure_assets(&app, &files_dir, &assets_dir) {
+        Ok(()) => {
+            // Tell the engine where the extracted assets live.
+            common::assets::set_assets_path(assets_dir);
+        },
+        Err(error) => {
+            boot_log(&files_dir, &format!("asset setup failed: {error}"));
+            // Keep going; the game will log asset loading errors.
+        },
+    }
+
+    boot_log(&files_dir, "starting voxygen Android entry");
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        veloren_voxygen::app::android_entry(app);
+    }));
+    if result.is_err() {
+        boot_log(&files_dir, "voxygen Android entry panicked");
+    }
+}

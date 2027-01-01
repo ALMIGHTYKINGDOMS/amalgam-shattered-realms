@@ -15,6 +15,7 @@ use std::sync::Arc;
 use strum::{AsRefStr, EnumIter};
 use tracing::{error, warn};
 use vek::*;
+use winit::event_loop::ActiveEventLoop;
 use winit::monitor::VideoModeHandle;
 
 /// Represents a key that the game menus recognise after input mapping
@@ -122,7 +123,6 @@ pub enum Event {
 
 pub type MouseButton = winit::event::MouseButton;
 pub type PressState = winit::event::ElementState;
-pub type EventLoop = winit::event_loop::EventLoop<()>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum KeyMouse {
@@ -258,11 +258,10 @@ pub struct Window {
 
 impl Window {
     pub fn new(
+        event_loop: &ActiveEventLoop,
         settings: &Settings,
         runtime: &tokio::runtime::Runtime,
-    ) -> Result<(Window, EventLoop), Error> {
-        let event_loop = EventLoop::new().unwrap();
-
+    ) -> Result<Window, Error> {
         let window = settings.graphics.window;
 
         #[allow(unused_mut)] //ensure no weird issues on different platforms
@@ -287,7 +286,6 @@ impl Window {
             attributes, false,
         );
 
-        #[expect(deprecated)]
         let window = Arc::new(event_loop.create_window(attributes).unwrap());
 
         let renderer = Renderer::new(
@@ -335,6 +333,7 @@ impl Window {
 
         let scale_factor = window.scale_factor();
 
+        #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut this = Self {
             renderer,
             window,
@@ -369,9 +368,12 @@ impl Window {
             gamelayer_mod2: false,
         };
 
+        // On Android the activity already owns the display mode; fullscreen requests
+        // are ignored there.
+        #[cfg(not(target_os = "android"))]
         this.set_fullscreen_mode(settings.graphics.fullscreen);
 
-        Ok((this, event_loop))
+        Ok(this)
     }
 
     pub fn renderer(&self) -> &Renderer { &self.renderer }

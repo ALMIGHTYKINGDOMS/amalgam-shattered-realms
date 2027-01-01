@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+def generatedAssetsDir = layout.buildDirectory.dir('generated/assets')
+
+android {
+    namespace 'com.amalgam.shatteredrealms'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.amalgam.shatteredrealms'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0-stage3'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [generatedAssetsDir.get().asFile]
+            jniLibs.srcDirs += ['src/main/jniLibs']
+        }
+    }
+
+    androidResources {
+        // Keep assets.zip stored uncompressed inside the APK; the Rust glue reads
+        // it through the AssetManager and inflates the entries itself.
+        noCompress += ['zip']
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+// Pack the workspace assets folder (427 MB, minus the test assets) into a zip
+// that the Rust glue extracts on first start.
+tasks.register('packAssets', Zip) {
+    from file('../../../assets')
+    exclude 'test/**'
+    archiveFileName = 'assets.zip'
+    destinationDirectory = generatedAssetsDir
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.configureEach { task ->
+    if (task.name.startsWith('merge') && task.name.endsWith('Assets') ||
+        task.name.startsWith('package') && task.name.endsWith('Assets')) {
+        task.dependsOn 'packAssets'
+    }
+}
+tasks.named('preBuild').configure {
+    dependsOn 'packAssets'
+}
