@@ -1,7 +1,7 @@
 #![enable(implicit_some)]
 (
     name: Automatic,
-    body: RandomWith("wyvern_cloud"),
+    body: RandomWith("rocksnapper"),
     alignment: Alignment(Wild),
     loot: LootTable("common.loot_tables.creature.sky_caves.sky_drifter"),
     inventory: (

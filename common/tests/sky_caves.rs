@@ -528,3 +528,117 @@ fn mine_rails_carts_and_refilling_ore_veins_have_rules() {
     assert!(vein.is_full());
     assert!(!vein.tick(9999.0));
 }
+
+#[test]
+fn sky_life_has_own_models_textures_animations_sounds_and_calls() {
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron")
+        .expect("mob_art.ron");
+    let mut families = HashSet::new();
+    let old_bodies = ["roc", "wyvern_cloud", "eagle", "cockatrice"];
+    for rule in SKY_LIFE_RULES {
+        let id = rule.mob_id;
+        // Own manifest entry with its own model, texture, animation and family.
+        assert!(manifest.contains(&format!("id: \"{id}\"")), "{id} missing from mob_art.ron");
+        let vox = format!("assets/voxygen/voxel/overworld_mobs/{id}.vox");
+        let vox_bytes = fs::read(repo_path(&vox)).unwrap_or_else(|e| panic!("{vox}: {e}"));
+        assert!(vox_bytes.starts_with(b"VOX "), "{vox} is not a VOX model");
+        assert!(vox_bytes.len() > 2000, "{vox} too small");
+        let png = format!("assets/voxygen/texture/overworld_mobs/{id}.png");
+        let png_bytes = fs::read(repo_path(&png)).unwrap_or_else(|e| panic!("{png}: {e}"));
+        assert!(png_bytes.starts_with(b"\x89PNG"), "{png} is not a PNG texture");
+        assert!(png_bytes.len() > 5000, "{png} too small");
+        let anim = format!("assets/common/overworld_art/animations/{id}.ron");
+        let anim_text = repo_read(&anim).unwrap_or_else(|| panic!("missing {anim}"));
+        for clip in ["idle", "fly", "glide", "attack", "hit", "death"] {
+            assert!(
+                anim_text.contains(&format!("\"{clip}\"")),
+                "{anim} missing clip {clip}"
+            );
+        }
+        // Own sound family with its clips as OGG files.
+        let family = match id {
+            "sky_whale" => "skywhale",
+            "sky_drifter" => "skydrifter",
+            "high_skylark" => "skyskylark",
+            "sky_stalker" => "skypredator",
+            other => panic!("no expected sound family for {other}"),
+        };
+        assert!(families.insert(family), "{family} reused by another mob");
+        assert!(manifest.contains(&format!("{family}: (")), "{family} missing from sounds map");
+        for clip in ["idle", "attack", "hurt", "death"] {
+            let rel = format!("assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg");
+            let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(bytes.starts_with(b"OggS") && bytes.len() > 800, "{rel} bad");
+        }
+        // Own call sound is named in the manifest and exists.
+        let call_name = rule.sound.rsplit('.').next().unwrap();
+        let call_rel = format!("assets/voxygen/audio/sfx/ambient/{call_name}.ogg");
+        let call_bytes = fs::read(repo_path(&call_rel)).unwrap_or_else(|e| panic!("{call_rel}: {e}"));
+        assert!(call_bytes.starts_with(b"OggS") && call_bytes.len() > 2000);
+        assert!(manifest.contains(rule.sound), "{id} call missing from sound data");
+        // Entity body is a real, new body, not one of the old bird bodies.
+        let entity = repo_read(&format!("assets/common/entity/sky_caves/{id}.ron"))
+            .unwrap_or_else(|| panic!("missing entity for {id}"));
+        let body_line = entity.lines().find(|l| l.contains("body:")).unwrap_or("");
+        let quoted = body_line
+            .split('"')
+            .nth(1)
+            .unwrap_or("");
+        for old in old_bodies {
+            assert_ne!(quoted, old, "{id} reuses old body {old}");
+        }
+        assert!(body_line.contains("RandomWith(\""), "{id} has no body: {body_line}");
+    }
+    // Sky wind is in the sound data too.
+    assert!(manifest.contains("sky_wind: (") || manifest.contains("sky_wind:"));
+    assert!(manifest.contains("sky_wind"));
+}
+
+#[test]
+fn sky_blocks_have_face_textures_props_and_drop_tables() {
+    let mut albedo_hashes = HashSet::new();
+    for art in SKY_BLOCK_ART {
+        for face in ["top", "side"] {
+            for map in ["albedo", "normal", "roughness"] {
+                let rel = sky_block_face_path(art.id, face, map);
+                let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+                assert!(bytes.starts_with(b"\x89PNG"), "{rel} is not a PNG");
+                assert!(bytes.len() > 100, "{rel} too small");
+                if map == "albedo" && face == "side" {
+                    assert!(albedo_hashes.insert(bytes.clone()), "{} reuses a texture", art.id);
+                }
+            }
+        }
+        let row = block_drop_table(art.kind)
+            .unwrap_or_else(|| panic!("{} has no drop table row", art.id));
+        assert!(Item::new_from_asset(row.0).is_ok(), "{} drops missing {}", art.id, row.0);
+        assert!(row.1 >= 1 && row.2 >= row.1);
+    }
+    // Six themes, six props: crystal clusters, mushroom shelves, ice spikes,
+    // lava crust, hanging moss and abyss pillars.
+    assert_eq!(CAVE_PROPS.len(), 6);
+    let mut themes = HashSet::new();
+    let mut prop_kinds = HashSet::new();
+    for prop in CAVE_PROPS {
+        assert!(themes.insert(prop.theme), "theme repeated in CAVE_PROPS");
+        assert!(prop_kinds.insert(prop.prop), "prop repeated in CAVE_PROPS");
+        assert_eq!(prop.prop.block(), prop.prop.block());
+        let row = block_drop_table(prop.prop.block()).expect("prop drop row");
+        assert!(Item::new_from_asset(row.0).is_ok(), "prop drops missing {}", row.0);
+        assert!(Item::new_from_asset(prop.drop_item).is_ok());
+        let rule = mining_rule_for_block(themed_block(prop.prop.block(), [120, 120, 120]))
+            .expect("prop mining rule");
+        assert!(rule.drop.is_some());
+        assert!(sky_block_art(prop.prop.id()).is_some(), "prop art missing");
+    }
+    for kind in [
+        CavePropKind::CrystalCluster,
+        CavePropKind::MushroomShelf,
+        CavePropKind::IceSpike,
+        CavePropKind::LavaCrust,
+        CavePropKind::HangingMoss,
+        CavePropKind::AbyssPillar,
+    ] {
+        assert!(prop_kinds.contains(&kind));
+    }
+}

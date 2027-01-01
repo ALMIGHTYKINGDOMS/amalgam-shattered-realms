@@ -15,9 +15,9 @@ use common::{
         CAVE_FLOOD_RADIUS, CAVE_THEMES, CaveThemeDef, CaveThemeId, ISLAND_CHAINS, IslandChainDef,
         IslandFeatureKind, LAKE_SHORE_WIDTH, MINES, MineDef, SKY_BRIDGES, SKY_ISLANDS,
         SKY_LIFE_RULES, SKY_MOBS, SkyIslandDef, SkyMobDef, UNDERGROUND_LAKES, UndergroundLakeDef,
-        bridge_deck_y, cave_flood_floor, cave_theme_is_wet, ceiling_waterfall_for_cave,
-        feature_pos, island_features, lake_depth_at, lake_is_shore, mine_rail, rail_length,
-        rail_pos_at, sky_island, sky_life_height, themed_block,
+        CavePropKind, bridge_deck_y, cave_flood_floor, cave_prop, cave_theme_is_wet,
+        ceiling_waterfall_for_cave, feature_pos, island_features, lake_depth_at, lake_is_shore,
+        mine_rail, rail_length, rail_pos_at, sky_island, sky_life_height, themed_block,
     },
     terrain::{Block, BlockKind, SpriteKind},
 };
@@ -737,6 +737,99 @@ fn build_cave_theme(
             canvas.set(Vec3::new(p.x, p.y, z + dz), Block::empty());
         }
         canvas.set(Vec3::new(p.x, p.y, z - 1), accent);
+    }
+
+    // Themed cave prop: crystal cluster, mushroom shelf, ice spikes, lava
+    // crust, hanging moss or abyss pillars.
+    if let Some(prop) = cave_prop(cave.id) {
+        let color = match prop.prop {
+            CavePropKind::CrystalCluster => [188, 224, 255],
+            CavePropKind::MushroomShelf => [112, 240, 216],
+            CavePropKind::IceSpike => [206, 236, 250],
+            CavePropKind::LavaCrust => [190, 78, 42],
+            CavePropKind::HangingMoss => [128, 168, 96],
+            CavePropKind::AbyssPillar => [64, 58, 104],
+        };
+        let pb = Block::new(prop.prop.block(), rgb(color));
+        match prop.prop {
+            CavePropKind::CrystalCluster => {
+                for (dx, dy, h) in [(3i32, 2i32, 2i32), (4, 2, 3), (3, 3, 2), (4, 3, 1)] {
+                    let p = center + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for dz in 0..h {
+                        canvas.set(Vec3::new(p.x, p.y, floor_y + dz), pb);
+                    }
+                }
+            }
+            CavePropKind::MushroomShelf => {
+                for (dx, dy) in [(radius - 3, 0i32), (0, radius - 3), (-(radius - 3), 0), (0, -(radius - 3))] {
+                    let p = center + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for dz in 0..3 {
+                        for d in 0..=(2 - dz) {
+                            let q = p + Vec2::new(-dx.signum() * d, -dy.signum() * d);
+                            let cur = canvas.get(Vec3::new(q.x, q.y, floor_y + 2 + dz));
+                            if cur.is_air() || cur.kind() == cave.wall_block {
+                                canvas.set(Vec3::new(q.x, q.y, floor_y + 2 + dz), pb);
+                            }
+                        }
+                    }
+                }
+            }
+            CavePropKind::IceSpike => {
+                for (dx, dy, h) in [(-3i32, -2i32, 3i32), (-2, -3, 4), (-3, -3, 2), (3, -2, 2)] {
+                    let p = center + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for dz in 0..h {
+                        canvas.set(Vec3::new(p.x, p.y, floor_y + dz), pb);
+                    }
+                }
+            }
+            CavePropKind::LavaCrust => {
+                for dy in -radius..=radius {
+                    for dx in -radius..=radius {
+                        let dist = ((dx * dx + dy * dy) as f32).sqrt();
+                        let p = center + Vec2::new(dx, dy);
+                        if dist >= 4.0 && dist < 7.0 && (dx + dy).rem_euclid(2) == 0
+                            && in_chunk(p, chunk_wpos2d, chunk_size)
+                        {
+                            let cur = canvas.get(Vec3::new(p.x, p.y, floor_y - 1));
+                            if cur.kind() == BlockKind::Lava {
+                                canvas.set(Vec3::new(p.x, p.y, floor_y - 1), pb);
+                            }
+                        }
+                    }
+                }
+            }
+            CavePropKind::HangingMoss => {
+                for (dx, dy, h) in [(0i32, 0i32, 3i32), (2, 1, 2), (-2, 1, 3), (1, -2, 2), (-2, -2, 1)] {
+                    let p = center + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for dz in 0..h {
+                        canvas.set(Vec3::new(p.x, p.y, ceiling_y - 1 - dz), pb);
+                    }
+                }
+            }
+            CavePropKind::AbyssPillar => {
+                for (dx, dy) in [(radius / 2, 0i32), (-(radius / 2), 0)] {
+                    let p = center + Vec2::new(dx, dy);
+                    if !in_chunk(p, chunk_wpos2d, chunk_size) {
+                        continue;
+                    }
+                    for z in floor_y..ceiling_y - 1 {
+                        canvas.set(Vec3::new(p.x, p.y, z), pb);
+                    }
+                }
+            }
+        }
     }
 
     // Cave mobs.

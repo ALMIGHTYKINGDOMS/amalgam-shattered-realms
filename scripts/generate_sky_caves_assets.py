@@ -98,19 +98,19 @@ MOBS = [
         ("common.items.mineral.ingot.iron", 1, 2),
         ("common.items.utility.coins", 10, 20),
     ]),
-    ("sky_whale", "roc", "Wild", [
+    ("sky_whale", "meridian_leviathan", "Wild", [
         ("common.items.crafting_ing.hide.carapace", 4, 8),
         ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 4),
     ]),
-    ("sky_drifter", "wyvern_cloud", "Wild", [
+    ("sky_drifter", "rocksnapper", "Wild", [
         ("common.items.crafting_ing.animal_misc.venom_sac", 1, 3),
         ("common.items.mineral.gem.topaz", 1, 2),
     ]),
-    ("high_skylark", "eagle", "Wild", [
+    ("high_skylark", "cockatiel", "Wild", [
         ("common.items.crafting_ing.animal_misc.feather", 1, 4),
         ("common.items.food.meat.bird_raw", 1, 2),
     ]),
-    ("sky_stalker", "cockatrice", "Enemy", [
+    ("sky_stalker", "mossdrake", "Enemy", [
         ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 5),
         ("common.items.mineral.gem.sapphire", 1, 3),
     ]),

@@ -116,6 +116,18 @@ make_case_elim!(
         AbyssLight = 0x6A,
         /// Mine ore vein block.
         MineOre = 0x6B,
+        /// Crystal cave prop: crystal cluster.
+        CrystalCluster = 0x6C,
+        /// Fungal cave prop: mushroom shelf.
+        MushroomShelf = 0x6D,
+        /// Ice cave prop: ice spike.
+        IceSpike = 0x6E,
+        /// Lava cave prop: lava crust.
+        LavaCrust = 0x6F,
+        /// Moss cave prop: hanging moss.
+        HangingMoss = 0x70,
+        /// Abyss cave prop: abyss pillar.
+        AbyssPillar = 0x71,
         // Covers all other cases (we sometimes have bizarrely coloured misc blocks, and also we
         // often want to experiment with new kinds of block without allocating them a
         // dedicated block kind.
@@ -494,7 +506,9 @@ impl Block {
             | BlockKind::FungalLight
             | BlockKind::IceLight
             | BlockKind::LavaLight
-            | BlockKind::AbyssLight => crate::sky_caves::glow_for_block(*self)?,
+            | BlockKind::AbyssLight
+            | BlockKind::CrystalCluster
+            | BlockKind::MushroomShelf => crate::sky_caves::glow_for_block(*self)?,
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
                 SpriteKind::Ember | SpriteKind::FireBlock | SpriteKind::Seamforge => 20,
@@ -774,6 +788,12 @@ impl Block {
             | BlockKind::LavaLight
             | BlockKind::AbyssLight
             | BlockKind::MineOre
+            | BlockKind::CrystalCluster
+            | BlockKind::MushroomShelf
+            | BlockKind::IceSpike
+            | BlockKind::LavaCrust
+            | BlockKind::HangingMoss
+            | BlockKind::AbyssPillar
             | BlockKind::SkyOre
             | BlockKind::MossOre
             | BlockKind::CrystalOre

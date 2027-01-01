@@ -13,6 +13,7 @@ use common::{
     sky_caves::{
         CAVE_THEMES, CLOUD_ALTITUDE, CaveThemeId, ISLAND_CHAINS, IslandFeatureKind, MINES, MINE_RAILS,
         SKY_BRIDGES, SKY_ISLANDS, SKY_LIFE_RULES, SKY_MOBS, UNDERGROUND_LAKES, bridge_deck_y,
+        cave_prop,
         cave_theme_is_wet, feature_pos, island_features, mine_rail, sky_island,
     },
     terrain::{Block, BlockKind, SpriteKind, TerrainChunk},
@@ -583,6 +584,9 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
         let mut water = 0usize;
         let mut lava = 0usize;
         let mut light_unique = false;
+        let prop = cave_prop(cave.id).expect("cave prop");
+        let prop_block = prop.prop.block();
+        let mut prop_found = false;
         scan_chunks(&chunks, center, cave.radius + 2, |_pos, block| {
             if block.kind() == BlockKind::Water {
                 water += 1;
@@ -593,8 +597,12 @@ fn sky_island_content_sky_life_cave_water_and_mine_rails_generate() {
             if block.kind() == cave.light_block {
                 light_unique = true;
             }
+            if block.kind() == prop_block {
+                prop_found = true;
+            }
         });
         assert!(light_unique, "{}: own light block missing", cave.id);
+        assert!(prop_found, "{}: themed prop {} missing", cave.id, prop.prop.id());
         if cave_theme_is_wet(cave.theme) {
             assert!(water >= 30, "{}: flooded cave has no water ({water})", cave.id);
             // Ceiling waterfall: a tall water run from the roof.

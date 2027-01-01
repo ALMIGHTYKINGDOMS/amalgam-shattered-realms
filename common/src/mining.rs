@@ -415,6 +415,12 @@ pub fn profile_for_block(block: &Block) -> MiningProfile {
         | BlockKind::LavaLight
         | BlockKind::AbyssLight
         | BlockKind::MineOre
+        | BlockKind::CrystalCluster
+        | BlockKind::MushroomShelf
+        | BlockKind::IceSpike
+        | BlockKind::LavaCrust
+        | BlockKind::HangingMoss
+        | BlockKind::AbyssPillar
         | BlockKind::Misc
         | BlockKind::Air
         | BlockKind::Water
