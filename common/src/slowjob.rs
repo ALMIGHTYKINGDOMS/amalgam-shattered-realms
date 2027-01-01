@@ -298,7 +298,7 @@ impl InternalSlowJobPool {
             .entry(name.to_string())
             .or_default()
             .push_back(queue);
-        debug_assert!(
+        assert!(
             self.configs.contains_key(name),
             "Can't spawn unconfigured task!"
         );
