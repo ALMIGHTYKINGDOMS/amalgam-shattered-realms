@@ -9,7 +9,7 @@ use common::{
     generation::SpecialEntity,
     outcome::Outcome,
     realm_portals::{
-        self, FrameAxis, PlayerPortalRecord, PlayerPortalSave, PortalFrame, PortalUseOutcome,
+        self, PlayerPortalRecord, PlayerPortalSave, PortalFrame, PortalUseOutcome,
     },
     resources::{Secs, Time},
     terrain::TerrainGrid,

@@ -7,13 +7,13 @@
 //! checks that every ingredient can be gathered somewhere in the overworld.
 
 use crate::{
-    recipe::{Recipe, RecipeBookManifest, RecipeInput, complete_recipe_book},
+    recipe::{Recipe, RecipeBookManifest, RecipeInput},
     terrain::SpriteKind,
     tech_era::EraId,
 };
 use serde::Deserialize;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     sync::OnceLock,
 };
 

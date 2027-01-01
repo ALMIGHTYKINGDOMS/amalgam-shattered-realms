@@ -365,7 +365,7 @@ impl<'a> System<'a> for Sys {
             mut velocities,
             groups,
             clients,
-            mut inventories,
+            inventories,
             mut tech_eras,
             mut manager,
             mut portal_state,

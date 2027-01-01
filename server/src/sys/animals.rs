@@ -8,7 +8,7 @@ use common::{
     comp::Controller,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use specs::{Entities, Entity, Join, Read, ReadExpect, ReadStorage, WriteStorage};
+use specs::{Entities, Entity, Join, ReadExpect, ReadStorage, WriteStorage};
 
 /// Ticks stored animal ages and moves babies toward the nearest adult of the same kind.
 #[derive(Default)]

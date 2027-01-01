@@ -7,7 +7,7 @@ use common_net::msg::server::TerrainEditRejectReason;
 use specs::{
     DispatcherBuilder, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect, WriteStorage,
 };
-use tracing::{error, warn};
+use tracing::error;
 use vek::*;
 
 use common::{

@@ -19,6 +19,7 @@ use vek::*;
 
 const TREE_RENDER_DISTANCE: f32 = 140.0;
 const MAX_CHUNK_SCANS_PER_TICK: usize = 2;
+#[allow(dead_code)]
 const SCAN_CHUNK_RADIUS: i32 = 6;
 
 #[derive(Clone, Copy)]

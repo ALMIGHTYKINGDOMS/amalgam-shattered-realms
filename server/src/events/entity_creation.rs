@@ -36,7 +36,7 @@ use common::{
 };
 use common_net::{msg::ServerGeneral, sync::WorldSyncExt};
 use specs::{Builder, Entity as EcsEntity, WorldExt};
-use std::{num::NonZeroU32, time::Duration};
+use std::time::Duration;
 use vek::{Rgb, Vec3};
 
 use super::group_manip::update_map_markers;
@@ -84,7 +84,7 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         hardcore,
         stats,
         skill_set,
-        mut inventory,
+        inventory,
         waypoint,
         pets,
         active_abilities,

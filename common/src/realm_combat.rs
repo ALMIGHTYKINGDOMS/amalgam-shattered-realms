@@ -5,8 +5,7 @@ use crate::{
     bosses::RealmMobDef,
     comp::inventory::item::tool::ToolKind,
     realm_content::{
-        RealmMobRank, RealmOreDef, RealmWeaponDef, REALM_CONTENT_DROPS, REALM_MOB_RANKS, REALM_ORES,
-        REALM_WEAPONS, realm_mob_rank,
+        RealmMobRank, RealmOreDef, RealmWeaponDef, REALM_ORES, realm_mob_rank,
     },
 };
 use common_i18n::Content;

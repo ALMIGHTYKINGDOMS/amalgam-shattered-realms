@@ -715,6 +715,7 @@ pub struct RealmMobDropDef {
     pub drops: &'static [&'static str],
 }
 
+#[allow(dead_code)]
 const DROWNED_MERIDIAN_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "drowned_snapper",
@@ -808,6 +809,7 @@ const DROWNED_MERIDIAN_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const STORMFALL_CRAGS_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "crag_roc",
@@ -961,6 +963,7 @@ const STORMFALL_CRAGS_NODE: RealmNodeDef = RealmNodeDef {
     marker_pos: [552, 432],
 };
 
+#[allow(dead_code)]
 const FROSTMERE_EXPANSE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "frostfang_stalker",
@@ -1054,6 +1057,7 @@ const FROSTMERE_EXPANSE_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const EMBERWASTE_CALDERA_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "magma_hound",
@@ -1147,6 +1151,7 @@ const EMBERWASTE_CALDERA_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const STARFALL_STEPPE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "starfall_hound",
@@ -1240,6 +1245,7 @@ const STARFALL_STEPPE_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const UNMADE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "hollow_hound",

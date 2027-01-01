@@ -250,6 +250,7 @@ fn color_key(rgb: (u8, u8, u8)) -> u32 {
 #[derive(Clone, Copy)]
 struct BlockRuntime {
     item_id: &'static str,
+    #[allow(dead_code)]
     realm_id: &'static str,
     glows: bool,
 }

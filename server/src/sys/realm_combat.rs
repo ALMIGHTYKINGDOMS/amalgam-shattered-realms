@@ -7,7 +7,6 @@ use common::{
         Agent, Buffs, Controller, Health, HealthChange, Inventory, Mass, Player, Pos, Stats, Vel,
         agent::Target,
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo},
-        inventory::item::ItemDesc,
     },
     event::{BuffEvent, EmitExt, EventBus, HealthChangeEvent, KnockbackEvent},
     event_emitters,

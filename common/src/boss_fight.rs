@@ -367,7 +367,7 @@ impl BossFight {
             return events;
         }
 
-        let Some((target_index, target_pos)) = players
+        let Some((_target_index, target_pos)) = players
             .iter()
             .copied()
             .enumerate()
@@ -434,8 +434,8 @@ impl BossFight {
             vek::Vec2::new(1.0, 0.0)
         };
         let perpendicular = vek::Vec2::new(-dir.y, dir.x);
-        let mut marker = target_pos;
-        let mut marker_end = target_pos;
+        let marker;
+        let marker_end;
         let mut volley_points = Vec::new();
         match movement.marker_shape {
             BossMarkerShape::Circle => {

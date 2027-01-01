@@ -89,7 +89,7 @@ impl Sys {
         player_physics_setting: Option<&mut PlayerPhysicsSetting>,
         server_physics_forced: bool,
         maybe_admin: &Option<&Admin>,
-        player: Option<&Player>,
+        _player: Option<&Player>,
         time_for_vd_changes: Instant,
         msg: ClientGeneral,
         player_physics: &mut Option<(Pos, Vel, Ori)>,
@@ -257,7 +257,7 @@ impl Sys {
                             .filter(|aabb| aabb.contains_point(pos))
                             .is_some()
                         {
-                            let Some(old_block) = terrain.get(pos).ok().copied() else {
+                            let Some(_old_block) = terrain.get(pos).ok().copied() else {
                                 continue;
                             };
                             let mut guard = rare_writes.lock();
