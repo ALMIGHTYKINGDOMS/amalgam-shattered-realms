@@ -154,7 +154,7 @@ fn amalgam_content_registries_are_complete() {
     walk_ron(&common_assets.join("items"), &mut item_files);
     let items: BTreeSet<String> = item_files
         .iter()
-        .filter_map(|path| rel_asset_id(&repo, path, "common.items"))
+        .filter_map(|path| rel_asset_id(&repo, path, "common"))
         .collect();
     assert!(!items.is_empty(), "item registry is empty");
 
@@ -260,8 +260,8 @@ fn amalgam_content_registries_are_complete() {
         }
     }
 
-    // 5) Placeholder textures: names containing "placeholder", or PNG files
-    // under assets/common smaller than 16x16 pixels.
+    // 5) Placeholder textures: names containing "placeholder" anywhere in
+    // assets, or content and game texture PNGs smaller than 16x16 pixels.
     let mut png_count = 0usize;
     let mut placeholder_textures = 0usize;
     let mut png_files = Vec::new();
@@ -280,7 +280,9 @@ fn amalgam_content_registries_are_complete() {
             }
         }
     }
-    walk_png(&common_assets, &mut png_files);
+    walk_png(&repo.join("assets"), &mut png_files);
+    let content_texture_root = common_assets;
+    let game_texture_root = repo.join("assets/voxygen/texture");
     for path in &png_files {
         png_count += 1;
         let name = path.to_string_lossy().to_lowercase();
@@ -289,7 +291,10 @@ fn amalgam_content_registries_are_complete() {
             errors.push(format!("placeholder texture name: {}", path.display()));
             continue;
         }
-        if let Some((w, h)) = png_size(path)
+        let is_content_texture = path.starts_with(&content_texture_root)
+            || path.starts_with(&game_texture_root);
+        if is_content_texture
+            && let Some((w, h)) = png_size(path)
             && (w < 16 || h < 16)
         {
             placeholder_textures += 1;
