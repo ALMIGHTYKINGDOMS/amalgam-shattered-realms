@@ -180,3 +180,16 @@ pub fn feed_adult(item_id: &str) -> bool { is_feed_item(item_id) }
 pub fn breed_baby(kind_a: AnimalKind, kind_b: AnimalKind, fed_a: bool, fed_b: bool) -> Option<AnimalAge> {
     can_breed(kind_a, kind_b, fed_a, fed_b).then(|| AnimalAge::new_baby(kind_a))
 }
+
+/// Animal kind for an entity body, for the five farm herd animals.
+pub fn kind_for_body(body: &crate::comp::Body) -> Option<AnimalKind> {
+    use crate::comp::body::{bird_medium, quadruped_medium, quadruped_small};
+    match body {
+        crate::comp::Body::QuadrupedMedium(q) if q.species == quadruped_medium::Species::Cattle => Some(AnimalKind::Cow),
+        crate::comp::Body::QuadrupedSmall(q) if q.species == quadruped_small::Species::Sheep => Some(AnimalKind::Sheep),
+        crate::comp::Body::QuadrupedSmall(q) if q.species == quadruped_small::Species::Goat => Some(AnimalKind::Goat),
+        crate::comp::Body::QuadrupedSmall(q) if q.species == quadruped_small::Species::Pig => Some(AnimalKind::Pig),
+        crate::comp::Body::BirdMedium(b) if b.species == bird_medium::Species::Chicken => Some(AnimalKind::Chicken),
+        _ => None,
+    }
+}
