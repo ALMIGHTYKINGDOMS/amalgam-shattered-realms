@@ -145,3 +145,44 @@ fn save_and_reload_keeps_animal_age() {
     let stats_loaded: serde_json::Value = serde_json::from_str(&stats_saved).unwrap();
     assert_eq!(stats_loaded["animal_age"]["age"], 35.0);
 }
+
+#[test]
+fn gallop_drains_stamina() {
+    let (mut st, mut ex) = (MAX_STAMINA, false);
+    assert!(tick_gallop_stamina(&mut st, &mut ex, true, 1.0));
+    assert!((st - (MAX_STAMINA - GALLOP_DRAIN_PER_SEC)).abs() < 0.001);
+    assert!(!ex);
+}
+
+#[test]
+fn gallop_speed_is_higher_when_boosted() {
+    let walk = 5.0;
+    let boosted = gallop_speed(walk, MAX_STAMINA, false, true);
+    assert!(boosted > walk);
+    assert!((boosted - walk * 1.5).abs() < 0.001);
+    assert_eq!(gallop_speed(walk, MAX_STAMINA, false, false), walk);
+}
+
+#[test]
+fn no_gallop_boost_at_zero_stamina_until_threshold() {
+    let (mut st, mut ex) = (0.0, true);
+    assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);
+    assert!(!tick_gallop_stamina(&mut st, &mut ex, true, 1.0));
+    assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);
+    tick_gallop_stamina(&mut st, &mut ex, false, 1.0);
+    assert!(st < GALLOP_RECOVER_THRESHOLD);
+    assert!(ex);
+    assert_eq!(gallop_speed(5.0, st, ex, true), 5.0);
+    tick_gallop_stamina(&mut st, &mut ex, false, 1.0);
+    assert!(!ex);
+    assert!(gallop_speed(5.0, st, ex, true) > 5.0);
+}
+
+#[test]
+fn stamina_recovers_when_idle() {
+    let (mut st, mut ex) = (40.0, false);
+    assert!(!tick_gallop_stamina(&mut st, &mut ex, false, 2.0));
+    assert!((st - 60.0).abs() < 0.001);
+    tick_gallop_stamina(&mut st, &mut ex, false, 100.0);
+    assert_eq!(st, MAX_STAMINA);
+}

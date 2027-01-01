@@ -102,6 +102,7 @@ pub enum WorldGenerateStage {
 pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
+    overworld_features: std::sync::Arc<layer::overworld::OverworldPlan>,
 }
 
 #[derive(Deserialize)]
@@ -125,6 +126,7 @@ impl World {
             Self {
                 sim: sim::WorldSim::empty(),
                 civs: civ::Civs::default(),
+                overworld_features: std::sync::Arc::new(layer::overworld::OverworldPlan::default()),
             },
             IndexOwned::new(index),
         )
@@ -158,13 +160,37 @@ impl World {
             report_stage(WorldGenerateStage::SpotGeneration);
             Spot::generate(&mut sim);
 
-            (Self { sim, civs }, IndexOwned::new(index))
+            let site_centers: Vec<Vec2<i32>> = civs
+                .sites
+                .values()
+                .map(|site| site.center * TerrainChunkSize::RECT_SIZE.map(|e| e as i32))
+                .collect();
+            let overworld_features = std::sync::Arc::new(
+                layer::overworld::plan_overworld_features(
+                    seed,
+                    &Land::from_sim(&sim),
+                    &site_centers,
+                ),
+            );
+
+            (
+                Self {
+                    sim,
+                    civs,
+                    overworld_features,
+                },
+                IndexOwned::new(index),
+            )
         })
     }
 
     pub fn sim(&self) -> &sim::WorldSim { &self.sim }
 
     pub fn civs(&self) -> &civ::Civs { &self.civs }
+
+    pub fn overworld_features(&self) -> &layer::overworld::OverworldPlan {
+        &self.overworld_features
+    }
 
     pub fn tick(&self, _dt: Duration) {
         // TODO
@@ -269,6 +295,7 @@ impl World {
                             .iter()
                             .map(|delve| common::delves::delve_marker(delve, false)),
                     )
+                    .chain(self.overworld_features.markers())
                     .collect(),
                 possible_starting_sites: {
                     const STARTING_SITE_COUNT: usize = 5;
@@ -581,6 +608,13 @@ impl World {
             chunk_wpos2d,
             &mut dynamic_rng,
             time.as_ref(),
+        );
+        layer::overworld::apply_overworld_features_to(
+            &mut canvas,
+            chunk_wpos2d,
+            &mut dynamic_rng,
+            time.as_ref(),
+            &self.overworld_features,
         );
         layer::boss::apply_boss_landmarks_to(
             &mut canvas,

@@ -1919,6 +1919,7 @@ impl PlayState for SessionState {
                     self.scene.camera().get_mode(),
                     camera::CameraMode::FirstPerson
                 );
+                self.inputs.sprinting = self.inputs_state.contains(&GameInput::Roll);
 
                 // Auto camera mode
                 if global_state.settings.gameplay.auto_camera

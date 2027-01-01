@@ -8539,8 +8539,8 @@ impl<S: Skeleton, D: FigureData> FigureState<S, D> {
 
         self.meta.squash = Lerp::lerp(*squash, self.meta.squash, 0.5f32.powf(*dt * 50.0));
 
-        // NOTE: As long as update() always gets called after get_or_create_model(
-                        overworld_art,), and
+        // NOTE: As long as update() always gets called after get_or_create_model(),
+        // and
         // visibility is not set again until after the model is rendered, we
         // know we don't pair the character model with invalid model state.
         //

@@ -107,6 +107,7 @@ pub struct InventoryManipData<'a> {
     ability_map: ReadExpect<'a, AbilityMap>,
     msm: ReadExpect<'a, MaterialStatManifest>,
     rbm: ReadExpect<'a, RecipeBookManifest>,
+    npc_events: Read<'a, common::event::EventBus<common::event::CreateNpcEvent>>,
     inventories: WriteStorage<'a, comp::Inventory>,
     items: WriteStorage<'a, comp::PickupItem>,
     inventory_update_buffers: WriteStorage<'a, comp::InventoryUpdateBuffer>,
@@ -620,6 +621,107 @@ impl ServerEvent for InventoryManipEvent {
                                             *uid,
                                         )
                                     }));
+                                }
+                                Some(InventoryUpdateEvent::Used)
+                            } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
+                                && inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id()) == Some("common.items.utility.farm_saddle")
+                                && let Some(horse) = (
+                                    &data.entities,
+                                    &data.bodies,
+                                    &data.positions,
+                                    &data.alignments,
+                                    &data.stats,
+                                )
+                                    .join()
+                                    .filter(|(_, body, p, a, st)| {
+                                        **a == Alignment::Owned(*uid)
+                                            && common::animals::kind_for_body(body) == Some(common::animals::AnimalKind::Horse)
+                                            && !st.animal_saddled
+                                            && p.0.distance_squared(pos) < 4.0f32.powi(2)
+                                    })
+                                    .map(|(e, _, _, _, _)| e)
+                                    .next()
+                                && let Some(mut st) = data.stats.get_mut(horse)
+                            {
+                                st.animal_saddled = true;
+                                let _ = inventory.take_amount(slot, std::num::NonZeroU32::new(1).unwrap(), &data.ability_map, &data.msm);
+                                Some(InventoryUpdateEvent::Used)
+                            } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
+                                && {
+                                    let held = inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id().map(|s| s.to_owned())).unwrap_or_default();
+                                    common::animals::feed_adult(&held)
+                                }
+                                && let Some((target, kind, body, target_pos)) = (
+                                    &data.entities,
+                                    &data.bodies,
+                                    &data.positions,
+                                    &data.alignments,
+                                    &data.stats,
+                                )
+                                    .join()
+                                    .filter(|(_, _, p, a, _)| {
+                                        **a == Alignment::Wild
+                                            && p.0.distance_squared(pos) < 4.0f32.powi(2)
+                                    })
+                                    .filter_map(|(e, body, p, _, st)| {
+                                        let adult = st.animal_age.is_none_or(|a| a.is_adult());
+                                        if !adult || st.animal_fed { return None; }
+                                        common::animals::kind_for_body(body).map(|k| {
+                                            (e, k, body.clone(), (p.0.distance_squared(pos) * 100.0) as i32)
+                                        })
+                                    })
+                                    .min_by_key(|x: &(EcsEntity, common::animals::AnimalKind, comp::Body, i32)| x.3)
+                                    .map(|(e, k, b, _)| (e, k, b, data.positions.get(e).map(|p| p.0).unwrap_or(pos)))
+                            {
+                                if let Some(mut st) = data.stats.get_mut(target) {
+                                    st.animal_fed = true;
+                                }
+                                let _ = inventory.take_amount(
+                                    slot,
+                                    std::num::NonZeroU32::new(1).unwrap(),
+                                    &data.ability_map,
+                                    &data.msm,
+                                );
+                                if kind == common::animals::AnimalKind::Horse {
+                                    emitters.emit(TamePetEvent { owner_entity: entity, pet_entity: target });
+                                }
+                                let second = if kind == common::animals::AnimalKind::Horse { None } else {
+                                    &data.entities,
+                                    &data.positions,
+                                    &data.alignments,
+                                    &data.stats,
+                                    &data.bodies,
+                                )
+                                    .join()
+                                    .filter(|(e, p, a, st, b)| {
+                                        *e != target
+                                            && **a == Alignment::Wild
+                                            && st.animal_fed
+                                            && common::animals::kind_for_body(b) == Some(kind)
+                                            && p.0.distance_squared(target_pos) < 8.0f32.powi(2)
+                                    })
+                                    .map(|(e, _, _, _, _)| e)
+                                    .next() };
+                                if let Some(other) = second
+                                    && let Some(age) = common::animals::breed_baby(kind, kind, true, true)
+                                {
+                                    if let Some(mut st) = data.stats.get_mut(target) { st.animal_fed = false; }
+                                    if let Some(mut st) = data.stats.get_mut(other) { st.animal_fed = false; }
+                                    let mut baby_stats = comp::Stats::new(
+                                        common::comp::Content::Plain(format!("{} Baby", kind.name())),
+                                        body.clone(),
+                                    );
+                                    baby_stats.animal_age = Some(age);
+                                    data.npc_events.emit_now(common::event::CreateNpcEvent {
+                                        pos: comp::Pos(target_pos + Vec3::new(0.9, 0.0, 0.0)),
+                                        ori: comp::Ori::default(),
+                                        npc: common::event::NpcBuilder::new(
+                                            baby_stats,
+                                            body.clone(),
+                                            Alignment::Wild,
+                                        )
+                                        .with_scale(comp::Scale(0.6)),
+                                    });
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
