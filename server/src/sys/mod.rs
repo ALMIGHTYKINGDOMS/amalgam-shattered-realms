@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod animals;
 pub mod boss;
 pub mod chunk_send;
 pub mod delves;
@@ -19,6 +20,7 @@ pub mod sentinel;
 pub mod server_info;
 pub mod subscription;
 pub mod survival;
+pub mod play;
 pub mod tech_era;
 pub mod teleporter;
 pub mod terrain;
@@ -40,6 +42,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<melee::Sys>(dispatch_builder, &[&projectile::Sys::sys_name()]);
     //Note: server should not depend on interpolation system
     dispatch::<agent::Sys>(dispatch_builder, &[]);
+    dispatch::<animals::Sys>(dispatch_builder, &[]);
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);
     dispatch::<realm_combat::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
@@ -59,6 +62,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<item::Sys>(dispatch_builder, &[]);
     dispatch::<kingdom::Sys>(dispatch_builder, &[]);
     dispatch::<survival::Sys>(dispatch_builder, &[]);
+    dispatch::<play::Sys>(dispatch_builder, &[]);
     dispatch::<server_info::Sys>(dispatch_builder, &[]);
 }
 

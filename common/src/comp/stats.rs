@@ -83,6 +83,8 @@ pub struct Stats {
     pub animal_produce_ready: f64,
     #[serde(default)]
     pub animal_age: Option<crate::animals::AnimalAge>,
+    #[serde(default)]
+    pub animal_fed: bool,
     pub original_body: Body,
     pub damage_reduction: StatsSplit,
     pub poise_reduction: StatsSplit,
@@ -135,6 +137,7 @@ impl Stats {
             overworld_art: None,
             animal_produce_ready: 0.0,
             animal_age: None,
+            animal_fed: false,
             original_body: body,
             damage_reduction: StatsSplit::default(),
             poise_reduction: StatsSplit::default(),
