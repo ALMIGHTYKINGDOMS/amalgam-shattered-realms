@@ -1,7 +1,9 @@
 use crate::render::{
     pipelines::rain_occlusion,
-    renderer::compiler::{ShaderCCompiler, ShaderStage, WgpuCompiler},
+    renderer::compiler::{ShaderStage, WgpuCompiler},
 };
+#[cfg(not(target_os = "android"))]
+use crate::render::renderer::compiler::ShaderCCompiler;
 
 use super::{
     super::{
@@ -298,6 +300,7 @@ impl ShaderModules {
             })
             .unwrap();
 
+        #[cfg(not(target_os = "android"))]
         let shaderc_opts = !pipeline_modes
             .experimental_shaders
             .contains(&ExperimentalShader::DisableShadercOptimization);
@@ -325,10 +328,19 @@ impl ShaderModules {
             })
         };
 
-        let mut compiler: Box<dyn super::compiler::Compiler> = if pipeline_modes.enable_naga {
+        // Android has no shaderc build, so it always uses the wgpu (naga) compiler.
+        let use_naga = cfg!(target_os = "android") || pipeline_modes.enable_naga;
+        let mut compiler: Box<dyn super::compiler::Compiler> = if use_naga {
             Box::new(WgpuCompiler::new(fetch_include)?)
         } else {
-            Box::new(ShaderCCompiler::new(shaderc_opts, fetch_include)?)
+            #[cfg(not(target_os = "android"))]
+            {
+                Box::new(ShaderCCompiler::new(shaderc_opts, fetch_include)?)
+            }
+            #[cfg(target_os = "android")]
+            {
+                unreachable!("Android always uses WgpuCompiler")
+            }
         };
 
         let mut create_shader = move |name, stage, defs: &[&str]| {

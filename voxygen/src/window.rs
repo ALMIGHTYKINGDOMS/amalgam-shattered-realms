@@ -274,7 +274,7 @@ impl Window {
             ))
             .with_maximized(window.maximised);
 
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        #[cfg(target_os = "linux")]
         {
             use winit::platform::wayland::WindowAttributesExtWayland;
             attributes = attributes.with_name(common::brand::APP_ID, common::brand::WINDOW_CLASS);
