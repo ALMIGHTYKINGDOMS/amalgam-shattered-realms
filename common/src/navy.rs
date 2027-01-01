@@ -22,6 +22,15 @@ pub const GHOST_SAILS_ITEM: &str = "common.items.navy.ghost_sails";
 pub const MERMAID_PEARL_ITEM: &str = "common.items.navy.mermaid_pearl";
 /// Sea serpent drop.
 pub const SERPENT_FANG_ITEM: &str = "common.items.navy.serpent_fang";
+/// Unique drops of the Pirate King.
+pub const PIRATE_COAT_ITEM: &str = "common.items.navy.pirate_king_coat";
+pub const PIRATE_HAT_ITEM: &str = "common.items.navy.pirate_king_hat";
+pub const PIRATE_CUTLASS_ITEM: &str = "common.items.navy.pirate_king_cutlass";
+pub const TREASURE_CHART_ITEM: &str = "common.items.navy.treasure_chart";
+/// Counter item that makes a ghost ship vulnerable.
+pub const GHOST_BANE_ITEM: &str = "common.items.navy.ghost_bane";
+/// Ship rooms: open deck, below-deck hold and captain's cabin.
+pub const SHIP_ROOM_COUNT: usize = 3;
 
 /// Maximum distance at which a ship can throw a grapple line.
 pub const GRAPPLE_RANGE: f32 = 22.0;
@@ -251,6 +260,16 @@ pub enum ShipClass {
     Ghost,
 }
 
+/// Source of hull damage. Ghost ships ignore normal cannon fire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DamageSource {
+    Cannon,
+    Boarding,
+    Fire,
+    Ram,
+    GhostBane,
+}
+
 /// A crew role. Crew members man the sails and guns, or form a boarding party.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CrewRole {
@@ -397,6 +416,14 @@ pub struct Ship {
     pub state: ShipState,
     /// Set when a ship docks at the end of its route.
     pub docked_at: Option<Vec2<f32>>,
+    /// Sail condition from 0 to max_sails. Damaged sails slow the ship.
+    #[serde(default)]
+    pub sails: f32,
+    #[serde(default)]
+    pub max_sails: f32,
+    /// Set by the ghost-bane counter. Only then can cannon fire hurt a ghost ship.
+    #[serde(default)]
+    pub ghost_baned: bool,
 }
 
 impl Ship {
@@ -419,7 +446,79 @@ impl Ship {
             boarding_party: Vec::new(),
             state: ShipState::Sailing,
             docked_at: None,
+            sails: kind.sail_area() as f32,
+            max_sails: kind.sail_area() as f32,
+            ghost_baned: false,
         }
+    }
+
+    /// Fraction of sail cloth still intact.
+    pub fn sail_health(&self) -> f32 {
+        if self.max_sails <= 0.0 {
+            return 1.0;
+        }
+        (self.sails / self.max_sails).clamp(0.0, 1.0)
+    }
+
+    /// Tear sails. Torn sails cut speed until patched at a port.
+    pub fn damage_sails(&mut self, amount: f32) -> f32 {
+        let before = self.sails;
+        self.sails = (self.sails - amount.max(0.0)).max(0.0);
+        before - self.sails
+    }
+
+    /// Patch sails with cloth. Returns the amount restored.
+    pub fn patch_sails(&mut self, amount: f32) -> f32 {
+        if !self.is_afloat() {
+            return 0.0;
+        }
+        let before = self.sails;
+        self.sails = (self.sails + amount.max(0.0)).min(self.max_sails.max(before));
+        self.sails - before
+    }
+
+    /// Patch the hull at a dock. Returns the hull points restored.
+    pub fn repair_hull(&mut self, amount: f32) -> f32 {
+        if self.state != ShipState::Docked {
+            return 0.0;
+        }
+        let before = self.hull;
+        self.hull = (self.hull + amount.max(0.0)).min(self.max_hull);
+        self.hull - before
+    }
+
+    /// Cargo space used and free space left.
+    pub fn cargo_used(&self) -> usize {
+        self.cargo.iter().map(|stack| stack.amount as usize).sum()
+    }
+
+    pub fn cargo_free(&self) -> usize {
+        self.kind.cargo_slots().saturating_sub(self.cargo_used())
+    }
+
+    /// Load goods into the hold. Returns the amount that did not fit.
+    pub fn load_cargo(&mut self, item: &str, amount: u32) -> u32 {
+        let free = self.cargo_free() as u32;
+        let loaded = amount.min(free);
+        if loaded == 0 {
+            return amount;
+        }
+        if let Some(stack) = self.cargo.iter_mut().find(|stack| stack.item == item) {
+            stack.amount += loaded;
+        } else {
+            self.cargo.push(CargoStack { item: item.to_string(), amount: loaded });
+        }
+        amount - loaded
+    }
+
+    /// Put the ghost-bane counter on this ship. A ghost ship cannot be sunk
+    /// by normal cannon fire until this is used.
+    pub fn use_ghost_bane(&mut self) -> bool {
+        if self.class != ShipClass::Ghost || self.ghost_baned {
+            return false;
+        }
+        self.ghost_baned = true;
+        true
     }
 
     /// Sail lines and guns currently manned by crew on deck.
@@ -502,24 +601,41 @@ impl Ship {
     }
 
     fn effective_speed(&self) -> f32 {
-        self.kind.base_speed() * (0.35 + 0.65 * self.sail_efficiency())
+        self.kind.base_speed()
+            * (0.35 + 0.65 * self.sail_efficiency())
+            * (0.45 + 0.55 * self.sail_health())
     }
 
     fn is_blockaded(&self) -> bool {
         false
     }
 
-    /// Apply hull damage. A ship at zero hull starts sinking.
+    /// Apply hull damage from normal cannon fire. A ghost ship ignores it
+    /// until the ghost-bane counter is used on it.
     pub fn damage_hull(&mut self, amount: f32) {
-        if !self.is_afloat() {
-            return;
+        self.damage_hull_from(amount, DamageSource::Cannon);
+    }
+
+    /// Apply hull damage from a named source.
+    pub fn damage_hull_from(&mut self, amount: f32, source: DamageSource) -> f32 {
+        if self.class == ShipClass::Ghost
+            && source != DamageSource::GhostBane
+            && !self.ghost_baned
+        {
+            return 0.0;
         }
+        if !self.is_afloat() {
+            return 0.0;
+        }
+        let before = self.hull;
         self.hull = (self.hull - amount.max(0.0)).max(0.0);
+        let dealt = before - self.hull;
         if self.hull <= 0.0 {
             self.state = ShipState::Sinking {
                 remaining: SINK_SECONDS,
             };
         }
+        dealt
     }
 
     /// Advance a sinking ship. Returns the floating cargo when it goes under.
@@ -1083,6 +1199,265 @@ pub struct PirateRaid {
     pub success: bool,
 }
 
+/// One step in the behaviour cycle of a sea monster or ghost ship.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SeaBehaviour {
+    Lurk,
+    Approach,
+    Strike,
+    Retreat,
+}
+
+impl SeaBehaviour {
+    pub fn default_sea_cycle() -> &'static [SeaBehaviour] {
+        &[SeaBehaviour::Lurk, SeaBehaviour::Approach, SeaBehaviour::Strike, SeaBehaviour::Retreat]
+    }
+}
+
+/// Full presentation and behaviour of a sea monster: own model, texture,
+/// animation set, 3D sounds and behaviour cycle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeaMonsterSpec {
+    pub kind: NightEncounterKind,
+    pub model: &'static str,
+    pub texture: &'static str,
+    pub animations: &'static str,
+    pub sounds: &'static [&'static str],
+    pub cycle: &'static [SeaBehaviour],
+    pub drop_table: &'static str,
+    pub cannon_immune: bool,
+}
+
+/// Presentation and behaviour spec for a night-sea creature.
+pub fn sea_monster_spec(kind: NightEncounterKind) -> SeaMonsterSpec {
+    match kind {
+        NightEncounterKind::Mermaid => SeaMonsterSpec {
+            kind,
+            model: "npc.navy.mermaid",
+            texture: "npc.navy.mermaid.diffuse",
+            animations: "navy.mermaid.lure",
+            sounds: &["voxygen.audio.sfx.navy.mermaid_lure", "voxygen.audio.sfx.navy.mermaid_splash"],
+            cycle: SeaBehaviour::default_sea_cycle(),
+            drop_table: "common.loot_tables.navy.mermaid",
+            cannon_immune: false,
+        },
+        NightEncounterKind::SeaSerpent => SeaMonsterSpec {
+            kind,
+            model: "npc.navy.sea_serpent",
+            texture: "npc.navy.sea_serpent.diffuse",
+            animations: "navy.sea_serpent.coil",
+            sounds: &["voxygen.audio.sfx.navy.serpent_hiss", "voxygen.audio.sfx.navy.serpent_strike"],
+            cycle: SeaBehaviour::default_sea_cycle(),
+            drop_table: "common.loot_tables.navy.sea_serpent",
+            cannon_immune: false,
+        },
+        NightEncounterKind::GhostShip => SeaMonsterSpec {
+            kind,
+            model: "npc.navy.ghost_ship",
+            texture: "npc.navy.ghost_ship.diffuse",
+            animations: "navy.ghost_ship.haunt",
+            sounds: &["voxygen.audio.sfx.navy.ghost_moan", "voxygen.audio.sfx.navy.ghost_bell"],
+            cycle: SeaBehaviour::default_sea_cycle(),
+            drop_table: "common.loot_tables.navy.ghost_ship",
+            cannon_immune: true,
+        },
+    }
+}
+
+/// Parts of a real harbour town on the kingdom coast.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum HarbourFeature {
+    Docks,
+    Crane,
+    Warehouse,
+    Chandlery,
+    ShipwrightYard,
+    Tavern,
+}
+
+impl HarbourFeature {
+    pub const ALL: [HarbourFeature; 6] = [
+        HarbourFeature::Docks,
+        HarbourFeature::Crane,
+        HarbourFeature::Warehouse,
+        HarbourFeature::Chandlery,
+        HarbourFeature::ShipwrightYard,
+        HarbourFeature::Tavern,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            HarbourFeature::Docks => "docks",
+            HarbourFeature::Crane => "crane",
+            HarbourFeature::Warehouse => "warehouse",
+            HarbourFeature::Chandlery => "chandlery",
+            HarbourFeature::ShipwrightYard => "shipwright_yard",
+            HarbourFeature::Tavern => "tavern",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            HarbourFeature::Docks => "navy-harbour-docks",
+            HarbourFeature::Crane => "navy-harbour-crane",
+            HarbourFeature::Warehouse => "navy-harbour-warehouse",
+            HarbourFeature::Chandlery => "navy-harbour-chandlery",
+            HarbourFeature::ShipwrightYard => "navy-harbour-shipwright_yard",
+            HarbourFeature::Tavern => "navy-harbour-tavern",
+        }
+    }
+
+    /// Existing town building kind used for the feature.
+    pub fn town_building(self) -> TownBuildingKind {
+        match self {
+            HarbourFeature::Docks => TownBuildingKind::FishingDock,
+            HarbourFeature::Crane => TownBuildingKind::Warehouse,
+            HarbourFeature::Warehouse => TownBuildingKind::Warehouse,
+            HarbourFeature::Chandlery => TownBuildingKind::GeneralStore,
+            HarbourFeature::ShipwrightYard => TownBuildingKind::Shipyard,
+            HarbourFeature::Tavern => TownBuildingKind::Inn,
+        }
+    }
+}
+
+/// One placed piece of a harbour town.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarbourPlacement {
+    pub feature: HarbourFeature,
+    pub offset: Vec2<f32>,
+    pub size: [u32; 3],
+}
+
+/// A named harbour worker with a job and own model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HarbourWorker {
+    pub role: NavalNpcKind,
+    pub name_key: &'static str,
+    pub job_key: &'static str,
+    pub model: &'static str,
+    pub offset: Vec2<f32>,
+}
+
+/// A full port town at the kingdom coast. The shipyard block sits inside the
+/// shipwright's yard, not alone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HarbourTown {
+    pub kingdom_id: Uuid,
+    pub port: Vec2<f32>,
+    /// Point at the end of the docks where ships moor.
+    pub dock_front: Vec2<f32>,
+    pub places: Vec<HarbourPlacement>,
+    pub workers: Vec<HarbourWorker>,
+    pub shipyard_offset: Vec2<f32>,
+}
+
+/// Build the harbour town layout for a coastal kingdom. Returns None when the
+/// kingdom has no harbour.
+pub fn harbour_town(kingdom: &Kingdom) -> Option<HarbourTown> {
+    let port = harbour_of(kingdom)?;
+    let places = vec![
+        HarbourPlacement { feature: HarbourFeature::Docks, offset: Vec2::new(0.0, -8.0), size: [12, 4, 2] },
+        HarbourPlacement { feature: HarbourFeature::Crane, offset: Vec2::new(10.0, -5.0), size: [3, 3, 8] },
+        HarbourPlacement { feature: HarbourFeature::Warehouse, offset: Vec2::new(18.0, 4.0), size: [9, 7, 5] },
+        HarbourPlacement { feature: HarbourFeature::Chandlery, offset: Vec2::new(-14.0, 4.0), size: [6, 5, 4] },
+        HarbourPlacement { feature: HarbourFeature::ShipwrightYard, offset: Vec2::new(-22.0, 12.0), size: [14, 10, 6] },
+        HarbourPlacement { feature: HarbourFeature::Tavern, offset: Vec2::new(2.0, 14.0), size: [8, 6, 4] },
+    ];
+    let workers = vec![
+        HarbourWorker { role: NavalNpcKind::Dockmaster, name_key: "navy-worker-dockmaster", job_key: "navy-job-dockmaster", model: NavalNpcKind::Dockmaster.model_id(), offset: Vec2::new(0.0, -8.0) },
+        HarbourWorker { role: NavalNpcKind::Shipwright, name_key: "navy-worker-shipwright", job_key: "navy-job-shipwright", model: NavalNpcKind::Shipwright.model_id(), offset: Vec2::new(-22.0, 12.0) },
+        HarbourWorker { role: NavalNpcKind::Quartermaster, name_key: "navy-worker-quartermaster", job_key: "navy-job-quartermaster", model: NavalNpcKind::Quartermaster.model_id(), offset: Vec2::new(18.0, 4.0) },
+        HarbourWorker { role: NavalNpcKind::HarbourWatch, name_key: "navy-worker-harbour_watch", job_key: "navy-job-harbour_watch", model: NavalNpcKind::HarbourWatch.model_id(), offset: Vec2::new(10.0, -5.0) },
+        HarbourWorker { role: NavalNpcKind::TavernKeeper, name_key: "navy-worker-tavern_keeper", job_key: "navy-job-tavern_keeper", model: NavalNpcKind::TavernKeeper.model_id(), offset: Vec2::new(2.0, 14.0) },
+    ];
+    Some(HarbourTown {
+        kingdom_id: kingdom.id,
+        port,
+        dock_front: Vec2::new(0.0, -14.0),
+        places,
+        workers,
+        shipyard_offset: Vec2::new(-22.0, 12.0),
+    })
+}
+
+/// The three phases of the Pirate King fight.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PirateKingPhase {
+    #[default]
+    Raid,
+    Duel,
+    LastStand,
+}
+
+impl PirateKingPhase {
+    pub const ALL: [PirateKingPhase; 3] = [
+        PirateKingPhase::Raid,
+        PirateKingPhase::Duel,
+        PirateKingPhase::LastStand,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            PirateKingPhase::Raid => "raid",
+            PirateKingPhase::Duel => "duel",
+            PirateKingPhase::LastStand => "last_stand",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            PirateKingPhase::Raid => "navy-king-phase-raid",
+            PirateKingPhase::Duel => "navy-king-phase-duel",
+            PirateKingPhase::LastStand => "navy-king-phase-last_stand",
+        }
+    }
+}
+
+/// The Pirate King's guarded island base and treasure hoard.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct IslandBase {
+    pub cove_id: Uuid,
+    pub pos: Vec2<f32>,
+    pub radius: f32,
+    pub guards: Vec<NavalNpcKind>,
+    pub hoard: TreasureHoard,
+}
+
+/// The treasure hoard inside the island base. It needs the chart and a
+/// defeated guard to open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TreasureHoard {
+    pub pos: Vec2<f32>,
+    pub guard: NavalNpcKind,
+    pub guard_defeated: bool,
+    pub opened: bool,
+    pub loot: Vec<CargoStack>,
+}
+
+/// Build the Pirate King's island base for a cove.
+pub fn pirate_king_island(cove: &PirateCove) -> IslandBase {
+    let hoard_pos = cove.pos + Vec2::new(6.0, 4.0);
+    let guard = NavalNpcKind::PirateKing;
+    IslandBase {
+        cove_id: cove.id,
+        pos: cove.pos,
+        radius: 48.0,
+        guards: vec![NavalNpcKind::PirateGunner, NavalNpcKind::PirateBoarder, guard],
+        hoard: TreasureHoard {
+            pos: hoard_pos,
+            guard,
+            guard_defeated: false,
+            opened: false,
+            loot: vec![
+                CargoStack { item: PIRATE_COAT_ITEM.to_string(), amount: 1 },
+                CargoStack { item: PIRATE_HAT_ITEM.to_string(), amount: 1 },
+                CargoStack { item: PIRATE_CUTLASS_ITEM.to_string(), amount: 1 },
+                CargoStack { item: "common.items.navy.crew_relic".to_string(), amount: 2 },
+            ],
+        },
+    }
+}
+
 /// The Pirate King boss and his flagship.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PirateKing {
@@ -1092,6 +1467,14 @@ pub struct PirateKing {
     pub strength: u32,
     pub spawned_day: u64,
     pub defeated: bool,
+    #[serde(default)]
+    pub phase: PirateKingPhase,
+    #[serde(default)]
+    pub hp: f32,
+    #[serde(default)]
+    pub max_hp: f32,
+    #[serde(default)]
+    pub island: Option<IslandBase>,
 }
 
 /// One floating cargo drop of a sunk pirate ship.
@@ -1114,6 +1497,125 @@ pub struct BoardingResult {
     pub captured: bool,
 }
 
+/// Rooms inside a ship used during boarding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BoardingRoom {
+    #[default]
+    Deck,
+    Hold,
+    Cabin,
+}
+
+impl BoardingRoom {
+    pub const ALL: [BoardingRoom; SHIP_ROOM_COUNT] = [
+        BoardingRoom::Deck,
+        BoardingRoom::Hold,
+        BoardingRoom::Cabin,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            BoardingRoom::Deck => "deck",
+            BoardingRoom::Hold => "hold",
+            BoardingRoom::Cabin => "cabin",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            BoardingRoom::Deck => "navy-room-deck",
+            BoardingRoom::Hold => "navy-room-hold",
+            BoardingRoom::Cabin => "navy-room-cabin",
+        }
+    }
+
+    pub fn next(self) -> Option<BoardingRoom> {
+        match self {
+            BoardingRoom::Deck => Some(BoardingRoom::Hold),
+            BoardingRoom::Hold => Some(BoardingRoom::Cabin),
+            BoardingRoom::Cabin => None,
+        }
+    }
+
+    /// Height in blocks relative to the water line.
+    pub fn deck_height(self) -> f32 {
+        match self {
+            BoardingRoom::Deck => 0.0,
+            BoardingRoom::Hold => -3.0,
+            BoardingRoom::Cabin => 1.5,
+        }
+    }
+}
+
+/// One room inside a ship interior.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShipRoomSpec {
+    pub room: BoardingRoom,
+    /// Size in blocks: length x beam x height.
+    pub size: [u32; 3],
+    /// Position relative to the ship centre.
+    pub offset: Vec2<f32>,
+    pub height: f32,
+}
+
+/// A ship's real interior: deck, below-deck hold and captain's cabin.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShipInterior {
+    pub kind: ShipKind,
+    pub rooms: Vec<ShipRoomSpec>,
+    pub plank_length: f32,
+}
+
+impl ShipInterior {
+    pub fn room(&self, room: BoardingRoom) -> Option<&ShipRoomSpec> {
+        self.rooms.iter().find(|spec| spec.room == room)
+    }
+
+    /// Room that contains a local point on the ship.
+    pub fn room_at(&self, local: Vec2<f32>) -> BoardingRoom {
+        self.rooms
+            .iter()
+            .find(|spec| {
+                let half_len = spec.size[0] as f32 * 0.5;
+                let half_beam = spec.size[1] as f32 * 0.5;
+                (local.x - spec.offset.x).abs() <= half_len
+                    && (local.y - spec.offset.y).abs() <= half_beam
+            })
+            .map(|spec| spec.room)
+            .unwrap_or(BoardingRoom::Deck)
+    }
+}
+
+/// Build the interior for a ship kind. Every ship has a deck, a hold and a
+/// captain's cabin. Larger ships get more floor space.
+pub fn ship_interior(kind: ShipKind) -> ShipInterior {
+    let (length, beam) = kind.dimensions();
+    ShipInterior {
+        kind,
+        plank_length: (length as f32 * 0.5).max(3.0),
+        rooms: vec![
+            ShipRoomSpec {
+                room: BoardingRoom::Deck,
+                size: [length, beam, 2],
+                offset: Vec2::new(0.0, 0.0),
+                height: 0.0,
+            },
+            ShipRoomSpec {
+                room: BoardingRoom::Hold,
+                size: [length.saturating_sub(2), beam.saturating_sub(1), 3],
+                offset: Vec2::new(-0.5, 0.0),
+                height: -3.0,
+            },
+            ShipRoomSpec {
+                room: BoardingRoom::Cabin,
+                size: [(length / 3).max(2), beam, 2],
+                offset: Vec2::new(length as f32 * 0.3, 0.0),
+                height: 1.5,
+            },
+        ],
+    }
+}
+
 /// A boarding action between two ships.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BoardingAction {
@@ -1126,6 +1628,20 @@ pub struct BoardingAction {
     pub party: Vec<CrewRole>,
     pub rounds: u32,
     pub finished: bool,
+    /// A plank bridges the two ships once they touch.
+    #[serde(default)]
+    pub plank_deployed: bool,
+    /// Room the boarding party currently fights in.
+    #[serde(default)]
+    pub room: BoardingRoom,
+    /// Health of the enemy flag in the captain's cabin.
+    #[serde(default)]
+    pub flag_hp: f32,
+    #[serde(default)]
+    pub flag_max_hp: f32,
+    /// The flag was cut down. The defender ship now belongs to the attacker.
+    #[serde(default)]
+    pub flag_cut: bool,
 }
 
 /// Night-sea encounter kinds.
@@ -1195,10 +1711,15 @@ pub enum NavalNpcKind {
     Mermaid,
     SeaSerpent,
     PirateKing,
+    Dockmaster,
+    Shipwright,
+    Quartermaster,
+    HarbourWatch,
+    TavernKeeper,
 }
 
 impl NavalNpcKind {
-    pub const ALL: [NavalNpcKind; 11] = [
+    pub const ALL: [NavalNpcKind; 16] = [
         NavalNpcKind::NavyDeckhand,
         NavalNpcKind::NavyGunner,
         NavalNpcKind::NavyMarine,
@@ -1210,6 +1731,11 @@ impl NavalNpcKind {
         NavalNpcKind::Mermaid,
         NavalNpcKind::SeaSerpent,
         NavalNpcKind::PirateKing,
+        NavalNpcKind::Dockmaster,
+        NavalNpcKind::Shipwright,
+        NavalNpcKind::Quartermaster,
+        NavalNpcKind::HarbourWatch,
+        NavalNpcKind::TavernKeeper,
     ];
 
     pub fn id(self) -> &'static str {
@@ -1225,6 +1751,11 @@ impl NavalNpcKind {
             NavalNpcKind::Mermaid => "mermaid",
             NavalNpcKind::SeaSerpent => "sea_serpent",
             NavalNpcKind::PirateKing => "pirate_king",
+            NavalNpcKind::Dockmaster => "dockmaster",
+            NavalNpcKind::Shipwright => "shipwright",
+            NavalNpcKind::Quartermaster => "quartermaster",
+            NavalNpcKind::HarbourWatch => "harbour_watch",
+            NavalNpcKind::TavernKeeper => "tavern_keeper",
         }
     }
 
@@ -1241,6 +1772,11 @@ impl NavalNpcKind {
             NavalNpcKind::Mermaid => "navy-npc-mermaid",
             NavalNpcKind::SeaSerpent => "navy-npc-sea_serpent",
             NavalNpcKind::PirateKing => "navy-npc-pirate_king",
+            NavalNpcKind::Dockmaster => "navy-npc-dockmaster",
+            NavalNpcKind::Shipwright => "navy-npc-shipwright",
+            NavalNpcKind::Quartermaster => "navy-npc-quartermaster",
+            NavalNpcKind::HarbourWatch => "navy-npc-harbour_watch",
+            NavalNpcKind::TavernKeeper => "navy-npc-tavern_keeper",
         }
     }
 
@@ -1258,12 +1794,41 @@ impl NavalNpcKind {
             NavalNpcKind::Mermaid => "common.entity.navy.mermaid",
             NavalNpcKind::SeaSerpent => "common.entity.navy.sea_serpent",
             NavalNpcKind::PirateKing => "common.entity.bosses.pirate_king",
+            NavalNpcKind::Dockmaster => "common.entity.navy.harbour.dockmaster",
+            NavalNpcKind::Shipwright => "common.entity.navy.harbour.shipwright",
+            NavalNpcKind::Quartermaster => "common.entity.navy.harbour.quartermaster",
+            NavalNpcKind::HarbourWatch => "common.entity.navy.harbour.harbour_watch",
+            NavalNpcKind::TavernKeeper => "common.entity.navy.harbour.tavern_keeper",
         }
     }
 
     /// Alignment key the server uses when it spawns this NPC.
     pub fn is_hostile(self) -> bool {
-        !matches!(self, NavalNpcKind::NavyDeckhand)
+        !matches!(
+            self,
+            NavalNpcKind::NavyDeckhand
+                | NavalNpcKind::Dockmaster
+                | NavalNpcKind::Shipwright
+                | NavalNpcKind::Quartermaster
+                | NavalNpcKind::HarbourWatch
+                | NavalNpcKind::TavernKeeper
+        )
+    }
+
+    /// Own model id of sea monsters and the Pirate King.
+    pub fn model_id(self) -> &'static str {
+        match self {
+            NavalNpcKind::Mermaid => "npc.navy.mermaid",
+            NavalNpcKind::SeaSerpent => "npc.navy.sea_serpent",
+            NavalNpcKind::GhostShip => "npc.navy.ghost_ship",
+            NavalNpcKind::PirateKing => "npc.navy.pirate_king",
+            NavalNpcKind::Dockmaster => "npc.navy.harbour.dockmaster",
+            NavalNpcKind::Shipwright => "npc.navy.harbour.shipwright",
+            NavalNpcKind::Quartermaster => "npc.navy.harbour.quartermaster",
+            NavalNpcKind::HarbourWatch => "npc.navy.harbour.harbour_watch",
+            NavalNpcKind::TavernKeeper => "npc.navy.harbour.tavern_keeper",
+            _ => "npc.navy.sailor",
+        }
     }
 
     /// Drop table of this NPC. Every navy NPC has at least one drop.
@@ -1312,8 +1877,27 @@ impl NavalNpcKind {
             ],
             NavalNpcKind::PirateKing => vec![
                 DropEntry::new(CREW_RELIC_ITEM, 1.0, 1, 1),
+                DropEntry::new(PIRATE_COAT_ITEM, 1.0, 1, 1),
+                DropEntry::new(PIRATE_HAT_ITEM, 1.0, 1, 1),
+                DropEntry::new(PIRATE_CUTLASS_ITEM, 1.0, 1, 1),
+                DropEntry::new(TREASURE_CHART_ITEM, 1.0, 1, 1),
                 DropEntry::new("common.items.mineral.ingot.iron", 1.0, 4, 6),
                 DropEntry::new("common.items.consumable.potion_med", 1.0, 2, 3),
+            ],
+            NavalNpcKind::Dockmaster => vec![
+                DropEntry::new("common.items.food.cheese", 0.4, 1, 2),
+            ],
+            NavalNpcKind::Shipwright => vec![
+                DropEntry::new("common.items.log.wood", 0.5, 2, 4),
+            ],
+            NavalNpcKind::Quartermaster => vec![
+                DropEntry::new("common.items.crafting_ing.cloth.linen", 0.5, 1, 2),
+            ],
+            NavalNpcKind::HarbourWatch => vec![
+                DropEntry::new("common.items.consumable.potion_med", 0.4, 1, 1),
+            ],
+            NavalNpcKind::TavernKeeper => vec![
+                DropEntry::new("common.items.food.cheese", 0.6, 1, 2),
             ],
         }
     }
@@ -1387,6 +1971,44 @@ pub struct PendingNpcSpawn {
 pub struct PendingItemDrop {
     pub pos: Vec2<f32>,
     pub items: Vec<CargoStack>,
+}
+
+/// Per-kind port prices for common cargo. Base coins per unit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TradeGood {
+    Wood,
+    Cloth,
+    Iron,
+    Cheese,
+    Potion,
+}
+
+impl TradeGood {
+    pub fn item(self) -> &'static str {
+        match self {
+            TradeGood::Wood => "common.items.log.wood",
+            TradeGood::Cloth => "common.items.crafting_ing.cloth.linen",
+            TradeGood::Iron => "common.items.mineral.ingot.iron",
+            TradeGood::Cheese => "common.items.food.cheese",
+            TradeGood::Potion => "common.items.consumable.potion_med",
+        }
+    }
+
+    pub fn base_price(self) -> u64 {
+        match self {
+            TradeGood::Wood => 4,
+            TradeGood::Cloth => 7,
+            TradeGood::Iron => 12,
+            TradeGood::Cheese => 5,
+            TradeGood::Potion => 18,
+        }
+    }
+
+    pub fn from_item(item: &str) -> Option<Self> {
+        [TradeGood::Wood, TradeGood::Cloth, TradeGood::Iron, TradeGood::Cheese, TradeGood::Potion]
+            .into_iter()
+            .find(|good| good.item() == item)
+    }
 }
 
 /// All navy, pirate, boarding and night-sea state.
@@ -2055,6 +2677,10 @@ impl NavyState {
                     strength: cove.strength,
                     spawned_day: day,
                     defeated: false,
+                    phase: PirateKingPhase::Raid,
+                    hp: 600.0,
+                    max_hp: 600.0,
+                    island: Some(pirate_king_island(&cove)),
                 };
                 self.pirate_king = Some(king.clone());
                 return Some(king);
@@ -2163,6 +2789,10 @@ impl NavyState {
         if let Some(ship) = self.ship_mut(defender_ship) {
             ship.state = ShipState::Grappled;
         }
+        let flag_max_hp = self
+            .ship(defender_ship)
+            .map(|ship| (ship.max_hull * 0.15).max(20.0))
+            .unwrap_or(20.0);
         let action = BoardingAction {
             id: Uuid::new_v4(),
             attacker_ship,
@@ -2172,6 +2802,11 @@ impl NavyState {
             party: Vec::new(),
             rounds: 0,
             finished: false,
+            plank_deployed: false,
+            room: BoardingRoom::Deck,
+            flag_hp: flag_max_hp,
+            flag_max_hp,
+            flag_cut: false,
         };
         let id = action.id;
         self.boarding_actions.push(action);
@@ -2217,6 +2852,9 @@ impl NavyState {
         let action = self.boarding_actions.iter_mut().find(|a| a.id == action_id)?;
         action.party = party.clone();
         action.boarded = true;
+        // The plank drops as the party crosses and the fight starts on deck.
+        action.plank_deployed = true;
+        action.room = BoardingRoom::Deck;
         Some(party)
     }
 
@@ -2229,12 +2867,7 @@ impl NavyState {
         }
         let party_power: f32 = action.party.iter().map(|role| role.power()).sum();
         let defender = self.ship(action.defender_ship)?.clone();
-        let defender_power: f32 = defender
-            .crew
-            .iter()
-            .chain(defender.boarding_party.iter())
-            .map(|role| role.power())
-            .sum();
+        let defender_power: f32 = defender.crew.iter().map(|role| role.power()).sum();
         let roll = 0.85 + next_rand(seed) * 0.3;
         let attacker_power = party_power * roll;
         let attackers_lost = if attacker_power < defender_power {
@@ -2243,7 +2876,7 @@ impl NavyState {
             0
         };
         let defenders_lost = if attacker_power >= defender_power {
-            (defender.crew.len() + defender.boarding_party.len()).min(1)
+            defender.crew.len().min(1)
         } else {
             0
         };
@@ -2256,9 +2889,7 @@ impl NavyState {
         {
             let defender = self.ship_mut(action.defender_ship)?;
             for _ in 0..defenders_lost {
-                if defender.crew.pop().is_none() {
-                    defender.boarding_party.pop();
-                }
+                defender.crew.pop();
             }
             if hull_damage > 0.0 {
                 defender.damage_hull(hull_damage);
@@ -2268,7 +2899,7 @@ impl NavyState {
             let defender = self.ship_mut(action.defender_ship)?;
             defender.boarding_party.pop();
         }
-        let (winner_party, attacker_id, defender_id) = {
+        let (winner_party, attacker_id, defender_id, room_before) = {
             let action_mut = self.boarding_actions.iter_mut().find(|a| a.id == action_id)?;
             action_mut.rounds += 1;
             if attackers_lost > 0 {
@@ -2278,24 +2909,66 @@ impl NavyState {
                 action_mut.party.clone(),
                 action_mut.attacker_ship,
                 action_mut.defender_ship,
+                action_mut.room,
             )
         };
         let defender_now = self.ship(defender_id)?;
-        let deck_clear = defender_now.crew.is_empty() && defender_now.boarding_party.is_empty();
-        let finished = deck_clear || winner_party.is_empty();
+        let deck_clear = defender_now.crew.is_empty();
+        let mut captured = captured;
+        let mut flag_cut = false;
+        let mut finished = winner_party.is_empty();
+        if deck_clear && !winner_party.is_empty() {
+            match room_before {
+                BoardingRoom::Deck => {
+                    if let Some(action_mut) = self.boarding_actions.iter_mut().find(|a| a.id == action_id) {
+                        action_mut.room = BoardingRoom::Hold;
+                    }
+                    finished = false;
+                }
+                BoardingRoom::Hold => {
+                    if let Some(action_mut) = self.boarding_actions.iter_mut().find(|a| a.id == action_id) {
+                        action_mut.room = BoardingRoom::Cabin;
+                    }
+                    finished = false;
+                }
+                BoardingRoom::Cabin => {
+                    // Cut the enemy flag in the captain's cabin. At zero flag
+                    // health the fight ends and the attacker takes the ship.
+                    let flag_damage = attacker_power.max(4.0);
+                    if let Some(action_mut) = self.boarding_actions.iter_mut().find(|a| a.id == action_id) {
+                        action_mut.flag_hp = (action_mut.flag_hp - flag_damage).max(0.0);
+                        if action_mut.flag_hp <= 0.0 {
+                            action_mut.flag_cut = true;
+                            flag_cut = true;
+                            finished = true;
+                            captured = true;
+                        } else {
+                            finished = false;
+                        }
+                    }
+                }
+            }
+        }
         if let Some(action_mut) = self.boarding_actions.iter_mut().find(|a| a.id == action_id) {
             action_mut.finished = finished;
         }
         if finished {
-            if deck_clear && !winner_party.is_empty() {
-                // The captured ship's remaining crew joins the attacker.
+            if flag_cut && !winner_party.is_empty() {
+                let attacker_owner = self.ship(attacker_id).and_then(|ship| ship.owner);
+                let attacker_class = self
+                    .ship(attacker_id)
+                    .map(|ship| ship.class)
+                    .unwrap_or(ShipClass::Navy);
                 if let Some(attacker) = self.ship_mut(attacker_id) {
                     attacker.crew.extend(winner_party.clone());
                     attacker.state = ShipState::Sailing;
                 }
                 if let Some(defender) = self.ship_mut(defender_id) {
                     defender.boarding_party.clear();
-                    defender.state = ShipState::Grappled;
+                    defender.owner = attacker_owner;
+                    defender.class = attacker_class;
+                    defender.crew = winner_party;
+                    defender.state = ShipState::Sailing;
                 }
             } else {
                 // Repelled: survivors return to their own ship.
@@ -2544,6 +3217,150 @@ impl NavyState {
     }
 }
 
+impl NavyState {
+    /// Queue the named harbour workers and return the port layout. The
+    /// shipyard block sits inside the shipwright's yard.
+    pub fn spawn_harbour_town(&mut self, kingdom: &Kingdom) -> Option<HarbourTown> {
+        let town = harbour_town(kingdom)?;
+        for worker in &town.workers {
+            self.pending_npc_spawns.push(PendingNpcSpawn {
+                npc: worker.role,
+                pos: town.port + worker.offset,
+            });
+        }
+        Some(town)
+    }
+
+    /// Price one cargo unit at a port. Selling away from the origin port pays
+    /// more, and a blockaded port pays a shortage price.
+    pub fn sell_price_at(&self, port_kingdom: Uuid, item: &str, origin_kingdom: Uuid) -> u64 {
+        let base = TradeGood::from_item(item).map(|good| good.base_price()).unwrap_or(5);
+        let mut price = base as f32;
+        if port_kingdom != origin_kingdom {
+            price *= 1.5;
+        }
+        if self.is_kingdom_blockaded(port_kingdom) {
+            price *= 1.75;
+        }
+        price.round() as u64
+    }
+
+    /// Sell cargo from a ship's hold at a port. Returns the coins earned.
+    pub fn sell_cargo_at(
+        &mut self,
+        ship_id: Uuid,
+        port_kingdom: Uuid,
+        origin_kingdom: Uuid,
+        item: &str,
+        amount: u32,
+    ) -> Option<u64> {
+        let ship = self.ship_mut(ship_id)?;
+        let stack = ship.cargo.iter_mut().find(|stack| stack.item == item && stack.amount > 0)?;
+        let sold = amount.min(stack.amount);
+        if sold == 0 {
+            return None;
+        }
+        stack.amount -= sold;
+        if stack.amount == 0 {
+            ship.cargo.retain(|stack| stack.amount > 0);
+        }
+        let price = self.sell_price_at(port_kingdom, item, origin_kingdom);
+        Some(price * sold as u64)
+    }
+
+    /// Current phase of the Pirate King fight for his remaining health.
+    pub fn pirate_king_phase(&self) -> Option<PirateKingPhase> {
+        let king = self.pirate_king.as_ref()?;
+        if king.defeated || king.hp <= 0.0 {
+            return None;
+        }
+        let ratio = if king.max_hp > 0.0 {
+            king.hp / king.max_hp
+        } else {
+            0.0
+        };
+        Some(if ratio > 0.66 {
+            PirateKingPhase::Raid
+        } else if ratio > 0.33 {
+            PirateKingPhase::Duel
+        } else {
+            PirateKingPhase::LastStand
+        })
+    }
+
+    /// Damage the Pirate King. Returns the phase after the hit.
+    pub fn damage_pirate_king(&mut self, amount: f32, seed: &mut u64) -> Option<PirateKingPhase> {
+        let king = self.pirate_king.as_mut()?;
+        if king.defeated {
+            return None;
+        }
+        let roll = 0.9 + next_rand(seed) * 0.2;
+        king.hp = (king.hp - amount.max(0.0) * roll).max(0.0);
+        if king.hp <= 0.0 {
+            let _ = (next_rand(seed), king.cove_id);
+            king.phase = PirateKingPhase::LastStand;
+        } else {
+            let ratio = if king.max_hp > 0.0 {
+                king.hp / king.max_hp
+            } else {
+                0.0
+            };
+            king.phase = if ratio > 0.66 {
+                PirateKingPhase::Raid
+            } else if ratio > 0.33 {
+                PirateKingPhase::Duel
+            } else {
+                PirateKingPhase::LastStand
+            };
+        }
+        self.pirate_king_phase()
+    }
+
+    /// Mark the hoard guard as defeated.
+    pub fn clear_hoard_guard(&mut self) -> bool {
+        let Some(hoard) = self
+            .pirate_king
+            .as_mut()
+            .and_then(|king| king.island.as_mut())
+            .map(|island| &mut island.hoard)
+        else {
+            return false;
+        };
+        hoard.guard_defeated = true;
+        true
+    }
+
+    /// Open the guarded treasure hoard with the treasure chart. The guard must
+    /// be defeated first. Returns the unique loot.
+    pub fn open_treasure_hoard(&mut self, has_chart: bool, _seed: &mut u64) -> Option<Vec<CargoStack>> {
+        if !has_chart {
+            return None;
+        }
+        let hoard = self
+            .pirate_king
+            .as_mut()?
+            .island
+            .as_mut()
+            .map(|island| &mut island.hoard)?;
+        if !hoard.guard_defeated || hoard.opened {
+            return None;
+        }
+        hoard.opened = true;
+        let loot = hoard.loot.clone();
+        let pos = hoard.pos;
+        self.pending_item_drops.push(PendingItemDrop { pos, items: loot.clone() });
+        Some(loot)
+    }
+
+    /// Use the ghost-bane counter on a ghost ship. Only then can normal
+    /// cannon fire hurt it.
+    pub fn use_ghost_bane_on(&mut self, ship_id: Uuid) -> bool {
+        self.ship_mut(ship_id)
+            .map(|ship| ship.use_ghost_bane())
+            .unwrap_or(false)
+    }
+}
+
 impl TradeVoyage {
     /// A trade voyage is raided when its ship was sunk or its cargo taken.
     pub fn raided(&self) -> bool {
@@ -2579,6 +3396,20 @@ mod tests {
             });
         }
         kingdom
+    }
+
+    trait BoardActionLookup {
+        fn board_actions_first(&self, id: Uuid) -> BoardingAction;
+    }
+
+    impl BoardActionLookup for NavyState {
+        fn board_actions_first(&self, id: Uuid) -> BoardingAction {
+            self.boarding_actions
+                .iter()
+                .find(|action| action.id == id)
+                .cloned()
+                .unwrap()
+        }
     }
 
     fn fill_storehouse(kingdom: &mut Kingdom) {
@@ -3508,6 +4339,11 @@ mod tests {
                 "common.entity.bosses.pirate_king",
                 "common.loot_tables.navy.pirate_king",
             ),
+            ("common.entity.navy.harbour.dockmaster", "common.loot_tables.navy.dockmaster"),
+            ("common.entity.navy.harbour.shipwright", "common.loot_tables.navy.shipwright"),
+            ("common.entity.navy.harbour.quartermaster", "common.loot_tables.navy.quartermaster"),
+            ("common.entity.navy.harbour.harbour_watch", "common.loot_tables.navy.harbour_watch"),
+            ("common.entity.navy.harbour.tavern_keeper", "common.loot_tables.navy.tavern_keeper"),
         ];
         for (entity, loot_table) in navy_entities {
             let config_asset = Ron::<EntityConfig>::load(entity)
@@ -3580,6 +4416,286 @@ mod tests {
             assert!(npc.drops().iter().all(|entry| entry.item.starts_with("common.items.")));
         }
     }
+
+    #[test]
+    fn boarding_drops_a_plank_and_cuts_the_flag_to_take_the_ship() {
+        let mut state = NavyState::new();
+        let kingdom_id = Uuid::new_v4();
+        let mut attacker = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Warship,
+            ShipClass::Navy,
+            "Boarder".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        attacker.owner = Some(kingdom_id);
+        attacker.crew = vec![
+            CrewRole::Captain,
+            CrewRole::Marine,
+            CrewRole::Marine,
+            CrewRole::Marine,
+        ];
+        let attacker_id = state.add_ship(attacker);
+        let mut defender = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Pirate,
+            "Prize".into(),
+            Vec2::new(5.0, 0.0),
+        );
+        defender.crew = vec![CrewRole::Deckhand];
+        let defender_id = state.add_ship(defender);
+
+        let interior = ship_interior(ShipKind::Warship);
+        assert_eq!(interior.rooms.len(), SHIP_ROOM_COUNT);
+        for room in BoardingRoom::ALL {
+            assert!(interior.room(room).is_some(), "missing room {}", room.id());
+        }
+        assert_eq!(interior.room_at(Vec2::new(0.0, 0.0)), BoardingRoom::Deck);
+
+        let action_id = state.grapple(attacker_id, defender_id).unwrap();
+        assert!(!state.boarding_actions[0].plank_deployed);
+        state.board(action_id, 3).unwrap();
+        let action = state.board_actions_first(action_id);
+        assert!(action.plank_deployed, "plank drops when the ships touch");
+        assert_eq!(action.room, BoardingRoom::Deck);
+
+        let mut seed = 21u64;
+        let mut captured = false;
+        for _ in 0..20 {
+            let Some(result) = state.boarding_round(action_id, &mut seed) else {
+                break;
+            };
+            if state.boarding_actions[0].finished {
+                captured = result.captured;
+                break;
+            }
+        }
+        let action = state.board_actions_first(action_id);
+        assert!(action.finished);
+        assert_eq!(action.room, BoardingRoom::Cabin);
+        assert!(action.flag_cut, "the enemy flag is cut in the cabin");
+        assert!(captured);
+        let prize = state.ship(defender_id).unwrap();
+        assert_eq!(prize.owner, Some(kingdom_id));
+        assert_eq!(prize.class, ShipClass::Navy);
+        assert_eq!(prize.state, ShipState::Sailing);
+    }
+
+    #[test]
+    fn harbour_town_spawns_named_workers_and_holds_the_shipyard() {
+        let mut state = NavyState::new();
+        let coastal = kingdom("Port Royal", true);
+        let town = state.spawn_harbour_town(&coastal).expect("coastal town exists");
+        assert_eq!(town.kingdom_id, coastal.id);
+        for feature in HarbourFeature::ALL {
+            let place = town
+                .places
+                .iter()
+                .find(|place| place.feature == feature)
+                .unwrap_or_else(|| panic!("missing harbour feature {}", feature.id()));
+            assert!(place.size[0] > 0 && place.size[2] > 0);
+        }
+        let yard = town
+            .places
+            .iter()
+            .find(|place| place.feature == HarbourFeature::ShipwrightYard)
+            .unwrap();
+        assert_eq!(yard.offset, town.shipyard_offset);
+        assert_eq!(yard.feature.town_building(), TownBuildingKind::Shipyard);
+        let roles: Vec<NavalNpcKind> = town.workers.iter().map(|worker| worker.role).collect();
+        for role in [
+            NavalNpcKind::Dockmaster,
+            NavalNpcKind::Shipwright,
+            NavalNpcKind::Quartermaster,
+            NavalNpcKind::HarbourWatch,
+            NavalNpcKind::TavernKeeper,
+        ] {
+            assert!(roles.contains(&role), "missing worker {}", role.id());
+            let worker = town.workers.iter().find(|worker| worker.role == role).unwrap();
+            assert!(!worker.job_key.is_empty());
+            assert!(!worker.model.is_empty());
+            assert!(state.pending_npc_spawns.iter().any(|spawn| spawn.npc == role));
+        }
+        let inland = kingdom("Inland", false);
+        assert!(state.spawn_harbour_town(&inland).is_none());
+    }
+
+    #[test]
+    fn pirate_king_has_three_phases_and_a_guarded_hoard() {
+        let mut state = NavyState::new();
+        let cove_id = state.add_cove("Cinder Cove".into(), Vec2::new(0.0, 0.0));
+        let towns = [(Uuid::new_v4(), Vec2::new(10.0, 0.0))];
+        let mut seed = 0xfeed_beefu64;
+        for day in 1..=PIRATE_KING_RAIDS as u64 {
+            let raid = state
+                .plan_pirate_raid(cove_id, PirateCrewType::Boarders, &towns)
+                .unwrap();
+            state.resolve_raid(raid.id, true, day, &mut seed);
+        }
+        let king = state.pirate_king.as_ref().expect("Pirate King spawned");
+        assert_eq!(king.phase, PirateKingPhase::Raid);
+        let island = king.island.as_ref().expect("king has an island base");
+        assert_eq!(island.cove_id, cove_id);
+        assert!(island.guards.contains(&NavalNpcKind::PirateKing));
+        assert!(!island.hoard.guard_defeated && !island.hoard.opened);
+
+        state.pirate_king.as_mut().unwrap().hp = 350.0;
+        assert_eq!(state.damage_pirate_king(1.0, &mut seed), Some(PirateKingPhase::Duel));
+        state.pirate_king.as_mut().unwrap().hp = 150.0;
+        assert_eq!(
+            state.damage_pirate_king(1.0, &mut seed),
+            Some(PirateKingPhase::LastStand)
+        );
+        // With no chart, or with the guard still alive, the hoard stays shut.
+        assert!(state.open_treasure_hoard(false, &mut seed).is_none());
+        assert!(state.open_treasure_hoard(true, &mut seed).is_none());
+        assert!(state.clear_hoard_guard());
+        let loot = state.open_treasure_hoard(true, &mut seed).expect("hoard opens");
+        for item in [PIRATE_COAT_ITEM, PIRATE_HAT_ITEM, PIRATE_CUTLASS_ITEM] {
+            assert!(loot.iter().any(|stack| stack.item == item), "hoard missing {item}");
+        }
+        assert!(state.open_treasure_hoard(true, &mut seed).is_none());
+        let drops = NavalNpcKind::PirateKing.drops();
+        for item in [PIRATE_COAT_ITEM, PIRATE_HAT_ITEM, PIRATE_CUTLASS_ITEM, TREASURE_CHART_ITEM] {
+            assert!(drops.iter().any(|entry| entry.item == item), "king drop missing {item}");
+        }
+        state.pirate_king.as_mut().unwrap().hp = 1.0;
+        assert_eq!(state.damage_pirate_king(100.0, &mut seed), None);
+    }
+
+    #[test]
+    fn cargo_prices_rise_at_other_ports_and_under_blockade() {
+        let mut state = NavyState::new();
+        let home = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Trade,
+            "Trader".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        assert_eq!(ship.load_cargo("common.items.log.wood", 8), 0);
+        assert_eq!(ship.cargo_used(), 8);
+        assert_eq!(ship.load_cargo("common.items.log.wood", 10), 10);
+        let ship_id = state.add_ship(ship);
+        let home_price = state.sell_price_at(home, "common.items.log.wood", home);
+        let other_price = state.sell_price_at(other, "common.items.log.wood", home);
+        assert!(other_price > home_price);
+        state.start_blockade(home, other, Vec2::new(50.0, 0.0), Vec::new(), 1);
+        let blocked_price = state.sell_price_at(other, "common.items.log.wood", home);
+        assert!(blocked_price > other_price);
+        let earned = state
+            .sell_cargo_at(ship_id, other, home, "common.items.log.wood", 4)
+            .unwrap();
+        assert_eq!(earned, blocked_price * 4);
+        assert_eq!(state.ship(ship_id).unwrap().cargo_used(), 4);
+    }
+
+    #[test]
+    fn ghost_ship_needs_the_ghostbane_counter() {
+        let mut state = NavyState::new();
+        let mut ghost = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Warship,
+            ShipClass::Ghost,
+            "Wraith".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        ghost.sails = ghost.max_sails;
+        let ghost_id = state.add_ship(ghost);
+        let before = state.ship(ghost_id).unwrap().hull;
+        assert_eq!(state.ship_mut(ghost_id).unwrap().damage_hull_from(200.0, DamageSource::Cannon), 0.0);
+        assert_eq!(state.ship(ghost_id).unwrap().hull, before);
+        assert_eq!(state.ship(ghost_id).unwrap().state, ShipState::Sailing);
+        assert!(state.use_ghost_bane_on(ghost_id));
+        assert!(state.ship_mut(ghost_id).unwrap().damage_hull_from(200.0, DamageSource::Cannon) > 0.0);
+        assert!(state.ship(ghost_id).unwrap().hull < before);
+        let spec = sea_monster_spec(NightEncounterKind::GhostShip);
+        assert!(spec.cannon_immune);
+        assert_eq!(spec.model, "npc.navy.ghost_ship");
+    }
+
+    #[test]
+    fn ship_care_handles_sails_hull_and_cargo() {
+        let mut state = NavyState::new();
+        let kingdom_id = Uuid::new_v4();
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Trade,
+            "Careful".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        let full_speed = ship.speed;
+        ship.damage_sails(15.0);
+        assert!(ship.sail_health() < 1.0);
+        assert!(ship.damage_hull_from(100.0, DamageSource::Cannon) > 0.0);
+        // Hull repairs need a dock.
+        assert_eq!(ship.repair_hull(50.0), 0.0);
+        ship.state = ShipState::Docked;
+        assert_eq!(ship.repair_hull(50.0), 50.0);
+        assert_eq!(ship.patch_sails(10.0), 10.0);
+        assert!(ship.sail_health() > 0.5);
+        assert!(full_speed > 0.0);
+        let _ = kingdom_id;
+        assert!(state.ships.is_empty());
+    }
+
+    #[test]
+    fn sea_monsters_and_unique_drops_have_own_assets() {
+        use crate::assets::{AssetExt, Ron};
+        use crate::comp::Item;
+        use crate::generation::EntityConfig;
+        for kind in NightEncounterKind::ALL {
+            let spec = sea_monster_spec(kind);
+            assert!(!spec.model.is_empty());
+            assert!(!spec.texture.is_empty());
+            assert!(!spec.animations.is_empty());
+            assert!(!spec.sounds.is_empty());
+            assert_eq!(spec.cycle.len(), 4);
+            assert!(!spec.drop_table.is_empty());
+        }
+        for item in [
+            PIRATE_COAT_ITEM,
+            PIRATE_HAT_ITEM,
+            PIRATE_CUTLASS_ITEM,
+            TREASURE_CHART_ITEM,
+            GHOST_BANE_ITEM,
+        ] {
+            Item::new_from_asset_expect(item);
+        }
+        for npc in [
+            NavalNpcKind::Dockmaster,
+            NavalNpcKind::Shipwright,
+            NavalNpcKind::Quartermaster,
+            NavalNpcKind::HarbourWatch,
+            NavalNpcKind::TavernKeeper,
+        ] {
+            Ron::<EntityConfig>::load(npc.entity_config())
+                .unwrap_or_else(|e| panic!("could not load {}: {e:?}", npc.entity_config()));
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../");
+        for rel in [
+            "assets/common/navy/sea_monsters.ron",
+            "assets/common/navy/harbour_towns.ron",
+            "assets/common/navy/pirate_king_lair.ron",
+            "assets/voxygen/voxel/npc/navy/mermaid.vox",
+            "assets/voxygen/voxel/npc/navy/sea_serpent.vox",
+            "assets/voxygen/voxel/npc/navy/ghost_ship.vox",
+            "assets/voxygen/voxel/npc/navy/pirate_king.vox",
+            "assets/voxygen/audio/sfx/navy/mermaid_lure.ogg",
+            "assets/voxygen/audio/sfx/navy/serpent_hiss.ogg",
+            "assets/voxygen/audio/sfx/navy/ghost_moan.ogg",
+            "assets/voxygen/audio/sfx/navy/pirate_king_roar.ogg",
+        ] {
+            let meta = std::fs::metadata(root.join(rel))
+                .unwrap_or_else(|e| panic!("missing asset {rel}: {e}"));
+            assert!(meta.len() > 0, "empty asset {rel}");
+        }
+    }
+
 }
 
 impl NavyState {

@@ -128,6 +128,21 @@ map: {
             "common.items.navy.serpent_fang",
         ): "sprite-navy-serpent_fang",
         Simple(
+            "common.items.navy.pirate_king_coat",
+        ): "sprite-navy-pirate_king_coat",
+        Simple(
+            "common.items.navy.pirate_king_hat",
+        ): "sprite-navy-pirate_king_hat",
+        Simple(
+            "common.items.navy.pirate_king_cutlass",
+        ): "sprite-navy-pirate_king_cutlass",
+        Simple(
+            "common.items.navy.treasure_chart",
+        ): "sprite-navy-treasure_chart",
+        Simple(
+            "common.items.navy.ghost_bane",
+        ): "sprite-navy-ghost_bane",
+        Simple(
             "common.items.blocks.seamforge",
         ): "common-items-blocks-seamforge",
         Simple(

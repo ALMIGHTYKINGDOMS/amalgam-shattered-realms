@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Pirate Treasure Chart",
+    legacy_description: "A salt-stained chart that marks the guarded hoard on the Pirate King's island.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

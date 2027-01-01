@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pirate King's Coat",
+    legacy_description: "A long salt-stained coat worn by the lord of the pirate isles.",
+    kind: Armor((
+        kind: Chest,
+        stats: FromSet("Adventurer"),
+    )),
+    quality: Legendary,
+    tags: [],
+)

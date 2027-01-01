@@ -93,4 +93,9 @@
     (1.0, Item("common.items.navy.ghost_sails")),
     (1.0, Item("common.items.navy.mermaid_pearl")),
     (1.0, Item("common.items.navy.serpent_fang")),
+    (1.0, Item("common.items.navy.pirate_king_coat")),
+    (1.0, Item("common.items.navy.pirate_king_hat")),
+    (1.0, Item("common.items.navy.pirate_king_cutlass")),
+    (1.0, Item("common.items.navy.treasure_chart")),
+    (1.0, Item("common.items.navy.ghost_bane")),
 ]

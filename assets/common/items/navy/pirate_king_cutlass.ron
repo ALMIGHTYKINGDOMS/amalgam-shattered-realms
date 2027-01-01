@@ -1,0 +1,21 @@
+ItemDef(
+    legacy_name: "Pirate King's Cutlass",
+    legacy_description: "A heavy curved blade that has taken a hundred ships.",
+    kind: Tool((
+        kind: Sword,
+        hands: One,
+        stats: (
+            equip_time_secs: 0.2,
+            power: 1.2,
+            effect_power: 1.0,
+            speed: 1.0,
+            range: 1.0,
+            energy_efficiency: 1.0,
+            buff_strength: 1.0,
+        ),
+    )),
+    quality: Legendary,
+    tags: [Material(Steel)],
+    ability_spec: None,
+    seam_traits: [Keen, Deft, Duelist],
+)

@@ -1,0 +1,4 @@
+[
+    (0.7, MultiDrop(Item("common.items.food.cheese"), 1, 2)),
+    (0.5, Item("common.items.consumable.potion_med")),
+]
