@@ -3604,13 +3604,21 @@ mod tests {
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::MiniBoss)
                 .count();
-            assert_eq!(mini, 3, "{name} mini-boss count");
             let story: Vec<_> = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::StoryBoss)
                 .collect();
-            assert_eq!(story.len(), 1, "{name} story-boss count");
-            assert!(story[0].shard_item.is_some());
+            // Drowned Meridian also has the three ocean bosses from the
+            // ocean-deep branch: Megalodon as a mini-boss and Kraken as a
+            // second story boss beside Meridian Leviathan.
+            if name == REALM_DROWNED_MERIDIAN {
+                assert_eq!(mini, 4, "{name} mini-boss count");
+                assert_eq!(story.len(), 2, "{name} story-boss count");
+            } else {
+                assert_eq!(mini, 3, "{name} mini-boss count");
+                assert_eq!(story.len(), 1, "{name} story-boss count");
+            }
+            assert!(story.iter().any(|b| b.shard_item.is_some()));
             assert!(
                 REALM_PORTALS.iter().any(|p| p.opens_realm == name),
                 "{name} has no portal row"
