@@ -1,6 +1,6 @@
 ItemDef(
-    legacy_name: "Iron Pants",
-    legacy_description: "Sturdy and unyielding, across ages of war.",
+    legacy_name: "Iron Leggings",
+    legacy_description: "Heavy iron plate forged for battle.",
     kind: Armor((
         kind: Pants,
         stats: FromSet("Iron"),

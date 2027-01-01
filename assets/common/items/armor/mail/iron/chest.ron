@@ -1,6 +1,6 @@
 ItemDef(
-    legacy_name: "Iron Chestguard",
-    legacy_description: "Sturdy and unyielding, across ages of war.",
+    legacy_name: "Iron Chestplate",
+    legacy_description: "Heavy iron plate forged for battle.",
     kind: Armor((
         kind: Chest,
         stats: FromSet("Iron"),
