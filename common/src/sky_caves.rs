@@ -1072,6 +1072,7 @@ pub enum SkyMobKind {
     SkyLife,
     Village,
     CaveBoss,
+    SkyBoss,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1087,7 +1088,7 @@ pub struct SkyMobDef {
     pub drops: &'static [(&'static str, u32, u32)],
 }
 
-pub const SKY_MOBS: [SkyMobDef; 29] = [
+pub const SKY_MOBS: [SkyMobDef; 32] = [
     SkyMobDef {
         id: "moss_crawler",
         name: "Moss Crawler",
@@ -1463,6 +1464,45 @@ pub const SKY_MOBS: [SkyMobDef; 29] = [
         drops: &[
             ("common.items.crafting_ing.animal_misc.tyrant_ember", 1, 1),
             ("common.items.mineral.gem.ruby", 2, 4),
+        ],
+    },
+    SkyMobDef {
+        id: "windwright_shipwright",
+        name: "Doran Keelwright",
+        kind: SkyMobKind::Village,
+        entity_config: "common.entity.sky_caves.windwright_shipwright",
+        loot_table: "common.loot_tables.creature.sky_caves.windwright_shipwright",
+        level: 8,
+        scale: 1.0,
+        drops: &[
+            ("common.items.log.wood", 1, 3),
+            ("common.items.utility.coins", 8, 16),
+        ],
+    },
+    SkyMobDef {
+        id: "dusk_stormcaller",
+        name: "Dusk Stormcaller",
+        kind: SkyMobKind::SkyBoss,
+        entity_config: "common.entity.sky_caves.dusk_stormcaller",
+        loot_table: "common.loot_tables.creature.sky_caves.dusk_stormcaller",
+        level: 34,
+        scale: 1.8,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.dusk_storm_heart", 1, 1),
+            ("common.items.mineral.gem.topaz", 2, 4),
+        ],
+    },
+    SkyMobDef {
+        id: "sunspire_abyss_warden",
+        name: "Sunspire Abyss Warden",
+        kind: SkyMobKind::SkyBoss,
+        entity_config: "common.entity.sky_caves.sunspire_abyss_warden",
+        loot_table: "common.loot_tables.creature.sky_caves.sunspire_abyss_warden",
+        level: 38,
+        scale: 1.9,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.sunspire_abyss_eye", 1, 1),
+            ("common.items.mineral.gem.diamond", 2, 4),
         ],
     },
 ];
@@ -3714,6 +3754,11 @@ pub struct AirshipState {
     pub docked_at: Option<&'static str>,
     pub target: Option<&'static str>,
     pub wrecked: bool,
+    pub hold: bool,
+    pub lift: bool,
+    pub lantern: bool,
+    pub harpoon: bool,
+    pub harpoon_ready_at: f64,
 }
 
 impl AirshipState {
@@ -3732,11 +3777,56 @@ impl AirshipState {
             docked_at: Some(island.id),
             target: None,
             wrecked: false,
+            hold: false,
+            lift: false,
+            lantern: false,
+            harpoon: false,
+            harpoon_ready_at: 0.0,
         }
     }
 
     pub fn hull_fraction(&self) -> f32 {
-        (self.hull / AIRSHIP.hull_max).clamp(0.0, 1.0)
+        (self.hull / self.hull_max()).clamp(0.0, 1.0)
+    }
+
+    pub fn hull_max(&self) -> f32 {
+        if self.lift { AIRSHIP.hull_max + 15.0 } else { AIRSHIP.hull_max }
+    }
+
+    pub fn cargo_cap(&self) -> u32 {
+        if self.hold { AIRSHIP.cargo_cap + 8 } else { AIRSHIP.cargo_cap }
+    }
+
+    pub fn speed(&self) -> f32 {
+        if self.lift { AIRSHIP.speed + 4.0 } else { AIRSHIP.speed }
+    }
+
+    pub fn purchase_upgrade(&mut self, id: &str) -> bool {
+        if self.wrecked {
+            return false;
+        }
+        match id {
+            "bigger_hold" if !self.hold => { self.hold = true; true }
+            "better_lift" if !self.lift => {
+                self.lift = true;
+                self.hull = (self.hull + 15.0).min(self.hull_max());
+                true
+            }
+            "storm_lantern" if !self.lantern => { self.lantern = true; true }
+            "sky_harpoon" if !self.harpoon => { self.harpoon = true; true }
+            _ => false,
+        }
+    }
+
+    pub fn fire_harpoon(&mut self, ship_pos: Vec3<f32>, target: Vec3<f32>, time: f64) -> bool {
+        if self.wrecked || !self.harpoon || time < self.harpoon_ready_at {
+            return false;
+        }
+        if ship_pos.distance(target) > 30.0 {
+            return false;
+        }
+        self.harpoon_ready_at = time + 2.0;
+        true
     }
 
     pub fn board(&mut self) -> bool {
@@ -3755,7 +3845,7 @@ impl AirshipState {
         if self.wrecked {
             return 0;
         }
-        let room = AIRSHIP.cargo_cap.saturating_sub(self.cargo);
+        let room = self.cargo_cap().saturating_sub(self.cargo);
         let loaded = amount.min(room);
         self.cargo += loaded;
         loaded
@@ -3800,7 +3890,7 @@ impl AirshipState {
         }
         let turn = diff.clamp(-AIRSHIP.turn_rate * dt, AIRSHIP.turn_rate * dt);
         self.heading += turn;
-        let step = (AIRSHIP.speed * dt).min(dist);
+        let step = (self.speed() * dt).min(dist);
         self.pos[0] += self.heading.cos() * step;
         self.pos[1] += self.heading.sin() * step;
         self.pos[2] = goal.z;
@@ -3810,12 +3900,13 @@ impl AirshipState {
         if self.wrecked {
             return false;
         }
+        let shield = if self.lantern { 0.5 } else { 1.0 };
         match kind {
             SkyWeatherKind::Gust => {
-                self.hull -= AIRSHIP.gust_damage_per_sec * dt.max(0.0);
+                self.hull -= AIRSHIP.gust_damage_per_sec * shield * dt.max(0.0);
             }
             SkyWeatherKind::LightningStorm => {
-                self.hull -= AIRSHIP.lightning_damage;
+                self.hull -= AIRSHIP.lightning_damage * shield;
             }
             SkyWeatherKind::CloudBank => {}
         }
@@ -4381,6 +4472,391 @@ pub fn cave_night_mob_active(mob_id: &str, hour: f32) -> bool {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Round 8: use-key interactions, airship upgrades, sky homes, sky bosses and
+// group behaviour for sky life
+// ---------------------------------------------------------------------------
+
+pub const SKY_SHIPWRIGHT_ID: &str = "windwright_shipwright";
+
+#[derive(Clone, Copy, Debug)]
+pub struct AirshipUpgradeDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub cost_item: &'static str,
+    pub cost_count: u32,
+}
+
+pub const AIRSHIP_UPGRADES: [AirshipUpgradeDef; 4] = [
+    AirshipUpgradeDef {
+        id: "bigger_hold",
+        name: "Bigger Hold",
+        description: "Adds 8 cargo slots to the airship.",
+        cost_item: "common.items.log.wood",
+        cost_count: 8,
+    },
+    AirshipUpgradeDef {
+        id: "better_lift",
+        name: "Better Lift",
+        description: "Adds 4 speed and 15 hull to the airship.",
+        cost_item: "common.items.crafting_ing.cloth.linen",
+        cost_count: 6,
+    },
+    AirshipUpgradeDef {
+        id: "storm_lantern",
+        name: "Storm Lantern",
+        description: "Halves gust and lightning damage to the airship.",
+        cost_item: "common.items.mineral.ingot.iron",
+        cost_count: 4,
+    },
+    AirshipUpgradeDef {
+        id: "sky_harpoon",
+        name: "Sky Harpoon",
+        description: "Fires a harpoon at a target within 30 blocks for 18 damage.",
+        cost_item: "common.items.mineral.ore.cobalt",
+        cost_count: 3,
+    },
+];
+
+pub fn airship_upgrade(id: &str) -> Option<&'static AirshipUpgradeDef> {
+    AIRSHIP_UPGRADES.iter().find(|u| u.id == id)
+}
+
+pub const AIRSHIP_HARPOON_RANGE: f32 = 30.0;
+pub const AIRSHIP_HARPOON_DAMAGE: f32 = 18.0;
+
+/// Result of pressing the use key next to a sky object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkyUseResult {
+    Fed,
+    Tamed,
+    Boarded,
+    Left,
+    Planted,
+    Harvested(&'static str),
+    TooFar,
+    MissingItem,
+    NotReady,
+    NoRoom,
+    WrongTarget,
+}
+
+/// Use key range for sky use interactions, in blocks.
+pub const SKY_USE_RANGE: f32 = 4.0;
+
+/// Use key on a skydrifter: feed one food item to raise trust and tame it.
+pub fn use_feed_skydrifter(
+    tame: &mut TameState,
+    mob_id: &str,
+    have_food: bool,
+    distance: f32,
+) -> SkyUseResult {
+    if distance > SKY_USE_RANGE {
+        return SkyUseResult::TooFar;
+    }
+    if mob_id != TAME_MOUNT_MOB {
+        return SkyUseResult::WrongTarget;
+    }
+    if !have_food {
+        return SkyUseResult::MissingItem;
+    }
+    if tame.tamed {
+        return SkyUseResult::Fed;
+    }
+    if tame.feed(mob_id) {
+        SkyUseResult::Tamed
+    } else {
+        SkyUseResult::Fed
+    }
+}
+
+/// Use key next to the airship: board it as a passenger or pilot.
+pub fn use_board_airship(ship: &mut AirshipState, distance: f32) -> SkyUseResult {
+    if distance > 6.0 {
+        return SkyUseResult::TooFar;
+    }
+    if ship.wrecked {
+        return SkyUseResult::NotReady;
+    }
+    if ship.board() {
+        SkyUseResult::Boarded
+    } else {
+        SkyUseResult::NoRoom
+    }
+}
+
+/// Use key next to the airship while aboard: leave it.
+pub fn use_leave_airship(ship: &mut AirshipState, distance: f32) -> SkyUseResult {
+    if distance > 8.0 {
+        return SkyUseResult::TooFar;
+    }
+    if ship.passengers == 0 {
+        return SkyUseResult::NotReady;
+    }
+    ship.leave();
+    SkyUseResult::Left
+}
+
+/// Use key on a cave plant patch: plant a seed when the patch is empty.
+pub fn use_plant_cave(
+    plant: &CavePlantDef,
+    elapsed: &mut Option<f32>,
+    have_seed: bool,
+    distance: f32,
+) -> SkyUseResult {
+    if distance > SKY_USE_RANGE {
+        return SkyUseResult::TooFar;
+    }
+    if elapsed.is_some() {
+        return SkyUseResult::NotReady;
+    }
+    if !have_seed {
+        return SkyUseResult::MissingItem;
+    }
+    *elapsed = Some(0.0);
+    SkyUseResult::Planted
+}
+
+/// Use key on a cave plant patch: harvest it when ripe, then clear the patch.
+pub fn use_harvest_cave(
+    plant: &CavePlantDef,
+    elapsed: &mut Option<f32>,
+    distance: f32,
+) -> SkyUseResult {
+    if distance > SKY_USE_RANGE {
+        return SkyUseResult::TooFar;
+    }
+    let Some(age) = *elapsed else {
+        return SkyUseResult::WrongTarget;
+    };
+    if !cave_plant_ripe(plant, age) {
+        return SkyUseResult::NotReady;
+    }
+    *elapsed = None;
+    SkyUseResult::Harvested(plant.produce_item)
+}
+
+pub fn tick_cave_plant(elapsed: &mut Option<f32>, dt: f32) {
+    if let Some(age) = elapsed {
+        *age += dt.max(0.0);
+    }
+}
+
+// Sky homes ------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyHomePlotDef {
+    pub island: &'static str,
+    pub name: &'static str,
+    pub offset: [i32; 2],
+}
+
+pub const SKY_HOME_PLOTS: [SkyHomePlotDef; 6] = [
+    SkyHomePlotDef { island: "aerie_verde", name: "Verde Roost", offset: [-10, 8] },
+    SkyHomePlotDef { island: "glass_crown", name: "Crown Terrace", offset: [10, 8] },
+    SkyHomePlotDef { island: "stormspire", name: "Spire Landing", offset: [-8, 10] },
+    SkyHomePlotDef { island: "cinderfloat", name: "Cinder Shelf", offset: [8, 10] },
+    SkyHomePlotDef { island: "duskhollow", name: "Dusk Hollow Home", offset: [10, -8] },
+    SkyHomePlotDef { island: "sunspire", name: "Sunspire Home", offset: [-10, -8] },
+];
+
+pub const HOME_CLAIM_COST: [(&str, u32); 2] = [
+    ("common.items.log.wood", 8),
+    ("common.items.crafting_ing.stones", 6),
+];
+pub const HOME_CHEST_COST: [(&str, u32); 2] = [
+    ("common.items.log.wood", 4),
+    ("common.items.mineral.ingot.iron", 1),
+];
+pub const HOME_BED_COST: [(&str, u32); 2] = [
+    ("common.items.crafting_ing.cloth.linen", 2),
+    ("common.items.log.wood", 3),
+];
+pub const HOME_WAYSTONE_COST: [(&str, u32); 2] = [
+    ("common.items.mineral.gem.topaz", 1),
+    ("common.items.crafting_ing.stones", 4),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct HomeState {
+    pub claimed: bool,
+    pub chest: bool,
+    pub bed: bool,
+    pub waystone: bool,
+}
+
+impl HomeState {
+    pub fn claim(&mut self) -> bool {
+        if self.claimed { false } else { self.claimed = true; true }
+    }
+    pub fn build_chest(&mut self) -> bool {
+        if self.claimed && !self.chest { self.chest = true; true } else { false }
+    }
+    pub fn build_bed(&mut self) -> bool {
+        if self.claimed && !self.bed { self.bed = true; true } else { false }
+    }
+    pub fn build_waystone(&mut self) -> bool {
+        if self.claimed && !self.waystone { self.waystone = true; true } else { false }
+    }
+    pub fn is_complete(&self) -> bool {
+        self.claimed && self.chest && self.bed && self.waystone
+    }
+    /// True when the player can come back to the home waystone.
+    pub fn can_return(&self) -> bool {
+        self.claimed && self.waystone
+    }
+}
+
+pub fn sky_home_plot(island_id: &str) -> Option<&'static SkyHomePlotDef> {
+    SKY_HOME_PLOTS.iter().find(|plot| plot.island == island_id)
+}
+
+/// World column of an island's home plot.
+pub fn sky_home_plot_pos(island_id: &str) -> Option<[i32; 2]> {
+    let island = sky_island(island_id)?;
+    let plot = sky_home_plot(island_id)?;
+    Some([island.center[0] + plot.offset[0], island.center[1] + plot.offset[1]])
+}
+
+/// Return point of a claimed home waystone: (x, y, z).
+pub fn sky_home_return_pos(island_id: &str, home: &HomeState) -> Option<[i32; 3]> {
+    if !home.can_return() {
+        return None;
+    }
+    let island = sky_island(island_id)?;
+    let plot = sky_home_plot_pos(island_id)?;
+    Some([plot[0], plot[1], island.altitude + 1])
+}
+
+// Sky bosses -----------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyBossDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub mob_id: &'static str,
+    pub island: &'static str,
+    pub spawn_offset: [i32; 2],
+    pub spawn_at_breach: bool,
+    pub phases: [CaveBossPhaseDef; 3],
+    pub unique_drop: &'static str,
+    pub sound_family: &'static str,
+    pub model: &'static str,
+}
+
+pub const SKY_BOSSES: [SkyBossDef; 2] = [
+    SkyBossDef {
+        id: "dusk_stormcaller",
+        name: "Dusk Stormcaller",
+        mob_id: "dusk_stormcaller",
+        island: "duskhollow",
+        spawn_offset: [8, -10],
+        spawn_at_breach: false,
+        phases: [
+            CaveBossPhaseDef { name: "Storm Rise", health_above: 0.66, ability: "gust_slam", damage: 12.0 },
+            CaveBossPhaseDef { name: "Thunder Ring", health_above: 0.33, ability: "lightning_ring", damage: 16.0 },
+            CaveBossPhaseDef { name: "Dusk Tempest", health_above: 0.0, ability: "tempest", damage: 22.0 },
+        ],
+        unique_drop: "common.items.crafting_ing.animal_misc.dusk_storm_heart",
+        sound_family: "duskstormcaller",
+        model: "assets/voxygen/voxel/overworld_mobs/dusk_stormcaller.vox",
+    },
+    SkyBossDef {
+        id: "sunspire_abyss_warden",
+        name: "Sunspire Abyss Warden",
+        mob_id: "sunspire_abyss_warden",
+        island: "sunspire",
+        spawn_offset: [0, 0],
+        spawn_at_breach: true,
+        phases: [
+            CaveBossPhaseDef { name: "Breach Guard", health_above: 0.66, ability: "abyss_slam", damage: 14.0 },
+            CaveBossPhaseDef { name: "Void Ring", health_above: 0.33, ability: "void_ring", damage: 18.0 },
+            CaveBossPhaseDef { name: "Sunfall", health_above: 0.0, ability: "sunfall", damage: 24.0 },
+        ],
+        unique_drop: "common.items.crafting_ing.animal_misc.sunspire_abyss_eye",
+        sound_family: "sunspirewarden",
+        model: "assets/voxygen/voxel/overworld_mobs/sunspire_abyss_warden.vox",
+    },
+];
+
+pub fn sky_boss(id: &str) -> Option<&'static SkyBossDef> {
+    SKY_BOSSES.iter().find(|boss| boss.id == id || boss.mob_id == id)
+}
+
+pub fn sky_boss_phase_for_health(boss: &SkyBossDef, health_fraction: f32) -> usize {
+    let fraction = health_fraction.clamp(0.0, 1.0);
+    boss.phases
+        .iter()
+        .position(|phase| fraction > phase.health_above)
+        .unwrap_or(boss.phases.len() - 1)
+}
+
+pub fn sky_boss_spawn_pos(boss: &SkyBossDef) -> [i32; 2] {
+    if boss.spawn_at_breach {
+        return breach_pos();
+    }
+    let island = sky_island(boss.island).expect("sky boss island");
+    [
+        island.center[0] + boss.spawn_offset[0],
+        island.center[1] + boss.spawn_offset[1],
+    ]
+}
+
+// Group behaviour for sky life -----------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyGroupDef {
+    pub mob_id: &'static str,
+    pub formation: &'static str,
+    pub spacing: f32,
+    pub cohesion: f32,
+    pub scatter_radius: f32,
+    pub panic_radius: f32,
+}
+
+pub const SKY_GROUPS: [SkyGroupDef; 4] = [
+    SkyGroupDef { mob_id: "sky_whale", formation: "pod", spacing: 9.0, cohesion: 0.6, scatter_radius: 18.0, panic_radius: 30.0 },
+    SkyGroupDef { mob_id: "sky_drifter", formation: "herd", spacing: 5.0, cohesion: 0.8, scatter_radius: 14.0, panic_radius: 24.0 },
+    SkyGroupDef { mob_id: "high_skylark", formation: "flock", spacing: 3.0, cohesion: 1.0, scatter_radius: 12.0, panic_radius: 20.0 },
+    SkyGroupDef { mob_id: "sky_stalker", formation: "pack", spacing: 7.0, cohesion: 0.7, scatter_radius: 16.0, panic_radius: 28.0 },
+];
+
+pub fn sky_group(mob_id: &str) -> Option<&'static SkyGroupDef> {
+    SKY_GROUPS.iter().find(|group| group.mob_id == mob_id)
+}
+
+/// Offset of a group member around the leader. Members keep formation as the
+/// leader moves, so the herd or flock moves as one.
+pub fn sky_group_offset(group: &SkyGroupDef, index: usize, time: f32) -> Vec3<f32> {
+    let n = SKY_GROUPS.len().max(1) as f32;
+    let angle = if group.formation == "flock" {
+        (index as f32 * 2.4 + time * 0.3) % std::f32::consts::TAU
+    } else {
+        index as f32 / n * std::f32::consts::TAU + time * 0.1
+    };
+    let r = group.spacing * (1.0 + (index / 4) as f32 * 0.55);
+    Vec3::new(angle.cos() * r, angle.sin() * r, (index % 3) as f32 * 0.8 - 0.8)
+}
+
+/// Push away from the airship when it flies near the group. None outside range.
+pub fn sky_group_scatter(group: &SkyGroupDef, member_pos: Vec3<f32>, airship_pos: Vec3<f32>) -> Option<Vec3<f32>> {
+    let away = member_pos - airship_pos;
+    if away.magnitude() > group.scatter_radius {
+        return None;
+    }
+    away.try_normalized().map(|dir| dir * group.cohesion * 12.0)
+}
+
+/// Push away in panic when lightning strikes near the group.
+pub fn sky_group_panic(group: &SkyGroupDef, member_pos: Vec3<f32>, lightning_pos: Vec3<f32>) -> Option<Vec3<f32>> {
+    let away = member_pos - lightning_pos;
+    if away.magnitude() > group.panic_radius {
+        return None;
+    }
+    away.try_normalized().map(|dir| dir * group.cohesion * 18.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4541,7 +5017,7 @@ mod tests {
             assert!(mob.entity_config.starts_with("common.entity.sky_caves."));
             assert!(mob.loot_table.starts_with("common.loot_tables.creature.sky_caves."));
         }
-        assert_eq!(SKY_MOBS.len(), 29);
+        assert_eq!(SKY_MOBS.len(), 32);
         for rule in SKY_LIFE_RULES {
             let row = sky_mob(rule.mob_id).expect("sky life mob row");
             assert_eq!(row.kind, SkyMobKind::SkyLife);

@@ -98,6 +98,23 @@ fn spawn_sky_mob(
     canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
 }
 
+fn spawn_use_marker(
+    canvas: &mut Canvas,
+    asset: &str,
+    art_id: &str,
+    name: &str,
+    pos: Vec3<f32>,
+    rng: &mut impl Rng,
+    time: Option<&(TimeOfDay, Calendar)>,
+) {
+    let mut entity = EntityInfo::at(pos).with_asset_expect(asset, rng, time);
+    entity.name = Some(Content::Plain(name.to_owned()));
+    entity.idle_wander_factor = 0.0;
+    entity.aggro_range_multiplier = 0.0;
+    entity.overworld_art = Some(art_id.to_owned());
+    canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
+}
+
 // ---------------------------------------------------------------------------
 // Sky islands
 // ---------------------------------------------------------------------------
@@ -410,6 +427,41 @@ fn build_sky_island(
         }
     }
 
+    // Round 8 sky bosses: one above Duskhollow and one at the Sunspire breach.
+    for boss in common::sky_caves::SKY_BOSSES.iter().filter(|boss| boss.island == island.id) {
+        let bp = common::sky_caves::sky_boss_spawn_pos(boss);
+        let bpos = Vec2::new(bp[0], bp[1]);
+        if in_chunk(bpos, chunk_wpos2d, chunk_size)
+            && let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == boss.mob_id)
+        {
+            spawn_sky_mob(
+                canvas,
+                mob,
+                Vec3::new(bpos.x as f32 + 0.5, bpos.y as f32 + 0.5, top_z as f32 + 0.6),
+                rng,
+                time,
+            );
+        }
+    }
+
+    // Airship use-key marker at the Duskhollow dock.
+    if island.id == common::sky_caves::AIRSHIP_DOCK_ISLAND
+        && let Some(site) = common::sky_caves::airship_dock_site()
+    {
+        let spos = Vec2::new(site[0], site[1]);
+        if in_chunk(spos, chunk_wpos2d, chunk_size) {
+            spawn_use_marker(
+                canvas,
+                "common.entity.sky_caves.sky_airship",
+                "sky_airship",
+                "Windwright Airship",
+                Vec3::new(spos.x as f32 + 0.5, spos.y as f32 + 0.5, top_z as f32 + 6.0),
+                rng,
+                time,
+            );
+        }
+    }
+
     // One guardian per island.
     if let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == island.guardian) {
         let guard_pos = Vec2::new(center.x - island.radius / 3, center.y - island.radius / 3);
@@ -608,11 +660,12 @@ fn build_island_features(
                     }
                 }
                 // Named workers: sailmaker, carpenter, quartermaster and quest giver.
-                let worker_spots: [(&str, [i32; 2]); 4] = [
+                let worker_spots: [(&str, [i32; 2]); 5] = [
                     ("windwright_sailmaker", [-3, 2]),
                     ("windwright_carpenter", [3, 2]),
                     ("windwright_quartermaster", [2, 4]),
                     ("windwright_elder", [0, -1]),
+                    ("windwright_shipwright", [-2, 3]),
                 ];
                 for (worker_id, offset) in worker_spots {
                     let wp = pos + Vec2::new(offset[0], offset[1]);
@@ -1389,6 +1442,17 @@ fn build_cave_theme(
             }
             canvas.set(Vec3::new(p.x, p.y, floor_y - 1), floor);
             canvas.set(Vec3::new(p.x, p.y, floor_y), pb);
+            if (dx, dy) == (-4, -4) {
+                spawn_use_marker(
+                    canvas,
+                    "common.entity.sky_caves.cave_plant_patch",
+                    "cave_plant_patch",
+                    plant.name,
+                    Vec3::new(p.x as f32 + 0.5, p.y as f32 + 0.5, floor_y as f32 + 0.1),
+                    rng,
+                    time,
+                );
+            }
         }
     }
 
