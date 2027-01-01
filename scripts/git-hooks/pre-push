@@ -1,0 +1,43 @@
+#!/bin/sh
+# Amalgam pre-push hook.
+# Runs scripts/check.ps1 (cargo check + tests for veloren-common, veloren-server
+# and veloren-voxygen) and refuses the push when it fails.
+# Install it with: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/git-hooks/install-hooks.ps1
+# To skip it once (not recommended): git push --no-verify
+
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$root" ]; then
+    echo "pre-push: cannot find the repository root. Push refused." >&2
+    exit 1
+fi
+
+script="$root/scripts/check.ps1"
+if [ ! -f "$script" ]; then
+    echo "pre-push: $script not found. Push refused." >&2
+    exit 1
+fi
+
+ps=""
+if command -v powershell.exe >/dev/null 2>&1; then
+    ps="powershell.exe"
+elif command -v powershell >/dev/null 2>&1; then
+    ps="powershell"
+elif command -v pwsh >/dev/null 2>&1; then
+    ps="pwsh"
+fi
+if [ -z "$ps" ]; then
+    echo "pre-push: PowerShell not found in PATH. Push refused." >&2
+    exit 1
+fi
+
+echo "pre-push: running scripts/check.ps1 ..."
+"$ps" -NoProfile -ExecutionPolicy Bypass -File "$script"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "" >&2
+    echo "pre-push: check.ps1 failed (exit $status). Push refused." >&2
+    echo "Fix the errors, or use 'git push --no-verify' only when you are sure." >&2
+    exit 1
+fi
+echo "pre-push: checks passed."
+exit 0
