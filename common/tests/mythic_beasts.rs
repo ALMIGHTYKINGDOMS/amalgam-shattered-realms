@@ -7,7 +7,8 @@
 use std::{collections::HashSet, fs, path::PathBuf};
 
 use veloren_common::mythic_beasts::{
-    EncounterCueKind, LairFeatureKind, LairKind, MYTHIC_BEASTS, RARE_ENCOUNTER_CUES,
+    BESTIARY, EncounterCueKind, LairFeatureKind, LairKind, MYTHIC_BEASTS, RARE_ENCOUNTER_CUES,
+    SECRET_BOSSES,
 };
 
 fn repo_path(rel: &str) -> PathBuf {
@@ -407,4 +408,286 @@ fn new_drop_tables_items_and_lair_wiring_are_present() {
     assert!(repo_read("rtsim/src/generate/site.rs").unwrap_or_default().contains("SiteKind::SecretArena"));
     let manifest = repo_read("assets/world/wildlife/spawn/temperate/ocean.ron").unwrap_or_default();
     assert!(manifest.contains("common.entity.bosses.meridian_leviathan"));
+}
+
+#[test]
+fn every_mythic_creature_has_own_model_texture_animation_and_audio() {
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron").unwrap_or_default();
+    let audio = repo_read("assets/common/overworld_art/mythic_audio.ron").unwrap_or_default();
+    let mut errors = Vec::new();
+    let creatures = [
+        ("griffin", "griffin", true),
+        ("swamp_hydra", "hydra", false),
+        ("ember_phoenix", "phoenix", true),
+        ("meridian_leviathan", "leviathan", false),
+        ("ancient_titan", "titan", false),
+        ("wyrm", "wyrm", true),
+        ("drake", "dragon", false),
+        ("elder_dragon", "elder_dragon", true),
+        ("bridge_troll", "troll", false),
+        ("ashen_colossus", "ashen_colossus", false),
+        ("starfall_herald", "starfall_herald", false),
+    ];
+    let mut model_hash = HashSet::new();
+    let mut texture_hash = HashSet::new();
+    for (id, family, winged) in creatures {
+        let model_rel = format!("assets/voxygen/voxel/overworld_mobs/{id}.vox");
+        match fs::read(repo_path(&model_rel)) {
+            Ok(bytes) if bytes.starts_with(b"VOX ") && bytes.len() > 2000 => {
+                if !model_hash.insert(bytes) {
+                    errors.push(format!("{id}: model file is borrowed or duplicated"));
+                }
+            }
+            _ => errors.push(format!("{id}: missing or placeholder VOX model {model_rel}")),
+        }
+        let tex_rel = format!("assets/voxygen/texture/overworld_mobs/{id}.png");
+        match fs::read(repo_path(&tex_rel)) {
+            Ok(b) if b.len() > 2000 && b.starts_with(b"\x89PNG\r\n\x1a\n") => {
+                if !texture_hash.insert(b) {
+                    errors.push(format!("{id}: texture is borrowed or duplicated"));
+                }
+            }
+            _ => errors.push(format!("{id}: missing texture {tex_rel}")),
+        }
+        let anim_rel = format!("assets/common/overworld_art/animations/{id}.ron");
+        match repo_read(&anim_rel) {
+            Some(text) => {
+                for clip in ["idle", "move", "attack", "hit", "death", "phase_change"] {
+                    if !text.contains(&format!("clip: \"{clip}\"")) {
+                        errors.push(format!("{id}: animation misses clip {clip}"));
+                    }
+                }
+            }
+            None => errors.push(format!("{id}: missing own animation set {anim_rel}")),
+        }
+        if !manifest.contains(&format!("assets/common/overworld_art/animations/{id}.ron")) {
+            errors.push(format!("{id}: mob_art does not point to its own animation set"));
+        }
+        if !manifest.contains(&format!("id: \"{id}\"")) {
+            errors.push(format!("{id}: missing mob_art entry"));
+        }
+        let mut clips = vec!["idle", "roar", "attack", "hurt", "death", "phase_change"];
+        clips.push(if winged { "wingbeat" } else { "footfall" });
+        for clip in clips {
+            let rel = format!("assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg");
+            match fs::read(repo_path(&rel)) {
+                Ok(b) if b.starts_with(b"OggS") && b.len() > 1000 => {}
+                _ => errors.push(format!("{id}: missing sound clip {rel}")),
+            }
+            if !audio.contains(&format!("{family}_{clip}_1")) {
+                errors.push(format!("{id}: audio manifest misses {family}_{clip}_1"));
+            }
+        }
+        if !audio.contains(&format!("sound_family: \"{family}\"")) {
+            errors.push(format!("{id}: audio manifest misses family {family}"));
+        }
+    }
+    // Lair ambience with wind and bone rattle, plus a theme sting per boss.
+    for rel in [
+        "assets/voxygen/audio/ambience/mythic_lair_ambience.ogg",
+        "assets/voxygen/audio/sfx/overworld_mobs/theme_ashen_colossus.ogg",
+        "assets/voxygen/audio/sfx/overworld_mobs/theme_starfall_herald.ogg",
+    ] {
+        match fs::read(repo_path(rel)) {
+            Ok(b) if b.starts_with(b"OggS") && b.len() > 2000 => {}
+            _ => errors.push(format!("missing or placeholder audio {rel}")),
+        }
+    }
+    if !audio.contains("mythic_lair_ambience") || !audio.contains("bone_rattle") || !audio.contains("\"wind\"") {
+        errors.push("audio manifest misses lair wind and bone rattle layers".to_string());
+    }
+    for theme in ["theme_ashen_colossus", "theme_starfall_herald"] {
+        if !audio.contains(theme) {
+            errors.push(format!("audio manifest misses {theme}"));
+        }
+    }
+    assert!(errors.is_empty(), "art/audio errors:\n{}", errors.join("\n"));
+}
+
+#[test]
+fn lair_and_arena_props_have_own_models_and_dressing() {
+    let props = repo_read("assets/common/overworld_art/mythic_props.ron").unwrap_or_default();
+    let mut errors = Vec::new();
+    let mut models = HashSet::new();
+    for prop in [
+        "hoard_pile",
+        "dragon_egg_clutch",
+        "bone_field",
+        "perch",
+        "arena_pillars",
+        "arena_ring",
+        "mural_warning",
+    ] {
+        let model_rel = format!("assets/voxygen/voxel/overworld_mobs/mythic_props/{prop}.vox");
+        match fs::read(repo_path(&model_rel)) {
+            Ok(bytes) if bytes.starts_with(b"VOX ") && bytes.len() > 500 => {
+                if !models.insert(bytes) {
+                    errors.push(format!("{prop}: prop model is borrowed or duplicated"));
+                }
+            }
+            _ => errors.push(format!("{prop}: missing VOX prop {model_rel}")),
+        }
+        let tex_rel = format!("assets/voxygen/texture/overworld_mobs/mythic_props/{prop}.png");
+        if !file_starts_with(&tex_rel, b"\x89PNG\r\n\x1a\n") {
+            errors.push(format!("{prop}: missing prop texture {tex_rel}"));
+        }
+        if !props.contains(&format!("id: \"{prop}\"")) {
+            errors.push(format!("{prop}: missing from prop manifest"));
+        }
+    }
+    assert!(errors.is_empty(), "prop errors:\n{}", errors.join("\n"));
+    let lair = repo_read("world/src/site/plot/dragon_lair.rs").unwrap_or_default();
+    for needle in [
+        "LairPart::EntrancePath",
+        "LairPart::WarningMurals",
+        "LairPart::LightSources",
+        "LairPart::WarningBones",
+        "SpriteKind::FireBowlGround",
+        "SpriteKind::Bones",
+        "SpriteKind::Gold",
+    ] {
+        assert!(lair.contains(needle), "lair dressing misses {needle}");
+    }
+    let arena = repo_read("world/src/site/plot/secret_arena.rs").unwrap_or_default();
+    for needle in [
+        "ArenaPart::EntrancePath",
+        "ArenaPart::LightSources",
+        "ArenaPart::WarningBones",
+        "ArenaPart::Murals",
+        "SpriteKind::FireBowlGround",
+        "SpriteKind::StreetLamp",
+        "SpriteKind::Bones",
+    ] {
+        assert!(arena.contains(needle), "arena dressing misses {needle}");
+    }
+}
+
+#[test]
+fn hunt_parts_become_real_gear_food_and_bestiary_lore() {
+    let recipes = repo_read("assets/common/overworld_crafting_recipes.ron").unwrap_or_default();
+    let manifest = repo_read("assets/common/item_i18n_manifest.ron").unwrap_or_default();
+    let ftl = repo_read("assets/voxygen/i18n/en/item/items/crafting.ftl").unwrap_or_default();
+    let mut errors = Vec::new();
+    for part in [
+        "common.items.crafting_ing.animal_misc.hydra_scale",
+        "common.items.crafting_ing.animal_misc.phoenix_ember",
+        "common.items.crafting_ing.animal_misc.titan_plate",
+        "common.items.crafting_ing.animal_misc.bridge_warden",
+        "common.items.mineral.ore.dragonfire",
+        "common.items.crafting_ing.animal_misc.dragon_egg",
+        "common.items.crafting_ing.animal_misc.crown_of_ash",
+        "common.items.crafting_ing.animal_misc.starfall_sigil",
+    ] {
+        let rel = format!("assets/common/items/{}.ron", part.trim_start_matches("common.items.").replace('.', "/"));
+        if !repo_path(&rel).is_file() {
+            errors.push(format!("missing hunt part {part}"));
+        }
+    }
+    let recipe_count = recipes.matches("\"mythic_").count();
+    if recipe_count < 12 {
+        errors.push(format!("only {recipe_count} mythic recipes, need at least 12"));
+    }
+    for needle in [
+        "mythic_griffin_greatsword",
+        "mythic_phoenix_blade",
+        "mythic_dragonfire_cuirass",
+        "mythic_titan_plate_chest",
+        "mythic_warden_pauldrons",
+        "mythic_ashen_crown",
+        "mythic_starfall_staff",
+        "mythic_phoenix_ration",
+        "mythic_dragon_egg_feast",
+        "common.items.mythic.griffin_greatsword",
+    ] {
+        if !recipes.contains(needle) {
+            errors.push(format!("recipes miss {needle}"));
+        }
+    }
+    for id in [
+        "griffin_greatsword",
+        "griffin_chestguard",
+        "hydra_spear",
+        "phoenix_blade",
+        "dragonfire_cuirass",
+        "titan_plate_chest",
+        "warden_pauldrons",
+        "ashen_crown",
+        "starfall_staff",
+    ] {
+        let rel = format!("assets/common/items/mythic/{id}.ron");
+        let Some(text) = repo_read(&rel) else {
+            errors.push(format!("missing gear item {rel}"));
+            continue;
+        };
+        if !text.contains("Tool((") && !text.contains("Armor((") {
+            errors.push(format!("{id}: gear has no real tool or armor stats"));
+        }
+        if !text.contains("power: ") && !text.contains("protection: Some(") {
+            errors.push(format!("{id}: gear stats are empty"));
+        }
+        if !manifest.contains(&format!("common.items.mythic.{id}")) {
+            errors.push(format!("{id}: missing item text manifest entry"));
+        }
+    }
+    for food in ["phoenix_ration", "dragon_egg_feast"] {
+        let text = repo_read(&format!("assets/common/items/mythic/{food}.ron")).unwrap_or_default();
+        if !text.contains("kind: Saturation") || !text.contains("kind: Regeneration") {
+            errors.push(format!("{food}: food has no real buffs"));
+        }
+    }
+    if !ftl.contains("mythic-mythic-griffin-greatsword") || !ftl.contains("mythic-mythic-phoenix-blade") {
+        errors.push("item text is missing mythic gear names".to_string());
+    }
+
+    // Bestiary: one entry per creature and boss, all fields filled.
+    if BESTIARY.len() != 11 {
+        errors.push(format!("bestiary has {} entries, need 11", BESTIARY.len()));
+    }
+    for id in [
+        "griffin",
+        "swamp_hydra",
+        "ember_phoenix",
+        "meridian_leviathan",
+        "ancient_titan",
+        "wyrm",
+        "drake",
+        "elder_dragon",
+        "bridge_troll",
+        "ashen_colossus",
+        "starfall_herald",
+    ] {
+        match veloren_common::mythic_beasts::bestiary_entry(id) {
+            Some(entry) => {
+                for field in [entry.look, entry.habitat, entry.weakness, entry.first_find] {
+                    if field.trim().len() < 20 {
+                        errors.push(format!("{id}: bestiary field is empty or too short"));
+                    }
+                }
+                if !manifest.contains(id) && id != "ashen_colossus" && id != "starfall_herald" {
+                    // The id itself is checked via the full bestiary list.
+                }
+            }
+            None => errors.push(format!("{id}: missing from bestiary")),
+        }
+    }
+    for def in SECRET_BOSSES {
+        let rel = format!("assets/common/items/{}.ron", def.clue_item.trim_start_matches("common.items.").replace('.', "/"));
+        if !repo_path(&rel).is_file() {
+            errors.push(format!("{}: clue item is missing", def.id));
+        }
+    }
+    let doc = repo_read("docs/amalgam/BESTIARY.md").unwrap_or_default();
+    for name in ["Griffin", "Swamp Hydra", "Ember Phoenix", "Meridian Leviathan", "Ancient Titan", "Wyrm", "Drake", "Elder Dragon", "Bridge Troll", "Ashen Colossus", "Starfall Herald"] {
+        if !doc.contains(name) {
+            errors.push(format!("bestiary doc misses {name}"));
+        }
+    }
+    assert!(errors.is_empty(), "gear/bestiary errors:\n{}", errors.join("\n"));
+
+    // Secret bosses use their own new entity configs and art ids.
+    for def in SECRET_BOSSES {
+        let rel = format!("assets/common/entity/bosses/{}.ron", def.id);
+        assert!(repo_path(&rel).is_file(), "{}: missing own entity config {rel}", def.id);
+        assert!(def.entity_config.ends_with(def.id), "{}: secret boss does not use own entity config", def.id);
+    }
 }

@@ -27,6 +27,10 @@ pub enum LairPart {
     Perch,
     HoardChest,
     SleepingDragon,
+    EntrancePath,
+    WarningMurals,
+    LightSources,
+    WarningBones,
 }
 
 /// The lair layout used by the world painter. Kept as a small data list so a
@@ -42,6 +46,10 @@ pub const LAIR_PARTS: &[LairPart] = &[
     LairPart::Perch,
     LairPart::HoardChest,
     LairPart::SleepingDragon,
+    LairPart::EntrancePath,
+    LairPart::WarningMurals,
+    LairPart::LightSources,
+    LairPart::WarningBones,
 ];
 
 pub struct DragonLair {
@@ -204,6 +212,83 @@ impl Structure for DragonLair {
                 .fill(chest);
         }
 
+        // Built entrance path: dressed stone slabs lead to the narrow door and
+        // straight on to the hoard so the gold is visible from the doorway.
+        if LAIR_PARTS.contains(&LairPart::EntrancePath) {
+            let path = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(118, 110, 98)));
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x + 16, center.y - 2, base - 1),
+                    max: Vec3::new(center.x + 30, center.y + 2, base),
+                })
+                .fill(path.clone());
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x + 9, center.y - 1, floor_z + 4),
+                    max: Vec3::new(center.x + 15, center.y + 2, floor_z + 5),
+                })
+                .fill(path);
+            // Gold-trimmed sight line from the door to the hoard.
+            for dx in [-9, -7, -5, -3, 2, 4, 6, 8] {
+                painter.sprite(
+                    Vec3::new(center.x + dx, center.y, floor_z + 1),
+                    SpriteKind::Gold,
+                );
+            }
+        }
+        // Warning murals carved into the chamber wall beside the door.
+        if LAIR_PARTS.contains(&LairPart::WarningMurals) {
+            let mural = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(146, 68, 48)));
+            let rune = Fill::Block(Block::new(BlockKind::GlowingRock, Rgb::new(238, 156, 62)));
+            for side in [-12, 11] {
+                painter
+                    .aabb(Aabb {
+                        min: Vec3::new(center.x - 7, center.y + side, floor_z + 2),
+                        max: Vec3::new(center.x + 7, center.y + side + 1, floor_z + 7),
+                    })
+                    .fill(mural.clone());
+                painter
+                    .aabb(Aabb {
+                        min: Vec3::new(center.x - 1, center.y + side, floor_z + 3),
+                        max: Vec3::new(center.x + 2, center.y + side + 1, floor_z + 6),
+                    })
+                    .fill(rune.clone());
+            }
+        }
+        // Light sources: fire bowls beside the door and within the chamber.
+        if LAIR_PARTS.contains(&LairPart::LightSources) {
+            for (dx, dy) in [(11, -4), (11, 4), (8, 0), (-8, 0)] {
+                painter.sprite(
+                    Vec3::new(center.x + dx, center.y + dy, floor_z + 1),
+                    SpriteKind::FireBowlGround,
+                );
+            }
+            for dy in [-3, 3] {
+                painter.sprite(
+                    Vec3::new(center.x + 17, center.y + dy, base),
+                    SpriteKind::FireBowlGround,
+                );
+            }
+            let ember = Fill::Block(Block::new(BlockKind::GlowingRock, Rgb::new(255, 170, 64)));
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x - 10, center.y - 1, floor_z + 5),
+                    max: Vec3::new(center.x - 9, center.y + 2, floor_z + 7),
+                })
+                .fill(ember);
+        }
+        // Warning bones line the path to the door.
+        if LAIR_PARTS.contains(&LairPart::WarningBones) {
+            for dx in [16, 19, 22, 25, 28] {
+                for dy in [-3, 3] {
+                    painter.sprite(
+                        Vec3::new(center.x + dx, center.y + dy, base),
+                        SpriteKind::Bones,
+                    );
+                }
+            }
+        }
+
         // The lair's own dragon variant. The server wakes it when a player
         // enters the chamber.
         if LAIR_PARTS.contains(&LairPart::SleepingDragon) {
@@ -235,6 +320,10 @@ mod tests {
             LairPart::Perch,
             LairPart::HoardChest,
             LairPart::SleepingDragon,
+            LairPart::EntrancePath,
+            LairPart::WarningMurals,
+            LairPart::LightSources,
+            LairPart::WarningBones,
         ] {
             assert!(LAIR_PARTS.contains(&part), "lair misses {part:?}");
         }

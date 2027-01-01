@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// The Ashen Colossus, hidden secret boss of the ash arena.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.cinder_colossus"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)
