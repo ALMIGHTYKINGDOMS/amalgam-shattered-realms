@@ -2760,12 +2760,12 @@ fn handle_rank(
         "command-rank-info",
         [
             ("rank", Content::localized(rank.name_key())),
-            ("service", service.to_string()),
-            ("built", built.to_string()),
-            ("rank_ships_built", built.to_string()),
-            ("fleet", fleet.to_string()),
-            ("max", common::navy::MAX_FLEET_SHIPS.to_string()),
-            ("kingdom", kingdom.name.clone()),
+            ("service", Content::Plain(service.to_string())),
+            ("built", Content::Plain(built.to_string())),
+            ("rank_ships_built", Content::Plain(built.to_string())),
+            ("fleet", Content::Plain(fleet.to_string())),
+            ("max", Content::Plain(common::navy::MAX_FLEET_SHIPS.to_string())),
+            ("kingdom", Content::Plain(kingdom.name.clone())),
         ],
     );
     drop(kingdom);
