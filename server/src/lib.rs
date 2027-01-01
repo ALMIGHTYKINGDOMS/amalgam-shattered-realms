@@ -23,6 +23,7 @@ pub mod location;
 pub mod lod;
 pub mod login_provider;
 pub mod metrics;
+pub mod mob_runtime;
 pub mod persistence;
 mod pet;
 pub mod presence;

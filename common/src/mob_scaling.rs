@@ -11,11 +11,12 @@
 //! larger chance to raise one drop tier.
 
 use crate::{
-    bosses::BossDef,
+    bosses::{BossDef, REALMS},
     gear_tier::{GearTier, player_level_cap},
 };
 use serde::Deserialize;
 use std::sync::OnceLock;
+use vek::{Vec2, Vec3};
 
 const DATA_RON: &str = include_str!("../../assets/common/mob_scaling.ron");
 static DATA: OnceLock<MobScalingData> = OnceLock::new();
@@ -188,6 +189,73 @@ pub fn boss_level(
     )
     .round()
     .clamp(minimum as f32, cap as f32) as u16
+}
+
+/// Region id for a world position. Positions inside a painted realm use that
+/// realm's curve; everything else uses the overworld curve.
+pub fn region_id_for_position(pos: Vec2<f32>) -> &'static str {
+    REALMS
+        .iter()
+        .find(|realm| {
+            if realm.biome_radius <= 0 {
+                return false;
+            }
+            let dx = pos.x - realm.center[0] as f32;
+            let dy = pos.y - realm.center[1] as f32;
+            let radius = realm.biome_radius as f32;
+            dx * dx + dy * dy <= radius * radius
+        })
+        .map(|realm| realm.id)
+        .filter(|id| data().regions.iter().any(|region| region.id == *id))
+        .unwrap_or("overworld")
+}
+
+/// Mob level for a world position, measured from the world spawn point.
+pub fn mob_level_at(
+    position: Vec3<f32>,
+    spawn: Vec3<f32>,
+    player_level: u16,
+    top_realm_unlocked: bool,
+) -> u16 {
+    let region_id = region_id_for_position(position.xy());
+    let distance = position.xy().distance(spawn.xy());
+    let cave_depth = (-position.z).max(0.0);
+    mob_level(
+        region_id,
+        distance,
+        cave_depth,
+        player_level,
+        top_realm_unlocked,
+    )
+}
+
+/// Boss level for a world position, keeping the boss table minimum and cap.
+pub fn boss_level_at(
+    boss: &BossDef,
+    position: Vec3<f32>,
+    spawn: Vec3<f32>,
+    player_level: u16,
+    top_realm_unlocked: bool,
+) -> u16 {
+    let region_id = region_id_for_position(position.xy());
+    let distance = position.xy().distance(spawn.xy());
+    let cave_depth = (-position.z).max(0.0);
+    boss_level(
+        boss,
+        region_id,
+        distance,
+        cave_depth,
+        player_level,
+        top_realm_unlocked,
+    )
+}
+
+/// Add a mob's level-based armour growth to its damage reduction. A level 1
+/// mob (armour multiplier 1.0) keeps its existing reduction.
+pub fn scaled_armour_reduction(base_reduction: f32, armour_mult: f32) -> f32 {
+    let base = base_reduction.clamp(0.0, 0.9);
+    let added = 0.10 * (1.0 - 1.0 / armour_mult.max(1.0));
+    1.0 - (1.0 - base) * (1.0 - added)
 }
 
 /// Stat multipliers for a mob kind at a level. Level 1 is the base stats.

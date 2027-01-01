@@ -637,6 +637,7 @@ pub struct DestroyEventData<'a> {
     ability_map: ReadExpect<'a, AbilityMap>,
     time: Read<'a, Time>,
     program_time: ReadExpect<'a, ProgramTime>,
+    spawn_point: Read<'a, SpawnPoint>,
     #[cfg(feature = "worldgen")]
     world: ReadExpect<'a, Arc<World>>,
     #[cfg(feature = "worldgen")]
@@ -1364,11 +1365,23 @@ impl ServerEvent for DestroyEvent {
                     // Only drop loot if entity has agency (not a player),
                     // and if it is not owned by another entity (not a pet)
                     if !matches!(alignment, Some(Alignment::Owned(_)))
-                        && let Some(items) = data
+                        && let Some(mut items) = data
                             .item_drops
                             .remove(ev.entity)
                             .map(|comp::ItemDrops(item)| item)
                     {
+                        if let Some(level) =
+                            data.stats.get(ev.entity).and_then(|stats| stats.mob_level)
+                        {
+                            let distance = pos.0.xy().distance(data.spawn_point.0.xy());
+                            let cave_depth = (-pos.0.z).max(0.0);
+                            crate::mob_runtime::upgrade_drop_tiers(
+                                &mut items,
+                                level,
+                                distance,
+                                cave_depth,
+                            );
+                        }
                         // Remove entries where zero exp was awarded - this happens because some
                         // entities like Object bodies don't give EXP.
                         let mut item_receivers = HashMap::new();

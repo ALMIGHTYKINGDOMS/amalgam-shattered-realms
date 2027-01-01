@@ -218,6 +218,8 @@ fn reconcile_terrain_inventory(
 }
 
 pub fn handle_create_npc(server: &mut Server, ev: CreateNpcEvent) -> EcsEntity {
+    let mut ev = ev;
+    crate::mob_runtime::scale_spawned_npc(&mut ev.npc, ev.pos.0, server.state.ecs());
     // Destruct the builder to ensure all fields are exhaustive
     let NpcBuilder {
         stats,
