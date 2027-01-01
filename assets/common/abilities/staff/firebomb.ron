@@ -1,5 +1,5 @@
 BasicRanged(
-    energy_cost: 0,
+    energy_cost: 8.0,
     buildup_duration: 0.35,
     recover_duration: 0.4,
     projectile: (
