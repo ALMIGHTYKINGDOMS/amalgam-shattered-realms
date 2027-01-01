@@ -2707,4 +2707,90 @@
         ],
         threshold: 0.15,
     ),
+    // Navy sea sound: fired from Outcome::NavySfx through the normal sound table.
+    Navy(CannonFire): (
+        files: ["voxygen.audio.sfx.navy.cannon_fire"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(CannonReload): (
+        files: ["voxygen.audio.sfx.navy.cannon_reload"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(HullHit): (
+        files: ["voxygen.audio.sfx.navy.hull_hit"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(HullCreak): (
+        files: ["voxygen.audio.sfx.navy.creak_wood"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(SailFlap): (
+        files: ["voxygen.audio.sfx.navy.sail_flap"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(WaveWash): (
+        files: ["voxygen.audio.sfx.navy.wave_wash"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(Rigging): (
+        files: ["voxygen.audio.sfx.navy.rigging"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(WaterLapping): (
+        files: ["voxygen.audio.sfx.navy.water_lapping"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(CrewShout): (
+        files: ["voxygen.audio.sfx.navy.crew_shout"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(BoardingClash): (
+        files: ["voxygen.audio.sfx.navy.boarding_clash"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(PirateKingVoice): (
+        files: ["voxygen.audio.sfx.navy.pirate_king_voice"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(GhostShipBell): (
+        files: ["voxygen.audio.sfx.navy.ghost_ship_bell"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(MermaidSong): (
+        files: ["voxygen.audio.sfx.navy.mermaid_song"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(SeaSerpentRoar): (
+        files: ["voxygen.audio.sfx.navy.serpent_roar"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(GhostWhisper): (
+        files: ["voxygen.audio.sfx.navy.ghost_whisper"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(KrakenCall): (
+        files: ["voxygen.audio.sfx.navy.kraken_call"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
+    Navy(LeviathanCall): (
+        files: ["voxygen.audio.sfx.navy.leviathan_call"],
+        threshold: 1.0,
+        subtitle: None,
+    ),
 }
