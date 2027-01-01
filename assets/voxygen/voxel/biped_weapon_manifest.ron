@@ -1549,6 +1549,26 @@
         vox_spec: ("weapon.staff.velorite_staff", (-2.5, -3.0, -3.0)),
         color: None
     ),
+    Tool("common.items.weapons.staff.lodestone_staff_topaz"): (
+        vox_spec: ("weapon.staff.lodestone_staff", (-2.5, -3.0, -3.0)),
+        color: None
+    ),
+    Tool("common.items.weapons.staff.lodestone_staff_ruby"): (
+        vox_spec: ("weapon.staff.lodestone_staff", (-2.5, -3.0, -3.0)),
+        color: None
+    ),
+    Tool("common.items.weapons.staff.lodestone_staff_sapphire"): (
+        vox_spec: ("weapon.staff.lodestone_staff", (-2.5, -3.0, -3.0)),
+        color: None
+    ),
+    Tool("common.items.weapons.staff.lodestone_staff_amethyst"): (
+        vox_spec: ("weapon.staff.lodestone_staff", (-2.5, -3.0, -3.0)),
+        color: None
+    ),
+    Tool("common.items.weapons.staff.lodestone_staff_emerald"): (
+        vox_spec: ("weapon.staff.lodestone_staff", (-2.5, -3.0, -3.0)),
+        color: None
+    ),
     Tool("common.items.weapons.staff.starter_staff"): (
         vox_spec: ("weapon.staff.firestaff_starter", (-2.5, -3.0, -3.0)),
         color: None
