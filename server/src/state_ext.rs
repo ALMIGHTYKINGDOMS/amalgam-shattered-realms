@@ -655,6 +655,7 @@ impl StateExt for State {
             self.write_component_ignore_entity_dead(entity, comp::ClassPath::default());
             self.write_component_ignore_entity_dead(entity, comp::Race::default());
             self.write_component_ignore_entity_dead(entity, comp::Outfit::default());
+            self.write_component_ignore_entity_dead(entity, comp::TechEra::default());
             self.write_component_ignore_entity_dead(entity, comp::Stance::default());
             self.write_component_ignore_entity_dead(
                 entity,
@@ -720,6 +721,7 @@ impl StateExt for State {
             class_path,
             race,
             outfit,
+            tech_era,
         } = components;
 
         if let Some(player_uid) = self.read_component_copied::<Uid>(entity) {
@@ -763,6 +765,7 @@ impl StateExt for State {
             self.write_component_ignore_entity_dead(entity, class_path);
             self.write_component_ignore_entity_dead(entity, race);
             self.write_component_ignore_entity_dead(entity, outfit);
+            self.write_component_ignore_entity_dead(entity, tech_era);
             self.write_component_ignore_entity_dead(entity, active_abilities);
             self.write_component_ignore_entity_dead(entity, skill_set);
             self.write_component_ignore_entity_dead(entity, inventory);
@@ -792,6 +795,10 @@ impl StateExt for State {
             if let Some(map_marker) = map_marker {
                 self.write_component_ignore_entity_dead(entity, map_marker);
             }
+
+            // A loaded character is never mounted. Clear any stale mount links.
+            self.ecs().write_storage::<Is<Rider>>().remove(entity);
+            self.ecs().write_storage::<Is<VolumeRider>>().remove(entity);
 
             let player_pos = self.ecs().read_storage::<comp::Pos>().get(entity).copied();
             if let Some(player_pos) = player_pos {
