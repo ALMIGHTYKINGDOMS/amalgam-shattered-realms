@@ -1,15 +1,16 @@
 //! Dungeon generator for the realm dungeons.
 //!
-//! The first pass covers Small and Medium dungeons (3, 10 and 20 floors).
+//! Dungeons range from Small to Huge (3, 10, 20, 50 and 200 floors).
 //! Every realm gets one generated dungeon, placed near its delve site. The
 //! size and floor count come from the dungeon's distance from spawn and the
-//! realm tier. Each floor has 3 to 6 stocked rooms around a stairwell, a
-//! way back up, a stairway down (except the boss floor), realm blocks, a
-//! light source and a chest per room purpose. Every tenth floor adds a
-//! mini-boss and better loot; the bottom floor holds the realm's story boss
-//! and a big chest.
+//! realm tier, so the far lands hold the Huge dungeons. Each floor has 3 to 6
+//! stocked rooms around a stairwell, a way back up, a stairway down (except
+//! the boss floor), realm blocks, a light source and a chest per room purpose.
+//! Every tenth floor adds a mini-boss and better loot; the bottom floor holds
+//! the realm's story boss and a big chest. Floors are built one at a time and
+//! only load when a player gets near that floor's stairs.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use common::{
     bosses::{BOSSES, BossDef, BossKind, RealmDef, realm_def},
@@ -108,6 +109,16 @@ impl RoomPurpose {
             RoomPurpose::Shrine => "common.loot_tables.dungeon.vampire.miniboss",
             RoomPurpose::BossGate => "common.loot_tables.dungeon.myrmidon.chest",
         }
+    }
+}
+
+/// Human-readable size name used in map labels.
+pub fn dungeon_size_label(size: DungeonSize) -> &'static str {
+    match size {
+        DungeonSize::Small => "Small",
+        DungeonSize::Medium => "Medium",
+        DungeonSize::Large => "Large",
+        DungeonSize::Huge => "Huge",
     }
 }
 
@@ -254,25 +265,48 @@ pub struct DungeonPlan {
 }
 
 impl DungeonPlan {
+    /// Map marker for one dungeon entrance. The label shows the dungeon size
+    /// and its floor count.
+    pub fn entrance_marker(&self, instance: &DungeonInstance) -> Marker {
+        Marker::at(instance.entrance_pos.as_())
+            .with_id(("dungeon", instance.def.id))
+            .with_kind(MarkerKind::Delve)
+            .with_label(Content::Plain(format!(
+                "{} - {} ({} floors)",
+                instance.def.name,
+                dungeon_size_label(instance.def.size),
+                instance.total_floors()
+            )))
+            .with_desc(Content::Plain(format!(
+                "{} dungeon in {}. Boss: {}.",
+                instance.def.size.id(),
+                instance.realm.name,
+                instance.boss().name
+            )))
+            .with_quest_flag(true)
+    }
+
+    /// All dungeon entrance markers, labelled with their size.
     pub fn markers(&self) -> Vec<Marker> {
         self.dungeons
             .iter()
+            .map(|instance| self.entrance_marker(instance))
+            .collect()
+    }
+
+    /// Entrance markers for dungeons the player has found.
+    pub fn markers_for_discovery(&self, discovery: &DungeonDiscovery) -> Vec<Marker> {
+        self.dungeons
+            .iter()
+            .filter(|instance| discovery.is_found(instance))
             .map(|instance| {
-                Marker::at(instance.entrance_pos.as_())
-                    .with_id(("dungeon", instance.def.id))
-                    .with_kind(MarkerKind::Delve)
-                    .with_label(Content::Plain(format!(
-                        "{} ({} floors)",
-                        instance.def.name,
-                        instance.total_floors()
-                    )))
+                self.entrance_marker(instance)
                     .with_desc(Content::Plain(format!(
-                        "{} dungeon in {}. Boss: {}.",
+                        "Found entrance. {} dungeon in {}. Boss: {}.",
                         instance.def.size.id(),
                         instance.realm.name,
                         instance.boss().name
                     )))
-                    .with_quest_flag(true)
             })
             .collect()
     }
@@ -282,6 +316,46 @@ impl DungeonPlan {
             (instance.entrance_pos - wpos).map(i64::from).magnitude_squared()
                 <= i64::from(radius) * i64::from(radius)
         })
+    }
+}
+
+/// Tracks which dungeon entrances a player has found. A found entrance is
+/// marked on the map with its size.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DungeonDiscovery {
+    found: BTreeSet<&'static str>,
+}
+
+impl DungeonDiscovery {
+    pub fn new() -> Self { Self::default() }
+
+    pub fn is_empty(&self) -> bool { self.found.is_empty() }
+
+    pub fn len(&self) -> usize { self.found.len() }
+
+    pub fn is_found(&self, instance: &DungeonInstance) -> bool {
+        self.found.contains(instance.def.id)
+    }
+
+    /// Mark every dungeon whose entrance is within `radius` of `wpos`.
+    /// Returns the indices of newly found dungeons.
+    pub fn discover_near(&mut self, plan: &DungeonPlan, wpos: Vec2<i32>, radius: i32) -> Vec<usize> {
+        let radius_sq = i64::from(radius.max(0)) * i64::from(radius.max(0));
+        let mut found = Vec::new();
+        for (index, instance) in plan.dungeons.iter().enumerate() {
+            let distance_sq = (instance.entrance_pos - wpos)
+                .map(i64::from)
+                .magnitude_squared();
+            if distance_sq <= radius_sq && self.found.insert(instance.def.id) {
+                found.push(index);
+            }
+        }
+        found
+    }
+
+    /// Map markers for found entrances only.
+    pub fn markers(&self, plan: &DungeonPlan) -> Vec<Marker> {
+        plan.markers_for_discovery(self)
     }
 }
 
@@ -308,14 +382,20 @@ fn realm_boss(realm_name: &str) -> &'static BossDef {
 /// and far, high-tier regions get deeper ones.
 pub fn floors_for_rank(rank: usize, total: usize) -> (DungeonSize, usize) {
     let total = total.max(1);
-    let small_cut = (total * 30 / 100).max(1);
-    let medium_cut = (total * 70 / 100).max(small_cut + 1);
+    let small_cut = (total * 20 / 100).max(1);
+    let medium10_cut = (total * 50 / 100).max(small_cut + 1);
+    let medium20_cut = (total * 70 / 100).max(medium10_cut + 1);
+    let large_cut = (total * 90 / 100).max(medium20_cut + 1);
     if rank < small_cut {
         (DungeonSize::Small, 3)
-    } else if rank < medium_cut {
+    } else if rank < medium10_cut {
         (DungeonSize::Medium, 10)
-    } else {
+    } else if rank < medium20_cut {
         (DungeonSize::Medium, 20)
+    } else if rank < large_cut {
+        (DungeonSize::Large, 50)
+    } else {
+        (DungeonSize::Huge, 200)
     }
 }
 
@@ -1271,7 +1351,22 @@ pub fn apply_dungeons_to(
             continue;
         };
         let surface_z = ground_z(&col);
-        for floor in 1..=instance.total_floors() {
+        let total_floors = instance.total_floors() as i32;
+        // Only inspect the handful of floors that can touch this chunk's
+        // vertical range. A 200 floor dungeon does not loop over all floors
+        // for every chunk, and nothing is built ahead of the player.
+        let low = ((surface_z - (chunk_max_z + DUNGEON_FLOOR_HEIGHT)) as f32
+            / DUNGEON_FLOOR_HEIGHT as f32)
+            .floor() as i32;
+        let high = ((surface_z + DUNGEON_FLOOR_HEIGHT + 5 - chunk_min_z) as f32
+            / DUNGEON_FLOOR_HEIGHT as f32)
+            .ceil() as i32;
+        let start = low.clamp(1, total_floors);
+        let end = high.clamp(1, total_floors);
+        if start > end {
+            continue;
+        }
+        for floor in start as usize..=end as usize {
             let floor_z = surface_z - DUNGEON_FLOOR_HEIGHT * floor as i32;
             let floor_min_z = floor_z - DUNGEON_FLOOR_HEIGHT;
             let floor_max_z = floor_z + DUNGEON_FLOOR_HEIGHT + 5;
@@ -1291,6 +1386,182 @@ pub fn apply_dungeons_to(
                 }
             }
         }
+    }
+}
+
+/// Horizontal and vertical reach that makes a floor load near its stairs.
+pub const DUNGEON_FLOOR_LOAD_RADIUS_XY: i32 = 36;
+pub const DUNGEON_FLOOR_LOAD_RADIUS_Z: i32 = 6;
+
+/// Result of generating one floor on demand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FloorBuildSummary {
+    pub dungeon_index: usize,
+    pub floor: usize,
+    pub blocks: usize,
+    pub spawns: usize,
+    pub is_boss_floor: bool,
+    pub has_mini_boss: bool,
+}
+
+/// Lazy loader for dungeon floors. It stores only which floors are built and
+/// small counters, never the blocks of every floor. A floor is built only
+/// when the player gets near that floor's stairs, so a 200 floor dungeon does
+/// not load all floors at once and does not recurse through the stack.
+#[derive(Clone, Debug, Default)]
+pub struct DungeonFloorLoader {
+    loaded: Vec<BTreeSet<usize>>,
+    loaded_blocks: usize,
+    peak_loaded_floors: usize,
+    build_calls: usize,
+}
+
+impl DungeonFloorLoader {
+    pub fn new(plan: &DungeonPlan) -> Self {
+        Self {
+            loaded: vec![BTreeSet::new(); plan.dungeons.len()],
+            loaded_blocks: 0,
+            peak_loaded_floors: 0,
+            build_calls: 0,
+        }
+    }
+
+    pub fn is_loaded(&self, dungeon_index: usize, floor: usize) -> bool {
+        self.loaded
+            .get(dungeon_index)
+            .is_some_and(|floors| floors.contains(&floor))
+    }
+
+    pub fn loaded_floors_for(&self, dungeon_index: usize) -> usize {
+        self.loaded.get(dungeon_index).map_or(0, BTreeSet::len)
+    }
+
+    pub fn loaded_floor_numbers(&self, dungeon_index: usize) -> Vec<usize> {
+        self.loaded
+            .get(dungeon_index)
+            .map(|floors| floors.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn total_loaded_floors(&self) -> usize {
+        self.loaded.iter().map(BTreeSet::len).sum()
+    }
+
+    pub fn unbuilt_floors(&self, plan: &DungeonPlan, dungeon_index: usize) -> usize {
+        plan.dungeons
+            .get(dungeon_index)
+            .map_or(0, |instance| instance.total_floors())
+            .saturating_sub(self.loaded_floors_for(dungeon_index))
+    }
+
+    pub fn loaded_blocks(&self) -> usize { self.loaded_blocks }
+
+    pub fn peak_loaded_floors(&self) -> usize { self.peak_loaded_floors }
+
+    pub fn build_calls(&self) -> usize { self.build_calls }
+
+    /// Player position that stands on a floor's stair landing.
+    pub fn stair_anchor(instance: &DungeonInstance, floor: usize, surface_z: i32) -> Vec3<i32> {
+        let floor_z = surface_z - DUNGEON_FLOOR_HEIGHT * floor as i32;
+        Vec3::new(instance.entrance_pos.x, instance.entrance_pos.y, floor_z + 1)
+    }
+
+    pub fn is_player_near_stairs(
+        instance: &DungeonInstance,
+        floor: usize,
+        surface_z: i32,
+        player_pos: Vec3<i32>,
+    ) -> bool {
+        if floor == 0 || floor > instance.total_floors() {
+            return false;
+        }
+        let anchor = Self::stair_anchor(instance, floor, surface_z);
+        (player_pos.x - anchor.x).abs() <= DUNGEON_FLOOR_LOAD_RADIUS_XY
+            && (player_pos.y - anchor.y).abs() <= DUNGEON_FLOOR_LOAD_RADIUS_XY
+            && (player_pos.z - anchor.z).abs() <= DUNGEON_FLOOR_LOAD_RADIUS_Z
+    }
+
+    fn build_floor(
+        &mut self,
+        instance: &DungeonInstance,
+        floor: usize,
+        surface_z: i32,
+    ) -> FloorBuildSummary {
+        let mut blocks = 0usize;
+        emit_floor_blocks(instance, floor, surface_z, &mut |_pos, _block| {
+            blocks += 1;
+        });
+        let layout = dungeon_floor_layout(instance, floor, surface_z);
+        let (spawns, is_boss_floor, has_mini_boss) = layout.as_ref().map_or((0, false, false), |l| {
+            (l.spawns.len(), l.is_boss_floor, l.has_mini_boss)
+        });
+        self.build_calls += 1;
+        FloorBuildSummary {
+            dungeon_index: instance.index,
+            floor,
+            blocks,
+            spawns,
+            is_boss_floor,
+            has_mini_boss,
+        }
+    }
+
+    /// Build any unbuilt floor of one dungeon whose stairs are near the
+    /// player. This checks only the floors around the player's height, so the
+    /// work is constant even on a 200 floor dungeon.
+    pub fn ensure_near(
+        &mut self,
+        plan: &DungeonPlan,
+        dungeon_index: usize,
+        surface_z: i32,
+        player_pos: Vec3<i32>,
+    ) -> Vec<FloorBuildSummary> {
+        let Some(instance) = plan.dungeons.get(dungeon_index) else {
+            return Vec::new();
+        };
+        let total = instance.total_floors();
+        let approx = ((surface_z - (player_pos.z - 1)) as f32
+            / DUNGEON_FLOOR_HEIGHT as f32)
+            .round() as i32;
+        let mut built = Vec::new();
+        for candidate in [approx - 1, approx, approx + 1] {
+            if candidate < 1 || candidate as usize > total {
+                continue;
+            }
+            let floor = candidate as usize;
+            if self.is_loaded(dungeon_index, floor)
+                || !Self::is_player_near_stairs(instance, floor, surface_z, player_pos)
+            {
+                continue;
+            }
+            let summary = self.build_floor(instance, floor, surface_z);
+            self.loaded[dungeon_index].insert(floor);
+            self.loaded_blocks += summary.blocks;
+            self.peak_loaded_floors = self.peak_loaded_floors.max(self.total_loaded_floors());
+            built.push(summary);
+        }
+        built
+    }
+
+    /// Build nearby dungeon floors for whichever dungeon entrance is nearby.
+    pub fn ensure_near_any(
+        &mut self,
+        plan: &DungeonPlan,
+        surface_z: i32,
+        player_pos: Vec3<i32>,
+    ) -> Vec<FloorBuildSummary> {
+        let mut built = Vec::new();
+        for index in 0..plan.dungeons.len() {
+            let instance = &plan.dungeons[index];
+            let near_entrance_x = (player_pos.x - instance.entrance_pos.x).abs()
+                <= DUNGEON_FLOOR_LOAD_RADIUS_XY;
+            let near_entrance_y = (player_pos.y - instance.entrance_pos.y).abs()
+                <= DUNGEON_FLOOR_LOAD_RADIUS_XY;
+            if near_entrance_x && near_entrance_y {
+                built.extend(self.ensure_near(plan, index, surface_z, player_pos));
+            }
+        }
+        built
     }
 }
 

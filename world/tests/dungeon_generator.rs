@@ -1,6 +1,7 @@
 use std::{collections::HashSet, path::Path};
 
 use common::{
+    comp::Content,
     delves::{
         DUNGEON_FLOOR_HEIGHT, DUNGEON_MINI_BOSS_EVERY, DUNGEON_ROOMS_MAX, DUNGEON_ROOMS_MIN,
         DungeonSize, delve_for_realm, dungeon_depth_scaling, dungeon_floor, dungeon_loot_scaling,
@@ -12,9 +13,9 @@ use common::{
 use vek::{Vec2, Vec3};
 use veloren_world::{
     layer::dungeons::{
-        DUNGEON_COUNT, DungeonSpawnKind, FOOTPRINT_MAX, FOOTPRINT_MIN, ROOM_AIR_HEIGHT,
-        RoomPurpose, dungeon_floor_layout, dungeon_palette, floor_block_map,
-        plan_dungeons,
+        DUNGEON_COUNT, DungeonDiscovery, DungeonFloorLoader, DungeonSpawnKind, FOOTPRINT_MAX,
+        FOOTPRINT_MIN, ROOM_AIR_HEIGHT, RoomPurpose, dungeon_floor_layout, dungeon_palette,
+        dungeon_size_label, floor_block_map, plan_dungeons,
     },
     sim::DEFAULT_WORLD_SEED,
 };
@@ -99,11 +100,10 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
             origins.push(aabb);
 
             let floors_in_dungeon = instance.total_floors();
-            total_floors_checked += floors_in_dungeon;
             floor_counts.insert(floors_in_dungeon);
             assert!(
-                (3..=20).contains(&floors_in_dungeon),
-                "{} should be a this-pass 3, 10 or 20 floor dungeon",
+                [3, 10, 20, 50, 200].contains(&floors_in_dungeon),
+                "{} should be a 3, 10, 20, 50 or 200 floor dungeon",
                 instance.def.name
             );
             assert!(
@@ -114,8 +114,16 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
             match floors_in_dungeon {
                 3 => assert_eq!(instance.def.size, DungeonSize::Small),
                 10 | 20 => assert_eq!(instance.def.size, DungeonSize::Medium),
+                50 => assert_eq!(instance.def.size, DungeonSize::Large),
+                200 => assert_eq!(instance.def.size, DungeonSize::Huge),
                 _ => {}
             }
+            if floors_in_dungeon > 20 {
+                // The 50 and 200 floor sizes have their own tests below; do not
+                // build the deep floors in this quick 3/10/20 floor pass.
+                continue;
+            }
+            total_floors_checked += floors_in_dungeon;
             assert_eq!(instance.boss().realm, instance.realm.name);
             assert_eq!(instance.entrance_pos, instance.origin + Vec2::new(-14, 0));
             assert_eq!(
@@ -454,12 +462,54 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
 
         assert_eq!(realms.len(), DUNGEON_COUNT);
         assert!(
-            floor_counts.contains(&3)
-                && floor_counts.contains(&10)
-                && floor_counts.contains(&20),
-            "seed {seed} should cover 3, 10 and 20 floor dungeons, got {floor_counts:?}"
+            [3, 10, 20, 50, 200]
+                .iter()
+                .all(|floors| floor_counts.contains(floors)),
+            "seed {seed} should cover 3, 10, 20, 50 and 200 floor dungeons, got {floor_counts:?}"
         );
-        assert_eq!(plan.markers().len(), DUNGEON_COUNT);
+        let markers = plan.markers();
+        assert_eq!(markers.len(), DUNGEON_COUNT);
+        for (marker, instance) in markers.iter().zip(&plan.dungeons) {
+            assert_eq!(marker.wpos, instance.entrance_pos.as_());
+            match marker.label.as_ref() {
+                Some(Content::Plain(text)) => {
+                    assert!(
+                        text.contains(dungeon_size_label(instance.def.size)),
+                        "marker label {text:?} must show the size"
+                    );
+                    assert!(
+                        text.contains(&format!("{} floors", instance.total_floors())),
+                        "marker label {text:?} must show the floor count"
+                    );
+                }
+                other => panic!("marker should have a plain label, got {other:?}"),
+            }
+        }
+        // Finding one entrance marks it once on the map.
+        let target = plan
+            .dungeons
+            .iter()
+            .find(|instance| instance.total_floors() == 200)
+            .expect("a huge dungeon per seed");
+        let mut discovery = DungeonDiscovery::new();
+        assert!(discovery.is_empty());
+        assert!(
+            discovery
+                .discover_near(&plan, target.entrance_pos + Vec2::new(400, 400), 8)
+                .is_empty()
+        );
+        assert_eq!(discovery.discover_near(&plan, target.entrance_pos, 8), vec![target.index]);
+        assert!(discovery.is_found(target));
+        assert!(discovery.discover_near(&plan, target.entrance_pos, 8).is_empty());
+        let found_markers = discovery.markers(&plan);
+        assert_eq!(found_markers.len(), 1);
+        match found_markers[0].label.as_ref() {
+            Some(Content::Plain(text)) => {
+                assert!(text.contains(dungeon_size_label(target.def.size)));
+                assert!(text.contains("200 floors"));
+            }
+            other => panic!("found marker should have a plain label, got {other:?}"),
+        }
     }
 
     assert_eq!(total_dungeons, DUNGEON_COUNT * TEST_SEEDS.len());
@@ -469,5 +519,299 @@ fn ten_dungeons_three_seeds_every_floor_is_a_real_room_with_stairs_chest_light_a
         total_dungeons,
         TEST_SEEDS.len(),
         total_floors_checked
+    );
+}
+
+#[test]
+fn fifty_floor_dungeons_three_seeds_have_mini_boss_loot_and_boss_on_floor_fifty() {
+    let mut instances_checked = 0usize;
+    let mut floors_checked = 0usize;
+    for seed in TEST_SEEDS {
+        let plan = plan_dungeons(seed, SPAWN);
+        let fifty: Vec<_> = plan
+            .dungeons
+            .iter()
+            .filter(|instance| instance.total_floors() == 50)
+            .collect();
+        assert!(!fifty.is_empty(), "seed {seed} must plan 50 floor dungeons");
+        let near_max = plan
+            .dungeons
+            .iter()
+            .filter(|instance| instance.total_floors() <= 20)
+            .map(|instance| instance.spawn_distance)
+            .fold(f32::MIN, f32::max);
+        let huge: Vec<_> = plan
+            .dungeons
+            .iter()
+            .filter(|instance| instance.total_floors() == 200)
+            .collect();
+        assert_eq!(huge.len(), 1, "seed {seed} must plan one 200 floor dungeon");
+        let huge_distance = huge[0].spawn_distance;
+        for instance in &fifty {
+            assert_eq!(instance.def.size, DungeonSize::Large);
+            assert!(
+                instance.spawn_distance >= near_max,
+                "50 floor dungeons belong to the farther lands"
+            );
+            assert!(huge_distance >= instance.spawn_distance);
+            assert_eq!(instance.boss().realm, instance.realm.name);
+
+            let mut prev_tier = 0u32;
+            let mut prev_milestone_tier = 0u32;
+            let mut prev_level = 0u16;
+            for floor in 1..=50 {
+                floors_checked += 1;
+                let floor_def = dungeon_floor(&instance.def, floor).expect("floor in range");
+                let layout = dungeon_floor_layout(instance, floor, SURFACE_Z)
+                    .expect("floor layout in range");
+                let floor_z = SURFACE_Z - DUNGEON_FLOOR_HEIGHT * floor as i32;
+                assert_eq!(layout.floor_z, floor_z);
+                assert!(
+                    (DUNGEON_ROOMS_MIN..=DUNGEON_ROOMS_MAX).contains(&floor_def.rooms),
+                    "{} floor {} room count out of range",
+                    instance.def.name,
+                    floor
+                );
+                assert_eq!(layout.rooms.len(), floor_def.rooms);
+                assert_eq!(layout.rooms[0].purpose, RoomPurpose::Entrance);
+                assert!(
+                    layout
+                        .rooms
+                        .iter()
+                        .all(|room| RoomPurpose::ALL.contains(&room.purpose))
+                );
+                if floor == 50 {
+                    assert_eq!(layout.rooms.last().unwrap().purpose, RoomPurpose::BossGate);
+                    assert!(layout.is_boss_floor);
+                    assert!(layout.has_big_chest);
+                } else {
+                    assert!(!layout.is_boss_floor);
+                    assert!(layout.big_chest_pos.is_none());
+                }
+                let blocks = floor_block_map(instance, floor, SURFACE_Z);
+                let mut glow_count = 0usize;
+                let mut chest_count = 0usize;
+                for block in blocks.values() {
+                    if matches!(block.kind(), BlockKind::GlowingRealmBlock | BlockKind::GlowingRock) {
+                        glow_count += 1;
+                    }
+                    if block.get_sprite().is_some_and(|sprite| {
+                        matches!(
+                            sprite,
+                            SpriteKind::DungeonChest0
+                                | SpriteKind::DungeonChest1
+                                | SpriteKind::DungeonChest2
+                                | SpriteKind::DungeonChest3
+                                | SpriteKind::DungeonChest4
+                                | SpriteKind::DungeonChest5
+                        )
+                    }) {
+                        chest_count += 1;
+                    }
+                }
+                assert!(glow_count >= floor_def.rooms, "floor {floor} needs light");
+                assert!(chest_count >= floor_def.rooms, "floor {floor} needs chests");
+                for room in &layout.rooms {
+                    assert!(asset_path(room.chest_table).is_file());
+                    let ceiling = Vec3::new(room.center.x, room.center.y, floor_z + 6);
+                    assert!(
+                        blocks.get(&ceiling).is_some_and(Block::is_solid),
+                        "floor {floor} room must have a solid ceiling"
+                    );
+                    let centre = Vec3::new(room.center.x, room.center.y, floor_z + 2);
+                    assert!(
+                        blocks.get(&centre).is_some_and(|b| b.kind().is_air()),
+                        "floor {floor} room centre must be air"
+                    );
+                }
+                assert_eq!(layout.stairs_up_blocks.len(), 13);
+                for step in &layout.stairs_up_blocks {
+                    assert!(blocks.get(step).is_some_and(Block::is_solid));
+                }
+                if floor < 50 {
+                    assert_eq!(layout.stairs_down_blocks.len(), 13);
+                    assert!(layout.stairs_down.is_some());
+                    for step in &layout.stairs_down_blocks {
+                        assert!(blocks.get(step).is_some_and(Block::is_solid));
+                    }
+                } else {
+                    assert!(layout.stairs_down.is_none());
+                }
+                let mini_bosses: Vec<_> = layout
+                    .spawns
+                    .iter()
+                    .filter(|spawn| spawn.kind == DungeonSpawnKind::MiniBoss)
+                    .collect();
+                if floor % DUNGEON_MINI_BOSS_EVERY == 0 {
+                    assert_eq!(mini_bosses.len(), 1, "mini-boss every tenth floor");
+                    assert!(mini_bosses[0].loot_table.is_some());
+                    assert!(layout.has_mini_boss);
+                } else {
+                    assert!(mini_bosses.is_empty());
+                }
+                let bosses: Vec<_> = layout
+                    .spawns
+                    .iter()
+                    .filter(|spawn| spawn.kind == DungeonSpawnKind::Boss)
+                    .collect();
+                if floor == 50 {
+                    assert_eq!(bosses.len(), 1);
+                    let boss = bosses[0];
+                    assert_eq!(boss.asset, instance.boss().entity_config);
+                    assert!(asset_path(instance.boss().loot_table).is_file());
+                    let big = blocks
+                        .get(&layout.big_chest_pos.expect("big chest on floor 50"))
+                        .copied()
+                        .expect("big chest block");
+                    assert_eq!(big.get_sprite(), Some(SpriteKind::DungeonChest5));
+                } else {
+                    assert!(bosses.is_empty());
+                }
+                let depth = dungeon_depth_scaling(&instance.def, floor);
+                assert!(depth.mob_level >= prev_level);
+                prev_level = depth.mob_level;
+                let loot = dungeon_loot_scaling(&instance.def, floor);
+                assert_eq!(loot.tier, dungeon_loot_tier(floor));
+                assert!(loot.tier >= prev_tier, "loot tier must not drop on the way down");
+                prev_tier = loot.tier;
+                if floor % DUNGEON_MINI_BOSS_EVERY == 0 {
+                    assert!(
+                        loot.tier > prev_milestone_tier,
+                        "loot tier must rise every ten floors, at floor {floor}"
+                    );
+                    prev_milestone_tier = loot.tier;
+                }
+            }
+            instances_checked += 1;
+        }
+    }
+    assert!(instances_checked >= TEST_SEEDS.len());
+    eprintln!(
+        "fifty_floor_dungeons={} floors_checked={}",
+        instances_checked, floors_checked
+    );
+}
+
+#[test]
+fn two_hundred_floor_dungeon_builds_first_five_floors_on_demand_and_leaves_rest_unbuilt() {
+    let plan = plan_dungeons(DEFAULT_WORLD_SEED, SPAWN);
+    let huge = plan
+        .dungeons
+        .iter()
+        .find(|instance| instance.total_floors() == 200)
+        .expect("one huge 200 floor dungeon");
+    assert_eq!(huge.def.size, DungeonSize::Huge);
+    let max_other = plan
+        .dungeons
+        .iter()
+        .filter(|instance| instance.def.id != huge.def.id)
+        .map(|instance| instance.spawn_distance)
+        .fold(f32::MIN, f32::max);
+    assert!(
+        huge.spawn_distance >= max_other,
+        "the 200 floor dungeon belongs to the farthest land"
+    );
+    let index = huge.index;
+    assert_eq!(plan.dungeons[index].def.id, huge.def.id);
+
+    let surface_z = 256;
+    let mut loader = DungeonFloorLoader::new(&plan);
+    assert_eq!(loader.loaded_floors_for(index), 0);
+    assert_eq!(loader.total_loaded_floors(), 0);
+
+    let first_anchor = DungeonFloorLoader::stair_anchor(huge, 1, surface_z);
+    let far = Vec3::new(
+        huge.entrance_pos.x + 500,
+        huge.entrance_pos.y + 500,
+        first_anchor.z,
+    );
+    assert!(loader.ensure_near(&plan, index, surface_z, far).is_empty());
+    assert_eq!(loader.total_loaded_floors(), 0);
+
+    // Standing on floor 1's stairs builds floor 1 only, not floor 2.
+    let first = loader.ensure_near(&plan, index, surface_z, first_anchor);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].floor, 1);
+    assert_eq!(first[0].dungeon_index, index);
+    assert!(first[0].blocks > 0 && first[0].blocks < 100_000);
+    assert!(loader.is_loaded(index, 1));
+    assert!(!loader.is_loaded(index, 2));
+    assert!(!DungeonFloorLoader::is_player_near_stairs(
+        huge, 2, surface_z, first_anchor
+    ));
+    assert!(loader.ensure_near(&plan, index, surface_z, first_anchor).is_empty());
+    let mut built_blocks = first[0].blocks;
+
+    // Walk down floors 2 through 5. Each floor builds once, on demand.
+    for floor in 2..=5 {
+        let anchor = DungeonFloorLoader::stair_anchor(huge, floor, surface_z);
+        let events = loader.ensure_near(&plan, index, surface_z, anchor);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].floor, floor);
+        built_blocks += events[0].blocks;
+        assert_eq!(loader.loaded_floors_for(index), floor);
+        assert!(loader.ensure_near(&plan, index, surface_z, anchor).is_empty());
+    }
+    assert_eq!(loader.loaded_floor_numbers(index), vec![1, 2, 3, 4, 5]);
+    assert_eq!(loader.loaded_floors_for(index), 5);
+    assert_eq!(loader.total_loaded_floors(), 5);
+    assert_eq!(loader.peak_loaded_floors(), 5);
+    assert_eq!(loader.build_calls(), 5);
+    assert_eq!(loader.unbuilt_floors(&plan, index), 195);
+    assert_eq!(loader.loaded_blocks(), built_blocks);
+    assert!(
+        loader.loaded_blocks() > 0 && loader.loaded_blocks() < 500_000,
+        "five floors must stay small in memory, got {} block writes",
+        loader.loaded_blocks()
+    );
+    assert!(!loader.is_loaded(index, 6));
+    assert!(!loader.is_loaded(index, 200));
+    assert!(
+        loader
+            .ensure_near(
+                &plan,
+                index,
+                surface_z,
+                DungeonFloorLoader::stair_anchor(huge, 5, surface_z)
+            )
+            .is_empty(),
+        "standing on floor 5 must not build floor 6"
+    );
+
+    // Deep floor metadata stays O(1) and keeps the every-tenth-floor rules.
+    let mut prev_tier = 0u32;
+    for floor in (10..=200).step_by(10) {
+        let layout = dungeon_floor_layout(huge, floor, surface_z).expect("floor in range");
+        assert!(layout.has_mini_boss, "floor {floor} must have a mini-boss");
+        assert_eq!(
+            layout
+                .spawns
+                .iter()
+                .filter(|spawn| spawn.kind == DungeonSpawnKind::MiniBoss)
+                .count(),
+            1
+        );
+        let tier = dungeon_loot_tier(floor);
+        assert!(tier > prev_tier, "loot tier must rise every ten floors");
+        prev_tier = tier;
+        if floor == 200 {
+            assert!(layout.is_boss_floor);
+            assert!(layout.has_big_chest);
+            assert_eq!(
+                layout
+                    .spawns
+                    .iter()
+                    .filter(|spawn| spawn.kind == DungeonSpawnKind::Boss)
+                    .count(),
+                1
+            );
+        }
+    }
+    assert_eq!(dungeon_loot_tier(200), 21);
+    eprintln!(
+        "huge_floors=200 loaded={} unbuilt={} block_writes={}",
+        loader.loaded_floors_for(index),
+        loader.unbuilt_floors(&plan, index),
+        loader.loaded_blocks()
     );
 }
