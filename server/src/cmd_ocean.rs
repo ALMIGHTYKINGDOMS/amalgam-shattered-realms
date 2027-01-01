@@ -375,18 +375,32 @@ pub fn handle_trophy(
     _action: &ServerChatCommand,
 ) -> CmdResult<()> {
     let uid = uid_of(server, target)?;
-    let state = server.state.ecs().read_resource::<OceanState>();
-    let Some(runtime) = state.player(uid) else {
+    let lines: Option<Vec<String>> = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        state.player(uid).map(|runtime| {
+            let mut list: Vec<&Catch> = runtime.trophies.all();
+            list.sort_by(|a, b| {
+                b.weight_kg
+                    .partial_cmp(&a.weight_kg)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+            list.into_iter()
+                .map(|c| {
+                    format!(
+                        "{} {:.1} kg{}",
+                        c.species.replace('_', " "),
+                        c.weight_kg,
+                        if c.trophy { " [TROPHY]" } else { "" }
+                    )
+                })
+                .collect()
+        })
+    };
+    let Some(lines) = lines else {
         reply(server, client, "Trophy record: no catches yet.".to_string());
         return Ok(());
     };
-    let mut list: Vec<&Catch> = runtime.trophies.all();
-    list.sort_by(|a, b| {
-        b.weight_kg
-            .partial_cmp(&a.weight_kg)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    if list.is_empty() {
+    if lines.is_empty() {
         reply(
             server,
             client,
@@ -394,23 +408,12 @@ pub fn handle_trophy(
         );
         return Ok(());
     }
-    let lines: Vec<String> = list
-        .iter()
-        .map(|c| {
-            format!(
-                "{} {:.1} kg{}",
-                c.species.replace('_', " "),
-                c.weight_kg,
-                if c.trophy { " [TROPHY]" } else { "" }
-            )
-        })
-        .collect();
     reply(
         server,
         client,
         format!(
             "Trophy record ({} species): {}",
-            list.len(),
+            lines.len(),
             lines.join(", ")
         ),
     );
@@ -462,14 +465,14 @@ pub fn handle_cook(
     let (ability_map, msm) = {
         let ecs = server.state.ecs();
         (
-            ecs.read_resource::<AbilityMap>().clone(),
-            ecs.read_resource::<MaterialStatManifest>().clone(),
+            (&*ecs.read_resource::<AbilityMap>()).clone(),
+            (&*ecs.read_resource::<MaterialStatManifest>()).clone(),
         )
     };
     {
         let ecs = server.state.ecs();
-        let inv = ecs
-            .read_storage::<Inventory>()
+        let inventories = ecs.read_storage::<Inventory>();
+        let inv = inventories
             .get(target)
             .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
         for (id, need) in recipe.inputs {
@@ -485,7 +488,7 @@ pub fn handle_cook(
     }
     {
         let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
-        let inv = storages
+        let mut inv = storages
             .get_mut(target)
             .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
         for (id, need) in recipe.inputs {
@@ -699,15 +702,16 @@ pub fn handle_use(
         let (ability_map, msm) = {
             let ecs = server.state.ecs();
             (
-                ecs.read_resource::<AbilityMap>().clone(),
-                ecs.read_resource::<MaterialStatManifest>().clone(),
+                (&*ecs.read_resource::<AbilityMap>()).clone(),
+                (&*ecs.read_resource::<MaterialStatManifest>()).clone(),
             )
         };
-        let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
-        if let Some(mut inv) = storages.get_mut(target) {
-            take_items(&mut inv, "common.items.ocean.dive_finds.cell_key", 1, &ability_map, &msm);
+        {
+            let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+            if let Some(mut inv) = storages.get_mut(target) {
+                take_items(&mut inv, "common.items.ocean.dive_finds.cell_key", 1, &ability_map, &msm);
+            }
         }
-        let _ = cell;
         reply(server, client, "You unlock the prison cell with the Drowned Cell Key.");
         return Ok(());
     }
@@ -759,9 +763,11 @@ pub fn handle_use(
         if given.is_empty() {
             return Err(Content::Plain("Your inventory is full.".to_string()));
         }
-        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
-        state.opened_chests.insert(key);
-        state.save();
+        {
+            let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+            state.opened_chests.insert(key);
+            state.save();
+        }
         reply(
             server,
             client,
