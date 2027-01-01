@@ -23,7 +23,13 @@ The script is idempotent.
 from __future__ import annotations
 
 import hashlib
+import math
 import random
+import shutil
+import struct
+import subprocess
+import tempfile
+import wave
 from pathlib import Path
 
 from PIL import Image
@@ -35,6 +41,14 @@ OCEAN = COMMON / "ocean"
 ITEMS = COMMON / "items"
 LOOT = COMMON / "loot_tables" / "ocean"
 ENTITIES = COMMON / "entity" / "ocean"
+BOSS_ENTITIES = COMMON / "entity" / "ocean_bosses"
+BOSS_LOOT = COMMON / "loot_tables" / "ocean_bosses"
+BOSS_TEX = ASSETS / "voxygen" / "texture" / "ocean_bosses"
+BOSS_VOX = ASSETS / "voxygen" / "voxel" / "ocean_bosses"
+BOSS_ANIM = COMMON / "ocean_bosses" / "animations"
+BOSS_SFX = ASSETS / "voxygen" / "audio" / "sfx" / "ocean_bosses"
+MOB_ART = COMMON / "overworld_art" / "mob_art.ron"
+SFX_RON = ASSETS / "voxygen" / "audio" / "sfx.ron"
 TEX = ASSETS / "voxygen" / "texture" / "ocean"
 I18N = ASSETS / "voxygen" / "i18n"
 ITEM_I18N_MANIFEST = COMMON / "item_i18n_manifest.ron"
@@ -116,6 +130,61 @@ DROPS = [
     ("common.items.ocean.drops.drowned_guard_token", "Drowned Guard Token", "A corroded badge carried by a drowned guard.", "Moderate"),
     ("common.items.ocean.drops.drowned_relic", "Drowned Relic", "A salt-crusted relic from a drowned priest.", "High"),
     ("common.items.ocean.drops.guardian_core", "Guardian Core", "The still-beating core of a drowned guardian.", "Epic"),
+    ("common.items.ocean.drops.kraken_ink_sac", "Kraken Ink Sac", "A heavy ink sac from the Kraken. The ink still stains everything it touches.", "Epic"),
+    ("common.items.ocean.drops.leviathan_scale", "Leviathan Scale", "A palm-sized scale from the deep Leviathan.", "Epic"),
+    ("common.items.ocean.drops.megalodon_tooth", "Megalodon Tooth", "A huge fossil tooth from the Megalodon.", "Epic"),
+]
+
+# id, name, body, model dims, texture palette, loot drops, sounds, spawn rule, health, damage, scale
+OCEAN_BOSSES = [
+    {
+        "id": "kraken",
+        "name": "Kraken",
+        "body": "sandshark",
+        "scale": 3.2,
+        "health": 12000.0,
+        "damage": 74.0,
+        "spawn_rule": "open_sea_boat",
+        "drops": [
+            ("common.items.ocean.drops.kraken_ink_sac", 1, 2, 1.0),
+            ("common.items.ocean.drops.guardian_core", 1, 1, 0.5),
+            ("common.items.food.meat.fish_raw", 3, 6, 0.8),
+        ],
+        "sounds": ("kraken_roar", "kraken_splash", "kraken_death"),
+        "palette": ((78, 34, 92), (114, 48, 128), (42, 22, 58), (228, 180, 86)),
+    },
+    {
+        "id": "leviathan",
+        "name": "Leviathan",
+        "body": "sandshark",
+        "scale": 4.0,
+        "health": 16000.0,
+        "damage": 92.0,
+        "spawn_rule": "flooded_cave_or_sunken_city",
+        "drops": [
+            ("common.items.ocean.drops.leviathan_scale", 1, 3, 1.0),
+            ("common.items.ocean.drops.brine_crystal", 2, 4, 0.7),
+            ("common.items.ocean.drops.abyssal_ore", 1, 2, 0.6),
+        ],
+        "sounds": ("leviathan_call", "leviathan_wake", "leviathan_death"),
+        "palette": ((22, 74, 104), (32, 120, 148), (12, 42, 66), (120, 226, 214)),
+    },
+    {
+        "id": "megalodon",
+        "name": "Megalodon",
+        "body": "sandshark",
+        "scale": 2.6,
+        "health": 9000.0,
+        "damage": 68.0,
+        "spawn_rule": "reef_or_shallow_bay_blood",
+        "drops": [
+            ("common.items.ocean.drops.megalodon_tooth", 1, 2, 1.0),
+            ("common.items.ocean.drops.shark_tooth", 2, 3, 0.9),
+            ("common.items.food.meat.fish_raw", 3, 5, 0.9),
+        ],
+        "sounds": ("megalodon_roar", "megalodon_bite", "megalodon_death"),
+        "palette": ((74, 84, 94), (104, 116, 128), (32, 38, 48), (232, 232, 222)),
+    },
 ]
 
 TOOLS = [
@@ -285,6 +354,371 @@ def make_block_maps(block_id: str, base: tuple[int, int, int]):
         out = TEX / "blocks" / f"{block_id}_{map_name}.png"
         out.parent.mkdir(parents=True, exist_ok=True)
         img.save(out)
+
+
+# ---------------------------------------------------------------------------
+# Ocean boss assets: VOX models, textures, animations, 3D sounds
+# ---------------------------------------------------------------------------
+
+def write_vox(path: Path, voxels: dict[tuple[int, int, int], tuple[int, int, int]]):
+    """Write a standard MagicaVoxel VOX model with palette colours."""
+    if not voxels:
+        raise ValueError("empty vox model")
+    xs = [p[0] for p in voxels]
+    ys = [p[1] for p in voxels]
+    zs = [p[2] for p in voxels]
+    size = (max(xs) + 1, max(ys) + 1, max(zs) + 1)
+    uniq = []
+    for c in voxels.values():
+        if c not in uniq:
+            uniq.append(c)
+    uniq = uniq[:254]
+    idx = {c: i + 1 for i, c in enumerate(uniq)}
+    voxels = {p: idx[c] for p, c in voxels.items() if c in idx}
+
+    def chunk(cid, content, children=b""):
+        return cid + struct.pack("<ii", len(content), len(children)) + content + children
+
+    size_chunk = chunk(b"SIZE", struct.pack("<iii", *size))
+    xyzi = struct.pack("<i", len(voxels))
+    for (x, y, z), c in sorted(voxels.items()):
+        xyzi += struct.pack("<BBBB", x, y, z, c)
+    xyzi_chunk = chunk(b"XYZI", xyzi)
+    rgba = bytearray()
+    for i in range(256):
+        if i < len(uniq):
+            r, g, b = uniq[i]
+            rgba += struct.pack("<BBBB", r, g, b, 255)
+        else:
+            rgba += struct.pack("<BBBB", 0, 0, 0, 0)
+    rgba_chunk = chunk(b"RGBA", bytes(rgba))
+    main = chunk(b"MAIN", b"", size_chunk + xyzi_chunk + rgba_chunk)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"VOX " + struct.pack("<i", 150) + main)
+
+
+def ellipsoid(vox, cx, cy, cz, rx, ry, rz, color, step=1):
+    for x in range(max(0, int(cx - rx)), int(cx + rx) + 1, step):
+        for y in range(max(0, int(cy - ry)), int(cy + ry) + 1, step):
+            for z in range(max(0, int(cz - rz)), int(cz + rz) + 1, step):
+                if ((x - cx) / max(rx, 0.01)) ** 2 + ((y - cy) / max(ry, 0.01)) ** 2 + ((z - cz) / max(rz, 0.01)) ** 2 <= 1.0:
+                    vox[(x, y, z)] = color
+
+
+def make_boss_model(boss):
+    bid = boss["id"]
+    dark, mid, deep, glow = boss["palette"]
+    vox = {}
+    if bid == "kraken":
+        ellipsoid(vox, 24, 24, 30, 15, 12, 13, mid)
+        ellipsoid(vox, 24, 17, 25, 11, 8, 8, dark)
+        ellipsoid(vox, 24, 10, 25, 7, 5, 6, glow)
+        ellipsoid(vox, 19, 16, 29, 2, 2, 2, glow)
+        ellipsoid(vox, 29, 16, 29, 2, 2, 2, glow)
+        for arm in range(8):
+            ang = arm * math.tau / 8.0
+            for t in range(26):
+                f = t / 25.0
+                r = 12.0 + 15.0 * f
+                x = int(24 + math.cos(ang) * r * 0.9 + math.sin(f * 7.0 + arm) * 2.2)
+                y = int(24 + math.sin(ang) * r * 0.9 + math.cos(f * 6.0 + arm) * 2.2)
+                z = int(22 - 16.0 * f + math.sin(f * 9.0 + arm) * 2.0)
+                ellipsoid(vox, x, y, max(1, z), 1.9 - f, 1.9 - f, 1.9 - f, mid if arm % 2 == 0 else dark)
+                if t > 20:
+                    ellipsoid(vox, x, y, max(1, z), 1.0, 1.0, 1.0, glow)
+        ellipsoid(vox, 24, 7, 22, 3, 3, 2, glow)
+    elif bid == "leviathan":
+        for t in range(60):
+            f = t / 59.0
+            x = int(20 + math.sin(f * math.tau * 1.6) * 5.0)
+            y = 2 + t
+            z = int(16 + math.cos(f * math.tau * 1.2) * 2.0 - 4.0 * f)
+            r = 6.5 * (1.0 - 0.55 * f) + (1.8 if f > 0.85 else 0.0)
+            ellipsoid(vox, x, y, z, r, 2.2, r * 0.85, mid if t % 6 < 3 else dark)
+            if t % 10 == 0:
+                ellipsoid(vox, x, y, z + int(r), 1.2, 1.2, 2.0, glow)
+        ellipsoid(vox, 20, 58, 13, 7, 6, 5, dark)
+        ellipsoid(vox, 16, 61, 13, 2.4, 2.5, 2.4, deep)
+        ellipsoid(vox, 24, 61, 13, 2.4, 2.5, 2.4, deep)
+        ellipsoid(vox, 20, 63, 12, 4.0, 2.0, 1.6, glow)
+        for side in (-1, 1):
+            for i in range(10):
+                ellipsoid(vox, int(20 + side * (6 + i * 1.2)), 24, int(14 - i * 0.5), 1.5, 2.4, 1.2, glow if i > 6 else dark)
+        for side in (-1, 1):
+            for i in range(9):
+                ellipsoid(vox, int(24 + side * (4 + i * 1.6)), 3, int(10 + i * 0.4), 1.4, 2.2, 1.2, dark)
+    else:
+        for t in range(44):
+            f = t / 43.0
+            y = 2 + t
+            z = int(13 + math.sin(f * math.pi) * 2.0)
+            r = 8.5 * (1.0 - 0.65 * f) + (1.5 if f < 0.12 else 0.0)
+            ellipsoid(vox, 24, y, z, r, 2.4, r * 0.88, dark)
+            ellipsoid(vox, 24, y, z - int(r * 0.45), r * 0.82, 2.0, r * 0.45, mid)
+        ellipsoid(vox, 24, 46, 12, 5.5, 3.0, 4.0, dark)
+        ellipsoid(vox, 24, 47, 9, 4.5, 2.0, 1.5, deep)
+        for i in range(7):
+            ellipsoid(vox, 20 + i, 47, 9, 0.6, 0.8, 1.0, glow)
+        for i in range(10):
+            ellipsoid(vox, 24, 26 + i // 3, 22 + i, 1.0, 1.8, 1.2, dark)
+        for side in (-1, 1):
+            for i in range(11):
+                ellipsoid(vox, int(24 + side * (5 + i * 1.4)), 34 - i // 2, int(10 - i * 0.2), 1.2, 2.2, 0.9, dark)
+        for side in (-1, 1):
+            for i in range(10):
+                ellipsoid(vox, 24, 2, int(13 + side * (3 + i * 1.5)), 1.1, 2.2, 1.4, dark)
+        for g in range(4):
+            for z in range(10, 20):
+                x = 16 if z % 2 == 0 else 32
+                if (x, 38 + g, z) in vox:
+                    vox[(x, 38 + g, z)] = deep
+    write_vox(BOSS_VOX / f"{bid}.vox", vox)
+
+
+def make_boss_texture(boss):
+    bid = boss["id"]
+    dark, mid, deep, glow = boss["palette"]
+    rng = random.Random(hashlib.sha256(f"boss-texture:{bid}".encode()).hexdigest())
+    img = Image.new("RGBA", (256, 256), (255, 255, 255, 255))
+    px = img.load()
+    for y in range(256):
+        for x in range(256):
+            n = rng.randint(-35, 35)
+            if bid == "kraken":
+                ring = ((x - 128) ** 2 + (y - 128) ** 2) // 220 % 4
+                base = mid if ring % 2 == 0 else dark
+                if ring == 0:
+                    base = glow
+            elif bid == "leviathan":
+                scale = ((x // 16 + y // 12) % 2)
+                base = mid if scale else dark
+                if (x + y * 3) % 97 < 4:
+                    base = glow
+            else:
+                stripe = (y // 18) % 2
+                base = dark if stripe else mid
+                if x % 64 < 3 or y % 64 < 3:
+                    base = glow
+            px[x, y] = (clamp(base[0] + n), clamp(base[1] + n), clamp(base[2] + n), 255)
+    BOSS_TEX.mkdir(parents=True, exist_ok=True)
+    img.save(BOSS_TEX / f"{bid}.png")
+
+
+def write_boss_animation(boss):
+    bid = boss["id"]
+    if bid == "kraken":
+        clips = ["idle", "swim", "roar", "tentacle_wrap", "ink_cloud", "beak_strike", "death"]
+        bones = ["root", "head", "tentacle_a", "tentacle_b", "beak"]
+        durations = {"idle": 2.6, "swim": 1.8, "roar": 1.4, "tentacle_wrap": 2.0, "ink_cloud": 1.6, "beak_strike": 0.9, "death": 2.4}
+    elif bid == "leviathan":
+        clips = ["idle", "swim", "dive", "surface", "wake", "call", "death"]
+        bones = ["root", "head", "spine", "tail", "fin"]
+        durations = {"idle": 3.0, "swim": 1.6, "dive": 1.8, "surface": 1.5, "wake": 2.2, "call": 2.0, "death": 2.8}
+    else:
+        clips = ["idle", "swim", "circle", "bite", "frenzy", "death"]
+        bones = ["root", "head", "jaw", "tail", "fin"]
+        durations = {"idle": 2.2, "swim": 1.2, "circle": 3.0, "bite": 0.7, "frenzy": 1.8, "death": 2.0}
+    looped = {"idle", "swim", "wake", "circle"}
+    lines = [
+        f'// Generated ocean boss animation set for {bid}. Do not edit by hand.',
+        "(",
+        f'    family: "{bid}",',
+        f'    archetype: "{bid}",',
+        "    clips: [",
+    ]
+    for ci, clip in enumerate(clips):
+        dur = durations[clip]
+        lines += [
+            "        (",
+            f'            clip: "{clip}",',
+            f"            duration: {dur},",
+            f"            looped: {'true' if clip in looped else 'false'},",
+            "            keyframes: [",
+        ]
+        steps = 5
+        for k in range(steps):
+            t = dur * k / (steps - 1)
+            f = k / (steps - 1)
+            bone = bones[(ci + k) % len(bones)]
+            amp = 1.0 if clip in ("roar", "bite", "beak_strike") else 0.5
+            if clip == "death":
+                amp = 2.5
+            off_x = math.sin(f * math.tau + ci) * 1.2 * amp
+            off_y = math.sin(f * math.pi) * 2.4 * amp
+            off_z = math.cos(f * math.tau + ci) * 0.8 * amp
+            rot_x = math.sin(f * math.tau + ci) * 14.0 * amp
+            scale = 1.0 - (0.25 * f if clip == "death" else 0.0)
+            lines += [
+                "                (",
+                f"                    time: {round(t, 3)},",
+                f'                    bone: "{bone}",',
+                f"                    offset: ({round(off_x, 3)}, {round(off_y, 3)}, {round(off_z, 3)}),",
+                f"                    rotation: ({round(rot_x, 3)}, 0.0, 0.0),",
+                f"                    scale: ({round(scale, 3)}, {round(scale, 3)}, {round(scale, 3)}),",
+                "                ),",
+            ]
+        lines += ["            ],", "        ),"]
+    lines += ["    ],", ")", ""]
+    BOSS_ANIM.mkdir(parents=True, exist_ok=True)
+    write_lf(BOSS_ANIM / f"{bid}.ron", "\n".join(lines))
+
+
+def make_boss_sound(name: str):
+    """Synthesise a distinct 3D boss sound as OGG in the game sfx folder."""
+    rng = random.Random(hashlib.sha256(f"boss-sound:{name}".encode()).hexdigest())
+    rate = 22050
+    if "roar" in name or "call" in name or "death" in name:
+        dur = 1.8 if "death" not in name else 2.4
+    elif "splash" in name or "wake" in name:
+        dur = 1.5
+    else:
+        dur = 0.7
+    n = int(rate * dur)
+    base = {
+        "kraken_roar": 72.0, "kraken_splash": 140.0, "kraken_death": 48.0,
+        "leviathan_call": 42.0, "leviathan_wake": 96.0, "leviathan_death": 36.0,
+        "megalodon_roar": 110.0, "megalodon_bite": 180.0, "megalodon_death": 60.0,
+    }.get(name, 80.0)
+    samples = []
+    for i in range(n):
+        t = i / rate
+        f = base * (1.0 + 0.15 * math.sin(t * 2.2)) * (1.0 - 0.35 * t / dur)
+        env = min(1.0, t / 0.08) * min(1.0, (dur - t) / 0.4)
+        if "splash" in name or "wake" in name or "bite" in name:
+            val = (rng.random() * 2.0 - 1.0) * (0.55 + 0.45 * math.sin(t * 35.0))
+        else:
+            val = 0.6 * math.sin(2.0 * math.pi * f * t) + 0.25 * math.sin(2.0 * math.pi * f * 2.02 * t) + 0.15 * (rng.random() * 2.0 - 1.0)
+        samples.append(int(max(-1.0, min(1.0, val * env)) * 24000))
+    BOSS_SFX.mkdir(parents=True, exist_ok=True)
+    out = BOSS_SFX / f"{name}.ogg"
+    ffmpeg = shutil.which("ffmpeg")
+    with tempfile.TemporaryDirectory() as td:
+        wav_path = Path(td) / "sound.wav"
+        with wave.open(str(wav_path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(struct.pack("<" + "h" * len(samples), *samples))
+        if ffmpeg:
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path), "-c:a", "libvorbis", "-q:a", "4", str(out)], check=True)
+        else:
+            raw = wav_path.read_bytes()
+            out.write_bytes(raw)
+    return out
+
+
+def append_marker_section(path: Path, start: str, end: str, body_lines, close_char=None):
+    text = path.read_text(encoding="utf-8")
+    if start in text and end in text:
+        a = text.index(start)
+        b = text.index(end) + len(end)
+        if a > 0 and text[a - 1] == "\n":
+            a -= 1
+        text = text[:a] + text[b:]
+    block = "\n".join([start, *body_lines, end]) + "\n"
+    if close_char == "]":
+        # Insert inside the final list, before its closing bracket line.
+        insert_at = text.rfind(chr(10) + "    ],")
+        if insert_at == -1:
+            insert_at = text.rfind("]")
+        text = text[:insert_at + 1] + chr(10) + block + text[insert_at + 1:]
+    else:
+        insert_at = text.rfind(close_char)
+        text = text[:insert_at] + block + text[insert_at:]
+    path.write_text(text, encoding="utf-8")
+
+
+def write_ocean_bosses():
+    boss_lines = []
+    art_lines = []
+    sfx_lines = []
+    for boss in OCEAN_BOSSES:
+        bid = boss["id"]
+        entity_id = f"common.entity.ocean_bosses.{bid}"
+        loot_id = f"common.loot_tables.ocean_bosses.{bid}"
+        make_boss_model(boss)
+        make_boss_texture(boss)
+        write_boss_animation(boss)
+        sounds = boss["sounds"]
+        for snd in sounds:
+            make_boss_sound(snd)
+        write_lf(
+            BOSS_ENTITIES / f"{bid}.ron",
+            "#![enable(implicit_some)]\n(\n"
+            f'    name: Translate("hud-boss-{bid}-name"),\n'
+            f'    body: RandomWith({ron_str(boss["body"])}),\n'
+            "    alignment: Alignment(Enemy),\n"
+            f"    loot: LootTable({ron_str(loot_id)}),\n"
+            "    inventory: (\n        loadout: FromBody,\n    ),\n"
+            f"    scale: {boss['scale']},\n"
+            "    meta: [],\n)\n",
+        )
+        entries = []
+        for (iid, lo, hi, chance) in boss["drops"]:
+            entries.append(
+                "        Lottery([\n"
+                f"            ({chance}, MultiDrop(Item({ron_str(iid)}), {lo}, {hi})),\n"
+                f"            ({round(1.0 - chance, 3)}, Nothing),\n"
+                "        ]),"
+            )
+        write_lf(
+            loot_path(loot_id),
+            "[\n    (1.0, All([\n" + "\n".join(entries) + "\n    ])),\n]\n",
+        )
+        sound_specs = [f"voxygen.audio.sfx.ocean_bosses.{snd}" for snd in sounds]
+        boss_lines.append(
+            "    (\n"
+            f"        id: {ron_str(bid)},\n"
+            f"        name: {ron_str(boss['name'])},\n"
+            f"        entity: {ron_str(entity_id)},\n"
+            f"        body: {ron_str(boss['body'])},\n"
+            f"        model: {ron_str('assets/voxygen/voxel/ocean_bosses/' + bid + '.vox')},\n"
+            f"        texture: {ron_str('assets/voxygen/texture/ocean_bosses/' + bid + '.png')},\n"
+            f"        animation: {ron_str('assets/common/ocean_bosses/animations/' + bid + '.ron')},\n"
+            f"        loot_table: {ron_str(loot_id)},\n"
+            "        drops: [" + ", ".join(ron_str(d[0]) for d in boss["drops"]) + "],\n"
+            f"        roar_sound: {ron_str(sound_specs[0])},\n"
+            f"        splash_sound: {ron_str(sound_specs[1])},\n"
+            f"        death_sound: {ron_str(sound_specs[2])},\n"
+            f"        spawn_rule: {ron_str(boss['spawn_rule'])},\n"
+            f"        health: {boss['health']},\n"
+            f"        damage: {boss['damage']},\n"
+            f"        scale: {boss['scale']},\n"
+            "    ),"
+        )
+        art_lines += [
+            "        (",
+            f'            id: "{bid}",',
+            f'            name: "{boss["name"]}",',
+            f'            body: "{boss["body"]}",',
+            '            group: "ocean_bosses",',
+            f'            archetype: "{bid}",',
+            f'            model: "assets/voxygen/voxel/ocean_bosses/{bid}.vox",',
+            f'            texture: "assets/voxygen/texture/ocean_bosses/{bid}.png",',
+            f'            animation: "assets/common/ocean_bosses/animations/{bid}.ron",',
+            '            sound_family: "giant",',
+            f'            loot_table: "{loot_id}",',
+            "        ),",
+        ]
+        for event, snd in zip(("Roar", "Splash", "Death"), sound_specs):
+            variant = f"OceanBoss{boss['name'].replace(' ', '')}{event}"
+            sfx_lines += [
+                f"    {variant}: (",
+                "        files: [",
+                f'            "{snd}",',
+                "        ],",
+                "        threshold: 0.0,",
+                "        subtitle: None,",
+                "    ),",
+            ]
+    write_lf(
+        OCEAN / "ocean_bosses.ron",
+        "// Generated by scripts/generate_ocean.py. Do not edit by hand.\n(\n    bosses: [\n"
+        + "\n".join(boss_lines)
+        + "\n    ],\n)\n",
+    )
+    append_marker_section(MOB_ART, "    // >>> OCEAN_DEEP_BOSSES", "    // <<< OCEAN_DEEP_BOSSES", art_lines, close_char="]")
+    append_marker_section(SFX_RON, "    // >>> OCEAN_DEEP_BOSSES", "    // <<< OCEAN_DEEP_BOSSES", sfx_lines, close_char="}")
 
 
 # ---------------------------------------------------------------------------
@@ -551,7 +985,8 @@ def write_all():
 
     replace_marker_section(ITEM_I18N_MANIFEST, i18n_body)
     replace_marker_section(ITEM_IMAGE_MANIFEST, image_body)
-    print(f"Ocean content generated: {len(BLOCKS)} blocks, {len(DROPS)} drops, {len(MOBS)} mobs, {len(CITIES)} cities, {len(BOATS)} boats")
+    write_ocean_bosses()
+    print(f"Ocean content generated: {len(BLOCKS)} blocks, {len(DROPS)} drops, {len(MOBS)} mobs, {len(CITIES)} cities, {len(BOATS)} boats, {len(OCEAN_BOSSES)} bosses")
 
 
 def replace_marker_section(path: Path, body_lines):

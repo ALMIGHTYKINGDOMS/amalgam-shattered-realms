@@ -463,6 +463,30 @@ impl Civs {
                 }))
             });
         }
+        // Guarantee one drowned coastal city and one deeper abyssal city on
+        // every world. Their sites render rooms, chests and mob spawns into the
+        // live terrain.
+        for kind in [SiteKind::SunkenCity, SiteKind::AbyssalCity] {
+            let already = this.sites().any(|site| site.kind == kind);
+            if !already {
+                let world_dims = ctx.sim.get_aabr();
+                let placed = find_site_loc(
+                    &mut ctx,
+                    &ProximityRequirementsBuilder::new()
+                        .avoid_all_of(this.chapel_site_enemies(), 40)
+                        .finalize(&world_dims),
+                    &kind,
+                );
+                if let Some(loc) = placed {
+                    this.establish_site(&mut ctx.reseed(), loc, |place| Site {
+                        kind,
+                        center: loc,
+                        place,
+                        site_tmp: None,
+                    });
+                }
+            }
+        }
         drop(guard);
 
         // Tick
@@ -561,7 +585,19 @@ impl Civs {
                     },
                     SiteKind::ChapelSite => {
                         WorldSite::generate_chapel_site(&Land::from_sim(ctx.sim), &mut rng, wpos)
-                    },
+                    }
+                    SiteKind::SunkenCity => WorldSite::generate_ocean_city(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
+                        "sunken_city",
+                    ),
+                    SiteKind::AbyssalCity => WorldSite::generate_ocean_city(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
+                        "abyssal_city",
+                    ),
                     SiteKind::Terracotta => WorldSite::generate_terracotta(
                         &Land::from_sim(ctx.sim),
                         index_ref,
@@ -1870,6 +1906,14 @@ impl SiteKind {
                     matches!(chunk.get_biome(), BiomeKind::Ocean)
                         && CONFIG.sea_level < chunk.alt + 1.0
                 },
+                SiteKind::SunkenCity => {
+                    matches!(chunk.get_biome(), BiomeKind::Ocean)
+                        && (10.0..26.0).contains(&(CONFIG.sea_level - chunk.alt))
+                },
+                SiteKind::AbyssalCity => {
+                    matches!(chunk.get_biome(), BiomeKind::Ocean)
+                        && (CONFIG.sea_level - chunk.alt) >= 26.0
+                },
                 SiteKind::Terracotta => {
                     (0.9..1.0).contains(&chunk.temp)
                         && on_land()
@@ -1923,6 +1967,8 @@ impl Site {
             SiteKind::Adlet
                 | SiteKind::Gnarling
                 | SiteKind::ChapelSite
+                | SiteKind::SunkenCity
+                | SiteKind::AbyssalCity
                 | SiteKind::Terracotta
                 | SiteKind::Haniwa
                 | SiteKind::Myrmidon

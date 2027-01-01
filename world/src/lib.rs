@@ -99,6 +99,15 @@ pub enum WorldGenerateStage {
     SpotGeneration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OceanCitySite {
+    pub city_id: &'static str,
+    pub kind: SiteKind,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+    pub depth_below_sea: Option<f32>,
+}
+
 pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
@@ -223,6 +232,37 @@ impl World {
     }
 
     pub fn dungeons(&self) -> &layer::dungeons::DungeonPlan { &self.dungeons }
+
+    /// Sunken ocean cities placed on this world. Each entry has the site
+    /// center in world blocks, the chunk depth and the city id.
+    pub fn ocean_cities(&self) -> Vec<OceanCitySite> {
+        self.civs
+            .sites()
+            .filter_map(|site| {
+                let city_id = match site.kind {
+                    SiteKind::SunkenCity => "sunken_city",
+                    SiteKind::AbyssalCity => "abyssal_city",
+                    _ => return None,
+                };
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let depth_below_sea = self
+                    .sim
+                    .get(site.center)
+                    .map(|chunk| CONFIG.sea_level - chunk.alt);
+                Some(OceanCitySite {
+                    city_id,
+                    kind: site.kind,
+                    chunk: site.center,
+                    wpos,
+                    depth_below_sea,
+                })
+            })
+            .collect()
+    }
 
     pub fn tick(&self, _dt: Duration) {
         // TODO

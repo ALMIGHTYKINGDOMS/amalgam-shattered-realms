@@ -1172,11 +1172,16 @@ fn entity_belongs_to_hearthwake(entity: &EntityInfo) -> bool {
 /// to the nearest land biome's realm block. This catches base terrain, trees,
 /// overworld feature blocks and boss arena boards on the realm palette. Also
 /// drops stray overworld creatures from the realm's entity spawn list.
+fn spawn_strays_into_hearthwake(entity: &EntityInfo) -> bool {
+    let wpos2d = entity.pos.xy().map(|e| e.floor() as i32);
+    hearthwake_contains(wpos2d) && !entity_belongs_to_hearthwake(entity)
+}
+
 pub fn apply_hearthwake_cleanup_to(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>) {
     canvas.entity_spawns.retain_mut(|spawn| match spawn {
-        EntitySpawn::Entity(entity) => entity_belongs_to_hearthwake(entity.as_ref()),
+        EntitySpawn::Entity(entity) => !spawn_strays_into_hearthwake(entity.as_ref()),
         EntitySpawn::Group(group) => {
-            group.retain(entity_belongs_to_hearthwake);
+            group.retain(|entity| !spawn_strays_into_hearthwake(entity));
             !group.is_empty()
         }
     });

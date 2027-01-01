@@ -592,6 +592,10 @@ pub fn all_boats() -> &'static [BoatDef] {
     })
 }
 
+pub fn ocean_bosses_boss(id: &str) -> Option<&'static crate::ocean_bosses::OceanBossDef> {
+    crate::ocean_bosses::boss_by_id(id)
+}
+
 pub fn boat_by_item_id(item_id: &str) -> Option<&'static BoatDef> {
     all_boats().iter().find(|boat| boat.item_id == item_id)
 }
@@ -663,6 +667,207 @@ pub fn place_boat(item_id: &str, surface: Vec3<f32>, water_depth: f32) -> Option
         ori: comp_ori::Ori::default(),
         seats,
     })
+}
+
+// ---------------------------------------------------------------------------
+// Boat handling: seats, oars, sail, hull, sinking and dock repair
+// ---------------------------------------------------------------------------
+
+pub const ROWBOAT_HULL: f32 = 260.0;
+pub const FISHING_BOAT_HULL: f32 = 420.0;
+pub const ROUGH_WATER_DAMAGE_PER_SEC: f32 = 5.5;
+pub const ROUGH_WATER_THRESHOLD: f32 = 0.65;
+pub const DOCK_REPAIR_PER_SEC: f32 = 35.0;
+pub const DOCK_REPAIR_RANGE: f32 = 10.0;
+pub const BOAT_SINK_SECONDS: f32 = 4.0;
+pub const OAR_SPEED: f32 = 2.8;
+pub const SAIL_SPEED: f32 = 5.2;
+pub const BOAT_TURN_RATE: f32 = 0.9;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoatInput {
+    /// Forward (+) or reverse (-) in `[-1, 1]`.
+    pub throttle: f32,
+    /// Left (-) or right (+) rudder in `[-1, 1]`.
+    pub rudder: f32,
+    /// True while at least one seat holds a crew member.
+    pub crewed: bool,
+    /// True when the crew rows with oars.
+    pub oars: bool,
+    /// True when the sail is raised (only boats with a sail).
+    pub sail: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoatHull {
+    pub hull: f32,
+    pub max_hull: f32,
+    pub sinking: bool,
+    pub sunk_time: f32,
+    pub base_speed: f32,
+    pub has_oars: bool,
+    pub has_sail: bool,
+    pub seats: usize,
+}
+
+impl BoatHull {
+    pub fn new(def: &BoatDef) -> Self {
+        let max_hull = if def.sail {
+            FISHING_BOAT_HULL
+        } else {
+            ROWBOAT_HULL
+        };
+        Self {
+            hull: max_hull,
+            max_hull,
+            sinking: false,
+            sunk_time: 0.0,
+            base_speed: if def.sail { SAIL_SPEED } else { OAR_SPEED },
+            has_oars: def.oars,
+            has_sail: def.sail,
+            seats: def.seats as usize,
+        }
+    }
+
+    pub fn for_ship(ship: ship::Body) -> Self {
+        let def = all_boats()
+            .iter()
+            .find(|boat| boat.ship.body() == ship)
+            .expect("ocean boat row for ship body");
+        Self::new(def)
+    }
+
+    pub fn fraction(&self) -> f32 {
+        if self.max_hull <= 0.0 {
+            0.0
+        } else {
+            (self.hull / self.max_hull).clamp(0.0, 1.0)
+        }
+    }
+
+    pub fn is_sunk(&self) -> bool { self.sinking && self.sunk_time >= BOAT_SINK_SECONDS }
+
+    pub fn can_move(&self) -> bool { !self.sinking && self.hull > 0.0 }
+
+    /// Take hull damage. Returns true when this hit starts the sinking.
+    pub fn damage(&mut self, amount: f32) -> bool {
+        if amount <= 0.0 || self.sinking {
+            return false;
+        }
+        self.hull = (self.hull - amount).max(0.0);
+        if self.hull <= 0.0 {
+            self.sinking = true;
+            self.sunk_time = 0.0;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Take damage from rough water when waves exceed the safe threshold.
+    pub fn rough_water(&mut self, roughness: f32, dt: f32) -> f32 {
+        if roughness <= ROUGH_WATER_THRESHOLD || !self.can_move() {
+            return 0.0;
+        }
+        let damage = ROUGH_WATER_DAMAGE_PER_SEC
+            * (roughness - ROUGH_WATER_THRESHOLD)
+            * dt.max(0.0);
+        self.damage(damage);
+        damage
+    }
+
+    /// Advance sinking. Once `BOAT_SINK_SECONDS` pass the boat is sunk.
+    pub fn tick_sinking(&mut self, dt: f32) {
+        if self.sinking && !self.is_sunk() {
+            self.sunk_time = (self.sunk_time + dt.max(0.0)).min(BOAT_SINK_SECONDS);
+        }
+    }
+
+    /// Repair at a dock. Repairs faster while the boat is not sinking and
+    /// clears the sinking state once the hull is above zero.
+    pub fn repair(&mut self, near_dock: bool, dt: f32) -> f32 {
+        if !near_dock || self.hull >= self.max_hull || dt <= 0.0 {
+            return 0.0;
+        }
+        let before = self.hull;
+        self.hull = (self.hull + DOCK_REPAIR_PER_SEC * dt).min(self.max_hull);
+        if self.hull > 0.0 {
+            self.sinking = false;
+            self.sunk_time = 0.0;
+        }
+        self.hull - before
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoatStep {
+    /// Forward acceleration in blocks per second squared.
+    pub accel: f32,
+    /// Turn rate in radians per second.
+    pub turn: f32,
+    /// Hull damage taken from rough water this step.
+    pub hull_damage: f32,
+    /// True when the boat started sinking this step.
+    pub started_sinking: bool,
+}
+
+impl Default for BoatStep {
+    fn default() -> Self {
+        Self {
+            accel: 0.0,
+            turn: 0.0,
+            hull_damage: 0.0,
+            started_sinking: false,
+        }
+    }
+}
+
+/// Step one boat. Seats must hold crew before oars or sail can push the ship.
+/// Oars give a steady push; a sail gives more speed with a good wind.
+pub fn step_boat(
+    hull: &mut BoatHull,
+    input: BoatInput,
+    wind: Vec3<f32>,
+    forward: Vec3<f32>,
+    roughness: f32,
+    near_dock: bool,
+    dt: f32,
+) -> BoatStep {
+    let dt = dt.clamp(0.0, 1.0);
+    let mut step = BoatStep::default();
+    let was_sinking = hull.sinking;
+    let roughness_damage = hull.rough_water(roughness, dt);
+    step.hull_damage = roughness_damage;
+    step.started_sinking = !was_sinking && hull.sinking;
+    hull.tick_sinking(dt);
+    if near_dock {
+        hull.repair(true, dt);
+    }
+    if !hull.can_move() || !input.crewed || dt <= 0.0 {
+        return step;
+    }
+    let throttle = input.throttle.clamp(-1.0, 1.0);
+    let mut push = 0.0;
+    if input.oars && hull.has_oars {
+        push += OAR_SPEED * 0.65;
+    }
+    if input.sail && hull.has_sail {
+        let wind_dir = wind.xy().normalized();
+        let boat_dir = forward.xy().normalized();
+        let wind_bonus = if wind_dir.magnitude_squared() > 0.0 && boat_dir.magnitude_squared() > 0.0 {
+            // Wind from behind gives full power; head wind gives half power.
+            0.65 + 0.35 * wind_dir.dot(boat_dir).clamp(-1.0, 1.0)
+        } else {
+            1.0
+        };
+        push += hull.base_speed * wind_bonus;
+    }
+    if push <= 0.0 {
+        return step;
+    }
+    step.accel = push * throttle;
+    step.turn = input.rudder.clamp(-1.0, 1.0) * BOAT_TURN_RATE * (0.35 + 0.65 * throttle.abs());
+    step
 }
 
 // ---------------------------------------------------------------------------
@@ -1294,5 +1499,97 @@ mod tests {
         for id in [ROWBOAT_ITEM_ID, FISHING_BOAT_ITEM_ID, DIVING_BELL_ITEM_ID] {
             assert!(recipes.contains(id), "missing recipe for {id}");
         }
+    }
+
+    #[test]
+    fn boats_move_with_oars_and_sail_take_hull_damage_sink_and_repair_at_dock() {
+        let rowboat = boat_by_item_id(ROWBOAT_ITEM_ID).unwrap();
+        let fishing_boat = boat_by_item_id(FISHING_BOAT_ITEM_ID).unwrap();
+        let wind = Vec3::new(0.0, 1.0, 0.0);
+        let forward = Vec3::new(0.0, 1.0, 0.0);
+
+        // No crew in the seats: oars and sail cannot move the boat.
+        let mut hull = BoatHull::new(fishing_boat);
+        let idle = step_boat(
+            &mut hull,
+            BoatInput { throttle: 1.0, rudder: 0.0, crewed: false, oars: true, sail: true },
+            wind,
+            forward,
+            0.0,
+            false,
+            1.0,
+        );
+        assert_eq!(idle.accel, 0.0, "an empty boat cannot move");
+
+        // Crewed rowboat: oars move the boat and the rudder turns it.
+        let mut row_hull = BoatHull::new(rowboat);
+        let rowed = step_boat(
+            &mut row_hull,
+            BoatInput { throttle: 1.0, rudder: 0.5, crewed: true, oars: true, sail: false },
+            wind,
+            forward,
+            0.0,
+            false,
+            1.0,
+        );
+        assert!(rowed.accel > 0.0, "oars move a crewed rowboat");
+        assert!(rowed.turn > 0.0, "rudder turns the boat");
+        assert_eq!(rowed.hull_damage, 0.0);
+
+        // Crewed fishing boat: sail gives more speed than oars alone.
+        let mut sail_hull = BoatHull::new(fishing_boat);
+        let sailed = step_boat(
+            &mut sail_hull,
+            BoatInput { throttle: 1.0, rudder: 0.0, crewed: true, oars: false, sail: true },
+            wind,
+            forward,
+            0.0,
+            false,
+            1.0,
+        );
+        assert!(sailed.accel > rowed.accel, "sail gives more speed than oars");
+
+        // Rough water damages the hull until the boat sinks.
+        let mut rough = BoatHull::new(rowboat);
+        let mut started = false;
+        for _ in 0..600 {
+            let step = step_boat(
+                &mut rough,
+                BoatInput { throttle: 0.0, rudder: 0.0, crewed: true, oars: false, sail: false },
+                wind,
+                forward,
+                1.0,
+                false,
+                0.5,
+            );
+            started |= step.started_sinking;
+        }
+        assert!(started, "rough water sinks a damaged boat");
+        assert!(rough.sinking);
+        rough.tick_sinking(BOAT_SINK_SECONDS);
+        assert!(rough.is_sunk());
+        let stuck = step_boat(
+            &mut rough,
+            BoatInput { throttle: 1.0, rudder: 0.0, crewed: true, oars: true, sail: true },
+            wind,
+            forward,
+            0.0,
+            false,
+            1.0,
+        );
+        assert_eq!(stuck.accel, 0.0, "a sunk boat cannot move");
+
+        // Boss damage: an empty hull goes down, then a dock repairs it.
+        let mut hit = BoatHull::new(fishing_boat);
+        assert!(!hit.damage(100.0));
+        assert!(hit.damage(hit.hull));
+        assert!(hit.sinking);
+        let repaired = hit.repair(true, 1.0);
+        assert!(repaired > 0.0, "dock repairs the hull");
+        assert!(!hit.sinking, "repair saves the boat from sinking");
+        let _ = hit.repair(false, 1.0);
+        assert_eq!(hit.repair(false, 1.0), 0.0, "no repair away from a dock");
+        let _ = row_hull.damage(9999.0);
+        assert!(row_hull.is_sunk() || row_hull.sinking);
     }
 }

@@ -38,6 +38,7 @@ mod savannah_guard_hut;
 mod savannah_hut;
 mod savannah_workshop;
 mod sea_chapel;
+mod sunken_city;
 pub mod tavern;
 mod terracotta_house;
 mod terracotta_palace;
@@ -87,6 +88,7 @@ pub use self::{
     savannah_hut::SavannahHut,
     savannah_workshop::SavannahWorkshop,
     sea_chapel::SeaChapel,
+    sunken_city::SunkenCity,
     tavern::Tavern,
     terracotta_house::TerracottaHouse,
     terracotta_palace::TerracottaPalace,
@@ -160,6 +162,7 @@ pub enum PlotKind {
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
+    SunkenCity(SunkenCity),
     JungleRuin(JungleRuin),
     Plaza(Plaza),
     Castle(Castle),
@@ -213,6 +216,7 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityTemple($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
+            PlotKind::SunkenCity($x) => $y,
             PlotKind::JungleRuin($x) => $y,
             PlotKind::Plaza($x) => $y,
             PlotKind::Castle($x) => $y,

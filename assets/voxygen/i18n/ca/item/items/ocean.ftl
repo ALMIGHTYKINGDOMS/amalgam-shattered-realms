@@ -85,6 +85,15 @@ ocean-drops-drowned-relic = Drowned Relic
 ocean-drops-guardian-core = Guardian Core
     .desc = The still-beating core of a drowned guardian.
 
+ocean-drops-kraken-ink-sac = Kraken Ink Sac
+    .desc = A heavy ink sac from the Kraken. The ink still stains everything it touches.
+
+ocean-drops-leviathan-scale = Leviathan Scale
+    .desc = A palm-sized scale from the deep Leviathan.
+
+ocean-drops-megalodon-tooth = Megalodon Tooth
+    .desc = A huge fossil tooth from the Megalodon.
+
 ocean-tools-diving-bell = Diving Bell
     .desc = A brass bell of air. It lets you dive deep and breathe far longer under water.
 

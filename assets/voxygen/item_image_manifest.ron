@@ -12494,10 +12494,16 @@
     Simple("common.items.ocean.drops.drowned_guard_token"): Png("texture.ocean.icons.drop_drowned_guard_token"),
     Simple("common.items.ocean.drops.drowned_relic"): Png("texture.ocean.icons.drop_drowned_relic"),
     Simple("common.items.ocean.drops.guardian_core"): Png("texture.ocean.icons.drop_guardian_core"),
+    Simple("common.items.ocean.drops.kraken_ink_sac"): Png("texture.ocean.icons.drop_kraken_ink_sac"),
+    Simple("common.items.ocean.drops.leviathan_scale"): Png("texture.ocean.icons.drop_leviathan_scale"),
+    Simple("common.items.ocean.drops.megalodon_tooth"): Png("texture.ocean.icons.drop_megalodon_tooth"),
     Simple("common.items.ocean.tools.diving_bell"): Png("texture.ocean.icons.diving_bell"),
     Simple("common.items.ocean.boats.rowboat"): Png("texture.ocean.icons.boat_rowboat"),
     Simple("common.items.ocean.boats.fishing_boat"): Png("texture.ocean.icons.boat_fishing_boat"),
     // <<< OCEAN_DEEP
+
+
+
 
     Simple("common.items.realm_portals.hearthwake_reach_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),
     Simple("common.items.realm_portals.cinderfall_marches_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),

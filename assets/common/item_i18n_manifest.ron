@@ -12059,10 +12059,16 @@ map: {
         Simple("common.items.ocean.drops.drowned_guard_token"): "ocean-drops-drowned-guard-token",
         Simple("common.items.ocean.drops.drowned_relic"): "ocean-drops-drowned-relic",
         Simple("common.items.ocean.drops.guardian_core"): "ocean-drops-guardian-core",
+        Simple("common.items.ocean.drops.kraken_ink_sac"): "ocean-drops-kraken-ink-sac",
+        Simple("common.items.ocean.drops.leviathan_scale"): "ocean-drops-leviathan-scale",
+        Simple("common.items.ocean.drops.megalodon_tooth"): "ocean-drops-megalodon-tooth",
         Simple("common.items.ocean.tools.diving_bell"): "ocean-tools-diving-bell",
         Simple("common.items.ocean.boats.rowboat"): "ocean-boats-rowboat",
         Simple("common.items.ocean.boats.fishing_boat"): "ocean-boats-fishing-boat",
     // <<< OCEAN_DEEP
+
+
+
 
         Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
         Simple("common.items.realm_portals.cinderfall_marches_frame"): "realm-portals-cinderfall_marches-frame",

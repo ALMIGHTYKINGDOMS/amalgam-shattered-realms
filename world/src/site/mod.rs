@@ -110,6 +110,8 @@ pub enum SiteKind {
     SavannahTown,
     DesertCity,
     ChapelSite,
+    SunkenCity,
+    AbyssalCity,
     DwarvenMine,
     CoastalTown,
     Citadel,
@@ -150,6 +152,8 @@ impl SiteKind {
             SiteKind::Myrmidon => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Myrmidon)),
             SiteKind::DwarvenMine => Some(SiteKindMeta::Dungeon(DungeonKindMeta::DwarvenMine)),
             SiteKind::ChapelSite => Some(SiteKindMeta::Dungeon(DungeonKindMeta::SeaChapel)),
+            SiteKind::SunkenCity => Some(SiteKindMeta::Dungeon(DungeonKindMeta::SunkenCity)),
+            SiteKind::AbyssalCity => Some(SiteKindMeta::Dungeon(DungeonKindMeta::AbyssalCity)),
             SiteKind::Cultist => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Cultist)),
             SiteKind::Sahagin => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Sahagin)),
             SiteKind::VampireCastle => Some(SiteKindMeta::Dungeon(DungeonKindMeta::VampireCastle)),
@@ -182,6 +186,7 @@ impl SiteKind {
             SiteKind::Gnarling => Some(MarkerKind::Gnarling),
             SiteKind::DwarvenMine => Some(MarkerKind::DwarvenMine),
             SiteKind::ChapelSite => Some(MarkerKind::ChapelSite),
+            SiteKind::SunkenCity | SiteKind::AbyssalCity => None,
             SiteKind::Terracotta => Some(MarkerKind::Terracotta),
             SiteKind::GliderCourse => Some(MarkerKind::GliderCourse),
             SiteKind::Cultist => Some(MarkerKind::Cultist),
@@ -2695,6 +2700,50 @@ impl Site {
                 hard_alt: Some(sea_chapel_alt),
             });
         }
+        site
+    }
+
+    pub fn generate_ocean_city(
+        land: &Land,
+        rng: &mut impl Rng,
+        origin: Vec2<i32>,
+        city_id: &'static str,
+    ) -> Self {
+        let mut rng = reseed(rng);
+        let def = common::ocean::city_by_id(city_id).expect("ocean city row");
+        let mut site = Site {
+            origin,
+            name: Some(def.name.clone()),
+            kind: Some(if city_id == "abyssal_city" {
+                SiteKind::AbyssalCity
+            } else {
+                SiteKind::SunkenCity
+            }),
+            ..Site::default()
+        };
+        let size = (def.size.0.max(def.size.1) / 2 / TILE_SIZE as i32 + 2).max(3);
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        let city = plot::SunkenCity::generate(
+            land,
+            &mut reseed(&mut rng),
+            &site,
+            aabr,
+            city_id,
+        );
+        let city_alt = city.alt;
+        let plot = site.create_plot(Plot {
+            kind: PlotKind::SunkenCity(city),
+            root_tile: aabr.center(),
+            tiles: aabr_tiles(aabr).collect(),
+        });
+        site.blit_aabr(aabr, Tile {
+            kind: TileKind::Building,
+            plot: Some(plot),
+            hard_alt: Some(city_alt),
+        });
         site
     }
 
