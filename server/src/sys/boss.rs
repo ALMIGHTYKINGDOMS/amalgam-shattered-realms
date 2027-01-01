@@ -1217,7 +1217,7 @@ mod tests {
     fn shard_turn_in_opens_gate_saves_and_survives_reload() {
         let path = temp_path("turn_in");
         let _ = fs::remove_file(&path);
-        let portal = playable_test_portal("common.items.boss_drops.realm_shard_ember");
+        let portal = &playable_test_portal("common.items.boss_drops.realm_shard_ember");
         let shard = portal.requires_shard;
         let mut inv = Inventory::with_empty();
         inv.push(Item::new_from_asset_expect(shard))
@@ -1251,12 +1251,12 @@ mod tests {
     fn locked_gate_without_shard_keeps_state_and_inventory() {
         let path = temp_path("missing");
         let _ = fs::remove_file(&path);
-        let portal = playable_test_portal("common.items.boss_drops.realm_shard_ember");
+        let portal = &playable_test_portal("common.items.boss_drops.realm_shard_ember");
         let mut inv = Inventory::with_empty();
         let before = inv.slots_with_id().count();
         let mut state = RealmPortalState::load_from(path.clone());
         assert_eq!(
-            turn_in_shard(&portal, &mut inv, &mut state),
+            turn_in_shard(portal, &mut inv, &mut state),
             PortalTurnIn::MissingShard
         );
         assert!(!state.is_open(portal.id));
