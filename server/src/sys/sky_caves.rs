@@ -16,8 +16,8 @@
 use common::{
     combat::DamageSource,
     comp::{
-        Body, BuffChange, Buffs, CharacterState, ChatType, Content, HealthChange, LightEmitter,
-        Mass, Ori, Pos, Stats, Vel,
+        Body, Buffs, CharacterState, ChatType, Content, HealthChange, LightEmitter, Mass, Ori,
+        Player, Pos, Stats, Vel,
         agent::{Sound, SoundKind},
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo},
         item::ToolKind,
@@ -82,6 +82,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Stats>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Body>,
+        ReadStorage<'a, Player>,
         ReadStorage<'a, Mass>,
         ReadStorage<'a, CharacterState>,
         WriteStorage<'a, Vel>,
@@ -113,6 +114,7 @@ impl<'a> System<'a> for Sys {
             stats,
             positions,
             bodies,
+            players,
             masses,
             character_states,
             mut velocities,
@@ -216,10 +218,7 @@ impl<'a> System<'a> for Sys {
         // Shrine blessing claim: a player standing at an island shrine gets the
         // island's blessing once per blessing duration.
         let mut chat_emitter = chat_events.emitter();
-        for (entity, body, pos) in (&entities, &bodies, &positions).join() {
-            if !matches!(body, Body::Player) {
-                continue;
-            }
+        for (entity, pos, _player) in (&entities, &positions, &players).join() {
             let mut claim: Option<&'static sky_caves::BlessingDef> = None;
             'islands: for island in &SKY_ISLANDS {
                 for feature in sky_caves::island_features(island.id) {
@@ -274,7 +273,7 @@ impl<'a> System<'a> for Sys {
 
         // Mine carts: roll along the rail when a player pushes or rides them.
         let cart_block = Block::new(BlockKind::Minecart, Rgb::new(152, 112, 70));
-        for rail in MINE_RAILS {
+        for rail in &MINE_RAILS {
             if !state.carts.contains_key(rail.mine_id) {
                 // Find the cart block on the rail to get the floor height.
                 let mut found = None;
@@ -303,10 +302,7 @@ impl<'a> System<'a> for Sys {
             let cart_xy = sky_caves::rail_pos_at(rail, along);
             let cart_w = Vec3::new(cart_xy[0] as f32 + 0.5, cart_xy[1] as f32 + 0.5, floor_y as f32);
             let mut new_speed = speed;
-            for (entity, body, pos) in (&entities, &bodies, &positions).join() {
-                if !matches!(body, Body::Player) {
-                    continue;
-                }
+            for (entity, pos, _player) in (&entities, &positions, &players).join() {
                 let dx = pos.0.x - cart_w.x;
                 let dy = pos.0.y - cart_w.y;
                 let d2 = dx * dx + dy * dy;
@@ -397,10 +393,7 @@ impl<'a> System<'a> for Sys {
                     continue;
                 }
                 let mut target = None;
-                for (pe, body, ppos) in (&entities, &bodies, &positions).join() {
-                    if !matches!(body, Body::Player) {
-                        continue;
-                    }
+                for (pe, ppos, _player) in (&entities, &positions, &players).join() {
                     let gliding = character_states.get(pe).is_some_and(|state| {
                         state.is_glide() || state.is_glide_wielded()
                     });
@@ -416,7 +409,11 @@ impl<'a> System<'a> for Sys {
                 let dist = to.magnitude();
                 if let Some(dir) = to.try_normalized() {
                     vel.0 += dir * 18.0 * dt.0;
-                    vel.0 = vel.0.clamp_length_max(26.0);
+                    if let Some(vdir) = vel.0.try_normalized()
+                        && vel.0.magnitude() > 26.0
+                    {
+                        vel.0 = vdir * 26.0;
+                    }
                 }
                 let next = state.predator_next_hit.entry(entity).or_insert(0.0);
                 if dist <= 6.0 && time.0 >= *next {
