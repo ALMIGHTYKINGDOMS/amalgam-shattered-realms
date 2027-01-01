@@ -62,6 +62,19 @@ pub const FIRE_RANGE: f32 = 60.0;
 pub const SALVAGE_RANGE: f32 = 30.0;
 /// Distance from the hidden cove in which the tavern captain will talk.
 pub const HIDEOUT_TALK_RANGE: f32 = 240.0;
+pub const FLEET_ENGAGEMENT_RANGE: f32 = 110.0;
+pub const FLEET_FOCUS_RANGE: f32 = 120.0;
+pub const FLEET_SPACING: f32 = 16.0;
+pub const BLOCKADE_DAMAGE_PER_SECOND: f32 = 2.0;
+pub const BLOCKADE_SETUP_RANGE: f32 = 55.0;
+pub const MARKET_DEFAULT_STOCK: u32 = 20;
+pub const MARKET_FOREIGN_TARIFF_PERCENT: u32 = 10;
+pub const MARKET_BLOCKADE_TARIFF_PERCENT: u32 = 15;
+pub const HARBOUR_WORK_RANGE: f32 = 160.0;
+pub const CONTRACT_ESCORT_RANGE: f32 = 120.0;
+pub const CONTRACT_DELIVER_RANGE: f32 = 45.0;
+pub const CONTRACT_RESCUE_RANGE: f32 = 35.0;
+pub const CONTRACT_HUNT_RANGE: f32 = 50.0;
 /// Every navy model has its own animation set with these five clips.
 pub const NAVY_ANIMATION_CLIPS: [&str; 5] = ["idle", "move", "attack", "hit", "death"];
 
@@ -282,6 +295,143 @@ impl ShipKind {
     }
 }
 
+/// Craftable ship upgrades. Each tier changes real ship stats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ShipUpgradeKind {
+    Sails,
+    ReinforcedHull,
+    Cannons,
+    Figurehead,
+}
+
+impl ShipUpgradeKind {
+    pub const ALL: [ShipUpgradeKind; 4] = [
+        ShipUpgradeKind::Sails,
+        ShipUpgradeKind::ReinforcedHull,
+        ShipUpgradeKind::Cannons,
+        ShipUpgradeKind::Figurehead,
+    ];
+    pub const MAX_TIER: u8 = 3;
+
+    pub fn id(self) -> &'static str {
+        match self {
+            ShipUpgradeKind::Sails => "sails",
+            ShipUpgradeKind::ReinforcedHull => "hull",
+            ShipUpgradeKind::Cannons => "cannons",
+            ShipUpgradeKind::Figurehead => "figurehead",
+        }
+    }
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            ShipUpgradeKind::Sails => "navy-upgrade-sails",
+            ShipUpgradeKind::ReinforcedHull => "navy-upgrade-hull",
+            ShipUpgradeKind::Cannons => "navy-upgrade-cannons",
+            ShipUpgradeKind::Figurehead => "navy-upgrade-figurehead",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        let id = id.to_ascii_lowercase().replace('-', "_");
+        Self::ALL.into_iter().find(|kind| kind.id() == id)
+    }
+
+    pub fn max_tier(self) -> u8 {
+        match self {
+            ShipUpgradeKind::Figurehead => 1,
+            _ => Self::MAX_TIER,
+        }
+    }
+
+    /// Recipe for the next tier (1-based). Materials come from sea loot.
+    pub fn recipe(self, next_tier: u8) -> UpgradeRecipe {
+        let tier = next_tier.max(1) as u32;
+        let (coins, materials) = match self {
+            ShipUpgradeKind::Sails => (
+                60 * tier as u64,
+                vec![
+                    CargoStack { item: GHOST_SAILS_ITEM.to_string(), amount: tier },
+                    CargoStack { item: "common.items.crafting_ing.cloth.linen".to_string(), amount: 8 * tier },
+                ],
+            ),
+            ShipUpgradeKind::ReinforcedHull => (
+                80 * tier as u64,
+                vec![
+                    CargoStack { item: SERPENT_FANG_ITEM.to_string(), amount: tier },
+                    CargoStack { item: "common.items.mineral.ingot.iron".to_string(), amount: 10 * tier },
+                ],
+            ),
+            ShipUpgradeKind::Cannons => (
+                100 * tier as u64,
+                vec![
+                    CargoStack { item: CREW_RELIC_ITEM.to_string(), amount: tier },
+                    CargoStack { item: "common.items.mineral.ingot.iron".to_string(), amount: 12 * tier },
+                ],
+            ),
+            ShipUpgradeKind::Figurehead => (
+                120,
+                vec![
+                    CargoStack { item: MERMAID_PEARL_ITEM.to_string(), amount: 1 },
+                    CargoStack { item: "common.items.log.wood".to_string(), amount: 10 },
+                ],
+            ),
+        };
+        UpgradeRecipe { coins, materials }
+    }
+}
+
+/// One upgrade recipe: coins plus storehouse materials.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeRecipe {
+    pub coins: u64,
+    pub materials: Vec<CargoStack>,
+}
+
+/// Crafted upgrade tiers fitted to a ship.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShipUpgrades {
+    #[serde(default)]
+    pub sails: u8,
+    #[serde(default)]
+    pub hull: u8,
+    #[serde(default)]
+    pub cannons: u8,
+    #[serde(default)]
+    pub figurehead: bool,
+}
+
+impl ShipUpgrades {
+    pub fn tier(&self, kind: ShipUpgradeKind) -> u8 {
+        match kind {
+            ShipUpgradeKind::Sails => self.sails,
+            ShipUpgradeKind::ReinforcedHull => self.hull,
+            ShipUpgradeKind::Cannons => self.cannons,
+            ShipUpgradeKind::Figurehead => u8::from(self.figurehead),
+        }
+    }
+
+    /// Sails and figurehead raise real speed.
+    pub fn speed_multiplier(&self) -> f32 {
+        1.0 + self.sails as f32 * 0.15 + if self.figurehead { 0.10 } else { 0.0 }
+    }
+
+    /// Cannon tiers add raw hull damage to every broadside.
+    pub fn cannon_bonus(&self) -> f32 {
+        self.cannons as f32 * 8.0
+    }
+}
+
+/// Result of crafting one ship upgrade.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UpgradeResult {
+    pub ship_id: Uuid,
+    pub ship: String,
+    pub kind: ShipUpgradeKind,
+    pub tier: u8,
+    pub coins: u64,
+    pub materials: Vec<CargoStack>,
+}
+
 /// Sub-commands of the player `/ship` command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShipCommand {
@@ -304,10 +454,17 @@ pub enum ShipCommand {
     Talk,
     Recruits,
     Hire(Option<String>),
+    Fleet { order: String, target: Option<String> },
+    Upgrade { kind: String, ship: Option<String> },
+    Upgrades(Option<String>),
+    Market,
+    Buy { item: String, amount: u32 },
+    Manifest(Option<String>),
+    Work(Option<String>),
     Help,
 }
 
-pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort, /ship board, /ship retreat, /ship fire [target], /ship status [ship], /ship salvage [ship], /ship repair [ship], /ship patch [ship], /ship sell <wood|cloth|iron|cheese|potion> [amount], /ship ghostbane [ship], /ship rank, /ship talk, /ship recruits, /ship hire <skill>, or /ship hoard.";
+pub const SHIP_COMMAND_USAGE: &str = "Use /ship build <sloop|trade_cog|warship>, /ship cancel, /ship patrol, /ship blockade <kingdom>, /ship escort, /ship board, /ship retreat, /ship fire [target], /ship status [ship], /ship salvage [ship], /ship repair [ship], /ship patch [ship], /ship sell <wood|cloth|iron|cheese|potion> [amount], /ship buy <good> [amount], /ship market, /ship manifest [ship], /ship upgrades [ship], /ship upgrade <sails|hull|cannons|figurehead> [ship], /ship fleet <form|focus <target>|hold|retreat|status>, /ship work [escort|hunt <monster>|rescue|deliver <good>|status], /ship ghostbane [ship], /ship rank, /ship talk, /ship recruits, /ship hire <skill>, or /ship hoard.";
 
 /// Parse the arguments after `/ship`. Empty arguments show the usage help.
 pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
@@ -374,6 +531,60 @@ pub fn parse_ship_command(args: &[String]) -> Result<ShipCommand, String> {
         "talk" | "captain" => Ok(ShipCommand::Talk),
         "recruits" | "recruit_list" => Ok(ShipCommand::Recruits),
         "hire" | "recruit" => Ok(ShipCommand::Hire(rest.map(|s| s.to_ascii_lowercase()))),
+        "fleet" => {
+            let Some(order) = rest else {
+                return Err("Which fleet order? Use /ship fleet form, focus <target>, hold, retreat or status.".to_string());
+            };
+            let order = order.to_ascii_lowercase();
+            let target = args.get(2).map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+            match order.as_str() {
+                "form" | "form_up" | "formup" | "form-up" | "focus" | "focus_fire" | "focus-fire" | "hold" | "retreat" | "status" => {
+                    Ok(ShipCommand::Fleet { order, target })
+                }
+                other => Err(format!("Unknown fleet order '{other}'. Use form, focus <target>, hold, retreat or status.")),
+            }
+        }
+        "upgrade" => {
+            let Some(kind_arg) = rest else {
+                return Err("Which upgrade? Use /ship upgrade <sails|hull|cannons|figurehead> [ship].".to_string());
+            };
+            let kind = match kind_arg.to_ascii_lowercase().replace('-', "_").as_str() {
+                "sails" | "sail" => "sails",
+                "hull" | "reinforced_hull" | "reinforced" => "hull",
+                "cannons" | "cannon" => "cannons",
+                "figurehead" | "figure" => "figurehead",
+                other => return Err(format!("Unknown upgrade '{other}'. Use sails, hull, cannons or figurehead.")),
+            };
+            let ship = args.get(2).map(|s| s.to_ascii_lowercase()).filter(|s| !s.is_empty());
+            Ok(ShipCommand::Upgrade { kind: kind.to_string(), ship })
+        }
+        "upgrades" => Ok(ShipCommand::Upgrades(rest.map(|s| s.to_ascii_lowercase()))),
+        "market" | "prices" => Ok(ShipCommand::Market),
+        "buy" => {
+            let Some(item_arg) = rest else {
+                return Err("Which cargo? Use /ship buy <wood|cloth|iron|cheese|potion> [amount].".to_string());
+            };
+            let item = match item_arg.to_ascii_lowercase().replace('-', "_").as_str() {
+                "wood" | "log" | "common.items.log.wood" => TradeGood::Wood.item(),
+                "cloth" | "linen" | "common.items.crafting_ing.cloth.linen" => TradeGood::Cloth.item(),
+                "iron" | "ingot" | "common.items.mineral.ingot.iron" => TradeGood::Iron.item(),
+                "cheese" | "common.items.food.cheese" => TradeGood::Cheese.item(),
+                "potion" | "potion_med" | "common.items.consumable.potion_med" => TradeGood::Potion.item(),
+                other => return Err(format!("Unknown trade good '{other}'. Use wood, cloth, iron, cheese or potion.")),
+            };
+            let amount = match args.get(2).map(String::as_str).filter(|s| !s.is_empty()) {
+                Some(raw) => raw.parse::<u32>().ok().filter(|amount| *amount > 0).ok_or_else(|| {
+                    format!("Invalid amount '{raw}'. Use a whole number of 1 or more.")
+                })?,
+                None => 1,
+            };
+            Ok(ShipCommand::Buy { item: item.to_string(), amount })
+        }
+        "manifest" | "hold" => Ok(ShipCommand::Manifest(rest.map(|s| s.to_ascii_lowercase()))),
+        "work" | "contract" | "contracts" => {
+            let joined = args.get(1..).map(|parts| parts.join(" ")).filter(|s| !s.trim().is_empty());
+            Ok(ShipCommand::Work(joined.map(|s| s.to_ascii_lowercase())))
+        }
         other => Err(format!(
             "Unknown ship action '{other}'. {SHIP_COMMAND_USAGE}"
         )),
@@ -568,6 +779,9 @@ pub struct Ship {
     /// Kingdom of the last attacker (for rank work credit).
     #[serde(default)]
     pub last_attacker_kingdom: Option<Uuid>,
+    /// Crafted upgrade tiers fitted to this ship.
+    #[serde(default)]
+    pub upgrades: ShipUpgrades,
 }
 
 impl Ship {
@@ -598,12 +812,15 @@ impl Ship {
             extra_crew_slots: 0,
             last_attacker: None,
             last_attacker_kingdom: None,
+            upgrades: ShipUpgrades::default(),
         }
     }
 
     /// Total crew slots: ship kind slots plus rank reward slots.
     pub fn crew_capacity(&self) -> usize {
-        self.kind.crew_slots() + self.extra_crew_slots as usize
+        self.kind.crew_slots()
+            + self.extra_crew_slots as usize
+            + if self.upgrades.figurehead { 1 } else { 0 }
     }
 
     /// True when the guns are loaded and the ship can fire.
@@ -614,7 +831,7 @@ impl Ship {
     /// Hull damage of one broadside from the manned guns.
     pub fn fire_damage(&self) -> f32 {
         let guns = self.manned_guns().max(1) as f32;
-        guns * 6.0 + self.kind.max_hull() * 0.015
+        guns * 6.0 + self.kind.max_hull() * 0.015 + self.upgrades.cannon_bonus()
     }
 
     /// Fraction of sail cloth still intact.
@@ -769,6 +986,7 @@ impl Ship {
         self.kind.base_speed()
             * (0.35 + 0.65 * self.sail_efficiency())
             * (0.45 + 0.55 * self.sail_health())
+            * self.upgrades.speed_multiplier()
     }
 
     fn is_blockaded(&self) -> bool {
@@ -1411,6 +1629,15 @@ pub struct Blockade {
     /// Player who ordered this blockade, for rank credit.
     #[serde(default)]
     pub ordered_by: Option<Uuid>,
+    /// Port damage accrued by this blockade so far, in coins drained.
+    #[serde(default)]
+    pub damage_dealt: u64,
+    /// Fractional damage accumulator.
+    #[serde(default)]
+    pub damage_clock: f32,
+    /// True when the blockading fleet itself was sunk.
+    #[serde(default)]
+    pub broken_by_force: bool,
 }
 
 /// A trade ship carrying goods between two kingdoms, optionally escorted.
@@ -2689,6 +2916,14 @@ pub enum TradeGood {
 }
 
 impl TradeGood {
+    pub const ALL: [TradeGood; 5] = [
+        TradeGood::Wood,
+        TradeGood::Cloth,
+        TradeGood::Iron,
+        TradeGood::Cheese,
+        TradeGood::Potion,
+    ];
+
     pub fn item(self) -> &'static str {
         match self {
             TradeGood::Wood => "common.items.log.wood",
@@ -2879,6 +3114,18 @@ pub struct NavyState {
     pub treasure_quests: Vec<PirateTreasureQuest>,
     #[serde(default)]
     pub pending_rank_rewards: Vec<RankPromotion>,
+    /// Kingdom war fleets and their orders.
+    #[serde(default)]
+    pub fleets: Vec<NavalFleet>,
+    /// Recent multi-ship fleet battles.
+    #[serde(default)]
+    pub fleet_battles: Vec<FleetBattleReport>,
+    /// Per-port cargo stock and tariffs.
+    #[serde(default)]
+    pub markets: Vec<PortMarket>,
+    /// Harbour master contracts.
+    #[serde(default)]
+    pub contracts: Vec<HarbourContract>,
     pub day: u64,
     encounter_clock: f32,
     #[serde(skip)]
@@ -3388,6 +3635,9 @@ impl NavyState {
             started_day: day,
             lifted: false,
             ordered_by,
+            damage_dealt: 0,
+            damage_clock: 0.0,
+            broken_by_force: false,
         };
         self.blockades.push(blockade.clone());
         if let Some(player) = ordered_by {
@@ -4483,15 +4733,15 @@ impl NavyState {
     /// Price one cargo unit at a port. Selling away from the origin port pays
     /// more, and a blockaded port pays a shortage price.
     pub fn sell_price_at(&self, port_kingdom: Uuid, item: &str, origin_kingdom: Uuid) -> u64 {
+        if let Some(price) = self
+            .port_prices(port_kingdom, origin_kingdom)
+            .into_iter()
+            .find(|price| price.item == item)
+        {
+            return price.sell;
+        }
         let base = TradeGood::from_item(item).map(|good| good.base_price()).unwrap_or(5);
-        let mut price = base as f32;
-        if port_kingdom != origin_kingdom {
-            price *= 1.5;
-        }
-        if self.is_kingdom_blockaded(port_kingdom) {
-            price *= 1.75;
-        }
-        price.round() as u64
+        base.saturating_mul(if port_kingdom != origin_kingdom { 3 } else { 2 }) / 2
     }
 
     /// Sell cargo from a ship's hold at a port. Returns the coins earned.
@@ -4503,17 +4753,23 @@ impl NavyState {
         item: &str,
         amount: u32,
     ) -> Option<u64> {
-        let ship = self.ship_mut(ship_id)?;
-        let stack = ship.cargo.iter_mut().find(|stack| stack.item == item && stack.amount > 0)?;
-        let sold = amount.min(stack.amount);
-        if sold == 0 {
-            return None;
-        }
-        stack.amount -= sold;
-        if stack.amount == 0 {
-            ship.cargo.retain(|stack| stack.amount > 0);
-        }
+        let sold = {
+            let ship = self.ship_mut(ship_id)?;
+            let stack = ship.cargo.iter_mut().find(|stack| stack.item == item && stack.amount > 0)?;
+            let sold = amount.min(stack.amount);
+            if sold == 0 {
+                return None;
+            }
+            stack.amount -= sold;
+            if stack.amount == 0 {
+                ship.cargo.retain(|stack| stack.amount > 0);
+            }
+            sold
+        };
         let price = self.sell_price_at(port_kingdom, item, origin_kingdom);
+        let market = self.market_mut(port_kingdom);
+        let entry = market.stock.entry(item.to_string()).or_insert(MARKET_DEFAULT_STOCK);
+        *entry = entry.saturating_add(sold).min(999);
         Some(price * sold as u64)
     }
 
@@ -5186,6 +5442,1508 @@ impl NavyState {
             .open_treasure_hoard(true, seed)
             .ok_or_else(|| "Could not open the hoard.".to_string())?;
         Ok((loot, pos))
+    }
+}
+
+/// Order for a kingdom fleet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FleetOrder {
+    Patrol,
+    FormUp,
+    FocusFire,
+    Hold,
+    Retreat,
+}
+
+impl FleetOrder {
+    pub fn id(self) -> &'static str {
+        match self {
+            FleetOrder::Patrol => "patrol",
+            FleetOrder::FormUp => "form",
+            FleetOrder::FocusFire => "focus",
+            FleetOrder::Hold => "hold",
+            FleetOrder::Retreat => "retreat",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id.to_ascii_lowercase().replace('-', "_").as_str() {
+            "patrol" => Some(FleetOrder::Patrol),
+            "form" | "form_up" | "formup" => Some(FleetOrder::FormUp),
+            "focus" | "focus_fire" => Some(FleetOrder::FocusFire),
+            "hold" => Some(FleetOrder::Hold),
+            "retreat" => Some(FleetOrder::Retreat),
+            _ => None,
+        }
+    }
+}
+
+/// A kingdom war fleet with a shared order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NavalFleet {
+    pub id: Uuid,
+    pub kingdom_id: Uuid,
+    pub name: String,
+    pub ships: Vec<Uuid>,
+    pub order: FleetOrder,
+    #[serde(default)]
+    pub focus_ship: Option<Uuid>,
+    #[serde(default)]
+    pub focus_monster: Option<Uuid>,
+    pub home: Vec2<f32>,
+    #[serde(default)]
+    pub coast: Vec<Vec2<f32>>,
+    #[serde(default)]
+    pub blockade_target: Option<Uuid>,
+    #[serde(default)]
+    pub blockade_port: Option<Vec2<f32>>,
+    #[serde(default)]
+    pub enemy: bool,
+    pub active: bool,
+    pub created_day: u64,
+    #[serde(default)]
+    pub ordered_by: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FleetBattleReport {
+    pub attacker_kingdom: Uuid,
+    pub defender_kingdom: Uuid,
+    pub attacker_ships: u32,
+    pub defender_ships: u32,
+    pub shots: u32,
+    pub hull_damage: f32,
+    pub ships_sunk: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockadeDamage {
+    pub blockade_id: Uuid,
+    pub blockading_kingdom: Uuid,
+    pub target_kingdom: Uuid,
+    pub coins: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FleetCommandResult {
+    pub fleet_id: Uuid,
+    pub order: FleetOrder,
+    pub ships: Vec<Uuid>,
+    pub target: Option<String>,
+    pub message: String,
+}
+
+/// Per-port market stock and tariff.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PortMarket {
+    pub port_kingdom: Uuid,
+    #[serde(default)]
+    pub stock: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub tariff_percent: u32,
+}
+
+impl PortMarket {
+    pub fn new(port_kingdom: Uuid) -> Self {
+        let mut stock = BTreeMap::new();
+        for good in TradeGood::ALL {
+            stock.insert(good.item().to_string(), MARKET_DEFAULT_STOCK);
+        }
+        Self {
+            port_kingdom,
+            stock,
+            tariff_percent: MARKET_FOREIGN_TARIFF_PERCENT,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortPrice {
+    pub item: String,
+    pub buy: u64,
+    pub sell: u64,
+    pub stock: u32,
+    pub tariff_percent: u32,
+    pub blockaded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManifestView {
+    pub ship_id: Uuid,
+    pub ship: String,
+    pub cargo: Vec<CargoStack>,
+    pub used: usize,
+    pub capacity: usize,
+    pub free: usize,
+    pub tariff_percent: u32,
+    pub blockaded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeResult {
+    pub ship: String,
+    pub item: String,
+    pub amount: u32,
+    pub coins: u64,
+    pub used: usize,
+    pub capacity: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HarbourWorkKind {
+    Escort,
+    Hunt,
+    Rescue,
+    Deliver,
+}
+
+impl HarbourWorkKind {
+    pub const ALL: [HarbourWorkKind; 4] = [
+        HarbourWorkKind::Escort,
+        HarbourWorkKind::Hunt,
+        HarbourWorkKind::Rescue,
+        HarbourWorkKind::Deliver,
+    ];
+    pub fn id(self) -> &'static str {
+        match self {
+            HarbourWorkKind::Escort => "escort",
+            HarbourWorkKind::Hunt => "hunt",
+            HarbourWorkKind::Rescue => "rescue",
+            HarbourWorkKind::Deliver => "deliver",
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.id() == id.to_ascii_lowercase())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContractState {
+    Active,
+    Completed,
+    Failed,
+}
+
+/// Work contract from a harbour master.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarbourContract {
+    pub id: Uuid,
+    pub kind: HarbourWorkKind,
+    pub kingdom_id: Uuid,
+    pub origin_port: Vec2<f32>,
+    pub title: String,
+    pub description: String,
+    pub reward_coins: u64,
+    pub deadline_day: u64,
+    pub accepted_day: u64,
+    pub state: ContractState,
+    #[serde(default)]
+    pub progress: String,
+    #[serde(default)]
+    pub escort_voyage: Option<Uuid>,
+    #[serde(default)]
+    pub escort_ship: Option<Uuid>,
+    #[serde(default)]
+    pub hunt_encounter: Option<Uuid>,
+    #[serde(default)]
+    pub hunt_name: Option<String>,
+    #[serde(default)]
+    pub rescue_pos: Option<Vec2<f32>>,
+    #[serde(default)]
+    pub deliver_item: Option<String>,
+    #[serde(default)]
+    pub deliver_amount: u32,
+    #[serde(default)]
+    pub deliver_pos: Option<Vec2<f32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContractOutcome {
+    pub contract_id: Uuid,
+    pub kind: HarbourWorkKind,
+    pub kingdom_id: Uuid,
+    pub completed: bool,
+    pub reward_coins: u64,
+    pub title: String,
+    pub message: String,
+}
+
+impl NavyState {
+    fn market_mut(&mut self, port_kingdom: Uuid) -> &mut PortMarket {
+        if let Some(index) = self
+            .markets
+            .iter()
+            .position(|market| market.port_kingdom == port_kingdom)
+        {
+            &mut self.markets[index]
+        } else {
+            self.markets.push(PortMarket::new(port_kingdom));
+            self.markets.last_mut().unwrap()
+        }
+    }
+
+    pub fn market_stock_at(&self, port_kingdom: Uuid, item: &str) -> u32 {
+        self.markets
+            .iter()
+            .find(|market| market.port_kingdom == port_kingdom)
+            .and_then(|market| market.stock.get(item).copied())
+            .unwrap_or(MARKET_DEFAULT_STOCK)
+    }
+
+    fn stock_price_factor(stock: u32) -> f32 {
+        if stock <= 6 {
+            1.5
+        } else if stock <= 12 {
+            1.25
+        } else if stock >= 40 {
+            0.85
+        } else {
+            1.0
+        }
+    }
+
+    /// Tariff at a port for a viewer kingdom. Foreign and blockaded ports cost more.
+    pub fn tariff_percent(&self, port_kingdom: Uuid, viewer_kingdom: Uuid) -> u32 {
+        let base = if port_kingdom == viewer_kingdom {
+            5
+        } else {
+            self.markets
+                .iter()
+                .find(|market| market.port_kingdom == port_kingdom)
+                .map(|market| market.tariff_percent)
+                .unwrap_or(MARKET_FOREIGN_TARIFF_PERCENT)
+                .max(MARKET_FOREIGN_TARIFF_PERCENT)
+        };
+        if self.is_kingdom_blockaded(port_kingdom) {
+            base + MARKET_BLOCKADE_TARIFF_PERCENT
+        } else {
+            base
+        }
+    }
+
+    /// Buy and sell prices for every cargo good at one port.
+    pub fn port_prices(&self, port_kingdom: Uuid, viewer_kingdom: Uuid) -> Vec<PortPrice> {
+        let blockaded = self.is_kingdom_blockaded(port_kingdom);
+        let tariff = self.tariff_percent(port_kingdom, viewer_kingdom);
+        let foreign = port_kingdom != viewer_kingdom;
+        TradeGood::ALL
+            .into_iter()
+            .map(|good| {
+                let item = good.item();
+                let stock = self.market_stock_at(port_kingdom, item);
+                let factor = Self::stock_price_factor(stock);
+                let base = good.base_price() as f32;
+                let buy = base
+                    * factor
+                    * if foreign { 1.1 } else { 1.0 }
+                    * if blockaded { 1.5 } else { 1.0 }
+                    * (1.0 + tariff as f32 / 100.0);
+                let sell = base
+                    * factor
+                    * if foreign { 1.5 } else { 1.0 }
+                    * if blockaded { 1.75 } else { 1.0 }
+                    * (1.0 - tariff as f32 / 100.0);
+                PortPrice {
+                    item: item.to_string(),
+                    buy: buy.round().max(1.0) as u64,
+                    sell: sell.round().max(1.0) as u64,
+                    stock,
+                    tariff_percent: tariff,
+                    blockaded,
+                }
+            })
+            .collect()
+    }
+
+    pub fn buy_price_at(&self, port_kingdom: Uuid, viewer_kingdom: Uuid, item: &str) -> Option<u64> {
+        self.port_prices(port_kingdom, viewer_kingdom)
+            .into_iter()
+            .find(|price| price.item == item)
+            .map(|price| price.buy)
+    }
+
+    fn owned_ship_for_trade(&self, kingdom_id: Uuid) -> Option<&Ship> {
+        self.ships.iter().rev().find(|ship| {
+            ship.owner == Some(kingdom_id)
+                && ship.class == ShipClass::Trade
+                && ship.state == ShipState::Docked
+        })
+    }
+
+    /// Buy cargo from the home port into the newest docked trade ship.
+    pub fn buy_cargo_for(
+        &mut self,
+        kingdom_id: Uuid,
+        item: &str,
+        amount: u32,
+        treasury: &mut u64,
+    ) -> Result<TradeResult, String> {
+        if amount == 0 {
+            return Err("Amount must be 1 or more.".to_string());
+        }
+        let good = TradeGood::from_item(item)
+            .ok_or_else(|| "Unknown trade good. Use wood, cloth, iron, cheese or potion.".to_string())?;
+        let stock = self.market_stock_at(kingdom_id, item);
+        if stock < amount {
+            return Err(format!("The port has only {stock} x {} in stock.", good.item()));
+        }
+        let unit = self
+            .buy_price_at(kingdom_id, kingdom_id, item)
+            .ok_or_else(|| "No price for that good at this port.".to_string())?;
+        let cost = unit * amount as u64;
+        if *treasury < cost {
+            return Err(format!("The treasury needs {cost} coins to buy that cargo."));
+        }
+        let (ship_id, name, used, capacity) = {
+            let ship = self
+                .owned_ship_for_trade(kingdom_id)
+                .ok_or_else(|| "You have no docked trade ship to buy cargo into.".to_string())?;
+            (ship.id, ship.name.clone(), ship.cargo_used(), ship.kind.cargo_slots())
+        };
+        if capacity.saturating_sub(used) < amount as usize {
+            return Err(format!(
+                "The ship hold has only {} free slots.",
+                capacity.saturating_sub(used)
+            ));
+        }
+        *treasury -= cost;
+        let market = self.market_mut(kingdom_id);
+        let entry = market.stock.entry(good.item().to_string()).or_insert(MARKET_DEFAULT_STOCK);
+        *entry = entry.saturating_sub(amount);
+        let ship = self.ship_mut(ship_id).unwrap();
+        let left = ship.load_cargo(item, amount);
+        Ok(TradeResult {
+            ship: name,
+            item: good.item().to_string(),
+            amount: amount - left,
+            coins: cost,
+            used: ship.cargo_used(),
+            capacity: ship.kind.cargo_slots(),
+        })
+    }
+
+    /// Manifest view for an owned ship, with capacity and current port tariff.
+    pub fn ship_manifest(&self, kingdom_id: Uuid, query: Option<&str>) -> Result<ManifestView, String> {
+        let ship = self
+            .ships
+            .iter()
+            .rev()
+            .filter(|ship| ship.owner == Some(kingdom_id))
+            .find(|ship| {
+                query.is_none_or(|query| {
+                    let q = query.to_ascii_lowercase();
+                    ship.id.to_string().starts_with(&q)
+                        || ship.name.to_ascii_lowercase().contains(&q)
+                        || ship.kind.id() == q
+                })
+            })
+            .ok_or_else(|| "You have no such ship for a manifest.".to_string())?;
+        Ok(ManifestView {
+            ship_id: ship.id,
+            ship: ship.name.clone(),
+            cargo: ship.cargo.clone(),
+            used: ship.cargo_used(),
+            capacity: ship.kind.cargo_slots(),
+            free: ship.cargo_free(),
+            tariff_percent: self.tariff_percent(kingdom_id, kingdom_id),
+            blockaded: self.is_kingdom_blockaded(kingdom_id),
+        })
+    }
+
+    /// Recipe offers and current tiers for one owned navy ship.
+    pub fn upgrade_offers(
+        &self,
+        kingdom: &Kingdom,
+        query: Option<&str>,
+    ) -> Result<Vec<(ShipUpgradeKind, u8, u8, UpgradeRecipe, bool, Option<String>)>, String> {
+        let ship = self
+            .owned_ship_id(kingdom.id, query)
+            .and_then(|id| self.ship(id))
+            .ok_or_else(|| "You have no navy ship to upgrade.".to_string())?;
+        let mut offers = Vec::new();
+        for kind in ShipUpgradeKind::ALL {
+            let tier = ship.upgrades.tier(kind);
+            let max = kind.max_tier();
+            let next = (tier + 1).min(max);
+            let recipe = kind.recipe(next);
+            let (can, reason) = if tier >= max {
+                (false, Some("Already at maximum tier.".to_string()))
+            } else if kingdom.treasury < recipe.coins {
+                (false, Some(format!("The treasury needs {} coins.", recipe.coins)))
+            } else if let Some(missing) = recipe.materials.iter().find(|stack| {
+                kingdom.storehouse.get(&stack.item).copied().unwrap_or(0) < stack.amount as u64
+            }) {
+                let short = missing.item.rsplit('.').next().unwrap_or(&missing.item);
+                (false, Some(format!("The storehouse needs {} x {}.", missing.amount, short)))
+            } else {
+                (true, None)
+            };
+            offers.push((kind, tier, max, recipe, can, reason));
+        }
+        Ok(offers)
+    }
+
+    /// Craft and fit one upgrade tier using treasury coins and sea materials.
+    pub fn apply_ship_upgrade(
+        &mut self,
+        kingdom: &mut Kingdom,
+        query: Option<&str>,
+        kind: ShipUpgradeKind,
+    ) -> Result<UpgradeResult, String> {
+        let ship_id = self
+            .owned_ship_id(kingdom.id, query)
+            .ok_or_else(|| "You have no navy ship to upgrade.".to_string())?;
+        let (ship_name, tier, max) = {
+            let ship = self.ship(ship_id).unwrap();
+            (ship.name.clone(), ship.upgrades.tier(kind), kind.max_tier())
+        };
+        if tier >= max {
+            return Err(format!("{} is already at maximum tier.", kind.id()));
+        }
+        let next_tier = tier + 1;
+        let recipe = kind.recipe(next_tier);
+        if kingdom.treasury < recipe.coins {
+            return Err(format!("The treasury needs {} coins for that upgrade.", recipe.coins));
+        }
+        for stack in &recipe.materials {
+            let have = kingdom.storehouse.get(&stack.item).copied().unwrap_or(0);
+            if have < stack.amount as u64 {
+                let short = stack.item.rsplit('.').next().unwrap_or(&stack.item);
+                return Err(format!("The storehouse needs {} x {}.", stack.amount, short));
+            }
+        }
+        kingdom.treasury -= recipe.coins;
+        for stack in &recipe.materials {
+            if let Some(have) = kingdom.storehouse.get_mut(&stack.item) {
+                *have = have.saturating_sub(stack.amount as u64);
+            }
+        }
+        let ship = self.ship_mut(ship_id).unwrap();
+        match kind {
+            ShipUpgradeKind::Sails => {
+                ship.upgrades.sails = next_tier;
+                let bonus = ship.kind.sail_area() as f32 * 0.2;
+                ship.max_sails += bonus;
+                ship.sails += bonus;
+            }
+            ShipUpgradeKind::ReinforcedHull => {
+                ship.upgrades.hull = next_tier;
+                let bonus = ship.kind.max_hull() * 0.2;
+                ship.max_hull += bonus;
+                ship.hull += bonus;
+            }
+            ShipUpgradeKind::Cannons => {
+                ship.upgrades.cannons = next_tier;
+            }
+            ShipUpgradeKind::Figurehead => {
+                ship.upgrades.figurehead = true;
+            }
+        }
+        Ok(UpgradeResult {
+            ship_id,
+            ship: ship_name,
+            kind,
+            tier: next_tier,
+            coins: recipe.coins,
+            materials: recipe.materials,
+        })
+    }
+}
+
+impl NavyState {
+    pub fn fleet_for_kingdom(&self, kingdom_id: Uuid) -> Option<&NavalFleet> {
+        self.fleets
+            .iter()
+            .find(|fleet| fleet.kingdom_id == kingdom_id && fleet.active)
+    }
+
+    /// Spawn enemy coast fleets with patrol routes and a blockade target.
+    pub fn ensure_enemy_fleets(
+        &mut self,
+        coasts: &[(Uuid, Vec2<f32>)],
+        target_kingdom: Option<(Uuid, Vec2<f32>)>,
+        day: u64,
+    ) -> Vec<Uuid> {
+        let mut added = Vec::new();
+        for (kingdom_id, port) in coasts {
+            if target_kingdom.is_some_and(|(target, _)| target == *kingdom_id) {
+                continue;
+            }
+            if self
+                .fleets
+                .iter()
+                .any(|fleet| {
+                    fleet.enemy
+                        && fleet.kingdom_id == *kingdom_id
+                        && (fleet.active || fleet.created_day == day)
+                })
+            {
+                continue;
+            }
+            let mut coast = vec![
+                *port + Vec2::new(-48.0, -24.0),
+                *port + Vec2::new(48.0, -24.0),
+                *port + Vec2::new(48.0, 40.0),
+                *port + Vec2::new(-48.0, 40.0),
+            ];
+            if let Some((_, target_port)) = target_kingdom {
+                coast.push(target_port);
+            } else {
+                coast.push(*port);
+            }
+            let mut ship_ids = Vec::new();
+            for i in 0..3usize {
+                let kind = if i == 2 { ShipKind::Warship } else { ShipKind::Sloop };
+                let class_name = if i == 2 { "Warship" } else { "Sloop" };
+                let mut ship = Ship::new(
+                    Uuid::new_v4(),
+                    kind,
+                    ShipClass::Navy,
+                    format!("Coast {class_name} {}", i + 1),
+                    *port + Vec2::new(-24.0 + i as f32 * 14.0, -12.0),
+                );
+                ship.owner = Some(*kingdom_id);
+                let offset = Vec2::new(i as f32 * 10.0, i as f32 * 6.0);
+                ship.route = coast.iter().map(|point| *point + offset).collect();
+                ship.state = ShipState::Sailing;
+                let ship_id = self.add_ship(ship);
+                ship_ids.push(ship_id);
+            }
+            let fleet = NavalFleet {
+                id: Uuid::new_v4(),
+                kingdom_id: *kingdom_id,
+                name: "Coast Fleet".to_string(),
+                ships: ship_ids.clone(),
+                order: FleetOrder::Patrol,
+                focus_ship: None,
+                focus_monster: None,
+                home: *port,
+                coast,
+                blockade_target: target_kingdom.map(|(target, _)| target),
+                blockade_port: target_kingdom.map(|(_, port)| port),
+                enemy: true,
+                active: true,
+                created_day: day,
+                ordered_by: None,
+            };
+            self.fleets.push(fleet);
+            added.push(ship_ids[0]);
+        }
+        added
+    }
+
+    /// Issue a fleet command: form up, focus fire, hold or retreat.
+    pub fn fleet_command(
+        &mut self,
+        kingdom_id: Uuid,
+        order: FleetOrder,
+        target_query: Option<&str>,
+    ) -> Result<FleetCommandResult, String> {
+        self.fleet_command_for(kingdom_id, None, order, target_query)
+    }
+
+    /// Issue a fleet command and remember the player who ordered it.
+    pub fn fleet_command_for(
+        &mut self,
+        kingdom_id: Uuid,
+        actor: Option<Uuid>,
+        order: FleetOrder,
+        target_query: Option<&str>,
+    ) -> Result<FleetCommandResult, String> {
+        let index = if let Some(index) = self
+            .fleets
+            .iter()
+            .position(|fleet| fleet.active && fleet.kingdom_id == kingdom_id)
+        {
+            index
+        } else {
+            let ships: Vec<Uuid> = self
+                .ships
+                .iter()
+                .filter(|ship| {
+                    ship.owner == Some(kingdom_id)
+                        && ship.class == ShipClass::Navy
+                        && ship.is_afloat()
+                })
+                .map(|ship| ship.id)
+                .collect();
+            if ships.is_empty() {
+                return Err("You have no navy fleet ships.".to_string());
+            }
+            let home = self.ship(ships[0]).map(|ship| ship.pos).unwrap_or(Vec2::zero());
+            self.fleets.push(NavalFleet {
+                id: Uuid::new_v4(),
+                kingdom_id,
+                name: "Home Fleet".to_string(),
+                ships,
+                order: FleetOrder::Patrol,
+                focus_ship: None,
+                focus_monster: None,
+                home,
+                coast: Vec::new(),
+                blockade_target: None,
+                blockade_port: None,
+                enemy: false,
+                active: true,
+                created_day: self.day,
+                ordered_by: actor,
+            });
+            self.fleets.len() - 1
+        };
+        if actor.is_some() {
+            self.fleets[index].ordered_by = actor;
+        }
+        let fleet = self.fleets[index].clone();
+        let afloat: Vec<Uuid> = fleet
+            .ships
+            .iter()
+            .copied()
+            .filter(|id| self.ship(*id).is_some_and(|ship| ship.is_afloat()))
+            .collect();
+        if afloat.is_empty() {
+            return Err("Your fleet has no ships afloat.".to_string());
+        }
+        match order {
+            FleetOrder::FormUp => {
+                let leader_pos = self.ship(afloat[0]).map(|s| s.pos).unwrap_or(fleet.home);
+                for (i, ship_id) in afloat.iter().enumerate() {
+                    let col = (i % 3) as f32 - 1.0;
+                    let row = (i / 3) as f32;
+                    let slot = leader_pos + Vec2::new(col * FLEET_SPACING, row * FLEET_SPACING);
+                    if let Some(ship) = self.ship_mut(*ship_id) {
+                        ship.route = vec![slot];
+                        ship.route_index = 0;
+                        ship.state = ShipState::Sailing;
+                        ship.docked_at = None;
+                    }
+                }
+                self.fleets[index].order = FleetOrder::FormUp;
+                self.fleets[index].focus_ship = None;
+                self.fleets[index].focus_monster = None;
+                Ok(FleetCommandResult {
+                    fleet_id: fleet.id,
+                    order,
+                    ships: afloat,
+                    target: None,
+                    message: "Fleet formed up in formation.".to_string(),
+                })
+            }
+            FleetOrder::FocusFire => {
+                let center = afloat
+                    .iter()
+                    .filter_map(|id| self.ship(*id))
+                    .map(|ship| ship.pos)
+                    .fold(Vec2::zero(), |acc, pos| acc + pos)
+                    / afloat.len() as f32;
+                let query = target_query.map(|q| q.trim().to_ascii_lowercase());
+                let mut best: Option<(f32, Option<Uuid>, Option<Uuid>, String)> = None;
+                for ship in &self.ships {
+                    if ship.owner == Some(kingdom_id) || !ship.is_afloat() {
+                        continue;
+                    }
+                    if let Some(q) = query.as_deref() {
+                        let class_match = match ship.class {
+                            ShipClass::Pirate => q.contains("pirate"),
+                            ShipClass::Ghost => q.contains("ghost"),
+                            ShipClass::Trade => q.contains("trade"),
+                            ShipClass::Navy => q == "navy" || q == "navy ship" || q.contains("enemy"),
+                        };
+                        if !(ship.id.to_string().starts_with(q)
+                            || ship.name.to_ascii_lowercase().contains(q)
+                            || ship.kind.id() == q
+                            || class_match)
+                        {
+                            continue;
+                        }
+                    }
+                    let distance = (ship.pos - center).magnitude();
+                    if best.as_ref().is_none_or(|(d, _, _, _)| distance < *d) {
+                        best = Some((distance, Some(ship.id), None, ship.name.clone()));
+                    }
+                }
+                for encounter in &self.encounters {
+                    if !encounter.active || encounter.kind == NightEncounterKind::GhostShip {
+                        continue;
+                    }
+                    if let Some(q) = query.as_deref() {
+                        let kind = encounter.kind.id();
+                        if !(encounter.id.to_string().starts_with(q)
+                            || kind == q
+                            || kind.contains(q)
+                            || (q == "serpent" && kind == "sea_serpent"))
+                        {
+                            continue;
+                        }
+                    }
+                    let distance = (encounter.pos - center).magnitude();
+                    if best.as_ref().is_none_or(|(d, _, _, _)| distance < *d) {
+                        best = Some((
+                            distance,
+                            None,
+                            Some(encounter.id),
+                            format!("{} (sea monster)", encounter.kind.id().replace('_', " ")),
+                        ));
+                    }
+                }
+                let Some((_, focus_ship, focus_monster, target_name)) = best else {
+                    return Err(match target_query {
+                        Some(target) => format!("No target '{target}' to focus fire on."),
+                        None => "No enemy ship or sea monster to focus fire on.".to_string(),
+                    });
+                };
+                self.fleets[index].order = FleetOrder::FocusFire;
+                self.fleets[index].focus_ship = focus_ship;
+                self.fleets[index].focus_monster = focus_monster;
+                Ok(FleetCommandResult {
+                    fleet_id: fleet.id,
+                    order,
+                    ships: afloat,
+                    target: Some(target_name.clone()),
+                    message: format!("Fleet will focus fire on {target_name}."),
+                })
+            }
+            FleetOrder::Hold => {
+                for ship_id in &afloat {
+                    if let Some(ship) = self.ship_mut(*ship_id) {
+                        ship.route.clear();
+                        ship.route_index = 0;
+                        ship.speed = 0.0;
+                        ship.state = ShipState::Docked;
+                        ship.docked_at = Some(ship.pos);
+                    }
+                }
+                self.fleets[index].order = FleetOrder::Hold;
+                Ok(FleetCommandResult {
+                    fleet_id: fleet.id,
+                    order,
+                    ships: afloat,
+                    target: None,
+                    message: "Fleet holds position.".to_string(),
+                })
+            }
+            FleetOrder::Retreat => {
+                for (i, ship_id) in afloat.iter().enumerate() {
+                    let slot = fleet.home
+                        + Vec2::new((i % 3) as f32 * FLEET_SPACING, (i / 3) as f32 * FLEET_SPACING);
+                    if let Some(ship) = self.ship_mut(*ship_id) {
+                        ship.route = vec![slot];
+                        ship.route_index = 0;
+                        ship.state = ShipState::Sailing;
+                        ship.docked_at = None;
+                    }
+                }
+                self.fleets[index].order = FleetOrder::Retreat;
+                Ok(FleetCommandResult {
+                    fleet_id: fleet.id,
+                    order,
+                    ships: afloat,
+                    target: None,
+                    message: "Fleet retreats toward home port.".to_string(),
+                })
+            }
+            FleetOrder::Patrol => {
+                self.fleets[index].order = FleetOrder::Patrol;
+                Ok(FleetCommandResult {
+                    fleet_id: fleet.id,
+                    order,
+                    ships: afloat,
+                    target: None,
+                    message: "Fleet resumes patrol.".to_string(),
+                })
+            }
+        }
+    }
+
+    /// Active blockades hurt the port each tick and lift when their ships sink.
+    pub fn tick_blockades(&mut self, dt: f32) -> Vec<BlockadeDamage> {
+        let mut out = Vec::new();
+        for index in 0..self.blockades.len() {
+            if self.blockades[index].lifted {
+                continue;
+            }
+            let ships_empty = self.blockades[index].ships.is_empty();
+            let any_afloat = self.blockades[index]
+                .ships
+                .iter()
+                .any(|id| self.ship(*id).is_some_and(|ship| ship.is_afloat()));
+            if !ships_empty && !any_afloat {
+                let target = self.blockades[index].target_kingdom;
+                let breaker = self
+                    .fleets
+                    .iter()
+                    .find(|fleet| {
+                        fleet.active
+                            && fleet.kingdom_id == target
+                            && fleet.ordered_by.is_some()
+                            && fleet
+                                .ships
+                                .iter()
+                                .any(|id| self.ship(*id).is_some_and(|ship| ship.is_afloat()))
+                    })
+                    .and_then(|fleet| fleet.ordered_by);
+                self.blockades[index].lifted = true;
+                self.blockades[index].broken_by_force = true;
+                if let Some(player) = breaker {
+                    self.record_naval_work(player, target, NavalWork::BlockadeBroken);
+                }
+                continue;
+            }
+            let clock = self.blockades[index].damage_clock
+                + dt.max(0.0) * BLOCKADE_DAMAGE_PER_SECOND;
+            let coins = clock.floor() as u64;
+            self.blockades[index].damage_clock = clock - coins as f32;
+            if coins > 0 {
+                self.blockades[index].damage_dealt =
+                    self.blockades[index].damage_dealt.saturating_add(coins);
+                out.push(BlockadeDamage {
+                    blockade_id: self.blockades[index].id,
+                    blockading_kingdom: self.blockades[index].blockading_kingdom,
+                    target_kingdom: self.blockades[index].target_kingdom,
+                    coins,
+                });
+            }
+        }
+        out
+    }
+
+    /// Advance fleets, resolve multi-ship battles and apply blockade damage.
+    pub fn tick_fleets(&mut self, dt: f32, day: u64) -> Vec<BlockadeDamage> {
+        let fleet_ids: Vec<Uuid> = self
+            .fleets
+            .iter()
+            .filter(|fleet| fleet.active)
+            .map(|fleet| fleet.id)
+            .collect();
+        for fleet_id in fleet_ids {
+            let Some(fleet) = self.fleets.iter().find(|f| f.id == fleet_id).cloned() else {
+                continue;
+            };
+            let afloat: Vec<Uuid> = fleet
+                .ships
+                .iter()
+                .copied()
+                .filter(|id| self.ship(*id).is_some_and(|ship| ship.is_afloat()))
+                .collect();
+            if afloat.is_empty() {
+                if let Some(f) = self.fleets.iter_mut().find(|f| f.id == fleet_id) {
+                    f.active = false;
+                }
+                continue;
+            }
+            if fleet.order == FleetOrder::Retreat {
+                let all_home = afloat.iter().all(|id| {
+                    self.ship(*id).is_some_and(|ship| {
+                        (ship.pos - fleet.home).magnitude() <= 24.0 || ship.state == ShipState::Docked
+                    })
+                });
+                if all_home {
+                    if let Some(f) = self.fleets.iter_mut().find(|f| f.id == fleet_id) {
+                        f.active = false;
+                    }
+                }
+                continue;
+            }
+            if fleet.enemy && fleet.blockade_target.is_some() {
+                let target = fleet.blockade_target.unwrap();
+                let port = fleet.blockade_port.unwrap_or(fleet.home);
+                let active_blockade = self.blockades.iter().any(|blockade| {
+                    !blockade.lifted
+                        && blockade.blockading_kingdom == fleet.kingdom_id
+                        && blockade.target_kingdom == target
+                });
+                if !active_blockade {
+                    let near = afloat
+                        .iter()
+                        .filter(|id| {
+                            self.ship(**id).is_some_and(|ship| {
+                                (ship.pos - port).magnitude() <= BLOCKADE_SETUP_RANGE
+                            })
+                        })
+                        .count();
+                    if near >= 2 {
+                        let _ = self.start_blockade(
+                            fleet.kingdom_id,
+                            target,
+                            port,
+                            afloat.clone(),
+                            day,
+                        );
+                    } else {
+                        for (i, ship_id) in afloat.iter().enumerate() {
+                            let slot = port
+                                + Vec2::new(
+                                    -FLEET_SPACING + (i % 3) as f32 * FLEET_SPACING,
+                                    (i / 3) as f32 * FLEET_SPACING,
+                                );
+                            if let Some(ship) = self.ship_mut(*ship_id) {
+                                let far = (ship.pos - port).magnitude() > BLOCKADE_SETUP_RANGE;
+                                if ship.state == ShipState::Sailing && ship.route.is_empty() {
+                                    ship.route = vec![slot];
+                                    ship.route_index = 0;
+                                } else if ship.state == ShipState::Docked && far {
+                                    ship.state = ShipState::Sailing;
+                                    ship.route = vec![slot];
+                                    ship.route_index = 0;
+                                    ship.docked_at = None;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        #[derive(Clone)]
+        struct Shot {
+            attacker_id: Uuid,
+            attacker_kingdom: Uuid,
+            actor: Option<Uuid>,
+            target_ship: Option<Uuid>,
+            target_monster: Option<Uuid>,
+        }
+        let mut shots: Vec<Shot> = Vec::new();
+        let mut chosen: Vec<Uuid> = Vec::new();
+        for fleet in self.fleets.clone() {
+            if !fleet.active || matches!(fleet.order, FleetOrder::Hold | FleetOrder::Retreat) {
+                continue;
+            }
+            let afloat: Vec<Uuid> = fleet
+                .ships
+                .iter()
+                .copied()
+                .filter(|id| self.ship(*id).is_some_and(|ship| ship.is_afloat()))
+                .collect();
+            let focus_pos = if fleet.order == FleetOrder::FocusFire {
+                if let Some(monster_id) = fleet.focus_monster {
+                    self.encounters
+                        .iter()
+                        .find(|e| e.id == monster_id && e.active)
+                        .map(|e| e.pos)
+                } else if let Some(ship_id) = fleet.focus_ship {
+                    self.ship(ship_id)
+                        .filter(|ship| ship.is_afloat())
+                        .map(|ship| ship.pos)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            if fleet.order == FleetOrder::FocusFire && focus_pos.is_some() {
+                for ship_id in &afloat {
+                    if chosen.contains(ship_id) {
+                        continue;
+                    }
+                    let Some(ship) = self.ship(*ship_id) else {
+                        continue;
+                    };
+                    if !ship.guns_ready() {
+                        continue;
+                    }
+                    if (ship.pos - focus_pos.unwrap()).magnitude() <= FLEET_FOCUS_RANGE {
+                        chosen.push(*ship_id);
+                        shots.push(Shot {
+                            attacker_id: *ship_id,
+                            attacker_kingdom: fleet.kingdom_id,
+                            actor: fleet.ordered_by,
+                            target_ship: fleet.focus_ship,
+                            target_monster: fleet.focus_monster,
+                        });
+                    }
+                }
+            }
+            for ship_id in &afloat {
+                if chosen.contains(ship_id) {
+                    continue;
+                }
+                let Some(ship) = self.ship(*ship_id) else {
+                    continue;
+                };
+                if !ship.guns_ready() {
+                    continue;
+                }
+                let ship_pos = ship.pos;
+                let mut best_ship: Option<(f32, Uuid)> = None;
+                for other in &self.ships {
+                    if other.id == *ship_id
+                        || !other.is_afloat()
+                        || other.owner.is_none()
+                        || other.owner == Some(fleet.kingdom_id)
+                    {
+                        continue;
+                    }
+                    if other.class == ShipClass::Ghost && !other.ghost_baned {
+                        continue;
+                    }
+                    let d = (other.pos - ship_pos).magnitude();
+                    if d <= FLEET_ENGAGEMENT_RANGE
+                        && best_ship.is_none_or(|(best, _)| d < best)
+                    {
+                        best_ship = Some((d, other.id));
+                    }
+                }
+                let mut best_monster: Option<(f32, Uuid)> = None;
+                for encounter in &self.encounters {
+                    if !encounter.active || encounter.kind == NightEncounterKind::GhostShip {
+                        continue;
+                    }
+                    let d = (encounter.pos - ship_pos).magnitude();
+                    if d <= FLEET_ENGAGEMENT_RANGE
+                        && best_monster.is_none_or(|(best, _)| d < best)
+                    {
+                        best_monster = Some((d, encounter.id));
+                    }
+                }
+                let target = match (best_ship, best_monster) {
+                    (Some((ds, sid)), Some((dm, _))) if ds <= dm => {
+                        Some((Some(sid), None))
+                    }
+                    (Some((_, sid)), Some(_)) => Some((Some(sid), None)),
+                    (Some((_, sid)), None) => Some((Some(sid), None)),
+                    (None, Some((_, mid))) => Some((None, Some(mid))),
+                    (None, None) => None,
+                };
+                if let Some((target_ship, target_monster)) = target {
+                    chosen.push(*ship_id);
+                    shots.push(Shot {
+                        attacker_id: *ship_id,
+                        attacker_kingdom: fleet.kingdom_id,
+                        actor: fleet.ordered_by,
+                        target_ship,
+                        target_monster,
+                    });
+                }
+            }
+        }
+
+        let mut battles: BTreeMap<(Uuid, Uuid), (Vec<Uuid>, Vec<Uuid>, u32, f32, u32)> =
+            BTreeMap::new();
+        for shot in shots {
+            let Some(attacker) = self.ship(shot.attacker_id).cloned() else {
+                continue;
+            };
+            if !attacker.is_afloat() || !attacker.guns_ready() {
+                continue;
+            }
+            let damage = attacker.fire_damage();
+            let mut fired = false;
+            let mut ship_record: Option<(Uuid, Uuid, f32, bool)> = None;
+            if let Some(target_id) = shot.target_ship {
+                if let Some(target) = self.ship(target_id).cloned() {
+                    if target.is_afloat()
+                        && !(target.class == ShipClass::Ghost && !target.ghost_baned)
+                    {
+                        let defender = target.owner.unwrap_or(target.id);
+                        if let Some(target_mut) = self.ship_mut(target_id) {
+                            let dealt = target_mut.damage_hull_from(damage, DamageSource::Cannon);
+                            target_mut.damage_sails(damage * 0.45);
+                            target_mut.last_attacker = shot.actor;
+                            target_mut.last_attacker_kingdom = Some(shot.attacker_kingdom);
+                            let sunk = !target_mut.is_afloat();
+                            fired = true;
+                            ship_record = Some((defender, target_id, dealt, sunk));
+                        }
+                    }
+                }
+            } else if let Some(monster_id) = shot.target_monster {
+                if let Some(encounter) = self
+                    .encounters
+                    .iter_mut()
+                    .find(|e| e.id == monster_id && e.active)
+                {
+                    encounter.hp = (encounter.hp - damage).max(0.0);
+                    if encounter.hp <= 0.0 {
+                        encounter.active = false;
+                    }
+                    fired = true;
+                }
+            }
+            if fired {
+                if let Some(ship) = self.ship_mut(shot.attacker_id) {
+                    ship.reload_remaining = FIRE_RELOAD_SECONDS;
+                    ship.shots_fired = ship.shots_fired.saturating_add(1);
+                }
+            }
+            if let Some((defender, target_id, dealt, sunk)) = ship_record {
+                let entry = battles
+                    .entry((shot.attacker_kingdom, defender))
+                    .or_insert_with(|| (Vec::new(), Vec::new(), 0, 0.0, 0));
+                if !entry.0.contains(&shot.attacker_id) {
+                    entry.0.push(shot.attacker_id);
+                }
+                if !entry.1.contains(&target_id) {
+                    entry.1.push(target_id);
+                }
+                entry.2 += 1;
+                entry.3 += dealt;
+                if sunk {
+                    entry.4 += 1;
+                }
+            }
+        }
+        for ((attacker_kingdom, defender_kingdom), (attackers, defenders, shots, damage, sunk)) in
+            battles
+        {
+            self.fleet_battles.push(FleetBattleReport {
+                attacker_kingdom,
+                defender_kingdom,
+                attacker_ships: attackers.len() as u32,
+                defender_ships: defenders.len() as u32,
+                shots,
+                hull_damage: damage,
+                ships_sunk: sunk,
+            });
+        }
+        let excess = self.fleet_battles.len().saturating_sub(32);
+        if excess > 0 {
+            self.fleet_battles.drain(0..excess);
+        }
+        self.tick_blockades(dt)
+    }
+}
+
+impl NavyState {
+    pub fn contracts_for(&self, kingdom_id: Uuid) -> Vec<HarbourContract> {
+        self.contracts
+            .iter()
+            .filter(|contract| contract.kingdom_id == kingdom_id)
+            .cloned()
+            .collect()
+    }
+
+    /// Accept a harbour master contract: escort, hunt, rescue or deliver.
+    pub fn accept_harbour_work(
+        &mut self,
+        kingdom_id: Uuid,
+        _actor: Uuid,
+        port: Vec2<f32>,
+        player_pos: Vec2<f32>,
+        request: &str,
+        day: u64,
+        _seed: &mut u64,
+    ) -> Result<HarbourContract, String> {
+        if (player_pos - port).magnitude() > HARBOUR_WORK_RANGE {
+            return Err("Go to the harbour master at your port first.".to_string());
+        }
+        let active = self
+            .contracts
+            .iter()
+            .filter(|contract| {
+                contract.kingdom_id == kingdom_id && contract.state == ContractState::Active
+            })
+            .count();
+        if active >= 4 {
+            return Err("You already hold four active contracts.".to_string());
+        }
+        let mut parts = request.split_whitespace();
+        let action = parts
+            .next()
+            .ok_or_else(|| "Use /ship work escort, hunt <monster>, rescue or deliver <good>.".to_string())?;
+        let kind = HarbourWorkKind::from_id(action)
+            .ok_or_else(|| "Use /ship work escort, hunt <monster>, rescue or deliver <good>.".to_string())?;
+        let id = Uuid::new_v4();
+        let mut contract = HarbourContract {
+            id,
+            kind,
+            kingdom_id,
+            origin_port: port,
+            title: String::new(),
+            description: String::new(),
+            reward_coins: 0,
+            deadline_day: day + 2,
+            accepted_day: day,
+            state: ContractState::Active,
+            progress: "Active".to_string(),
+            escort_voyage: None,
+            escort_ship: None,
+            hunt_encounter: None,
+            hunt_name: None,
+            rescue_pos: None,
+            deliver_item: None,
+            deliver_amount: 0,
+            deliver_pos: None,
+        };
+        match kind {
+            HarbourWorkKind::Escort => {
+                let dest = port + Vec2::new(140.0, 40.0);
+                let voyage_id = self.start_trade_voyage(
+                    kingdom_id,
+                    port,
+                    kingdom_id,
+                    dest,
+                    vec![CargoStack {
+                        item: TradeGood::Wood.item().to_string(),
+                        amount: 4,
+                    }],
+                    120,
+                    None,
+                );
+                let ship_id = self
+                    .voyages
+                    .iter()
+                    .find(|voyage| voyage.id == voyage_id)
+                    .map(|voyage| voyage.ship_id);
+                contract.title = "Escort a trade ship".to_string();
+                contract.description = format!(
+                    "Keep the trade ship safe until it reaches the drop off point. Deadline day {}.",
+                    contract.deadline_day
+                );
+                contract.reward_coins = 80;
+                contract.escort_voyage = Some(voyage_id);
+                contract.escort_ship = ship_id;
+                contract.progress = "Trade ship is loading.".to_string();
+            }
+            HarbourWorkKind::Hunt => {
+                let which = parts.next().unwrap_or("kraken").to_ascii_lowercase();
+                let (encounter_kind, monster_name, reward) = match which.as_str() {
+                    "kraken" => (NightEncounterKind::Kraken, "Red Maw the Kraken", 180),
+                    "leviathan" => (NightEncounterKind::Leviathan, "Black Trench the Leviathan", 220),
+                    "serpent" | "sea_serpent" => {
+                        (NightEncounterKind::SeaSerpent, "Coil the Sea Serpent", 100)
+                    }
+                    "mermaid" => (NightEncounterKind::Mermaid, "Silver Song the Mermaid", 80),
+                    other => {
+                        return Err(format!(
+                            "Unknown hunt target '{other}'. Use kraken, leviathan, serpent or mermaid."
+                        ));
+                    }
+                };
+                let pos = port + Vec2::new(70.0, 25.0);
+                let mut encounter = NightEncounter::new(encounter_kind, pos);
+                encounter.target_ship = self.nearest_afloat_ship_id(port);
+                encounter.attack_cooldown = encounter.kind.attack_interval();
+                let encounter_id = encounter.id;
+                self.encounters.push(encounter);
+                self.pending_npc_spawns.push(PendingNpcSpawn {
+                    npc: encounter_kind.npc_kind(),
+                    pos,
+                });
+                contract.title = format!("Hunt {monster_name}");
+                contract.description = format!(
+                    "Find and defeat {monster_name}. Deadline day {}.",
+                    contract.deadline_day
+                );
+                contract.reward_coins = reward;
+                contract.hunt_encounter = Some(encounter_id);
+                contract.hunt_name = Some(monster_name.to_string());
+                contract.progress = format!("Hunt {monster_name} near the harbour.");
+            }
+            HarbourWorkKind::Rescue => {
+                let pos = port + Vec2::new(95.0, 35.0);
+                contract.title = "Rescue a stranded crew".to_string();
+                contract.description = format!(
+                    "Sail to the stranded crew and bring them home. Deadline day {}.",
+                    contract.deadline_day
+                );
+                contract.reward_coins = 70;
+                contract.rescue_pos = Some(pos);
+                contract.progress = "Stranded crew waiting for rescue.".to_string();
+            }
+            HarbourWorkKind::Deliver => {
+                let good_arg = parts.next().unwrap_or("wood").to_ascii_lowercase();
+                let item = match good_arg.as_str() {
+                    "wood" | "log" => TradeGood::Wood.item(),
+                    "cloth" | "linen" => TradeGood::Cloth.item(),
+                    "iron" | "ingot" => TradeGood::Iron.item(),
+                    "cheese" => TradeGood::Cheese.item(),
+                    "potion" | "potion_med" => TradeGood::Potion.item(),
+                    other => {
+                        return Err(format!(
+                            "Unknown delivery good '{other}'. Use wood, cloth, iron, cheese or potion."
+                        ));
+                    }
+                };
+                let amount = 5;
+                let pos = port + Vec2::new(170.0, -80.0);
+                contract.title = format!("Deliver {amount} x {good_arg}");
+                contract.description = format!(
+                    "Carry {amount} x {good_arg} to the drop point before day {}.",
+                    contract.deadline_day
+                );
+                contract.reward_coins = 90;
+                contract.deliver_item = Some(item.to_string());
+                contract.deliver_amount = amount;
+                contract.deliver_pos = Some(pos);
+                contract.progress = format!("Load {amount} x {good_arg} for delivery.");
+            }
+        }
+        self.contracts.push(contract.clone());
+        Ok(contract)
+    }
+
+    /// Finish or fail harbour contracts and return each new outcome.
+    pub fn tick_harbour_work(&mut self, day: u64) -> Vec<ContractOutcome> {
+        let mut outcomes = Vec::new();
+        for index in 0..self.contracts.len() {
+            if self.contracts[index].state != ContractState::Active {
+                continue;
+            }
+            let contract = self.contracts[index].clone();
+            let mut state = ContractState::Active;
+            let mut message = String::new();
+            let mut progress = contract.progress.clone();
+            match contract.kind {
+                HarbourWorkKind::Escort => {
+                    let voyage = contract
+                        .escort_voyage
+                        .and_then(|id| self.voyages.iter().find(|voyage| voyage.id == id));
+                    let ship = contract
+                        .escort_ship
+                        .and_then(|id| self.ship(id));
+                    if let Some(voyage) = voyage {
+                        if voyage.settled {
+                            if voyage.paid > 0 {
+                                state = ContractState::Completed;
+                                message = format!(
+                                    "The trade ship arrived. Escort paid {} coins.",
+                                    contract.reward_coins
+                                );
+                            } else {
+                                state = ContractState::Failed;
+                                message = "The trade ship was lost or its port was blockaded.".to_string();
+                            }
+                        } else if ship.is_some_and(|s| matches!(s.state, ShipState::Sunk | ShipState::Sinking { .. })) {
+                            state = ContractState::Failed;
+                            message = "The trade ship sank under escort.".to_string();
+                        } else if day > contract.deadline_day {
+                            state = ContractState::Failed;
+                            message = format!("Escort deadline passed on day {}.", contract.deadline_day);
+                        } else {
+                            progress = format!("Trade ship underway. Deadline day {}.", contract.deadline_day);
+                        }
+                    } else {
+                        state = ContractState::Failed;
+                        message = "The trade ship is gone.".to_string();
+                    }
+                }
+                HarbourWorkKind::Hunt => {
+                    let monster_name = contract
+                        .hunt_name
+                        .clone()
+                        .unwrap_or_else(|| "the monster".to_string());
+                    let encounter = contract.hunt_encounter.and_then(|id| {
+                        self.encounters
+                            .iter()
+                            .find(|encounter| encounter.id == id && encounter.active)
+                            .map(|encounter| (encounter.hp, encounter.max_hp))
+                    });
+                    if let Some((hp, max_hp)) = encounter {
+                        if day > contract.deadline_day {
+                            if let Some(encounter) = self
+                                .encounters
+                                .iter_mut()
+                                .find(|e| Some(e.id) == contract.hunt_encounter && e.active)
+                            {
+                                encounter.active = false;
+                            }
+                            state = ContractState::Failed;
+                            message = format!(
+                                "Hunt deadline passed on day {}. {monster_name} escaped.",
+                                contract.deadline_day
+                            );
+                        } else {
+                            progress = format!(
+                                "Hunt {monster_name}: {hp:.0}/{max_hp:.0} hp. Deadline day {}.",
+                                contract.deadline_day
+                            );
+                        }
+                    } else {
+                        state = ContractState::Completed;
+                        message = format!(
+                            "{monster_name} was defeated. Hunt paid {} coins.",
+                            contract.reward_coins
+                        );
+                    }
+                }
+                HarbourWorkKind::Rescue => {
+                    let arrived = contract.rescue_pos.is_some_and(|pos| {
+                        self.ships.iter().any(|ship| {
+                            ship.owner == Some(contract.kingdom_id)
+                                && ship.class == ShipClass::Navy
+                                && ship.is_afloat()
+                                && (ship.pos - pos).magnitude() <= CONTRACT_RESCUE_RANGE
+                        })
+                    });
+                    if arrived {
+                        state = ContractState::Completed;
+                        message = format!(
+                            "The stranded crew is safe. Rescue paid {} coins.",
+                            contract.reward_coins
+                        );
+                    } else if day > contract.deadline_day {
+                        state = ContractState::Failed;
+                        message = format!("Rescue deadline passed on day {}.", contract.deadline_day);
+                    } else {
+                        progress = format!("Sail to the stranded crew. Deadline day {}.", contract.deadline_day);
+                    }
+                }
+                HarbourWorkKind::Deliver => {
+                    let item = contract.deliver_item.clone().unwrap_or_default();
+                    let amount = contract.deliver_amount;
+                    let ship_id = contract.deliver_pos.and_then(|pos| {
+                        self.ships
+                            .iter()
+                            .find(|ship| {
+                                ship.owner == Some(contract.kingdom_id)
+                                    && ship.class == ShipClass::Navy
+                                    && ship.is_afloat()
+                                    && (ship.pos - pos).magnitude() <= CONTRACT_DELIVER_RANGE
+                                    && ship.cargo.iter().any(|stack| {
+                                        stack.item == item && stack.amount >= amount
+                                    })
+                            })
+                            .map(|ship| ship.id)
+                    });
+                    if let Some(ship_id) = ship_id {
+                        if let Some(ship) = self.ship_mut(ship_id) {
+                            let mut left = amount;
+                            for stack in &mut ship.cargo {
+                                if stack.item == item && left > 0 {
+                                    let take = stack.amount.min(left);
+                                    stack.amount -= take;
+                                    left -= take;
+                                }
+                            }
+                            ship.cargo.retain(|stack| stack.amount > 0);
+                        }
+                        state = ContractState::Completed;
+                        message = format!(
+                            "Cargo delivered. Delivery paid {} coins.",
+                            contract.reward_coins
+                        );
+                    } else if day > contract.deadline_day {
+                        state = ContractState::Failed;
+                        message = format!("Delivery deadline passed on day {}.", contract.deadline_day);
+                    } else {
+                        progress = format!(
+                            "Deliver {amount} x {}. Deadline day {}.",
+                            item.rsplit('.').next().unwrap_or(&item),
+                            contract.deadline_day
+                        );
+                    }
+                }
+            }
+            if state == ContractState::Active {
+                self.contracts[index].progress = progress;
+            } else {
+                self.contracts[index].state = state;
+                self.contracts[index].progress = message.clone();
+                outcomes.push(ContractOutcome {
+                    contract_id: contract.id,
+                    kind: contract.kind,
+                    kingdom_id: contract.kingdom_id,
+                    completed: state == ContractState::Completed,
+                    reward_coins: if state == ContractState::Completed {
+                        contract.reward_coins
+                    } else {
+                        0
+                    },
+                    title: contract.title.clone(),
+                    message,
+                });
+            }
+        }
+        outcomes
     }
 }
 
@@ -7333,6 +9091,384 @@ mod tests {
         assert!(state2.ship(def_id).unwrap().boarding_party.is_empty());
         assert!(state2.retreat_boarding(kingdom, None).unwrap_err().contains("No boarding fight"));
         let _ = attacker_id;
+    }
+
+    #[test]
+    fn naval_war_fleets_battle_blockade_and_break() {
+        let mut state = NavyState::new();
+        let player_kingdom = Uuid::new_v4();
+        let enemy_kingdom = Uuid::new_v4();
+        for i in 0..2 {
+            let mut ship = Ship::new(
+                Uuid::new_v4(),
+                ShipKind::Sloop,
+                ShipClass::Navy,
+                format!("Player {}", i + 1),
+                Vec2::new(0.0, i as f32 * 40.0),
+            );
+            ship.owner = Some(player_kingdom);
+            ship.route.clear();
+            state.add_ship(ship);
+        }
+        for i in 0..2 {
+            let mut ship = Ship::new(
+                Uuid::new_v4(),
+                ShipKind::Sloop,
+                ShipClass::Navy,
+                format!("Enemy {}", i + 1),
+                Vec2::new(25.0, i as f32 * 40.0),
+            );
+            ship.owner = Some(enemy_kingdom);
+            ship.route.clear();
+            state.add_ship(ship);
+        }
+        let form = state
+            .fleet_command(player_kingdom, FleetOrder::FormUp, None)
+            .unwrap();
+        assert_eq!(form.ships.len(), 2);
+        let enemy_form = state
+            .fleet_command(enemy_kingdom, FleetOrder::FormUp, None)
+            .unwrap();
+        assert_eq!(enemy_form.ships.len(), 2);
+        let focus = state
+            .fleet_command(player_kingdom, FleetOrder::FocusFire, Some("enemy"))
+            .unwrap();
+        assert!(focus.target.is_some());
+        let hold = state
+            .fleet_command(enemy_kingdom, FleetOrder::Hold, None)
+            .unwrap();
+        assert_eq!(hold.order, FleetOrder::Hold);
+        let hold_ship = state.ship(hold.ships[0]).unwrap();
+        assert_eq!(hold_ship.state, ShipState::Docked);
+        assert!(hold_ship.route.is_empty());
+        // Release hold so the enemy fleet fires back in a multi-ship battle.
+        let _ = state
+            .fleet_command(enemy_kingdom, FleetOrder::FormUp, None)
+            .unwrap();
+        let before: Vec<f32> = state
+            .ships
+            .iter()
+            .map(|ship| ship.hull)
+            .collect();
+        let _ = state.tick_fleets(0.0, 2);
+        assert!(!state.fleet_battles.is_empty(), "fleet battle recorded");
+        assert!(
+            state
+                .fleet_battles
+                .iter()
+                .any(|report| report.attacker_ships >= 2 && report.shots >= 2),
+            "battle has more than one ship on a side"
+        );
+        let after: Vec<f32> = state.ships.iter().map(|ship| ship.hull).collect();
+        assert!(
+            before
+                .iter()
+                .zip(after.iter())
+                .filter(|(b, a)| **b > **a)
+                .count()
+                >= 2,
+            "ships on both sides took damage"
+        );
+        let retreat = state
+            .fleet_command(player_kingdom, FleetOrder::Retreat, None)
+            .unwrap();
+        assert_eq!(retreat.order, FleetOrder::Retreat);
+        assert!(state.ship(retreat.ships[0]).unwrap().route.len() == 1);
+
+        // Enemy coast fleet patrols, blockades the player port and hurts it.
+        let mut war = NavyState::new();
+        let player_port = Vec2::new(0.0, 0.0);
+        let enemy_port = Vec2::new(300.0, 0.0);
+        let added = war.ensure_enemy_fleets(
+            &[(enemy_kingdom, enemy_port)],
+            Some((player_kingdom, player_port)),
+            1,
+        );
+        assert_eq!(added.len(), 1);
+        let fleet = war.fleet_for_kingdom(enemy_kingdom).unwrap();
+        assert_eq!(fleet.ships.len(), 3);
+        assert!(fleet.enemy);
+        assert_eq!(fleet.order, FleetOrder::Patrol);
+        let mut damaged = Vec::new();
+        for _ in 0..1200 {
+            let _ = war.tick_ships(0.5);
+            damaged = war.tick_fleets(0.5, 2);
+            if war.is_kingdom_blockaded(player_kingdom) {
+                break;
+            }
+        }
+        assert!(war.is_kingdom_blockaded(player_kingdom), "enemy fleet blockades the port");
+        damaged = war.tick_fleets(1.0, 2);
+        assert!(
+            damaged
+                .iter()
+                .any(|hit| hit.target_kingdom == player_kingdom && hit.coins > 0),
+            "blockade hurts the port"
+        );
+        assert!(war
+            .blockades
+            .iter()
+            .any(|blockade| blockade.target_kingdom == player_kingdom && blockade.damage_dealt > 0));
+        let blockade = war
+            .blockades
+            .iter()
+            .find(|blockade| blockade.target_kingdom == player_kingdom && !blockade.lifted)
+            .cloned()
+            .unwrap();
+        for ship_id in &blockade.ships {
+            if let Some(ship) = war.ship_mut(*ship_id) {
+                ship.damage_hull_from(9999.0, DamageSource::Cannon);
+            }
+        }
+        let _ = war.tick_blockades(1.0);
+        assert!(!war.is_kingdom_blockaded(player_kingdom), "sinking the blockaders breaks it");
+        assert!(war
+            .blockades
+            .iter()
+            .any(|b| b.id == blockade.id && b.broken_by_force));
+    }
+
+    #[test]
+    fn trade_market_buy_sell_tariff_stock_and_manifest() {
+        let mut state = NavyState::new();
+        let home = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let mut ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Trade,
+            "Trader".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        ship.owner = Some(home);
+        ship.state = ShipState::Docked;
+        ship.docked_at = Some(Vec2::zero());
+        assert_eq!(ship.load_cargo(TradeGood::Wood.item(), 6), 0);
+        let ship_id = state.add_ship(ship);
+        let wood = TradeGood::Wood.item();
+        let home_prices = state.port_prices(home, home);
+        let other_prices = state.port_prices(other, home);
+        let home_wood = home_prices.iter().find(|p| p.item == wood).unwrap();
+        let other_wood = other_prices.iter().find(|p| p.item == wood).unwrap();
+        assert!(home_wood.buy >= home_wood.sell);
+        assert!(other_wood.buy > home_wood.buy, "foreign tariff raises buy price");
+        assert!(other_wood.sell > home_wood.sell, "foreign port pays more");
+        assert!(other_wood.tariff_percent > home_wood.tariff_percent);
+        let manifest = state.ship_manifest(home, None).unwrap();
+        assert_eq!(manifest.capacity, ShipKind::TradeCog.cargo_slots());
+        assert_eq!(manifest.used, 6);
+        assert_eq!(manifest.free, 2);
+        assert_eq!(manifest.tariff_percent, 5);
+        let mut treasury = 1000;
+        let bought = state.buy_cargo_for(home, wood, 2, &mut treasury).unwrap();
+        assert_eq!(bought.amount, 2);
+        assert_eq!(bought.coins, home_wood.buy * 2);
+        assert_eq!(treasury, 1000 - bought.coins);
+        assert_eq!(state.ship(ship_id).unwrap().cargo_used(), 8);
+        assert_eq!(state.market_stock_at(home, wood), MARKET_DEFAULT_STOCK - 2);
+        assert!(
+            state
+                .buy_cargo_for(home, wood, 1, &mut treasury)
+                .unwrap_err()
+                .contains("free slots")
+        );
+        let normal_buy = home_wood.buy;
+        state.market_mut(home).stock.insert(wood.to_string(), 4);
+        assert!(
+            state.buy_price_at(home, home, wood).unwrap() > normal_buy,
+            "shortage raises the price"
+        );
+        let before_blockade = state.sell_price_at(other, wood, home);
+        state.start_blockade(home, other, Vec2::new(50.0, 0.0), Vec::new(), 1);
+        assert!(state.sell_price_at(other, wood, home) > before_blockade);
+        let blocked_buy = state.buy_price_at(other, home, wood).unwrap();
+        assert!(blocked_buy > other_wood.buy, "blockade raises buy price");
+        let stock_before = state.market_stock_at(home, wood);
+        let (_, sold, coins) = state.sell_cargo_for(home, wood, 2).unwrap();
+        assert_eq!(sold, 2);
+        assert!(coins > 0);
+        assert!(state.market_stock_at(home, wood) > stock_before);
+    }
+
+    #[test]
+    fn ship_upgrades_use_sea_materials_and_change_real_stats() {
+        let mut state = NavyState::new();
+        let mut realm = kingdom("Upgrade", true);
+        let ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Tinker".into(),
+            Vec2::new(0.0, 0.0),
+        );
+        let mut ship = ship;
+        ship.owner = Some(realm.id);
+        let ship_id = state.add_ship(ship);
+        realm.treasury = 5000;
+        for (item, amount) in [
+            (GHOST_SAILS_ITEM, 10),
+            (SERPENT_FANG_ITEM, 10),
+            (CREW_RELIC_ITEM, 10),
+            (MERMAID_PEARL_ITEM, 5),
+            ("common.items.crafting_ing.cloth.linen", 100),
+            ("common.items.mineral.ingot.iron", 200),
+            ("common.items.log.wood", 100),
+        ] {
+            realm.storehouse.insert(item.to_string(), amount);
+        }
+        let before = state.ship(ship_id).unwrap().clone();
+        let before_speed = before.effective_speed();
+        let offers = state.upgrade_offers(&realm, None).unwrap();
+        assert_eq!(offers.len(), ShipUpgradeKind::ALL.len());
+        assert!(offers.iter().all(|offer| offer.4));
+        for kind in ShipUpgradeKind::ALL {
+            let result = state.apply_ship_upgrade(&mut realm, None, kind).unwrap();
+            assert_eq!(result.tier, 1);
+            assert!(result.coins > 0);
+            assert!(!result.materials.is_empty());
+        }
+        let after = state.ship(ship_id).unwrap();
+        assert!(after.max_hull > before.max_hull, "reinforced hull adds hull");
+        assert!(after.max_sails > before.max_sails, "sails add sail area");
+        assert!(after.fire_damage() > before.fire_damage(), "cannons add damage");
+        assert!(after.crew_capacity() > before.crew_capacity(), "figurehead adds a crew slot");
+        assert!(after.effective_speed() > before_speed, "sails and figurehead add speed");
+        assert!(realm.treasury < 5000);
+        assert_eq!(
+            state.ship(ship_id).unwrap().upgrades.figurehead,
+            true
+        );
+        assert!(
+            state
+                .apply_ship_upgrade(&mut realm, None, ShipUpgradeKind::Figurehead)
+                .unwrap_err()
+                .contains("maximum tier")
+        );
+        let _ = state.apply_ship_upgrade(&mut realm, None, ShipUpgradeKind::Sails).unwrap();
+        let _ = state.apply_ship_upgrade(&mut realm, None, ShipUpgradeKind::Sails).unwrap();
+        assert!(
+            state
+                .apply_ship_upgrade(&mut realm, None, ShipUpgradeKind::Sails)
+                .unwrap_err()
+                .contains("maximum tier")
+        );
+        realm.storehouse.remove(GHOST_SAILS_ITEM);
+        assert!(
+            state
+                .apply_ship_upgrade(&mut realm, None, ShipUpgradeKind::Sails)
+                .unwrap_err()
+                .contains("maximum tier")
+        );
+    }
+
+    #[test]
+    fn harbour_contracts_complete_with_rewards_and_fail_on_deadline() {
+        let mut state = NavyState::new();
+        let kingdom_id = Uuid::new_v4();
+        let actor = Uuid::new_v4();
+        let port = Vec2::new(0.0, 0.0);
+        let mut seed = 7u64;
+        // Escort: trade ship sails to the drop off point and settles.
+        let escort = state
+            .accept_harbour_work(kingdom_id, actor, port, port, "escort", 1, &mut seed)
+            .unwrap();
+        assert_eq!(escort.reward_coins, 80);
+        for _ in 0..300 {
+            let _ = state.tick_ships(0.5);
+        }
+        let outcome = state
+            .tick_harbour_work(2)
+            .into_iter()
+            .find(|outcome| outcome.contract_id == escort.id)
+            .unwrap();
+        assert!(outcome.completed);
+        assert_eq!(outcome.reward_coins, 80);
+        // Hunt: defeat the named monster before the deadline.
+        let hunt = state
+            .accept_harbour_work(kingdom_id, actor, port, port, "hunt kraken", 1, &mut seed)
+            .unwrap();
+        assert!(hunt.title.contains("Red Maw"));
+        assert_eq!(hunt.reward_coins, 180);
+        let encounter_id = hunt.hunt_encounter.unwrap();
+        state
+            .encounters
+            .iter_mut()
+            .find(|encounter| encounter.id == encounter_id)
+            .unwrap()
+            .active = false;
+        let outcome = state
+            .tick_harbour_work(2)
+            .into_iter()
+            .find(|outcome| outcome.contract_id == hunt.id)
+            .unwrap();
+        assert!(outcome.completed);
+        assert_eq!(outcome.reward_coins, 180);
+        // Rescue: move a navy ship to the stranded crew.
+        let rescue = state
+            .accept_harbour_work(kingdom_id, actor, port, port, "rescue", 1, &mut seed)
+            .unwrap();
+        let rescue_pos = rescue.rescue_pos.unwrap();
+        let mut rescue_ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::Sloop,
+            ShipClass::Navy,
+            "Rescuer".into(),
+            rescue_pos,
+        );
+        rescue_ship.owner = Some(kingdom_id);
+        let rescue_ship_id = state.add_ship(rescue_ship);
+        let outcome = state
+            .tick_harbour_work(2)
+            .into_iter()
+            .find(|outcome| outcome.contract_id == rescue.id)
+            .unwrap();
+        assert!(outcome.completed);
+        assert_eq!(outcome.reward_coins, 70);
+        state.ship_mut(rescue_ship_id).unwrap().pos = Vec2::new(500.0, 500.0);
+        // Deliver: carry 5 wood to the drop point and hand it over.
+        let deliver = state
+            .accept_harbour_work(kingdom_id, actor, port, port, "deliver wood", 1, &mut seed)
+            .unwrap();
+        let deliver_pos = deliver.deliver_pos.unwrap();
+        let mut cargo_ship = Ship::new(
+            Uuid::new_v4(),
+            ShipKind::TradeCog,
+            ShipClass::Navy,
+            "Courier".into(),
+            deliver_pos,
+        );
+        cargo_ship.owner = Some(kingdom_id);
+        assert_eq!(cargo_ship.load_cargo("common.items.log.wood", 5), 0);
+        let cargo_ship_id = state.add_ship(cargo_ship);
+        let outcome = state
+            .tick_harbour_work(2)
+            .into_iter()
+            .find(|outcome| outcome.contract_id == deliver.id)
+            .unwrap();
+        assert!(outcome.completed);
+        assert_eq!(outcome.reward_coins, 90);
+        assert_eq!(state.ship(cargo_ship_id).unwrap().cargo_used(), 0);
+        // Deadline failure: a contract not finished in time fails clearly.
+        let late = state
+            .accept_harbour_work(kingdom_id, actor, port, port, "rescue", 1, &mut seed)
+            .unwrap();
+        let outcomes = state.tick_harbour_work(10);
+        let outcome = outcomes
+            .into_iter()
+            .find(|outcome| outcome.contract_id == late.id)
+            .unwrap();
+        assert!(!outcome.completed);
+        assert_eq!(outcome.reward_coins, 0);
+        assert!(outcome.message.contains("deadline"));
+        assert_eq!(
+            state
+                .contracts
+                .iter()
+                .find(|contract| contract.id == late.id)
+                .unwrap()
+                .state,
+            ContractState::Failed
+        );
     }
 }
 

@@ -10,9 +10,9 @@ use common::{
     event::{CreateShipEvent, NpcBuilder},
     generation::{EntityConfig, EntityInfo},
     navy::{
-        Blockade, BoardingRetreat, CaptainTalk, FireResult, NavalNpcKind, NavyRank, NavyState,
-        NightEncounterKind, PirateCrewType, RankPromotion, SalvageResult, SeaConditions, SeaScout,
-        Ship, ShipClass, ShipKind, ShipyardError, TradeVoyage, harbour_of,
+        Blockade, BoardingRetreat, CaptainTalk, FireResult, HarbourContract, NavalNpcKind, NavyRank,
+        NavyState, NightEncounterKind, PirateCrewType, RankPromotion, SalvageResult, SeaConditions,
+        SeaScout, Ship, ShipClass, ShipKind, ShipyardError, TradeVoyage, harbour_of,
     },
 };
 use common::uuid::Uuid;
@@ -259,6 +259,34 @@ impl NavyManager {
         self.state.talk_to_pirate_captain(actor, pos)
     }
 
+    /// Accept a harbour master contract near the actor's port.
+    pub fn accept_harbour_work(
+        &mut self,
+        actor: Uuid,
+        player_pos: Vec2<f32>,
+        request: &str,
+        day: u64,
+        kingdoms: &KingdomManager,
+    ) -> Result<HarbourContract, String> {
+        let kingdom = kingdoms
+            .kingdom_of(actor)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        let port = harbour_of(kingdom)
+            .ok_or_else(|| "Your kingdom has no harbour master yet.".to_string())?;
+        let mut seed = self.seed;
+        let result = self.state.accept_harbour_work(
+            kingdom.id,
+            actor,
+            port,
+            player_pos,
+            request,
+            day,
+            &mut seed,
+        );
+        self.seed = seed;
+        result
+    }
+
     pub fn tick(
         &mut self,
         dt: f32,
@@ -348,6 +376,44 @@ impl NavyManager {
         let mut seed = self.seed;
         let _ = self.state.tick_night_encounters(dt, conditions, player, &mut seed);
         self.seed = seed;
+
+        // Enemy coast fleets patrol and blockade the player port.
+        let player_kingdom = player.and_then(|(uuid, _)| {
+            let kingdom = kingdoms.kingdom_of(uuid)?;
+            let port = harbour_of(kingdom)?;
+            Some((kingdom.id, port))
+        });
+        let coasts: Vec<(Uuid, Vec2<f32>)> = kingdoms
+            .kingdoms()
+            .iter()
+            .filter_map(|kingdom| harbour_of(kingdom).map(|port| (kingdom.id, port)))
+            .collect();
+        if let Some((target_kingdom, target_port)) = player_kingdom {
+            let _ = self
+                .state
+                .ensure_enemy_fleets(&coasts, Some((target_kingdom, target_port)), day);
+            let damages = self.state.tick_fleets(dt, day);
+            for damage in damages {
+                let taken = kingdoms
+                    .kingdom_by_id(damage.target_kingdom)
+                    .map(|kingdom| damage.coins.min(kingdom.treasury))
+                    .unwrap_or(0);
+                if taken > 0 {
+                    if let Some(target) = kingdoms.kingdom_by_id_mut(damage.target_kingdom) {
+                        target.treasury = target.treasury.saturating_sub(taken);
+                    }
+                }
+            }
+        } else {
+            let _ = self.state.tick_blockades(dt);
+        }
+
+        // Harbour contracts complete or fail and pay rewards.
+        for outcome in self.state.tick_harbour_work(day) {
+            if outcome.completed && outcome.reward_coins > 0 {
+                kingdoms.credit_treasury(outcome.kingdom_id, outcome.reward_coins);
+            }
+        }
 
         // Rank rewards pay coins into the kingdom treasury.
         let rewards: Vec<RankPromotion> = std::mem::take(&mut self.state.pending_rank_rewards);
