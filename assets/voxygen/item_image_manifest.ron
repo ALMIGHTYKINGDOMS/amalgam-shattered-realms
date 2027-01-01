@@ -634,6 +634,10 @@
         "voxel.weapon.sword.lodestone_sword",
         (-1.0, 1.0, 0.0), (-135.0, 90.0, 0.0), 1.2,
     ),
+    Simple("common.items.weapons.sword.bloodstone_sword"): VoxTrans(
+        "voxel.weapon.sword.bloodstone_sword",
+        (-1.0, 1.0, 0.0), (-135.0, 90.0, 0.0), 1.2,
+    ),
     Simple("common.items.weapons.sword_1h.starter"): VoxTrans(
         "voxel.weapon.sword.starter_1h",
         (-1.0, 1.0, 0.0), (-135.0, 90.0, 0.0), 1.2,
