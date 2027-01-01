@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use vek::Vec3;
 
 pub const BOSSES_RON: &str = include_str!("../../assets/common/ocean/ocean_bosses.ron");
-pub const EXPECTED_OCEAN_BOSSES: usize = 3;
+pub const EXPECTED_OCEAN_BOSSES: usize = 4;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct OceanBossDef {
@@ -57,7 +57,7 @@ pub fn boss_by_name(name: &str) -> Option<&'static OceanBossDef> {
 /// True for the three ocean boss ids. Used to keep the land arena landmark
 /// generator away from these bosses; ocean bosses use their own spawn rules.
 pub fn is_ocean_boss(id: &str) -> bool {
-    matches!(id, "kraken" | "leviathan" | "megalodon")
+    matches!(id, "kraken" | "leviathan" | "megalodon" | "sanctum_guardian")
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +80,8 @@ pub struct SpawnContext {
     pub boat_near: bool,
     /// Amount of blood in the water, in `[0, 1]`.
     pub blood: f32,
+    /// True inside an opened drowned-city inner sanctum.
+    pub sanctum_open: bool,
 }
 
 /// Spawn rule id for one boss.
@@ -88,6 +90,7 @@ pub fn spawn_rule_for(id: &str) -> &'static str {
         "kraken" => "open_sea_boat",
         "leviathan" => "flooded_cave_or_sunken_city",
         "megalodon" => "reef_or_shallow_bay_blood",
+        "sanctum_guardian" => "sunken_city_sanctum",
         _ => "none",
     }
 }
@@ -109,6 +112,8 @@ pub fn can_spawn(id: &str, ctx: &SpawnContext) -> bool {
                 && ctx.water_depth <= 20.0
                 && (ctx.blood >= 0.25 || ctx.boat_near)
         },
+        // The Sanctum Guardian wakes behind the gear gate in a drowned city.
+        "sanctum_guardian" => ctx.salt_water && ctx.sunken_city && ctx.sanctum_open && ctx.water_depth >= 8.0,
         _ => false,
     }
 }
@@ -210,6 +215,14 @@ impl BossAnimSet {
                 BossClip::Frenzy,
                 BossClip::Death,
             ],
+            "sanctum_guardian" => vec![
+                BossClip::Idle,
+                BossClip::Swim,
+                BossClip::Roar,
+                BossClip::Call,
+                BossClip::Bite,
+                BossClip::Death,
+            ],
             _ => vec![BossClip::Idle, BossClip::Death],
         };
         Self { boss_id: id, clips }
@@ -240,6 +253,12 @@ pub fn clip_duration(id: &str, clip: BossClip) -> f32 {
         ("megalodon", BossClip::Bite) => 0.7,
         ("megalodon", BossClip::Frenzy) => 1.8,
         ("megalodon", BossClip::Death) => 2.0,
+        ("sanctum_guardian", BossClip::Idle) => 2.4,
+        ("sanctum_guardian", BossClip::Swim) => 1.8,
+        ("sanctum_guardian", BossClip::Roar) => 1.6,
+        ("sanctum_guardian", BossClip::Call) => 1.8,
+        ("sanctum_guardian", BossClip::Bite) => 1.0,
+        ("sanctum_guardian", BossClip::Death) => 2.6,
         _ => 1.0,
     }
 }
@@ -321,6 +340,7 @@ pub enum BossEvent {
     Surface,
     Bite { damage: f32 },
     AttractedShark,
+    Breach { damage: f32 },
 }
 
 fn effect(pos: Vec3<f32>, kind: BossEffectKind, radius: f32, duration: f32, sound: Option<String>) -> BossEffect {
@@ -590,6 +610,7 @@ impl LeviathanState {
 pub const MEGALODON_CIRCLE_SECONDS: f32 = 3.5;
 pub const MEGALODON_BITE_COOLDOWN: f32 = 2.5;
 pub const MEGALODON_BITE_DAMAGE: f32 = 34.0;
+pub const MEGALODON_BREACH_DAMAGE: f32 = 26.0;
 pub const MEGALODON_BITE_RANGE: f32 = 7.5;
 pub const MEGALODON_CIRCLE_RADIUS: f32 = 16.0;
 pub const MEGALODON_MAX_SHARKS: u8 = 4;
@@ -650,6 +671,9 @@ impl MegalodonState {
             self.animator.play(BossClip::Bite);
             events.push(BossEvent::Sound(bite_sound.to_owned()));
             events.push(BossEvent::Bite { damage: MEGALODON_BITE_DAMAGE });
+            events.push(BossEvent::Breach { damage: MEGALODON_BREACH_DAMAGE });
+            events.push(BossEvent::Effect(effect(pos, BossEffectKind::Splash, 14.0, 1.4, Some(bite_sound.to_owned()))));
+            events.push(BossEvent::DamageBoat { amount: MEGALODON_BREACH_DAMAGE, radius: 14.0 });
             events.push(BossEvent::DamagePlayer { amount: MEGALODON_BITE_DAMAGE, radius: MEGALODON_BITE_RANGE });
             // Blood draws more sharks after a bite.
             let new_sharks = self.add_blood(0.25);
@@ -671,6 +695,55 @@ impl MegalodonState {
         vec![
             BossEvent::Sound(death_sound.to_owned()),
             BossEvent::Effect(effect(pos, BossEffectKind::DeathBurst, 16.0, 2.0, Some(death_sound.to_owned()))),
+        ]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sanctum Guardian
+// ---------------------------------------------------------------------------
+
+pub const GUARDIAN_SLAM_SECONDS: f32 = 3.5;
+pub const GUARDIAN_SLAM_DAMAGE: f32 = 46.0;
+pub const GUARDIAN_SLAM_RANGE: f32 = 9.0;
+
+/// The armoured guardian that wakes behind the drowned-city gear gate.
+#[derive(Clone, Debug)]
+pub struct GuardianState {
+    pub slam_cooldown: f32,
+    pub animator: BossAnimator,
+}
+
+impl Default for GuardianState {
+    fn default() -> Self { Self::new() }
+}
+
+impl GuardianState {
+    pub fn new() -> Self {
+        Self { slam_cooldown: GUARDIAN_SLAM_SECONDS, animator: BossAnimator::new("sanctum_guardian") }
+    }
+
+    pub fn tick(&mut self, dt: f32, pos: Vec3<f32>, slam_sound: &str) -> Vec<BossEvent> {
+        let dt = dt.max(0.0);
+        let mut events = Vec::new();
+        self.slam_cooldown = (self.slam_cooldown - dt).max(0.0);
+        self.animator.step(dt);
+        if self.slam_cooldown <= 0.0 {
+            self.slam_cooldown = GUARDIAN_SLAM_SECONDS;
+            self.animator.play(BossClip::Bite);
+            events.push(BossEvent::Sound(slam_sound.to_owned()));
+            events.push(BossEvent::Effect(effect(pos, BossEffectKind::Wake, GUARDIAN_SLAM_RANGE, 1.2, Some(slam_sound.to_owned()))));
+            events.push(BossEvent::DamagePlayer { amount: GUARDIAN_SLAM_DAMAGE, radius: GUARDIAN_SLAM_RANGE });
+            events.push(BossEvent::DamageBoat { amount: GUARDIAN_SLAM_DAMAGE * 0.5, radius: GUARDIAN_SLAM_RANGE });
+        }
+        events
+    }
+
+    pub fn die(&mut self, pos: Vec3<f32>, death_sound: &str) -> Vec<BossEvent> {
+        self.animator.play(BossClip::Death);
+        vec![
+            BossEvent::Sound(death_sound.to_owned()),
+            BossEvent::Effect(effect(pos, BossEffectKind::DeathBurst, 18.0, 2.2, Some(death_sound.to_owned()))),
         ]
     }
 }
@@ -755,7 +828,8 @@ pub fn content_errors() -> Vec<String> {
         let set = BossAnimSet::clips_for(match boss.id.as_str() {
             "kraken" => "kraken",
             "leviathan" => "leviathan",
-            _ => "megalodon",
+            "megalodon" => "megalodon",
+            _ => "sanctum_guardian",
         });
         for clip in &set.clips {
             if !anim_text.contains(&format!("clip: \"{}\"", clip.name())) {
@@ -800,7 +874,7 @@ pub fn content_errors() -> Vec<String> {
             }
         }
     }
-    for required in ["kraken", "leviathan", "megalodon"] {
+    for required in ["kraken", "leviathan", "megalodon", "sanctum_guardian"] {
         if !ids.contains(required) {
             errors.push(format!("ocean boss set missing {required}"));
         }

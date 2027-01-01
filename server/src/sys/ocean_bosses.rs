@@ -15,8 +15,8 @@ use common::{
     ocean_weather::{self, SeaWeather},
     weather::{WeatherGrid, WeatherKind},
     ocean_bosses::{
-        self, BossEffectKind, BossEvent, KrakenState, LeviathanState, MegalodonState,
-        SpawnContext,
+        self, BossEffectKind, BossEvent, GuardianState, KrakenState, LeviathanState,
+        MegalodonState, SpawnContext,
     },
     outcome::Outcome,
     resources::ProgramTime,
@@ -39,6 +39,7 @@ pub enum OceanBossRuntime {
     Kraken(KrakenState),
     Leviathan(LeviathanState),
     Megalodon(MegalodonState),
+    SanctumGuardian(GuardianState),
 }
 
 impl OceanBossRuntime {
@@ -47,6 +48,7 @@ impl OceanBossRuntime {
             "kraken" => Some(Self::Kraken(KrakenState::new())),
             "leviathan" => Some(Self::Leviathan(LeviathanState::new())),
             "megalodon" => Some(Self::Megalodon(MegalodonState::new())),
+            "sanctum_guardian" => Some(Self::SanctumGuardian(GuardianState::new())),
             _ => None,
         }
     }
@@ -63,6 +65,9 @@ fn sound_path(boss_id: &str, kind: &str) -> String {
         ("megalodon", "roar") => "megalodon_roar",
         ("megalodon", "splash") => "megalodon_bite",
         ("megalodon", "death") => "megalodon_death",
+        ("sanctum_guardian", "roar") => "sanctum_guardian_call",
+        ("sanctum_guardian", "splash") => "sanctum_guardian_slam",
+        ("sanctum_guardian", "death") => "sanctum_guardian_death",
         _ => "kraken_roar",
     };
     format!("voxygen.audio.sfx.ocean_bosses.{file}")
@@ -412,6 +417,9 @@ impl<'a> System<'a> for BossSys {
                         .unwrap_or(boss_pos);
                     megalodon.tick(dt, boss_pos, target, &sound_path("megalodon", "splash"))
                 },
+                OceanBossRuntime::SanctumGuardian(guardian) => {
+                    guardian.tick(dt, boss_pos, &sound_path("sanctum_guardian", "splash"))
+                },
             };
             // Apply player/boat damage from the events. The helper only needs
             // the entity uid to reach a player's health component.
@@ -517,6 +525,7 @@ impl<'a> System<'a> for BossSys {
                     reef_or_bay: (3.0..=20.0).contains(&depth),
                     boat_near,
                     blood: 0.3,
+                    sanctum_open: state.vaults.values().any(|v| v.open),
                 };
                 let mut rng = rand::rng();
                 let Some(boss) = ocean_bosses::pick_spawn(&ctx, rng.random()) else {

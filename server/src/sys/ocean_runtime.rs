@@ -13,6 +13,7 @@ use common::{
     ocean_fishing::{self, Catch, CatchContext},
     ocean_round5,
     ocean_round6,
+    ocean_round7,
     ocean_trench,
     ocean_weather::{self, SeaWeather, TsunamiFront},
     outcome::Outcome,
@@ -558,7 +559,7 @@ impl<'a> System<'a> for Sys {
                 send(clients.get(entity), msg);
                 state_ref.player_mut(uid).last_fog_msg = Some(now);
             }
-            // Freight piracy while sailing with cargo.
+            // Freight piracy and storm danger while sailing with cargo.
             {
                 let runtime = state_ref.player_mut(uid);
                 if runtime.freight.is_some() && now - runtime.last_pirate_check > 45.0 {
@@ -573,7 +574,28 @@ impl<'a> System<'a> for Sys {
                             )
                         })
                         .unwrap_or((0.0, false));
-                    if held {
+                    let braced = now < runtime.freight_brace_until;
+                    if held && sea_w == SeaWeather::Storm {
+                        let mut rng = rand::rng();
+                        if ocean_round7::storm_sinks_cargo(sea_w, sea_intensity, braced, rng.random()) {
+                            if let Some(freight) = runtime.freight.as_mut() {
+                                freight.cargo_held = false;
+                                freight.last_event = "cargo ship sank in the storm".to_string();
+                            }
+                            send(
+                                clients.get(entity),
+                                "Storm waves swamp your cargo ship and the freight is lost! Use /trade brace next time.".to_string(),
+                            );
+                        } else if braced {
+                            if let Some(freight) = runtime.freight.as_mut() {
+                                freight.last_event = "crew braced the cargo ship through the storm".to_string();
+                            }
+                            send(
+                                clients.get(entity),
+                                "Your braced crew rides out the storm. Cargo is safe.".to_string(),
+                            );
+                        }
+                    } else if held {
                         let mut rng = rand::rng();
                         match ocean_round6::pirate_event(rng.random(), risk) {
                             ocean_round6::PirateEvent::HitPlayerCargo => {

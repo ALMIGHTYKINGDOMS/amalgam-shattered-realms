@@ -55,6 +55,7 @@ pub struct PlayerOceanRuntime {
     pub last_fog_msg: Option<f64>,
     pub freight: Option<FreightState>,
     pub last_pirate_check: f64,
+    pub freight_brace_until: f64,
     pub city_return: Option<Vec3<f32>>,
 }
 

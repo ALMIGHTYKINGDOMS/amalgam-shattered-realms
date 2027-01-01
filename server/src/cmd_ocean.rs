@@ -16,6 +16,7 @@ use common::{
     ocean_fishing::{self, Catch, NetState, OCEAN_COOKING_RECIPES},
     ocean_round5::{self, CaveCell, PortRole},
     ocean_round6::{self, DepthTier, DivingGear},
+    ocean_round7,
     ocean_trench,
     ocean_villages,
     ocean_weather,
@@ -44,6 +45,19 @@ fn reply(server: &mut Server, client: specs::Entity, msg: impl Into<String>) {
         client,
         ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(msg.into())),
     );
+}
+
+fn current_storm(server: &Server) -> ocean_round7::StormEffects {
+    use common::weather::{Weather, WeatherKind};
+    let ecs = server.state.ecs();
+    let weather = ecs.read_resource::<Weather>();
+    let (sea, intensity) = match weather.get_kind() {
+        WeatherKind::Storm => (ocean_weather::SeaWeather::Storm, weather.rain.max(weather.wind.magnitude() / 28.0)),
+        WeatherKind::Rain => (ocean_weather::SeaWeather::Rain, weather.rain.max(weather.wind.magnitude() / 28.0)),
+        WeatherKind::Cloudy => (ocean_weather::SeaWeather::Fog, weather.rain.max(weather.wind.magnitude() / 28.0)),
+        WeatherKind::Clear => (ocean_weather::SeaWeather::Clear, 0.2),
+    };
+    ocean_round7::storm_effects(sea, intensity.clamp(0.2, 1.0))
 }
 
 fn uid_of(server: &Server, target: specs::Entity) -> CmdResult<Uid> {
@@ -190,13 +204,16 @@ fn consume_item(server: &mut Server, target: specs::Entity, id: &str, amount: u3
     take_items(&mut inv, id, amount, &ability_map, &msm)
 }
 
-fn best_rod(inv: &Inventory) -> Option<RodTier> {
+fn best_rod(inv: &Inventory, level: u32) -> Option<RodTier> {
     RodTier::ALL
         .into_iter()
         .rev()
+        .filter(|rod| ocean_round7::rod_unlocked(*rod, level))
         .find(|rod| has_item(inv, rod.item_id()))
         .or_else(|| {
-            has_item(inv, "common.items.weapons.tool.fishing_rod").then_some(RodTier::Basic)
+            (level >= 1
+                || has_item(inv, "common.items.weapons.tool.fishing_rod"))
+                .then_some(RodTier::Basic)
         })
 }
 
@@ -272,13 +289,17 @@ pub fn handle_fish(
     if depth < 1.0 {
         return Err(Content::Plain("The water is too shallow to fish here.".to_string()));
     }
+    let skill_level = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        state.player(uid).map(|p| p.skill.level).unwrap_or(1)
+    };
     let (rod, bait) = {
         let ecs = server.state.ecs();
         let inventories = ecs.read_storage::<Inventory>();
         let inv = inventories
             .get(target)
             .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
-        let rod = best_rod(inv).ok_or_else(|| {
+        let rod = best_rod(inv, skill_level).ok_or_else(|| {
             Content::Plain("You need a fishing rod. Craft a basic rod or use a fishing rod.".to_string())
         })?;
         let requested = args.first().map(|s| s.to_ascii_lowercase());
@@ -726,6 +747,29 @@ pub fn handle_lever(
     if dist > 12.0 {
         return Err(Content::Plain("Move closer to the vault levers.".to_string()));
     }
+    let gear = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        inventories
+            .get(target)
+            .map(|inv| DivingGear {
+                mask: has_item(inv, ocean_round6::MASK_ITEM),
+                fins: has_item(inv, ocean_round6::FINS_ITEM),
+                lantern: has_item(inv, ocean_round6::LANTERN_ITEM),
+                air_bladder: has_item(inv, ocean_round6::BLADDER_ITEM),
+                pressure_suit: has_item(inv, ocean_round6::SUIT_ITEM),
+                heat_suit: has_item(inv, ocean_round6::HEAT_ITEM),
+                diving_bell: has_item(inv, ocean::DIVING_BELL_ITEM_ID),
+            })
+            .unwrap_or_default()
+    };
+    let missing = ocean_round7::missing_vault_gate_gear(&gear);
+    if !missing.is_empty() {
+        return Err(Content::Plain(format!(
+            "The sanctum vault gate rejects you. Missing dive gear: {}.",
+            missing.join(", ")
+        )));
+    }
     let outcome = {
         let mut state = server
             .state
@@ -994,7 +1038,7 @@ pub fn handle_skill(
         let skill = state.player(uid).map(|p| p.skill).unwrap_or_default();
         let ecs = server.state.ecs();
         let inventories = ecs.read_storage::<Inventory>();
-        let rod = inventories.get(target).and_then(best_rod);
+        let rod = inventories.get(target).and_then(|inv| best_rod(inv, skill.level));
         (skill, rod)
     };
     let next = ocean_depths::FishingSkill::xp_for_next(skill.level);
@@ -1664,6 +1708,13 @@ pub fn handle_port(
     };
     let port_idx = village_idx % ocean_round5::PORT_COUNT;
     let port = &ocean_round5::PORTS[port_idx];
+    let storm = current_storm(server);
+    if storm.ports_closed {
+        return Err(Content::Plain(format!(
+            "Storm closes {} port. Waves are {:.1}x normal. Wait for the storm to pass.",
+            port.name, storm.wave_scale
+        )));
+    }
     let day = game_day(server);
     let topic = args.first().map(|s| s.to_ascii_lowercase());
     match topic.as_deref() {
@@ -1871,8 +1922,87 @@ pub fn handle_city(
             server,
             client,
             format!(
-                "You dive through the cave passage into {} at depth {:.0}. Streets, rooms, chests, guardians and lit air pockets await. Use /use near chests and /city leave to go back.",
+                "You dive through the cave passage into {} at depth {:.0}. Streets, rooms, chests, guardians and lit air pockets await. Use /use near chests, /city vault at the sanctum gate, and /city leave to go back.",
                 name, depth
+            ),
+        );
+        return Ok(());
+    }
+    if action.as_deref() == Some("vault") {
+        let Some((city_key, layout, base, variant)) = nearest_city_layout(server, pos) else {
+            return Err(Content::Plain("No drowned city sanctum vault within reach.".to_string()));
+        };
+        let Some(vault) = &layout.vault else {
+            return Err(Content::Plain("This city has no sealed sanctum vault.".to_string()));
+        };
+        let gear = {
+            let ecs = server.state.ecs();
+            let inventories = ecs.read_storage::<Inventory>();
+            inventories
+                .get(target)
+                .map(|inv| DivingGear {
+                    mask: has_item(inv, ocean_round6::MASK_ITEM),
+                    fins: has_item(inv, ocean_round6::FINS_ITEM),
+                    lantern: has_item(inv, ocean_round6::LANTERN_ITEM),
+                    air_bladder: has_item(inv, ocean_round6::BLADDER_ITEM),
+                    pressure_suit: has_item(inv, ocean_round6::SUIT_ITEM),
+                    heat_suit: has_item(inv, ocean_round6::HEAT_ITEM),
+                    diving_bell: has_item(inv, ocean::DIVING_BELL_ITEM_ID),
+                })
+                .unwrap_or_default()
+        };
+        let missing = ocean_round7::missing_vault_gate_gear(&gear);
+        if !missing.is_empty() {
+            return Err(Content::Plain(format!(
+                "The sanctum vault gate is sealed. It needs all dive gear: missing {}.",
+                missing.join(", ")
+            )));
+        }
+        let door = base + vault.door_pos;
+        {
+            let mut bc = server.state.ecs_mut().write_resource::<BlockChange>();
+            bc.set(door, Block::air(SpriteKind::Empty));
+            bc.set(door + Vec3::unit_z(), Block::air(SpriteKind::Empty));
+        }
+        let already_open = {
+            let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+            let vault_state = state
+                .vaults
+                .entry(city_key.clone())
+                .or_insert_with(|| ocean::VaultState::new(vault.sequence.clone()));
+            let was = vault_state.open;
+            vault_state.open = true;
+            was
+        };
+        let mut guardian_msg = String::new();
+        if !already_open {
+            let mut rng = rand::rng();
+            let spawn = pos + Vec3::new(3.0, 0.0, 0.0);
+            let info = EntityInfo::at(spawn)
+                .with_asset_expect("common.entity.ocean_bosses.sanctum_guardian", &mut rng, None)
+                .with_scale(2.8);
+            if let crate::sys::terrain::SpawnEntityData::Npc(data) =
+                crate::sys::terrain::SpawnEntityData::from_entity_info(info)
+            {
+                let (npc, p) = data.to_npc_builder();
+                server
+                    .state
+                    .ecs()
+                    .read_resource::<EventBus<CreateNpcEvent>>()
+                    .emit_now(CreateNpcEvent {
+                        pos: p,
+                        ori: comp::Ori::default(),
+                        npc,
+                    });
+                guardian_msg = " The Sanctum Guardian wakes behind the gate!".to_string();
+            }
+        }
+        reply(
+            server,
+            client,
+            format!(
+                "Your dive gear opens the {} sanctum vault gate. The treasury chest awaits inside.{} Use /use at the treasury chest.",
+                variant, guardian_msg
             ),
         );
         return Ok(());
@@ -1959,7 +2089,7 @@ pub fn handle_trade(
                 server,
                 client,
                 format!(
-                    "Loaded {} x{} for {}. Sail to {}. Pirates may hit your cargo or another trader on the way. Deliver with /trade deliver.",
+                    "Loaded {} x{} for {}. Sail to {}. Pirates and storms may hit your cargo; /trade brace saves it in a storm. Deliver with /trade deliver.",
                     job.qty,
                     job.cargo_item.rsplit('.').next().unwrap_or(job.cargo_item),
                     job.id,
@@ -1967,17 +2097,46 @@ pub fn handle_trade(
                 ),
             );
         }
+        Some("brace") => {
+            let now = server.state().get_program_time();
+            let storm = current_storm(server);
+            let status = {
+                let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+                let runtime = state.player_mut(uid);
+                if runtime.freight.is_none() {
+                    return Err(Content::Plain("You carry no freight job.".to_string()));
+                }
+                runtime.freight_brace_until = now + ocean_round7::STORM_BRACE_SECONDS;
+                if let Some(f) = runtime.freight.as_mut() {
+                    f.last_event = "crew braced the cargo ship".to_string();
+                }
+                format!(
+                    "Crew braces the cargo ship. Safe from storm sinking for {:.0}s. Sea state: waves {:.1}x, fish scatter {:.0}%{}. Use /trade brace in storms.",
+                    ocean_round7::STORM_BRACE_SECONDS,
+                    storm.wave_scale,
+                    storm.fish_scatter * 100.0,
+                    if storm.ports_closed { ", ports closed" } else { "" }
+                )
+            };
+            reply(server, client, status);
+        }
         Some("status") => {
+            let now = server.state().get_program_time();
+            let storm = current_storm(server);
             let status = {
                 let state = server.state.ecs().read_resource::<OceanState>();
                 state.player(uid).and_then(|p| p.freight.as_ref()).map(|f| {
                     format!(
-                        "Freight {}: {} x{} -> {}, cargo {}. Last event: {}.",
+                        "Freight {}: {} x{} -> {}, cargo {}. Braced {:.0}s. Sea waves {:.1}x, fish scatter {:.0}%, ports {} . Last event: {}.",
                         f.job_id,
                         f.qty,
                         f.cargo_item.rsplit('.').next().unwrap_or(f.cargo_item),
                         ocean_round5::PORTS[f.to_port].name,
                         if f.cargo_held { "held" } else { "LOST" },
+                        (state.player(uid).map(|p| p.freight_brace_until).unwrap_or(0.0) - now).max(0.0),
+                        storm.wave_scale,
+                        storm.fish_scatter * 100.0,
+                        if storm.ports_closed { "closed" } else { "open" },
                         f.last_event
                     )
                 })
@@ -1991,6 +2150,9 @@ pub fn handle_trade(
             let Some(port_idx) = port_at else {
                 return Err(Content::Plain("Deliver freight at a port city.".to_string()));
             };
+            if current_storm(server).ports_closed {
+                return Err(Content::Plain("Storm closes the port. You cannot deliver freight until it passes.".to_string()));
+            }
             let (job, cargo_held, reward) = {
                 let mut state = server.state.ecs_mut().write_resource::<OceanState>();
                 let runtime = state.player_mut(uid);
