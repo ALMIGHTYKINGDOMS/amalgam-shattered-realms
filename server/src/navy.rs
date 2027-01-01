@@ -58,19 +58,39 @@ impl NavyManager {
         day: u64,
         kingdoms: &mut KingdomManager,
     ) -> Result<Uuid, ShipyardError> {
-        let fleet_size = self
-            .state
-            .ships
-            .iter()
-            .filter(|ship| ship.kind != ShipKind::TradeCog && ship.class != ShipClass::Ghost)
-            .count();
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or(ShipyardError::NoHarbour)?;
+        let fleet_size = self.state.kingdom_fleet_size(kingdom_id);
         let ship = kingdoms.craft_navy_ship(actor, kind, day, fleet_size)?;
-        let kingdom_id = ship.owner;
         let id = self.state.add_ship(ship);
-        if let Some(kingdom_id) = kingdom_id {
-            self.state.award_service(actor, kingdom_id, 10);
+        self.state.award_service(actor, kingdom_id, 10);
+        if let Some(career) = self
+            .state
+            .careers
+            .iter_mut()
+            .find(|career| career.player == actor)
+        {
+            career.ships_built = career.ships_built.saturating_add(1);
         }
         Ok(id)
+    }
+
+    /// Grapple and board the nearest enemy ship from one of the actor's
+    /// kingdom ships.
+    pub fn board_nearest(
+        &mut self,
+        actor: Uuid,
+        query: Option<&str>,
+        kingdoms: &KingdomManager,
+    ) -> Result<common::navy::BoardingResult, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        self.state
+            .board_nearest(kingdom_id, query, &mut self.seed)
     }
 
     /// Send a player's ship on a looping patrol route between ports.
@@ -173,7 +193,7 @@ impl NavyManager {
         self.state.day = day;
         self.tick_clock += dt;
         // Deterministic fog window: each in-game day has some foggy night.
-        self.fog = self.fog || ((time as u64 / 300) % 4 == 3);
+        self.fog = (time as u64 / 300) % 4 == 3;
 
         // Trade voyages pay their kingdoms when they dock.
         for (voyage_id, coins) in self.state.tick_ships(dt) {
