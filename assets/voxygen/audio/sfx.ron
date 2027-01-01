@@ -146,6 +146,84 @@
         ],
         threshold: 9.0,
     ),
+    CaveMossDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveMossEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveCrystalDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveCrystalEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveFungalDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveFungalEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveIceDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveIceEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveLavaDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveLavaEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveAbyssDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveAbyssEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss_echo",
+        ],
+        threshold: 6.0,
+    ),
+    SkyWind: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_wind",
+        ],
+        threshold: 8.0,
+    ),
     SplashSmall: (
         files: [
             "voxygen.audio.sfx.footsteps.splash_small",

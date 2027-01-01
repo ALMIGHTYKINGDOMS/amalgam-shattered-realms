@@ -37,7 +37,8 @@ pub struct BlockEventMapper {
     history: HashMap<Vec3<i32>, PreviousBlockState>,
 }
 
-/// Themed cave ambient loops are 3D, low, and only play underground.
+/// Themed cave ambient loops, drips and echoes are 3D, low, and only play
+/// underground. Sky wind plays at sky island blocks above the clouds.
 fn is_cave_loop(sfx: &SfxEvent) -> bool {
     matches!(
         sfx,
@@ -47,6 +48,19 @@ fn is_cave_loop(sfx: &SfxEvent) -> bool {
             | SfxEvent::CaveIce
             | SfxEvent::CaveLava
             | SfxEvent::CaveAbyss
+            | SfxEvent::CaveMossDrip
+            | SfxEvent::CaveMossEcho
+            | SfxEvent::CaveCrystalDrip
+            | SfxEvent::CaveCrystalEcho
+            | SfxEvent::CaveFungalDrip
+            | SfxEvent::CaveFungalEcho
+            | SfxEvent::CaveIceDrip
+            | SfxEvent::CaveIceEcho
+            | SfxEvent::CaveLavaDrip
+            | SfxEvent::CaveLavaEcho
+            | SfxEvent::CaveAbyssDrip
+            | SfxEvent::CaveAbyssEcho
+            | SfxEvent::SkyWind
     )
 }
 
@@ -158,6 +172,97 @@ impl EventMapper for BlockEventMapper {
                     range: 1,
                     sfx: SfxEvent::CaveAbyss,
                     volume: 1.2,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_moss_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveMossDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_moss_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveMossEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_crystal_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveCrystalDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_crystal_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveCrystalEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_fungal_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveFungalDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_fungal_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveFungalEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_ice_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveIceDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_ice_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveIceEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_lava_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveLavaDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_lava_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveLavaEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_abyss_drip,
+                    range: 1,
+                    sfx: SfxEvent::CaveAbyssDrip,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.cave_abyss_echo,
+                    range: 1,
+                    sfx: SfxEvent::CaveAbyssEcho,
+                    volume: 1.0,
+                    cond: |_| true,
+                },
+                BlockSounds {
+                    blocks: |boi| &boi.sky_wind,
+                    range: 2,
+                    sfx: SfxEvent::SkyWind,
+                    volume: 1.1,
                     cond: |_| true,
                 },
                 //BlockSounds {

@@ -267,6 +267,51 @@ def cave_abyss(seed: int) -> np.ndarray:
     return normalize(fade_loop(x, 1.2))
 
 
+def cave_drip(seed: int, base: float) -> np.ndarray:
+    """Short looping water drip set for one cave theme."""
+    rng = np.random.default_rng(seed)
+    n = int(2.4 * SR)
+    x = band_noise(n, rng, 140.0, 900.0) * 0.05
+    for _ in range(5):
+        i0 = int(rng.uniform(0.15, 2.0) * SR)
+        ln = int(0.22 * SR)
+        ln = min(ln, n - i0)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f = base * (1.0 + 0.6 * np.exp(-tt * 35.0))
+        drop = np.sin(2 * np.pi * f * tt) * np.exp(-tt * 16.0)
+        x[i0 : i0 + ln] += drop * 0.55
+    return normalize(fade_loop(x, 0.25))
+
+
+def cave_echo(seed: int, base: float) -> np.ndarray:
+    """Short looping echo ping set for one cave theme."""
+    rng = np.random.default_rng(seed)
+    n = int(2.8 * SR)
+    t = np.arange(n, dtype=np.float32) / SR
+    x = band_noise(n, rng, 40.0, 240.0) * 0.08
+    for k in range(3):
+        i0 = int(rng.uniform(0.1, 1.3) * SR)
+        ln = n - i0
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f = base * (1.0 + 0.03 * k)
+        ping = (np.sin(2 * np.pi * f * tt) + 0.35 * np.sin(2 * np.pi * f * 1.5 * tt)) * np.exp(
+            -tt * 2.6
+        )
+        x[i0:] += ping * 0.32
+    x += 0.04 * np.sin(2 * np.pi * base * 0.5 * t) * np.sin(2 * np.pi * 0.13 * t)
+    return normalize(fade_loop(x, 0.35))
+
+
+def sky_wind(seed: int) -> np.ndarray:
+    """Looping high-altitude wind with slow gusts."""
+    rng = np.random.default_rng(seed)
+    n = int(8.0 * SR)
+    t = np.arange(n, dtype=np.float32) / SR
+    high = band_noise(n, rng, 180.0, 1500.0) * (0.35 + 0.25 * np.sin(2 * np.pi * 0.09 * t) + 0.15 * np.sin(2 * np.pi * 0.23 * t + 1.0))
+    low = band_noise(n, rng, 30.0, 180.0) * (0.5 + 0.35 * np.sin(2 * np.pi * 0.07 * t))
+    return normalize(fade_loop(high * 0.5 + low * 0.4, 0.8), 0.55)
+
+
 def write_ogg(name: str, samples: np.ndarray) -> None:
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     path = SFX_DIR / f"{name}.ogg"
@@ -305,6 +350,18 @@ def main() -> None:
     }
     for name, samples in loops.items():
         write_ogg(name, samples)
+    theme_bases = {
+        "moss": 520.0,
+        "crystal": 780.0,
+        "fungal": 360.0,
+        "ice": 900.0,
+        "lava": 260.0,
+        "abyss": 180.0,
+    }
+    for i, (theme, base) in enumerate(theme_bases.items()):
+        write_ogg(f"cave_{theme}_drip", cave_drip(800 + i, base))
+        write_ogg(f"cave_{theme}_echo", cave_echo(810 + i, base * 0.6))
+    write_ogg("sky_wind", sky_wind(900))
 
 
 if __name__ == "__main__":
