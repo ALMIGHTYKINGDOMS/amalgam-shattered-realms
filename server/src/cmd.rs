@@ -2875,7 +2875,7 @@ fn take_player_item(server: &mut Server, target: EcsEntity, item_id: &str) -> bo
     let ability_map = ecs.read_resource::<AbilityMap>();
     let msm = ecs.read_resource::<MaterialStatManifest>();
     let mut inventories = ecs.write_storage::<Inventory>();
-    let Some(inventory) = inventories.get_mut(target) else {
+    let Some(mut inventory) = inventories.get_mut(target) else {
         return false;
     };
     let slot = inventory.slots_with_id().find_map(|(slot, item)| {
