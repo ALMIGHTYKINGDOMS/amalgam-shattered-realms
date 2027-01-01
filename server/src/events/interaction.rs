@@ -163,10 +163,6 @@ impl ServerEvent for NpcInteractEvent {
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
         WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
-        WriteStorage<'a, comp::Inventory>,
-        WriteStorage<'a, comp::InventoryUpdateBuffer>,
-        ReadExpect<'a, AbilityMap>,
-        ReadExpect<'a, MaterialStatManifest>,
         Read<'a, EventBus<ChatEvent>>,
         Write<'a, crate::sys::sky_caves::SkyCaveState>,
     );
