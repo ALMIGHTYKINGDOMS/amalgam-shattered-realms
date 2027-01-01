@@ -15,7 +15,7 @@ use common::{
     terrain::{BiomeKind, Block, BlockKind, SpriteKind},
     vol::ReadVol,
 };
-use rand::Rng;
+use rand::{Rng, RngExt};
 use vek::{Rgb, Vec2, Vec3};
 
 use crate::{Canvas, CONFIG, Land};
@@ -1082,7 +1082,7 @@ fn spawn_overworld_mob(
         }
         offsets
     } else {
-        vec![Vec2::ZERO]
+        vec![Vec2::new(0, 0)]
     };
     // Whole group must stay in this chunk and stand on open, dry ground.
     let valid = offsets.iter().all(|off| {
