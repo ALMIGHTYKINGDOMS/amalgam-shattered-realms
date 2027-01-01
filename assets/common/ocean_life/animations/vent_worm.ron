@@ -1,0 +1,91 @@
+// Generated ocean life animation set for vent_worm. Do not edit by hand.
+(
+    family: "vent_worm",
+    archetype: "plant",
+    clips: [
+        (
+            clip: "idle",
+            duration: 3.0,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "root",
+                    offset: (0.0, 0.0, 0.42),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.75,
+                    bone: "stalk",
+                    offset: (0.66, 0.849, 0.0),
+                    rotation: (7.2, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.5,
+                    bone: "leaf",
+                    offset: (0.0, 1.2, -0.42),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 2.25,
+                    bone: "root",
+                    offset: (-0.66, 0.849, -0.0),
+                    rotation: (-7.2, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 3.0,
+                    bone: "stalk",
+                    offset: (-0.0, 0.0, 0.42),
+                    rotation: (-0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
+            clip: "sway",
+            duration: 2.4,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "stalk",
+                    offset: (0.555, 0.0, 0.227),
+                    rotation: (6.059, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.6,
+                    bone: "leaf",
+                    offset: (0.357, 0.849, -0.353),
+                    rotation: (3.89, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.2,
+                    bone: "root",
+                    offset: (-0.555, 1.2, -0.227),
+                    rotation: (-6.059, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.8,
+                    bone: "stalk",
+                    offset: (-0.357, 0.849, 0.353),
+                    rotation: (-3.89, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 2.4,
+                    bone: "leaf",
+                    offset: (0.555, 0.0, 0.227),
+                    rotation: (6.059, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+    ],
+)

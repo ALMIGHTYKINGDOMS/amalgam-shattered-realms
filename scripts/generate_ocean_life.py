@@ -92,6 +92,10 @@ DROPS = [
     ("common.items.ocean.dive_finds.siren_pearl", "Siren Pearl", "A deep pearl that hums with a tide-song. Found only in drowned shrines and coral chests.", "Epic"),
     ("common.items.ocean.dive_finds.sun_coral", "Sun Coral", "Living coral that keeps a golden glow even in the dark water of the abyss.", "Rare"),
     ("common.items.ocean.dive_finds.ancient_coin", "Ancient Drowned Coin", "A minted coin from a city that sank beneath the waves long ago.", "Rare"),
+    ("common.items.ocean.dive_finds.cell_key", "Drowned Cell Key", "A heavy iron key from a prison cell in the drowned city.", "Uncommon"),
+    ("common.items.ocean.dive_finds.vent_worm_meat", "Vent Worm Meat", "Rich red meat from a worm that lives by a volcanic vent.", "Common"),
+    ("common.items.ocean.dive_finds.blind_fish", "Blind Fish", "A pale blind fish from the deep trench water.", "Common"),
+    ("common.items.ocean.dive_finds.abyss_stalker_tooth", "Abyss Stalker Tooth", "A long glassy fang from the large predator of the trench.", "Rare"),
 ]
 
 # id, name, kind, zone, biome text, body, palette, scale, school_min, school_max, health, damage, depth_min, depth_max, drops, spawn rule
@@ -124,6 +128,10 @@ LIFE = [
     # sea birds
     ("gull", "Salt Gull", "bird", "coast", "clownfish", ((214, 218, 222), (246, 248, 250), (130, 138, 148), (238, 172, 42)), 1.0, 2, 6, 4.0, 0.0, 0, 0, ["common.items.ocean.drops.fish_scale"], "coastal_water"),
     ("tern", "Kelp Tern", "bird", "coast", "clownfish", ((164, 176, 188), (224, 232, 238), (72, 86, 102), (224, 78, 44)), 0.85, 2, 5, 4.0, 0.0, 0, 0, ["common.items.ocean.drops.fish_scale"], "coastal_water"),
+    # deep trench life: lives only around vents and trenches
+    ("vent_worm", "Vent Worm", "plant", "deep", "clownfish", ((116, 34, 28), (176, 58, 42), (64, 16, 16), (252, 176, 86)), 0.9, 2, 5, 14.0, 2.0, 22, 64, ["common.items.ocean.dive_finds.vent_worm_meat"], "hydrothermal_vent"),
+    ("blind_fish", "Blind Fish", "fish", "deep", "clownfish", ((196, 190, 178), (232, 226, 214), (124, 120, 114), (56, 52, 50)), 0.55, 2, 4, 8.0, 0.0, 22, 64, ["common.items.ocean.dive_finds.blind_fish"], "trench_only"),
+    ("abyss_stalker", "Abyss Stalker", "fish", "deep", "sandshark", ((30, 28, 42), (58, 52, 76), (14, 12, 22), (232, 86, 74)), 2.0, 1, 1, 80.0, 24.0, 24, 64, ["common.items.ocean.dive_finds.abyss_stalker_tooth", "common.items.ocean.dive_finds.blind_fish"], "trench_predator"),
 ]
 
 VILLAGES = [
@@ -205,7 +213,18 @@ def make_model(lid, kind, palette, extra=0):
                 vox[(15, 9, 8 + t)] = glow
             vox[(12, 9, 8)] = deep
     elif kind == "plant":
-        if "kelp" in lid:
+        if lid == "vent_worm":
+            for t in range(7):
+                cx = 3 + (t * 3) % 8
+                cy = 3 + (t * 5) % 8
+                h = 6 + t % 6
+                for z in range(1, h + 1):
+                    vox[(cx, cy, z)] = mid if z % 3 else dark
+                    if z > h - 2:
+                        vox[(cx, cy, z)] = glow
+                vox[(cx, cy, h + 1)] = deep
+            ellipsoid(vox, 7, 7, 1, 6, 6, 1, deep)
+        elif "kelp" in lid:
             h = 28 if lid == "giant_kelp" else 20
             for z in range(1, h + 1):
                 x = 6 + int(math.sin(z * .45) * 2)
@@ -713,6 +732,48 @@ def main():
     write_lf(RECIPE_MAP, recipe_map)
     group_text = RECIPE_GROUP.read_text(encoding="utf-8")
     for rid, _, _, _ in recipes:
+        if f'"{rid}"' in group_text:
+            continue
+        pos = group_text.find("        ],")
+        group_text = group_text[:pos] + f'            "{rid}",\n' + group_text[pos:]
+    write_lf(RECIPE_GROUP, group_text)
+
+    # Prison cell loot table for drowned city keys.
+    write_lf(
+        COMMON / "loot_tables" / "ocean" / "chests" / "prison_cell.ron",
+        loot_ron([
+            ("common.items.ocean.dive_finds.cell_key", 1, 1, 1.0),
+            ("common.items.ocean.drops.drowned_guard_token", 1, 2, 0.5),
+        ]),
+    )
+    # Cooking recipes for deep trench and market catch.
+    cook_recipes = [
+        ("ocean_life_vent_worm_skillet", "common.items.food.fish.blue_mackerel_cooked",
+         [("common.items.ocean.dive_finds.vent_worm_meat", 1), ("common.items.food.fish.blue_mackerel", 1)]),
+        ("ocean_life_blind_fish_stew", "common.items.food.fish.sea_sprat_cooked",
+         [("common.items.ocean.dive_finds.blind_fish", 1), ("common.items.food.fish.sea_sprat", 1)]),
+        ("ocean_life_abyss_stalker_steak", "common.items.food.fish.storm_marlin_cooked",
+         [("common.items.ocean.dive_finds.abyss_stalker_tooth", 1), ("common.items.food.fish.storm_marlin", 1)]),
+    ]
+    recipe_map = RECIPE_MAP.read_text(encoding="utf-8")
+    for rid, out_id, inputs in cook_recipes:
+        if f'"{rid}":' in recipe_map:
+            continue
+        block = (
+            f'    "{rid}": (\n'
+            f'        output: ("{out_id}", 1),\n'
+            "        inputs: [\n"
+            + "\n".join(f'            (Item("{i}"), {n}, false),' for i, n in inputs) + "\n"
+            "        ],\n"
+            "        era: Stone,\n"
+            "        craft_sprite: Some(CookingPot),\n"
+            "    ),\n"
+        )
+        pos = recipe_map.rstrip().rfind("}")
+        recipe_map = recipe_map[:pos] + block + recipe_map[pos:]
+    write_lf(RECIPE_MAP, recipe_map)
+    group_text = RECIPE_GROUP.read_text(encoding="utf-8")
+    for rid, _, _ in cook_recipes:
         if f'"{rid}"' in group_text:
             continue
         pos = group_text.find("        ],")

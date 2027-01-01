@@ -12069,6 +12069,10 @@ map: {
         Simple("common.items.ocean.dive_finds.siren_pearl"): "ocean-life-siren-pearl",
         Simple("common.items.ocean.dive_finds.sun_coral"): "ocean-life-sun-coral",
         Simple("common.items.ocean.dive_finds.ancient_coin"): "ocean-life-ancient-coin",
+        Simple("common.items.ocean.dive_finds.cell_key"): "ocean-life-cell-key",
+        Simple("common.items.ocean.dive_finds.vent_worm_meat"): "ocean-life-vent-worm-meat",
+        Simple("common.items.ocean.dive_finds.blind_fish"): "ocean-life-blind-fish",
+        Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): "ocean-life-abyss-stalker-tooth",
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
 

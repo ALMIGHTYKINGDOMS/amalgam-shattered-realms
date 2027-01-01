@@ -83,4 +83,31 @@
         era: Iron,
         craft_sprite: Some(CraftingBench),
     ),
+    "ocean_life_vent_worm_skillet": (
+        output: ("common.items.food.fish.blue_mackerel_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.vent_worm_meat"), 1, false),
+            (Item("common.items.food.fish.blue_mackerel"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "ocean_life_blind_fish_stew": (
+        output: ("common.items.food.fish.sea_sprat_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.blind_fish"), 1, false),
+            (Item("common.items.food.fish.sea_sprat"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
+    "ocean_life_abyss_stalker_steak": (
+        output: ("common.items.food.fish.storm_marlin_cooked", 1),
+        inputs: [
+            (Item("common.items.ocean.dive_finds.abyss_stalker_tooth"), 1, false),
+            (Item("common.items.food.fish.storm_marlin"), 1, false),
+        ],
+        era: Stone,
+        craft_sprite: Some(CookingPot),
+    ),
 }

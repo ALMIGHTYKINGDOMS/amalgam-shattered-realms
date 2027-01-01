@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Blind Fish",
+    legacy_description: "A pale blind fish from the deep trench water.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

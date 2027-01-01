@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Abyss Stalker Tooth",
+    legacy_description: "A long glassy fang from the large predator of the trench.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Rare,
+    tags: [],
+)

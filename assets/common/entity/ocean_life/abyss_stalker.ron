@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.ocean_life.abyss_stalker"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 2.0,
+    meta: [],
+)

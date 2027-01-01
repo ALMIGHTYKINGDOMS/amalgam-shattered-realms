@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Vent Worm Meat",
+    legacy_description: "Rich red meat from a worm that lives by a volcanic vent.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)
