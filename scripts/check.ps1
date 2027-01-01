@@ -31,6 +31,19 @@ $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
 $env:CARGO_TARGET_DIR = $TargetDir
 
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    # cargo is often not on the Windows PATH; rustup installs it here.
+    $cargoDirs = @()
+    if ($env:CARGO_HOME) { $cargoDirs += (Join-Path $env:CARGO_HOME "bin") }
+    $cargoDirs += (Join-Path $env:USERPROFILE ".cargo\bin")
+    foreach ($dir in $cargoDirs) {
+        if (Test-Path -LiteralPath (Join-Path $dir "cargo.exe")) {
+            $env:PATH = "$dir;$env:PATH"
+            Write-Host "cargo was not in PATH. Added $dir for this run."
+            break
+        }
+    }
+}
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     Write-Host "FAIL cargo was not found in PATH. Install Rust or add cargo to PATH." -ForegroundColor Red
     exit 1
 }

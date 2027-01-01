@@ -3,7 +3,9 @@
 **Date:** 2027-01-01
 
 One flow for every change: check, build, release. All scripts run on Windows
-with `cargo` in `PATH` and PowerShell available.
+with PowerShell available. They use `cargo` from `PATH`. When `cargo` is not in
+`PATH`, they also look in `%CARGO_HOME%\bin` and `%USERPROFILE%\.cargo\bin`
+(where rustup installs it).
 
 ## 1. One-time setup
 
