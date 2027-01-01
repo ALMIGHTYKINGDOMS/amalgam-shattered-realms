@@ -614,6 +614,10 @@
         "voxel.weapon.sword.sawblade.orichalcum-1h",
         (0.0, 0.0, 0.0), (-135.0, 90.0, 0.0), 1.0,
     ),
+    Simple("common.items.weapons.sword.iron_sword"): VoxTrans(
+        "voxel.weapon.sword.iron_sword",
+        (-1.0, 1.0, 0.0), (-135.0, 90.0, 0.0), 1.2,
+    ),
     Simple("common.items.weapons.sword_1h.starter"): VoxTrans(
         "voxel.weapon.sword.starter_1h",
         (-1.0, 1.0, 0.0), (-135.0, 90.0, 0.0), 1.2,
