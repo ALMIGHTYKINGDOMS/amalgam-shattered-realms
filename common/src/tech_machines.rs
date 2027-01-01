@@ -312,7 +312,7 @@ struct SignalState {
     timer_period: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct MachineWorld {
     pub cells: HashMap<Pos, String>,
     pub inventories: HashMap<Pos, Vec<ItemStack>>,
