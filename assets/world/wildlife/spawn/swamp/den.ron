@@ -5,6 +5,7 @@ SpawnEntry (
         Pack(
             groups: [
                 (2, (1, 1, "common.entity.wild.aggressive.alligator")),
+                (1, (1, 1, "common.entity.wild.aggressive.regrowth_hydra")),
                 (1, (1, 1, "common.entity.wild.aggressive.swamp_hydra")),
                 (2, (1, 1, "common.entity.wild.aggressive.hydra")),
             ],

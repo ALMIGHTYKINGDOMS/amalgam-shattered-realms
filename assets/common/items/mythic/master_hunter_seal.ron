@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Master Hunter Seal",
+    legacy_description: "The hunter's guild gives this seal only to a hunter who opens and finishes the master hunt.",
+    kind: Ingredient(
+        descriptor: "Master Hunter Seal",
+    ),
+    quality: Legendary,
+    tags: [],
+)

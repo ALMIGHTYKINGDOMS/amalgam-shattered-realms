@@ -2,6 +2,24 @@
         // >>> SURVIVAL_CROPS_FOOD
 map: {
         Simple(
+            "common.items.mythic.master_hunter_seal",
+        ): "mythic-mythic-master-hunter-seal",
+        Simple(
+            "common.items.mythic.titanbound_seal",
+        ): "mythic-mythic-titanbound-seal",
+        Simple(
+            "common.items.crafting_ing.animal_misc.ashborn_phoenix_ash",
+        ): "mythic-crafting-ing-animal-misc-ashborn-phoenix-ash",
+        Simple(
+            "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume",
+        ): "mythic-crafting-ing-animal-misc-ashborn-phoenix-plume",
+        Simple(
+            "common.items.crafting_ing.animal_misc.regrowth_hydra_venom",
+        ): "mythic-crafting-ing-animal-misc-regrowth-hydra-venom",
+        Simple(
+            "common.items.crafting_ing.animal_misc.regrowth_hydra_gall",
+        ): "mythic-crafting-ing-animal-misc-regrowth-hydra-gall",
+        Simple(
             "common.items.mythic.drake_ember_maul",
         ): "mythic-mythic-drake-ember-maul",
         Simple(

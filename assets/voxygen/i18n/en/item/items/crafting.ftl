@@ -521,3 +521,21 @@ mythic-mythic-leviathan-scale-coat = Leviathan Scale Coat
 
 mythic-mythic-leviathan-pearl-amulet = Leviathan Pearl Amulet
     .desc = A mythic set piece made from the beast that guards it.
+
+mythic-crafting-ing-animal-misc-regrowth-hydra-gall = Regrowth Hydra Gall
+    .desc = A bitter gall from a regrowth hydra. Each lost neck leaves a weaker echo in it.
+
+mythic-crafting-ing-animal-misc-regrowth-hydra-venom = Regrowth Hydra Venom
+    .desc = Thick green venom that burns less with every head the hydra regrows.
+
+mythic-crafting-ing-animal-misc-ashborn-phoenix-plume = Ashborn Phoenix Plume
+    .desc = A grey-and-gold plume that stays warm even after the ash cools.
+
+mythic-crafting-ing-animal-misc-ashborn-phoenix-ash = Ashborn Phoenix Ash
+    .desc = Fine ash from the first burning of an Ashborn Phoenix. It still holds the shape of a wing.
+
+mythic-mythic-titanbound-seal = Titanbound Seal
+    .desc = A seal forged when both titan trophies stand on their plinths. It marks a hunter who has felled both titans.
+
+mythic-mythic-master-hunter-seal = Master Hunter Seal
+    .desc = The hunter's guild gives this seal only to a hunter who opens and finishes the master hunt.

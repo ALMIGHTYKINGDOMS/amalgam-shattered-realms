@@ -1,0 +1,30 @@
+#![enable(implicit_some)]
+// Regrowth hydra: five-headed mire boss. Lost heads regrow weaker until only the last remains.
+(
+    name: Translate("name-custom-mythic-regrowth-hydra"),
+    body: RandomWith("hydra"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.5,
+        idle_wander_factor: 0.2,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.regrowth_hydra"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    death_effects: [
+        (
+            target: Target,
+            effect: Buff((
+                kind: Poisoned,
+                dur_secs: 6.0,
+                strength: DamageFraction(0.25),
+                chance: 1.0,
+            )),
+            requirements: [],
+            modifications: [],
+        ),
+    ],
+    meta: [],
+    scale: 2.1,
+)

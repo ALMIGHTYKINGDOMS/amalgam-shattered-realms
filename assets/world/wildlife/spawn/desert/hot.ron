@@ -5,6 +5,7 @@ SpawnEntry (
         Pack(
             groups: [
                 // Casual
+                (1, (1, 1, "common.entity.wild.aggressive.ashborn_phoenix")),
                 (2, (1, 1, "common.entity.wild.peaceful.camel")),
                 (2, (1, 1, "common.entity.wild.peaceful.sand_hare")),
                 (2, (1, 1, "common.entity.wild.peaceful.salamander")),

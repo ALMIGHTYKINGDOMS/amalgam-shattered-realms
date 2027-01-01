@@ -27,6 +27,7 @@ mod gnarling;
 mod haniwa;
 mod house;
 mod jungle_ruin;
+mod mythic_lair;
 mod myrmidon_arena;
 mod myrmidon_house;
 mod pirate_hideout;
@@ -78,6 +79,7 @@ pub use self::{
     haniwa::Haniwa,
     house::House,
     jungle_ruin::JungleRuin,
+    mythic_lair::{MythicLair, MythicLairPart},
     myrmidon_arena::MyrmidonArena,
     myrmidon_house::MyrmidonHouse,
     pirate_hideout::PirateHideout,
@@ -162,6 +164,7 @@ pub enum PlotKind {
     DesertCityMultiPlot(DesertCityMultiPlot),
     DesertCityTemple(DesertCityTemple),
     DragonLair(DragonLair),
+    MythicLair(MythicLair),
     SecretArena(SecretArena),
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
@@ -218,6 +221,7 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityMultiPlot($x) => $y,
             PlotKind::DesertCityTemple($x) => $y,
             PlotKind::DragonLair($x) => $y,
+            PlotKind::MythicLair($x) => $y,
             PlotKind::SecretArena($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,

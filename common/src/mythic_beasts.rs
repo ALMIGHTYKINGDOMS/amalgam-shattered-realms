@@ -25,6 +25,9 @@ pub const SOUND_FAMILY_GRIFFIN: &str = "griffin";
 pub const SOUND_FAMILY_HYDRA: &str = "hydra";
 pub const SOUND_FAMILY_PHOENIX: &str = "phoenix";
 pub const SOUND_FAMILY_TITAN: &str = "titan";
+pub const SOUND_FAMILY_REGROWTH_HYDRA: &str = "regrowth_hydra";
+pub const SOUND_FAMILY_ASHBORN_PHOENIX: &str = "ashborn_phoenix";
+pub const SOUND_FAMILY_EMBERHEART_TITAN: &str = "emberheart_titan";
 
 /// Damage elements that interact with mythic beast rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -562,6 +565,72 @@ pub const STARFALL_HERALD: MythicBeastDef = MythicBeastDef {
     speed_multiplier: 1.1,
 };
 
+/// Round 7: a five-headed mire hydra whose lost heads regrow weaker until the
+/// last head, and an ash phoenix that burns and is reborn from ash once per fight.
+pub const REGROWTH_HYDRA: MythicBeastDef = MythicBeastDef {
+    id: "regrowth_hydra",
+    name: "Regrowth Hydra",
+    entity_config: "common.entity.wild.aggressive.regrowth_hydra",
+    loot_table: "common.loot_tables.creature.overworld.regrowth_hydra",
+    biome: "deep swamp",
+    spawn_sets: &[
+        "assets/world/wildlife/spawn/swamp/den.ron",
+        "assets/world/wildlife/spawn/tropical/river.ron",
+    ],
+    spawn_weight: 1,
+    rare_chance_per_minute: 0.012,
+    signature_drops: &[
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_gall",
+        "common.items.crafting_ing.animal_misc.regrowth_hydra_venom",
+    ],
+    sound_family: SOUND_FAMILY_REGROWTH_HYDRA,
+    lair: Some(LairKind::SwampDen),
+    lair_features: SWAMP_DEN,
+    flies: false,
+    has_breath: Some(HYDRA_BREATH),
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 1.5,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 5,
+    rises_once: false,
+    has_fire_trail: false,
+    territory_radius: 0.0,
+    speed_multiplier: 1.0,
+};
+
+pub const ASHBORN_PHOENIX: MythicBeastDef = MythicBeastDef {
+    id: "ashborn_phoenix",
+    name: "Ashborn Phoenix",
+    entity_config: "common.entity.wild.aggressive.ashborn_phoenix",
+    loot_table: "common.loot_tables.creature.overworld.ashborn_phoenix",
+    biome: "volcanic ash field",
+    spawn_sets: &[
+        "assets/world/wildlife/spawn/desert/hot.ron",
+        "assets/world/wildlife/spawn/volcanic/ash.ron",
+    ],
+    spawn_weight: 1,
+    rare_chance_per_minute: 0.01,
+    signature_drops: &[
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_plume",
+        "common.items.crafting_ing.animal_misc.ashborn_phoenix_ash",
+    ],
+    sound_family: SOUND_FAMILY_ASHBORN_PHOENIX,
+    lair: None,
+    lair_features: NO_LAIR,
+    flies: true,
+    has_breath: Some(PHOENIX_BREATH),
+    regen_per_sec: 0.0,
+    fire_damage_multiplier: 0.0,
+    throws_rocks: false,
+    tameable_mount: false,
+    hydra_heads: 0,
+    rises_once: true,
+    has_fire_trail: true,
+    territory_radius: 0.0,
+    speed_multiplier: 1.5,
+};
+
 pub fn mythic_beast(id: &str) -> Option<&'static MythicBeastDef> {
     if id == "leviathan" || id == "meridian_leviathan" {
         return Some(&MERIDIAN_LEVIATHAN);
@@ -569,6 +638,8 @@ pub fn mythic_beast(id: &str) -> Option<&'static MythicBeastDef> {
     match id {
         "ashen_colossus" => Some(&ASHEN_COLOSSUS),
         "starfall_herald" => Some(&STARFALL_HERALD),
+        "regrowth_hydra" => Some(&REGROWTH_HYDRA),
+        "ashborn_phoenix" => Some(&ASHBORN_PHOENIX),
         _ => MYTHIC_BEASTS.iter().find(|beast| beast.id == id),
     }
 }
@@ -960,6 +1031,16 @@ pub const COMBAT_PATTERNS: &[CombatPatternDef] = &[
         beast_id: "starfall_herald",
         sound_family: "starfall_herald",
         phases: STARFALL_HERALD_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "regrowth_hydra",
+        sound_family: "regrowth_hydra",
+        phases: HYDRA_PHASES,
+    },
+    CombatPatternDef {
+        beast_id: "ashborn_phoenix",
+        sound_family: "ashborn_phoenix",
+        phases: PHOENIX_PHASES,
     },
 ];
 
@@ -1488,6 +1569,22 @@ pub const SPAWN_RULES: &[SpawnRuleDef] = &[
         weight: 1,
         structure: None,
     },
+    SpawnRuleDef {
+        beast_id: "regrowth_hydra",
+        biomes: &["swamp", "tropical_river"],
+        min_level: 18,
+        max_level: 60,
+        weight: 1,
+        structure: Some("SwampDen"),
+    },
+    SpawnRuleDef {
+        beast_id: "ashborn_phoenix",
+        biomes: &["desert_hot", "volcanic"],
+        min_level: 20,
+        max_level: 60,
+        weight: 1,
+        structure: None,
+    },
 ];
 
 pub fn spawn_rule(beast_id: &str) -> Option<&'static SpawnRuleDef> {
@@ -1615,6 +1712,22 @@ pub const BESTIARY: &[BestiaryEntryDef] = &[
         habitat: "A hidden starfall arena on high ground.",
         weakness: "It stays passive without its clue. Break its guard with fire after the staff strike, when its weakness window opens.",
         first_find: "Find the Book of Falling Stars in a ruin or arena chest, then follow it to the hidden starfall arena.",
+    },
+    BestiaryEntryDef {
+        id: "regrowth_hydra",
+        name: "Regrowth Hydra",
+        look: "A five-headed green mire hydra with horned heads, glowing growth cysts and webbed feet.",
+        habitat: "Deep swamps and warm tropical river banks.",
+        weakness: "Each lost head regrows weaker, so keep cutting; the last head cannot regrow. Burn cut necks to stop the weaker heads sooner.",
+        first_find: "Follow the slime trails and trampled reeds into a deep swamp den, then strike the heads one by one.",
+    },
+    BestiaryEntryDef {
+        id: "ashborn_phoenix",
+        name: "Ashborn Phoenix",
+        look: "A grey-and-gold phoenix with ash-crusted wings, a glowing crown of embers and long burial-ash tail streamers.",
+        habitat: "Hot desert and volcanic ash fields.",
+        weakness: "It burns to ash and is reborn once per fight at reduced health. Save a burst for the rebirth; frost cuts its fire short.",
+        first_find: "Look for a drifting grey ember trail above volcanic ash or hot desert sand.",
     },
 ];
 
@@ -1970,6 +2083,8 @@ mod tests {
             "ember_phoenix",
             "leviathan",
             "ancient_titan",
+            "regrowth_hydra",
+            "ashborn_phoenix",
         ] {
             let pattern = combat_pattern(id).unwrap_or_else(|| panic!("{id}: no pattern"));
             assert!(pattern.phases.len() >= 2, "{id}: needs at least two phases");
@@ -2065,7 +2180,7 @@ mod tests {
 
     #[test]
     fn bestiary_covers_every_mythic_creature_and_boss() {
-        assert_eq!(BESTIARY.len(), 11);
+        assert_eq!(BESTIARY.len(), 13);
         for id in [
             "griffin",
             "swamp_hydra",
@@ -2078,6 +2193,8 @@ mod tests {
             "bridge_troll",
             "ashen_colossus",
             "starfall_herald",
+            "regrowth_hydra",
+            "ashborn_phoenix",
         ] {
             let entry = bestiary_entry(id).unwrap_or_else(|| panic!("{id}: no bestiary entry"));
             assert!(!entry.name.is_empty());

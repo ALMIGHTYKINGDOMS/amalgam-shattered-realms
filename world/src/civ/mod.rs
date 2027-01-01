@@ -483,6 +483,31 @@ impl Civs {
         }
         drop(guard);
 
+        // Round 7: one fixed mythic lair interior at each of the nine hunt
+        // territory centres so every territory has a walk-in lair.
+        let sim_bounds = ctx.sim.get_aabr();
+        let rect = TerrainChunkSize::RECT_SIZE.as_::<i32>();
+        for territory in common::mythic_content::TERRITORIES {
+            let raw = Vec2::new(territory.center.x / rect.x, territory.center.y / rect.y);
+            let loc = Vec2::new(
+                raw.x.clamp(sim_bounds.min.x, sim_bounds.max.x - 1),
+                raw.y.clamp(sim_bounds.min.y, sim_bounds.max.y - 1),
+            );
+            if ctx.sim.get(loc).is_none() {
+                continue;
+            }
+            let place = match ctx.sim.get(loc).and_then(|chunk| chunk.place) {
+                Some(place) => place,
+                None => this.establish_place(&mut ctx.reseed(), loc, 1..4),
+            };
+            this.sites.insert(Site {
+                kind: SiteKind::MythicLair,
+                center: loc,
+                place,
+                site_tmp: None,
+            });
+        }
+
         // Tick
         //=== old economy is gone
 
@@ -560,6 +585,9 @@ impl Civs {
                     },
                     SiteKind::DragonLair => {
                         WorldSite::generate_dragon_lair(&Land::from_sim(ctx.sim), &mut rng, wpos)
+                    },
+                    SiteKind::MythicLair => {
+                        WorldSite::generate_mythic_lair(&Land::from_sim(ctx.sim), &mut rng, wpos)
                     },
                     SiteKind::SecretArena => {
                         WorldSite::generate_secret_arena(&Land::from_sim(ctx.sim), &mut rng, wpos)
@@ -1856,6 +1884,7 @@ impl SiteKind {
                     chunk.alt > 1400.0
                 },
                 SiteKind::SecretArena => on_land() && chunk.alt > 500.0 && on_flat_terrain(),
+                SiteKind::MythicLair => true,
                 SiteKind::SavannahTown => {
                     matches!(chunk.get_biome(), BiomeKind::Savannah)
                         && !chunk.near_cliffs()

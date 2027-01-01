@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Ashborn phoenix after its single rebirth from ash. It dies for good now.
+(
+    name: Translate("name-custom-mythic-ashborn-phoenix"),
+    body: RandomWith("phoenix"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.35,
+        idle_wander_factor: 0.7,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.ashborn_phoenix"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 1.6,
+)

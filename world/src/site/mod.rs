@@ -124,6 +124,7 @@ pub enum SiteKind {
     RockCircle,
     TrollCave,
     DragonLair,
+    MythicLair,
     SecretArena,
     Camp,
     Cultist,
@@ -198,6 +199,7 @@ impl SiteKind {
             | SiteKind::RockCircle
             | SiteKind::TrollCave
             | SiteKind::DragonLair
+            | SiteKind::MythicLair
             | SiteKind::SecretArena
             | SiteKind::Camp => None,
         }
@@ -2851,6 +2853,36 @@ impl Site {
                 tiles: aabr_tiles(aabr).collect(),
             });
 
+            site.blit_aabr(aabr, Tile {
+                kind: TileKind::Building,
+                plot: Some(plot),
+                hard_alt: Some(lair_alt),
+            });
+        }
+        site
+    }
+
+    pub fn generate_mythic_lair(land: &Land, rng: &mut impl Rng, origin: Vec2<i32>) -> Self {
+        let mut rng = reseed(rng);
+        let mut site = Site {
+            origin,
+            name: None,
+            kind: Some(SiteKind::MythicLair),
+            ..Site::default()
+        };
+        let size = 2.0 as i32;
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        {
+            let lair = plot::MythicLair::generate(land, &mut reseed(&mut rng), &site, aabr);
+            let lair_alt = lair.alt;
+            let plot = site.create_plot(Plot {
+                kind: PlotKind::MythicLair(lair),
+                root_tile: aabr.center(),
+                tiles: aabr_tiles(aabr).collect(),
+            });
             site.blit_aabr(aabr, Tile {
                 kind: TileKind::Building,
                 plot: Some(plot),

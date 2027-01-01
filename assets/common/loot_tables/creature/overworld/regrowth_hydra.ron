@@ -1,0 +1,13 @@
+[
+    (1, All([
+        MultiDrop(Item("common.items.food.meat.tough_raw"), 3, 6),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.regrowth_hydra_venom"), 2, 4),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.regrowth_hydra_gall"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.hydra_scale"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.sharp_fang"), 2, 4),
+        Lottery([
+            (0.30, Item("common.items.mineral.gem.emerald")),
+            (0.70, Nothing),
+        ]),
+    ])),
+]

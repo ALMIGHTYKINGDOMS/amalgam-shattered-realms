@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Regrowth Hydra Venom",
+    legacy_description: "Thick green venom that burns less with every head the hydra regrows.",
+    kind: Ingredient(
+        descriptor: "Regrowth Hydra Venom",
+    ),
+    quality: Legendary,
+    tags: [],
+)

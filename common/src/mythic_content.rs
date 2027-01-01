@@ -315,6 +315,8 @@ pub const MYTHIC_MOB_DROPS: &[(&str, &str)] = &[
     ("ashen_colossus", "common.loot_tables.creature.overworld.ashen_colossus"),
     ("starfall_herald", "common.loot_tables.creature.overworld.starfall_herald"),
     ("emberheart_titan", "common.loot_tables.bosses.emberheart_titan"),
+    ("regrowth_hydra", "common.loot_tables.creature.overworld.regrowth_hydra"),
+    ("ashborn_phoenix", "common.loot_tables.creature.overworld.ashborn_phoenix"),
 ];
 
 pub const CROP_IDS: &[&str] = &["beet", "cabbage", "carrot", "onion", "potato", "pumpkin", "tomato", "wheat"];
@@ -346,6 +348,8 @@ pub struct DropOwner {
 pub fn drop_table_for_mob(beast_id: &str) -> Option<&'static str> {
     let beast_id = match beast_id {
         "leviathan" => "meridian_leviathan",
+        "hydra" => "regrowth_hydra",
+        "phoenix" => "ashborn_phoenix",
         other => other,
     };
     MYTHIC_MOB_DROPS

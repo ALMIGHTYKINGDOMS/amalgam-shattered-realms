@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ashborn Phoenix Ash",
+    legacy_description: "Fine ash from the first burning of an Ashborn Phoenix. It still holds the shape of a wing.",
+    kind: Ingredient(
+        descriptor: "Ashborn Phoenix Ash",
+    ),
+    quality: Legendary,
+    tags: [],
+)
