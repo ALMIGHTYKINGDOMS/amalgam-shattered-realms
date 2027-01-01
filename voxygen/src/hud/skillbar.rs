@@ -26,6 +26,9 @@ use i18n::Localization;
 
 use client::{self, Client};
 use common::{
+    link::Is,
+    mounting::Rider,
+    uid::IdMaps,
     comp::{
         self, Ability, ActiveAbilities, Body, Buffs, CharacterState, Combo, Energy, Hardcore,
         Health, Inventory, Poise, PoiseState, SkillSet, Stats,
@@ -55,6 +58,8 @@ widget_ids! {
         // Skillbar
         frame,
         bg_health,
+        stamina_bg,
+        stamina_filling,
         frame_health,
         bg_energy,
         frame_energy,
@@ -607,6 +612,36 @@ impl<'a> Skillbar<'a> {
                 .color(Some(UI_HIGHLIGHT_0))
                 .middle_of(state.ids.bg_health)
                 .set(state.ids.frame_health, ui);
+        }
+        // Horse stamina bar under the health bar, only while mounted.
+        let horse = if self.client.is_riding() {
+            let ecs = self.client.state().ecs();
+            let rider_uid = ecs
+                .read_storage::<Is<Rider>>()
+                .get(self.client.entity())
+                .map(|r| r.mount);
+            rider_uid
+                .and_then(|uid| ecs.read_resource::<IdMaps>().uid_entity(uid))
+                .and_then(|mount| ecs.read_storage::<Stats>().get(mount).copied())
+                .map(|st| (st.animal_stamina, st.animal_gallop_exhausted))
+        } else {
+            None
+        };
+        if let Some((stamina, exhausted)) = horse {
+            let frac = (stamina / common::animals::MAX_STAMINA).clamp(0.0, 1.0) as f64;
+            Rectangle::fill_with([244.0, 10.0], Color::Rgba(0.05, 0.05, 0.07, 0.85))
+                .mid_top_with_margin_on(state.ids.frame, -24.0)
+                .set(state.ids.stamina_bg, ui);
+            let col = if exhausted {
+                Color::Rgba(0.95, 0.62, 0.12, 1.0)
+            } else {
+                Color::Rgba(0.30, 0.78, 0.45, 1.0)
+            };
+            Image::new(self.imgs.bar_content)
+                .w_h(240.0 * frac, 6.0)
+                .color(Some(col))
+                .top_left_with_margins_on(state.ids.stamina_bg, 2.0, 2.0)
+                .set(state.ids.stamina_filling, ui);
         }
         if show_energy && !self.health.is_dead {
             let offset = if show_health || decayed_health > 0.0 {
