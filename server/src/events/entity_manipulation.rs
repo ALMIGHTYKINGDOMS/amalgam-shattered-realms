@@ -3544,6 +3544,7 @@ impl ServerEvent for StartTeleportingEvent {
         Read<'a, Time>,
         WriteStorage<'a, comp::Teleporting>,
         ReadStorage<'a, Pos>,
+        ReadStorage<'a, Uid>,
         ReadStorage<'a, comp::Object>,
         WriteStorage<'a, Inventory>,
         ReadStorage<'a, Client>,
@@ -3559,6 +3560,7 @@ impl ServerEvent for StartTeleportingEvent {
             time,
             mut teleportings,
             positions,
+            uids,
             objects,
             mut inventories,
             clients,
@@ -3583,6 +3585,7 @@ impl ServerEvent for StartTeleportingEvent {
                 if let Some((frame, exit, open)) = player_portals.frame_at_entry(portal_pos) {
                     built_portal = true;
                     if !open {
+                        let uid = uids.get(ev.entity).copied();
                         let result = inventories.get_mut(ev.entity).map_or(
                             PortalUseOutcome::MissingShard {
                                 realm: frame.realm.clone(),
@@ -3592,10 +3595,31 @@ impl ServerEvent for StartTeleportingEvent {
                                     "realm shard",
                                 ),
                             },
-                            |mut inventory| use_frame(&frame, exit, &mut inventory, &mut player_portals),
+                            |mut inventory| match uid {
+                                Some(uid) => player_portals.begin_frame_ritual(
+                                    uid,
+                                    &frame,
+                                    exit,
+                                    &mut inventory,
+                                    time.0,
+                                ),
+                                None => use_frame(
+                                    &frame,
+                                    exit,
+                                    &mut inventory,
+                                    &mut player_portals,
+                                ),
+                            },
                         );
                         match result {
                             PortalUseOutcome::Incomplete => continue,
+                            PortalUseOutcome::RitualStarted { message, .. } => {
+                                chat_emitter.emit(ChatEvent {
+                                    msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                                    from_client: false,
+                                });
+                                continue;
+                            }
                             PortalUseOutcome::Opened { record, message } => {
                                 chat_emitter.emit(ChatEvent {
                                     msg: ChatType::Meta.into_msg(Content::Plain(message)),

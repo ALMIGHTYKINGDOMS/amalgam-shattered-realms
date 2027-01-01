@@ -1107,6 +1107,41 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
             self.set_id(cx - 2, cy - 1, self.base_z + z, "hw_decor_hearth_banner");
             self.set_id(cx + 2, cy - 1, self.base_z + z, "hw_decor_hearth_banner");
         }
+        // Raised dais and throne at the back of the great hall, facing the
+        // door, with a hearth in each side chamber.
+        self.solid_box(
+            cx - 2,
+            cx + 2,
+            cy - 4,
+            cy - 3,
+            self.base_z,
+            self.base_z,
+            "hw_basalt_block_polished",
+        );
+        self.set_id(cx, cy - 3, self.base_z + 1, "hw_oak_block_polished");
+        self.set_id(cx - 1, cy - 3, self.base_z + 1, "hw_oak_beam_raw");
+        self.set_id(cx + 1, cy - 3, self.base_z + 1, "hw_oak_beam_raw");
+        for z in 2..=4 {
+            self.set_id(cx, cy - 4, self.base_z + z, "hw_basalt_pillar_raw");
+        }
+        self.set_id(cx, cy - 4, self.base_z + 5, "hw_copper_block_glowing");
+        self.set_id(cx - 1, cy - 4, self.base_z + 3, "hw_decor_hearth_banner");
+        self.set_id(cx + 1, cy - 4, self.base_z + 3, "hw_decor_hearth_banner");
+        for side in [-1, 1] {
+            let rx = cx + side * 6;
+            for y in y0 + 1..=cy - 1 {
+                if y != cy - 1 {
+                    self.set_id(rx, y, self.base_z + 1, "hw_oak_beam_raw");
+                    self.set_id(rx, y, self.base_z + 2, "hw_oak_beam_raw");
+                }
+            }
+            self.set_id(rx, y0 + 1, self.base_z, "hw_decor_brick_hearth");
+            self.set_id(rx, y0 + 1, self.base_z + 1, "hw_copper_block_glowing");
+            self.set_id(rx, cy - 2, self.base_z, "hw_oak_block_smooth");
+            self.set_id(rx, cy - 3, self.base_z, "hw_oak_block_raw");
+            self.set_id(rx, cy - 3, self.base_z + 1, "hw_decor_salt_glass_jar");
+            self.set_id(rx - side, cy - 2, self.base_z + 1, "hw_copper_lantern_glowing");
+        }
         // Front columns and doors of the great hall.
         for x in [-4, 4] {
             for z in 0..5 {
@@ -1139,6 +1174,18 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
         self.set_id(cx, cy, self.base_z + 1, "hw_clay_block_raw");
         self.set_id(cx - 1, cy, self.base_z, "hw_decor_clay_planter");
         self.set_id(cx + 1, cy, self.base_z, "hw_decor_sea_glass_counter");
+        // Real stall goods: crates, jars, salt racks, rope and hanging sign.
+        self.set_id(cx - 1, cy + 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx - 1, cy + 1, self.base_z + 1, "hw_decor_salt_glass_jar");
+        self.set_id(cx, cy + 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx, cy + 1, self.base_z + 1, "hw_decor_salt_rack");
+        self.set_id(cx + 1, cy + 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx + 1, cy + 1, self.base_z + 1, "hw_decor_clay_planter");
+        self.set_id(cx - 1, cy - 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx - 1, cy - 1, self.base_z + 1, "hw_decor_kelp_drying_rack");
+        self.set_id(cx + 1, cy - 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx + 1, cy - 1, self.base_z + 1, "hw_decor_salt_rack");
+        self.set_id(cx, cy - 1, self.base_z + 2, "hw_decor_hearth_banner");
     }
 
     fn smithy(&mut self, cx: i32, cy: i32) {
@@ -1170,14 +1217,24 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
             }
         }
         self.solid_box(cx - 1, cx + 1, cy - 1, cy + 1, 5, 5, "hw_brick_roof_carved");
-        // Forge chimney, glowing coals and an anvil block.
+        // Working forge: chimney, brick hearth, glowing coals, ember basin,
+        // bellows and a proper anvil on an iron stand.
         self.solid_box(cx - 1, cx, y0, y0 + 1, 4, 7, "hw_brick_block_raw");
         self.set_id(cx, y0 + 1, self.base_z + 8, "hw_copper_lantern_glowing");
         self.set_id(cx - 1, cy - 1, self.base_z, "hw_decor_brick_hearth");
         self.set_id(cx - 1, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
+        self.set_id(cx - 1, cy - 2, self.base_z, "hw_decor_brick_hearth");
+        self.set_id(cx - 1, cy - 2, self.base_z + 1, "hw_copper_block_glowing");
         self.set_id(cx, cy + 1, self.base_z, "hw_decor_hearth_ember_basin");
         self.set_id(cx + 1, cy - 1, self.base_z, "hw_dock_iron_block_smooth");
-        self.set_id(cx + 1, cy - 1, self.base_z + 1, "hw_dock_iron_pillar_raw");
+        self.set_id(cx + 1, cy - 1, self.base_z + 1, "hw_dock_iron_block_raw");
+        self.set_id(cx + 1, cy - 1, self.base_z + 2, "hw_dock_iron_pillar_raw");
+        // Bellows beside the forge and a quench barrel in the corner.
+        self.set_id(cx, cy - 2, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx, cy - 2, self.base_z + 1, "hw_clay_block_raw");
+        self.set_id(cx + 1, cy + 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx + 1, cy + 1, self.base_z + 1, "hw_oak_fence_raw");
+        self.set_id(cx + 1, cy + 1, self.base_z + 2, "hw_decor_hearth_ember_basin");
         self.set_id(x1 + 1, cy + 1, self.base_z, "hw_copper_lantern_glowing");
     }
 
@@ -1221,11 +1278,27 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
         self.solid_box(cx - 1, cx + 1, cy - 1, cy + 1, 6, 7, "hw_coast_stone_block_smooth");
         self.solid_box(cx, cx, cy, cy, 8, 10, "hw_coast_stone_pillar_raw");
         self.set_id(cx, cy, self.base_z + 11, "hw_copper_block_glowing");
-        // Altar and shrine.
+        // Altar dais, shrine, candles and wooden pews along the aisle.
+        self.solid_box(
+            cx - 2,
+            cx + 2,
+            cy - 2,
+            cy - 1,
+            self.base_z,
+            self.base_z,
+            "hw_basalt_block_polished",
+        );
         self.set_id(cx, cy - 1, self.base_z, "hw_decor_fused_basalt_shrine");
+        self.set_id(cx, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
         for dx in [-1, 1] {
             self.set_id(cx + dx, cy - 1, self.base_z, "hw_decor_copper_brazier");
             self.set_id(cx + dx, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
+        }
+        for py in [cy + 1, cy + 2] {
+            for px in [cx - 2, cx + 2] {
+                self.set_id(px, py, self.base_z, "hw_oak_fence_raw");
+                self.set_id(px, py, self.base_z + 1, "hw_oak_block_smooth");
+            }
         }
         self.banner(x0, y1, self.base_z + 3);
         self.banner(x1, y1, self.base_z + 3);
@@ -1267,12 +1340,36 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
                 self.set_id(x, y, self.base_z + 5, "hw_oak_roof_carved");
             }
         }
-        // Barrels, table, hearth and ale sign.
-        self.set_id(x0 + 1, y0 + 1, self.base_z, "hw_oak_block_smooth");
-        self.set_id(x0 + 1, y0 + 2, self.base_z, "hw_oak_block_smooth");
-        self.set_id(x0 + 1, y0 + 1, self.base_z + 1, "hw_oak_fence_raw");
+        // Barrels, tables with stools, bar counter, hearth and ale sign.
+        for (bx, by) in [(x0 + 1, y0 + 1), (x0 + 1, y0 + 2), (x1 - 1, y1 - 1)] {
+            self.set_id(bx, by, self.base_z, "hw_oak_block_smooth");
+            self.set_id(bx, by, self.base_z + 1, "hw_oak_fence_raw");
+            self.set_id(bx, by, self.base_z + 2, "hw_oak_block_smooth");
+        }
         self.set_id(x1 - 1, y0 + 1, self.base_z, "hw_decor_brick_hearth");
         self.set_id(x1 - 1, y0 + 1, self.base_z + 1, "hw_copper_block_glowing");
+        // Bar counter along the back wall with kegs and jars.
+        for x in x0 + 1..=x1 - 1 {
+            if x != x1 - 1 {
+                self.set_id(x, y0 + 1, self.base_z, "hw_oak_block_raw");
+                self.set_id(x, y0 + 1, self.base_z + 1, "hw_clay_block_raw");
+            }
+        }
+        self.set_id(cx - 1, y0 + 1, self.base_z + 2, "hw_decor_salt_glass_jar");
+        self.set_id(cx + 1, y0 + 1, self.base_z + 2, "hw_decor_clay_planter");
+        // Two full tables with stools near the hearth.
+        for (tx, ty) in [(cx - 1, cy + 1), (cx + 1, cy - 1)] {
+            self.set_id(tx, ty, self.base_z, "hw_oak_block_raw");
+            self.set_id(tx, ty, self.base_z + 1, "hw_oak_block_smooth");
+            self.set_id(tx, ty, self.base_z + 2, "hw_decor_salt_glass_jar");
+            for (dx, dy) in [(-1, 0), (1, 0), (0, 1), (0, -1)] {
+                let sx = tx + dx;
+                let sy = ty + dy;
+                if sx > x0 && sx < x1 && sy > y0 && sy < y1 {
+                    self.set_id(sx, sy, self.base_z, "hw_oak_fence_raw");
+                }
+            }
+        }
         self.set_id(cx, cy, self.base_z, "hw_oak_block_raw");
         self.set_id(cx - 1, cy, self.base_z, "hw_oak_block_raw");
         self.set_id(cx + 1, cy, self.base_z, "hw_oak_block_raw");

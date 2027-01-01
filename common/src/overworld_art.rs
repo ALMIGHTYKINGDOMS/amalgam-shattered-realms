@@ -27,6 +27,8 @@ pub struct MobArtManifest {
     pub mobs: Vec<MobArtEntry>,
 }
 
+fn default_sound_family() -> String { "beast".to_owned() }
+
 #[derive(Clone, Debug, Deserialize)]
 struct RealmMobArtEntry {
     id: String,
@@ -36,6 +38,8 @@ struct RealmMobArtEntry {
     model: String,
     texture: String,
     animation: String,
+    #[serde(default = "default_sound_family")]
+    sound_family: String,
 }
 
 static PARSED: LazyLock<MobArtManifest> = LazyLock::new(|| {
@@ -68,7 +72,7 @@ static REALM_PARSED: LazyLock<Vec<MobArtEntry>> = LazyLock::new(|| {
             model: entry.model,
             texture: entry.texture,
             animation: entry.animation,
-            sound_family: "beast".to_owned(),
+            sound_family: entry.sound_family,
             id: entry.id,
         })
         .collect()

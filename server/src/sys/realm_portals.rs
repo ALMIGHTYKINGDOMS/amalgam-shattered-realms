@@ -3,9 +3,9 @@
 
 use common::{
     bosses::realm_by_id,
-    comp::{Inventory, Object, Pos, Teleporting, misc::PortalData},
+    comp::{ChatType, Content, Inventory, Object, Pos, Teleporting, misc::PortalData},
     consts::TELEPORTER_RADIUS,
-    event::{CreateSpecialEntityEvent, EventBus, StartTeleportingEvent},
+    event::{ChatEvent, CreateSpecialEntityEvent, EventBus, StartTeleportingEvent},
     generation::SpecialEntity,
     outcome::Outcome,
     realm_portals::{
@@ -18,7 +18,7 @@ use common::{
 };
 use common_ecs::{Origin, Phase, System};
 use hashbrown::{HashMap, HashSet};
-use specs::{Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, WriteExpect};
+use specs::{Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
 use std::{fs, path::PathBuf, sync::Arc};
 use tracing::warn;
 use vek::{Vec2, Vec3};
@@ -32,8 +32,16 @@ pub struct PlayerPortalState {
     last_scan: f64,
     last_hum: f64,
     initialized: bool,
+    pending_rituals: HashMap<Uid, PendingRitual>,
     #[cfg(test)]
     loaded_path: PathBuf,
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingRitual {
+    pub frame: PortalFrame,
+    pub exit: Vec3<f32>,
+    pub started_at: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -56,6 +64,7 @@ impl PlayerPortalState {
             last_scan: -100.0,
             last_hum: -100.0,
             initialized: false,
+            pending_rituals: HashMap::new(),
             #[cfg(test)]
             loaded_path: path,
         }
@@ -116,6 +125,82 @@ impl PlayerPortalState {
             .find(|record| record.open && near_exit(record, pos))
             .cloned()
     }
+
+    /// Start the portal ritual for a player standing in a complete frame with
+    /// the realm shard. The shard is only consumed when the ritual completes.
+    pub fn begin_frame_ritual(
+        &mut self,
+        uid: Uid,
+        frame: &PortalFrame,
+        exit: Vec3<f32>,
+        inventory: &mut Inventory,
+        now: f64,
+    ) -> PortalUseOutcome {
+        if let Some(record) = self.record_by_id(&frame.key()) {
+            return PortalUseOutcome::Opened {
+                message: realm_portals::open_message(&record.realm),
+                record: record.clone(),
+            };
+        }
+        if !realm_portals::realm_has_content(&frame.realm) {
+            return PortalUseOutcome::Locked {
+                realm: frame.realm.clone(),
+                message: realm_portals::locked_message(&frame.realm),
+            };
+        }
+        let Some(shard) = realm_portals::shard_item_for_realm(&frame.realm) else {
+            return PortalUseOutcome::Locked {
+                realm: frame.realm.clone(),
+                message: realm_portals::locked_message(&frame.realm),
+            };
+        };
+        if !realm_portals::inventory_has_shard(inventory, shard) {
+            return PortalUseOutcome::MissingShard {
+                realm: frame.realm.clone(),
+                shard: shard.to_owned(),
+                message: realm_portals::missing_shard_message(&frame.realm, shard),
+            };
+        }
+        let remaining = self
+            .pending_rituals
+            .get(&uid)
+            .filter(|ritual| ritual.frame.key() == frame.key())
+            .map(|ritual| {
+                (realm_portals::PORTAL_RITUAL_SECS as f64 - (now - ritual.started_at))
+                    .clamp(0.1, realm_portals::PORTAL_RITUAL_SECS as f64) as f32
+            })
+            .unwrap_or(realm_portals::PORTAL_RITUAL_SECS);
+        self.pending_rituals.entry(uid).or_insert(PendingRitual {
+            frame: frame.clone(),
+            exit,
+            started_at: now,
+        });
+        PortalUseOutcome::RitualStarted {
+            realm: frame.realm.clone(),
+            message: realm_portals::ritual_start_message(&frame.realm),
+            remaining,
+        }
+    }
+
+    /// True while a player has a ritual in progress.
+    pub fn ritual_pending(&self, uid: Uid) -> bool { self.pending_rituals.contains_key(&uid) }
+
+    /// Complete a pending ritual now, consuming the shard and opening the pair.
+    pub fn finish_ritual(
+        &mut self,
+        uid: Uid,
+        inventory: &mut Inventory,
+    ) -> Option<PortalUseOutcome> {
+        let ritual = self.pending_rituals.remove(&uid)?;
+        Some(use_frame(
+            &ritual.frame,
+            ritual.exit,
+            inventory,
+            self,
+        ))
+    }
+
+    pub fn cancel_ritual(&mut self, uid: Uid) -> bool { self.pending_rituals.remove(&uid).is_some() }
 
     fn write(&self) {
         if let Some(parent) = self.path.parent() {
@@ -266,10 +351,12 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Object>,
         ReadStorage<'a, Teleporting>,
         ReadStorage<'a, common::comp::Player>,
+        WriteStorage<'a, Inventory>,
         WriteExpect<'a, PlayerPortalState>,
         Read<'a, EventBus<CreateSpecialEntityEvent>>,
         Read<'a, EventBus<StartTeleportingEvent>>,
         Read<'a, EventBus<Outcome>>,
+        Read<'a, EventBus<ChatEvent>>,
     );
 
     const NAME: &'static str = "realm_portals";
@@ -288,10 +375,12 @@ impl<'a> System<'a> for Sys {
             objects,
             teleportings,
             players,
+            mut inventories,
             mut state,
             special_events,
             teleport_events,
             outcome_bus,
+            chat_events,
         ): Self::SystemData,
     ) {
         let mut special_emitter = special_events.emitter();
@@ -321,6 +410,62 @@ impl<'a> System<'a> for Sys {
             .join()
             .map(|(entity, pos, uid, _)| (entity, *uid, pos.0))
             .collect();
+
+        // Finish player-built portal rituals after the player holds their place
+        // in the complete frame for PORTAL_RITUAL_SECS. Leaving the frame
+        // cancels the ritual and never consumes the shard.
+        if !state.pending_rituals.is_empty() {
+            let by_uid: HashMap<Uid, Vec3<f32>> = player_positions
+                .iter()
+                .map(|(_, uid, pos)| (*uid, *pos))
+                .collect();
+            let due: Vec<Uid> = state
+                .pending_rituals
+                .iter()
+                .filter_map(|(uid, ritual)| {
+                    let pos = by_uid.get(uid)?;
+                    let near = pos.distance_squared(ritual.frame.entry()) <= 16.0;
+                    if !near {
+                        return None;
+                    }
+                    (now - ritual.started_at >= f64::from(realm_portals::PORTAL_RITUAL_SECS))
+                        .then_some(*uid)
+                })
+                .collect();
+            for uid in due {
+                let opened = inventories
+                    .get_mut(
+                        player_positions
+                            .iter()
+                            .find(|(_, player_uid, _)| player_uid == &uid)
+                            .map(|(entity, _, _)| *entity)
+                            .expect("ritual player entity"),
+                    )
+                    .and_then(|mut inventory| state.finish_ritual(uid, &mut inventory));
+                if let Some(PortalUseOutcome::Opened { record, .. }) = opened {
+                    let entry = Vec3::from(record.entry);
+                    let exit = Vec3::from(record.exit);
+                    spawn_portal(|ev| special_emitter.emit(ev), entry, exit);
+                    spawn_portal(|ev| special_emitter.emit(ev), exit, entry);
+                    let message = realm_portals::ritual_complete_message(&record.realm);
+                    chat_events.emitter().emit(ChatEvent {
+                        msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                        from_client: false,
+                    });
+                }
+            }
+            let stray: Vec<Uid> = state
+                .pending_rituals
+                .iter()
+                .filter_map(|(uid, ritual)| {
+                    let pos = by_uid.get(uid)?;
+                    (pos.distance_squared(ritual.frame.entry()) > 256.0).then_some(*uid)
+                })
+                .collect();
+            for uid in stray {
+                state.cancel_ritual(uid);
+            }
+        }
 
         if now - state.last_scan >= 0.5 {
             state.last_scan = now;
@@ -428,11 +573,17 @@ mod tests {
     };
 
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "amalgam_player_portals_{}_{}.json",
-            tag,
-            std::process::id()
-        ))
+        // Use a workspace-relative temp folder so the save round-trip works
+        // under Git Bash where TEMP is the POSIX /tmp path.
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("target")
+            .join("test_tmp")
+            .join(format!(
+                "amalgam_player_portals_{}_{}.json",
+                tag,
+                std::process::id()
+            ))
     }
 
     #[derive(Default)]
@@ -532,6 +683,68 @@ mod tests {
         assert!(state.is_open(&frame.key()));
         assert!(!realm_portals::inventory_has_shard(
             &inv,
+            "common.items.boss_drops.realm_shard_ember"
+        ));
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn portal_ritual_waits_then_consumes_shard_and_opens() {
+        use common::uid::Uid;
+        use std::num::NonZeroU64;
+        let mut vol = TestVol::default();
+        let frame = build_frame(&mut vol, "hearthwake_reach", FrameAxis::X, [12, 6, 10], 4, 4);
+        let mut inv = Inventory::with_empty();
+        inv.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_ember"))
+            .unwrap();
+        let path = temp_path("ritual");
+        let _ = fs::remove_file(&path);
+        let mut state = PlayerPortalState::load_from(path.clone());
+        let uid = Uid(NonZeroU64::new(7).expect("nonzero"));
+        let exit = Vec3::new(104.5, 96.5, 70.0);
+        let started = state.begin_frame_ritual(uid, &frame, exit, &mut inv, 10.0);
+        assert!(matches!(
+            started,
+            PortalUseOutcome::RitualStarted {
+                remaining,
+                ..
+            } if (remaining - realm_portals::PORTAL_RITUAL_SECS).abs() < 0.01
+        ));
+        assert!(state.ritual_pending(uid));
+        assert!(!state.is_open(&frame.key()));
+        assert!(realm_portals::inventory_has_shard(
+            &inv,
+            "common.items.boss_drops.realm_shard_ember"
+        ));
+        // A partial ritual does not open or consume the shard.
+        assert!(matches!(
+            state.begin_frame_ritual(uid, &frame, exit, &mut inv, 11.0),
+            PortalUseOutcome::RitualStarted { .. }
+        ));
+        let finished = state.finish_ritual(uid, &mut inv).expect("ritual finishes");
+        let PortalUseOutcome::Opened { record, message } = finished else {
+            panic!("ritual must open portal, got {finished:?}");
+        };
+        assert!(record.open);
+        assert!(message.contains("opens"));
+        assert!(state.is_open(&frame.key()));
+        assert!(!state.ritual_pending(uid));
+        assert!(!realm_portals::inventory_has_shard(
+            &inv,
+            "common.items.boss_drops.realm_shard_ember"
+        ));
+        // Leaving cancels a ritual and keeps the shard.
+        let mut inv2 = Inventory::with_empty();
+        inv2.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_ember"))
+            .unwrap();
+        let frame2 = build_frame(&mut vol, "hearthwake_reach", FrameAxis::Y, [20, 20, 10], 3, 3);
+        assert!(matches!(
+            state.begin_frame_ritual(uid, &frame2, exit, &mut inv2, 20.0),
+            PortalUseOutcome::RitualStarted { .. }
+        ));
+        assert!(state.cancel_ritual(uid));
+        assert!(realm_portals::inventory_has_shard(
+            &inv2,
             "common.items.boss_drops.realm_shard_ember"
         ));
         let _ = fs::remove_file(&path);

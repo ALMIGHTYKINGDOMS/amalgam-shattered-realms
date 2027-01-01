@@ -618,12 +618,12 @@ impl<'a> System<'a> for Sys {
                                     ),
                                 ));
                             }
-                            if def.id == "ashen_warden"
-                                && let Some(line) = hearthwake_story.boss_slain(player_uid)
+                            if let Some(result) =
+                                hearthwake_story.boss_slain(player_uid, def.id)
                             {
                                 let _ = client.send_fallible(ServerGeneral::server_msg(
                                     ChatType::CommandInfo,
-                                    Content::Plain(line.text.to_owned()),
+                                    Content::Plain(result.message),
                                 ));
                             }
                         }
@@ -1224,7 +1224,7 @@ mod tests {
             .expect("shard fits");
         let mut state = RealmPortalState::load_from(path.clone());
         assert!(!state.is_open(portal.id));
-        assert_eq!(turn_in_shard(portal, &mut inv, &mut state), PortalTurnIn::Opened);
+        assert_eq!(turn_in_shard(&portal, &mut inv, &mut state), PortalTurnIn::Opened);
         assert!(state.is_open(portal.id));
         assert!(
             inv.slots_with_id()
@@ -1232,7 +1232,7 @@ mod tests {
                     != Some(shard)))
         );
         assert_eq!(
-            turn_in_shard(portal, &mut inv, &mut state),
+            turn_in_shard(&portal, &mut inv, &mut state),
             PortalTurnIn::AlreadyOpen
         );
 

@@ -26,6 +26,7 @@ use self::{
     kingdom::{
         handle_create_kingdom_caravan, handle_create_kingdom_unit,
         handle_create_kingdom_unit_spawn, handle_create_kingdom_villager,
+        handle_create_kingdom_war_host,
     },
     mounting::handle_mount,
     player::{
@@ -228,6 +229,7 @@ impl Server {
         self.handle_serial_events(handle_create_kingdom_caravan);
         self.handle_serial_events(handle_create_kingdom_villager);
         self.handle_serial_events(handle_create_kingdom_unit_spawn);
+        self.handle_serial_events(handle_create_kingdom_war_host);
     }
 
     pub fn handle_events(&mut self) -> Vec<Event> {

@@ -415,7 +415,29 @@ pub enum PortalUseOutcome {
     Incomplete,
     Locked { realm: String, message: String },
     MissingShard { realm: String, shard: String, message: String },
+    /// The player has the shard and stands in a complete frame. The ritual
+    /// runs for `remaining` seconds before the portal opens.
+    RitualStarted { realm: String, message: String, remaining: f32 },
     Opened { record: PlayerPortalRecord, message: String },
+}
+
+/// Time in seconds a player must stay in a complete frame with the shard to
+/// finish the portal ritual.
+pub const PORTAL_RITUAL_SECS: f32 = 3.0;
+
+pub fn ritual_start_message(realm_id: &str) -> String {
+    format!(
+        "The {} portal frame takes the ember and rune. Hold your place while the ritual opens it ({:.0}s).",
+        realm_display_name(realm_id),
+        PORTAL_RITUAL_SECS
+    )
+}
+
+pub fn ritual_complete_message(realm_id: &str) -> String {
+    format!(
+        "The ritual ends in a ring of embers. The {} portal is open! Give the shard to the gate.",
+        realm_display_name(realm_id)
+    )
 }
 
 pub fn locked_message(realm_id: &str) -> String {
