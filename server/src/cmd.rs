@@ -3395,6 +3395,48 @@ fn run_ship_command(
                 )),
             }
         },
+        ShipCommand::Ram(query) => {
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+                navy.ram_nearest(actor, query.as_deref(), &kingdoms)
+            };
+            match result {
+                Ok(result) => Ok(Content::localized_with_args(
+                    "command-ship-ram",
+                    [
+                        ("result", if result.captured { "captured" } else if result.finished { "repelled" } else { "fighting" }.to_string()),
+                        ("status", if result.finished { "finished" } else { "continue" }.to_string()),
+                        ("room", result.room.id().to_string()),
+                        ("party", result.party_left.to_string()),
+                        ("enemy", result.enemy_left.to_string()),
+                    ],
+                )),
+                Err(err) => Ok(Content::localized_with_args(
+                    "command-ship-ram_failed",
+                    [("reason", err)],
+                )),
+            }
+        }
+        ShipCommand::Resist => {
+            let result = {
+                let ecs = server.state.ecs();
+                let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
+                let kingdoms = ecs.read_resource::<crate::kingdom::KingdomManager>();
+                navy.resist_mermaid(actor, &kingdoms)
+            };
+            match result {
+                Ok(res) => Ok(Content::localized_with_args(
+                    "command-ship-resist",
+                    [("message", res.message)],
+                )),
+                Err(reason) => Ok(Content::localized_with_args(
+                    "command-ship-resist_failed",
+                    [("reason", reason)],
+                )),
+            }
+        }
         ShipCommand::Fire(target) => {
             let result = {
                 let ecs = server.state.ecs();
@@ -4065,9 +4107,12 @@ fn run_ship_command(
                 let mut navy = ecs.write_resource::<crate::navy::NavyManager>();
                 let mut kingdoms = ecs.write_resource::<crate::kingdom::KingdomManager>();
                 match kingdoms.kingdom_by_id_mut(kingdom_id) {
-                    Some(realm) => navy
-                        .state
-                        .pay_crew_for(kingdom_id, query.as_deref(), &mut realm.treasury),
+                    Some(realm) => navy.state.pay_crew_for_player(
+                        kingdom_id,
+                        query.as_deref(),
+                        &mut realm.treasury,
+                        Some(actor),
+                    ),
                     None => Err("Your kingdom was not found.".to_string()),
                 }
             };
@@ -4280,6 +4325,7 @@ fn navy_rank_content(
             ("fleet", Content::Plain(fleet.to_string())),
             ("max", Content::Plain(common::navy::MAX_FLEET_SHIPS.to_string())),
             ("kingdom", Content::Plain(kingdom.name.clone())),
+            ("pay", Content::Plain(status.daily_pay.to_string())),
             ("next", Content::Plain(next)),
         ],
     )
@@ -4496,65 +4542,6 @@ fn handle_make_volume(
             ChatType::CommandInfo,
             Content::localized("command-volume-created"),
         ),
-    );
-    Ok(())
-}
-
-fn handle_class(
-    server: &mut Server,
-    _client: EcsEntity,
-    target: EcsEntity,
-    args: Vec<String>,
-    action: &ServerChatCommand,
-) -> CmdResult<()> {
-    let Some(path) = args.first() else {
-        return Err(action.help_content());
-    };
-    let Some(def) = common::class_path::path_def(path) else {
-        return Err(Content::Plain(format!("Unknown class path '{path}'.")));
-    };
-    let mut class_paths = server
-        .state
-        .ecs_mut()
-        .write_storage::<common::class_path::ClassPath>();
-    let Some(mut class_path) = class_paths.get_mut(target) else {
-        return Err(Content::Plain("Target has no class path.".into()));
-    };
-    *class_path = common::class_path::ClassPath::new(def.id.clone());
-    let msg = Content::Plain(format!("Class path set to {}.", def.name));
-    drop(class_paths);
-    server.notify_client(
-        target,
-        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
-    );
-    Ok(())
-}
-
-fn handle_class_point(
-    server: &mut Server,
-    _client: EcsEntity,
-    target: EcsEntity,
-    args: Vec<String>,
-    _action: &ServerChatCommand,
-) -> CmdResult<()> {
-    let amount = args
-        .first()
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(1);
-    let mut class_paths = server
-        .state
-        .ecs_mut()
-        .write_storage::<common::class_path::ClassPath>();
-    let Some(mut class_path) = class_paths.get_mut(target) else {
-        return Err(Content::Plain("Target has no class path.".into()));
-    };
-    class_path.points = class_path.points.saturating_add(amount);
-    let points = class_path.points;
-    let msg = Content::Plain(format!("Gave {amount} class points ({points} available)."));
-    drop(class_paths);
-    server.notify_client(
-        target,
-        ServerGeneral::server_msg(ChatType::CommandInfo, msg),
     );
     Ok(())
 }

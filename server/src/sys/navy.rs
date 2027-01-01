@@ -5,8 +5,8 @@
 //! real pickup items.
 
 use common::{
-    comp::{Inventory, Item, Ori, PickupItem, Player, Pos, ship::Body as ShipBody, agent::Alignment},
-    event::{CreateItemDropEvent, CreateNpcEvent, CreateShipEvent, EventBus},
+    comp::{Inventory, Item, Ori, PickupItem, Player, Pos, object, ship::Body as ShipBody, agent::Alignment},
+    event::{CreateItemDropEvent, CreateNpcEvent, CreateObjectEvent, CreateShipEvent, EventBus},
     navy::{GHOST_BANE_ITEM, NavalNpcKind, SeaDepth, SeaScout},
     outcome::Outcome,
     resources::{ProgramTime, Time, TimeOfDay},
@@ -39,6 +39,7 @@ impl<'a> System<'a> for Sys {
         Read<'a, EventBus<CreateNpcEvent>>,
         Read<'a, EventBus<CreateShipEvent>>,
         Read<'a, EventBus<CreateItemDropEvent>>,
+        Read<'a, EventBus<CreateObjectEvent>>,
         Read<'a, EventBus<Outcome>>,
     );
 
@@ -61,6 +62,7 @@ impl<'a> System<'a> for Sys {
             npc_bus,
             ship_bus,
             drop_bus,
+            object_bus,
             outcome_bus,
         ): Self::SystemData,
     ) {
@@ -141,6 +143,20 @@ impl<'a> System<'a> for Sys {
                 });
             }
         }
+        for prop in std::mem::take(&mut navy.state.pending_prop_spawns) {
+            let Some(body) = object::navy_prop_body(prop.art_id) else {
+                continue;
+            };
+            object_bus.emit_now(CreateObjectEvent {
+                pos: Pos(Vec3::new(prop.pos.x, prop.pos.y, base_z)),
+                vel: common::comp::Vel(Vec3::zero()),
+                body,
+                object: None,
+                item: None,
+                light_emitter: None,
+                stats: None,
+            });
+        }
     }
 }
 
@@ -197,7 +213,7 @@ fn sea_scout(terrain: &TerrainGrid, pos: Vec3<f32>, crew_can_ghostbane: bool) ->
 
 /// Helper used by commands: spawn the Pirate King's flagship as a real ship.
 pub fn king_flagship_body() -> ShipBody {
-    ShipBody::Galleon
+    ShipBody::PirateKingShip
 }
 
 /// Helper used by commands: hostile alignment for pirates and sea monsters.

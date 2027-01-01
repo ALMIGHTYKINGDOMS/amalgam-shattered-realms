@@ -108,6 +108,34 @@ impl NavyManager {
             .board_nearest(kingdom_id, query, &mut self.seed)
     }
 
+    /// Ram and board the nearest enemy ship from one of the actor's ships.
+    pub fn ram_nearest(
+        &mut self,
+        actor: Uuid,
+        query: Option<&str>,
+        kingdoms: &KingdomManager,
+    ) -> Result<common::navy::BoardingResult, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        self.state
+            .ram_nearest(kingdom_id, query, &mut self.seed)
+    }
+
+    /// Resist a mermaid lure before it takes a crew member.
+    pub fn resist_mermaid(
+        &mut self,
+        actor: Uuid,
+        kingdoms: &KingdomManager,
+    ) -> Result<common::navy::MermaidResistResult, String> {
+        let kingdom_id = kingdoms
+            .kingdom_of(actor)
+            .map(|kingdom| kingdom.id)
+            .ok_or_else(|| "You are not in a kingdom.".to_string())?;
+        self.state.resist_mermaid(kingdom_id, actor)
+    }
+
     /// Open the guarded Pirate King hoard with the chart.
     pub fn open_hoard(
         &mut self,
@@ -345,8 +373,24 @@ impl NavyManager {
             let Some(kingdom) = kingdoms.kingdom_by_id(kingdom_id) else {
                 continue;
             };
-            if self.state.spawn_harbour_town(kingdom).is_some() {
+            if let Some(town) = self.state.spawn_harbour_town(kingdom) {
                 self.spawned_harbours.push(kingdom_id);
+                if !self
+                    .state
+                    .npc_patrols
+                    .iter()
+                    .any(|patrol| patrol.kingdom_id == kingdom_id)
+                {
+                    let port = town.dock_front;
+                    self.state.spawn_npc_navy_patrol(
+                        kingdom_id,
+                        port,
+                        vec![
+                            port + Vec2::new(120.0, 20.0),
+                            port + Vec2::new(20.0, 140.0),
+                        ],
+                    );
+                }
             }
         }
 
@@ -420,20 +464,27 @@ impl NavyManager {
         for reward in rewards {
             kingdoms.credit_treasury(reward.kingdom_id, reward.coins);
         }
+        // Rank pay rises with rank and is paid once per day.
+        for (kingdom_id, pay) in self.state.daily_rank_stipends(day) {
+            kingdoms.credit_treasury(kingdom_id, pay);
+        }
     }
 }
 
-/// Map a logical ship kind to an existing ship body used by the mount system.
+/// Map a logical ship kind to the ship body that draws its own navy model.
 pub fn ship_body(kind: ShipKind, class: ShipClass) -> ShipBody {
     if class == ShipClass::Ghost {
-        return ShipBody::Galleon;
+        return ShipBody::GhostShip;
     }
     match kind {
-        ShipKind::Sloop => ShipBody::Skiff,
-        ShipKind::TradeCog => ShipBody::SailBoat,
-        ShipKind::Warship => ShipBody::Galleon,
+        ShipKind::Sloop => ShipBody::NavySloop,
+        ShipKind::TradeCog => ShipBody::NavyTradeCog,
+        ShipKind::Warship => ShipBody::NavyWarship,
     }
 }
+
+/// Body for the Pirate King's own flagship.
+pub fn king_ship_body() -> ShipBody { ShipBody::PirateKingShip }
 
 /// Build a real NPC builder from an existing entity config asset.
 pub fn npc_builder_from_config(config_path: &str) -> Option<NpcBuilder> {
@@ -478,10 +529,15 @@ pub fn ship_spawn_event(
         ShipClass::Pirate => NavalNpcKind::PirateBoarder,
         ShipClass::Ghost => NavalNpcKind::GhostShip,
     };
+    let ship = if name.to_ascii_lowercase().contains("pirate king") {
+        king_ship_body()
+    } else {
+        ship_body(kind, class)
+    };
     CreateShipEvent {
         pos: Pos(Vec3::new(pos.x, pos.y, z)),
         ori: Ori::default(),
-        ship: ship_body(kind, class),
+        ship,
         rtsim_actor: None,
         driver: if class == ShipClass::Ghost {
             None
@@ -515,16 +571,17 @@ mod tests {
 
     #[test]
     fn ship_bodies_drivers_and_cove_are_wired() {
-        assert_eq!(ship_body(ShipKind::Sloop, ShipClass::Navy), ShipBody::Skiff);
-        assert_eq!(ship_body(ShipKind::TradeCog, ShipClass::Trade), ShipBody::SailBoat);
+        assert_eq!(ship_body(ShipKind::Sloop, ShipClass::Navy), ShipBody::NavySloop);
+        assert_eq!(ship_body(ShipKind::TradeCog, ShipClass::Trade), ShipBody::NavyTradeCog);
         assert_eq!(
             ship_body(ShipKind::Warship, ShipClass::Pirate),
-            ShipBody::Galleon
+            ShipBody::NavyWarship
         );
         assert_eq!(
             ship_body(ShipKind::Sloop, ShipClass::Ghost),
-            ShipBody::Galleon
+            ShipBody::GhostShip
         );
+        assert_eq!(king_ship_body(), ShipBody::PirateKingShip);
         let dir = std::env::temp_dir().join(format!("amalgam-navy-test-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut kingdoms =
