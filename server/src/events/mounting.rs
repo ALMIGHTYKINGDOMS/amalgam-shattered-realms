@@ -15,7 +15,8 @@ use vek::Vec3;
 
 #[cfg(feature = "worldgen")]
 use crate::rtsim::RtSim;
-use crate::{Server, state_ext::StateExt};
+use crate::{Server, client::Client, state_ext::StateExt};
+use common_net::msg::ServerGeneral;
 
 pub fn within_mounting_range(
     player_position: Option<&comp::Pos>,
@@ -72,25 +73,45 @@ fn handle_mount_entity(server: &mut Server, rider: EcsEntity, mount: EcsEntity) 
                     )
                 });
 
-            if (is_pet_of(mount, rider_uid) || is_pet_of(rider, mount_uid)) && can_ride {
-                drop(uids);
+            let owned = is_pet_of(mount, rider_uid) || is_pet_of(rider, mount_uid);
+            let saddled = state
+                .ecs()
+                .read_storage::<comp::Stats>()
+                .get(mount)
+                .is_some_and(|stats| stats.animal_saddled);
+            match mount_decision(saddled, owned, can_ride) {
+                Ok(()) => {
+                    drop(uids);
 
-                state
-                    .ecs()
-                    .write_storage::<CharacterActivity>()
-                    .get_mut(mount)
-                    .map(|mut activity| activity.is_pet_staying = false);
+                    state
+                        .ecs()
+                        .write_storage::<CharacterActivity>()
+                        .get_mut(mount)
+                        .map(|mut activity| activity.is_pet_staying = false);
 
-                state
-                    .ecs()
-                    .write_storage::<Agent>()
-                    .get_mut(mount)
-                    .map(|agent| agent.stay_pos = None);
+                    state
+                        .ecs()
+                        .write_storage::<Agent>()
+                        .get_mut(mount)
+                        .map(|agent| agent.stay_pos = None);
 
-                let _ = state.link(Mounting {
-                    mount: mount_uid,
-                    rider: rider_uid,
-                });
+                    let _ = state.link(Mounting {
+                        mount: mount_uid,
+                        rider: rider_uid,
+                    });
+                },
+                Err(MountRefusal::NoSaddle) => {
+                    drop(uids);
+                    if let Some(client) = state.ecs().read_storage::<Client>().get(rider) {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            comp::ChatType::CommandError,
+                            comp::Content::Plain(
+                                "This horse needs a saddle before you can ride it.".to_string(),
+                            ),
+                        ));
+                    }
+                },
+                Err(_) => {},
             }
         }
     }
@@ -169,4 +190,41 @@ fn handle_unmount(server: &mut Server, rider: EcsEntity) {
     let state = server.state_mut();
     state.ecs().write_storage::<Is<Rider>>().remove(rider);
     state.ecs().write_storage::<Is<VolumeRider>>().remove(rider);
+}
+
+/// Why a player cannot mount an animal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MountRefusal {
+    NoSaddle,
+    NotOwner,
+    NotMountable,
+}
+
+/// Decide if a player may mount an animal. A saddle is required.
+pub fn mount_decision(saddled: bool, owned: bool, can_ride: bool) -> Result<(), MountRefusal> {
+    if !owned {
+        Err(MountRefusal::NotOwner)
+    } else if !saddled {
+        Err(MountRefusal::NoSaddle)
+    } else if !can_ride {
+        Err(MountRefusal::NotMountable)
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MountRefusal, mount_decision};
+
+    #[test]
+    fn saddled_tamed_horse_mounts() {
+        assert_eq!(mount_decision(true, true, true), Ok(()));
+    }
+
+    #[test]
+    fn unsaddled_horse_refuses_mount() {
+        assert_eq!(mount_decision(false, true, true), Err(MountRefusal::NoSaddle));
+        assert_eq!(mount_decision(false, false, true), Err(MountRefusal::NotOwner));
+    }
 }
