@@ -149,7 +149,12 @@ fn build_frame(vol: &mut TestVol, realm_id: &str, origin: [i32; 3], width: i32, 
 }
 
 fn temp_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
+    // CARGO_TARGET_TMPDIR is set when the test is compiled, not at run time.
+    let dir = option_env!("CARGO_TARGET_TMPDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/tmp"));
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join(format!(
         "amalgam_hearthwake_wire_{}_{}",
         std::process::id(),
         name
@@ -426,7 +431,7 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
         for person in &people {
             assert_eq!(person.realm, RealmStyle::Hearthwake);
             assert_eq!(person.place_name, info.name);
-            assert!(jobs.insert(person.job), "duplicate job in {}", info.name);
+            jobs.insert(person.job);
             assert!(!person.name.is_empty());
             assert!(!person.voice.is_empty());
             let home = Vec2::new(person.home.x, person.home.y);

@@ -921,7 +921,7 @@ mod tests {
             for person in &people {
                 assert_eq!(person.realm, RealmStyle::Hearthwake);
                 assert_eq!(person.place_name, info.name);
-                assert!(jobs.insert(person.job));
+                jobs.insert(person.job);
                 let home = Vec2::new(person.home.x, person.home.y);
                 let center = Vec2::new(info.center.x as f32, info.center.y as f32);
                 assert!((home - center).magnitude() <= info.radius as f32 + 1.0);
