@@ -16,6 +16,7 @@ use tracing::warn;
 
 pub const PBR_PACK_MANIFEST: &str = "voxygen.texture.pbr.manifest";
 pub const OVERWORLD_PACK_MANIFEST: &str = "voxygen.texture.overworld.manifest";
+pub const OVERWORLD_LIBRARY_PACK_MANIFEST: &str = "voxygen.texture.overworld_library.manifest";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SurfaceFamily {
@@ -206,6 +207,13 @@ impl OverworldTexturePack {
         Ok(handle.read().0.clone())
     }
 
+    /// Load the 1,003-block overworld library manifest.
+    pub fn load_library() -> Result<Self, String> {
+        let handle = Ron::<OverworldTexturePack>::load(OVERWORLD_LIBRARY_PACK_MANIFEST)
+            .map_err(|err| format!("Could not load {OVERWORLD_LIBRARY_PACK_MANIFEST}: {err}"))?;
+        Ok(handle.read().0.clone())
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.tile_size == 0 || self.atlas_tile_size == 0 {
             return Err("Overworld pack tile sizes must be positive".into());
@@ -254,9 +262,9 @@ impl OverworldTexturePack {
         if self.block_types.is_empty() {
             return Err("Overworld pack has no block types".into());
         }
-        if self.block_types.len() > u8::MAX as usize {
+        if self.block_types.len() > u16::MAX as usize {
             return Err(format!(
-                "Overworld pack has {} block types but the type id is a u8 (max 255)",
+                "Overworld pack has {} block types but the type id is a u16 (max 65535)",
                 self.block_types.len()
             ));
         }
@@ -313,14 +321,12 @@ pub fn build_overworld_atlas_images(
                 .read()
                 .to_image()
                 .to_rgba8();
-            if img.width() != pack.tile_size || img.height() != pack.tile_size {
+            // The library manifest mixes 512px legacy layers with 32px new
+            // layers; resize every source to the atlas tile size.
+            if img.width() == 0 || img.height() == 0 {
                 return Err(format!(
-                    "Overworld layer '{}' {label} is {}x{}, expected {}x{}",
-                    layer.id,
-                    img.width(),
-                    img.height(),
-                    pack.tile_size,
-                    pack.tile_size
+                    "Overworld layer '{}' {label} is empty",
+                    layer.id
                 ));
             }
             if img.width() != tile || img.height() != tile {
@@ -417,13 +423,24 @@ pub struct TerrainAtlas {
     pub legacy: bool,
 }
 
-/// Load the primary overworld texture pack and build its atlases. If that
-/// fails, fall back to the old 8-family PBR pack.
+/// Load the primary overworld texture pack and build its atlases. The full
+/// library manifest is preferred; if it is missing, try the old 75-block
+/// overworld pack, then fall back to the old 8-family PBR pack.
 pub fn build_terrain_atlas() -> Result<TerrainAtlas, String> {
-    let overworld = OverworldTexturePack::load().and_then(|pack| {
+    let library = OverworldTexturePack::load_library().and_then(|pack| {
         pack.validate()?;
         build_overworld_atlas_images(&pack)
     });
+    let overworld = match library {
+        Ok(images) => Ok(images),
+        Err(lib_err) => {
+            warn!("Overworld library pack unavailable ({lib_err}); trying the 75-block pack");
+            OverworldTexturePack::load().and_then(|pack| {
+                pack.validate()?;
+                build_overworld_atlas_images(&pack)
+            })
+        }
+    };
     match overworld {
         Ok(images) => Ok(TerrainAtlas {
             images,
@@ -467,5 +484,17 @@ mod tests {
         assert_eq!(pack.layers.len(), 214);
         assert!(pack.block_types.len() >= 75);
         pack.validate().expect("overworld pack should validate");
+    }
+
+    #[test]
+    fn loads_overworld_library_pack() {
+        let pack = OverworldTexturePack::load_library().expect("library manifest should load");
+        assert_eq!(pack.tile_size, 32);
+        assert_eq!(pack.atlas_tile_size, 32);
+        assert_eq!(pack.columns, 64);
+        assert_eq!(pack.rows, 47);
+        assert_eq!(pack.layers.len(), 2998);
+        assert_eq!(pack.block_types.len(), 1003);
+        pack.validate().expect("library pack should validate");
     }
 }

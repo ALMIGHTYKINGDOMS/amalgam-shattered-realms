@@ -30,6 +30,7 @@ pub mod run;
 pub mod scene;
 pub mod session;
 pub mod settings;
+pub mod texture_pack;
 #[cfg(feature = "singleplayer")]
 pub mod singleplayer;
 pub mod window;

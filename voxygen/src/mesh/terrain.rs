@@ -395,7 +395,7 @@ pub fn generate_mesh<'a>(
     // overworld block type id for the texture face table.
     let get_kind = |_: &mut (), pos: Vec3<i32>| {
         let block = flat_get(pos);
-        (block.kind() as u16) | ((overworld_materials::block_type(&block) as u16) << 8)
+        (block.kind() as u32) | ((overworld_materials::block_type(&block) as u32) << 8)
     };
     let get_opacity = |_: &mut (), pos: Vec3<i32>| !flat_get(pos).is_opaque();
     let should_draw = |_: &mut (), pos: Vec3<i32>, delta: Vec3<i32>, _uv| {
@@ -495,7 +495,7 @@ pub fn generate_mesh<'a>(
                 ));
             },
         },
-        make_face_texel: |(col_light, kind): (&mut [u8; 4], &mut u16),
+        make_face_texel: |(col_light, kind): (&mut [u8; 4], &mut u32),
                           data: &mut (),
                           pos,
                           light,

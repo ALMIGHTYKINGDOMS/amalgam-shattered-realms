@@ -333,12 +333,12 @@ impl TerrainPipeline {
 /// Represents texture that can be converted into texture atlases for terrain.
 pub struct TerrainAtlasData {
     pub col_lights: Vec<[u8; 4]>,
-    pub kinds: Vec<u16>,
+    pub kinds: Vec<u32>,
 }
 
 impl AtlasData for TerrainAtlasData {
     type SliceMut<'a> =
-        std::iter::Zip<std::slice::IterMut<'a, [u8; 4]>, std::slice::IterMut<'a, u16>>;
+        std::iter::Zip<std::slice::IterMut<'a, [u8; 4]>, std::slice::IterMut<'a, u32>>;
 
     const TEXTURES: usize = 2;
 
@@ -356,8 +356,8 @@ impl AtlasData for TerrainAtlasData {
                 bytemuck::cast_slice(&self.col_lights),
             ),
             (
-                wgpu::TextureFormat::R16Uint,
-                bytemuck::cast_slice::<u16, u8>(&self.kinds),
+                wgpu::TextureFormat::R32Uint,
+                bytemuck::cast_slice::<u32, u8>(&self.kinds),
             ),
         ]
     }
