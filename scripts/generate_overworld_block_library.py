@@ -1676,9 +1676,11 @@ def replace_marker_section(path: Path, section_name: str, body_lines) -> None:
         start = text.index(start_marker)
         end = text.index(end_marker) + len(end_marker)
         text = text[:start] + text[end:]
-    pos = text.rfind("}")
-    new_text = text[:pos] + block + "\n" + text[pos:]
-    write_lf(path, new_text)
+    anchor = "\n    },\n    // Templating support"
+    if anchor not in text:
+        raise RuntimeError(f"map anchor not found in {path}")
+    text = text.replace(anchor, "\n" + block + anchor, 1)
+    write_lf(path, text)
 
 
 def update_manifests() -> None:

@@ -1,6 +1,7 @@
 //! Verifies that every overworld mob id resolves to a new model.
 
 use std::{collections::HashSet, fs, path::PathBuf};
+use veloren_common as common;
 
 fn repo_path(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(rel)

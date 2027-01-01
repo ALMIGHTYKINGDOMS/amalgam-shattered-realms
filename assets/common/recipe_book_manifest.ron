@@ -2481,6 +2481,42 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "velorite_feet": (
+        output: ("common.items.armor.mail.velorite.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "velorite_hands": (
+        output: ("common.items.armor.mail.velorite.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_feet": (
+        output: ("common.items.armor.mail.lodestone.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_hands": (
+        output: ("common.items.armor.mail.lodestone.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "cobalt_feet": (
         output: ("common.items.armor.mail.cobalt.foot", 1),
         inputs: [

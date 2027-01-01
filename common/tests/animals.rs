@@ -191,7 +191,7 @@ fn stamina_recovers_when_idle() {
 fn horse_save_keeps_owner_name_saddle_stamina_and_is_not_mounted() {
     use serde::{Deserialize, Serialize};
     use veloren_common::comp::{Body, Content, Stats};
-    #[derive(Serialize, Deserialize, PartialEq)]
+    #[derive(Serialize, Deserialize)]
     struct SavedHorse { owner: Option<String>, horse: Stats, mounted: bool }
     let mut st = Stats::new(Content::Plain("Bess".into()), Body::default());
     st.animal_saddled = true;
