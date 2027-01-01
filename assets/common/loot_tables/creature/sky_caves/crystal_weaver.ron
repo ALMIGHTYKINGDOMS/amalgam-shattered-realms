@@ -1,0 +1,4 @@
+[
+    (1.0, MultiDrop(Item("common.items.crafting_ing.sticky_thread"), 2, 5)),
+    (1.0, MultiDrop(Item("common.items.mineral.gem.amethyst"), 1, 2)),
+]

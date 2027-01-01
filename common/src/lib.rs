@@ -31,6 +31,7 @@ pub mod boss_fight;
 pub mod bosses;
 pub mod delves;
 pub mod realm_content;
+pub mod sky_caves;
 pub mod realm_hearthwake;
 pub mod realm_blocks;
 pub mod realm_combat;

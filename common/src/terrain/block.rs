@@ -66,6 +66,42 @@ make_case_elim!(
         GlowingRealmBlock = 0x51,
         /// Rune stone ore block mined for realm portal recipes.
         RuneStone = 0x52,
+        /// Sky island rock.
+        SkyStone = 0x53,
+        /// Moss themed cave rock.
+        MossStone = 0x54,
+        /// Crystal themed cave rock.
+        CrystalStone = 0x55,
+        /// Fungal glow cave rock.
+        FungalStone = 0x56,
+        /// Ice cave rock.
+        IceStone = 0x57,
+        /// Lava cave rock.
+        LavaStone = 0x58,
+        /// Deep abyss cave rock.
+        AbyssStone = 0x59,
+        /// Glowing crystal cluster, a cave light source.
+        GlowingCrystal = 0x5A,
+        /// Glowing cave fungus, a cave light source.
+        GlowingFungus = 0x5B,
+        /// Sky island rare ore.
+        SkyOre = 0x5C,
+        /// Moss cave ore.
+        MossOre = 0x5D,
+        /// Crystal cave ore.
+        CrystalOre = 0x5E,
+        /// Fungal glow cave ore.
+        FungalOre = 0x5F,
+        /// Ice cave ore.
+        IceOre = 0x60,
+        /// Lava cave ore.
+        LavaOre = 0x61,
+        /// Deep abyss cave ore.
+        AbyssOre = 0x62,
+        /// Mine rail track.
+        MineRail = 0x63,
+        /// Minecart on the rails.
+        Minecart = 0x64,
         // Covers all other cases (we sometimes have bizarrely coloured misc blocks, and also we
         // often want to experiment with new kinds of block without allocating them a
         // dedicated block kind.
@@ -437,6 +473,9 @@ impl Block {
                 crate::realm_blocks::glow_for_block(*self)?
             },
             BlockKind::RuneStone => crate::realm_portals::glow_for_block(*self)?,
+            BlockKind::GlowingCrystal | BlockKind::GlowingFungus => {
+                crate::sky_caves::glow_for_block(*self)?
+            },
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
                 SpriteKind::Ember | SpriteKind::FireBlock | SpriteKind::Seamforge => 20,
@@ -699,7 +738,25 @@ impl Block {
             | BlockKind::GlowingWeakRock
             | BlockKind::RealmBlock
             | BlockKind::GlowingRealmBlock
-            | BlockKind::RuneStone => Some(ToolKind::Pick),
+            | BlockKind::RuneStone
+            | BlockKind::SkyStone
+            | BlockKind::MossStone
+            | BlockKind::CrystalStone
+            | BlockKind::FungalStone
+            | BlockKind::IceStone
+            | BlockKind::LavaStone
+            | BlockKind::AbyssStone
+            | BlockKind::GlowingCrystal
+            | BlockKind::GlowingFungus
+            | BlockKind::SkyOre
+            | BlockKind::MossOre
+            | BlockKind::CrystalOre
+            | BlockKind::FungalOre
+            | BlockKind::IceOre
+            | BlockKind::LavaOre
+            | BlockKind::AbyssOre
+            | BlockKind::MineRail
+            | BlockKind::Minecart => Some(ToolKind::Pick),
             _ => self.get_sprite().and_then(|s| s.mine_tool()),
         }
     }
@@ -710,6 +767,9 @@ impl Block {
     /// return `None`; sprites keep their existing `SpriteKind` mining rules.
     #[inline]
     pub fn mining_rule(&self) -> Option<BlockMiningRule> {
+        if let Some(rule) = crate::sky_caves::mining_rule_for_block(*self) {
+            return Some(rule);
+        }
         if let Some(rule) = crate::realm_portals::mining_rule_for_block(*self) {
             return Some(rule);
         }

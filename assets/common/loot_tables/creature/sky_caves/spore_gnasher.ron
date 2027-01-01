@@ -1,0 +1,4 @@
+[
+    (1.0, MultiDrop(Item("common.items.crafting_ing.animal_misc.viscous_ooze"), 2, 4)),
+    (1.0, MultiDrop(Item("common.items.crafting_ing.stones"), 2, 4)),
+]
