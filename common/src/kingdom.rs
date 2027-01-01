@@ -5,7 +5,7 @@
 //! the server and the client can use.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     sync::OnceLock,
 };
 
@@ -491,6 +491,30 @@ impl TownBuildingKind {
         Block::new(BlockKind::Wood, Rgb::new(225, 205, 165))
     }
 
+    /// Stone footing shown after the first work stage.
+    pub fn foundation_block() -> Block {
+        Block::new(BlockKind::Rock, Rgb::new(125, 118, 105))
+    }
+
+    /// Timber frame shown after the middle work stage.
+    pub fn frame_block() -> Block {
+        Block::new(BlockKind::Wood, Rgb::new(150, 108, 68))
+    }
+
+    /// Visible building block for a stage of work. The finished stage returns
+    /// the building block for `target_level`.
+    pub fn build_stage_block(self, target_level: u32, percent: u32) -> Block {
+        if percent >= 100 {
+            self.block_for_level(target_level.max(1))
+        } else if percent >= 67 {
+            Self::frame_block()
+        } else if percent >= 34 {
+            Self::foundation_block()
+        } else {
+            Self::scaffold_block()
+        }
+    }
+
     /// Finished building block, with a visible color shift for levels 1 to 3.
     pub fn block_for_level(self, level: u32) -> Block {
         let base = self.block();
@@ -571,6 +595,10 @@ pub struct BuildJob {
     pub started_day: u64,
     #[serde(default)]
     pub scaffold: bool,
+    /// Last visible build stage shown in the world: 0 scaffold, 1 foundation,
+    /// 2 frame, 3 finished.
+    #[serde(default)]
+    pub stage: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -601,12 +629,188 @@ pub struct EnchantReport {
     pub cost_coins: u64,
 }
 
+/// The kind of town worker that walks a daily loop in the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TownWorkerKind {
+    Builder,
+    Lumberjack,
+    Miner,
+    QuarryMiner,
+}
+
+impl TownWorkerKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Builder => "Builder",
+            Self::Lumberjack => "Lumberjack",
+            Self::Miner => "Miner",
+            Self::QuarryMiner => "Quarry Miner",
+        }
+    }
+
+    /// Entity config that gives this worker the right visible look and tool.
+    pub fn entity_config(self, config: &KingdomConfig) -> &str {
+        match self {
+            Self::Builder => &config.builder_entity_config,
+            Self::Lumberjack => &config.lumberjack_entity_config,
+            Self::Miner | Self::QuarryMiner => &config.miner_entity_config,
+        }
+    }
+}
+
+/// Where a worker is in its daily loop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WorkerPhase {
+    /// Walk to the tree, mine, quarry, or build site and do the work.
+    Working,
+    /// Carry the load back to the town stockpile.
+    Hauling,
+    /// The day's load is in the storehouse.
+    Done,
+}
+
+impl Default for WorkerPhase {
+    fn default() -> Self { Self::Working }
+}
+
+/// One town worker's daily loop state, saved with the town.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TownWorker {
+    /// Stable villager index inside the kingdom.
+    pub slot: u32,
+    pub kind: TownWorkerKind,
+    pub day: u64,
+    #[serde(default)]
+    pub phase: WorkerPhase,
+    /// Tree position for a lumberjack, or the workplace for a miner.
+    #[serde(default)]
+    pub work_pos: Option<Vec3<i32>>,
+    #[serde(default)]
+    pub carried_item: String,
+    #[serde(default)]
+    pub carried_amount: u32,
+    #[serde(default)]
+    pub delivered: u64,
+}
+
+impl TownWorker {
+    pub fn new(slot: u32, kind: TownWorkerKind, day: u64) -> Self {
+        Self {
+            slot,
+            kind,
+            day,
+            phase: WorkerPhase::Working,
+            work_pos: None,
+            carried_item: String::new(),
+            carried_amount: 0,
+            delivered: 0,
+        }
+    }
+}
+
+/// One worker slot in job-assignment order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TownWorkerSlot {
+    pub slot: u32,
+    pub kind: TownWorkerKind,
+    pub workplace: Vec3<i32>,
+}
+
+/// Reported work applied to build jobs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BuildAdvanceReport {
+    pub work_done: u64,
+    pub jobs_completed: u32,
+    pub stage_changed: bool,
+}
+
+/// Find the nearest tree trunk block around `center` in the ring from
+/// `min_radius` to `max_radius`. `block_at` returns `None` for an unloaded
+/// block. A tree is a column of `BlockKind::Wood`; the lowest wood block in a
+/// column is returned. Positions in `skip` are ignored.
+pub fn nearest_tree_block<F>(
+    center: Vec3<i32>,
+    min_radius: i32,
+    max_radius: i32,
+    skip: &HashSet<Vec3<i32>>,
+    mut block_at: F,
+) -> Option<Vec3<i32>>
+where
+    F: FnMut(Vec3<i32>) -> Option<Block>,
+{
+    let min_radius_sq = min_radius.max(0).pow(2);
+    let max_radius_sq = max_radius.pow(2);
+    let mut best: Option<(i32, Vec3<i32>)> = None;
+    let step = 2i32;
+    let mut dy = -max_radius;
+    while dy <= max_radius {
+        let mut dx = -max_radius;
+        while dx <= max_radius {
+            let dist_sq = dx * dx + dy * dy;
+            if dist_sq >= min_radius_sq && dist_sq <= max_radius_sq {
+                if let Some((best_dist, _)) = best
+                    && dist_sq >= best_dist
+                {
+                    // This column cannot improve the nearest result.
+                } else {
+                    let pos = Vec3::new(center.x + dx, center.y + dy, center.z);
+                    let mut found = None;
+                    for z in (center.z - 8)..=(center.z + 20) {
+                        let probe = Vec3::new(pos.x, pos.y, z);
+                        if skip.contains(&probe) {
+                            continue;
+                        }
+                        if let Some(block) = block_at(probe)
+                            && block.kind() == BlockKind::Wood
+                        {
+                            found = Some(probe);
+                            break;
+                        }
+                    }
+                    if let Some(tree) = found {
+                        best = Some((dist_sq, tree));
+                    }
+                }
+            }
+            dx += step;
+        }
+        dy += step;
+    }
+    best.map(|(_, pos)| pos)
+}
+
 impl BuildJob {
     pub fn progress_percent(&self) -> u32 {
         if self.required_work == 0 {
             return 100;
         }
         ((self.work_done.saturating_mul(100) / self.required_work).min(100)) as u32
+    }
+
+    pub fn stage_for_percent(percent: u32) -> u8 {
+        if percent >= 100 {
+            3
+        } else if percent >= 67 {
+            2
+        } else if percent >= 34 {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// Block shown for the current stage, or None for an expansion job.
+    pub fn visual_block(&self) -> Option<Block> {
+        let percent = self.progress_percent();
+        match self.kind {
+            BuildJobKind::NewBuilding(kind) => {
+                Some(kind.build_stage_block(self.target_level.max(1), percent))
+            }
+            BuildJobKind::UpgradeBuilding(kind) => {
+                Some(kind.build_stage_block(self.target_level.max(1), percent))
+            }
+            BuildJobKind::ExpandClaim => None,
+        }
     }
 
     pub fn label_key(&self) -> &'static str {
@@ -1010,6 +1214,15 @@ pub struct KingdomConfig {
     pub max_villagers: u32,
     pub villager_recruit_cost: u64,
     pub villager_entity_config: String,
+    /// Entity config for the builder villager look and hammer.
+    #[serde(default = "default_builder_entity_config")]
+    pub builder_entity_config: String,
+    /// Entity config for the lumberjack villager look and axe.
+    #[serde(default = "default_lumberjack_entity_config")]
+    pub lumberjack_entity_config: String,
+    /// Entity config for the miner and quarry miner look and pickaxe.
+    #[serde(default = "default_miner_entity_config")]
+    pub miner_entity_config: String,
     /// Extra villager capacity from a Town Hall.
     pub town_hall_villager_capacity: u32,
     /// Villagers added per day while the claim is below capacity.
@@ -1306,6 +1519,9 @@ fn default_scholar_entity_config() -> String { "common.entity.village.merchant".
 fn default_healer_entity_config() -> String { "common.entity.village.herbalist".to_string() }
 fn default_mage_entity_config() -> String { "common.entity.village.alchemist".to_string() }
 fn default_officer_entity_config() -> String { "common.entity.village.captain".to_string() }
+fn default_builder_entity_config() -> String { "common.entity.village.builder".to_string() }
+fn default_lumberjack_entity_config() -> String { "common.entity.village.lumberjack".to_string() }
+fn default_miner_entity_config() -> String { "common.entity.village.miner".to_string() }
 fn default_magic_shop_week_days() -> u64 { 7 }
 fn default_magic_shop_stock() -> Vec<String> {
     vec![
@@ -1412,6 +1628,9 @@ impl Default for KingdomConfig {
             max_villagers: 8,
             villager_recruit_cost: 0,
             villager_entity_config: "common.entity.village.farmer".to_string(),
+            builder_entity_config: default_builder_entity_config(),
+            lumberjack_entity_config: default_lumberjack_entity_config(),
+            miner_entity_config: default_miner_entity_config(),
             town_hall_villager_capacity: 2,
             villager_growth_per_day: 1,
             town_villagers: 4,
@@ -2125,6 +2344,19 @@ pub struct Kingdom {
     /// Terrain block changes queued for the world system (scaffold -> final).
     #[serde(skip)]
     pub pending_world_blocks: Vec<(Vec3<i32>, Block)>,
+    /// Daily worker loops for lumberjacks, miners, and quarry miners.
+    #[serde(default)]
+    pub worker_cycles: Vec<TownWorker>,
+    /// Fractional build work carried between game ticks (runtime only).
+    /// Fractional build work in millionths of a work unit.
+    #[serde(skip)]
+    pub build_work_fraction: u64,
+    /// Build work applied since the last daily report (runtime only).
+    #[serde(skip)]
+    pub build_work_since_day: u64,
+    /// Build jobs finished since the last daily report (runtime only).
+    #[serde(skip)]
+    pub builds_completed_since_day: u32,
 }
 
 impl Kingdom {
@@ -2189,6 +2421,10 @@ impl Kingdom {
             ledger: Vec::new(),
             offices: BTreeMap::new(),
             pending_world_blocks: Vec::new(),
+            worker_cycles: Vec::new(),
+            build_work_fraction: 0,
+            build_work_since_day: 0,
+            builds_completed_since_day: 0,
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
         kingdom
@@ -2752,8 +2988,9 @@ impl Kingdom {
         Some((completed, reward))
     }
 
-    /// Each villager takes one job. Production buildings come first, then
-    /// build jobs, shops, water carriers, then storehouse haulers.
+    /// Each villager takes one job. Paid build jobs get builders first, then
+    /// farms, production buildings, taverns, shops, roles, water carriers,
+    /// then storehouse haulers.
     pub fn job_assignment(&self, config: &KingdomConfig) -> VillagerJobs {
         let mut remaining = self.villagers;
         let take = |remaining: &mut u32, cap: u32| {
@@ -2761,14 +2998,14 @@ impl Kingdom {
             *remaining = remaining.saturating_sub(amount);
             amount
         };
+        let build_cap = (self.build_jobs.len() as u32)
+            .saturating_mul(config.build_max_workers_per_job);
+        let build = take(&mut remaining, build_cap);
         let farm = take(&mut remaining, self.farms.len().min(u32::MAX as usize) as u32);
         let mine = take(&mut remaining, u32::from(self.mine.is_some()));
         let sawmill = take(&mut remaining, u32::from(self.sawmill.is_some()));
         let quarry = take(&mut remaining, u32::from(self.quarry.is_some()));
         let tavern = take(&mut remaining, u32::from(self.tavern.is_some()));
-        let build_cap = (self.build_jobs.len() as u32)
-            .saturating_mul(config.build_max_workers_per_job);
-        let build = take(&mut remaining, build_cap);
         let shop_cap = self
             .town_buildings
             .iter()
@@ -2797,6 +3034,313 @@ impl Kingdom {
             water,
             haul: remaining,
         }
+    }
+
+    /// Worker slots in the same villager-index order as `villager_job_target`.
+    /// Builders and farmers are excluded here; they are driven by their own
+    /// job systems.
+    pub fn worker_slots(&self, config: &KingdomConfig) -> Vec<TownWorkerSlot> {
+        let jobs = self.job_assignment(config);
+        let center = self.claim.center;
+        let mut slot = jobs.build.saturating_add(jobs.farm);
+        let mut slots = Vec::new();
+        for _ in 0..jobs.mine {
+            slots.push(TownWorkerSlot {
+                slot,
+                kind: TownWorkerKind::Miner,
+                workplace: self.mine.unwrap_or(center),
+            });
+            slot = slot.saturating_add(1);
+        }
+        for _ in 0..jobs.sawmill {
+            slots.push(TownWorkerSlot {
+                slot,
+                kind: TownWorkerKind::Lumberjack,
+                workplace: self.sawmill.unwrap_or(center),
+            });
+            slot = slot.saturating_add(1);
+        }
+        for _ in 0..jobs.quarry {
+            slots.push(TownWorkerSlot {
+                slot,
+                kind: TownWorkerKind::QuarryMiner,
+                workplace: self.quarry.unwrap_or(center),
+            });
+            slot = slot.saturating_add(1);
+        }
+        slots
+    }
+
+    /// Worker kind assigned to a villager index, or None for non-worker jobs.
+    /// Builders occupy the first slots, then farmers, then production workers.
+    pub fn worker_kind_for_slot(
+        &self,
+        index: u32,
+        config: &KingdomConfig,
+    ) -> Option<TownWorkerKind> {
+        let jobs = self.job_assignment(config);
+        if index < jobs.build {
+            return Some(TownWorkerKind::Builder);
+        }
+        self.worker_slots(config)
+            .into_iter()
+            .find(|slot| slot.slot == index)
+            .map(|slot| slot.kind)
+    }
+
+    /// Make sure every worker slot has a saved daily loop and a carried load
+    /// for the working phase.
+    pub fn assign_worker_loads(&mut self, day: u64, config: &KingdomConfig) {
+        self.ensure_worker_cycles(day, config);
+        let mine_level = u64::from(self.mine_level.max(1));
+        for worker in &mut self.worker_cycles {
+            if worker.phase != WorkerPhase::Working || worker.carried_amount > 0 {
+                continue;
+            }
+            let (item, amount) = match worker.kind {
+                TownWorkerKind::Miner => (
+                    config.mine_yield_item.clone(),
+                    (u64::from(config.mine_yield_amount_per_worker) * mine_level)
+                        .min(u64::from(u32::MAX)) as u32,
+                ),
+                TownWorkerKind::Lumberjack => (
+                    config.sawmill_yield_item.clone(),
+                    config.sawmill_yield_amount_per_worker,
+                ),
+                TownWorkerKind::QuarryMiner => (
+                    config.quarry_yield_item.clone(),
+                    config.quarry_yield_amount_per_worker,
+                ),
+                TownWorkerKind::Builder => continue,
+            };
+            worker.carried_item = item;
+            worker.carried_amount = amount;
+        }
+    }
+
+    /// The stockpile that haulers deliver to.
+    pub fn stockpile_pos(&self) -> Vec3<i32> {
+        self.storehouse_upgrade
+            .or(self.capital)
+            .unwrap_or(self.claim.center)
+    }
+
+    /// Keep one saved worker loop per current worker slot and reset finished
+    /// loops when the day changes.
+    pub fn ensure_worker_cycles(&mut self, day: u64, config: &KingdomConfig) {
+        let slots = self.worker_slots(config);
+        let mut next = Vec::with_capacity(slots.len());
+        for slot in slots {
+            let existing = self
+                .worker_cycles
+                .iter()
+                .find(|worker| worker.slot == slot.slot && worker.kind == slot.kind)
+                .cloned();
+            let mut worker = existing
+                .unwrap_or_else(|| TownWorker::new(slot.slot, slot.kind, day));
+            if worker.day < day {
+                worker.day = day;
+                worker.delivered = 0;
+                if worker.carried_amount == 0 || worker.phase == WorkerPhase::Done {
+                    worker.phase = WorkerPhase::Working;
+                    worker.work_pos = None;
+                }
+            }
+            next.push(worker);
+        }
+        self.worker_cycles = next;
+    }
+
+    pub fn worker_cycle(&self, slot: u32) -> Option<&TownWorker> {
+        self.worker_cycles.iter().find(|worker| worker.slot == slot)
+    }
+
+    pub fn worker_cycle_mut(&mut self, slot: u32) -> Option<&mut TownWorker> {
+        self.worker_cycles
+            .iter_mut()
+            .find(|worker| worker.slot == slot)
+    }
+
+    /// Mark that a worker reached the tree, mine, quarry, or build site and
+    /// finished the working half of its daily loop.
+    pub fn worker_finish_work(&mut self, slot: u32, day: u64) -> bool {
+        let Some(worker) = self.worker_cycle_mut(slot) else {
+            return false;
+        };
+        worker.day = day;
+        worker.phase = WorkerPhase::Hauling;
+        worker.work_pos = None;
+        true
+    }
+
+    /// Deliver a worker's carried load to the town storehouse, limited by free
+    /// storage space. Returns the amount added.
+    pub fn worker_deposit(&mut self, slot: u32, config: &KingdomConfig) -> u64 {
+        let space = self.storehouse_space_left(config);
+        let Some(worker) = self.worker_cycle(slot) else {
+            return 0;
+        };
+        let item = worker.carried_item.clone();
+        let carried = worker.carried_amount;
+        if item.is_empty() || carried == 0 {
+            if let Some(worker) = self.worker_cycle_mut(slot) {
+                worker.phase = WorkerPhase::Done;
+            }
+            return 0;
+        }
+        let added = u64::from(carried).min(space);
+        if added > 0 {
+            let entry = self.storehouse.entry(item).or_default();
+            *entry = entry.saturating_add(added);
+        }
+        if let Some(worker) = self.worker_cycle_mut(slot) {
+            if added > 0 {
+                worker.carried_amount = worker
+                    .carried_amount
+                    .saturating_sub(added.min(u64::from(u32::MAX)) as u32);
+                worker.delivered = worker.delivered.saturating_add(added);
+            }
+            if worker.carried_amount == 0 {
+                worker.phase = WorkerPhase::Done;
+            }
+        }
+        added
+    }
+
+    /// Apply build work to active jobs. Stages change the visible block on the
+    /// site as progress crosses 34, 67, and 100 percent.
+    pub fn advance_builds(
+        &mut self,
+        work_units: u64,
+        day: u64,
+        config: &KingdomConfig,
+    ) -> BuildAdvanceReport {
+        let mut report = BuildAdvanceReport::default();
+        if work_units == 0 || self.build_jobs.is_empty() {
+            return report;
+        }
+        let job_count = self.build_jobs.len() as u64;
+        let base = work_units / job_count;
+        let extra = work_units % job_count;
+        let active = std::mem::take(&mut self.build_jobs);
+        let mut next_jobs = Vec::new();
+        for (i, mut job) in active.into_iter().enumerate() {
+            let per_job = base + u64::from((i as u64) < extra);
+            let before = job.work_done;
+            job.work_done = job
+                .work_done
+                .saturating_add(per_job)
+                .min(job.required_work);
+            report.work_done = report.work_done.saturating_add(job.work_done - before);
+            if job.work_done >= job.required_work {
+                report.jobs_completed = report.jobs_completed.saturating_add(1);
+                if job.stage != 3 {
+                    job.stage = 3;
+                    report.stage_changed = true;
+                }
+                match job.kind {
+                    BuildJobKind::NewBuilding(kind) => {
+                        let building = Self::make_town_building(kind, job.pos, day, config);
+                        self.town_buildings.push(building);
+                        self.pending_world_blocks
+                            .push((job.pos, kind.block_for_level(job.target_level.max(1))));
+                        self.push_log(
+                            day,
+                            KingdomLogKind::BuildCompleted,
+                            kind.id().to_string(),
+                        );
+                    }
+                    BuildJobKind::UpgradeBuilding(kind) => {
+                        let mut learned = None;
+                        let mut new_level = job.target_level.max(1);
+                        if let Some(building) = self.town_building_mut_at(job.pos) {
+                            building.level = job.target_level.max(1);
+                            new_level = building.level;
+                            building.price = building
+                                .kind
+                                .base_price()
+                                .saturating_add(
+                                    u64::from(building.level.saturating_sub(1))
+                                        .saturating_mul(2),
+                                );
+                            if building.kind.is_school() && building.level >= 3 {
+                                learned = Some(config.magic_class_spell.clone());
+                            }
+                        }
+                        self.pending_world_blocks
+                            .push((job.pos, kind.block_for_level(new_level)));
+                        if let Some(spell) = learned
+                            && !self.learned_spells.contains(&spell)
+                        {
+                            self.learned_spells.push(spell);
+                        }
+                        self.push_log(
+                            day,
+                            KingdomLogKind::BuildingUpgraded,
+                            kind.id().to_string(),
+                        );
+                    }
+                    BuildJobKind::ExpandClaim => {
+                        self.claim.half_extent = job.target_half_extent;
+                        self.push_log(
+                            day,
+                            KingdomLogKind::ClaimExpanded,
+                            job.target_half_extent.to_string(),
+                        );
+                    }
+                }
+            } else {
+                let percent = job.progress_percent();
+                let stage = BuildJob::stage_for_percent(percent);
+                if stage > job.stage {
+                    job.stage = stage;
+                    if let Some(block) = job.visual_block() {
+                        self.pending_world_blocks.push((job.pos, block));
+                    }
+                    report.stage_changed = true;
+                }
+                next_jobs.push(job);
+            }
+        }
+        self.build_jobs = next_jobs;
+        self.build_work_since_day = self.build_work_since_day.saturating_add(report.work_done);
+        self.builds_completed_since_day = self
+            .builds_completed_since_day
+            .saturating_add(report.jobs_completed);
+        self.school_students = self.school_students_total(config);
+        report
+    }
+
+    /// Advance build jobs by elapsed game time. Builders add daily work spread
+    /// evenly over the day, so blocks rise while the villager is at the site.
+    pub fn advance_build_time(
+        &mut self,
+        dt_seconds: f64,
+        day: u64,
+        config: &KingdomConfig,
+    ) -> BuildAdvanceReport {
+        if dt_seconds <= 0.0 || self.build_jobs.is_empty() {
+            return BuildAdvanceReport::default();
+        }
+        let builders = self.job_assignment(config).build;
+        if builders == 0 {
+            return BuildAdvanceReport::default();
+        }
+        let speed = f64::from(self.build_speed_percent(config).max(1));
+        let rate = config.build_work_per_villager as f64
+            * f64::from(builders)
+            * speed
+            / 100.0
+            / 86_400.0;
+        const SCALE: u64 = 1_000_000;
+        let added = (rate * dt_seconds * SCALE as f64).round().max(0.0) as u64;
+        self.build_work_fraction = self.build_work_fraction.saturating_add(added);
+        let whole = self.build_work_fraction / SCALE;
+        if whole == 0 {
+            return BuildAdvanceReport::default();
+        }
+        self.build_work_fraction %= SCALE;
+        self.advance_builds(whole, day, config)
     }
 
     pub fn town_building_at(&self, pos: Vec3<i32>) -> Option<&TownBuilding> {
@@ -3219,93 +3763,17 @@ impl Kingdom {
         self.villagers = self.villagers.saturating_add(villagers_grown);
 
         let jobs = self.job_assignment(config);
-        // Villagers walk to active build jobs. More free villagers and higher
-        // happiness (plus school education) finish the work faster.
-        let mut builders = jobs.build;
-        let mut build_work_done = 0u64;
-        let mut jobs_completed = 0u32;
-        if !self.build_jobs.is_empty() {
-            let speed = u64::from(self.build_speed_percent(config).max(1));
-            let total_work = u64::from(builders)
-                .saturating_mul(config.build_work_per_villager)
-                .saturating_mul(speed)
-                / 100;
-            let job_count = self.build_jobs.len() as u64;
-            let per_job = total_work / job_count.max(1);
-            let active = std::mem::take(&mut self.build_jobs);
-            let mut next_jobs = Vec::new();
-            for mut job in active {
-                let before = job.work_done;
-                job.work_done = job
-                    .work_done
-                    .saturating_add(per_job)
-                    .min(job.required_work);
-                build_work_done = build_work_done.saturating_add(job.work_done - before);
-                if job.work_done >= job.required_work {
-                    jobs_completed = jobs_completed.saturating_add(1);
-                    match job.kind {
-                        BuildJobKind::NewBuilding(kind) => {
-                            let building = Self::make_town_building(kind, job.pos, day, config);
-                            self.town_buildings.push(building);
-                            self.pending_world_blocks
-                                .push((job.pos, kind.block_for_level(1)));
-                            self.push_log(
-                                day,
-                                KingdomLogKind::BuildCompleted,
-                                kind.id().to_string(),
-                            );
-                        }
-                        BuildJobKind::UpgradeBuilding(kind) => {
-                            let mut learned = None;
-                            let mut new_level = 1;
-                            if let Some(building) = self.town_building_mut_at(job.pos) {
-                                building.level = job.target_level.max(1);
-                                new_level = building.level;
-                                building.price = building
-                                    .kind
-                                    .base_price()
-                                    .saturating_add(
-                                        u64::from(building.level.saturating_sub(1)).saturating_mul(2),
-                                    );
-                                if building.kind.is_school() && building.level >= 3 {
-                                    learned = Some(config.magic_class_spell.clone());
-                                }
-                            }
-                            self.pending_world_blocks
-                                .push((job.pos, kind.block_for_level(new_level)));
-                            if let Some(spell) = learned
-                                && !self.learned_spells.contains(&spell)
-                            {
-                                self.learned_spells.push(spell);
-                            }
-                            self.push_log(
-                                day,
-                                KingdomLogKind::BuildingUpgraded,
-                                kind.id().to_string(),
-                            );
-                        }
-                        BuildJobKind::ExpandClaim => {
-                            self.claim.half_extent = job.target_half_extent;
-                            self.push_log(
-                                day,
-                                KingdomLogKind::ClaimExpanded,
-                                job.target_half_extent.to_string(),
-                            );
-                        }
-                    }
-                } else {
-                    next_jobs.push(job);
-                }
-            }
-            self.build_jobs = next_jobs;
-            self.school_students = self.school_students_total(config);
-            builders = jobs.build;
-        }
+        // Build work is applied continuously by `advance_build_time` while the
+        // game runs. The daily report carries what happened during the day.
+        let builders = jobs.build;
+        let build_work_done = self.build_work_since_day;
+        let jobs_completed = self.builds_completed_since_day;
+        self.build_work_since_day = 0;
+        self.builds_completed_since_day = 0;
         let worked_farms = jobs.farm;
         let water_carriers = jobs.water;
         let haulers = jobs.haul;
         let farm_level = u64::from(self.farm_level.max(1));
-        let mine_level = u64::from(self.mine_level.max(1));
         let base_treasury = u64::from(worked_farms)
             .saturating_mul(config.farm_yield.treasury_coins_per_worker)
             .saturating_mul(farm_level);
@@ -3320,13 +3788,24 @@ impl Kingdom {
         let crop_want = farm_storehouse
             .saturating_add(water_storehouse)
             .saturating_add(hauled_storehouse);
-        let ore_want = u64::from(jobs.mine)
-            .saturating_mul(u64::from(config.mine_yield_amount_per_worker))
-            .saturating_mul(mine_level);
-        let wood_want = u64::from(jobs.sawmill)
-            .saturating_mul(u64::from(config.sawmill_yield_amount_per_worker));
-        let stone_want = u64::from(jobs.quarry)
-            .saturating_mul(u64::from(config.quarry_yield_amount_per_worker));
+        // Worker loads are delivered by the world loop when each worker
+        // reaches the stockpile. Report what they delivered during the day.
+        let mut mine_gained = 0u64;
+        let mut sawmill_gained = 0u64;
+        let mut quarry_gained = 0u64;
+        for worker in &self.worker_cycles {
+            match worker.kind {
+                TownWorkerKind::Miner => mine_gained = mine_gained.saturating_add(worker.delivered),
+                TownWorkerKind::Lumberjack => {
+                    sawmill_gained = sawmill_gained.saturating_add(worker.delivered);
+                }
+                TownWorkerKind::QuarryMiner => {
+                    quarry_gained = quarry_gained.saturating_add(worker.delivered);
+                }
+                TownWorkerKind::Builder => {},
+            }
+        }
+        self.assign_worker_loads(day, config);
         self.treasury = self.treasury.saturating_add(treasury_gained);
         let mut free = self.storehouse_space_left(config);
         let add_goods = |storehouse: &mut BTreeMap<String, u64>,
@@ -3349,24 +3828,6 @@ impl Kingdom {
             &mut free,
             &config.farm_yield.storehouse_item,
             crop_want,
-        );
-        let mine_gained = add_goods(
-            &mut self.storehouse,
-            &mut free,
-            &config.mine_yield_item,
-            ore_want,
-        );
-        let sawmill_gained = add_goods(
-            &mut self.storehouse,
-            &mut free,
-            &config.sawmill_yield_item,
-            wood_want,
-        );
-        let quarry_gained = add_goods(
-            &mut self.storehouse,
-            &mut free,
-            &config.quarry_yield_item,
-            stone_want,
         );
         if storehouse_added
             .saturating_add(mine_gained)
@@ -4759,6 +5220,42 @@ mod tests {
     }
 
     #[test]
+    fn nearest_tree_block_and_worker_slots_follow_jobs() {
+        let config = test_config();
+        let center = Vec3::new(0, 0, 64);
+        let tree = Vec3::new(6, 0, 65);
+        let mut skip = HashSet::new();
+        let look = |pos: Vec3<i32>| {
+            (pos == tree).then_some(Block::new(BlockKind::Wood, Rgb::new(120, 90, 60)))
+        };
+        let found = nearest_tree_block(center, 2, 16, &skip, look);
+        assert_eq!(found, Some(tree));
+        skip.insert(tree);
+        assert_eq!(nearest_tree_block(center, 2, 16, &skip, look), None);
+
+        let owner = Uuid::new_v4();
+        let mut kingdom = test_kingdom(owner);
+        kingdom.capital = Some(center);
+        kingdom.farms = vec![Vec3::new(1, 1, 64)];
+        kingdom.mine = Some(Vec3::new(2, 0, 64));
+        kingdom.sawmill = Some(Vec3::new(3, 0, 64));
+        kingdom.quarry = Some(Vec3::new(4, 0, 64));
+        kingdom.villagers = 4;
+        let jobs = kingdom.job_assignment(&config);
+        assert_eq!((jobs.build, jobs.farm, jobs.mine, jobs.sawmill, jobs.quarry), (0, 1, 1, 1, 1));
+        assert_eq!(kingdom.worker_kind_for_slot(0, &config), None);
+        assert_eq!(kingdom.worker_kind_for_slot(1, &config), Some(TownWorkerKind::Miner));
+        assert_eq!(kingdom.worker_kind_for_slot(2, &config), Some(TownWorkerKind::Lumberjack));
+        assert_eq!(kingdom.worker_kind_for_slot(3, &config), Some(TownWorkerKind::QuarryMiner));
+        kingdom.assign_worker_loads(1, &config);
+        assert_eq!(kingdom.worker_cycles.len(), 3);
+        assert!(kingdom.worker_cycles.iter().all(|w| w.carried_amount > 0));
+        assert!(config.builder_entity_config.contains("builder"));
+        assert!(config.lumberjack_entity_config.contains("lumberjack"));
+        assert!(config.miner_entity_config.contains("miner"));
+    }
+
+    #[test]
     fn scaffold_block_and_building_levels_change_in_world() {
         let config = test_config();
         let owner = Uuid::new_v4();
@@ -4790,8 +5287,10 @@ mod tests {
             paid_goods: 0,
             started_day: 10,
             scaffold: true,
+            stage: 0,
         });
-        kingdom.apply_daily_yield(11, &config).unwrap();
+        let report = kingdom.advance_builds(1, 11, &config);
+        assert_eq!(report.jobs_completed, 1);
         assert!(kingdom.town_building_at(pos).is_some());
         let changes = kingdom.take_world_block_changes();
         assert_eq!(changes, vec![(pos, TownBuildingKind::GrainFarm.block_for_level(1))]);
@@ -4808,8 +5307,10 @@ mod tests {
             paid_goods: 0,
             started_day: 11,
             scaffold: true,
+            stage: 0,
         });
-        kingdom.apply_daily_yield(12, &config).unwrap();
+        let report = kingdom.advance_builds(1, 12, &config);
+        assert_eq!(report.jobs_completed, 1);
         assert_eq!(kingdom.town_building_at(pos).unwrap().level, 2);
         let changes = kingdom.take_world_block_changes();
         assert_eq!(changes, vec![(pos, TownBuildingKind::GrainFarm.block_for_level(2))]);

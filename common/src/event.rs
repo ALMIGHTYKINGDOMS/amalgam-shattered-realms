@@ -381,6 +381,7 @@ pub struct CreateKingdomVillagerEvent {
     pub ori: Ori,
     pub kingdom_id: crate::uuid::Uuid,
     pub role: Option<crate::kingdom::VillagerRole>,
+    pub worker: Option<crate::kingdom::TownWorkerKind>,
 }
 
 /// Spawns a real army unit NPC for a persisted or restored kingdom unit.

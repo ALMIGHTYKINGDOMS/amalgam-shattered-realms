@@ -11,14 +11,18 @@ use common::{
         CreateKingdomCaravanEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent,
         EventBus,
     },
-    kingdom::ArmyPhase,
-    resources::{Time, TimeOfDay},
+    kingdom::{ArmyPhase, TownWorkerKind, WorkerPhase, nearest_tree_block},
+    resources::{DeltaTime, Time, TimeOfDay},
     rtsim::NpcActivity,
+    terrain::{Block, BlockKind, TerrainGrid},
     uid::Uid,
+    vol::ReadVol,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use common_state::BlockChange;
-use specs::{Entities, Entity as EcsEntity, Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
+use specs::{
+    Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, WriteExpect, WriteStorage,
+};
 use vek::Vec3;
 
 use crate::{
@@ -50,6 +54,8 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Pos>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, BlockChange>,
+        ReadExpect<'a, TerrainGrid>,
+        Read<'a, DeltaTime>,
         Entities<'a>,
     );
 
@@ -75,6 +81,8 @@ impl<'a> System<'a> for Sys {
             positions,
             mut agents,
             mut block_change,
+            terrain,
+            time_delta,
             entities,
         ): Self::SystemData,
     ) {
@@ -83,6 +91,8 @@ impl<'a> System<'a> for Sys {
             (&players).join().map(|player| player.uuid()).collect();
         kingdoms.note_rulers_seen(&online_rulers, day);
         let (advanced, _reports) = kingdoms.process_day(day);
+        let built = kingdoms.advance_build_time(f64::from(time_delta.0), day);
+        kingdoms.tick_worker_cycles(day);
         let world_changes = kingdoms.take_world_block_changes();
         let had_world_changes = !world_changes.is_empty();
         for (pos, block) in world_changes {
@@ -98,7 +108,7 @@ impl<'a> System<'a> for Sys {
             crate::kingdom::apply_enchant_combat_tick(inventory, &mut health, &mut energy, *time);
         }
         send_war_notices(&mut kingdoms, &players, &clients);
-        if advanced || had_world_changes {
+        if advanced || built || had_world_changes {
             broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
@@ -276,6 +286,7 @@ impl<'a> System<'a> for Sys {
                     ori: common::comp::Ori::default(),
                     kingdom_id: spawn.kingdom_id,
                     role: kingdoms.next_villager_role_for_spawn(spawn.kingdom_id),
+                    worker: kingdoms.next_worker_for_spawn(spawn.kingdom_id),
                 });
             } else {
                 deferred_villagers.push(spawn);
@@ -429,11 +440,11 @@ impl<'a> System<'a> for Sys {
             }
         }
 
-        // Walk every living villager to its job: farm plot, well, or storehouse.
+        // Walk every living villager to its job and run the production worker
+        // daily loops: walk to tree, mine, or quarry; work; haul to stockpile;
+        // deposit into the town storehouse.
+        let mut worker_deposited = false;
         for (villager_uid, _kingdom_id) in kingdoms.tracked_villagers() {
-            let Some((_job, target)) = kingdoms.villager_job_target(villager_uid) else {
-                continue;
-            };
             let Some(entity) = entity_by_uid.get(&villager_uid).copied() else {
                 continue;
             };
@@ -443,6 +454,86 @@ impl<'a> System<'a> for Sys {
             {
                 continue;
             }
+            let villager_pos = positions.get(entity).map(|pos| pos.0);
+            let target = if let Some(runtime) = kingdoms.worker_for_villager(villager_uid) {
+                match runtime.phase {
+                    WorkerPhase::Working => match runtime.kind {
+                        TownWorkerKind::Lumberjack => {
+                            let tree = runtime
+                                .work_pos
+                                .filter(|pos| {
+                                    terrain
+                                        .get(*pos)
+                                        .is_ok_and(|block| block.kind() == BlockKind::Wood)
+                                })
+                                .or_else(|| {
+                                    let chosen = nearest_tree_block(
+                                        runtime.workplace,
+                                        2,
+                                        24,
+                                        &HashSet::new(),
+                                        |pos| terrain.get(pos).ok().copied(),
+                                    );
+                                    if let Some(pos) = chosen {
+                                        kingdoms.worker_set_work_pos(villager_uid, pos, day);
+                                    }
+                                    chosen
+                                });
+                            let Some(tree) = tree else {
+                                continue;
+                            };
+                            let target = tree.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+                            if villager_pos
+                                .is_some_and(|pos| pos.distance_squared(target) <= 16.0)
+                            {
+                                // Chop the trunk column so the tree is gone.
+                                for z in tree.z..=(tree.z + 8) {
+                                    let pos = Vec3::new(tree.x, tree.y, z);
+                                    if terrain
+                                        .get(pos)
+                                        .is_ok_and(|block| block.kind() == BlockKind::Wood)
+                                    {
+                                        block_change.set(pos, Block::empty());
+                                    }
+                                }
+                                kingdoms.worker_finish_work(villager_uid, day);
+                                continue;
+                            }
+                            target
+                        },
+                        _ => {
+                            let target =
+                                runtime.workplace.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+                            if villager_pos
+                                .is_some_and(|pos| pos.distance_squared(target) <= 16.0)
+                            {
+                                kingdoms.worker_finish_work(villager_uid, day);
+                                continue;
+                            }
+                            target
+                        },
+                    },
+                    WorkerPhase::Hauling => {
+                        let target =
+                            runtime.stockpile.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0);
+                        if villager_pos.is_some_and(|pos| pos.distance_squared(target) <= 16.0) {
+                            if kingdoms.worker_deposit(villager_uid, day) > 0 {
+                                worker_deposited = true;
+                            }
+                            continue;
+                        }
+                        target
+                    },
+                    WorkerPhase::Done => {
+                        runtime.stockpile.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0)
+                    },
+                }
+            } else {
+                let Some((_job, target)) = kingdoms.villager_job_target(villager_uid) else {
+                    continue;
+                };
+                target
+            };
             if let Some(agent) = agents.get_mut(entity) {
                 if agent.target.is_some() {
                     continue;
@@ -455,6 +546,9 @@ impl<'a> System<'a> for Sys {
                     agent.rtsim_controller.activity = Some(NpcActivity::Goto(target, 0.5));
                 }
             }
+        }
+        if worker_deposited {
+            broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
 
         // Walk caravans to the partner capital and pay out on arrival.

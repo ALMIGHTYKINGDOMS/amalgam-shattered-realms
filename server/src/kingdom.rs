@@ -18,9 +18,9 @@ use common::{
         EnchantAbility, EnchantReport, FarmYieldReport, FestivalReport, Kingdom, KingdomConfig,
         KingdomContract, KingdomLogKind, KingdomOffice, KingdomRole, KingdomSuccession,
         KingdomTown, KingdomView, KingdomWar, LandClaim, LedgerEntry, RoleRaidReport,
-        StructureKind, TownBuildingKind, TownNeedKind, TownNeedTargetView, TradeOffer,
-        TradeOfferView, TradePact, TradePactView, TradeTargetView, UnitKind, UnitTypeConfig,
-        VillagerRole, WarTargetView, WarView,
+        StructureKind, TownBuildingKind, TownNeedKind, TownNeedTargetView, TownWorkerKind,
+        TradeOffer, TradeOfferView, TradePact, TradePactView, TradeTargetView, UnitKind,
+        UnitTypeConfig, VillagerRole, WarTargetView, WarView, WorkerPhase,
     },
 };
 use common_net::msg::{ServerGeneral, server::TerrainEditRejectReason};
@@ -115,6 +115,19 @@ pub struct RecruitedUnit {
     pub max_units: u32,
     pub cost: u64,
     pub unit: UnitTypeConfig,
+}
+
+/// Live state of one production worker villager in the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorkerRuntimeView {
+    pub kingdom_id: Uuid,
+    pub slot: u32,
+    pub kind: TownWorkerKind,
+    pub phase: WorkerPhase,
+    pub workplace: Vec3<i32>,
+    pub stockpile: Vec3<i32>,
+    pub work_pos: Option<Vec3<i32>>,
+    pub carried: bool,
 }
 
 /// A villager NPC spawned from a kingdom counter.
@@ -2366,8 +2379,12 @@ impl KingdomManager {
                 paid_goods: cost_goods,
                 started_day: day,
                 scaffold: true,
+                stage: 0,
             };
             kingdom.build_jobs.push(job.clone());
+            kingdom
+                .pending_world_blocks
+                .push((pos, TownBuildingKind::scaffold_block()));
             kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, kind.id().to_string());
             job
         };
@@ -2450,8 +2467,12 @@ impl KingdomManager {
                 paid_goods: cost_goods,
                 started_day: day,
                 scaffold: true,
+                stage: 0,
             };
             kingdom.build_jobs.push(job.clone());
+            kingdom
+                .pending_world_blocks
+                .push((pos, TownBuildingKind::scaffold_block()));
             kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, kind.id().to_string());
             job
         };
@@ -2526,6 +2547,7 @@ impl KingdomManager {
                 paid_goods: cost_goods,
                 started_day: day,
                 scaffold: true,
+                stage: 0,
             };
             kingdom.build_jobs.push(job.clone());
             kingdom.push_log(day, KingdomLogKind::BuildPlanPlaced, "expand".to_string());
@@ -3644,6 +3666,137 @@ impl KingdomManager {
             .collect()
     }
 
+    /// Advance build jobs by elapsed game time for every kingdom. Returns true
+    /// when a visible stage changed or a job finished.
+    pub fn advance_build_time(&mut self, dt_seconds: f64, day: u64) -> bool {
+        if dt_seconds <= 0.0 {
+            return false;
+        }
+        let config = self.config.clone();
+        let mut changed = false;
+        for kingdom in &mut self.kingdoms {
+            let report = kingdom.advance_build_time(dt_seconds, day, &config);
+            if report.jobs_completed > 0 || report.stage_changed {
+                changed = true;
+            }
+        }
+        if changed {
+            self.save_best_effort();
+        }
+        changed
+    }
+
+    /// Keep one saved worker loop and daily carried load for every worker
+    /// slot in every kingdom.
+    pub fn tick_worker_cycles(&mut self, day: u64) {
+        let config = self.config.clone();
+        let mut changed = false;
+        for kingdom in &mut self.kingdoms {
+            let before = kingdom.worker_cycles.clone();
+            kingdom.assign_worker_loads(day, &config);
+            if kingdom.worker_cycles != before {
+                changed = true;
+            }
+        }
+        if changed {
+            self.save_best_effort();
+        }
+    }
+
+    /// Resolve a tracked villager's stable slot index among its kingdom's
+    /// villagers.
+    fn villager_slot(&self, uid: Uid) -> Option<(Uuid, u32)> {
+        let tracked = self.villager_entities.get(&uid)?;
+        let mut uids: Vec<Uid> = self
+            .villager_entities
+            .iter()
+            .filter(|(_, other)| other.kingdom_id == tracked.kingdom_id)
+            .map(|(uid, _)| *uid)
+            .collect();
+        uids.sort_by_key(|uid| uid.0);
+        let index = uids.iter().position(|other| *other == uid)? as u32;
+        Some((tracked.kingdom_id, index))
+    }
+
+    /// Live worker loop state for a production worker villager.
+    pub fn worker_for_villager(&self, uid: Uid) -> Option<WorkerRuntimeView> {
+        let (kingdom_id, index) = self.villager_slot(uid)?;
+        let kingdom = self.kingdom_by_id(kingdom_id)?;
+        let worker = kingdom.worker_cycle(index)?;
+        let workplace = kingdom
+            .worker_slots(&self.config)
+            .into_iter()
+            .find(|slot| slot.slot == index)?
+            .workplace;
+        Some(WorkerRuntimeView {
+            kingdom_id,
+            slot: index,
+            kind: worker.kind,
+            phase: worker.phase,
+            workplace,
+            stockpile: kingdom.stockpile_pos(),
+            work_pos: worker.work_pos,
+            carried: worker.carried_amount > 0,
+        })
+    }
+
+    /// Remember the tree a lumberjack chose to chop today.
+    pub fn worker_set_work_pos(&mut self, uid: Uid, pos: Vec3<i32>, day: u64) {
+        let Some((kingdom_id, index)) = self.villager_slot(uid) else {
+            return;
+        };
+        let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) else {
+            return;
+        };
+        if let Some(worker) = kingdom.worker_cycle_mut(index) {
+            worker.day = day;
+            worker.work_pos = Some(pos);
+        }
+    }
+
+    /// Finish the working half of a worker's daily loop and switch to hauling.
+    pub fn worker_finish_work(&mut self, uid: Uid, day: u64) -> bool {
+        let Some((kingdom_id, index)) = self.villager_slot(uid) else {
+            return false;
+        };
+        let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) else {
+            return false;
+        };
+        let done = kingdom.worker_finish_work(index, day);
+        if done {
+            self.save_best_effort();
+        }
+        done
+    }
+
+    /// Deliver a worker's carried load into its town storehouse.
+    pub fn worker_deposit(&mut self, uid: Uid, day: u64) -> u64 {
+        let Some((kingdom_id, index)) = self.villager_slot(uid) else {
+            return 0;
+        };
+        let config = self.config.clone();
+        let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) else {
+            return 0;
+        };
+        if let Some(worker) = kingdom.worker_cycle_mut(index) {
+            worker.day = day;
+        }
+        let added = kingdom.worker_deposit(index, &config);
+        self.save_best_effort();
+        added
+    }
+
+    /// Worker look for the next villager spawned for this kingdom.
+    pub fn next_worker_for_spawn(&self, kingdom_id: Uuid) -> Option<TownWorkerKind> {
+        let kingdom = self.kingdom_by_id(kingdom_id)?;
+        let spawned = self
+            .villager_entities
+            .values()
+            .filter(|tracked| tracked.kingdom_id == kingdom_id)
+            .count() as u32;
+        kingdom.worker_kind_for_slot(spawned, &self.config)
+    }
+
     pub fn last_role_raid_report(&self, kingdom_id: Uuid) -> Option<RoleRaidReport> {
         self.last_raid_roles.get(&kingdom_id).copied()
     }
@@ -3729,13 +3882,13 @@ impl KingdomManager {
         let index = uids.iter().position(|other| *other == uid)? as u32;
         let jobs = kingdom.job_assignment(&self.config);
         let center = kingdom.claim.center;
-        let after_farm = jobs.farm;
+        let after_build = jobs.build;
+        let after_farm = after_build.saturating_add(jobs.farm);
         let after_mine = after_farm.saturating_add(jobs.mine);
         let after_sawmill = after_mine.saturating_add(jobs.sawmill);
         let after_quarry = after_sawmill.saturating_add(jobs.quarry);
         let after_tavern = after_quarry.saturating_add(jobs.tavern);
-        let after_build = after_tavern.saturating_add(jobs.build);
-        let after_shop = after_build.saturating_add(jobs.shop);
+        let after_shop = after_tavern.saturating_add(jobs.shop);
         let after_scholar = after_shop.saturating_add(jobs.scholar);
         let after_healer = after_scholar.saturating_add(jobs.healer);
         let after_mage = after_healer.saturating_add(jobs.mage);
@@ -3748,10 +3901,20 @@ impl KingdomManager {
                 .completed_building(TownBuildingKind::Library)
                 .map(|building| building.pos))
             .unwrap_or(kingdom.capital.unwrap_or(center));
-        let (job, target) = if index < after_farm {
+        let (job, target) = if index < after_build {
+            let jobs_len = kingdom.build_jobs.len().max(1);
+            let per_job = u32::from(self.config.build_max_workers_per_job.max(1));
+            let job_index = ((index / per_job) as usize) % jobs_len;
+            let pos = kingdom
+                .build_jobs
+                .get(job_index)
+                .map(|job| job.pos)
+                .unwrap_or(center);
+            (VillagerJob::Build, pos)
+        } else if index < after_farm {
             let farm = kingdom
                 .farms
-                .get(index as usize)
+                .get((index - after_build) as usize)
                 .copied()
                 .unwrap_or(center);
             (VillagerJob::Farm, farm)
@@ -3763,16 +3926,6 @@ impl KingdomManager {
             (VillagerJob::Quarry, kingdom.quarry.unwrap_or(center))
         } else if index < after_tavern {
             (VillagerJob::Tavern, kingdom.tavern.unwrap_or(center))
-        } else if index < after_build {
-            let jobs_len = kingdom.build_jobs.len().max(1);
-            let per_job = u32::from(self.config.build_max_workers_per_job.max(1));
-            let job_index = (((index - after_tavern) / per_job) as usize) % jobs_len;
-            let pos = kingdom
-                .build_jobs
-                .get(job_index)
-                .map(|job| job.pos)
-                .unwrap_or(center);
-            (VillagerJob::Build, pos)
         } else if index < after_shop {
             let shop_pos = kingdom
                 .town_buildings
@@ -5918,6 +6071,7 @@ mod tests {
             kingdom.treasury = 0;
             kingdom.storehouse.clear();
         }
+        deliver_worker_loads(&mut manager, ka, 10);
         let (_, reports) = manager.process_day(11);
         let report = &reports[0].1;
         assert_eq!(report.villagers_grown, 0);
@@ -6024,6 +6178,7 @@ mod tests {
         manager.set_tax_rate(a, 50).unwrap();
         manager.kingdom_by_id_mut(ka).unwrap().villagers = 5;
         manager.kingdom_by_id_mut(ka).unwrap().last_yield_day = 10;
+        deliver_worker_loads(&mut manager, ka, 10);
         let (_, reports) = manager.process_day(11);
         let report = &reports[0].1;
         assert_eq!(report.villagers_grown, 0);
@@ -6053,6 +6208,126 @@ mod tests {
         assert_eq!(
             kingdom.storehouse.get(&config.quarry_yield_item),
             Some(&2)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn builder_villager_builds_plan_in_stages_over_game_time() {
+        use common::uid::Uid;
+        use std::num::NonZeroU64;
+        let uid = |n: u64| Uid(NonZeroU64::new(n).unwrap());
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Builders".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        fund(&mut manager, owner, 1000, &[("log.wood", 200)]);
+        let id = manager.kingdom_of(owner).unwrap().id;
+        manager.kingdom_by_id_mut(id).unwrap().villagers = 8;
+        let pos = Vec3::new(2, 0, 64);
+        manager
+            .place_build_plan(owner, pos, TownBuildingKind::Bakery, 0)
+            .unwrap();
+        let builder = uid(301);
+        manager.register_villager_entity(builder, id);
+        let (job, target) = manager.villager_job_target(builder).unwrap();
+        assert_eq!(job, VillagerJob::Build);
+        assert!((target.x - 2.5).abs() < 0.01 && (target.y - 0.5).abs() < 0.01);
+        // Scaffold appears the moment the player pays for the plan.
+        let changes = manager.take_world_block_changes();
+        assert!(changes.contains(&(pos, TownBuildingKind::scaffold_block())));
+        // Builders add work over game time, not instantly. Happiness raises
+        // the build speed, so a full day is more work than the base rate.
+        manager.advance_build_time(21_000.0, 0);
+        let changes = manager.take_world_block_changes();
+        assert!(changes.contains(&(pos, TownBuildingKind::foundation_block())));
+        assert_eq!(manager.kingdom_by_id(id).unwrap().build_jobs.len(), 1);
+        manager.advance_build_time(21_000.0, 0);
+        let changes = manager.take_world_block_changes();
+        assert!(changes.contains(&(pos, TownBuildingKind::frame_block())));
+        assert_eq!(manager.kingdom_by_id(id).unwrap().build_jobs.len(), 1);
+        manager.advance_build_time(21_000.0, 0);
+        let changes = manager.take_world_block_changes();
+        assert!(changes.contains(&(pos, TownBuildingKind::Bakery.block_for_level(1))));
+        let kingdom = manager.kingdom_by_id(id).unwrap();
+        assert!(kingdom.build_jobs.is_empty());
+        assert!(kingdom.town_building_at(pos).is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lumberjack_miner_and_quarry_worker_loop_saves_with_town() {
+        use common::uid::Uid;
+        use std::num::NonZeroU64;
+        let uid = |n: u64| Uid(NonZeroU64::new(n).unwrap());
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        manager
+            .found_kingdom(owner, "Workers".into(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let id = manager.kingdom_of(owner).unwrap().id;
+        manager.add_town_hall(owner, Vec3::new(0, 0, 64), 0).unwrap();
+        manager.add_farm(owner, Vec3::new(4, 0, 64)).unwrap();
+        let config = manager.config().clone();
+        manager
+            .add_claim_structure(owner, Vec3::new(3, 0, 64), &config.mine_item)
+            .unwrap();
+        manager
+            .add_claim_structure(owner, Vec3::new(5, 0, 64), &config.sawmill_item)
+            .unwrap();
+        manager
+            .add_claim_structure(owner, Vec3::new(6, 0, 64), &config.quarry_item)
+            .unwrap();
+        manager
+            .add_claim_structure(owner, Vec3::new(7, 0, 64), &config.tavern_item)
+            .unwrap();
+        manager.set_tax_rate(owner, 50).unwrap();
+        manager.kingdom_by_id_mut(id).unwrap().villagers = 5;
+        let villagers = [uid(401), uid(402), uid(403), uid(404), uid(405)];
+        for villager in villagers {
+            manager.register_villager_entity(villager, id);
+        }
+        // Villager 0 is a farmer, 1 a miner, 2 a lumberjack, 3 a quarry miner,
+        // and 4 works the tavern.
+        manager.tick_worker_cycles(1);
+        assert!(manager.worker_for_villager(villagers[0]).is_none());
+        let miner = manager.worker_for_villager(villagers[1]).unwrap();
+        let lumberjack = manager.worker_for_villager(villagers[2]).unwrap();
+        let quarry = manager.worker_for_villager(villagers[3]).unwrap();
+        assert_eq!(miner.kind, TownWorkerKind::Miner);
+        assert_eq!(lumberjack.kind, TownWorkerKind::Lumberjack);
+        assert_eq!(quarry.kind, TownWorkerKind::QuarryMiner);
+        assert!(miner.carried && lumberjack.carried && quarry.carried);
+        // Each worker walks to its tree, mine, or quarry, works, hauls the
+        // load to the stockpile, and deposits it into the town storehouse.
+        manager.worker_set_work_pos(villagers[2], Vec3::new(9, 0, 64), 1);
+        for worker in [villagers[1], villagers[2], villagers[3]] {
+            assert!(manager.worker_finish_work(worker, 1));
+            assert_eq!(manager.worker_for_villager(worker).unwrap().phase, WorkerPhase::Hauling);
+            assert_eq!(manager.worker_deposit(worker, 1), 2);
+            assert_eq!(manager.worker_for_villager(worker).unwrap().phase, WorkerPhase::Done);
+        }
+        let kingdom = manager.kingdom_by_id(id).unwrap();
+        assert_eq!(kingdom.storehouse.get(&config.mine_yield_item), Some(&2));
+        assert_eq!(kingdom.storehouse.get(&config.sawmill_yield_item), Some(&2));
+        assert_eq!(kingdom.storehouse.get(&config.quarry_yield_item), Some(&2));
+        assert_eq!(kingdom.worker_cycles.len(), 3);
+        // The daily loop state is saved with the town and survives a reload.
+        let reloaded = manager_at(&dir);
+        let saved = reloaded.kingdom_by_id(id).unwrap();
+        assert_eq!(saved.worker_cycles.len(), 3);
+        assert!(saved.worker_cycles.iter().all(|w| w.delivered == 2));
+        // The next day the workers start again with fresh loads.
+        manager.process_day(2);
+        let kingdom = manager.kingdom_by_id(id).unwrap();
+        assert!(
+            kingdom
+                .worker_cycles
+                .iter()
+                .all(|w| w.phase == WorkerPhase::Working && w.delivered == 0 && w.carried_amount == 2)
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -6230,8 +6505,23 @@ mod tests {
             }
             day += 1;
             manager.process_day(day);
+            manager.advance_build_time(86_400.0, day);
         }
         day
+    }
+
+    /// Simulate the worker daily loop: assign loads, work, and deposit.
+    fn deliver_worker_loads(manager: &mut KingdomManager, kingdom_id: Uuid, day: u64) {
+        let config = manager.config().clone();
+        let Some(kingdom) = manager.kingdom_by_id_mut(kingdom_id) else {
+            return;
+        };
+        kingdom.assign_worker_loads(day, &config);
+        let slots: Vec<u32> = kingdom.worker_cycles.iter().map(|w| w.slot).collect();
+        for slot in slots {
+            kingdom.worker_finish_work(slot, day);
+            kingdom.worker_deposit(slot, &config);
+        }
     }
 
     #[test]
@@ -6271,6 +6561,7 @@ mod tests {
         manager
             .place_build_plan(owner, pos, TownBuildingKind::Bakery, 0)
             .unwrap();
+        manager.advance_build_time(86_400.0, 1);
         let (_, reports) = manager.process_day(1);
         let report = reports.iter().find(|(id, _)| Some(*id) == manager.kingdom_of(owner).map(|k| k.id)).unwrap();
         assert_eq!(report.1.jobs_completed, 1);
@@ -6297,6 +6588,7 @@ mod tests {
             manager
                 .place_build_plan(owner, Vec3::new(2, 0, 64), TownBuildingKind::Well, 0)
                 .unwrap();
+            manager.advance_build_time(86_400.0, 1);
             let (_, reports) = manager.process_day(1);
             let report = reports.iter().find(|(kid, _)| *kid == id).unwrap();
             works.push(report.1.build_work_done);

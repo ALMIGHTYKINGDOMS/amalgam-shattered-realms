@@ -246,11 +246,13 @@ impl ServerEvent for KingdomActionEvent {
                                 kingdoms.kingdom_of(uuid).map(|kingdom| kingdom.id)
                             {
                                 let role = kingdoms.next_villager_role_for_spawn(kingdom_id);
+                                let worker = kingdoms.next_worker_for_spawn(kingdom_id);
                                 create_villager_events.emit_now(CreateKingdomVillagerEvent {
                                     pos: comp::Pos(pos),
                                     ori: comp::Ori::default(),
                                     kingdom_id,
                                     role,
+                                    worker,
                                 });
                             }
                             send_info(
@@ -852,9 +854,13 @@ pub fn handle_create_kingdom_caravan(server: &mut Server, ev: CreateKingdomCarav
 pub fn handle_create_kingdom_villager(server: &mut Server, ev: CreateKingdomVillagerEvent) {
     let config_path = {
         let kingdoms = server.state.ecs().read_resource::<KingdomManager>();
-        match ev.role {
-            Some(role) => role.entity_config(kingdoms.config()).to_string(),
-            None => kingdoms.config().villager_entity_config.clone(),
+        if let Some(worker) = ev.worker {
+            worker.entity_config(kingdoms.config()).to_string()
+        } else {
+            match ev.role {
+                Some(role) => role.entity_config(kingdoms.config()).to_string(),
+                None => kingdoms.config().villager_entity_config.clone(),
+            }
         }
     };
     let Some(npc_builder) = npc_builder_from_config(&config_path, Vec3::zero()) else {
