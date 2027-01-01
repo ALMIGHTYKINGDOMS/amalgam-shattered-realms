@@ -6,6 +6,8 @@ pub enum SiteKindMeta {
     Cave,
     Settlement(SettlementKindMeta),
     Castle,
+    DragonLair,
+    SecretArena,
     #[default]
     Void,
 }

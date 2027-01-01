@@ -1,6 +1,7 @@
 [
     (1, All([
         MultiDrop(Item("common.items.crafting_ing.animal_misc.titan_core"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.titan_plate"), 1, 2),
         MultiDrop(Item("common.items.crafting_ing.stones"), 3, 6),
         MultiDrop(Item("common.items.mineral.ore.cobalt"), 2, 4),
         MultiDrop(Item("common.items.mineral.ore.velorite"), 1, 3),

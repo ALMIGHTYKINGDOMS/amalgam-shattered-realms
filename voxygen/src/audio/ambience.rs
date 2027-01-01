@@ -483,6 +483,10 @@ impl AmbienceMgr {
                     + 0.16 * (self.gust_time * 1.3 + 1.7).sin().max(0.0).powi(3);
                 storm * indoor_factor * (1.0 - tree_density * 0.25) * gust
             }
+            AmbienceChannelTag::MythicLair => match client.current_site() {
+                SiteKindMeta::DragonLair | SiteKindMeta::SecretArena => 1.0,
+                _ => 0.0,
+            },
             _ => 1.0,
         }
     }
@@ -577,6 +581,7 @@ impl AmbienceChannelTag {
             AmbienceChannelTag::StormWind => 1.15,
             AmbienceChannelTag::HearthwakeAmbient => 0.8,
             AmbienceChannelTag::Ocean => 0.95,
+            AmbienceChannelTag::MythicLair => 0.95,
         }
     }
 }

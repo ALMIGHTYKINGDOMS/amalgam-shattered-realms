@@ -18,6 +18,10 @@ pub enum ArenaPart {
     FourPillars,
     ClueChest,
     BossSpawn,
+    EntrancePath,
+    LightSources,
+    WarningBones,
+    Murals,
 }
 
 pub const ARENA_PARTS: &[ArenaPart] = &[
@@ -26,6 +30,10 @@ pub const ARENA_PARTS: &[ArenaPart] = &[
     ArenaPart::FourPillars,
     ArenaPart::ClueChest,
     ArenaPart::BossSpawn,
+    ArenaPart::EntrancePath,
+    ArenaPart::LightSources,
+    ArenaPart::WarningBones,
+    ArenaPart::Murals,
 ];
 
 pub struct SecretArena {
@@ -81,7 +89,8 @@ impl Structure for SecretArena {
 
         if ARENA_PARTS.contains(&ArenaPart::OuterRing) {
             for (min, max) in [
-                (Vec3::new(-14, -14, 0), Vec3::new(14, -12, 5)),
+                (Vec3::new(-14, -14, 0), Vec3::new(-3, -12, 5)),
+                (Vec3::new(3, -14, 0), Vec3::new(14, -12, 5)),
                 (Vec3::new(-14, 12, 0), Vec3::new(14, 14, 5)),
                 (Vec3::new(-14, -14, 0), Vec3::new(-12, 14, 5)),
                 (Vec3::new(12, -14, 0), Vec3::new(14, 14, 5)),
@@ -101,6 +110,23 @@ impl Structure for SecretArena {
                     max: (center + 12).with_z(base),
                 })
                 .fill(floor);
+            // Readable floor pattern: two pale rings and cardinal spokes.
+            let inlay = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(148, 140, 164)));
+            for dx in -11i32..=11 {
+                for dy in -11i32..=11 {
+                    let d = ((dx * dx + dy * dy) as f32).sqrt();
+                    let ring = (d - 5.0).abs() < 0.75 || (d - 9.5).abs() < 0.6;
+                    let spoke = (dx.abs() <= 0) || (dy.abs() <= 0);
+                    if ring || (spoke && d > 3.0) {
+                        painter
+                            .aabb(Aabb {
+                                min: Vec3::new(center.x + dx, center.y + dy, base - 1),
+                                max: Vec3::new(center.x + dx + 1, center.y + dy + 1, base),
+                            })
+                            .fill(inlay.clone());
+                    }
+                }
+            }
         }
         if ARENA_PARTS.contains(&ArenaPart::FourPillars) {
             for offset in [
@@ -124,6 +150,88 @@ impl Structure for SecretArena {
                     max: Vec3::new(center.x, center.y - 13, base + 1),
                 })
                 .fill(chest);
+        }
+        // Dressed path through the gate gap to the arena floor.
+        if ARENA_PARTS.contains(&ArenaPart::EntrancePath) {
+            let path = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(112, 104, 118)));
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x - 2, center.y - 24, base - 1),
+                    max: Vec3::new(center.x + 2, center.y - 13, base),
+                })
+                .fill(path.clone());
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x - 2, center.y - 15, base - 1),
+                    max: Vec3::new(center.x + 2, center.y - 12, base),
+                })
+                .fill(path);
+            // Star-cut centre line pointing at the boss.
+            for dy in (-21..=-14).step_by(2) {
+                painter.sprite(
+                    Vec3::new(center.x, center.y + dy, base),
+                    SpriteKind::Gold,
+                );
+            }
+        }
+        // Warning bones flank the approach.
+        if ARENA_PARTS.contains(&ArenaPart::WarningBones) {
+            for dy in [-22, -19, -16] {
+                for dx in [-4, 4] {
+                    painter.sprite(
+                        Vec3::new(center.x + dx, center.y + dy, base),
+                        SpriteKind::Bones,
+                    );
+                }
+            }
+        }
+        // Light sources on the four pillars and beside the gate.
+        if ARENA_PARTS.contains(&ArenaPart::LightSources) {
+            for offset in [
+                Vec2::new(-8, -8),
+                Vec2::new(8, -8),
+                Vec2::new(-8, 8),
+                Vec2::new(8, 8),
+            ] {
+                painter.sprite(
+                    (center + offset).with_z(base + 7),
+                    SpriteKind::FireBowlGround,
+                );
+            }
+            for dx in [-4, 4] {
+                painter.sprite(
+                    Vec3::new(center.x + dx, center.y - 13, base),
+                    SpriteKind::StreetLamp,
+                );
+            }
+            let glow = Fill::Block(Block::new(BlockKind::GlowingRock, Rgb::new(186, 190, 255)));
+            painter
+                .aabb(Aabb {
+                    min: center.with_z(base + 7),
+                    max: (center + 1).with_z(base + 9),
+                })
+                .fill(glow);
+        }
+        // Carved murals on the inner faces of the ring walls.
+        if ARENA_PARTS.contains(&ArenaPart::Murals) {
+            let mural = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(142, 128, 178)));
+            let rune = Fill::Block(Block::new(BlockKind::GlowingRock, Rgb::new(216, 220, 255)));
+            for side in [-12, 12] {
+                painter
+                    .aabb(Aabb {
+                        min: Vec3::new(center.x - 6, center.y + side, base + 1),
+                        max: Vec3::new(center.x + 6, center.y + side + 1, base + 4),
+                    })
+                    .fill(mural.clone());
+                for dx in [-3, 0, 3] {
+                    painter
+                        .aabb(Aabb {
+                            min: Vec3::new(center.x + dx, center.y + side, base + 1),
+                            max: Vec3::new(center.x + dx + 1, center.y + side + 1, base + 4),
+                        })
+                        .fill(rune.clone());
+                }
+            }
         }
         if ARENA_PARTS.contains(&ArenaPart::BossSpawn) {
             painter.spawn(
@@ -149,6 +257,10 @@ mod tests {
             ArenaPart::FourPillars,
             ArenaPart::ClueChest,
             ArenaPart::BossSpawn,
+            ArenaPart::EntrancePath,
+            ArenaPart::LightSources,
+            ArenaPart::WarningBones,
+            ArenaPart::Murals,
         ] {
             assert!(ARENA_PARTS.contains(&part));
         }

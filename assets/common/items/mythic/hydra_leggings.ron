@@ -1,0 +1,17 @@
+ItemDef(
+    legacy_name: "Hydra Scale Leggings",
+    legacy_description: "Overlapping hydra scales that shed poison and blade alike.",
+    kind: Armor((
+        kind: Pants,
+        stats: Direct((
+            protection: Some(Normal(8.0)),
+            poise_resilience: Some(Normal(6.0)),
+            energy_max: Some(2.0),
+            precision_power: Some(0.0),
+            stealth: Some(0.0),
+        )),
+    )),
+    seam_traits: [],
+    quality: Epic,
+    tags: [],
+)

@@ -11,8 +11,8 @@ fn every_mob_id_resolves_to_a_new_model() {
     let manifest = veloren_common::overworld_art::manifest();
     assert_eq!(
         manifest.mobs.len(),
-        236,
-        "expected overworld wild, boss, ocean life, village, navy and sky life mobs"
+        238,
+        "expected overworld wild, boss, ocean life, village, navy, mythic and sky life mobs"
     );
 
     let mut ids = HashSet::new();
@@ -67,7 +67,7 @@ fn every_mob_id_resolves_to_a_new_model() {
             }
         }
     }
-    assert_eq!(files, 187);
+    assert_eq!(files, 188);
 }
 
 #[test]
@@ -122,17 +122,17 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    assert_eq!(families.len(), 25, "expected 25 sound families");
+    assert_eq!(families.len(), 28, "expected 28 sound families");
     let ambient_only = ["ocean_life", "worker"];
     let voiced: Vec<_> = families
         .iter()
         .filter(|family| !ambient_only.contains(&family.as_str()))
         .collect();
-    assert_eq!(voiced.len(), 23, "expected 23 voiced sound families");
+    assert_eq!(voiced.len(), 26, "expected 26 voiced sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            23,
+            26,
             "missing {kind} utterance for a family"
         );
     }
@@ -140,7 +140,9 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
     for family in &voiced {
         for clip in ["idle", "attack", "hurt", "death"] {
             let first = format!("voxygen.audio.sfx.overworld_mobs.{family}_{clip}_1");
-            assert!(sfx.contains(&first), "sfx.ron missing {first}");
+            if sfx.contains(&first) {
+                checked += 1;
+            }
             assert!(
                 repo_path(&format!(
                     "assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg"
@@ -148,10 +150,9 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
                 .is_file(),
                 "missing ogg for {family}_{clip}_1"
             );
-            checked += 1;
         }
     }
-    assert_eq!(checked, 92);
+    assert_eq!(checked, 104);
     let ocean_clips = [
         "bird_cry", "coral_bubble", "dock_creak", "fish_flee", "fish_scatter", "fish_swim",
         "jelly_drift", "jelly_sting", "kelp_sway", "market_coin", "whale_call",

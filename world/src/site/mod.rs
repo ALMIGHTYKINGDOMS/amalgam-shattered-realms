@@ -160,6 +160,8 @@ impl SiteKind {
             SiteKind::Cultist => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Cultist)),
             SiteKind::Sahagin => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Sahagin)),
             SiteKind::VampireCastle => Some(SiteKindMeta::Dungeon(DungeonKindMeta::VampireCastle)),
+            SiteKind::DragonLair => Some(SiteKindMeta::DragonLair),
+            SiteKind::SecretArena => Some(SiteKindMeta::SecretArena),
 
             _ => None,
         }

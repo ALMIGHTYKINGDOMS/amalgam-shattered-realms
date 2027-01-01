@@ -168,5 +168,12 @@
             start: 0,
             end: 520000,
         ),
+        (
+            path: "voxygen.audio.ambience.mythic_lair_ambience",
+            tag: MythicLair,
+            looping: true,
+            start: 0,
+            end: 308700,
+        ),
     ]
 )

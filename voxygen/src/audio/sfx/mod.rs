@@ -155,6 +155,8 @@ pub enum SfxEvent {
     SkyLifeDrifterHum,
     SkyLifeSkylarkFlock,
     SkyLifePredatorCry,
+    ThemeAshenColossus,
+    ThemeStarfallHerald,
     Birdcall,
     Owl,
     Cricket1,
@@ -332,6 +334,9 @@ pub enum VoiceKind {
     MobSkyDrifter,
     MobSkySkylark,
     MobSkyPredator,
+    MobLeviathan,
+    MobAshenColossus,
+    MobStarfallHerald,
 }
 
 fn voice_for_family(family: &str) -> Option<VoiceKind> {
@@ -359,6 +364,9 @@ fn voice_for_family(family: &str) -> Option<VoiceKind> {
         "skydrifter" => VoiceKind::MobSkyDrifter,
         "skyskylark" => VoiceKind::MobSkySkylark,
         "skypredator" => VoiceKind::MobSkyPredator,
+        "leviathan" => VoiceKind::MobLeviathan,
+        "ashen_colossus" => VoiceKind::MobAshenColossus,
+        "starfall_herald" => VoiceKind::MobStarfallHerald,
         _ => return None,
     })
 }
