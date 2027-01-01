@@ -10,7 +10,7 @@ use common::{
     comp::{ChatType, Content, Health, Player, Pos},
     hearthwake_audio::HEARTHWAKE_BOSS_TITLE,
     hearthwake_story::{
-        ARRIVAL_LINE, CHAPTER_COUNT, COMPLETION_LINE, StoryLine, StoryPlace, StoryProgress,
+        ARRIVAL_LINE, COMPLETION_LINE, StoryProgress,
         StoryReward, StorySpeaker, StoryStage, StoryTask, advance_on_boss, advance_on_portal_entry,
         advance_on_talk,
     },

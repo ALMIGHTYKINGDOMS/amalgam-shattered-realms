@@ -522,13 +522,6 @@ fn body_to_voice_with_art(art: Option<&str>, body: &Body) -> Option<VoiceKind> {
     body_to_voice_when_no_overworld(body)
 }
 
-fn body_to_voice(body: &Body) -> Option<VoiceKind> {
-    if let Some(voice) = overworld_voice(body) {
-        return Some(voice);
-    }
-    body_to_voice_when_no_overworld(body)
-}
-
 fn body_to_voice_when_no_overworld(body: &Body) -> Option<VoiceKind> {
 
     Some(match body {

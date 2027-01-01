@@ -225,7 +225,7 @@ impl TerrainPersistence {
         fs::create_dir_all(&root).expect("Failed to create terrain persistence directory");
 
         let manifest_path = root.join("world.ron");
-        let mut manifest = if manifest_path.exists() {
+        let manifest = if manifest_path.exists() {
             let bytes = fs::read(&manifest_path).expect("Failed to read terrain manifest");
             ron::de::from_bytes::<TerrainManifest>(&bytes)
                 .expect("Terrain manifest is invalid; refusing to create a different world")

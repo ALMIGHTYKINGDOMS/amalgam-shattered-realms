@@ -39,7 +39,7 @@ use comp::LightEmitter;
 use crate::client::Client;
 use common::comp::{
     Alignment, CollectFailedReason, Group, InventoryUpdateEvent, SkillSet,
-    pet::{is_tameable, is_tameable_art},
+    pet::is_tameable_art,
 };
 use crate::mythic_beasts::can_tame_with_collar;
 use common_net::msg::ServerGeneral;

@@ -4,10 +4,10 @@
 use common::{
     comp::{self, HealthChange, Player},
     ocean::{self, Salinity},
-    ocean_depths::{self, BaitKind, FishingSkill, RodTier, TreasureSpot},
+    ocean_depths::{BaitKind, FishingSkill, RodTier, TreasureSpot},
     ocean_fishing::{NetState, TrophyBook},
     ocean_trench,
-    ocean_weather::{self, TsunamiFront},
+    ocean_weather::TsunamiFront,
     resources::{ProgramTime, Time},
     terrain::{BlockKind, TerrainGrid},
     uid::Uid,

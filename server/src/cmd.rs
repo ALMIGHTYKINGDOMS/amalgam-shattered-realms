@@ -2570,7 +2570,7 @@ fn run_ship_command(
     cmd: common::navy::ShipCommand,
 ) -> CmdResult<Content> {
     use common::navy::{
-        ContractState, FleetOrder, MAX_FLEET_SHIPS, SHIP_COMMAND_USAGE, ShipCommand, ShipKind,
+        ContractState, FleetOrder, MAX_FLEET_SHIPS, SHIP_COMMAND_USAGE, ShipCommand,
         ShipUpgradeKind,
     };
     let actor = navy_actor(server, target)?;
@@ -3538,7 +3538,7 @@ fn handle_rank(
         return Err(Content::localized("command-ship-no_kingdom"));
     };
     let content = navy_rank_content(&navy, kingdom, actor);
-    drop(kingdom);
+    let _ = kingdom;
     drop(kingdoms);
     drop(navy);
     send_kingdom_info(server, target, content);
@@ -6395,37 +6395,6 @@ fn handle_skill_point(
     }
 }
 
-fn near_class_shrine(server: &Server, entity: EcsEntity) -> bool {
-    let Some(pos) = server
-        .state
-        .ecs()
-        .read_storage::<comp::Pos>()
-        .get(entity)
-        .map(|p| p.0)
-    else {
-        return false;
-    };
-    let center = pos.map(|v| v.floor() as i32);
-    let terrain = server
-        .state
-        .ecs()
-        .read_resource::<common::terrain::TerrainGrid>();
-    for dx in -8..=8 {
-        for dz in -8..=8 {
-            for dy in -3..=4 {
-                if terrain
-                    .get(center + Vec3::new(dx, dy, dz))
-                    .ok()
-                    .and_then(|b| b.get_sprite())
-                    == Some(SpriteKind::MagicalSeal)
-                {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
 
 fn parse_skill_tree(skill_tree: &str) -> CmdResult<comp::skillset::SkillGroupKind> {
     use comp::{item::tool::ToolKind, skillset::SkillGroupKind};

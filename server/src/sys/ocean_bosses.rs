@@ -6,7 +6,7 @@
 //! the water.
 
 use common::{
-    comp::{self, Body, HealthChange, Player},
+    comp::{self, Body, HealthChange},
     event::{CreateNpcEvent, EventBus},
     mounting::VolumeRiders,
     ocean::{self, BoatHull, BoatInput},
@@ -14,7 +14,7 @@ use common::{
     ocean_weather::{self, SeaWeather},
     weather::{WeatherGrid, WeatherKind},
     ocean_bosses::{
-        self, BossEffectKind, BossEvent, KrakenState, LeviathanState, MegalodonState,
+        self, BossEvent, KrakenState, LeviathanState, MegalodonState,
         SpawnContext,
     },
     outcome::Outcome,
@@ -328,7 +328,7 @@ impl<'a> System<'a> for BossSys {
             .filter_map(|(pos, body)| matches!(body, Body::Ship(_)).then_some(pos.0))
             .collect();
 
-        for (entity, uid, pos, stats) in (&entities, &uids, &positions, &stats).join() {
+        for (_entity, uid, pos, stats) in (&entities, &uids, &positions, &stats).join() {
             let Some(id) = stats
                 .overworld_art
                 .as_deref()

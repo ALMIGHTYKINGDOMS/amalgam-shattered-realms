@@ -12,17 +12,15 @@ use common::{
     ocean::{self, VaultOutcome},
     ocean_depths::{self, BaitKind, RodTier},
     ocean_fishing::{self, Catch, NetState, OCEAN_COOKING_RECIPES},
-    ocean_trench,
     ocean_villages,
     ocean_weather,
-    resources::ProgramTime,
     uid::Uid,
 };
 use common_net::msg::ServerGeneral;
 use common_state::BlockChange;
-use specs::{Join, WorldExt};
+use specs::WorldExt;
 use std::num::NonZeroU32;
-use vek::{Rgb, Vec2, Vec3};
+use vek::{Vec2, Vec3};
 
 use common::cmd::ServerChatCommand;
 use crate::{
@@ -342,7 +340,7 @@ pub fn handle_net(
     let action = args.first().map(|s| s.to_ascii_lowercase());
     let mode = action.as_deref().unwrap_or("toggle");
     let mut hauled = Vec::new();
-    let mut deployed_state = None;
+    let deployed_state;
     {
         let mut state = server
             .state
@@ -398,7 +396,7 @@ pub fn handle_dive(
     _action: &ServerChatCommand,
 ) -> CmdResult<()> {
     let uid = uid_of(server, target)?;
-    let mut dive = false;
+    let dive;
     {
         let mut state = server
             .state
@@ -645,6 +643,7 @@ fn city_vault_state(server: &mut Server, city_key: &str, layout: &ocean::SunkenC
     VaultOutcomeCheck::Vault(entry.clone())
 }
 
+#[allow(dead_code)]
 enum VaultOutcomeCheck {
     None,
     Vault(ocean::VaultState),
@@ -740,7 +739,7 @@ pub fn handle_use(
     };
     // Levers before chests, so standing at a lever pulls it.
     if let Some(vault) = &layout.vault {
-        if let Some((idx, lever)) = vault
+        if let Some((idx, _lever)) = vault
             .levers
             .iter()
             .enumerate()
@@ -762,7 +761,7 @@ pub fn handle_use(
         }
     }
     // Prison cell / key.
-    if let Some(cell) = layout
+    if let Some(_cell) = layout
         .prison_cells
         .iter()
         .find(|c| dist2(base + c.pos) <= 8.0 || dist2(base + c.key_chest_pos) <= 8.0)
@@ -795,7 +794,7 @@ pub fn handle_use(
         return Ok(());
     }
     // Chests.
-    if let Some((chest, position)) = layout
+    if let Some((chest, _position)) = layout
         .chests
         .iter()
         .map(|c| (c, base + c.pos))

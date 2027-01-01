@@ -69,7 +69,7 @@ impl<'a> System<'a> for Sys {
             outfits,
             tech_eras,
             creations,
-            terrain_persistence,
+            _terrain_persistence,
             mut updater,
             mut scheduler,
         ): Self::SystemData,
@@ -117,8 +117,8 @@ impl<'a> System<'a> for Sys {
                             PresenceKind::Character(id) => {
                                 #[cfg(feature = "persistent_world")]
                                 let (world_id, edit_cursor) = (
-                                    terrain_persistence.world_id(),
-                                    terrain_persistence.latest_sequence(),
+                                    _terrain_persistence.world_id(),
+                                    _terrain_persistence.latest_sequence(),
                                 );
                                 #[cfg(not(feature = "persistent_world"))]
                                 let (world_id, edit_cursor) =
