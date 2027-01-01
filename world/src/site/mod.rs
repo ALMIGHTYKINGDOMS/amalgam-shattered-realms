@@ -124,6 +124,7 @@ pub enum SiteKind {
     RockCircle,
     TrollCave,
     DragonLair,
+    SecretArena,
     Camp,
     Cultist,
     Sahagin,
@@ -197,6 +198,7 @@ impl SiteKind {
             | SiteKind::RockCircle
             | SiteKind::TrollCave
             | SiteKind::DragonLair
+            | SiteKind::SecretArena
             | SiteKind::Camp => None,
         }
     }
@@ -2853,6 +2855,37 @@ impl Site {
                 kind: TileKind::Building,
                 plot: Some(plot),
                 hard_alt: Some(lair_alt),
+            });
+        }
+        site
+    }
+
+    pub fn generate_secret_arena(land: &Land, rng: &mut impl Rng, origin: Vec2<i32>) -> Self {
+        let mut rng = reseed(rng);
+        let mut site = Site {
+            origin,
+            name: None,
+            kind: Some(SiteKind::SecretArena),
+            ..Site::default()
+        };
+        let size = 3.0 as i32;
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        {
+            let arena = plot::SecretArena::generate(land, &mut reseed(&mut rng), &site, aabr);
+            let arena_alt = arena.alt;
+            let plot = site.create_plot(Plot {
+                kind: PlotKind::SecretArena(arena),
+                root_tile: aabr.center(),
+                tiles: aabr_tiles(aabr).collect(),
+            });
+
+            site.blit_aabr(aabr, Tile {
+                kind: TileKind::Building,
+                plot: Some(plot),
+                hard_alt: Some(arena_alt),
             });
         }
         site

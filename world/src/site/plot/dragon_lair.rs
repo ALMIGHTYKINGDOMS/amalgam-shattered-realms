@@ -1,21 +1,30 @@
+//! Dragon lair plot. Variants spawn a wyrm, a drake or the elder dragon
+//! (`common.entity.wild.aggressive.elder_dragon`).
 use super::*;
 use crate::{Land, site::generation::PrimitiveTransform};
 use common::{
     generation::EntityInfo,
-    terrain::{Block, BlockKind, SpriteKind},
+    mythic_beasts::{
+        LAIR_HOARD_LOOT_TABLE, dragon_lair_dragon_for, dragon_lair_variant_for,
+    },
+    terrain::{Block, BlockKind, SpriteCfg, SpriteKind},
 };
 use rand::prelude::*;
 use std::sync::Arc;
 use vek::*;
 
-/// Parts every elder dragon lair must contain.
+/// Parts every dragon lair must contain. Each variant keeps the same parts,
+/// with its own dragon, entrance width and outside bone field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LairPart {
     StoneShell,
     CaveChamber,
+    NarrowEntrance,
     GoldHoard,
     BonePile,
+    BoneField,
     Roost,
+    Perch,
     HoardChest,
     SleepingDragon,
 }
@@ -25,9 +34,12 @@ pub enum LairPart {
 pub const LAIR_PARTS: &[LairPart] = &[
     LairPart::StoneShell,
     LairPart::CaveChamber,
+    LairPart::NarrowEntrance,
     LairPart::GoldHoard,
     LairPart::BonePile,
+    LairPart::BoneField,
     LairPart::Roost,
+    LairPart::Perch,
     LairPart::HoardChest,
     LairPart::SleepingDragon,
 ];
@@ -35,6 +47,7 @@ pub const LAIR_PARTS: &[LairPart] = &[
 pub struct DragonLair {
     bounds: Aabr<i32>,
     pub(crate) alt: i32,
+    pub(crate) variant: common::mythic_beasts::DragonLairVariant,
 }
 
 impl DragonLair {
@@ -48,9 +61,15 @@ impl DragonLair {
             min: site.tile_wpos(tile_aabr.min),
             max: site.tile_wpos(tile_aabr.max),
         };
+        let center = site.tile_center_wpos(tile_aabr.center());
+        let biome = land
+            .get_chunk_wpos(center)
+            .map(|chunk| format!("{:?}", chunk.get_biome()))
+            .unwrap_or_else(|| "mountains".to_string());
         Self {
             bounds,
-            alt: land.get_alt_approx(site.tile_center_wpos(tile_aabr.center())) as i32 + 2,
+            alt: land.get_alt_approx(center) as i32 + 2,
+            variant: dragon_lair_variant_for(&biome),
         }
     }
 }
@@ -66,12 +85,19 @@ impl Structure for DragonLair {
         let center = self.bounds.center();
         let base = land.get_alt_approx(center) as i32;
         let mut rng = rand::rng();
+        let variant_def = common::mythic_beasts::dragon_lair_variant_def(self.variant);
 
         let stone = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(74, 70, 66)));
         let wall = Fill::Block(Block::new(BlockKind::Rock, Rgb::new(52, 50, 48)));
         let gold = Fill::Block(Block::new(BlockKind::GlowingRock, Rgb::new(255, 196, 52)));
         let bones = Fill::Block(Block::air(SpriteKind::Bones));
-        let chest = Fill::Block(Block::air(SpriteKind::Chest));
+        let chest = Fill::CfgSprite(
+            Block::air(SpriteKind::Chest),
+            SpriteCfg {
+                loot_table: Some(LAIR_HOARD_LOOT_TABLE.to_owned()),
+                ..Default::default()
+            },
+        );
 
         // Outer stone shell, then hollow it into a cave chamber.
         if LAIR_PARTS.contains(&LairPart::StoneShell) {
@@ -98,12 +124,38 @@ impl Structure for DragonLair {
         }
 
         let floor_z = base - 10;
+        // Narrow entrance tunnel from the outside into the chamber. Variant
+        // width keeps drake lairs wider and wyrm/elder lairs tight.
+        if LAIR_PARTS.contains(&LairPart::NarrowEntrance) {
+            let entrance = i32::from(variant_def.entrance_width).clamp(2, 5);
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x + 10, center.y - entrance / 2, floor_z),
+                    max: Vec3::new(center.x + 16, center.y + entrance / 2, floor_z + 4),
+                })
+                .clear();
+            painter
+                .aabb(Aabb {
+                    min: Vec3::new(center.x + 10, center.y - entrance / 2 - 1, floor_z - 1),
+                    max: Vec3::new(center.x + 16, center.y + entrance / 2 + 1, floor_z),
+                })
+                .fill(stone.clone());
+        }
         // Raised roost ledge on one side of the chamber.
         if LAIR_PARTS.contains(&LairPart::Roost) {
             painter
                 .aabb(Aabb {
                     min: (center + 2).with_z(floor_z),
                     max: (center + 9).with_z(floor_z + 3),
+                })
+                .fill(stone.clone());
+        }
+        // High perch above the hoard where the dragon can watch the entrance.
+        if LAIR_PARTS.contains(&LairPart::Perch) {
+            painter
+                .aabb(Aabb {
+                    min: (center - 9).with_z(floor_z + 5),
+                    max: (center - 5).with_z(floor_z + 6),
                 })
                 .fill(stone);
         }
@@ -129,7 +181,20 @@ impl Structure for DragonLair {
                     .fill(bones.clone());
             }
         }
-        // Hoard chest on the roost.
+        // Bone fields outside the entrance warn a traveller before the lair.
+        if LAIR_PARTS.contains(&LairPart::BoneField) {
+            for dx in [-3, -1, 2, 4, 6] {
+                for dy in [-7, -4, 3, 6] {
+                    let pos = Vec3::new(
+                        center.x + 13 + (dx % 5),
+                        center.y + dy,
+                        base - 1,
+                    );
+                    painter.sprite(pos, SpriteKind::Bones);
+                }
+            }
+        }
+        // Hoard chest with the only source of dragonfire ore and dragon eggs.
         if LAIR_PARTS.contains(&LairPart::HoardChest) {
             painter
                 .aabb(Aabb {
@@ -139,12 +204,12 @@ impl Structure for DragonLair {
                 .fill(chest);
         }
 
-        // The sleeping dragon on its hoard. The server wakes it when a player
+        // The lair's own dragon variant. The server wakes it when a player
         // enters the chamber.
         if LAIR_PARTS.contains(&LairPart::SleepingDragon) {
             painter.spawn(
                 EntityInfo::at((center - 3).with_z(floor_z + 1).as_()).with_asset_expect(
-                    "common.entity.wild.aggressive.elder_dragon",
+                    dragon_lair_dragon_for(self.variant),
                     &mut rng,
                     None,
                 ),
@@ -158,13 +223,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dragon_lair_has_hoard_bones_roost_and_dragon() {
+    fn dragon_lair_has_hoard_bones_roost_perch_and_entrance() {
         for part in [
             LairPart::StoneShell,
             LairPart::CaveChamber,
+            LairPart::NarrowEntrance,
             LairPart::GoldHoard,
             LairPart::BonePile,
+            LairPart::BoneField,
             LairPart::Roost,
+            LairPart::Perch,
             LairPart::HoardChest,
             LairPart::SleepingDragon,
         ] {

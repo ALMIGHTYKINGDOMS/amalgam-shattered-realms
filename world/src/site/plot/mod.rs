@@ -34,6 +34,7 @@ mod plaza;
 mod road;
 mod rock_circle;
 mod sahagin;
+mod secret_arena;
 mod savannah_airship_dock;
 mod savannah_guard_hut;
 mod savannah_hut;
@@ -84,6 +85,7 @@ pub use self::{
     road::{Road, RoadKind, RoadLights, RoadMaterial},
     rock_circle::RockCircle,
     sahagin::Sahagin,
+    secret_arena::{ArenaPart, SecretArena},
     savannah_airship_dock::SavannahAirshipDock,
     savannah_guard_hut::SavannahGuardHut,
     savannah_hut::SavannahHut,
@@ -160,6 +162,7 @@ pub enum PlotKind {
     DesertCityMultiPlot(DesertCityMultiPlot),
     DesertCityTemple(DesertCityTemple),
     DragonLair(DragonLair),
+    SecretArena(SecretArena),
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
@@ -215,6 +218,7 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityMultiPlot($x) => $y,
             PlotKind::DesertCityTemple($x) => $y,
             PlotKind::DragonLair($x) => $y,
+            PlotKind::SecretArena($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
             PlotKind::JungleRuin($x) => $y,

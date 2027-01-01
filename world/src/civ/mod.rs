@@ -440,6 +440,15 @@ impl Civs {
                         )?,
                         SiteKind::DragonLair,
                     ),
+                    105..=106 => (
+                        find_site_loc(
+                            &mut ctx,
+                            &ProximityRequirementsBuilder::new()
+                                .finalize(&world_dims),
+                            &SiteKind::SecretArena,
+                        )?,
+                        SiteKind::SecretArena,
+                    ),
                     /*105..=108 => (
                         find_site_loc(
                             &mut ctx,
@@ -551,6 +560,9 @@ impl Civs {
                     },
                     SiteKind::DragonLair => {
                         WorldSite::generate_dragon_lair(&Land::from_sim(ctx.sim), &mut rng, wpos)
+                    },
+                    SiteKind::SecretArena => {
+                        WorldSite::generate_secret_arena(&Land::from_sim(ctx.sim), &mut rng, wpos)
                     },
                     SiteKind::Camp => {
                         WorldSite::generate_camp(&Land::from_sim(ctx.sim), &mut rng, wpos)
@@ -1843,6 +1855,7 @@ impl SiteKind {
                 SiteKind::GliderCourse => {
                     chunk.alt > 1400.0
                 },
+                SiteKind::SecretArena => on_land() && chunk.alt > 500.0 && on_flat_terrain(),
                 SiteKind::SavannahTown => {
                     matches!(chunk.get_biome(), BiomeKind::Savannah)
                         && !chunk.near_cliffs()

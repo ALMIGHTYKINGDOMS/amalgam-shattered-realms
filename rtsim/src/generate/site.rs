@@ -54,6 +54,7 @@ impl Site {
                 | SiteKind::GliderCourse
                 | SiteKind::Bridge(..)
                 | SiteKind::DragonLair
+                | SiteKind::SecretArena
             )
             | None => None,
         };
