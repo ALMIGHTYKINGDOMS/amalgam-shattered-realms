@@ -180,7 +180,7 @@ impl Trees {
         self.model = renderer.create_model(&mesh);
     }
 
-    pub fn render<'a>(&self, first_pass: &mut FirstPassDrawer<'a>) {
+    pub fn render<'a>(&'a self, first_pass: &mut FirstPassDrawer<'a>) {
         let (Some(model), Some(textures)) = (&self.model, &self.textures) else {
             return;
         };

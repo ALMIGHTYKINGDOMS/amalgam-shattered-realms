@@ -9,6 +9,7 @@ pub mod smoke_cycle;
 pub mod terrain;
 pub mod tether;
 pub mod trail;
+pub mod plants;
 pub mod trees;
 
 use std::collections::HashSet;
@@ -111,6 +112,7 @@ pub struct Scene {
     skybox: Skybox,
     terrain: Terrain<TerrainChunk>,
     trees: trees::Trees,
+    plants: plants::Plants,
     pub debug: Debug,
     pub lod: Lod,
     loaded_distance: f32,
@@ -344,6 +346,7 @@ impl Scene {
 
         let terrain = Terrain::new(renderer, &data, lod.get_data(), sprite_render_context);
         let trees = trees::Trees::new(renderer);
+        let plants = plants::Plants::new(renderer);
 
         let camera_mode = match client.presence() {
             Some(comp::PresenceKind::Spectator) => CameraMode::Freefly,
@@ -364,6 +367,7 @@ impl Scene {
             },
             terrain,
             trees,
+            plants,
             debug: Debug::new(),
             lod,
             loaded_distance: 0.0,
@@ -1052,13 +1056,15 @@ impl Scene {
             &self.camera,
         );
 
-        // Maintain the modelled tree cards.
+        // Maintain the modelled tree cards and plant card models.
         self.trees.maintain(
             renderer,
             &scene_data.state.terrain(),
             focus_pos,
             settings.graphics.tree_models_enabled,
         );
+        self.plants
+            .maintain(renderer, &scene_data.state.terrain(), focus_pos);
 
         // Maintain the figures.
         let _figure_bounds = self.figure_mgr.maintain(
@@ -1586,8 +1592,9 @@ impl Scene {
 
             self.lod.render(&mut first_pass, culling_mode);
 
-            // Draw modelled tree cards in the normal scene order.
+            // Draw modelled tree and plant cards in the normal scene order.
             self.trees.render(&mut first_pass);
+            self.plants.render(&mut first_pass);
 
             // Render the skybox.
             first_pass.draw_skybox(&self.skybox.model);

@@ -173,6 +173,11 @@ pub(super) fn get_sprite_instances<'a, I: 'a>(
         if matches!(sprite, SpriteKind::Empty) {
             continue;
         }
+        // Plants and ore overlays now draw through their new textures; any
+        // sprite without a replacement keeps the voxel sprite path.
+        if crate::overworld_sprites::replaces_voxel_sprite(sprite) {
+            continue;
+        }
 
         let data = sprite_data
             .get(&sprite)

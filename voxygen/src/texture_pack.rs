@@ -417,6 +417,41 @@ pub fn build_tree_atlases() -> Result<(image::RgbaImage, image::RgbaImage), Stri
     Ok((leaf, bark))
 }
 
+/// Build the 2x2 plant card atlas from the new plant PNGs. Slot order matches
+/// `overworld_sprites::PlantModel`: grass, flower, reed, crop.
+pub fn build_plant_atlas() -> Result<image::RgbaImage, String> {
+    let tile = TREE_ATLAS_TILE;
+    let cols = TREE_ATLAS_COLUMNS;
+    let rows = TREE_ATLAS_ROWS;
+    let ids = [
+        "voxygen.texture.overworld.plants.grass",
+        "voxygen.texture.overworld.plants.flower",
+        "voxygen.texture.overworld.plants.reed",
+        "voxygen.texture.overworld.plants.crop",
+    ];
+    let mut atlas = image::RgbaImage::new(cols * tile, rows * tile);
+    for (i, id) in ids.iter().enumerate() {
+        let img = assets::Image::load(id)
+            .map_err(|err| format!("Could not load plant texture '{id}': {err}"))?
+            .read()
+            .to_image()
+            .to_rgba8();
+        let img = if img.width() != tile || img.height() != tile {
+            image::imageops::resize(&img, tile, tile, image::imageops::FilterType::CatmullRom)
+        } else {
+            img
+        };
+        let ox = (i as u32 % cols) * tile;
+        let oy = (i as u32 / cols) * tile;
+        for y in 0..tile {
+            for x in 0..tile {
+                atlas.put_pixel(ox + x, oy + y, *img.get_pixel(x, y));
+            }
+        }
+    }
+    Ok(atlas)
+}
+
 /// Terrain atlas images plus whether the old fallback pack was used.
 pub struct TerrainAtlas {
     pub images: [image::RgbaImage; 3],
