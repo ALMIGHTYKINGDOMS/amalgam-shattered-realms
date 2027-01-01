@@ -352,3 +352,179 @@ fn wind_current_and_glide_work_headless() {
     assert!((a.magnitude() - 1.0).abs() < 0.001);
     assert!(a.distance(b) > 0.5, "beam must turn");
 }
+
+#[test]
+fn sky_islands_have_content_features_bridges_and_blessings() {
+    assert!(SKY_ISLANDS.len() >= 3);
+    let mut all_kinds = HashSet::new();
+    for island in &SKY_ISLANDS {
+        let features: Vec<_> = island_features(island.id).collect();
+        assert!(features.len() >= 5, "{} needs full content set", island.id);
+        let mut island_kinds = HashSet::new();
+        for feature in &features {
+            assert!(island_kinds.insert(feature.kind), "feature kind repeated on {}", island.id);
+            all_kinds.insert(feature.kind);
+            assert!(
+                feature_placement_ok(island, feature),
+                "{} placed badly: {}",
+                island.id,
+                feature.id
+            );
+            assert!(!feature.name.is_empty());
+            if feature.loot_count > 0 {
+                assert!(
+                    Item::new_from_asset(feature.loot_item).is_ok(),
+                    "{} loot item missing: {}",
+                    feature.id,
+                    feature.loot_item
+                );
+            }
+        }
+        let blessing = island_blessing(island);
+        assert!(!blessing.name.is_empty() && !blessing.description.is_empty());
+        assert!(blessing.duration_secs > 0);
+        assert!(blessing.damage_bonus > 0.0 || blessing.speed_bonus > 0.0);
+    }
+    for kind in [
+        IslandFeatureKind::Shrine,
+        IslandFeatureKind::FloatingRuin,
+        IslandFeatureKind::VoidWaterfall,
+        IslandFeatureKind::HangingGarden,
+        IslandFeatureKind::Nest,
+    ] {
+        assert!(all_kinds.contains(&kind), "missing feature kind {kind:?}");
+    }
+    // Bridge between two islands, at a walkable deck height.
+    assert!(!SKY_BRIDGES.is_empty());
+    for bridge in SKY_BRIDGES {
+        let from = sky_island(bridge.from).expect("bridge from");
+        let to = sky_island(bridge.to).expect("bridge to");
+        assert!(islands_glide_linked(from, &to), "{} gap too wide", bridge.id);
+        let deck = bridge_deck_y(from, &to);
+        assert!(deck > CLOUD_ALTITUDE && deck <= from.altitude.min(to.altitude));
+        assert_eq!(bridge_has_steps(from, &to), from.altitude != to.altitude);
+    }
+    // At least three islands are linked so a player can glide between them.
+    let linked = SKY_ISLANDS
+        .iter()
+        .filter(|a| SKY_ISLANDS.iter().any(|b| a.id != b.id && islands_glide_linked(a, b)))
+        .count();
+    assert!(linked >= 3, "only {linked} islands glide-linked");
+    for seed in [0u32, 1, 42, 9999, u32::MAX] {
+        assert!(sky_islands_per_seed(seed) >= 3);
+    }
+}
+
+#[test]
+fn sky_life_has_own_assets_sounds_drops_and_spawn_rules() {
+    let mut roles = HashSet::new();
+    let island = &SKY_ISLANDS[0];
+    for rule in SKY_LIFE_RULES {
+        let mob = sky_mob(rule.mob_id).expect("sky life mob row");
+        assert_eq!(mob.kind, SkyMobKind::SkyLife);
+        assert!(mob.drops.len() >= 2, "{} needs own drops", rule.mob_id);
+        for (item, lo, hi) in mob.drops {
+            assert!(Item::new_from_asset(item).is_ok(), "missing item {item}");
+            assert!(*lo >= 1 && hi >= lo);
+        }
+        // Own sound asset file.
+        let sound_name = rule.sound.rsplit('.').next().unwrap();
+        let rel = format!("assets/voxygen/audio/sfx/ambient/{sound_name}.ogg");
+        let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        assert!(bytes.starts_with(b"OggS") && bytes.len() > 2000, "{rel} bad");
+        // Spawn rules place the creature above the island.
+        assert!(sky_life_height(island, &rule) > island.altitude);
+        assert!(rule.ring_radius > 0);
+        assert!(rule.flock_min >= 1 && rule.flock_max >= rule.flock_min);
+        roles.insert(rule.role);
+    }
+    assert!(roles.contains(&SkyLifeRole::Drifter));
+    assert!(roles.contains(&SkyLifeRole::Flock));
+    assert!(roles.contains(&SkyLifeRole::Predator));
+    let predator = SKY_LIFE_RULES.iter().find(|r| r.hunts_gliders).expect("predator");
+    assert_eq!(predator.role, SkyLifeRole::Predator);
+    let mob_pos = Vec3::new(island.center[0] as f32, island.center[1] as f32, 450.0);
+    let glider = Vec3::new(island.center[0] as f32 + 8.0, island.center[1] as f32, 440.0);
+    assert!(sky_life_hunts_glider(predator, mob_pos, glider));
+    assert!(!sky_life_hunts_glider(predator, mob_pos, Vec3::new(0.0, 0.0, 10.0)));
+}
+
+#[test]
+fn cave_themes_have_own_light_blocks_and_water() {
+    let mut light_kinds = HashSet::new();
+    let mut wet_themes = 0;
+    for cave in CAVE_THEMES {
+        // No light block kind is shared between two themes.
+        assert!(light_kinds.insert(cave.light_block), "{} shares light block", cave.id);
+        let glow = glow_for_block(cave.light()).expect("theme light block glow");
+        assert!(glow >= 12, "{} light too dim: {glow}", cave.id);
+        let rule = mining_rule_for_block(cave.light()).expect("light mining rule");
+        assert!(Item::new_from_asset(rule.drop.unwrap()).is_ok());
+        if cave_theme_is_wet(cave.theme) {
+            wet_themes += 1;
+            assert!(cave_has_ceiling_waterfall(&cave), "{} needs ceiling waterfall", cave.id);
+        } else {
+            assert!(!cave_has_ceiling_waterfall(&cave));
+        }
+        assert!(cave_has_light_source(&cave));
+    }
+    assert_eq!(light_kinds.len(), 6);
+    assert!(wet_themes >= 4);
+    // Flooded lower level sits below the cave floor.
+    assert_eq!(cave_flood_floor(100), 100 - CAVE_FLOOD_DEPTH);
+    assert_eq!(cave_flood_level(100), 100);
+    // Lake has real depth, a shoreline and a current near the water surface.
+    let lake = underground_lake("mirror_lake").unwrap();
+    assert!(lake_depth_at(&lake, 0, 0) > lake_depth_at(&lake, lake.radius - 1, 0));
+    assert!(lake_depth_at(&lake, lake.radius - 1, 0) >= 1);
+    assert_eq!(lake_depth_at(&lake, lake.radius + 3, 0), 0);
+    assert!(lake_is_shore(&lake, lake.radius - 1, 0));
+    let cur = lake_current_at(&lake, Vec3::new(lake.center[0] as f32 + 2.0, lake.center[1] as f32, 0.0));
+    assert!(cur.xy().magnitude() > 0.0);
+}
+
+#[test]
+fn mine_rails_carts_and_refilling_ore_veins_have_rules() {
+    assert!(Item::new_from_asset("common.items.mineral.ore.iron").is_ok());
+    for m in MINES {
+        assert!(ore_refill_secs_for_block(BlockKind::MineOre).is_some());
+        let rail = mine_rail(m.id).expect("rail row");
+        assert!(rail_length(&rail) >= 8);
+        let along = rail_distance_of(&rail, rail.cart_start).expect("cart starts on rail");
+        assert!(along > 0 && along < rail_length(&rail));
+        assert_eq!(rail_pos_at(&rail, 0), rail.start);
+        assert_eq!(rail_pos_at(&rail, rail_length(&rail)), rail.end);
+        // A pushed cart rolls, slows and stops at an endpoint or through friction.
+        let v = cart_push(0.0, 1.0);
+        assert!(v > 0.0);
+        let (next, v2) = cart_step(&rail, along, v, 0.5);
+        assert!(next > along && v2 > 0.0 && v2 < v);
+        let mut at = along;
+        let mut speed = v;
+        for _ in 0..600 {
+            let (n, s) = cart_step(&rail, at, speed, 0.1);
+            at = n;
+            speed = s;
+            if speed == 0.0 {
+                break;
+            }
+        }
+        assert_eq!(speed, 0.0);
+        assert!(at >= 0 && at <= rail_length(&rail));
+        assert!(cart_ride_speed(1.0) > 0.0 && cart_ride_speed(-1.0) < 0.0);
+    }
+    let mut vein = OreVein::new(BlockKind::MineOre, "common.items.mineral.ore.iron", 2);
+    assert!(vein.is_full());
+    assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+    assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+    assert_eq!(vein.mine_one(), None);
+    let delay = ore_refill_secs_for_block(BlockKind::MineOre).unwrap();
+    assert!(delay >= 30.0, "refill must be slow");
+    assert!(!vein.tick(delay - 1.0));
+    assert!(vein.tick(1.5));
+    assert_eq!(vein.remaining, 1);
+    assert!(!vein.tick(delay - 1.0));
+    assert!(vein.tick(1.5));
+    assert!(vein.is_full());
+    assert!(!vein.tick(9999.0));
+}

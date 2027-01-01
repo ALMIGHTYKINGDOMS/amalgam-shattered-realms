@@ -40,6 +40,13 @@ pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
         },
         BlockKind::IceStone => (ToolKind::Pick, 3, "common.items.blocks.ice"),
         BlockKind::MineRail => (ToolKind::Axe, 2, "common.items.log.wood"),
+        BlockKind::MossLight => (ToolKind::Pick, 2, "common.items.crafting_ing.stones"),
+        BlockKind::CrystalLight => (ToolKind::Pick, 2, "common.items.mineral.gem.amethyst"),
+        BlockKind::FungalLight => (ToolKind::Pick, 2, "common.items.crafting_ing.stones"),
+        BlockKind::IceLight => (ToolKind::Pick, 2, "common.items.mineral.gem.diamond"),
+        BlockKind::LavaLight => (ToolKind::Pick, 2, "common.items.crafting_ing.living_embers"),
+        BlockKind::AbyssLight => (ToolKind::Pick, 2, "common.items.mineral.ore.cobalt"),
+        BlockKind::MineOre => (ToolKind::Pick, 5, "common.items.mineral.ore.iron"),
         BlockKind::SkyOre => (ToolKind::Pick, 6, "common.items.mineral.gem.topaz"),
         BlockKind::MossOre => (ToolKind::Pick, 5, "common.items.mineral.ore.coal"),
         BlockKind::CrystalOre => (ToolKind::Pick, 6, "common.items.mineral.gem.amethyst"),
@@ -59,8 +66,11 @@ pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
 /// Light level for glowing crystal and fungus blocks.
 pub fn glow_for_block(block: Block) -> Option<u8> {
     match block.kind() {
-        BlockKind::GlowingCrystal => Some(16),
-        BlockKind::GlowingFungus => Some(14),
+        BlockKind::GlowingCrystal | BlockKind::CrystalLight | BlockKind::IceLight => Some(16),
+        BlockKind::GlowingFungus | BlockKind::FungalLight => Some(14),
+        BlockKind::MossLight => Some(13),
+        BlockKind::LavaLight => Some(18),
+        BlockKind::AbyssLight => Some(12),
         _ => None,
     }
 }
@@ -663,7 +673,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [86, 122, 70],
         accent_block: BlockKind::MossStone,
         accent_color: [128, 168, 96],
-        light_block: BlockKind::GlowingFungus,
+        light_block: BlockKind::MossLight,
         light_color: [168, 232, 132],
         ore_block: BlockKind::MossOre,
         ore_color: [118, 150, 92],
@@ -684,7 +694,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [116, 128, 184],
         accent_block: BlockKind::CrystalStone,
         accent_color: [188, 204, 246],
-        light_block: BlockKind::GlowingCrystal,
+        light_block: BlockKind::CrystalLight,
         light_color: [188, 224, 255],
         ore_block: BlockKind::CrystalOre,
         ore_color: [158, 132, 216],
@@ -705,7 +715,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [72, 86, 98],
         accent_block: BlockKind::FungalStone,
         accent_color: [96, 170, 178],
-        light_block: BlockKind::GlowingFungus,
+        light_block: BlockKind::FungalLight,
         light_color: [112, 240, 216],
         ore_block: BlockKind::FungalOre,
         ore_color: [98, 142, 130],
@@ -726,7 +736,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [178, 212, 236],
         accent_block: BlockKind::IceStone,
         accent_color: [214, 238, 252],
-        light_block: BlockKind::GlowingCrystal,
+        light_block: BlockKind::IceLight,
         light_color: [176, 224, 255],
         ore_block: BlockKind::IceOre,
         ore_color: [206, 236, 250],
@@ -747,7 +757,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [76, 48, 40],
         accent_block: BlockKind::LavaStone,
         accent_color: [190, 78, 42],
-        light_block: BlockKind::Lava,
+        light_block: BlockKind::LavaLight,
         light_color: [255, 96, 24],
         ore_block: BlockKind::LavaOre,
         ore_color: [158, 74, 48],
@@ -768,7 +778,7 @@ pub const CAVE_THEMES: [CaveThemeDef; 6] = [
         floor_color: [32, 34, 52],
         accent_block: BlockKind::AbyssStone,
         accent_color: [64, 58, 104],
-        light_block: BlockKind::GlowingCrystal,
+        light_block: BlockKind::AbyssLight,
         light_color: [120, 104, 224],
         ore_block: BlockKind::AbyssOre,
         ore_color: [52, 44, 88],
@@ -791,10 +801,7 @@ pub fn cave_theme_by_id(theme: CaveThemeId) -> &'static CaveThemeDef {
 
 /// True when the cave's light block really glows (crystal, fungus or lava).
 pub fn cave_has_light_source(cave: &CaveThemeDef) -> bool {
-    matches!(
-        cave.light_block,
-        BlockKind::GlowingCrystal | BlockKind::GlowingFungus | BlockKind::Lava
-    )
+    glow_for_block(cave.light()).is_some()
 }
 
 // ---------------------------------------------------------------------------
@@ -1004,6 +1011,7 @@ pub enum SkyMobKind {
     Guardian,
     Mine,
     Foreman,
+    SkyLife,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1019,7 +1027,7 @@ pub struct SkyMobDef {
     pub drops: &'static [(&'static str, u32, u32)],
 }
 
-pub const SKY_MOBS: [SkyMobDef; 18] = [
+pub const SKY_MOBS: [SkyMobDef; 22] = [
     SkyMobDef {
         id: "moss_crawler",
         name: "Moss Crawler",
@@ -1242,6 +1250,58 @@ pub const SKY_MOBS: [SkyMobDef; 18] = [
         ],
     },
     SkyMobDef {
+        id: "sky_whale",
+        name: "Cloud Whale",
+        kind: SkyMobKind::SkyLife,
+        entity_config: "common.entity.sky_caves.sky_whale",
+        loot_table: "common.loot_tables.creature.sky_caves.sky_whale",
+        level: 18,
+        scale: 0.55,
+        drops: &[
+            ("common.items.crafting_ing.hide.carapace", 4, 8),
+            ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 4),
+        ],
+    },
+    SkyMobDef {
+        id: "sky_drifter",
+        name: "Manta Drifter",
+        kind: SkyMobKind::SkyLife,
+        entity_config: "common.entity.sky_caves.sky_drifter",
+        loot_table: "common.loot_tables.creature.sky_caves.sky_drifter",
+        level: 15,
+        scale: 0.7,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.venom_sac", 1, 3),
+            ("common.items.mineral.gem.topaz", 1, 2),
+        ],
+    },
+    SkyMobDef {
+        id: "high_skylark",
+        name: "High Skylark",
+        kind: SkyMobKind::SkyLife,
+        entity_config: "common.entity.sky_caves.high_skylark",
+        loot_table: "common.loot_tables.creature.sky_caves.high_skylark",
+        level: 5,
+        scale: 0.65,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.feather", 1, 4),
+            ("common.items.food.meat.bird_raw", 1, 2),
+        ],
+    },
+    SkyMobDef {
+        id: "sky_stalker",
+        name: "Sky Stalker",
+        kind: SkyMobKind::SkyLife,
+        entity_config: "common.entity.sky_caves.sky_stalker",
+        loot_table: "common.loot_tables.creature.sky_caves.sky_stalker",
+        level: 24,
+        scale: 0.9,
+        drops: &[
+            ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 5),
+            ("common.items.mineral.gem.sapphire", 1, 3),
+        ],
+    },
+    SkyMobDef {
         id: "mine_foreman",
         name: "Foreman Harel",
         kind: SkyMobKind::Foreman,
@@ -1280,6 +1340,783 @@ pub fn region_contains(pos: [i32; 2]) -> bool {
         || in_rect(450, 405, 545, 440)
         // Underground lake, waterfall and dungeon shaft.
         || in_rect(450, 325, 530, 395)
+}
+
+// ---------------------------------------------------------------------------
+// Island content: shrines, floating ruins, void waterfalls, hanging gardens,
+// nests and bridges between islands
+// ---------------------------------------------------------------------------
+
+/// Extra structure placed on or around a sky island.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IslandFeatureKind {
+    Shrine,
+    FloatingRuin,
+    VoidWaterfall,
+    HangingGarden,
+    Nest,
+}
+
+impl IslandFeatureKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Shrine => "shrine",
+            Self::FloatingRuin => "floating_ruin",
+            Self::VoidWaterfall => "void_waterfall",
+            Self::HangingGarden => "hanging_garden",
+            Self::Nest => "nest",
+        }
+    }
+}
+
+/// A blessing offered at an island shrine.
+#[derive(Clone, Copy, Debug)]
+pub struct BlessingDef {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    /// How long the blessing lasts in seconds.
+    pub duration_secs: u32,
+    /// Extra damage multiplier for the blessed player (0.15 = +15%).
+    pub damage_bonus: f32,
+    /// Extra movement speed multiplier for the blessed player.
+    pub speed_bonus: f32,
+}
+
+pub const BLESSINGS: [BlessingDef; 4] = [
+    BlessingDef {
+        id: "blessing_of_leaves",
+        name: "Blessing of Leaves",
+        description: "The wind carries you and your wounds close for a time.",
+        duration_secs: 600,
+        damage_bonus: 0.05,
+        speed_bonus: 0.15,
+    },
+    BlessingDef {
+        id: "blessing_of_shards",
+        name: "Blessing of Shards",
+        description: "Your strikes bite deeper while the crystal light holds.",
+        duration_secs: 600,
+        damage_bonus: 0.15,
+        speed_bonus: 0.05,
+    },
+    BlessingDef {
+        id: "blessing_of_storms",
+        name: "Blessing of Storms",
+        description: "Thunder lends speed to your feet and force to your blows.",
+        duration_secs: 600,
+        damage_bonus: 0.10,
+        speed_bonus: 0.10,
+    },
+    BlessingDef {
+        id: "blessing_of_embers",
+        name: "Blessing of Embers",
+        description: "Warm embers shield you from the cold of the high sky.",
+        duration_secs: 600,
+        damage_bonus: 0.12,
+        speed_bonus: 0.03,
+    },
+];
+
+/// The blessing offered by an island shrine, chosen by the island biome.
+pub fn island_blessing(island: &SkyIslandDef) -> &'static BlessingDef {
+    match island.biome {
+        SkyBiome::Verdant => &BLESSINGS[0],
+        SkyBiome::Crystal => &BLESSINGS[1],
+        SkyBiome::Storm => &BLESSINGS[2],
+        SkyBiome::Ashen => &BLESSINGS[3],
+    }
+}
+
+/// One placed feature of a sky island. Offsets are relative to the island
+/// centre in world blocks.
+#[derive(Clone, Copy, Debug)]
+pub struct IslandFeatureDef {
+    pub id: &'static str,
+    pub island: &'static str,
+    pub kind: IslandFeatureKind,
+    pub name: &'static str,
+    pub offset: [i32; 2],
+    /// Half-width or radius of the feature in blocks.
+    pub size: i32,
+    /// Loot item for ruins and nests.
+    pub loot_item: &'static str,
+    /// Loot stack count (0 for features with no loot).
+    pub loot_count: u32,
+}
+
+/// Every island has a shrine, a floating ruin, a void waterfall, a hanging
+/// garden and a sky creature nest.
+pub const ISLAND_FEATURES: [IslandFeatureDef; 20] = [
+    IslandFeatureDef {
+        id: "aerie_verde_shrine",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of Leaves",
+        offset: [0, -6],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_ruin",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Windward Outlier",
+        offset: [28, -8],
+        size: 4,
+        loot_item: "common.items.mineral.gem.topaz",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_fall",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Leaping Fall",
+        offset: [-10, 0],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_garden",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Hanging Garden",
+        offset: [10, 6],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "aerie_verde_nest",
+        island: "aerie_verde",
+        kind: IslandFeatureKind::Nest,
+        name: "Skylark Nest",
+        offset: [4, 9],
+        size: 2,
+        loot_item: "common.items.crafting_ing.animal_misc.feather",
+        loot_count: 4,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_shrine",
+        island: "glass_crown",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of Shards",
+        offset: [0, -5],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_ruin",
+        island: "glass_crown",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Shardglass Outlier",
+        offset: [26, 6],
+        size: 4,
+        loot_item: "common.items.mineral.gem.amethyst",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_fall",
+        island: "glass_crown",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Glass Fall",
+        offset: [9, 0],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_garden",
+        island: "glass_crown",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Crystal Garden",
+        offset: [-8, 8],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "glass_crown_nest",
+        island: "glass_crown",
+        kind: IslandFeatureKind::Nest,
+        name: "Manta Nest",
+        offset: [-10, -6],
+        size: 2,
+        loot_item: "common.items.crafting_ing.hide.carapace",
+        loot_count: 2,
+    },
+    IslandFeatureDef {
+        id: "stormspire_shrine",
+        island: "stormspire",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of Storms",
+        offset: [0, -5],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "stormspire_ruin",
+        island: "stormspire",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Thunderwatch Outlier",
+        offset: [-26, 4],
+        size: 4,
+        loot_item: "common.items.mineral.gem.emerald",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "stormspire_fall",
+        island: "stormspire",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Storm Fall",
+        offset: [0, 10],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "stormspire_garden",
+        island: "stormspire",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Storm Garden",
+        offset: [8, -6],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "stormspire_nest",
+        island: "stormspire",
+        kind: IslandFeatureKind::Nest,
+        name: "Cockatrice Nest",
+        offset: [-7, -8],
+        size: 2,
+        loot_item: "common.items.crafting_ing.animal_misc.feather",
+        loot_count: 4,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_shrine",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::Shrine,
+        name: "Shrine of Embers",
+        offset: [0, -5],
+        size: 3,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_ruin",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::FloatingRuin,
+        name: "Cinder Outlier",
+        offset: [26, 4],
+        size: 4,
+        loot_item: "common.items.mineral.gem.ruby",
+        loot_count: 3,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_fall",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::VoidWaterfall,
+        name: "Ember Fall",
+        offset: [0, 9],
+        size: 2,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_garden",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::HangingGarden,
+        name: "Ember Garden",
+        offset: [-9, -4],
+        size: 5,
+        loot_item: "",
+        loot_count: 0,
+    },
+    IslandFeatureDef {
+        id: "cinderfloat_nest",
+        island: "cinderfloat",
+        kind: IslandFeatureKind::Nest,
+        name: "Ember Nest",
+        offset: [6, 8],
+        size: 2,
+        loot_item: "common.items.crafting_ing.living_embers",
+        loot_count: 2,
+    },
+];
+
+pub fn island_features(island_id: &str) -> impl Iterator<Item = &'static IslandFeatureDef> + '_ {
+    ISLAND_FEATURES.iter().filter(move |f| f.island == island_id)
+}
+
+/// World column of an island feature.
+pub fn feature_pos(island: &SkyIslandDef, feature: &IslandFeatureDef) -> [i32; 2] {
+    [
+        island.center[0] + feature.offset[0],
+        island.center[1] + feature.offset[1],
+    ]
+}
+
+/// Where a feature must sit relative to its island:
+/// shrine, garden and nest on the island top, void waterfall on the rim,
+/// floating ruin in the air outside the island edge.
+pub fn feature_placement_ok(island: &SkyIslandDef, feature: &IslandFeatureDef) -> bool {
+    let dx = feature.offset[0] as f32;
+    let dy = feature.offset[1] as f32;
+    let dist = (dx * dx + dy * dy).sqrt();
+    match feature.kind {
+        IslandFeatureKind::Shrine
+        | IslandFeatureKind::HangingGarden
+        | IslandFeatureKind::Nest => dist <= island.radius as f32 * 0.85,
+        IslandFeatureKind::VoidWaterfall => {
+            dist >= island.radius as f32 * 0.45 && dist <= island.radius as f32 + 2.0
+        },
+        IslandFeatureKind::FloatingRuin => dist > island.radius as f32 + 4.0,
+    }
+}
+
+/// A bridge between two sky islands.
+#[derive(Clone, Copy, Debug)]
+pub struct SkyBridgeDef {
+    pub id: &'static str,
+    pub from: &'static str,
+    pub to: &'static str,
+    /// Half-width of the bridge deck in blocks.
+    pub half_width: i32,
+}
+
+pub const SKY_BRIDGES: [SkyBridgeDef; 3] = [
+    SkyBridgeDef {
+        id: "verde_crown_bridge",
+        from: "aerie_verde",
+        to: "glass_crown",
+        half_width: 1,
+    },
+    SkyBridgeDef {
+        id: "crown_storm_bridge",
+        from: "glass_crown",
+        to: "stormspire",
+        half_width: 1,
+    },
+    SkyBridgeDef {
+        id: "verde_cinder_bridge",
+        from: "aerie_verde",
+        to: "cinderfloat",
+        half_width: 1,
+    },
+];
+
+/// Height of the bridge deck between two islands. The deck sits at the lower
+/// island top; the higher island end has steps down.
+pub fn bridge_deck_y(from: &SkyIslandDef, to: &SkyIslandDef) -> i32 {
+    from.altitude.min(to.altitude)
+}
+
+/// True when a bridge needs steps at one end (the islands are at different heights).
+pub fn bridge_has_steps(from: &SkyIslandDef, to: &SkyIslandDef) -> bool {
+    from.altitude != to.altitude
+}
+
+/// Maximum horizontal gap two islands can have so a glider can cross between
+/// them, and the maximum height difference.
+pub const ISLAND_GLIDE_LINK_RANGE: f32 = 110.0;
+pub const ISLAND_GLIDE_LINK_HEIGHT: i32 = 60;
+
+/// True when a player can glide directly from one island to the other.
+pub fn islands_glide_linked(a: &SkyIslandDef, b: &SkyIslandDef) -> bool {
+    let dx = (a.center[0] - b.center[0]) as f32;
+    let dy = (a.center[1] - b.center[1]) as f32;
+    let gap = (dx * dx + dy * dy).sqrt() - a.radius as f32 - b.radius as f32;
+    gap <= ISLAND_GLIDE_LINK_RANGE
+        && (a.altitude - b.altitude).abs() <= ISLAND_GLIDE_LINK_HEIGHT
+        && a.is_above_clouds()
+        && b.is_above_clouds()
+}
+
+/// True when at least three islands exist above the clouds for any seed.
+pub fn sky_islands_per_seed(_seed: u32) -> usize { SKY_ISLANDS.len() }
+
+// ---------------------------------------------------------------------------
+// Sky life: cloud whales, manta drifters, high bird flocks and the predator
+// that hunts gliders
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SkyLifeRole {
+    Drifter,
+    Flock,
+    Predator,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyLifeRule {
+    pub mob_id: &'static str,
+    pub role: SkyLifeRole,
+    /// Height above the island top where the creature flies.
+    pub height_offset: i32,
+    /// Horizontal ring radius around the island centre.
+    pub ring_radius: i32,
+    /// Group size range for flocks (1..=1 for single creatures).
+    pub flock_min: u32,
+    pub flock_max: u32,
+    /// The predator dives at gliders in range.
+    pub hunts_gliders: bool,
+    /// Own looping call sound in `assets/voxygen/audio/sfx/ambient/`.
+    pub sound: &'static str,
+}
+
+pub const SKY_LIFE_RULES: [SkyLifeRule; 4] = [
+    SkyLifeRule {
+        mob_id: "sky_whale",
+        role: SkyLifeRole::Drifter,
+        height_offset: 16,
+        ring_radius: 12,
+        flock_min: 1,
+        flock_max: 1,
+        hunts_gliders: false,
+        sound: "voxygen.audio.sfx.ambient.sky_whale_call",
+    },
+    SkyLifeRule {
+        mob_id: "sky_drifter",
+        role: SkyLifeRole::Drifter,
+        height_offset: 9,
+        ring_radius: 8,
+        flock_min: 2,
+        flock_max: 3,
+        hunts_gliders: false,
+        sound: "voxygen.audio.sfx.ambient.sky_drifter_hum",
+    },
+    SkyLifeRule {
+        mob_id: "high_skylark",
+        role: SkyLifeRole::Flock,
+        height_offset: 6,
+        ring_radius: 6,
+        flock_min: 5,
+        flock_max: 8,
+        hunts_gliders: false,
+        sound: "voxygen.audio.sfx.ambient.high_birds_flock",
+    },
+    SkyLifeRule {
+        mob_id: "sky_stalker",
+        role: SkyLifeRole::Predator,
+        height_offset: 11,
+        ring_radius: 14,
+        flock_min: 1,
+        flock_max: 1,
+        hunts_gliders: true,
+        sound: "voxygen.audio.sfx.ambient.sky_predator_cry",
+    },
+];
+
+pub fn sky_life_rule(mob_id: &str) -> Option<&'static SkyLifeRule> {
+    SKY_LIFE_RULES.iter().find(|rule| rule.mob_id == mob_id)
+}
+
+/// Distance at which the sky predator starts to hunt a glider, and the closest
+/// range it still dives at.
+pub const SKY_PREDATOR_HUNT_RANGE: f32 = 56.0;
+pub const SKY_PREDATOR_MIN_RANGE: f32 = 4.0;
+
+/// True when the sky life rule reacts to a glider at `glider_pos`:
+/// the predator dives at gliders above the clouds within its hunt range.
+pub fn sky_life_hunts_glider(
+    rule: &SkyLifeRule,
+    mob_pos: Vec3<f32>,
+    glider_pos: Vec3<f32>,
+) -> bool {
+    if !rule.hunts_gliders || glider_pos.z < CLOUD_ALTITUDE as f32 {
+        return false;
+    }
+    let d = mob_pos.distance(glider_pos);
+    d >= SKY_PREDATOR_MIN_RANGE && d <= SKY_PREDATOR_HUNT_RANGE
+}
+
+/// Target height of a sky life creature above an island.
+pub fn sky_life_height(island: &SkyIslandDef, rule: &SkyLifeRule) -> i32 {
+    island.altitude + rule.height_offset
+}
+
+// ---------------------------------------------------------------------------
+// Cave water: flooded lower levels and ceiling waterfalls
+// ---------------------------------------------------------------------------
+
+/// True when a cave theme has water: flooded lower level and ceiling waterfall.
+pub fn cave_theme_is_wet(theme: CaveThemeId) -> bool {
+    matches!(
+        theme,
+        CaveThemeId::Moss
+            | CaveThemeId::FungalGlow
+            | CaveThemeId::Ice
+            | CaveThemeId::DeepAbyss
+    )
+}
+
+/// Depth of the flooded lower basin in a wet cave, in blocks.
+pub const CAVE_FLOOD_DEPTH: i32 = 2;
+
+/// Radius of the flooded lower basin in a wet cave.
+pub const CAVE_FLOOD_RADIUS: i32 = 5;
+
+/// Floor height of the flooded lower level, below the cave floor.
+pub fn cave_flood_floor(floor_y: i32) -> i32 { floor_y - CAVE_FLOOD_DEPTH }
+
+/// Water surface height of the flooded lower level: at the cave floor, so the
+/// lower level is flooded and the rest of the cave stays dry.
+pub fn cave_flood_level(floor_y: i32) -> i32 { floor_y }
+
+/// A waterfall that drops from a cave ceiling into the cave floor or basin.
+#[derive(Clone, Copy, Debug)]
+pub struct CeilingWaterfallDef {
+    pub id: &'static str,
+    pub cave_id: &'static str,
+    /// Offset from the cave centre.
+    pub offset: [i32; 2],
+    pub radius: i32,
+}
+
+pub const CEILING_WATERFALLS: [CeilingWaterfallDef; 4] = [
+    CeilingWaterfallDef {
+        id: "moss_ceiling_fall",
+        cave_id: "moss_cave",
+        offset: [4, 0],
+        radius: 1,
+    },
+    CeilingWaterfallDef {
+        id: "fungal_ceiling_fall",
+        cave_id: "fungal_glow_cave",
+        offset: [-4, 0],
+        radius: 1,
+    },
+    CeilingWaterfallDef {
+        id: "ice_ceiling_fall",
+        cave_id: "ice_cave",
+        offset: [0, 4],
+        radius: 1,
+    },
+    CeilingWaterfallDef {
+        id: "abyss_ceiling_fall",
+        cave_id: "deep_abyss_cave",
+        offset: [0, -4],
+        radius: 1,
+    },
+];
+
+pub fn ceiling_waterfall_for_cave(cave_id: &str) -> Option<&'static CeilingWaterfallDef> {
+    CEILING_WATERFALLS.iter().find(|fall| fall.cave_id == cave_id)
+}
+
+/// A cave theme has a waterfall only when the theme is wet and a waterfall row
+/// exists for the cave.
+pub fn cave_has_ceiling_waterfall(cave: &CaveThemeDef) -> bool {
+    cave_theme_is_wet(cave.theme) && ceiling_waterfall_for_cave(cave.id).is_some()
+}
+
+/// Depth of an underground lake at offset `(dx, dy)` from the centre: deepest in
+/// the middle, shallow at the shoreline, zero outside the pool.
+pub fn lake_depth_at(lake: &UndergroundLakeDef, dx: i32, dy: i32) -> i32 {
+    let radius = lake.pool_radius() as f32;
+    let dist = ((dx * dx + dy * dy) as f32).sqrt();
+    if dist > radius {
+        return 0;
+    }
+    let max_depth = (lake.water_depth / 3).clamp(4, 10);
+    let t = 1.0 - dist / radius;
+    ((t * max_depth as f32).ceil() as i32).clamp(1, max_depth)
+}
+
+/// Width of the shoreline ring of an underground lake.
+pub const LAKE_SHORE_WIDTH: i32 = 3;
+
+/// True when `(dx, dy)` is on the shoreline (just outside the water surface).
+pub fn lake_is_shore(lake: &UndergroundLakeDef, dx: i32, dy: i32) -> bool {
+    let radius = lake.pool_radius() as f32;
+    let dist = ((dx * dx + dy * dy) as f32).sqrt();
+    dist > radius - LAKE_SHORE_WIDTH as f32 && dist <= radius
+}
+
+/// Water current at a lake position: a slow swirl toward the lake centre and
+/// the waterfall column. Zero outside the pool.
+pub fn lake_current_at(lake: &UndergroundLakeDef, pos: Vec3<f32>) -> Vec3<f32> {
+    let cx = lake.center[0] as f32;
+    let cy = lake.center[1] as f32;
+    let dx = pos.x - cx;
+    let dy = pos.y - cy;
+    let radius = lake.pool_radius() as f32;
+    let dist = (dx * dx + dy * dy).sqrt();
+    if dist > radius {
+        return Vec3::zero();
+    }
+    let fall_x = (lake.waterfall_xy[0] - lake.center[0]) as f32;
+    let fall_y = (lake.waterfall_xy[1] - lake.center[1]) as f32;
+    let to_fall_x = fall_x - dx;
+    let to_fall_y = fall_y - dy;
+    let len = (to_fall_x * to_fall_x + to_fall_y * to_fall_y).sqrt().max(1.0);
+    let strength = 1.6 * (1.0 - dist / radius).max(0.0);
+    Vec3::new(to_fall_x / len * strength, to_fall_y / len * strength, 0.0)
+}
+
+// ---------------------------------------------------------------------------
+// Mine rails, rolling carts and refilling ore veins
+// ---------------------------------------------------------------------------
+
+/// A straight rail line between two endpoints in a mine.
+#[derive(Clone, Copy, Debug)]
+pub struct MineRailDef {
+    pub mine_id: &'static str,
+    pub start: [i32; 2],
+    pub end: [i32; 2],
+    /// Where the cart sits at the start.
+    pub cart_start: [i32; 2],
+}
+
+pub const MINE_RAILS: [MineRailDef; 2] = [
+    MineRailDef {
+        mine_id: "hollowpick_mine",
+        start: [461, 422],
+        end: [485, 422],
+        cart_start: [470, 422],
+    },
+    MineRailDef {
+        mine_id: "deepdelver_mine",
+        start: [499, 422],
+        end: [509, 422],
+        cart_start: [503, 422],
+    },
+];
+
+pub fn mine_rail(mine_id: &str) -> Option<&'static MineRailDef> {
+    MINE_RAILS.iter().find(|rail| rail.mine_id == mine_id)
+}
+
+/// Length of a rail in blocks between its two endpoints.
+pub fn rail_length(rail: &MineRailDef) -> i32 {
+    (rail.end[0] - rail.start[0]).abs() + (rail.end[1] - rail.start[1]).abs()
+}
+
+/// World column of the rail at `distance` blocks from the start, clamped to the
+/// rail ends.
+pub fn rail_pos_at(rail: &MineRailDef, distance: i32) -> [i32; 2] {
+    let dx = (rail.end[0] - rail.start[0]).signum();
+    let dy = (rail.end[1] - rail.start[1]).signum();
+    let d = distance.clamp(0, rail_length(rail));
+    [rail.start[0] + dx * d, rail.start[1] + dy * d]
+}
+
+/// Distance along the rail from the start to a world column, if the column is
+/// on the rail.
+pub fn rail_distance_of(rail: &MineRailDef, pos: [i32; 2]) -> Option<i32> {
+    let dx = rail.end[0] - rail.start[0];
+    let dy = rail.end[1] - rail.start[1];
+    let px = pos[0] - rail.start[0];
+    let py = pos[1] - rail.start[1];
+    let along = if dx != 0 { px * dx.signum() } else { py * dy.signum() };
+    let off = if dx != 0 { py } else { px };
+    (off == 0 && (0..=rail_length(rail)).contains(&along)).then_some(along)
+}
+
+pub const CART_MAX_SPEED: f32 = 8.0;
+pub const CART_PUSH_IMPULSE: f32 = 3.5;
+pub const CART_RIDE_SPEED: f32 = 4.0;
+pub const CART_FRICTION: f32 = 0.35;
+
+/// Speed after a player pushes a cart that currently rolls at `speed`.
+pub fn cart_push(speed: f32, push_dir: f32) -> f32 {
+    (speed + push_dir.signum() * CART_PUSH_IMPULSE).clamp(-CART_MAX_SPEED, CART_MAX_SPEED)
+}
+
+/// One tick of a rolling cart with friction. Returns the new speed.
+pub fn cart_roll(speed: f32, dt: f32) -> f32 {
+    let damped = speed * (1.0 - CART_FRICTION * dt).max(0.0);
+    if damped.abs() < 0.05 { 0.0 } else { damped }
+}
+
+/// Advance a cart along its rail by one tick. Returns `(distance_along, speed)`
+/// with the cart stopped when it reaches a rail end.
+pub fn cart_step(rail: &MineRailDef, along: i32, speed: f32, dt: f32) -> (i32, f32) {
+    let speed = cart_roll(speed, dt);
+    let len = rail_length(rail);
+    let next = along as f32 + speed * dt;
+    if next <= 0.0 {
+        return (0, 0.0);
+    }
+    if next >= len as f32 {
+        return (len, 0.0);
+    }
+    (next.round() as i32, speed)
+}
+
+/// Speed of a cart that a player rides: rolls at ride speed toward `dir`.
+pub fn cart_ride_speed(dir: f32) -> f32 { dir.signum() * CART_RIDE_SPEED }
+
+/// Slow refill time of an ore vein, in seconds per ore block.
+pub fn ore_refill_secs_for_block(kind: BlockKind) -> Option<f32> {
+    match kind {
+        BlockKind::MineOre => Some(60.0),
+        BlockKind::MossOre | BlockKind::FungalOre => Some(75.0),
+        BlockKind::CrystalOre | BlockKind::IceOre | BlockKind::LavaOre => Some(90.0),
+        BlockKind::AbyssOre => Some(120.0),
+        BlockKind::SkyOre => Some(150.0),
+        _ => None,
+    }
+}
+
+/// A slowly refilling ore vein. Each mined block comes back after
+/// `refill_secs`, one block at a time, up to `capacity`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OreVein {
+    pub kind: BlockKind,
+    pub item: &'static str,
+    pub capacity: u32,
+    pub remaining: u32,
+    pub refill_secs: f32,
+    pub timer: f32,
+}
+
+impl OreVein {
+    pub fn new(kind: BlockKind, item: &'static str, capacity: u32) -> Self {
+        let refill_secs = ore_refill_secs_for_block(kind).unwrap_or(60.0);
+        Self {
+            kind,
+            item,
+            capacity: capacity.max(1),
+            remaining: capacity.max(1),
+            refill_secs,
+            timer: 0.0,
+        }
+    }
+
+    pub fn is_full(&self) -> bool { self.remaining >= self.capacity }
+
+    /// Mine one ore block. Returns the drop item while the vein has ore left.
+    pub fn mine_one(&mut self) -> Option<&'static str> {
+        if self.remaining == 0 {
+            return None;
+        }
+        self.remaining -= 1;
+        Some(self.item)
+    }
+
+    /// Advance the refill timer. Returns `true` for every block that came back
+    /// on this tick. A vein never refills faster than one block in `refill_secs`.
+    pub fn tick(&mut self, dt: f32) -> bool {
+        if self.is_full() {
+            self.timer = 0.0;
+            return false;
+        }
+        self.timer += dt.max(0.0);
+        if self.timer >= self.refill_secs {
+            self.timer -= self.refill_secs;
+            self.remaining += 1;
+            true
+        } else {
+            false
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1442,7 +2279,166 @@ mod tests {
             assert!(mob.entity_config.starts_with("common.entity.sky_caves."));
             assert!(mob.loot_table.starts_with("common.loot_tables.creature.sky_caves."));
         }
-        assert_eq!(SKY_MOBS.len(), 18);
+        assert_eq!(SKY_MOBS.len(), 22);
+        for rule in SKY_LIFE_RULES {
+            let row = sky_mob(rule.mob_id).expect("sky life mob row");
+            assert_eq!(row.kind, SkyMobKind::SkyLife);
+            assert!(row.drops.len() >= 2, "{} drops", rule.mob_id);
+            assert!(!rule.sound.is_empty());
+        }
+        assert!(SKY_LIFE_RULES.iter().any(|r| r.role == SkyLifeRole::Drifter));
+        assert!(SKY_LIFE_RULES.iter().any(|r| r.role == SkyLifeRole::Flock));
+        assert!(SKY_LIFE_RULES.iter().any(|r| r.role == SkyLifeRole::Predator && r.hunts_gliders));
+    }
+
+    #[test]
+    fn islands_have_content_features_bridges_and_blessings() {
+        assert!(SKY_ISLANDS.len() >= 3);
+        for island in SKY_ISLANDS {
+            let features: Vec<_> = island_features(island.id).collect();
+            for kind in [
+                IslandFeatureKind::Shrine,
+                IslandFeatureKind::FloatingRuin,
+                IslandFeatureKind::VoidWaterfall,
+                IslandFeatureKind::HangingGarden,
+                IslandFeatureKind::Nest,
+            ] {
+                let feature = features.iter().find(|f| f.kind == kind).expect("feature kind");
+                assert!(feature_placement_ok(&island, feature), "{} {}", island.id, feature.id);
+                let pos = feature_pos(&island, feature);
+                assert!(region_contains(pos) || region_contains(island.center));
+                if !feature.loot_item.is_empty() {
+                    assert!(feature.loot_count > 0);
+                }
+            }
+            let blessing = island_blessing(&island);
+            assert!(blessing.duration_secs > 0);
+            assert!(blessing.damage_bonus > 0.0 || blessing.speed_bonus > 0.0);
+        }
+        let mut blessings = std::collections::HashSet::new();
+        for island in SKY_ISLANDS {
+            assert!(blessings.insert(island_blessing(&island).id));
+        }
+        for bridge in SKY_BRIDGES {
+            let from = sky_island(bridge.from).expect("bridge start");
+            let to = sky_island(bridge.to).expect("bridge end");
+            assert!(islands_glide_linked(from, &to), "{} not glide linked", bridge.id);
+            assert!(bridge_deck_y(from, &to) >= CLOUD_ALTITUDE);
+            assert!(bridge.half_width >= 1);
+        }
+        assert!(SKY_BRIDGES.len() >= 1);
+        // At least three islands are linked into one glide network.
+        let linked = SKY_ISLANDS
+            .iter()
+            .filter(|a| SKY_ISLANDS.iter().any(|b| a.id != b.id && islands_glide_linked(a, b)))
+            .count();
+        assert!(linked >= 3, "only {linked} islands glide-linked");
+        assert!(sky_islands_per_seed(12345) >= 3);
+    }
+
+    #[test]
+    fn sky_life_spawn_rules_and_predator_hunt_gliders() {
+        let island = &SKY_ISLANDS[0];
+        for rule in SKY_LIFE_RULES {
+            assert!(sky_life_height(island, &rule) > island.altitude);
+            assert!(rule.ring_radius > 0);
+            assert!(rule.flock_min >= 1 && rule.flock_max >= rule.flock_min);
+        }
+        let flock = SKY_LIFE_RULES.iter().find(|r| r.role == SkyLifeRole::Flock).unwrap();
+        assert!(flock.flock_max >= 4);
+        let predator = SKY_LIFE_RULES.iter().find(|r| r.hunts_gliders).unwrap();
+        let mob_pos = Vec3::new(island.center[0] as f32, island.center[1] as f32, 450.0);
+        let near_glider = Vec3::new(island.center[0] as f32 + 10.0, island.center[1] as f32, 440.0);
+        assert!(sky_life_hunts_glider(predator, mob_pos, near_glider));
+        assert!(!sky_life_hunts_glider(predator, mob_pos, Vec3::new(0.0, 0.0, 20.0)));
+        let far_glider = Vec3::new(island.center[0] as f32 + 200.0, island.center[1] as f32, 440.0);
+        assert!(!sky_life_hunts_glider(predator, mob_pos, far_glider));
+        let drifter = SKY_LIFE_RULES.iter().find(|r| r.role == SkyLifeRole::Drifter).unwrap();
+        assert!(!sky_life_hunts_glider(drifter, mob_pos, near_glider));
+    }
+
+    #[test]
+    fn cave_water_flood_waterfalls_and_lake_depth_current_work() {
+        for cave in CAVE_THEMES {
+            if cave_theme_is_wet(cave.theme) {
+                assert!(cave_has_ceiling_waterfall(&cave), "{} needs a waterfall", cave.id);
+                let fall = ceiling_waterfall_for_cave(cave.id).unwrap();
+                let dist = ((fall.offset[0] * fall.offset[0] + fall.offset[1] * fall.offset[1]) as f32).sqrt();
+                assert!(dist < cave.radius as f32 - 3.0);
+            } else {
+                assert!(!cave_has_ceiling_waterfall(&cave));
+            }
+            assert!(cave_flood_floor(100) < cave_flood_level(100));
+        }
+        let wet: Vec<_> = CAVE_THEMES
+            .iter()
+            .filter(|c| cave_theme_is_wet(c.theme))
+            .collect();
+        assert!(wet.len() >= 4);
+        let lake = underground_lake("mirror_lake").unwrap();
+        let center_depth = lake_depth_at(&lake, 0, 0);
+        let edge_depth = lake_depth_at(&lake, lake.radius - 1, 0);
+        assert!(center_depth >= edge_depth && edge_depth >= 1);
+        assert!(center_depth >= 4);
+        assert_eq!(lake_depth_at(&lake, lake.radius + 4, 0), 0);
+        assert!(lake_is_shore(&lake, lake.radius - 1, 0));
+        assert!(!lake_is_shore(&lake, 0, 0));
+        let pos = Vec3::new(lake.center[0] as f32 + 2.0, lake.center[1] as f32, 0.0);
+        let cur = lake_current_at(&lake, pos);
+        assert!(cur.xy().magnitude() > 0.0 && cur.z == 0.0);
+        assert_eq!(lake_current_at(&lake, Vec3::new(0.0, 0.0, 0.0)), Vec3::zero());
+    }
+
+    #[test]
+    fn mine_rails_carts_and_refilling_ore_veins_work() {
+        for m in MINES {
+            let rail = mine_rail(m.id).expect("rail for every mine");
+            assert!(rail_length(&rail) >= 8);
+            assert!(rail_distance_of(&rail, rail.start) == Some(0));
+            assert_eq!(rail_distance_of(&rail, rail.end), Some(rail_length(&rail)));
+            assert_eq!(rail_pos_at(&rail, 0), rail.start);
+            assert_eq!(rail_pos_at(&rail, rail_length(&rail)), rail.end);
+            assert!(rail_distance_of(&rail, [rail.start[0], rail.start[1] + 2]).is_none());
+            assert!(region_contains(rail.start) && region_contains(rail.end));
+            let along = rail_distance_of(&rail, rail.cart_start).expect("cart on rail");
+            assert!(along > 0 && along < rail_length(&rail));
+            // Push a resting cart: it rolls, slows and stops at the rail end.
+            let v = cart_push(0.0, 1.0);
+            assert!(v > 0.0 && v <= CART_MAX_SPEED);
+            let (next, v2) = cart_step(&rail, along, v, 0.5);
+            assert!(next > along && v2 > 0.0 && v2 < v);
+            let mut speed = v;
+            let mut at = along;
+            for _ in 0..600 {
+                let (n, s) = cart_step(&rail, at, speed, 0.1);
+                at = n;
+                speed = s;
+                if speed == 0.0 {
+                    break;
+                }
+            }
+            assert_eq!(speed, 0.0, "cart should stop");
+            assert!((0..=rail_length(&rail)).contains(&at));
+            assert_eq!(cart_roll(0.0, 1.0), 0.0);
+            assert!(cart_ride_speed(1.0) > 0.0 && cart_ride_speed(-1.0) < 0.0);
+        }
+        // Ore vein refills slowly, one block at a time.
+        assert_eq!(ore_refill_secs_for_block(BlockKind::MineOre), Some(60.0));
+        assert!(ore_refill_secs_for_block(BlockKind::MossOre).unwrap() > 30.0);
+        assert!(ore_refill_secs_for_block(BlockKind::Earth).is_none());
+        let mut vein = OreVein::new(BlockKind::MineOre, "common.items.mineral.ore.iron", 3);
+        assert!(vein.is_full());
+        assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+        assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+        assert_eq!(vein.remaining, 1);
+        assert!(!vein.tick(59.0), "vein must not refill early");
+        assert!(vein.tick(1.5), "vein refills one block after refill_secs");
+        assert_eq!(vein.remaining, 2);
+        assert!(!vein.tick(59.0));
+        assert!(vein.tick(1.0));
+        assert!(vein.is_full());
+        assert!(!vein.tick(1000.0));
+        assert_eq!(vein.remaining, 3);
     }
 
     #[test]

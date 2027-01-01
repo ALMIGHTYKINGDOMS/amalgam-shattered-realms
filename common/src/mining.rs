@@ -383,8 +383,14 @@ pub fn profile_for_block(block: &Block) -> MiningProfile {
         }
         BlockKind::Sand | BlockKind::Snow | BlockKind::ArtSnow => MiningMaterial::Sand,
         BlockKind::Wood => MiningMaterial::Wood,
-        BlockKind::Ice | BlockKind::IceStone | BlockKind::GlowingCrystal => MiningMaterial::Glass,
-        BlockKind::GlowingFungus => MiningMaterial::Grass,
+        BlockKind::Ice
+        | BlockKind::IceStone
+        | BlockKind::GlowingCrystal
+        | BlockKind::CrystalLight
+        | BlockKind::IceLight => MiningMaterial::Glass,
+        BlockKind::GlowingFungus
+        | BlockKind::MossLight
+        | BlockKind::FungalLight => MiningMaterial::Grass,
         BlockKind::MineRail | BlockKind::Minecart => MiningMaterial::Metal,
         BlockKind::Rock
         | BlockKind::WeakRock
@@ -406,6 +412,9 @@ pub fn profile_for_block(block: &Block) -> MiningProfile {
         | BlockKind::IceOre
         | BlockKind::LavaOre
         | BlockKind::AbyssOre
+        | BlockKind::LavaLight
+        | BlockKind::AbyssLight
+        | BlockKind::MineOre
         | BlockKind::Misc
         | BlockKind::Air
         | BlockKind::Water

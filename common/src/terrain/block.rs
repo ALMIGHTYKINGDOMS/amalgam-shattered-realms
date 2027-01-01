@@ -102,6 +102,20 @@ make_case_elim!(
         MineRail = 0x63,
         /// Minecart on the rails.
         Minecart = 0x64,
+        /// Moss cave light block.
+        MossLight = 0x65,
+        /// Crystal cave light block.
+        CrystalLight = 0x66,
+        /// Fungal glow cave light block.
+        FungalLight = 0x67,
+        /// Ice cave light block.
+        IceLight = 0x68,
+        /// Lava cave light block.
+        LavaLight = 0x69,
+        /// Deep abyss cave light block.
+        AbyssLight = 0x6A,
+        /// Mine ore vein block.
+        MineOre = 0x6B,
         // Covers all other cases (we sometimes have bizarrely coloured misc blocks, and also we
         // often want to experiment with new kinds of block without allocating them a
         // dedicated block kind.
@@ -473,9 +487,14 @@ impl Block {
                 crate::realm_blocks::glow_for_block(*self)?
             },
             BlockKind::RuneStone => crate::realm_portals::glow_for_block(*self)?,
-            BlockKind::GlowingCrystal | BlockKind::GlowingFungus => {
-                crate::sky_caves::glow_for_block(*self)?
-            },
+            BlockKind::GlowingCrystal
+            | BlockKind::GlowingFungus
+            | BlockKind::MossLight
+            | BlockKind::CrystalLight
+            | BlockKind::FungalLight
+            | BlockKind::IceLight
+            | BlockKind::LavaLight
+            | BlockKind::AbyssLight => crate::sky_caves::glow_for_block(*self)?,
             _ => match self.get_sprite()? {
                 SpriteKind::StreetLamp | SpriteKind::StreetLampTall | SpriteKind::BonfireMLit => 24,
                 SpriteKind::Ember | SpriteKind::FireBlock | SpriteKind::Seamforge => 20,
@@ -748,6 +767,13 @@ impl Block {
             | BlockKind::AbyssStone
             | BlockKind::GlowingCrystal
             | BlockKind::GlowingFungus
+            | BlockKind::MossLight
+            | BlockKind::CrystalLight
+            | BlockKind::FungalLight
+            | BlockKind::IceLight
+            | BlockKind::LavaLight
+            | BlockKind::AbyssLight
+            | BlockKind::MineOre
             | BlockKind::SkyOre
             | BlockKind::MossOre
             | BlockKind::CrystalOre
