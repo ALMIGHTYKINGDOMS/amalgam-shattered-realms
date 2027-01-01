@@ -153,7 +153,7 @@ impl ServerEvent for NpcInteractEvent {
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
-        ReadExpect<'a, crate::sys::villagers::VillagerStore>,
+        WriteExpect<'a, crate::sys::villagers::VillagerStore>,
         WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
         WriteStorage<'a, comp::Inventory>,
         WriteStorage<'a, comp::InventoryUpdateBuffer>,
@@ -168,7 +168,7 @@ impl ServerEvent for NpcInteractEvent {
             mut agents,
             positions,
             uids,
-            villagers,
+            mut villagers,
             mut story,
             mut inventories,
             mut inventory_update_buffers,
@@ -192,7 +192,7 @@ impl ServerEvent for NpcInteractEvent {
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
                 && let Some(default_line) = villagers.talk_line(npc_entity)
             {
-                let line = if let Some(villager) = villagers.villager_for_entity(npc_entity)
+                let mut line = if let Some(villager) = villagers.villager_for_entity(npc_entity)
                     && villager.realm == common::villagers::RealmStyle::Hearthwake
                     && let Some(interactor_uid) = uids.get(interactor).copied()
                 {
@@ -236,6 +236,22 @@ impl ServerEvent for NpcInteractEvent {
                 } else {
                     default_line
                 };
+                // Hearthwake taverns and hearth kitchens buy cooked realm meals.
+                if let Some(mut inventory) = inventories.get_mut(interactor) {
+                    if let Some((sold, coins)) = villagers.sell_cooked_meals_to_player(
+                        npc_entity,
+                        &mut inventory,
+                        &ability_map,
+                        &msm,
+                    ) {
+                        line = format!(
+                            "{line} I bought {sold} cooked meals for {coins} coins."
+                        );
+                        if let Some(buffer) = inventory_update_buffers.get_mut(interactor) {
+                            buffer.push(InventoryUpdateEvent::Swapped);
+                        }
+                    }
+                }
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
                     msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),
