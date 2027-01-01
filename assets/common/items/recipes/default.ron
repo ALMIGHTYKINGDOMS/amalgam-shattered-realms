@@ -80,6 +80,7 @@ ItemDef(
             "block_wall_segment",
             "block_gate",
             "block_fishing_dock",
+            "block_shipyard",
             "block_grain_farm",
             "block_orchard",
             "block_windmill",

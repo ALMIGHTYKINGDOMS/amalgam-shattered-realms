@@ -4081,6 +4081,16 @@
         ],
         craft_sprite: Some(CraftingBench),
     ),
+    "block_shipyard": (
+        output: ("common.items.blocks.shipyard", 1),
+        inputs: [
+            (Item("common.items.blocks.stone"), 8, false),
+            (Item("common.items.log.wood"), 12, false),
+            (Item("common.items.mineral.ingot.iron"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
+        craft_sprite: Some(CarpenterTable),
+    ),
     "block_grain_farm": (
         output: ("common.items.blocks.grain_farm", 1),
         inputs: [

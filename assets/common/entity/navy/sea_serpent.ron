@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Translate("name-custom-navy-sea-serpent"),
+    body: RandomWith("sea_crocodile"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.navy.sea_serpent"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

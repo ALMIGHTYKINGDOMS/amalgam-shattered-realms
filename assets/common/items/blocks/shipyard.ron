@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Shipyard",
+    legacy_description: "A harbour shipyard. Build sloops, trade cogs and warships here.",
+    kind: Block((
+        block: (kind: Wood, data: (90, 110, 100)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

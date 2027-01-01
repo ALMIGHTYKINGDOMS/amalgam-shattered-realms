@@ -22,6 +22,18 @@ sprite-wood-item-wood = Wood Logs
 sprite-crafting_ing-abyssal_heart = Abyssal Heart
     .desc = Source of Dagons Power.
 
+sprite-navy-crew_relic = Crew Relic
+    .desc = The Pirate King's oath-iron. It hums with the loyalty of every crew he broke.
+
+sprite-navy-ghost_sails = Ghost Sails
+    .desc = Tattered sailcloth that still carries the cold of the fog.
+
+sprite-navy-mermaid_pearl = Mermaid Pearl
+    .desc = A pearl that sings softly when held near moving water.
+
+sprite-navy-serpent_fang = Sea Serpent Fang
+    .desc = A curved fang from a deep-water serpent. It never dries.
+
 sprite-crafting_ing-bowl = Bowl
     .desc = A simple bowl for preparing meals.
 

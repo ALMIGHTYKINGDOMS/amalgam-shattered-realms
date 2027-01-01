@@ -198,6 +198,18 @@ name-custom-village-dummy =
     .neut = Training Dummy
 
 
+## Navy and pirate NPCs
+name-custom-navy-mermaid =
+    .fem = Mermaid
+    .masc = Mermaid
+name-custom-navy-sea-serpent =
+    .neut = Sea Serpent
+name-custom-navy-ghost_ship =
+    .neut = Ghost Ship
+name-custom-navy-pirate_king =
+    .fem = Pirate King
+    .masc = Pirate King
+
 ## Spot NPCs
 name-custom-spot-grim_salvager =
     .fem = Grim Salvager

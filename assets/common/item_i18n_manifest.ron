@@ -113,6 +113,21 @@ map: {
             "common.items.blocks.bathhouse",
         ): "common-items-blocks-bathhouse",
         Simple(
+            "common.items.blocks.shipyard",
+        ): "common-items-blocks-shipyard",
+        Simple(
+            "common.items.navy.crew_relic",
+        ): "sprite-navy-crew_relic",
+        Simple(
+            "common.items.navy.ghost_sails",
+        ): "sprite-navy-ghost_sails",
+        Simple(
+            "common.items.navy.mermaid_pearl",
+        ): "sprite-navy-mermaid_pearl",
+        Simple(
+            "common.items.navy.serpent_fang",
+        ): "sprite-navy-serpent_fang",
+        Simple(
             "common.items.blocks.seamforge",
         ): "common-items-blocks-seamforge",
         Simple(
