@@ -27,6 +27,7 @@ pub mod shared_server_config;
 pub mod uid;
 
 pub mod astar;
+pub mod boss_fight;
 pub mod bosses;
 pub mod delves;
 pub mod realm_content;
