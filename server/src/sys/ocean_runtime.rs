@@ -8,6 +8,7 @@ use common::{
     comp::{self, ChatType, Content, InventoryUpdateEvent, Item, Player},
     event::{CreateNpcEvent, EventBus},
     generation::EntityInfo,
+    ocean_depths,
     ocean_fishing::{self, Catch, CatchContext},
     ocean_trench,
     ocean_weather::{self, SeaWeather, TsunamiFront},
@@ -108,18 +109,24 @@ fn record_catch(
         return false;
     }
     let runtime = state.player_mut(uid);
-    if runtime.trophies.record(catch) {
-        let best = runtime
-            .trophies
-            .best(&catch.species)
-            .map(|c| c.weight_kg)
-            .unwrap_or(catch.weight_kg);
+    let new_record = runtime.trophies.record(catch);
+    let best = runtime
+        .trophies
+        .best(&catch.species)
+        .map(|c| c.weight_kg)
+        .unwrap_or(catch.weight_kg);
+    let levels = runtime.skill.add_xp(ocean_depths::catch_xp(catch));
+    let new_level = runtime.skill.level;
+    if new_record {
         send(
             clients.get(entity),
-            format!(
-                "New trophy record for {}: {:.1} kg",
-                name, best
-            ),
+            format!("New trophy record for {}: {:.1} kg", name, best),
+        );
+    }
+    if levels > 0 {
+        send(
+            clients.get(entity),
+            format!("Fishing skill up! You are now level {}.", new_level),
         );
     }
     state.save();
@@ -327,8 +334,9 @@ impl<'a> System<'a> for Sys {
                     weather_intensity: intensity,
                     tide,
                 };
+                let skill = state_ref.player(uid).map(|p| p.skill).unwrap_or_default();
                 let mut rng = rand::rng();
-                if let Some(entry) = ocean_fishing::roll_catch(ctx, rng.random()) {
+                if let Some(entry) = ocean_depths::roll_skill_catch(ctx, skill, cast.rod, cast.bait, rng.random()) {
                     let catch = ocean_fishing::make_catch(&entry, rng.random());
                     record_catch(
                         state_ref,
@@ -440,13 +448,74 @@ impl<'a> System<'a> for Sys {
                 }
             }
 
+            // Sea dangers: whirlpools, fog ghost lights, sirens and raid alarms.
+            let wp_drag = ocean_depths::whirlpool_drag(p, now as f32);
+            if wp_drag != Vec3::zero()
+                && let Some(vel) = velocities.get_mut(entity)
+            {
+                vel.0 += wp_drag * dt;
+            }
+            let fog = ocean_depths::fog_bank_at(p.xy(), now as f32);
+            let siren = ocean_depths::siren_lure(p, now as f32);
+            let resist_until = state_ref
+                .player(uid)
+                .map(|p| p.siren_resist_until)
+                .unwrap_or(0.0);
+            let resisting = now < resist_until;
+            if let Some((dir, strength)) = siren
+                && !resisting
+                && let Some(vel) = velocities.get_mut(entity)
+            {
+                vel.0 += ocean_depths::apply_siren_lure(dir, strength, false, dt);
+            }
+            let day = ((now / 600.0).floor() as u32) + 1;
+            let raid = ocean_depths::raid_for_day(day);
+            let near_raid_village = raid.is_some_and(|r| {
+                world.fishing_villages().iter().any(|v| {
+                    v.village_index == r.village_index
+                        && Vec2::new(v.wpos.x as f32, v.wpos.y as f32).distance(p.xy()) < 140.0
+                })
+            });
+            let should_warn = state_ref
+                .player(uid)
+                .and_then(|p| p.last_fog_msg)
+                .is_none_or(|t| now - t > 18.0);
+            let warning = if let Some((_, strength)) = siren {
+                if resisting {
+                    Some(format!("You resist the siren song (strength {:.2}).", strength))
+                } else {
+                    Some("A siren song pulls you off course! Use /resist to fight it.".to_string())
+                }
+            } else if let Some(bank) = fog {
+                let lights = ocean_depths::ghost_lights(&bank, now as f32);
+                Some(format!(
+                    "A fog bank closes in (density {:.2}). {} ghost lights dance near {:.0}, {:.0}.",
+                    bank.density,
+                    lights.len(),
+                    lights[0].x,
+                    lights[0].y
+                ))
+            } else if near_raid_village {
+                let r = raid.expect("raid checked");
+                Some(format!(
+                    "Raiders are attacking the village! Wave {}. Use /defend to help.",
+                    r.wave
+                ))
+            } else {
+                None
+            };
+            if should_warn
+                && let Some(msg) = warning
+            {
+                send(clients.get(entity), msg);
+                state_ref.player_mut(uid).last_fog_msg = Some(now);
+            }
             // Keep a dive marker position fresh for other systems.
             let runtime = state_ref.player_mut(uid);
             runtime.last_pos = Some(p);
         }
 
-        // Dynamic trench life: if a player is in a deep trench chunk with no
-        // trench creatures nearby, spawn one from the shared life table.
+        // Dynamic trench and cave life: spawn from the shared life table.
         state_ref.trench_spawn_timer -= dt;
         if state_ref.trench_spawn_timer <= 0.0 {
             state_ref.trench_spawn_timer = 8.0;
@@ -455,28 +524,38 @@ impl<'a> System<'a> for Sys {
                 .map(|(_, uid, pos)| (pos.0, *uid))
                 .collect();
             for (p, _) in player_data {
-                let Some((water_pos, depth, _)) = ocean_fishing::nearby_sea_water(&terrain, p) else {
+                let Some((water_pos, depth, zone)) = ocean_fishing::nearby_sea_water(&terrain, p) else {
                     continue;
                 };
-                if depth < ocean_trench::TRENCH_MIN_DEPTH {
+                let chunk_pos = Vec2::new(water_pos.x.div_euclid(32), water_pos.y.div_euclid(32));
+                let temp = if zone == "polar" { -0.8 } else { 0.15 };
+                let life_ids: Vec<&'static str> = if let Some(kind) = ocean_depths::cave_for_chunk(chunk_pos, depth, temp) {
+                    kind.life().to_vec()
+                } else if depth >= ocean_trench::TRENCH_MIN_DEPTH {
+                    ocean_trench::trench_for_chunk(chunk_pos, depth, 0.2)
+                        .map(|s| s.life)
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                if life_ids.is_empty() {
                     continue;
                 }
-                let chunk_pos = Vec2::new(water_pos.x.div_euclid(32), water_pos.y.div_euclid(32));
-                let Some(site) = ocean_trench::trench_for_chunk(chunk_pos, depth, 0.2) else {
-                    continue;
-                };
                 let already: Vec<(String, Vec3<f32>)> = (&positions, &stats)
                     .join()
                     .filter_map(|(pos, stats)| {
                         stats
                             .overworld_art
                             .as_deref()
-                            .filter(|id| ocean_trench::TRENCH_LIFE.contains(id))
+                            .filter(|id| {
+                                ocean_trench::TRENCH_LIFE.contains(id)
+                                    || ocean_depths::CaveKind::ALL.iter().any(|k| k.life().contains(id))
+                            })
                             .map(|id| (id.to_owned(), pos.0))
                     })
                     .collect();
                 let mut rng = rand::rng();
-                for id in &site.life {
+                for id in &life_ids {
                     if already
                         .iter()
                         .any(|(mid, mpos)| mid == id && mpos.distance(p) <= 48.0)

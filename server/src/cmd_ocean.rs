@@ -10,8 +10,10 @@ use common::{
         },
     },
     ocean::{self, VaultOutcome},
+    ocean_depths::{self, BaitKind, RodTier},
     ocean_fishing::{self, Catch, NetState, OCEAN_COOKING_RECIPES},
     ocean_trench,
+    ocean_villages,
     ocean_weather,
     resources::ProgramTime,
     uid::Uid,
@@ -166,6 +168,31 @@ fn give_item(server: &mut Server, target: specs::Entity, id: &str, amount: u32) 
     ok
 }
 
+fn consume_item(server: &mut Server, target: specs::Entity, id: &str, amount: u32) -> bool {
+    let (ability_map, msm) = {
+        let ecs = server.state.ecs();
+        (
+            (&*ecs.read_resource::<AbilityMap>()).clone(),
+            (&*ecs.read_resource::<MaterialStatManifest>()).clone(),
+        )
+    };
+    let mut storages = server.state.ecs_mut().write_storage::<Inventory>();
+    let Some(mut inv) = storages.get_mut(target) else {
+        return false;
+    };
+    take_items(&mut inv, id, amount, &ability_map, &msm)
+}
+
+fn best_rod(inv: &Inventory) -> Option<RodTier> {
+    RodTier::ALL
+        .into_iter()
+        .rev()
+        .find(|rod| has_item(inv, rod.item_id()))
+        .or_else(|| {
+            has_item(inv, "common.items.weapons.tool.fishing_rod").then_some(RodTier::Basic)
+        })
+}
+
 fn record_and_give(server: &mut Server, client: specs::Entity, target: specs::Entity, catch: Catch) {
     let uid = match uid_of(server, target) {
         Ok(uid) => uid,
@@ -182,15 +209,25 @@ fn record_and_give(server: &mut Server, client: specs::Entity, target: specs::En
         format!("Caught {} {:.1} kg", name, catch.weight_kg)
     };
     reply(server, client, msg);
-    let new_record = {
+    let (new_record, levels_gained, new_level) = {
         let mut state = server
             .state
             .ecs_mut()
             .write_resource::<OceanState>();
-        let new_record = state.player_mut(uid).trophies.record(&catch);
+        let runtime = state.player_mut(uid);
+        let new_record = runtime.trophies.record(&catch);
+        let levels_gained = runtime.skill.add_xp(ocean_depths::catch_xp(&catch));
+        let new_level = runtime.skill.level;
         state.save();
-        new_record
+        (new_record, levels_gained, new_level)
     };
+    if levels_gained > 0 {
+        reply(
+            server,
+            client,
+            format!("Fishing skill up! You are now level {}.", new_level),
+        );
+    }
     if new_record {
         reply(
             server,
@@ -204,7 +241,7 @@ pub fn handle_fish(
     server: &mut Server,
     client: specs::Entity,
     target: specs::Entity,
-    _args: Vec<String>,
+    args: Vec<String>,
     _action: &ServerChatCommand,
 ) -> CmdResult<()> {
     let uid = uid_of(server, target)?;
@@ -228,6 +265,44 @@ pub fn handle_fish(
     if depth < 1.0 {
         return Err(Content::Plain("The water is too shallow to fish here.".to_string()));
     }
+    let (rod, bait) = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        let inv = inventories
+            .get(target)
+            .ok_or_else(|| Content::Plain("No inventory.".to_string()))?;
+        let rod = best_rod(inv).ok_or_else(|| {
+            Content::Plain("You need a fishing rod. Craft a basic rod or use a fishing rod.".to_string())
+        })?;
+        let requested = args.first().map(|s| s.to_ascii_lowercase());
+        let bait = match requested.as_deref() {
+            None | Some("none") => BaitKind::None,
+            Some(name) => {
+                let kind = match name {
+                    "worm" => BaitKind::Worm,
+                    "glow" => BaitKind::Glow,
+                    "storm" => BaitKind::Storm,
+                    _ => {
+                        return Err(Content::Plain(format!(
+                            "Unknown bait '{}'. Use worm, glow, storm or none.",
+                            name
+                        )));
+                    }
+                };
+                if !has_item(inv, kind.item_id().unwrap_or("")) {
+                    return Err(Content::Plain(format!(
+                        "You have no {} in your inventory.",
+                        kind.name()
+                    )));
+                }
+                kind
+            }
+        };
+        (rod, bait)
+    };
+    if let Some(bait_id) = bait.item_id() {
+        consume_item(server, target, bait_id, 1);
+    }
     {
         let mut state = server
             .state
@@ -237,16 +312,20 @@ pub fn handle_fish(
             ready_at: now + 2.0,
             zone,
             depth,
+            rod,
+            bait,
         });
     }
     reply(
         server,
         client,
         format!(
-            "Cast your line into the {} water ({:.0} blocks deep at {}). Wait for the bite...",
+            "Cast your line into the {} water ({:.0} blocks deep at {}) with {} and {}. Wait for the bite...",
             zone.replace('_', " "),
             depth,
-            water_pos
+            water_pos,
+            rod.name(),
+            bait.name()
         ),
     );
     Ok(())
@@ -798,4 +877,543 @@ pub fn handle_use(
 #[allow(dead_code)]
 fn _unused_vault_state(server: &mut Server, key: &str, layout: &ocean::SunkenCityLayout) {
     let _ = city_vault_state(server, key, layout);
+}
+
+fn game_day(server: &Server) -> u32 {
+    ((server.state().get_program_time() / 600.0).floor() as u32).max(0) + 1
+}
+
+fn nearest_village(server: &Server, pos: Vec3<f32>) -> Option<(usize, Vec2<i32>)> {
+    let p = Vec2::new(pos.x, pos.y);
+    server
+        .world()
+        .fishing_villages()
+        .into_iter()
+        .map(|v| {
+            (
+                Vec2::new(v.wpos.x as f32, v.wpos.y as f32).distance(p),
+                v.village_index,
+                v.wpos,
+            )
+        })
+        .filter(|(d, _, _)| *d <= 140.0)
+        .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, idx, wpos)| (idx, wpos))
+}
+
+pub fn handle_skill(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let (skill, rod) = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        let skill = state.player(uid).map(|p| p.skill).unwrap_or_default();
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        let rod = inventories.get(target).and_then(best_rod);
+        (skill, rod)
+    };
+    let next = skill.xp_for_next(skill.level);
+    let rods: Vec<&str> = RodTier::ALL
+        .iter()
+        .filter(|r| skill.level >= r.level_req())
+        .map(|r| r.name())
+        .collect();
+    let leg: Vec<&str> = ocean_depths::LEGENDARY_FISH
+        .iter()
+        .filter(|l| skill.level >= l.level_req)
+        .map(|l| l.name)
+        .collect();
+    reply(
+        server,
+        client,
+        format!(
+            "Fishing level {} ({}), XP {}/{}. Rod in pack: {}. Rods unlocked: {}. Legendary fish unlocked: {}. Rare fish unlock at level 4, epic at level 7.",
+            skill.level,
+            skill.title(),
+            skill.xp,
+            next,
+            rod.map(|r| r.name()).unwrap_or("none"),
+            rods.join(", "),
+            if leg.is_empty() { "none yet".to_string() } else { leg.join(", ") }
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_village(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = pos_of(server, target)?;
+    let Some((idx, _wpos)) = nearest_village(server, pos) else {
+        return Err(Content::Plain("No fishing village within reach.".to_string()));
+    };
+    let day = game_day(server);
+    let def = ocean_villages::villages()
+        .get(idx)
+        .ok_or_else(|| Content::Plain("Unknown fishing village.".to_string()))?;
+    if let Some(query) = args.first() {
+        let q = query.to_ascii_lowercase();
+        let Some(worker) = def.workers.iter().find(|w| {
+            w.id.to_ascii_lowercase().contains(&q)
+                || w.job.label().to_ascii_lowercase().contains(&q)
+                || w.name.to_ascii_lowercase().contains(&q)
+        }) else {
+            return Err(Content::Plain(format!(
+                "No worker matching '{}' at {}.",
+                query, def.name
+            )));
+        };
+        reply(
+            server,
+            client,
+            format!(
+                "{}: {}",
+                worker.name,
+                ocean_depths::worker_dialogue(idx, worker.job, day)
+            ),
+        );
+        return Ok(());
+    }
+    let workers: Vec<String> = def
+        .workers
+        .iter()
+        .map(|w| format!("{} ({})", w.name, w.job.label()))
+        .collect();
+    let prices = ocean_depths::daily_price_report(idx, day)
+        .into_iter()
+        .map(|(fish, price)| format!("{} {}c", fish.replace('_', " "), price))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let offer = ocean_depths::village_boat_offer(idx, day);
+    let raid = ocean_depths::raid_for_day(day)
+        .filter(|r| r.village_index == idx)
+        .map(|r| format!(" RAID ACTIVE: wave {} - use /defend to help!", r.wave))
+        .unwrap_or_default();
+    reply(
+        server,
+        client,
+        format!(
+            "{} (day {}). Workers: {}. Today's catch prices: {}. Boat for sale: {} coins (/boat buy).{}",
+            def.name,
+            day,
+            workers.join(", "),
+            prices,
+            offer.map(|o| o.price_coins).unwrap_or(0),
+            raid
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_boat(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = pos_of(server, target)?;
+    let Some((idx, _)) = nearest_village(server, pos) else {
+        return Err(Content::Plain("No fishing village within reach.".to_string()));
+    };
+    let day = game_day(server);
+    let offer = ocean_depths::village_boat_offer(idx, day)
+        .ok_or_else(|| Content::Plain("No boat for sale here.".to_string()))?;
+    let buy = args.first().is_some_and(|a| a.eq_ignore_ascii_case("buy"));
+    if !buy {
+        reply(
+            server,
+            client,
+            format!(
+                "The village sells a fishing boat for {} coins today. Use /boat buy to purchase it.",
+                offer.price_coins
+            ),
+        );
+        return Ok(());
+    }
+    let has_coins = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        inventories
+            .get(target)
+            .is_some_and(|inv| item_count(inv, ocean_depths::COIN_ITEM_ID) >= offer.price_coins)
+    };
+    if !has_coins {
+        return Err(Content::Plain(format!(
+            "You need {} coins to buy the boat.",
+            offer.price_coins
+        )));
+    }
+    if !consume_item(server, target, ocean_depths::COIN_ITEM_ID, offer.price_coins) {
+        return Err(Content::Plain("Could not take the coins.".to_string()));
+    }
+    if !give_item(server, target, offer.item_id, 1) {
+        give_item(server, target, ocean_depths::COIN_ITEM_ID, offer.price_coins);
+        return Err(Content::Plain("Your inventory is full.".to_string()));
+    }
+    reply(
+        server,
+        client,
+        format!("Bought a fishing boat for {} coins.", offer.price_coins),
+    );
+    Ok(())
+}
+
+pub fn handle_quest(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let pos = pos_of(server, target)?;
+    let stage = {
+        let state = server.state.ecs().read_resource::<OceanState>();
+        state.player(uid).map(|p| p.quest_stage).unwrap_or(0)
+    };
+    let Some(q) = ocean_depths::quest_def(stage) else {
+        reply(server, client, "All three village fishing quests are complete.");
+        return Ok(());
+    };
+    let Some((idx, _)) = nearest_village(server, pos) else {
+        return Err(Content::Plain(format!(
+            "Go to {} for quest '{}'.",
+            ocean_villages::villages()
+                .get(q.village_index)
+                .map(|v| v.name.as_str())
+                .unwrap_or("the village"),
+            q.title
+        )));
+    };
+    if idx != q.village_index {
+        return Err(Content::Plain(format!(
+            "Quest '{}' is given at {}, not here.",
+            q.title,
+            ocean_villages::villages()
+                .get(q.village_index)
+                .map(|v| v.name.as_str())
+                .unwrap_or("the village")
+        )));
+    }
+    let have = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        inventories
+            .get(target)
+            .map(|inv| item_count(inv, q.goal_item))
+            .unwrap_or(0)
+    };
+    match ocean_depths::turn_in_quest(stage, |_| have) {
+        Ok(ocean_depths::QuestOutcome::InProgress { have, need }) => {
+            reply(
+                server,
+                client,
+                format!(
+                    "Quest '{}': bring {} x{} (you have {}). Reward: {} coins{}.",
+                    q.title,
+                    q.goal_item.rsplit('.').next().unwrap_or(q.goal_item),
+                    need,
+                    have,
+                    q.reward_coins,
+                    q.reward_item
+                        .map(|(id, n)| format!(" + {} x{}", id.rsplit('.').next().unwrap_or(id), n))
+                        .unwrap_or_default()
+                ),
+            );
+            Ok(())
+        }
+        Ok(ocean_depths::QuestOutcome::Completed { stage: next, finished, reward_coins }) => {
+            if !consume_item(server, target, q.goal_item, q.goal_count) {
+                return Err(Content::Plain("Could not take the quest catch.".to_string()));
+            }
+            give_item(server, target, ocean_depths::COIN_ITEM_ID, reward_coins);
+            if let Some((id, n)) = q.reward_item {
+                give_item(server, target, id, n);
+            }
+            {
+                let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+                state.player_mut(uid).quest_stage = next;
+                state.save();
+            }
+            reply(
+                server,
+                client,
+                format!(
+                    "Quest '{}' complete! Received {} coins{}.{}",
+                    q.title,
+                    reward_coins,
+                    q.reward_item
+                        .map(|(id, n)| format!(" and {} x{}", id.rsplit('.').next().unwrap_or(id), n))
+                        .unwrap_or_default(),
+                    if finished { " All three village quests are done." } else { " Speak to the next village for the next quest." }
+                ),
+            );
+            Ok(())
+        }
+        Err(e) => Err(Content::Plain(e.to_string())),
+    }
+}
+
+pub fn handle_defend(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let pos = pos_of(server, target)?;
+    let day = game_day(server);
+    let Some(raid) = ocean_depths::raid_for_day(day) else {
+        return Err(Content::Plain("No village is being raided right now.".to_string()));
+    };
+    let Some((idx, _)) = nearest_village(server, pos) else {
+        return Err(Content::Plain("No fishing village within reach.".to_string()));
+    };
+    if idx != raid.village_index {
+        return Err(Content::Plain(format!(
+            "Only {} is under raid today.",
+            ocean_villages::villages()
+                .get(raid.village_index)
+                .map(|v| v.name.as_str())
+                .unwrap_or("a village")
+        )));
+    }
+    let (hits, done, payout) = {
+        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+        let runtime = state.player_mut(uid);
+        if runtime.raid_day != day {
+            runtime.raid_day = day;
+            runtime.raid_hits = 0;
+            runtime.raid_done = false;
+        }
+        let (next_hits, done) = ocean_depths::defend_raid(&raid, runtime.raid_hits);
+        runtime.raid_hits = next_hits;
+        if done && !runtime.raid_done {
+            runtime.raid_done = true;
+            (next_hits, done, raid.reward_coins)
+        } else {
+            (next_hits, done, 0)
+        }
+    };
+    if payout > 0 {
+        give_item(server, target, ocean_depths::COIN_ITEM_ID, payout);
+        reply(
+            server,
+            client,
+            format!("You drive off the raiders! The village rewards you with {} coins.", payout),
+        );
+    } else if !done {
+        reply(
+            server,
+            client,
+            format!(
+                "You strike down a raider. Defense progress {}/{}. Keep fighting!",
+                hits, raid.hits_needed
+            ),
+        );
+    } else {
+        reply(server, client, "The village raid is already beaten. Rest easy.");
+    }
+    Ok(())
+}
+
+pub fn handle_resist(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let now = server.state().get_program_time();
+    {
+        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+        state.player_mut(uid).siren_resist_until = now + 12.0;
+    }
+    reply(
+        server,
+        client,
+        "You cover your ears and resist the siren song for 12 seconds. Hold steady!",
+    );
+    Ok(())
+}
+
+pub fn handle_map(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let pos = pos_of(server, target)?;
+    let now = server.state().get_program_time();
+    let has_map = {
+        let ecs = server.state.ecs();
+        let inventories = ecs.read_storage::<Inventory>();
+        inventories
+            .get(target)
+            .is_some_and(|inv| has_item(inv, "common.items.ocean.tools.treasure_map"))
+    };
+    if !has_map {
+        return Err(Content::Plain(
+            "You need a Buried Treasure Map in your inventory. Use /map to read it.".to_string(),
+        ));
+    }
+    let (spot, fresh) = {
+        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+        let runtime = state.player_mut(uid);
+        let fresh = runtime.treasure.is_none();
+        if fresh {
+            let seed = uid.0.wrapping_mul(0x9E37_79B9)
+                ^ (now as u64).wrapping_mul(0x1000_0001);
+            runtime.treasure = Some(ocean_depths::TreasureSpot::new(seed, pos));
+        }
+        (runtime.treasure.expect("treasure spot"), fresh)
+    };
+    reply(
+        server,
+        client,
+        format!(
+            "{} The map marks a dig spot at {} ({}). Use /dig when you reach it.",
+            if fresh { "You read the salt-stained map." } else { "You check the map again." },
+            spot.dig_pos(),
+            spot.clue()
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_dig(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let uid = uid_of(server, target)?;
+    let pos = pos_of(server, target)?;
+    let spot = {
+        let mut state = server.state.ecs_mut().write_resource::<OceanState>();
+        let runtime = state.player_mut(uid);
+        let Some(spot) = runtime.treasure else {
+            return Err(Content::Plain(
+                "You have no dig spot. Use /map with a Buried Treasure Map first.".to_string(),
+            ));
+        };
+        let dig = spot.dig_pos();
+        let dist = Vec2::new(dig.x as f32 - pos.x, dig.y as f32 - pos.y).magnitude();
+        if dist > 6.0 || (dig.z - pos.z.floor() as i32).abs() > 6 {
+            return Err(Content::Plain(format!(
+                "Nothing to dig here. Move closer to the dig spot. {}",
+                spot.clue()
+            )));
+        }
+        runtime.treasure = None;
+        spot
+    };
+    consume_item(server, target, "common.items.ocean.tools.treasure_map", 1);
+    let loot = ocean_depths::treasure_loot(spot.seed);
+    let mut given = Vec::new();
+    for (id, amount) in loot {
+        if give_item(server, target, id, amount) {
+            given.push(format!("{} x{}", id.rsplit('.').next().unwrap_or(id), amount));
+        }
+    }
+    if given.is_empty() {
+        return Err(Content::Plain("Your inventory is full.".to_string()));
+    }
+    reply(
+        server,
+        client,
+        format!("You dig up the buried chest and find: {}.", given.join(", ")),
+    );
+    Ok(())
+}
+
+pub fn handle_sky(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let _ = target;
+    let now = server.state().get_program_time();
+    let f = ocean_depths::storm_forecast(now as f32);
+    let next = f
+        .seconds_to_storm
+        .map(|s| format!("{:.0}s", s))
+        .unwrap_or_else(|| "now".to_string());
+    reply(
+        server,
+        client,
+        format!(
+            "Sky read: {}. Weather now: {} (intensity {:.2}), phase changes in {:.0}s, next storm in {} (cycle {:.0}s).",
+            f.sky_hint,
+            f.weather.name(),
+            f.intensity,
+            f.seconds_left,
+            next,
+            ocean_depths::STORM_CYCLE_SECONDS
+        ),
+    );
+    Ok(())
+}
+
+pub fn handle_cave(
+    server: &mut Server,
+    client: specs::Entity,
+    target: specs::Entity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let _ = target;
+    let pos = pos_of(server, target)?;
+    let spot = {
+        let terrain = server.state().terrain();
+        ocean_fishing::nearby_sea_water(&terrain, pos)
+    };
+    let Some((_water_pos, depth, zone)) = spot else {
+        return Err(Content::Plain(
+            "No deep sea water within reach. Stand near deep water to locate a cave.".to_string(),
+        ));
+    };
+    let temp = if zone == "polar" { -0.8 } else { 0.15 };
+    let Some(site) = ocean_depths::nearest_cave(pos, depth, temp) else {
+        return Err(Content::Plain(
+            "No underwater cave found within range. Move to deeper, wilder water.".to_string(),
+        ));
+    };
+    reply(
+        server,
+        client,
+        format!(
+            "{} cave near {} (entrance {}, chest {}). Life: {}. Ore: {}. Loot: {}.",
+            site.kind.name(),
+            site.center,
+            site.entrance,
+            site.chest_pos,
+            site.kind.life().join(", "),
+            site.kind
+                .ores()
+                .iter()
+                .map(|o| o.rsplit('.').next().unwrap_or(o))
+                .collect::<Vec<_>>()
+                .join(", "),
+            site.kind.loot_table().rsplit('.').next().unwrap_or(site.kind.loot_table())
+        ),
+    );
+    Ok(())
 }

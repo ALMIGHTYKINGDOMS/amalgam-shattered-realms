@@ -10,6 +10,7 @@ use common::{
     event::{CreateNpcEvent, EventBus},
     mounting::VolumeRiders,
     ocean::{self, BoatHull, BoatInput},
+    ocean_depths,
     ocean_weather::{self, SeaWeather},
     weather::{WeatherGrid, WeatherKind},
     ocean_bosses::{
@@ -189,13 +190,34 @@ impl<'a> System<'a> for BoatSys {
             let intensity = (weather.rain.max(weather.wind.magnitude() / 28.0)).clamp(0.2, 1.0);
             let step = ocean::step_boat(hull, input, current, forward3, rough, near_dock, dt);
             let weather_damage = ocean_weather::apply_weather_to_boat(hull, sea_w, intensity, dt);
-            if step.accel != 0.0
-                && let Some(vel) = velocities.get_mut(entity)
-            {
-                vel.0 += forward3 * step.accel * dt;
+            let wp_drag = ocean_depths::whirlpool_drag(ship_pos, now as f32);
+            let hull_speed = velocities.get(entity).map(|v| v.0.xy().magnitude()).unwrap_or(0.0);
+            let reef = terrain
+                .get(block_pos - Vec3::new(0, 0, 1))
+                .ok()
+                .and_then(ocean::mining_rule_for_block)
+                .is_some();
+            let mut section_damage = 0.0;
+            if reef && hull_speed > 2.5 {
+                let dmg = ocean_depths::reef_collision_damage(hull_speed);
+                hull.damage(dmg);
+                section_damage += dmg;
+            }
+            if let Some(vel) = velocities.get_mut(entity) {
+                if step.accel != 0.0 {
+                    vel.0 += forward3 * step.accel * dt;
+                }
+                vel.0 += wp_drag * dt * 1.5;
+                if let Some((dir, strength)) = ocean_depths::siren_lure(ship_pos, now as f32) {
+                    vel.0 += ocean_depths::apply_siren_lure(dir, strength, false, dt);
+                }
+                if reef && hull_speed > 2.5 {
+                    vel.0.x *= 0.2;
+                    vel.0.y *= 0.2;
+                }
             }
             let _ = step.turn;
-            let hull_damage = step.hull_damage + weather_damage;
+            let hull_damage = step.hull_damage + weather_damage + section_damage;
             if hull_damage > 0.0
                 && let Some(mut health) = healths.get_mut(entity)
             {
