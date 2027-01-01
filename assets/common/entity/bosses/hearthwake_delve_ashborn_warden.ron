@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Own Hearthwake delve boss config with unique art and loot.
+(
+    name: Automatic,
+    body: RandomWith("myrmidon"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.hearthwake_delve_ashborn_warden"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.dungeon.myrmidon.marksman"),
+            active_hands: InHands((Item("common.items.npc_weapons.biped_small.myrmidon.marksman"), None)),
+        )),
+    ),
+    meta: [
+        SkillSetAsset("common.skillset.preset.rank4.fullskill"),
+    ],
+)
