@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Clay Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (142, 136, 112)),
+        block: (kind: Misc, data: (144, 137, 112)),
         require_replaceable_target: true,
     )),
     quality: Common,

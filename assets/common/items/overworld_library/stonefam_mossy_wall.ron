@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mossy Stone Wall",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (117, 118, 94)),
+        block: (kind: Misc, data: (119, 119, 94)),
         require_replaceable_target: true,
     )),
     quality: Common,

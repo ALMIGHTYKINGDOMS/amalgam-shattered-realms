@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Zinc Shaft",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (150, 158, 170)),
+        block: (kind: Misc, data: (152, 159, 170)),
         require_replaceable_target: true,
     )),
     quality: Common,

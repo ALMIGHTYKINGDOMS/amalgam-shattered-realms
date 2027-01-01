@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Chair",
     legacy_description: "Taverns, halls, kitchens and libraries.",
     kind: Block((
-        block: (kind: Misc, data: (156, 128, 75)),
+        block: (kind: Misc, data: (158, 129, 75)),
         require_replaceable_target: true,
     )),
     quality: Common,

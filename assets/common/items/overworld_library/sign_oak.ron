@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Sign",
     legacy_description: "Village roads, shops and farm gates.",
     kind: Block((
-        block: (kind: Misc, data: (155, 103, 58)),
+        block: (kind: Misc, data: (157, 104, 58)),
         require_replaceable_target: true,
     )),
     quality: Common,

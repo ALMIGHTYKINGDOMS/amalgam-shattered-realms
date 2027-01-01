@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cobblestone Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (115, 105, 119)),
+        block: (kind: Misc, data: (117, 106, 119)),
         require_replaceable_target: true,
     )),
     quality: Common,

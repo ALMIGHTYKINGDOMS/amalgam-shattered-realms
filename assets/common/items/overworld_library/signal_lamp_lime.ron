@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Lime Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (154, 206, 94)),
+        block: (kind: Misc, data: (156, 207, 94)),
         require_replaceable_target: true,
     )),
     quality: Common,

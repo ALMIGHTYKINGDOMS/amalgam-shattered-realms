@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Warm Sandstone Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (159, 131, 109)),
+        block: (kind: Misc, data: (161, 132, 109)),
         require_replaceable_target: true,
     )),
     quality: Common,

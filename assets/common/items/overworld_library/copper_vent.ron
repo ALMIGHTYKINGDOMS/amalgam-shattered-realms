@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Vent",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (178, 99, 58)),
+        block: (kind: Misc, data: (180, 100, 58)),
         require_replaceable_target: true,
     )),
     quality: Common,

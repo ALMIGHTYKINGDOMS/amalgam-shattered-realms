@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Vent",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (179, 135, 85)),
+        block: (kind: Misc, data: (181, 136, 85)),
         require_replaceable_target: true,
     )),
     quality: Common,

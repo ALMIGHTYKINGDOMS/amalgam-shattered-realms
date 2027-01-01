@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cloth Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (187, 156, 115)),
+        block: (kind: Misc, data: (189, 157, 115)),
         require_replaceable_target: true,
     )),
     quality: Common,

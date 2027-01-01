@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Andesite Alloy Grating",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (142, 139, 127)),
+        block: (kind: Misc, data: (144, 140, 127)),
         require_replaceable_target: true,
     )),
     quality: Common,

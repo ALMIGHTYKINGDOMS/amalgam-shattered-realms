@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dirt Path Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (141, 141, 110)),
+        block: (kind: Misc, data: (143, 142, 110)),
         require_replaceable_target: true,
     )),
     quality: Common,

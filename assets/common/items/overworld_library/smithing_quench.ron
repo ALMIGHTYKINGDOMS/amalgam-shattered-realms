@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Quench Trough",
     legacy_description: "Smithies, forges and barracks armourers.",
     kind: Block((
-        block: (kind: Misc, data: (109, 136, 137)),
+        block: (kind: Misc, data: (111, 137, 137)),
         require_replaceable_target: true,
     )),
     quality: Common,

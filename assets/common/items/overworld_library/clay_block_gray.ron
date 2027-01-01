@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Gray Clay Block",
     legacy_description: "Caves, shorelines, mineral seams and cold biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (162, 122, 97)),
+        block: (kind: Misc, data: (164, 123, 97)),
         require_replaceable_target: true,
     )),
     quality: Common,

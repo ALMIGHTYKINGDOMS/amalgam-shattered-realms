@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Large Cogwheel",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (113, 101, 128)),
+        block: (kind: Misc, data: (115, 102, 128)),
         require_replaceable_target: true,
     )),
     quality: Common,

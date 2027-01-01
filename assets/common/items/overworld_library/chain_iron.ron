@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Chain",
     legacy_description: "Harbours, bridges, gates and dungeons.",
     kind: Block((
-        block: (kind: Misc, data: (120, 124, 128)),
+        block: (kind: Misc, data: (122, 125, 128)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Block of Brass",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (191, 151, 63)),
+        block: (kind: Misc, data: (193, 152, 63)),
         require_replaceable_target: true,
     )),
     quality: Common,

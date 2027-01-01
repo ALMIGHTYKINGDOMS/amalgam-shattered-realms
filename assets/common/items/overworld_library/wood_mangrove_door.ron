@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mangrove Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (101, 96, 58)),
+        block: (kind: Misc, data: (103, 97, 58)),
         require_replaceable_target: true,
     )),
     quality: Common,

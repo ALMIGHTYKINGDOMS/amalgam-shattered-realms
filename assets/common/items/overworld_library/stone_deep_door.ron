@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deep Slate Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (99, 105, 111)),
+        block: (kind: Misc, data: (101, 106, 111)),
         require_replaceable_target: true,
     )),
     quality: Common,

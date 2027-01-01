@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Stairs",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (203, 153, 140)),
+        block: (kind: Misc, data: (205, 154, 140)),
         require_replaceable_target: true,
     )),
     quality: Common,

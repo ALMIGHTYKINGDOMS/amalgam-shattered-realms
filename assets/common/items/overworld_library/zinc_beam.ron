@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Zinc Beam",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (144, 151, 171)),
+        block: (kind: Misc, data: (146, 152, 171)),
         require_replaceable_target: true,
     )),
     quality: Common,

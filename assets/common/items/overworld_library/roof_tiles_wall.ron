@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Roof Tiles Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (166, 71, 47)),
+        block: (kind: Misc, data: (168, 72, 47)),
         require_replaceable_target: true,
     )),
     quality: Common,

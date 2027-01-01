@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Sulfur Block",
     legacy_description: "Volcanic caves and hot springs of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (200, 188, 95)),
+        block: (kind: Misc, data: (202, 189, 95)),
         require_replaceable_target: true,
     )),
     quality: Common,

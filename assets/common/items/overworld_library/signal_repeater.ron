@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Signal Repeater",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (141, 124, 118)),
+        block: (kind: Misc, data: (143, 125, 118)),
         require_replaceable_target: true,
     )),
     quality: Common,

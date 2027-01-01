@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Granite Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (151, 159, 126)),
+        block: (kind: Misc, data: (153, 160, 126)),
         require_replaceable_target: true,
     )),
     quality: Common,

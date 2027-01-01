@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brown Mushroom",
     legacy_description: "Forest floors, caves and damp hollows.",
     kind: Block((
-        block: (kind: Misc, data: (115, 77, 47)),
+        block: (kind: Misc, data: (117, 78, 47)),
         require_replaceable_target: true,
     )),
     quality: Common,

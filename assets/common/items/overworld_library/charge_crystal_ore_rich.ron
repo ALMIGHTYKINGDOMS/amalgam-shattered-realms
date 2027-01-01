@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Rich Charge Crystal Ore",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (88, 207, 231)),
+        block: (kind: Misc, data: (90, 208, 231)),
         require_replaceable_target: true,
     )),
     quality: Common,

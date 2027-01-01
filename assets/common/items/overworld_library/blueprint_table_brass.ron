@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Blueprint Table",
     legacy_description: "Automation for contraptions; crafted at a crafting bench.",
     kind: Block((
-        block: (kind: Misc, data: (186, 143, 108)),
+        block: (kind: Misc, data: (188, 144, 108)),
         require_replaceable_target: true,
     )),
     quality: Common,

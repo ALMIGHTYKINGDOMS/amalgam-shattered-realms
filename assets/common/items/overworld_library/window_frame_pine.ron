@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pine Window Frame",
     legacy_description: "Cottages, halls and workshops.",
     kind: Block((
-        block: (kind: Misc, data: (135, 97, 73)),
+        block: (kind: Misc, data: (137, 98, 73)),
         require_replaceable_target: true,
     )),
     quality: Common,

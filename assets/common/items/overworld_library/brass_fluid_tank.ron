@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Fluid Tank",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (189, 167, 87)),
+        block: (kind: Misc, data: (191, 168, 87)),
         require_replaceable_target: true,
     )),
     quality: Common,

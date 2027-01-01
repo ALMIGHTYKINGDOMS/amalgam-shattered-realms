@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Branch Coral",
     legacy_description: "Shallow seas, reefs and sea caves of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (165, 89, 169)),
+        block: (kind: Misc, data: (167, 90, 169)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Basalt Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (75, 66, 73)),
+        block: (kind: Misc, data: (77, 67, 73)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Woven Wattle Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (153, 131, 88)),
+        block: (kind: Misc, data: (155, 132, 88)),
         require_replaceable_target: true,
     )),
     quality: Common,

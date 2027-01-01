@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pine Ladder",
     legacy_description: "Villages, workshops and player builds across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (122, 91, 43)),
+        block: (kind: Misc, data: (124, 92, 43)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -3942,8 +3942,8 @@
         era: Stone,
         craft_sprite: Some(Forge),
     ),
-    "overworld_library_andesite_alloy_tunnel": (
-        output: ("common.items.overworld_library.andesite_alloy_tunnel", 1),
+    "overworld_library_andesite_tunnel": (
+        output: ("common.items.overworld_library.andesite_tunnel", 1),
         inputs: [(Item("common.items.crafting_ing.stones"), 1, false), (Item("common.items.log.wood"), 1, false)],
         era: Stone,
         craft_sprite: Some(Forge),

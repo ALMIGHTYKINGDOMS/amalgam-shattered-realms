@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Barrel",
     legacy_description: "Taverns, docks, cellars and farms.",
     kind: Block((
-        block: (kind: Misc, data: (96, 62, 49)),
+        block: (kind: Misc, data: (98, 63, 49)),
         require_replaceable_target: true,
     )),
     quality: Common,

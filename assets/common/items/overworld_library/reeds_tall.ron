@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Tall Reeds",
     legacy_description: "River banks, marsh edges and lake shores.",
     kind: Block((
-        block: (kind: Misc, data: (122, 154, 81)),
+        block: (kind: Misc, data: (124, 155, 81)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Item Vault",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (167, 112, 51)),
+        block: (kind: Misc, data: (169, 113, 51)),
         require_replaceable_target: true,
     )),
     quality: Common,

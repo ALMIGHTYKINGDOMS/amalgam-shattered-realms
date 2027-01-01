@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Magenta Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (185, 79, 179)),
+        block: (kind: Misc, data: (187, 80, 179)),
         require_replaceable_target: true,
     )),
     quality: Common,

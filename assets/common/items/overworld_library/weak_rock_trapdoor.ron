@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cracked Rock Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (131, 110, 102)),
+        block: (kind: Misc, data: (133, 111, 102)),
         require_replaceable_target: true,
     )),
     quality: Common,

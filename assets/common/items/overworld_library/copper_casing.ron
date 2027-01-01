@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Casing",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (178, 109, 72)),
+        block: (kind: Misc, data: (180, 110, 72)),
         require_replaceable_target: true,
     )),
     quality: Common,

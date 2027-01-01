@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Glowcap Mushroom",
     legacy_description: "Forest floors, caves and damp hollows.",
     kind: Block((
-        block: (kind: Misc, data: (60, 151, 164)),
+        block: (kind: Misc, data: (62, 152, 164)),
         require_replaceable_target: true,
     )),
     quality: Common,

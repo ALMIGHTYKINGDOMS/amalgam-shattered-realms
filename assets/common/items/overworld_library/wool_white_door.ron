@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "White Wool Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (215, 211, 191)),
+        block: (kind: Misc, data: (217, 212, 191)),
         require_replaceable_target: true,
     )),
     quality: Common,

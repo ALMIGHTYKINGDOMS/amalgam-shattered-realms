@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Hanging Moss",
     legacy_description: "Forest floors, cave mouths and damp stone.",
     kind: Block((
-        block: (kind: Misc, data: (90, 107, 60)),
+        block: (kind: Misc, data: (92, 108, 60)),
         require_replaceable_target: true,
     )),
     quality: Common,

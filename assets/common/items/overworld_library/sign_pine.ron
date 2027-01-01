@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pine Sign",
     legacy_description: "Village roads, shops and farm gates.",
     kind: Block((
-        block: (kind: Misc, data: (130, 93, 72)),
+        block: (kind: Misc, data: (132, 94, 72)),
         require_replaceable_target: true,
     )),
     quality: Common,

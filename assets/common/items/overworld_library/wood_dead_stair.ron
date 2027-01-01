@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Wood Stairs",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (130, 134, 113)),
+        block: (kind: Misc, data: (132, 135, 113)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Bronze Slab",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (170, 113, 72)),
+        block: (kind: Misc, data: (172, 114, 72)),
         require_replaceable_target: true,
     )),
     quality: Common,

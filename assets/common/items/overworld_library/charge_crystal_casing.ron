@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Charge Crystal Casing",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (99, 184, 204)),
+        block: (kind: Misc, data: (101, 185, 204)),
         require_replaceable_target: true,
     )),
     quality: Common,

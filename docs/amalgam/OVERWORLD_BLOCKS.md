@@ -807,7 +807,7 @@ in the overworld block library yard, and its own i18n key.
 | `andesite_alloy_shaft` | Andesite Alloy Shaft | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
 | `andesite_alloy_small_cogwheel` | Andesite Alloy Small Cogwheel | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
 | `andesite_alloy_large_cogwheel` | Andesite Alloy Large Cogwheel | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
-| `andesite_alloy_tunnel` | Andesite Alloy Tunnel | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
+| `andesite_tunnel` | Andesite Alloy Tunnel | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
 | `andesite_alloy_grating` | Andesite Alloy Grating | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
 | `andesite_alloy_riveted_plate` | Andesite Alloy Riveted Plate | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |
 | `andesite_alloy_beam` | Andesite Alloy Beam | block | metal | Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld. |

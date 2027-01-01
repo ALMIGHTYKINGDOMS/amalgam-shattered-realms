@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Planks Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (153, 125, 87)),
+        block: (kind: Misc, data: (155, 126, 87)),
         require_replaceable_target: true,
     )),
     quality: Common,

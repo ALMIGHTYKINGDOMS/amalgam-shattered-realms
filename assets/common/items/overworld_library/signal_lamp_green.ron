@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Green Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (108, 128, 76)),
+        block: (kind: Misc, data: (110, 129, 76)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Clay Slab",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (145, 135, 118)),
+        block: (kind: Misc, data: (147, 136, 118)),
         require_replaceable_target: true,
     )),
     quality: Common,

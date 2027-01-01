@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pine Slab",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (134, 88, 70)),
+        block: (kind: Misc, data: (136, 89, 70)),
         require_replaceable_target: true,
     )),
     quality: Common,

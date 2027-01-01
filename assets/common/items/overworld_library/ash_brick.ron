@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Ash Brick",
     legacy_description: "Volcanic slopes and burned biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (139, 114, 86)),
+        block: (kind: Misc, data: (141, 115, 86)),
         require_replaceable_target: true,
     )),
     quality: Common,

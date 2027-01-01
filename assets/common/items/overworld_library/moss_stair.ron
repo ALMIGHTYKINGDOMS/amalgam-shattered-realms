@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Moss Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (75, 116, 32)),
+        block: (kind: Misc, data: (77, 117, 32)),
         require_replaceable_target: true,
     )),
     quality: Common,

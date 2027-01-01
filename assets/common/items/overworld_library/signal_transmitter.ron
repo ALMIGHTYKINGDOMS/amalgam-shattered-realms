@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Signal Transmitter",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (142, 121, 108)),
+        block: (kind: Misc, data: (144, 122, 108)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Magenta Wool",
     legacy_description: "Crafted at the loom; used in village bedding and banners.",
     kind: Block((
-        block: (kind: Misc, data: (210, 80, 189)),
+        block: (kind: Misc, data: (212, 81, 189)),
         require_replaceable_target: true,
     )),
     quality: Common,

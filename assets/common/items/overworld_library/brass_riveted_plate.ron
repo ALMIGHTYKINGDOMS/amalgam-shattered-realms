@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Riveted Plate",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (166, 146, 74)),
+        block: (kind: Misc, data: (168, 147, 74)),
         require_replaceable_target: true,
     )),
     quality: Common,

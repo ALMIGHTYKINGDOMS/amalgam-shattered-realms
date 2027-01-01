@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Stone Lantern",
     legacy_description: "Town streets, gates, mines and harbour posts.",
     kind: Block((
-        block: (kind: Misc, data: (139, 132, 126)),
+        block: (kind: Misc, data: (141, 133, 126)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Log Fence",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (105, 85, 51)),
+        block: (kind: Misc, data: (107, 86, 51)),
         require_replaceable_target: true,
     )),
     quality: Common,

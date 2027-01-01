@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Large Water Wheel",
     legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
     kind: Block((
-        block: (kind: Misc, data: (108, 102, 49)),
+        block: (kind: Misc, data: (110, 103, 49)),
         require_replaceable_target: true,
     )),
     quality: Common,

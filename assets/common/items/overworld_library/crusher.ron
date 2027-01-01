@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Crusher",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (121, 98, 84)),
+        block: (kind: Misc, data: (123, 99, 84)),
         require_replaceable_target: true,
     )),
     quality: Common,

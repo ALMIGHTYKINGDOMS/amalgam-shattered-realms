@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Green Bed",
     legacy_description: "Crafted at the loom; furnishes village houses, inns and barracks.",
     kind: Block((
-        block: (kind: Misc, data: (99, 132, 57)),
+        block: (kind: Misc, data: (101, 133, 57)),
         require_replaceable_target: true,
     )),
     quality: Common,

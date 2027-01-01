@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Charge Crystal Wall",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (100, 199, 209)),
+        block: (kind: Misc, data: (102, 200, 209)),
         require_replaceable_target: true,
     )),
     quality: Common,

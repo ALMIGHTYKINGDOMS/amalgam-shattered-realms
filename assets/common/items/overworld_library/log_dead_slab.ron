@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Log Slab",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (113, 105, 90)),
+        block: (kind: Misc, data: (115, 106, 90)),
         require_replaceable_target: true,
     )),
     quality: Common,

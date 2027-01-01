@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Sapphire Crystal Block",
     legacy_description: "Crystal caverns, deep caves and mineral seams of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (67, 118, 206)),
+        block: (kind: Misc, data: (69, 119, 206)),
         require_replaceable_target: true,
     )),
     quality: Common,

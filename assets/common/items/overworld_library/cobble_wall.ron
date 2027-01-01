@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cobblestone Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (117, 120, 98)),
+        block: (kind: Misc, data: (119, 121, 98)),
         require_replaceable_target: true,
     )),
     quality: Common,

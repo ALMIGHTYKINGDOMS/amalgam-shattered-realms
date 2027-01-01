@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Quartz Stairs",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (215, 228, 215)),
+        block: (kind: Misc, data: (217, 229, 215)),
         require_replaceable_target: true,
     )),
     quality: Common,

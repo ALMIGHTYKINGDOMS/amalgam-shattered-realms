@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Tomato Crop (Seedling)",
     legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
     kind: Block((
-        block: (kind: Misc, data: (92, 69, 38)),
+        block: (kind: Misc, data: (94, 70, 38)),
         require_replaceable_target: true,
     )),
     quality: Common,

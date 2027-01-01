@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Palm Fence",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (168, 154, 93)),
+        block: (kind: Misc, data: (170, 155, 93)),
         require_replaceable_target: true,
     )),
     quality: Common,

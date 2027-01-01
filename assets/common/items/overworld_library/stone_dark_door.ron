@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Basalt Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (66, 76, 83)),
+        block: (kind: Misc, data: (66, 74, 79)),
         require_replaceable_target: true,
     )),
     quality: Common,

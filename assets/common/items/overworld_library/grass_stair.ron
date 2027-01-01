@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Grass Block Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (104, 135, 67)),
+        block: (kind: Misc, data: (106, 136, 67)),
         require_replaceable_target: true,
     )),
     quality: Common,

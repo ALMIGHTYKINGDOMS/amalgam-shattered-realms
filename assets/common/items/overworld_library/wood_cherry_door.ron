@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (217, 162, 164)),
+        block: (kind: Misc, data: (219, 163, 164)),
         require_replaceable_target: true,
     )),
     quality: Common,

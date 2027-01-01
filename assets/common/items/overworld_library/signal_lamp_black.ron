@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Black Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (68, 72, 64)),
+        block: (kind: Misc, data: (70, 73, 64)),
         require_replaceable_target: true,
     )),
     quality: Common,

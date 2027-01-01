@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mechanical Saw",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (148, 139, 141)),
+        block: (kind: Misc, data: (150, 140, 141)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Tunnel",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (116, 126, 112)),
+        block: (kind: Misc, data: (118, 127, 112)),
         require_replaceable_target: true,
     )),
     quality: Common,

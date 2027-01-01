@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Chute",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (123, 120, 115)),
+        block: (kind: Misc, data: (125, 121, 115)),
         require_replaceable_target: true,
     )),
     quality: Common,

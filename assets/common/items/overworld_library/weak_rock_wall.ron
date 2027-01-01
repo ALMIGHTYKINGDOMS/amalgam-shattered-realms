@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cracked Rock Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (135, 113, 111)),
+        block: (kind: Misc, data: (137, 114, 111)),
         require_replaceable_target: true,
     )),
     quality: Common,

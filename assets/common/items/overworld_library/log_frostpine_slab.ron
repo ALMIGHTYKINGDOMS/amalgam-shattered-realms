@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Frostpine Log Slab",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (117, 113, 131)),
+        block: (kind: Misc, data: (119, 114, 131)),
         require_replaceable_target: true,
     )),
     quality: Common,

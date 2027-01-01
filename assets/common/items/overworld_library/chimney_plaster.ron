@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Plaster Chimney",
     legacy_description: "Cottages, smithies and town houses.",
     kind: Block((
-        block: (kind: Misc, data: (223, 211, 195)),
+        block: (kind: Misc, data: (225, 212, 195)),
         require_replaceable_target: true,
     )),
     quality: Common,

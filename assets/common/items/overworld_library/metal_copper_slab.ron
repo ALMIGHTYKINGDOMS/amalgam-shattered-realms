@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Block Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (199, 131, 78)),
+        block: (kind: Misc, data: (201, 132, 78)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cold Stone Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (103, 123, 144)),
+        block: (kind: Misc, data: (105, 124, 144)),
         require_replaceable_target: true,
     )),
     quality: Common,

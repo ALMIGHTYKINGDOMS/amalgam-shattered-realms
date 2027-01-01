@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Stone Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (126, 131, 140)),
+        block: (kind: Misc, data: (128, 132, 140)),
         require_replaceable_target: true,
     )),
     quality: Common,

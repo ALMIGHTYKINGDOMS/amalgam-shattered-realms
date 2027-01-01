@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Redwood Boat",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (127, 74, 59)),
+        block: (kind: Misc, data: (129, 75, 59)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Wood Log",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (106, 96, 91)),
+        block: (kind: Misc, data: (108, 97, 91)),
         require_replaceable_target: true,
     )),
     quality: Common,

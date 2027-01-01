@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Raw Zinc",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (151, 144, 155)),
+        block: (kind: Misc, data: (153, 145, 155)),
         require_replaceable_target: true,
     )),
     quality: Common,

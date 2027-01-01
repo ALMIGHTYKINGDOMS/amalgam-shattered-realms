@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cobblestone Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (117, 136, 122)),
+        block: (kind: Misc, data: (119, 137, 122)),
         require_replaceable_target: true,
     )),
     quality: Common,

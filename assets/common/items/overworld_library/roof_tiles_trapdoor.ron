@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Roof Tiles Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (169, 83, 62)),
+        block: (kind: Misc, data: (171, 84, 62)),
         require_replaceable_target: true,
     )),
     quality: Common,

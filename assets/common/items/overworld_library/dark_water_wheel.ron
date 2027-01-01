@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Oak Water Wheel",
     legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
     kind: Block((
-        block: (kind: Misc, data: (106, 74, 42)),
+        block: (kind: Misc, data: (108, 75, 42)),
         require_replaceable_target: true,
     )),
     quality: Common,

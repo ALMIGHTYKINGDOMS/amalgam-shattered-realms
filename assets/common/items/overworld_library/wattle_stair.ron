@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Woven Wattle Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (162, 144, 91)),
+        block: (kind: Misc, data: (164, 145, 91)),
         require_replaceable_target: true,
     )),
     quality: Common,

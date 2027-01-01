@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Block Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (212, 201, 206)),
+        block: (kind: Misc, data: (214, 202, 206)),
         require_replaceable_target: true,
     )),
     quality: Common,

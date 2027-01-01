@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Bookshelf",
     legacy_description: "Village halls, mage towers and libraries.",
     kind: Block((
-        block: (kind: Misc, data: (215, 158, 149)),
+        block: (kind: Misc, data: (217, 159, 149)),
         require_replaceable_target: true,
     )),
     quality: Common,

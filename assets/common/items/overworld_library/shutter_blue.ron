@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Shutter",
     legacy_description: "Village houses and town shopfronts.",
     kind: Block((
-        block: (kind: Misc, data: (47, 83, 147)),
+        block: (kind: Misc, data: (49, 84, 147)),
         require_replaceable_target: true,
     )),
     quality: Common,

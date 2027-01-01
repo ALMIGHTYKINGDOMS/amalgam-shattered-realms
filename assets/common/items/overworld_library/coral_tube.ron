@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Tube Coral",
     legacy_description: "Shallow seas, reefs and sea caves of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (180, 97, 107)),
+        block: (kind: Misc, data: (182, 98, 107)),
         require_replaceable_target: true,
     )),
     quality: Common,

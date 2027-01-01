@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Carpet",
     legacy_description: "Crafted at the loom; laid on village and town floors.",
     kind: Block((
-        block: (kind: Misc, data: (67, 80, 156)),
+        block: (kind: Misc, data: (69, 81, 156)),
         require_replaceable_target: true,
     )),
     quality: Common,

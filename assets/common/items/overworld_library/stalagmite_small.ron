@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Small Stalagmite",
     legacy_description: "Cave floors across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (130, 141, 126)),
+        block: (kind: Misc, data: (132, 142, 126)),
         require_replaceable_target: true,
     )),
     quality: Common,

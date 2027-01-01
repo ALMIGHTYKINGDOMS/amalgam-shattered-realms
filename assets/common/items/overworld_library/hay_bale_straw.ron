@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Straw Bale",
     legacy_description: "Farm yards and barns across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (223, 197, 118)),
+        block: (kind: Misc, data: (225, 198, 118)),
         require_replaceable_target: true,
     )),
     quality: Common,

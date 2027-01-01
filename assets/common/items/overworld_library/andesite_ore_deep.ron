@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deepslate Andesite Ore",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (90, 73, 88)),
+        block: (kind: Misc, data: (92, 74, 88)),
         require_replaceable_target: true,
     )),
     quality: Common,

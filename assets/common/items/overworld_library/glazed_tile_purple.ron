@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Purple Glazed Tile",
     legacy_description: "Crafted at the forge; used for town floors, fountains and hearths.",
     kind: Block((
-        block: (kind: Misc, data: (114, 56, 163)),
+        block: (kind: Misc, data: (116, 57, 163)),
         require_replaceable_target: true,
     )),
     quality: Common,

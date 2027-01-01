@@ -11016,6 +11016,7 @@ map: {
     
 
 
+
     // >>> OVERWORLD_LIBRARY
         Simple("common.items.recipes.overworld_library"): "overworld-library-recipes",
         Simple("common.items.overworld_library.stone_slab"): "overworld-library-stone_slab",
@@ -11675,7 +11676,7 @@ map: {
         Simple("common.items.overworld_library.andesite_alloy_shaft"): "overworld-library-andesite_alloy_shaft",
         Simple("common.items.overworld_library.andesite_alloy_small_cogwheel"): "overworld-library-andesite_alloy_small_cogwheel",
         Simple("common.items.overworld_library.andesite_alloy_large_cogwheel"): "overworld-library-andesite_alloy_large_cogwheel",
-        Simple("common.items.overworld_library.andesite_alloy_tunnel"): "overworld-library-andesite_alloy_tunnel",
+        Simple("common.items.overworld_library.andesite_tunnel"): "overworld-library-andesite_tunnel",
         Simple("common.items.overworld_library.andesite_alloy_grating"): "overworld-library-andesite_alloy_grating",
         Simple("common.items.overworld_library.andesite_alloy_riveted_plate"): "overworld-library-andesite_alloy_riveted_plate",
         Simple("common.items.overworld_library.andesite_alloy_beam"): "overworld-library-andesite_alloy_beam",

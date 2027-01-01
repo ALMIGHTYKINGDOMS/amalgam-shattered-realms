@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deep Slate Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (71, 89, 92)),
+        block: (kind: Misc, data: (73, 90, 92)),
         require_replaceable_target: true,
     )),
     quality: Common,

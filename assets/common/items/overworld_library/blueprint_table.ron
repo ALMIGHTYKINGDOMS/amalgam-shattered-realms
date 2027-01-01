@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blueprint Table",
     legacy_description: "Automation for contraptions; crafted at a crafting bench.",
     kind: Block((
-        block: (kind: Misc, data: (111, 138, 161)),
+        block: (kind: Misc, data: (113, 139, 161)),
         require_replaceable_target: true,
     )),
     quality: Common,

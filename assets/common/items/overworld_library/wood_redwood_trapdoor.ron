@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Redwood Trapdoor",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (148, 88, 58)),
+        block: (kind: Misc, data: (150, 89, 58)),
         require_replaceable_target: true,
     )),
     quality: Common,

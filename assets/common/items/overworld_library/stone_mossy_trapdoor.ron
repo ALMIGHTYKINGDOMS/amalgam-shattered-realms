@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mossy Stone Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (135, 126, 115)),
+        block: (kind: Misc, data: (137, 127, 115)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Bronze Item Pipe",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (153, 125, 86)),
+        block: (kind: Misc, data: (155, 126, 86)),
         require_replaceable_target: true,
     )),
     quality: Common,

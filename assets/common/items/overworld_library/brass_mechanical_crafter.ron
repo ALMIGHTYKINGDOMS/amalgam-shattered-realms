@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Mechanical Crafter",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (176, 136, 139)),
+        block: (kind: Misc, data: (178, 137, 139)),
         require_replaceable_target: true,
     )),
     quality: Common,

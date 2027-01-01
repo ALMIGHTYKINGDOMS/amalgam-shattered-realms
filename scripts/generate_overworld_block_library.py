@@ -926,7 +926,8 @@ def add_tech() -> None:
             ("large_cogwheel", "Large Cogwheel", "cog"),
             ("tunnel", "Tunnel", "machine"),
         ]:
-            add_new("tech_parts", f"{mat}_{part}", f"{title} {part_title}", "metal", "block",
+            bid = ("andesite_tunnel" if mat == "andesite_alloy" else f"{mat}_tunnel") if part == "tunnel" else f"{mat}_{part}"
+            add_new("tech_parts", bid, f"{title} {part_title}", "metal", "block",
                     tuple(int(c * 0.92 + 6) for c in rgb), pstyle, tool="Pick",
                     station="Forge", glows=glows, found=tech_found)
         for part, part_title, pstyle in [

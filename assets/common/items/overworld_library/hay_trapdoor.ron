@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Hay Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (180, 168, 96)),
+        block: (kind: Misc, data: (182, 169, 96)),
         require_replaceable_target: true,
     )),
     quality: Common,

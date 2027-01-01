@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Log Fence",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (119, 115, 98)),
+        block: (kind: Misc, data: (121, 116, 98)),
         require_replaceable_target: true,
     )),
     quality: Common,

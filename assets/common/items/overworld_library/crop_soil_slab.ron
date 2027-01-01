@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Crop Soil Slab",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (65, 43, 38)),
+        block: (kind: Misc, data: (67, 44, 38)),
         require_replaceable_target: true,
     )),
     quality: Common,

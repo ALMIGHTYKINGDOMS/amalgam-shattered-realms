@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (186, 126, 75)),
+        block: (kind: Misc, data: (188, 127, 75)),
         require_replaceable_target: true,
     )),
     quality: Common,

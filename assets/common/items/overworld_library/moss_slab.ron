@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Moss Slab",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (62, 111, 48)),
+        block: (kind: Misc, data: (64, 112, 48)),
         require_replaceable_target: true,
     )),
     quality: Common,

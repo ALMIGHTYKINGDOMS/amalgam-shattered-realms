@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Gray Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (119, 106, 126)),
+        block: (kind: Misc, data: (121, 107, 126)),
         require_replaceable_target: true,
     )),
     quality: Common,

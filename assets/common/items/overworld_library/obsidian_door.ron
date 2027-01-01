@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Obsidian Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (32, 40, 55)),
+        block: (kind: Misc, data: (34, 41, 55)),
         require_replaceable_target: true,
     )),
     quality: Common,

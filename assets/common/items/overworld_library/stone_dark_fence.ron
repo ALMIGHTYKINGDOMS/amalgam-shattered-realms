@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Basalt Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (75, 89, 87)),
+        block: (kind: Misc, data: (77, 90, 87)),
         require_replaceable_target: true,
     )),
     quality: Common,

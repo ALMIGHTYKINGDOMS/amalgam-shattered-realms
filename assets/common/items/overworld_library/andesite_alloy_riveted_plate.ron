@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Andesite Alloy Riveted Plate",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (135, 149, 142)),
+        block: (kind: Misc, data: (137, 150, 142)),
         require_replaceable_target: true,
     )),
     quality: Common,

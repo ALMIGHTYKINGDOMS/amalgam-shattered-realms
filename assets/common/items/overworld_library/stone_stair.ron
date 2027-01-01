@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Stone Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (123, 137, 131)),
+        block: (kind: Misc, data: (125, 138, 131)),
         require_replaceable_target: true,
     )),
     quality: Common,

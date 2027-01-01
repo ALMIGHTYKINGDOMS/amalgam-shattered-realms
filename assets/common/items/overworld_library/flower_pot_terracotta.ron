@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Terracotta Flower Pot",
     legacy_description: "Village windowsills, gardens and market stalls.",
     kind: Block((
-        block: (kind: Misc, data: (181, 110, 71)),
+        block: (kind: Misc, data: (183, 111, 71)),
         require_replaceable_target: true,
     )),
     quality: Common,

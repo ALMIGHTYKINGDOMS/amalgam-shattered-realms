@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Small Cogwheel",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (176, 100, 56)),
+        block: (kind: Misc, data: (178, 101, 56)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Millstone",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (175, 166, 152)),
+        block: (kind: Misc, data: (177, 167, 152)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Signal Wire",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (166, 60, 43)),
+        block: (kind: Misc, data: (168, 61, 43)),
         require_replaceable_target: true,
     )),
     quality: Common,

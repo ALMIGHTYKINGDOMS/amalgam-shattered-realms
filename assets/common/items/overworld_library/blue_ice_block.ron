@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Ice Block",
     legacy_description: "Frozen caves and cold coastlines of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (126, 156, 219)),
+        block: (kind: Misc, data: (128, 157, 219)),
         require_replaceable_target: true,
     )),
     quality: Common,

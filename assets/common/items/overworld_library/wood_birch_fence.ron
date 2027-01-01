@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Birch Fence",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (196, 162, 103)),
+        block: (kind: Misc, data: (198, 163, 103)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Charcoal Brick",
     legacy_description: "Burn sites, kilns and volcanic biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (68, 52, 63)),
+        block: (kind: Misc, data: (70, 53, 63)),
         require_replaceable_target: true,
     )),
     quality: Common,

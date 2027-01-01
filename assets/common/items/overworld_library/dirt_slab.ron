@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dirt Slab",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (116, 94, 56)),
+        block: (kind: Misc, data: (118, 93, 52)),
         require_replaceable_target: true,
     )),
     quality: Common,

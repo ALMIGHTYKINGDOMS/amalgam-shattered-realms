@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Grating",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (185, 140, 88)),
+        block: (kind: Misc, data: (187, 141, 88)),
         require_replaceable_target: true,
     )),
     quality: Common,

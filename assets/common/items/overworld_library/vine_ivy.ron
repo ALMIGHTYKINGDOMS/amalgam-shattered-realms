@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Ivy Vine",
     legacy_description: "Jungles, caves, ruins and wetland trees.",
     kind: Block((
-        block: (kind: Misc, data: (67, 109, 53)),
+        block: (kind: Misc, data: (69, 110, 53)),
         require_replaceable_target: true,
     )),
     quality: Common,

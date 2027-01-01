@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Obsidian Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (51, 54, 48)),
+        block: (kind: Misc, data: (53, 55, 48)),
         require_replaceable_target: true,
     )),
     quality: Common,

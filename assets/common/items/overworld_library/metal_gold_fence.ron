@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Gold Block Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (214, 177, 55)),
+        block: (kind: Misc, data: (216, 178, 55)),
         require_replaceable_target: true,
     )),
     quality: Common,

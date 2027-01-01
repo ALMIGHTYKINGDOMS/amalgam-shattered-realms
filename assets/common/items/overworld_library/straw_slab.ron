@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Straw Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (209, 192, 115)),
+        block: (kind: Misc, data: (211, 193, 115)),
         require_replaceable_target: true,
     )),
     quality: Common,

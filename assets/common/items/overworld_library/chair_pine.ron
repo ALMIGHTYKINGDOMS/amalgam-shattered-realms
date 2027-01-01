@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pine Chair",
     legacy_description: "Taverns, halls, kitchens and libraries.",
     kind: Block((
-        block: (kind: Misc, data: (131, 93, 52)),
+        block: (kind: Misc, data: (133, 94, 52)),
         require_replaceable_target: true,
     )),
     quality: Common,

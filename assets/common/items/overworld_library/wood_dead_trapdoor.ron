@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Wood Trapdoor",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (136, 112, 95)),
+        block: (kind: Misc, data: (138, 113, 95)),
         require_replaceable_target: true,
     )),
     quality: Common,

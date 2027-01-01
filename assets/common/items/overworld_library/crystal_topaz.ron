@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Topaz Crystal Block",
     legacy_description: "Crystal caverns, deep caves and mineral seams of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (225, 168, 57)),
+        block: (kind: Misc, data: (227, 169, 57)),
         require_replaceable_target: true,
     )),
     quality: Common,

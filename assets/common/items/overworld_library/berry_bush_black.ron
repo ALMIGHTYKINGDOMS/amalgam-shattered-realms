@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Black Berry Bush",
     legacy_description: "Forest edges, meadows and wetlands.",
     kind: Block((
-        block: (kind: Misc, data: (70, 103, 57)),
+        block: (kind: Misc, data: (72, 104, 57)),
         require_replaceable_target: true,
     )),
     quality: Common,

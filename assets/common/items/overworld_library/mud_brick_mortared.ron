@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mortared Mud Brick",
     legacy_description: "Caves, shorelines, mineral seams and cold biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (142, 105, 74)),
+        block: (kind: Misc, data: (144, 106, 74)),
         require_replaceable_target: true,
     )),
     quality: Common,

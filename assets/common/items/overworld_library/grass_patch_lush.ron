@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Lush Grass Patch",
     legacy_description: "Biomes, meadows, savannahs and wetlands.",
     kind: Block((
-        block: (kind: Misc, data: (67, 136, 52)),
+        block: (kind: Misc, data: (69, 137, 52)),
         require_replaceable_target: true,
     )),
     quality: Common,

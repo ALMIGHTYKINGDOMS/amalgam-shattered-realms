@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Beam",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (170, 112, 65)),
+        block: (kind: Misc, data: (172, 113, 65)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Fan",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (161, 159, 184)),
+        block: (kind: Misc, data: (163, 160, 184)),
         require_replaceable_target: true,
     )),
     quality: Common,

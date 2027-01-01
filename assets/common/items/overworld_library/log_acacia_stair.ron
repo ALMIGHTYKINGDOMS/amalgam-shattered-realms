@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Log Stairs",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (147, 79, 50)),
+        block: (kind: Misc, data: (149, 80, 50)),
         require_replaceable_target: true,
     )),
     quality: Common,

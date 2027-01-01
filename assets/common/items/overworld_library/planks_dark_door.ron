@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Planks Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (97, 76, 40)),
+        block: (kind: Misc, data: (99, 77, 40)),
         require_replaceable_target: true,
     )),
     quality: Common,

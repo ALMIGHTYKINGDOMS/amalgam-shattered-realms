@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mossy Stone Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (123, 107, 103)),
+        block: (kind: Misc, data: (125, 108, 103)),
         require_replaceable_target: true,
     )),
     quality: Common,

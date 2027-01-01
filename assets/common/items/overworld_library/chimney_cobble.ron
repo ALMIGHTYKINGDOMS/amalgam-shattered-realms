@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cobblestone Chimney",
     legacy_description: "Cottages, smithies and town houses.",
     kind: Block((
-        block: (kind: Misc, data: (121, 112, 104)),
+        block: (kind: Misc, data: (123, 113, 104)),
         require_replaceable_target: true,
     )),
     quality: Common,

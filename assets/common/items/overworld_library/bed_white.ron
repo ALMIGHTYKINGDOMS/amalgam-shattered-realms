@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "White Bed",
     legacy_description: "Crafted at the loom; furnishes village houses, inns and barracks.",
     kind: Block((
-        block: (kind: Misc, data: (221, 226, 223)),
+        block: (kind: Misc, data: (223, 227, 223)),
         require_replaceable_target: true,
     )),
     quality: Common,

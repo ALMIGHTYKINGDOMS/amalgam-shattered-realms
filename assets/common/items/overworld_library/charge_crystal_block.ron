@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Charge Crystal Block",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (95, 205, 223)),
+        block: (kind: Misc, data: (97, 206, 223)),
         require_replaceable_target: true,
     )),
     quality: Common,

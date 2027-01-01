@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Signal Receiver",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (129, 120, 106)),
+        block: (kind: Misc, data: (131, 121, 106)),
         require_replaceable_target: true,
     )),
     quality: Common,

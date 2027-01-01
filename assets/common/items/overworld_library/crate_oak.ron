@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Crate",
     legacy_description: "Village stores, docks and workshops.",
     kind: Block((
-        block: (kind: Misc, data: (165, 110, 72)),
+        block: (kind: Misc, data: (167, 111, 72)),
         require_replaceable_target: true,
     )),
     quality: Common,

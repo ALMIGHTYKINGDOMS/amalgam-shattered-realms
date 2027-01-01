@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Golden Lichen",
     legacy_description: "Caves, cliffs and northern woodland rocks.",
     kind: Block((
-        block: (kind: Misc, data: (192, 167, 80)),
+        block: (kind: Misc, data: (194, 168, 80)),
         require_replaceable_target: true,
     )),
     quality: Common,

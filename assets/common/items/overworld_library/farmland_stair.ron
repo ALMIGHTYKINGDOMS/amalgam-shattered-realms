@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Farmland Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (71, 47, 35)),
+        block: (kind: Misc, data: (73, 48, 35)),
         require_replaceable_target: true,
     )),
     quality: Common,

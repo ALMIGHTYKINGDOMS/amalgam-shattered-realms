@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Thatch Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (181, 161, 89)),
+        block: (kind: Misc, data: (183, 162, 89)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Beet Crop (Seedling)",
     legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
     kind: Block((
-        block: (kind: Misc, data: (84, 72, 40)),
+        block: (kind: Misc, data: (86, 73, 40)),
         require_replaceable_target: true,
     )),
     quality: Common,

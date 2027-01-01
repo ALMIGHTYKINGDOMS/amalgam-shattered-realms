@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mangrove Planks",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (103, 81, 79)),
+        block: (kind: Misc, data: (105, 82, 79)),
         require_replaceable_target: true,
     )),
     quality: Common,

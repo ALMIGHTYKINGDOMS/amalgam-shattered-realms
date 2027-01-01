@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Straw Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (196, 179, 115)),
+        block: (kind: Misc, data: (198, 180, 115)),
         require_replaceable_target: true,
     )),
     quality: Common,

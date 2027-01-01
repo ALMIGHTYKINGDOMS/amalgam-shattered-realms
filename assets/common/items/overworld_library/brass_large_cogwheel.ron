@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Large Cogwheel",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (176, 149, 63)),
+        block: (kind: Misc, data: (178, 150, 63)),
         require_replaceable_target: true,
     )),
     quality: Common,

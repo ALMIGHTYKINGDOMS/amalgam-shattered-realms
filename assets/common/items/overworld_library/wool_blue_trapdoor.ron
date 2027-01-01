@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Wool Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (43, 74, 145)),
+        block: (kind: Misc, data: (45, 75, 145)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mangrove Stripped Log",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (107, 90, 64)),
+        block: (kind: Misc, data: (109, 91, 64)),
         require_replaceable_target: true,
     )),
     quality: Common,

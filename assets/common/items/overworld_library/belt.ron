@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Belt",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (96, 103, 81)),
+        block: (kind: Misc, data: (98, 104, 81)),
         require_replaceable_target: true,
     )),
     quality: Common,

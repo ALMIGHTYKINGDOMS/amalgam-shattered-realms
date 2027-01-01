@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Basalt Stairs",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (51, 65, 74)),
+        block: (kind: Misc, data: (53, 66, 74)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deep Snow Layer",
     legacy_description: "Snowfields, tundra and mountain tops of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (253, 254, 255)),
+        block: (kind: Misc, data: (255, 255, 255)),
         require_replaceable_target: true,
     )),
     quality: Common,

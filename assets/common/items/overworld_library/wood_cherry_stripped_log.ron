@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Stripped Log",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (132, 115, 104)),
+        block: (kind: Misc, data: (134, 116, 104)),
         require_replaceable_target: true,
     )),
     quality: Common,

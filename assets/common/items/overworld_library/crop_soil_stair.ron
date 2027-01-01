@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Crop Soil Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (79, 55, 26)),
+        block: (kind: Misc, data: (81, 56, 26)),
         require_replaceable_target: true,
     )),
     quality: Common,

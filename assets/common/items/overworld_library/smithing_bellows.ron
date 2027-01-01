@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Smithing Bellows",
     legacy_description: "Smithies, forges and barracks armourers.",
     kind: Block((
-        block: (kind: Misc, data: (141, 97, 70)),
+        block: (kind: Misc, data: (143, 98, 70)),
         require_replaceable_target: true,
     )),
     quality: Common,

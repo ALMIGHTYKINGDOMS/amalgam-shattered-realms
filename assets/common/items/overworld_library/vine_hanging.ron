@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Hanging Vine",
     legacy_description: "Jungles, caves, ruins and wetland trees.",
     kind: Block((
-        block: (kind: Misc, data: (74, 116, 63)),
+        block: (kind: Misc, data: (76, 117, 63)),
         require_replaceable_target: true,
     )),
     quality: Common,

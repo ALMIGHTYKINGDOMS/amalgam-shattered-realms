@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Wheat Crop (Growing)",
     legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
     kind: Block((
-        block: (kind: Misc, data: (78, 51, 45)),
+        block: (kind: Misc, data: (80, 52, 45)),
         require_replaceable_target: true,
     )),
     quality: Common,

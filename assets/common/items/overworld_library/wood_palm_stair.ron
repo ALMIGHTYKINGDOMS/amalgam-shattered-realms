@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Palm Stairs",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (172, 134, 90)),
+        block: (kind: Misc, data: (174, 135, 90)),
         require_replaceable_target: true,
     )),
     quality: Common,

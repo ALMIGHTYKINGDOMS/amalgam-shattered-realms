@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Plaster Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (214, 203, 199)),
+        block: (kind: Misc, data: (216, 204, 199)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Granite Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (140, 141, 124)),
+        block: (kind: Misc, data: (142, 142, 124)),
         require_replaceable_target: true,
     )),
     quality: Common,

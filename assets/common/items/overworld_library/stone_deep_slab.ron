@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deep Slate Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (91, 107, 110)),
+        block: (kind: Misc, data: (93, 108, 110)),
         require_replaceable_target: true,
     )),
     quality: Common,

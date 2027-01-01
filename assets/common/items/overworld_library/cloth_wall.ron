@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cloth Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (159, 160, 110)),
+        block: (kind: Misc, data: (161, 161, 110)),
         require_replaceable_target: true,
     )),
     quality: Common,

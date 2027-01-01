@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Planks Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (107, 73, 37)),
+        block: (kind: Misc, data: (109, 74, 37)),
         require_replaceable_target: true,
     )),
     quality: Common,

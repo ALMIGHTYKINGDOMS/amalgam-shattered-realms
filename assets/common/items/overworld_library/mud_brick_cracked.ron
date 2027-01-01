@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cracked Mud Brick",
     legacy_description: "Caves, shorelines, mineral seams and cold biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (134, 110, 77)),
+        block: (kind: Misc, data: (136, 111, 77)),
         require_replaceable_target: true,
     )),
     quality: Common,

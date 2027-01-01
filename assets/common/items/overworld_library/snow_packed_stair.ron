@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Packed Snow Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (214, 210, 243)),
+        block: (kind: Misc, data: (216, 211, 243)),
         require_replaceable_target: true,
     )),
     quality: Common,

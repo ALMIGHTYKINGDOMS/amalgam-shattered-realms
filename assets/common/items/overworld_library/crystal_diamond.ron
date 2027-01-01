@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Diamond Crystal Block",
     legacy_description: "Crystal caverns, deep caves and mineral seams of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (164, 228, 213)),
+        block: (kind: Misc, data: (166, 229, 213)),
         require_replaceable_target: true,
     )),
     quality: Common,

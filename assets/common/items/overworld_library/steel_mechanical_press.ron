@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Steel Mechanical Press",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (134, 124, 129)),
+        block: (kind: Misc, data: (136, 125, 129)),
         require_replaceable_target: true,
     )),
     quality: Common,

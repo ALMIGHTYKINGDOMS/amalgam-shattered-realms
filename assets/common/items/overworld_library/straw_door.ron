@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Straw Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (226, 194, 121)),
+        block: (kind: Misc, data: (228, 195, 121)),
         require_replaceable_target: true,
     )),
     quality: Common,

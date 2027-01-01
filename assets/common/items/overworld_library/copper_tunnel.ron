@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Tunnel",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (174, 109, 58)),
+        block: (kind: Misc, data: (176, 110, 58)),
         require_replaceable_target: true,
     )),
     quality: Common,

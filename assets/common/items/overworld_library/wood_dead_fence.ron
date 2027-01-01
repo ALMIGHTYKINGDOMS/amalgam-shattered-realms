@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Wood Fence",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (112, 118, 106)),
+        block: (kind: Misc, data: (114, 119, 106)),
         require_replaceable_target: true,
     )),
     quality: Common,

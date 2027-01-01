@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Salt Brick Wall",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (228, 205, 205)),
+        block: (kind: Misc, data: (230, 206, 205)),
         require_replaceable_target: true,
     )),
     quality: Common,

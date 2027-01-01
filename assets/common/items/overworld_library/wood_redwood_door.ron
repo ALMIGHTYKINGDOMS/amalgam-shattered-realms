@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Redwood Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (134, 86, 59)),
+        block: (kind: Misc, data: (136, 87, 59)),
         require_replaceable_target: true,
     )),
     quality: Common,

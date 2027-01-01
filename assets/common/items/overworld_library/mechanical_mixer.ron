@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mechanical Mixer",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (139, 137, 122)),
+        block: (kind: Misc, data: (141, 138, 122)),
         require_replaceable_target: true,
     )),
     quality: Common,

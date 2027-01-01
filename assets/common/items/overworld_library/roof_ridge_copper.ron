@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Copper Roof Ridge",
     legacy_description: "Cottages, halls and towers.",
     kind: Block((
-        block: (kind: Misc, data: (72, 153, 137)),
+        block: (kind: Misc, data: (74, 154, 137)),
         require_replaceable_target: true,
     )),
     quality: Common,

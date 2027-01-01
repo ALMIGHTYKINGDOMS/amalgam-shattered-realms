@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Wall",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (194, 135, 69)),
+        block: (kind: Misc, data: (196, 136, 69)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Woven Wattle Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (151, 131, 81)),
+        block: (kind: Misc, data: (153, 132, 81)),
         require_replaceable_target: true,
     )),
     quality: Common,

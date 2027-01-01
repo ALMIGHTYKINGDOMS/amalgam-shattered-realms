@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Sapling",
     legacy_description: "Grasslands and forests; grows into a mature tree.",
     kind: Block((
-        block: (kind: Misc, data: (140, 130, 130)),
+        block: (kind: Misc, data: (142, 131, 130)),
         require_replaceable_target: true,
     )),
     quality: Common,

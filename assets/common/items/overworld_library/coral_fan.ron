@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Fan Coral",
     legacy_description: "Shallow seas, reefs and sea caves of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (92, 161, 170)),
+        block: (kind: Misc, data: (94, 162, 170)),
         require_replaceable_target: true,
     )),
     quality: Common,

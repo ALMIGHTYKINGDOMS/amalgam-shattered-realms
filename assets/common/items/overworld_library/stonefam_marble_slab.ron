@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Marble Slab",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (219, 234, 215)),
+        block: (kind: Misc, data: (221, 235, 215)),
         require_replaceable_target: true,
     )),
     quality: Common,

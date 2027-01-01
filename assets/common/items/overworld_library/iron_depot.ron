@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Depot",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (112, 130, 132)),
+        block: (kind: Misc, data: (114, 131, 132)),
         require_replaceable_target: true,
     )),
     quality: Common,

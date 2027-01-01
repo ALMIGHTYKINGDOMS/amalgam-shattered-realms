@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Mechanical Drill",
     legacy_description: "Processing machine; needs rotation from a shaft or cogwheel network to work.",
     kind: Block((
-        block: (kind: Misc, data: (167, 144, 145)),
+        block: (kind: Misc, data: (169, 145, 145)),
         require_replaceable_target: true,
     )),
     quality: Common,

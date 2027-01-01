@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Flowering Sea Grass",
     legacy_description: "Shallow seas and sea caves of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (89, 142, 99)),
+        block: (kind: Misc, data: (91, 143, 99)),
         require_replaceable_target: true,
     )),
     quality: Common,

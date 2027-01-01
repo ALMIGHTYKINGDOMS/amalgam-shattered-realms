@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Table",
     legacy_description: "Taverns, halls, kitchens and libraries.",
     kind: Block((
-        block: (kind: Misc, data: (139, 103, 54)),
+        block: (kind: Misc, data: (141, 104, 54)),
         require_replaceable_target: true,
     )),
     quality: Common,

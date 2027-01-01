@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Smithing Anvil Block",
     legacy_description: "Smithies, forges and barracks armourers.",
     kind: Block((
-        block: (kind: Misc, data: (83, 72, 78)),
+        block: (kind: Misc, data: (85, 73, 78)),
         require_replaceable_target: true,
     )),
     quality: Common,

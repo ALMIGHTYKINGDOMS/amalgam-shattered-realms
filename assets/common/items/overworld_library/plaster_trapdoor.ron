@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Plaster Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (218, 216, 202)),
+        block: (kind: Misc, data: (220, 217, 202)),
         require_replaceable_target: true,
     )),
     quality: Common,

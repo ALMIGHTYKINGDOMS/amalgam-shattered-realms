@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Roof Tiles Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (164, 81, 69)),
+        block: (kind: Misc, data: (166, 82, 69)),
         require_replaceable_target: true,
     )),
     quality: Common,

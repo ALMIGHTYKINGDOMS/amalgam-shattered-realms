@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Shaft",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (172, 131, 71)),
+        block: (kind: Misc, data: (174, 132, 71)),
         require_replaceable_target: true,
     )),
     quality: Common,

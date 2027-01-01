@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Bronze Block",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (171, 128, 76)),
+        block: (kind: Misc, data: (173, 129, 76)),
         require_replaceable_target: true,
     )),
     quality: Common,

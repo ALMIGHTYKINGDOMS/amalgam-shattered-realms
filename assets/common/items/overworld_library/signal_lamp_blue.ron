@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Signal Lamp",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (95, 99, 174)),
+        block: (kind: Misc, data: (97, 100, 174)),
         require_replaceable_target: true,
     )),
     quality: Common,

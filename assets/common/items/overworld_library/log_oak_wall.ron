@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Log Wall",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (100, 67, 53)),
+        block: (kind: Misc, data: (102, 68, 53)),
         require_replaceable_target: true,
     )),
     quality: Common,

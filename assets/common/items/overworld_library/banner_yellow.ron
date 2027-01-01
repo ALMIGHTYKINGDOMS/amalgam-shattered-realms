@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Yellow Banner",
     legacy_description: "Town halls, market squares and kingdom keeps.",
     kind: Block((
-        block: (kind: Misc, data: (215, 180, 66)),
+        block: (kind: Misc, data: (217, 181, 66)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Shutter",
     legacy_description: "Village houses and town shopfronts.",
     kind: Block((
-        block: (kind: Misc, data: (129, 108, 69)),
+        block: (kind: Misc, data: (131, 109, 69)),
         require_replaceable_target: true,
     )),
     quality: Common,

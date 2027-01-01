@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Light Planks Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (197, 175, 130)),
+        block: (kind: Misc, data: (199, 176, 130)),
         require_replaceable_target: true,
     )),
     quality: Common,

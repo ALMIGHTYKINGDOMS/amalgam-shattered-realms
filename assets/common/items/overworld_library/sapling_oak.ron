@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Sapling",
     legacy_description: "Grasslands and forests; grows into a mature tree.",
     kind: Block((
-        block: (kind: Misc, data: (133, 105, 73)),
+        block: (kind: Misc, data: (135, 106, 73)),
         require_replaceable_target: true,
     )),
     quality: Common,

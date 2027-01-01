@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Green Wool",
     legacy_description: "Crafted at the loom; used in village bedding and banners.",
     kind: Block((
-        block: (kind: Misc, data: (70, 121, 39)),
+        block: (kind: Misc, data: (72, 122, 39)),
         require_replaceable_target: true,
     )),
     quality: Common,

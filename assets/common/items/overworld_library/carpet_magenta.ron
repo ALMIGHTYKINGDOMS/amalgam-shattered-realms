@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Magenta Carpet",
     legacy_description: "Crafted at the loom; laid on village and town floors.",
     kind: Block((
-        block: (kind: Misc, data: (176, 59, 171)),
+        block: (kind: Misc, data: (178, 60, 171)),
         require_replaceable_target: true,
     )),
     quality: Common,

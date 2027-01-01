@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cherry Planks",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (193, 143, 153)),
+        block: (kind: Misc, data: (195, 144, 153)),
         require_replaceable_target: true,
     )),
     quality: Common,

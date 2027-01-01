@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Deepslate Zinc Ore",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (98, 115, 126)),
+        block: (kind: Misc, data: (100, 116, 126)),
         require_replaceable_target: true,
     )),
     quality: Common,

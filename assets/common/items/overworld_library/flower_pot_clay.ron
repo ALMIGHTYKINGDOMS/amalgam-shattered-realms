@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Clay Flower Pot",
     legacy_description: "Village windowsills, gardens and market stalls.",
     kind: Block((
-        block: (kind: Misc, data: (175, 108, 77)),
+        block: (kind: Misc, data: (177, 109, 77)),
         require_replaceable_target: true,
     )),
     quality: Common,

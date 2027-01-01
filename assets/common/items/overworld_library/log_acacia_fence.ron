@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Log Fence",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (152, 100, 59)),
+        block: (kind: Misc, data: (154, 101, 59)),
         require_replaceable_target: true,
     )),
     quality: Common,

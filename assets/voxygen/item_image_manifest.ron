@@ -11312,6 +11312,7 @@
 
 
 
+
     // >>> OVERWORLD_LIBRARY
     Simple("common.items.recipes.overworld_library"): Png("texture.overworld_library.icons.recipe_book"),
     Simple("common.items.overworld_library.stone_slab"): Png("texture.overworld_library.icons.stone_slab"),
@@ -11971,7 +11972,7 @@
     Simple("common.items.overworld_library.andesite_alloy_shaft"): Png("texture.overworld_library.icons.andesite_alloy_shaft"),
     Simple("common.items.overworld_library.andesite_alloy_small_cogwheel"): Png("texture.overworld_library.icons.andesite_alloy_small_cogwheel"),
     Simple("common.items.overworld_library.andesite_alloy_large_cogwheel"): Png("texture.overworld_library.icons.andesite_alloy_large_cogwheel"),
-    Simple("common.items.overworld_library.andesite_alloy_tunnel"): Png("texture.overworld_library.icons.andesite_alloy_tunnel"),
+    Simple("common.items.overworld_library.andesite_tunnel"): Png("texture.overworld_library.icons.andesite_tunnel"),
     Simple("common.items.overworld_library.andesite_alloy_grating"): Png("texture.overworld_library.icons.andesite_alloy_grating"),
     Simple("common.items.overworld_library.andesite_alloy_riveted_plate"): Png("texture.overworld_library.icons.andesite_alloy_riveted_plate"),
     Simple("common.items.overworld_library.andesite_alloy_beam"): Png("texture.overworld_library.icons.andesite_alloy_beam"),

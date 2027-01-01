@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Shelf",
     legacy_description: "Houses, workshops, shops and stores.",
     kind: Block((
-        block: (kind: Misc, data: (94, 65, 27)),
+        block: (kind: Misc, data: (96, 66, 27)),
         require_replaceable_target: true,
     )),
     quality: Common,

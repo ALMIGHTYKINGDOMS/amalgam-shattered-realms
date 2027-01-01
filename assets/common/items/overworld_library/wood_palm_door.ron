@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Palm Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (179, 147, 74)),
+        block: (kind: Misc, data: (181, 148, 74)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Barrel Cactus",
     legacy_description: "Desert and savannah biomes across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (98, 139, 96)),
+        block: (kind: Misc, data: (100, 140, 96)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Magenta Glazed Tile",
     legacy_description: "Crafted at the forge; used for town floors, fountains and hearths.",
     kind: Block((
-        block: (kind: Misc, data: (181, 80, 183)),
+        block: (kind: Misc, data: (183, 81, 183)),
         require_replaceable_target: true,
     )),
     quality: Common,

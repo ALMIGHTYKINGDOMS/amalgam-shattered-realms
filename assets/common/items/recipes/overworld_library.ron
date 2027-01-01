@@ -661,7 +661,7 @@ ItemDef(
             "overworld_library_andesite_alloy_shaft",
             "overworld_library_andesite_alloy_small_cogwheel",
             "overworld_library_andesite_alloy_large_cogwheel",
-            "overworld_library_andesite_alloy_tunnel",
+            "overworld_library_andesite_tunnel",
             "overworld_library_andesite_alloy_grating",
             "overworld_library_andesite_alloy_riveted_plate",
             "overworld_library_andesite_alloy_beam",

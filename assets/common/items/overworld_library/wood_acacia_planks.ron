@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Planks",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (163, 93, 70)),
+        block: (kind: Misc, data: (165, 94, 70)),
         require_replaceable_target: true,
     )),
     quality: Common,

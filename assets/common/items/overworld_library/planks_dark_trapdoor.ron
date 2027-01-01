@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Planks Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (99, 59, 62)),
+        block: (kind: Misc, data: (101, 60, 62)),
         require_replaceable_target: true,
     )),
     quality: Common,

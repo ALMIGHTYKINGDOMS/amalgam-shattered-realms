@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Rich Brass Ore",
     legacy_description: "Mineral seams and caves in the overworld; mined with a pickaxe and processed by machines.",
     kind: Block((
-        block: (kind: Misc, data: (204, 175, 107)),
+        block: (kind: Misc, data: (206, 176, 107)),
         require_replaceable_target: true,
     )),
     quality: Common,

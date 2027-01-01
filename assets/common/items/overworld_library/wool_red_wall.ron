@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Red Wool Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (164, 53, 46)),
+        block: (kind: Misc, data: (166, 54, 46)),
         require_replaceable_target: true,
     )),
     quality: Common,

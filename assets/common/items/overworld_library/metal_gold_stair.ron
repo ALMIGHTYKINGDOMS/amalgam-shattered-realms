@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Gold Block Stairs",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (236, 184, 75)),
+        block: (kind: Misc, data: (238, 185, 75)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Birch Sign",
     legacy_description: "Village roads, shops and farm gates.",
     kind: Block((
-        block: (kind: Misc, data: (207, 183, 124)),
+        block: (kind: Misc, data: (209, 184, 124)),
         require_replaceable_target: true,
     )),
     quality: Common,

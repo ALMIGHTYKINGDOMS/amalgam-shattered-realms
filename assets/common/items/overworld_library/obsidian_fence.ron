@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Obsidian Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (34, 42, 41)),
+        block: (kind: Misc, data: (36, 43, 41)),
         require_replaceable_target: true,
     )),
     quality: Common,

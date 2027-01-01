@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Obsidian Trapdoor",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (44, 48, 46)),
+        block: (kind: Misc, data: (46, 49, 46)),
         require_replaceable_target: true,
     )),
     quality: Common,

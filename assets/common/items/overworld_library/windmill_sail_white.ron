@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "White Windmill Sail",
     legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
     kind: Block((
-        block: (kind: Misc, data: (225, 226, 225)),
+        block: (kind: Misc, data: (227, 227, 225)),
         require_replaceable_target: true,
     )),
     quality: Common,

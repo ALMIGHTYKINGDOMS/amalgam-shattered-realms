@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Steam Engine",
     legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
     kind: Block((
-        block: (kind: Misc, data: (166, 136, 84)),
+        block: (kind: Misc, data: (168, 137, 84)),
         require_replaceable_target: true,
     )),
     quality: Common,

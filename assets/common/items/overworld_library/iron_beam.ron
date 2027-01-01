@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Iron Beam",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (105, 119, 117)),
+        block: (kind: Misc, data: (107, 120, 117)),
         require_replaceable_target: true,
     )),
     quality: Common,

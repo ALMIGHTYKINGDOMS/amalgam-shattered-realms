@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "White Wool Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (206, 207, 190)),
+        block: (kind: Misc, data: (208, 208, 190)),
         require_replaceable_target: true,
     )),
     quality: Common,

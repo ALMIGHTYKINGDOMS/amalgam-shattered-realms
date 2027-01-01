@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Signal Comparator",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (119, 114, 112)),
+        block: (kind: Misc, data: (121, 115, 112)),
         require_replaceable_target: true,
     )),
     quality: Common,

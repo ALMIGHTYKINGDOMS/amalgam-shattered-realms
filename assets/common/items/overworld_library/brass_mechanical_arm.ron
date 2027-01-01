@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Mechanical Arm",
     legacy_description: "Automation for contraptions; crafted at a crafting bench.",
     kind: Block((
-        block: (kind: Misc, data: (193, 166, 80)),
+        block: (kind: Misc, data: (195, 167, 80)),
         require_replaceable_target: true,
     )),
     quality: Common,

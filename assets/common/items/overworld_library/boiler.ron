@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Boiler",
     legacy_description: "Power generation for Create-style contraptions; craft at a forge and place near water, open air or a heated boiler.",
     kind: Block((
-        block: (kind: Misc, data: (117, 107, 111)),
+        block: (kind: Misc, data: (119, 108, 111)),
         require_replaceable_target: true,
     )),
     quality: Common,

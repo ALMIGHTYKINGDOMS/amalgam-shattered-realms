@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Wet Shore Stairs",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (148, 140, 122)),
+        block: (kind: Misc, data: (150, 141, 122)),
         require_replaceable_target: true,
     )),
     quality: Common,

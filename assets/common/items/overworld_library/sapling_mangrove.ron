@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mangrove Sapling",
     legacy_description: "Grasslands and forests; grows into a mature tree.",
     kind: Block((
-        block: (kind: Misc, data: (105, 106, 86)),
+        block: (kind: Misc, data: (107, 107, 86)),
         require_replaceable_target: true,
     )),
     quality: Common,

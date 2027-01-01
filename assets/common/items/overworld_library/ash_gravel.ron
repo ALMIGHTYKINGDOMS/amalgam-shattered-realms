@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Ash Gravel",
     legacy_description: "Volcanic slopes and burned biomes of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (107, 92, 108)),
+        block: (kind: Misc, data: (109, 93, 108)),
         require_replaceable_target: true,
     )),
     quality: Common,

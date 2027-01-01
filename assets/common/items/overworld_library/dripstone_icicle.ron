@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dripstone Icicle",
     legacy_description: "Caves and limestone cliffs of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (180, 164, 133)),
+        block: (kind: Misc, data: (182, 165, 133)),
         require_replaceable_target: true,
     )),
     quality: Common,

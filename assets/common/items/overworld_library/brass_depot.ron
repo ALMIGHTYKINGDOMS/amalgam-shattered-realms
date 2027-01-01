@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Depot",
     legacy_description: "Item and fluid logistics for machines, storage and Create-style signals.",
     kind: Block((
-        block: (kind: Misc, data: (195, 155, 67)),
+        block: (kind: Misc, data: (197, 156, 67)),
         require_replaceable_target: true,
     )),
     quality: Common,

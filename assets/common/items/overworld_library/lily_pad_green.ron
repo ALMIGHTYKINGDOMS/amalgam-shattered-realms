@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Green Lily Pad",
     legacy_description: "Ponds, slow rivers and marsh pools.",
     kind: Block((
-        block: (kind: Misc, data: (77, 135, 71)),
+        block: (kind: Misc, data: (79, 136, 71)),
         require_replaceable_target: true,
     )),
     quality: Common,

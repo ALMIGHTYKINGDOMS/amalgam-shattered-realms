@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Desert Sand Slab",
     legacy_description: "Crafted from overworld ground for terraces and paths.",
     kind: Block((
-        block: (kind: Misc, data: (187, 160, 100)),
+        block: (kind: Misc, data: (189, 161, 100)),
         require_replaceable_target: true,
     )),
     quality: Common,

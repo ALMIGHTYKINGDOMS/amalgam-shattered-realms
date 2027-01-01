@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Andesite Alloy Beam",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (142, 132, 135)),
+        block: (kind: Misc, data: (144, 133, 135)),
         require_replaceable_target: true,
     )),
     quality: Common,

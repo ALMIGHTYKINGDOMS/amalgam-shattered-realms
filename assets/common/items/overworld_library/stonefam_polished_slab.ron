@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Polished Stone Slab",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (171, 151, 147)),
+        block: (kind: Misc, data: (173, 152, 147)),
         require_replaceable_target: true,
     )),
     quality: Common,

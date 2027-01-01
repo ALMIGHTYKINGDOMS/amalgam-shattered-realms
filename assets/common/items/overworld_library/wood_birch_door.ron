@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Birch Door",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (199, 177, 113)),
+        block: (kind: Misc, data: (201, 178, 113)),
         require_replaceable_target: true,
     )),
     quality: Common,

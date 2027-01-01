@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Sign",
     legacy_description: "Village roads, shops and farm gates.",
     kind: Block((
-        block: (kind: Misc, data: (174, 105, 76)),
+        block: (kind: Misc, data: (176, 106, 76)),
         require_replaceable_target: true,
     )),
     quality: Common,

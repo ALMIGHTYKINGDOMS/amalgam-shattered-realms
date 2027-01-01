@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Granite Wall",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (153, 140, 132)),
+        block: (kind: Misc, data: (155, 141, 132)),
         require_replaceable_target: true,
     )),
     quality: Common,

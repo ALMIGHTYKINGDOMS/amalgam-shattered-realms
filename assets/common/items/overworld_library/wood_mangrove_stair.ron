@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Mangrove Stairs",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (122, 109, 66)),
+        block: (kind: Misc, data: (124, 110, 66)),
         require_replaceable_target: true,
     )),
     quality: Common,

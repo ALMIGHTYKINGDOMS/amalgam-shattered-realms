@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Granite Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (154, 146, 129)),
+        block: (kind: Misc, data: (156, 147, 129)),
         require_replaceable_target: true,
     )),
     quality: Common,

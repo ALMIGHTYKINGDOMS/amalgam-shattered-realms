@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dead Log Stairs",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (123, 116, 106)),
+        block: (kind: Misc, data: (125, 117, 106)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Oak Shelf",
     legacy_description: "Houses, workshops, shops and stores.",
     kind: Block((
-        block: (kind: Misc, data: (169, 131, 64)),
+        block: (kind: Misc, data: (171, 132, 64)),
         require_replaceable_target: true,
     )),
     quality: Common,

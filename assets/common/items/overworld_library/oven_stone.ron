@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Stone Oven",
     legacy_description: "Village bakeries, taverns and town kitchens.",
     kind: Block((
-        block: (kind: Misc, data: (138, 135, 144)),
+        block: (kind: Misc, data: (140, 136, 144)),
         require_replaceable_target: true,
     )),
     quality: Common,

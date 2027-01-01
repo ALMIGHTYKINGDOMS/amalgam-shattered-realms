@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Light Planks Door",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (201, 180, 137)),
+        block: (kind: Misc, data: (203, 181, 137)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Red Sandstone Slab",
     legacy_description: "Stone outcrops, cliffs and cave walls in the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (168, 93, 81)),
+        block: (kind: Misc, data: (170, 94, 81)),
         require_replaceable_target: true,
     )),
     quality: Common,

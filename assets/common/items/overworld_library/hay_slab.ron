@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Hay Slab",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (192, 166, 79)),
+        block: (kind: Misc, data: (194, 167, 79)),
         require_replaceable_target: true,
     )),
     quality: Common,

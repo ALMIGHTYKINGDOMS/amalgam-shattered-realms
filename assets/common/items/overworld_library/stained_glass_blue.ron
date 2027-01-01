@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Blue Stained Glass",
     legacy_description: "Crafted at the forge; set in chapels, halls and lantern windows.",
     kind: Block((
-        block: (kind: Misc, data: (58, 76, 156)),
+        block: (kind: Misc, data: (60, 77, 156)),
         require_replaceable_target: true,
     )),
     quality: Common,

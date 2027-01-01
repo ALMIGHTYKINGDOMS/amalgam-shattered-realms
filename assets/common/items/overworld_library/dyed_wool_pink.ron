@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Pink Wool",
     legacy_description: "Crafted at the loom; used in village bedding and banners.",
     kind: Block((
-        block: (kind: Misc, data: (226, 142, 171)),
+        block: (kind: Misc, data: (228, 143, 171)),
         require_replaceable_target: true,
     )),
     quality: Common,

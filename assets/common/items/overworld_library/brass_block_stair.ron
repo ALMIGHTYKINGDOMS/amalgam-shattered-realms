@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Brass Stairs",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (182, 157, 69)),
+        block: (kind: Misc, data: (184, 158, 69)),
         require_replaceable_target: true,
     )),
     quality: Common,

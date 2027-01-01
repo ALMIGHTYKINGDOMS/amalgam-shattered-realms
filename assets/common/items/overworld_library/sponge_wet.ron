@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Wet Sponge",
     legacy_description: "Shallow seas and reef floors of the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (155, 171, 105)),
+        block: (kind: Misc, data: (157, 172, 105)),
         require_replaceable_target: true,
     )),
     quality: Common,

@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Onion Crop (Seedling)",
     legacy_description: "Farm plots across the overworld; grown from seeds in tilled soil.",
     kind: Block((
-        block: (kind: Misc, data: (81, 63, 37)),
+        block: (kind: Misc, data: (83, 64, 37)),
         require_replaceable_target: true,
     )),
     quality: Common,

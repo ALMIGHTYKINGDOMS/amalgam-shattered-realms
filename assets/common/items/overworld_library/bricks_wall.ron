@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Bricks Wall",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (167, 92, 74)),
+        block: (kind: Misc, data: (169, 93, 74)),
         require_replaceable_target: true,
     )),
     quality: Common,

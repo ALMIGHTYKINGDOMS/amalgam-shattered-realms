@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Zinc Stairs",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (166, 187, 186)),
+        block: (kind: Misc, data: (168, 188, 186)),
         require_replaceable_target: true,
     )),
     quality: Common,

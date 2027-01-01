@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Cyan Wool",
     legacy_description: "Crafted at the loom; used in village bedding and banners.",
     kind: Block((
-        block: (kind: Misc, data: (39, 161, 172)),
+        block: (kind: Misc, data: (41, 162, 172)),
         require_replaceable_target: true,
     )),
     quality: Common,

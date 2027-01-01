@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Palm Log Slab",
     legacy_description: "Crafted from overworld logs for cabins, palisades and paths.",
     kind: Block((
-        block: (kind: Misc, data: (154, 137, 78)),
+        block: (kind: Misc, data: (156, 138, 78)),
         require_replaceable_target: true,
     )),
     quality: Common,

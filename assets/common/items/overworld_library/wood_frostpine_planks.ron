@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Frostpine Planks",
     legacy_description: "Woodland groves across the overworld; grown from saplings and felled with an axe.",
     kind: Block((
-        block: (kind: Misc, data: (134, 145, 165)),
+        block: (kind: Misc, data: (136, 146, 165)),
         require_replaceable_target: true,
     )),
     quality: Common,

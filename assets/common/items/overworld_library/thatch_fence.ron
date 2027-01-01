@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Thatch Fence",
     legacy_description: "Crafted from the existing overworld blocks for building across the world.",
     kind: Block((
-        block: (kind: Misc, data: (191, 174, 105)),
+        block: (kind: Misc, data: (193, 175, 105)),
         require_replaceable_target: true,
     )),
     quality: Common,

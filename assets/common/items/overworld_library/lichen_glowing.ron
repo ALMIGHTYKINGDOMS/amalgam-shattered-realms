@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Glowing Lichen",
     legacy_description: "Caves, cliffs and northern woodland rocks.",
     kind: Block((
-        block: (kind: Misc, data: (133, 185, 160)),
+        block: (kind: Misc, data: (135, 186, 160)),
         require_replaceable_target: true,
     )),
     quality: Common,

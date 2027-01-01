@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Charge Crystal Riveted Plate",
     legacy_description: "Crafted at a forge or crafting bench; powers machines, pipes and contraptions across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (86, 187, 175)),
+        block: (kind: Misc, data: (88, 188, 175)),
         require_replaceable_target: true,
     )),
     quality: Common,

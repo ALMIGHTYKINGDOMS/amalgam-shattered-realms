@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Flowering Cactus",
     legacy_description: "Desert and savannah biomes across the overworld.",
     kind: Block((
-        block: (kind: Misc, data: (95, 149, 78)),
+        block: (kind: Misc, data: (97, 150, 78)),
         require_replaceable_target: true,
     )),
     quality: Common,

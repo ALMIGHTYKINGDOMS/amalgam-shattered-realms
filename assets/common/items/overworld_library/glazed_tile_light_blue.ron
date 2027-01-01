@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Light Blue Glazed Tile",
     legacy_description: "Crafted at the forge; used for town floors, fountains and hearths.",
     kind: Block((
-        block: (kind: Misc, data: (109, 163, 212)),
+        block: (kind: Misc, data: (111, 164, 212)),
         require_replaceable_target: true,
     )),
     quality: Common,

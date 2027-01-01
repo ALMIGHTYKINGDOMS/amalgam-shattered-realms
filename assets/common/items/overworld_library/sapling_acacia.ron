@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Acacia Sapling",
     legacy_description: "Grasslands and forests; grows into a mature tree.",
     kind: Block((
-        block: (kind: Misc, data: (152, 107, 93)),
+        block: (kind: Misc, data: (154, 108, 93)),
         require_replaceable_target: true,
     )),
     quality: Common,

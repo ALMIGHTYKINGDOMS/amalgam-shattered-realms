@@ -2,7 +2,7 @@ ItemDef(
     legacy_name: "Dark Window Frame",
     legacy_description: "Cottages, halls and workshops.",
     kind: Block((
-        block: (kind: Misc, data: (106, 71, 54)),
+        block: (kind: Misc, data: (108, 72, 54)),
         require_replaceable_target: true,
     )),
     quality: Common,
