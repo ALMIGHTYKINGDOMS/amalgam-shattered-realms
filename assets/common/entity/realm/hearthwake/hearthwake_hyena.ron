@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("hyena"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.realm.hearthwake.hearthwake_hyena"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

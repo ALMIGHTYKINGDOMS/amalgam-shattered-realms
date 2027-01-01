@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        Item("common.items.realm.bars.hearthwake_trailblazer_tin_bar"),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_dune_millet"), 1, 2),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_dune_millet_stew"), 1, 2),
+        MultiDrop(Item("common.items.realm.ores.hearthwake_trailblazer_tin"), 1, 2),
+    ])),
+]

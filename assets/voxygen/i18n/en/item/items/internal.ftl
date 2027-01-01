@@ -254,6 +254,9 @@ common-items-boss_drops-kiln_wraith_ember = Kiln-Wraith Ember
 common-items-boss_drops-forge_heart_core = Forge-Heart Core
     .desc = The burning core of the Forge-Heart Warden. It holds the heat of the tier 50 delve forge.
 
+common-items-boss_drops-ashen_warden_heart = Ashen Warden's Heart
+    .desc = The smouldering heart of the Ashen Warden. Bring it to the Steward of Hearthwake to close the tale.
+
 common-items-blocks-small_crate = Small Crate
     .desc = A small wooden storage crate for kingdom goods.
 

@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        Item("common.items.realm.bars.hearthwake_hearthstone_copper_bar"),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_kelp_kale"), 1, 2),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_kelp_kale_pie"), 1, 2),
+        MultiDrop(Item("common.items.realm.ores.hearthwake_hearthstone_copper"), 1, 2),
+    ])),
+]

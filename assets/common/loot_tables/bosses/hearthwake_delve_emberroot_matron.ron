@@ -1,0 +1,11 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_tideoats_porridge"), 1, 2),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_tideoats_stew"), 1, 2),
+        MultiDrop(Item("common.items.realm_crops.hearthwake_reach.hw_tideoats_flatbread"), 1, 2),
+        MultiDrop(Item("common.items.realm.bars.hearthwake_emberbark_iron_bar"), 2, 4),
+        MultiDrop(Item("common.items.realm.ores.hearthwake_greenfield_silver"), 2, 3),
+        Item("common.items.consumable.potion_minor"),
+        Item("common.items.weapons.sword_1h.starter"),
+    ])),
+]

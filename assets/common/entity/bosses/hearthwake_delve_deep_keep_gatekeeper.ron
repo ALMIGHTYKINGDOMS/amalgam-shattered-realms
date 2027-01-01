@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// Own Hearthwake delve boss config with unique art and loot.
+(
+    name: Automatic,
+    body: RandomWith("grolgar"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.bosses.hearthwake_delve_deep_keep_gatekeeper"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

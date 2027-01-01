@@ -6,9 +6,13 @@
 //! realm block from the realm content module.
 
 use crate::{
-    bosses::{REALM_HEARTHWAKE, REALM_PORTALS, REALMS, RealmDef, RealmPortalDef},
+    bosses::{
+        BOSSES, REALM_HEARTHWAKE, REALM_PORTALS, REALMS, RealmDef, RealmPortalDef,
+        hearthwake_delve_boss,
+    },
     comp::Content,
     delves::{DELVES, DelveBlockSet, delve_block_set},
+    hearthwake_story::{CHAPTERS, ChapterDef, StoryStage, StoryTask},
     map::{Marker, MarkerKind},
     realm_hearthwake,
     terrain::{Block, BlockKind},
@@ -1069,6 +1073,80 @@ pub fn hearthwake_map_markers() -> Vec<Marker> {
     markers
 }
 
+/// Map position for a story chapter: the giver settlement for talk chapters,
+/// or the named boss arena for hunt chapters.
+pub fn hearthwake_chapter_target(chapter: &ChapterDef) -> Vec2<f32> {
+    let boss_id = match chapter.task {
+        StoryTask::Talk => None,
+        StoryTask::SlayBoss(boss_id) => Some(boss_id),
+        StoryTask::SlayBossWithItem { boss_id, .. } => Some(boss_id),
+    };
+    if let Some(boss_id) = boss_id {
+        let boss = BOSSES
+            .iter()
+            .find(|boss| boss.id == boss_id)
+            .or_else(|| hearthwake_delve_boss(boss_id));
+        if let Some(boss) = boss {
+            return Vec2::new(boss.arena_pos[0] as f32, boss.arena_pos[1] as f32);
+        }
+    }
+    let suffix = chapter.giver_place.id();
+    let place = HEARTHWAKE_PLACES
+        .iter()
+        .find(|place| place.kind.id() == suffix)
+        .expect("every story place is a Hearthwake settlement");
+    Vec2::new(place.center[0] as f32, place.center[1] as f32)
+}
+
+fn chapter_marker_kind(chapter: &ChapterDef) -> MarkerKind {
+    match chapter.task {
+        StoryTask::Talk => match chapter.giver_place {
+            crate::hearthwake_story::StoryPlace::Capital => MarkerKind::Castle,
+            _ => MarkerKind::Town,
+        },
+        StoryTask::SlayBossWithItem { .. } => MarkerKind::BossStory,
+        StoryTask::SlayBoss(_) => MarkerKind::BossMini,
+    }
+}
+
+/// Map marker for one story chapter. When `current_chapter` matches, the
+/// marker says "Go here next" and carries the quest flag.
+pub fn hearthwake_chapter_marker(
+    chapter: &ChapterDef,
+    current_chapter: Option<u8>,
+) -> Marker {
+    let is_current = current_chapter == Some(chapter.number);
+    let label = if is_current {
+        format!("Go here next: Chapter {} - {}", chapter.number, chapter.title)
+    } else {
+        format!("Chapter {}: {}", chapter.number, chapter.title)
+    };
+    let desc = format!(
+        "{} Next: {}",
+        chapter.objective, chapter.next_step
+    );
+    Marker::at(hearthwake_chapter_target(chapter))
+        .with_id(("hearthwake_chapter", chapter.id))
+        .with_kind(chapter_marker_kind(chapter))
+        .with_label(Content::Plain(label))
+        .with_desc(Content::Plain(desc))
+        .with_quest_flag(is_current)
+}
+
+/// All twelve chapter markers for a story stage. Only the current chapter has
+/// the quest flag; after chapter 12 none are flagged.
+pub fn hearthwake_chapter_markers(stage: StoryStage) -> Vec<Marker> {
+    let current = match stage {
+        StoryStage::NotStarted => Some(1),
+        StoryStage::Completed => None,
+        other => other.chapter().map(|chapter| chapter.number),
+    };
+    CHAPTERS
+        .iter()
+        .map(|chapter| hearthwake_chapter_marker(chapter, current))
+        .collect()
+}
+
 /// Every Hearthwake map marker the world map needs: delve entrances, the
 /// settlements including the capital, and the Hearthwake realm portal.
 pub fn hearthwake_required_map_markers() -> Vec<Marker> {
@@ -1124,8 +1202,21 @@ pub struct HearthwakeMapLayer;
 impl HearthwakeMapLayer {
     pub const fn new() -> Self { Self }
 
-    /// All markers in the Hearthwake map layer.
+    /// All base markers in the Hearthwake map layer.
     pub fn markers(&self) -> Vec<Marker> { hearthwake_required_map_markers() }
+
+    /// The twelve story chapter markers for the given stage.
+    pub fn chapter_markers(&self, stage: StoryStage) -> Vec<Marker> {
+        hearthwake_chapter_markers(stage)
+    }
+
+    /// Base markers plus all twelve chapter markers for a story stage, with
+    /// the next chapter flagged and labelled for the player.
+    pub fn markers_for_stage(&self, stage: StoryStage) -> Vec<Marker> {
+        let mut markers = self.markers();
+        markers.extend(hearthwake_chapter_markers(stage));
+        markers
+    }
 
     pub fn marker_count(&self) -> usize { self.markers().len() }
 
@@ -1508,5 +1599,113 @@ mod tests {
             .map(delve_block_set)
             .expect("Hearthwake delve");
         assert_eq!(fallback.glow, realm().palette.glow);
+    }
+
+    #[test]
+    fn hearthwake_map_layer_has_every_named_place_and_twelve_chapter_markers() {
+        let layer = hearthwake_map_layer();
+        let markers = layer.markers();
+        let content_text = |content: &Content| -> Option<String> {
+            match content {
+                Content::Plain(text) => Some(text.clone()),
+                Content::WithFallback(_, plain) => match &**plain {
+                    Content::Plain(text) => Some(text.clone()),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        let labels: Vec<String> = markers
+            .iter()
+            .filter_map(|marker| marker.label.as_ref().and_then(content_text))
+            .collect();
+        for biome in LAND_BIOMES {
+            assert!(labels.iter().any(|label| label.contains(biome.name)), "missing biome {}", biome.name);
+        }
+        for island in SKY_ISLANDS {
+            assert!(labels.iter().any(|label| label.contains(island.name)), "missing sky island {}", island.name);
+        }
+        for cave in CAVE_BIOMES {
+            assert!(labels.iter().any(|label| label.contains(cave.name)), "missing cave {}", cave.name);
+        }
+        for place in HEARTHWAKE_PLACES {
+            assert!(labels.iter().any(|label| label == place.name), "missing place {}", place.name);
+        }
+        for delve in DELVES.iter().filter(|delve| delve.realm == REALM_HEARTHWAKE) {
+            assert!(labels.iter().any(|label| label == delve.name), "missing delve {}", delve.name);
+        }
+        for portal in REALM_PORTALS.iter().filter(|portal| portal.realm == REALM_HEARTHWAKE) {
+            assert!(labels.iter().any(|label| label.contains(portal.name)), "missing portal {}", portal.name);
+        }
+
+        // All twelve chapters have their own marker tied to the chapter data.
+        let not_started = layer.markers_for_stage(StoryStage::NotStarted);
+        assert_eq!(not_started.len(), markers.len() + 12);
+        let chapter_markers: Vec<_> = layer.chapter_markers(StoryStage::NotStarted);
+        assert_eq!(chapter_markers.len(), 12);
+        for (i, a) in chapter_markers.iter().enumerate() {
+            for b in chapter_markers.iter().skip(i + 1) {
+                assert!(!a.is_same(b), "chapter markers must have distinct ids");
+            }
+        }
+        for chapter in CHAPTERS {
+            let marker = hearthwake_chapter_marker(&chapter, Some(chapter.number));
+            let label = match marker.label.as_ref().expect("chapter marker label") {
+                Content::Plain(text) => text.clone(),
+                _ => panic!("plain chapter label"),
+            };
+            assert!(label.contains(chapter.title), "chapter {} label", chapter.number);
+            assert!(label.contains("Go here next"), "current chapter {} not marked next", chapter.number);
+            assert!(marker.flags.contains(crate::map::MarkerFlags::IS_QUEST));
+            let desc = match marker.desc.as_ref().expect("chapter marker desc") {
+                Content::Plain(text) => text.clone(),
+                _ => panic!("plain chapter desc"),
+            };
+            assert!(desc.contains(chapter.objective));
+            assert_eq!(marker.wpos, hearthwake_chapter_target(&chapter));
+            match chapter.task {
+                StoryTask::Talk => {
+                    let expected = HEARTHWAKE_PLACES
+                        .iter()
+                        .find(|place| place.kind.id() == chapter.giver_place.id())
+                        .unwrap();
+                    assert_eq!(marker.wpos, Vec2::new(expected.center[0] as f32, expected.center[1] as f32));
+                }
+                StoryTask::SlayBoss(boss_id) | StoryTask::SlayBossWithItem { boss_id, .. } => {
+                    let boss = BOSSES.iter().find(|boss| boss.id == boss_id).unwrap();
+                    assert_eq!(marker.wpos, Vec2::new(boss.arena_pos[0] as f32, boss.arena_pos[1] as f32));
+                }
+            }
+        }
+        // Only the current chapter carries the quest flag.
+        for stage in [
+            StoryStage::NotStarted,
+            StoryStage::Chapter1,
+            StoryStage::Chapter7,
+            StoryStage::Chapter12,
+        ] {
+            let current = match stage {
+                StoryStage::NotStarted => 1,
+                other => other.chapter().unwrap().number,
+            };
+            let flagged: Vec<_> = layer
+                .markers_for_stage(stage)
+                .into_iter()
+                .filter(|marker| marker.flags.contains(crate::map::MarkerFlags::IS_QUEST))
+                .filter_map(|marker| match marker.label {
+                    Some(Content::Plain(text)) if text.starts_with("Chapter ") || text.starts_with("Go here next:") => Some(text),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(flagged.len(), 1, "stage {:?} must flag one chapter", stage);
+            assert!(flagged[0].contains(&format!("Chapter {current}")), "wrong next chapter at {:?}", stage);
+        }
+        let done = layer
+            .markers_for_stage(StoryStage::Completed)
+            .into_iter()
+            .filter(|marker| marker.flags.contains(crate::map::MarkerFlags::IS_QUEST))
+            .filter(|marker| matches!(&marker.label, Some(Content::Plain(text)) if text.contains("Chapter ") || text.starts_with("Go here next:")))
+            .count();
+        assert_eq!(done, 0);
     }
 }

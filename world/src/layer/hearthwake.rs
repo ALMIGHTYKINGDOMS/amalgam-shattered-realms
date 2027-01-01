@@ -914,7 +914,19 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
             }
         }
         self.set_id(cx, cy, self.base_z + 3, "hw_copper_lantern_glowing");
-        self.set_id(x0 + 1, y0 + 1, self.base_z, "hw_oak_beam_raw");
+        // Interior: corner brazier, table with a jar, stools, crate and rug.
+        if x1 - x0 >= 4 && y1 - y0 >= 3 {
+            self.set_id(x0 + 1, y0 + 1, self.base_z, "hw_decor_copper_brazier");
+            self.set_id(x0 + 1, y0 + 1, self.base_z + 1, "hw_copper_block_glowing");
+            self.set_id(cx + 1, cy, self.base_z, "hw_oak_block_raw");
+            self.set_id(cx + 1, cy, self.base_z + 1, "hw_decor_salt_glass_jar");
+            self.set_id(cx + 1, cy - 1, self.base_z, "hw_oak_fence_raw");
+            self.set_id(x0 + 1, y1 - 1, self.base_z, "hw_oak_block_raw");
+            self.set_id(x0 + 1, y1 - 1, self.base_z + 1, "hw_decor_clay_planter");
+            self.floor_rect(cx - 1, cx + 1, cy - 1, cy + 1, "hw_decor_hearth_floor_tile");
+        } else {
+            self.set_id(x0 + 1, y0 + 1, self.base_z, "hw_oak_beam_raw");
+        }
     }
 
     fn farm_plot(&mut self, cx: i32, cy: i32, w: i32, d: i32) {
@@ -1391,6 +1403,8 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
                 self.house(6, 6, 5, 4, "hw_oak_block_raw", "hw_thatch_roof_raw", "hw_oak_block_smooth");
                 self.farm_plot(0, -8, 7, 4);
                 self.well(0, 0);
+                self.smithy(0, 5);
+                self.market_stall(5, 0);
                 self.lamp(0, 2);
             }
             HearthPlaceKind::Town => {
@@ -1405,6 +1419,9 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
                 self.house(0, 11, 8, 5, "hw_coast_stone_block_raw", "hw_oak_roof_carved", "hw_coast_stone_tile_smooth");
                 self.farm_plot(-11, 0, 5, 4);
                 self.well(0, 0);
+                self.smithy(0, 5);
+                self.market_stall(-6, 0);
+                self.market_stall(6, 0);
                 self.lamp(-6, -6);
                 self.lamp(6, -6);
                 self.lamp(-6, 6);
@@ -1423,6 +1440,21 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
                 self.market_stall(-3, 2);
                 self.market_stall(3, 2);
                 self.smithy(-10, 5);
+                // Forge district: three working smithies, an open brick yard,
+                // anvil stands, braziers and tool racks with their own smiths.
+                self.floor_rect(-15, -8, 8, 13, "hw_brick_tile_smooth");
+                self.smithy(-12, 10);
+                self.floor_rect(7, 14, 8, 14, "hw_brick_tile_smooth");
+                self.smithy(10, 11);
+                for (x, y) in [(-14, 12), (-8, 9), (8, 13), (14, 9)] {
+                    self.set_id(x, y, self.base_z, "hw_dock_iron_block_smooth");
+                    self.set_id(x, y, self.base_z + 1, "hw_dock_iron_block_raw");
+                    self.set_id(x, y, self.base_z + 2, "hw_decor_hearth_ember_basin");
+                }
+                for (x, y) in [(-13, 8), (-9, 12), (9, 9), (13, 13)] {
+                    self.set_id(x, y, self.base_z, "hw_decor_copper_brazier");
+                    self.set_id(x, y, self.base_z + 1, "hw_copper_block_glowing");
+                }
                 self.temple(10, 5);
                 self.tavern(-10, -3);
                 self.house(10, -3, 6, 4, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");

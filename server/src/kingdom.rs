@@ -4045,6 +4045,30 @@ impl KingdomManager {
                         ),
                     );
                 }
+                RealmWarEvent::WaveArrived {
+                    kingdom_id,
+                    realm,
+                    captain,
+                    wave,
+                    waves_total,
+                    troops,
+                    ..
+                } => {
+                    let recipients = self.member_uuids(kingdom_id);
+                    self.push_notice(
+                        recipients,
+                        Content::localized_with_args(
+                            "command-kingdom-wave-arrived",
+                            [
+                                ("realm", realm_display_name(&realm).to_string()),
+                                ("captain", captain),
+                                ("wave", wave.to_string()),
+                                ("waves", waves_total.to_string()),
+                                ("troops", troops.to_string()),
+                            ],
+                        ),
+                    );
+                }
                 RealmWarEvent::RealmLocked {
                     kingdom_id,
                     realm,
@@ -4185,6 +4209,29 @@ impl KingdomManager {
                                 ("tax", tax.to_string()),
                             ],
                         ),
+                    );
+                }
+                RealmWarEvent::RealmLiberated {
+                    realm,
+                    previous_owner_id,
+                    previous_owner_name,
+                } => {
+                    let realm_name = realm_display_name(&realm).to_string();
+                    if let Some(kingdom) = self.kingdom_by_id_mut(previous_owner_id) {
+                        kingdom.push_log(
+                            day,
+                            KingdomLogKind::RealmLost,
+                            format!(
+                                "{realm_name} was retaken by its people from {previous_owner_name}."
+                            ),
+                        );
+                    }
+                    let recipients = self.member_uuids(previous_owner_id);
+                    self.push_notice(
+                        recipients,
+                        Content::Plain(format!(
+                            "The people of {realm_name} rose up and retook their realm."
+                        )),
                     );
                 }
                 RealmWarEvent::TributePaid {

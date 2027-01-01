@@ -1,0 +1,16 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("haniwa"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.realm.hearthwake.hearthwake_wolf"),
+    inventory: (
+        loadout: Inline((
+            inherit: Asset("common.loadout.dungeon.haniwa.archer"),
+            active_hands: InHands((Item("common.items.npc_weapons.biped_small.haniwa.archer"), None)),
+        )),
+    ),
+    meta: [
+        SkillSetAsset("common.skillset.preset.rank3.fullskill"),
+    ],
+)

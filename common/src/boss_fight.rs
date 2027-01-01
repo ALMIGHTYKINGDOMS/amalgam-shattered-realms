@@ -762,7 +762,7 @@ const ASHEN_WARDEN: BossFightDef = BossFightDef {
             damage_multiplier: 1.0,
             speed_multiplier: 1.0,
             cooldown_multiplier: 1.0,
-            roar_sound: "boss_phase_roar",
+            roar_sound: "ashen_warden_phase_1",
         },
         BossPhaseDef {
             health_fraction: 0.66,
@@ -770,7 +770,7 @@ const ASHEN_WARDEN: BossFightDef = BossFightDef {
             damage_multiplier: 1.2,
             speed_multiplier: 1.08,
             cooldown_multiplier: 0.9,
-            roar_sound: "boss_phase_roar",
+            roar_sound: "ashen_warden_phase_2",
         },
         BossPhaseDef {
             health_fraction: 0.33,
@@ -778,12 +778,12 @@ const ASHEN_WARDEN: BossFightDef = BossFightDef {
             damage_multiplier: 1.4,
             speed_multiplier: 1.16,
             cooldown_multiplier: 0.82,
-            roar_sound: "boss_phase_roar",
+            roar_sound: "ashen_warden_phase_3",
         },
     ],
     signature: BossSignatureDef {
         name: "Ashen Verdict",
-        sound: "boss_ash_verdict",
+        sound: "ashen_warden_verdict",
         marker_visual: "ash_ring",
         marker_shape: BossMarkerShape::Ring,
         range_min: 0.0,
@@ -1344,6 +1344,24 @@ mod tests {
         for id in OVERWORLD_BOSS_PROFILE_IDS {
             assert!(boss(id).is_some(), "missing overworld boss {id}");
         }
+    }
+
+    #[test]
+    fn ashen_warden_has_three_phases_own_sounds_and_unique_heart_drop() {
+        let def = boss("ashen_warden").expect("ashen warden");
+        let profile = boss_fight_def(def);
+        assert_eq!(profile.phases.len(), 3);
+        assert_eq!(profile.phases[0].roar_sound, "ashen_warden_phase_1");
+        assert_eq!(profile.phases[1].roar_sound, "ashen_warden_phase_2");
+        assert_eq!(profile.phases[2].roar_sound, "ashen_warden_phase_3");
+        assert_eq!(profile.signature.sound, "ashen_warden_verdict");
+        assert_eq!(profile.signature.name, "Ashen Verdict");
+        assert!(profile.phases.last().unwrap().moves.contains(&BossMoveKind::Signature));
+        let items = crate::bosses::boss_loot_items(def);
+        assert!(items.iter().any(|item| {
+            item.item_definition_id().itemdef_id()
+                == Some("common.items.boss_drops.ashen_warden_heart")
+        }));
     }
 
     #[test]

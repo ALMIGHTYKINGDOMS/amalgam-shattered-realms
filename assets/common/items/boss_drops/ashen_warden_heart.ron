@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ashen Warden's Heart",
+    legacy_description: "The smouldering heart of the Ashen Warden. Bring it to the Steward of Hearthwake to close the tale.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

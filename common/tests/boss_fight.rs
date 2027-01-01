@@ -228,7 +228,7 @@ fn ashen_warden_fight_walks_from_first_sight_to_death() {
     };
     assert_eq!(kind, BossMoveKind::Signature);
     assert_eq!(name, "Ashen Verdict");
-    assert_eq!(sound, "boss_ash_verdict");
+    assert_eq!(sound, "ashen_warden_verdict");
     assert_eq!(marker_shape, BossMarkerShape::Ring);
     assert_eq!(radius, 9.0);
     assert!(signature_shockwave);

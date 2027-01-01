@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("horn_beetle"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.realm.hearthwake.hearthwake_horn_beetle"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

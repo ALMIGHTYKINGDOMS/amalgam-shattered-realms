@@ -161,7 +161,7 @@ impl ServerEvent for NpcInteractEvent {
         ReadExpect<'a, MaterialStatManifest>,
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
-        ReadExpect<'a, crate::sys::villagers::VillagerStore>,
+        WriteExpect<'a, crate::sys::villagers::VillagerStore>,
         WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
         Read<'a, EventBus<ChatEvent>>,
         Write<'a, crate::sys::sky_caves::SkyCaveState>,
@@ -281,8 +281,24 @@ impl ServerEvent for NpcInteractEvent {
                 {
                     // Hearthwake givers speak their chapter line, advance the
                     // twelve-chapter chain and hand over the chapter reward.
-                    let result =
-                        story.talk(interactor_uid, villager.job, &villager.place_id);
+                    let required_item = common::hearthwake_story::required_delivery_item(
+                        story.stage(interactor_uid),
+                    );
+                    let has_item = required_item.is_some_and(|item_id| {
+                        inventories.get(interactor).is_some_and(|inventory| {
+                            inventory.slots().any(|slot| {
+                                slot.as_ref().is_some_and(|item| {
+                                    item.item_definition_id().itemdef_id() == Some(item_id)
+                                })
+                            })
+                        })
+                    });
+                    let result = story.talk(
+                        interactor_uid,
+                        villager.job,
+                        &villager.place_id,
+                        has_item,
+                    );
                     if let Some(reward) = result.reward
                         && let Some(mut inventory) = inventories.get_mut(interactor)
                     {
@@ -299,10 +315,81 @@ impl ServerEvent for NpcInteractEvent {
                             }
                         }
                     }
-                    result.message
+                    let mut line = result.message;
+                    let side_progress = story.side_progress(interactor_uid);
+                    let stage = story.stage(interactor_uid);
+                    let reached = match stage {
+                        common::hearthwake_story::StoryStage::NotStarted => 0,
+                        common::hearthwake_story::StoryStage::Completed => {
+                            common::hearthwake_story::CHAPTER_COUNT
+                        }
+                        _ => stage.chapter().map(|chapter| chapter.number).unwrap_or(0),
+                    };
+                    if let Some(side_def) = common::hearthwake_sidequests::available_side_quest(
+                        villager.job,
+                        &villager.place_id,
+                        reached,
+                        &side_progress,
+                    ) {
+                        let has_item = side_def.task.required_item().is_some_and(|(item_id, amount)| {
+                            inventories.get(interactor).is_some_and(|inventory| {
+                                let count: u32 = inventory
+                                    .slots()
+                                    .filter_map(|slot| slot.as_ref())
+                                    .filter(|item| {
+                                        item.item_definition_id().itemdef_id() == Some(item_id)
+                                    })
+                                    .map(|item| item.amount())
+                                    .sum();
+                                count >= amount
+                            })
+                        });
+                        if let Some(side) = story.side_quest_talk(
+                            interactor_uid,
+                            villager.job,
+                            &villager.place_id,
+                            has_item,
+                        ) {
+                            if let Some(reward) = side.reward
+                                && let Some(mut inventory) = inventories.get_mut(interactor)
+                            {
+                                for (item_id, amount) in reward.items {
+                                    if let Ok(mut item) = comp::Item::new_from_asset(item_id) {
+                                        let _ = item.set_amount(*amount);
+                                        let frontend = item.frontend_item(&ability_map, &msm);
+                                        if inventory.push(item).is_ok()
+                                            && let Some(buffer) =
+                                                inventory_update_buffers.get_mut(interactor)
+                                        {
+                                            buffer.push(InventoryUpdateEvent::Collected(frontend));
+                                        }
+                                    }
+                                }
+                            }
+                            line.push(' ');
+                            line.push_str(&side.message);
+                        }
+                    }
+                    line
                 } else {
                     default_line
                 };
+                // Hearthwake taverns and hearth kitchens buy cooked realm meals.
+                if let Some(mut inventory) = inventories.get_mut(interactor) {
+                    if let Some((sold, coins)) = villagers.sell_cooked_meals_to_player(
+                        npc_entity,
+                        &mut inventory,
+                        &ability_map,
+                        &msm,
+                    ) {
+                        line = format!(
+                            "{line} I bought {sold} cooked meals for {coins} coins."
+                        );
+                        if let Some(buffer) = inventory_update_buffers.get_mut(interactor) {
+                            buffer.push(InventoryUpdateEvent::Swapped);
+                        }
+                    }
+                }
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
                     msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),

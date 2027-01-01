@@ -13,7 +13,8 @@ use common::{
         agent::{Behavior, BehaviorCapability, Mark, Target, TradingBehavior},
         body::humanoid,
         inventory::{loadout_builder::LoadoutBuilder, slot::EquipSlot},
-        item::Item,
+        item::{Item, tool::AbilityMap},
+        inventory::item::MaterialStatManifest,
     },
     event::{DeleteEvent, EventBus},
     resources::{Time, TimeOfDay},
@@ -21,8 +22,8 @@ use common::{
     trade::{SiteId, SitePrices},
     uid::IdMaps,
     villagers::{
-        Activity, PlaceInfo, PlaceKind, RealmStyle, Villager, VillagerJob, hour_from_time_of_day,
-        nearest_hostile, plan_residents, site_prices,
+        Activity, PlaceInfo, PlaceKind, RealmEconomy, RealmStyle, Villager, VillagerJob,
+        hour_from_time_of_day, nearest_hostile, plan_residents, site_prices,
     },
 };
 use common_ecs::{Job, Origin, Phase, System};
@@ -34,6 +35,7 @@ use specs::{
 use std::{
     collections::HashMap,
     fs,
+    num::NonZeroU32,
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
@@ -64,6 +66,7 @@ struct LiveVillager {
     place_id: String,
     villager_id: String,
     villager: Villager,
+    last_wage_day: Option<u64>,
 }
 
 /// Survives on the server ECS and is saved under the server data dir.
@@ -75,6 +78,7 @@ pub struct VillagerStore {
     spawned: HashMap<String, Vec<SpawnedVillager>>,
     live: HashMap<Entity, LiveVillager>,
     saved_pool: HashMap<String, Villager>,
+    economy: RealmEconomy,
     dirty: bool,
     last_save: Instant,
 }
@@ -103,6 +107,7 @@ impl VillagerStore {
             spawned: HashMap::new(),
             live: HashMap::new(),
             saved_pool: saved,
+            economy: RealmEconomy::new(),
             dirty: false,
             last_save: Instant::now(),
         }
@@ -207,6 +212,58 @@ impl VillagerStore {
 
     pub fn villager_for_entity(&self, entity: Entity) -> Option<&Villager> {
         self.live.get(&entity).map(|live| &live.villager)
+    }
+
+    /// Shared Hearthwake realm economy: worker wages and tavern meal buys.
+    pub fn economy(&self) -> &RealmEconomy { &self.economy }
+
+    /// A Hearthwake tavern worker buys all cooked realm meals in the player's
+    /// inventory and pays coins. Returns `(meals_sold, coins_paid)`.
+    pub fn sell_cooked_meals_to_player(
+        &mut self,
+        entity: Entity,
+        inventory: &mut Inventory,
+        ability_map: &AbilityMap,
+        msm: &MaterialStatManifest,
+    ) -> Option<(u32, u32)> {
+        let live = self.live.get(&entity)?;
+        if !live.villager.job.buys_cooked_meals() {
+            return None;
+        }
+        let place_kind = self.info(&live.place_id)?.kind;
+        let meals: Vec<_> = inventory
+            .slots_with_id()
+            .filter_map(|(slot_id, slot)| {
+                let item = slot.as_ref()?;
+                let item_id = item.item_definition_id().itemdef_id()?.to_owned();
+                common::realm_blocks::tavern_buy_offer(&item_id)?;
+                Some((slot_id, item_id, item.amount()))
+            })
+            .collect();
+        if meals.is_empty() {
+            return None;
+        }
+        let mut sold = 0u32;
+        let mut coins = 0u32;
+        for (slot_id, item_id, amount) in meals {
+            let Some(sale) = self.economy.sell_cooked_meal(&item_id, amount, place_kind) else {
+                continue;
+            };
+            let Some(amount_nz) = NonZeroU32::new(amount) else {
+                continue;
+            };
+            let _ = inventory.take_amount(slot_id, amount_nz, ability_map, msm);
+            sold = sold.saturating_add(amount);
+            coins = coins.saturating_add(sale.total);
+        }
+        if sold == 0 {
+            return None;
+        }
+        if let Ok(mut coin) = Item::new_from_asset(COIN_ITEM) {
+            let _ = coin.set_amount(coins);
+            let _ = inventory.push(coin);
+        }
+        Some((sold, coins))
     }
 
     pub fn prices_for_entity(&self, entity: Entity) -> Option<SitePrices> {
@@ -348,17 +405,7 @@ fn build_inventory(villager: &Villager, body: &Body, time: &Time) -> Inventory {
 }
 
 fn work_patrol_pos(villager: &Villager, time_secs: f64) -> Vec3<f32> {
-    let radius = match villager.job {
-        VillagerJob::Guard => 9.0,
-        VillagerJob::Blacksmith
-        | VillagerJob::Baker
-        | VillagerJob::Butcher
-        | VillagerJob::Merchant
-        | VillagerJob::Innkeeper
-        | VillagerJob::Priest
-        | VillagerJob::TownCrier => 0.9,
-        _ => 2.8,
-    };
+    let radius = villager.job.work_loop_radius();
     let phase = (seed_hash(&villager.id) % 360) as f32 * 0.017_453_3;
     let angle = (time_secs * 0.035) as f32 + phase;
     villager.work
@@ -451,6 +498,7 @@ impl<'a> System<'a> for Sys {
                         place_id: info.id.clone(),
                         villager_id: v.id.clone(),
                         villager: v,
+                        last_wage_day: None,
                     });
                 }
                 store.dirty = true;
@@ -509,6 +557,25 @@ impl<'a> System<'a> for Sys {
                 continue;
             }
             let villager = &live.villager;
+
+            // Hearthwake workers pay one daily wage into the realm economy.
+            let day = (time.0 / 86_400.0).floor() as u64;
+            if villager.realm == RealmStyle::Hearthwake
+                && villager.activity(hour) == Activity::Work
+                && store
+                    .live
+                    .get(&entity)
+                    .is_some_and(|entry| entry.last_wage_day != Some(day))
+            {
+                let place_kind = store
+                    .info(&live.place_id)
+                    .map(|info| info.kind)
+                    .unwrap_or(PlaceKind::Village);
+                if let Some(entry) = store.live.get_mut(&entity) {
+                    entry.last_wage_day = Some(day);
+                }
+                store.economy.pay_wage(villager.job, place_kind);
+            }
 
             if villager.job == VillagerJob::Guard {
                 let current_valid = agents.get(entity).and_then(|a| a.target).is_some_and(|t| {

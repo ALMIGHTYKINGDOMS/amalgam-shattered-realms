@@ -13,7 +13,7 @@ use common::{
         DELVE_BOSS_SPAWN_LOCAL, DELVE_CHEST_LOCAL, DELVE_DEEP_DOOR_LOCAL, DELVE_ENTRY_SPAWN_LOCAL,
         DELVE_EXIT_DOOR_LOCAL, DELVE_ROOM_LAYOUT, DELVES, DelveDef, delve_block_set,
         delve_boss_spawn_pos, delve_chest_pos, delve_deep_door_pos, delve_entry_spawn_pos,
-        delve_exit_door_pos, delve_interior_max, delve_interior_min,
+        delve_exit_door_pos, delve_interior_max, delve_interior_min, delve_room_dressing,
     },
     generation::{EntityInfo, EntitySpawn, SpecialEntity},
     resources::{Secs, TimeOfDay},
@@ -385,6 +385,85 @@ fn build_interior(
                     );
                 }
             }
+        }
+    }
+    // Dressing and lighting for every room: ceiling beams, corner pillars with
+    // glowing caps, wall lights and room props. Counts vary by delve and room.
+    let prop_kinds = [
+        SpriteKind::Crate,
+        SpriteKind::SmallCrate,
+        SpriteKind::DungeonChest1,
+        SpriteKind::DungeonChest2,
+        SpriteKind::DungeonChest3,
+        SpriteKind::FireBowlGround,
+        SpriteKind::Candle,
+    ];
+    for room in DELVE_ROOM_LAYOUT {
+        let dressing = delve_room_dressing(def, room.index);
+        let x0 = room.offset[0] - room.half[0];
+        let x1 = room.offset[0] + room.half[0];
+        let y0 = room.offset[1] - room.half[1];
+        let y1 = room.offset[1] + room.half[1];
+        // Ceiling beams.
+        for step in 0..dressing.ceiling_beams {
+            let span = (x1 - x0 - 6).max(1);
+            let bx = x0 + 3 + (span * step as i32) / dressing.ceiling_beams.max(1) as i32;
+            for y in (y0 + 1)..=(y1 - 1) {
+                set_in_chunk(
+                    canvas,
+                    Vec3::new(origin.x + bx, origin.y + y, base_z + WALL_HEIGHT - 1),
+                    palette.dark,
+                    chunk_wpos2d,
+                    chunk_size,
+                );
+            }
+        }
+        // Corner pillars with glow caps.
+        for sx in [x0 + 2, x1 - 2] {
+            for sy in [y0 + 2, y1 - 2] {
+                for h in 0..WALL_HEIGHT {
+                    let block = if h == WALL_HEIGHT - 1 {
+                        palette.glow
+                    } else {
+                        palette.accent
+                    };
+                    set_in_chunk(
+                        canvas,
+                        Vec3::new(origin.x + sx, origin.y + sy, base_z + h),
+                        block,
+                        chunk_wpos2d,
+                        chunk_size,
+                    );
+                }
+            }
+        }
+        // Wall lights on the north and south walls.
+        for step in 0..dressing.lights {
+            let span = (x1 - x0 - 8).max(1);
+            let lx = x0 + 4 + (span * step as i32) / dressing.lights.max(1) as i32;
+            let ly = if step % 2 == 0 { y0 } else { y1 };
+            set_in_chunk(
+                canvas,
+                Vec3::new(origin.x + lx, origin.y + ly, base_z + 3),
+                palette.glow,
+                chunk_wpos2d,
+                chunk_size,
+            );
+        }
+        // Room props along the north and south walls, clear of doors and chests.
+        for p in 0..dressing.props {
+            let span = (x1 - x0 - 10).max(1);
+            let px = x0 + 5 + (span * p as i32) / dressing.props.max(1) as i32;
+            let py = if p % 2 == 0 { y0 + 1 } else { y1 - 1 };
+            let kind = prop_kinds
+                [(p as usize + room.index + dressing.chest_variant as usize) % prop_kinds.len()];
+            set_in_chunk(
+                canvas,
+                Vec3::new(origin.x + px, origin.y + py, base_z),
+                Block::air(kind),
+                chunk_wpos2d,
+                chunk_size,
+            );
         }
     }
     // Deepest door frame: two glowing pillars with a clear walk-through gap.
