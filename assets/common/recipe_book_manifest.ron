@@ -2327,6 +2327,56 @@
         era: Steel,
         craft_sprite: Some(Anvil),
     ),
+    "bloodstone_staff_topaz": (
+        output: ("common.items.weapons.staff.bloodstone_staff_topaz", 1),
+        inputs: [
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.mineral.gem.topaz"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "bloodstone_staff_ruby": (
+        output: ("common.items.weapons.staff.bloodstone_staff_ruby", 1),
+        inputs: [
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.mineral.gem.ruby"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "bloodstone_staff_sapphire": (
+        output: ("common.items.weapons.staff.bloodstone_staff_sapphire", 1),
+        inputs: [
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.mineral.gem.sapphire"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "bloodstone_staff_amethyst": (
+        output: ("common.items.weapons.staff.bloodstone_staff_amethyst", 1),
+        inputs: [
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.mineral.gem.amethyst"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "bloodstone_staff_emerald": (
+        output: ("common.items.weapons.staff.bloodstone_staff_emerald", 1),
+        inputs: [
+            (Item("common.items.log.hardwood"), 3, false),
+            (Item("common.items.mineral.ingot.bloodsteel"), 6, false),
+            (Item("common.items.mineral.gem.emerald"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
     "steel_chest": (
         output: ("common.items.armor.mail.steel.chest", 1),
         inputs: [
