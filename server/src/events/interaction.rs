@@ -155,12 +155,27 @@ impl ServerEvent for NpcInteractEvent {
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
         WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
+        WriteStorage<'a, comp::Inventory>,
+        WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, MaterialStatManifest>,
         Read<'a, EventBus<ChatEvent>>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut agents, positions, uids, villagers, mut story, chat_events): Self::SystemData<'_>,
+        (
+            mut agents,
+            positions,
+            uids,
+            villagers,
+            mut story,
+            mut inventories,
+            mut inventory_update_buffers,
+            ability_map,
+            msm,
+            chat_events,
+        ): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
             let within_range = {
@@ -181,9 +196,27 @@ impl ServerEvent for NpcInteractEvent {
                     && villager.realm == common::villagers::RealmStyle::Hearthwake
                     && let Some(interactor_uid) = uids.get(interactor).copied()
                 {
-                    // Hearthwake villagers and the capital ruler speak the
-                    // story chapter lines and advance the Ember Shard quest.
-                    story.talk(interactor_uid, villager.is_ruler()).text.to_owned()
+                    // Hearthwake givers speak their chapter line, advance the
+                    // twelve-chapter chain and hand over the chapter reward.
+                    let result =
+                        story.talk(interactor_uid, villager.job, &villager.place_id);
+                    if let Some(reward) = result.reward
+                        && let Some(mut inventory) = inventories.get_mut(interactor)
+                    {
+                        for (item_id, amount) in reward.items {
+                            if let Ok(mut item) = comp::Item::new_from_asset(item_id) {
+                                let _ = item.set_amount(*amount);
+                                let frontend = item.frontend_item(&ability_map, &msm);
+                                if inventory.push(item).is_ok()
+                                    && let Some(buffer) =
+                                        inventory_update_buffers.get_mut(interactor)
+                                {
+                                    buffer.push(InventoryUpdateEvent::Collected(frontend));
+                                }
+                            }
+                        }
+                    }
+                    result.message
                 } else {
                     default_line
                 };

@@ -618,12 +618,12 @@ impl<'a> System<'a> for Sys {
                                     ),
                                 ));
                             }
-                            if def.id == "ashen_warden"
-                                && let Some(line) = hearthwake_story.boss_slain(player_uid)
+                            if let Some(result) =
+                                hearthwake_story.boss_slain(player_uid, def.id)
                             {
                                 let _ = client.send_fallible(ServerGeneral::server_msg(
                                     ChatType::CommandInfo,
-                                    Content::Plain(line.text.to_owned()),
+                                    Content::Plain(result.message),
                                 ));
                             }
                         }
