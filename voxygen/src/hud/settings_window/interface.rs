@@ -34,6 +34,8 @@ widget_ids! {
         general_txt,
         load_tips_button,
         load_tips_button_label,
+        reduce_motion_button,
+        reduce_motion_button_label,
         debug_button,
         debug_button_label,
         hitboxes_button,
@@ -240,6 +242,32 @@ impl Widget for Interface<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.load_tips_button_label, ui);
 
+        // Reduce motion
+        let show_reduce_motion = ToggleButton::new(
+            self.global_state.settings.interface.reduce_motion,
+            self.imgs.checkbox,
+            self.imgs.checkbox_checked,
+        )
+        .w_h(18.0, 18.0)
+        .down_from(state.ids.load_tips_button, 8.0)
+        .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+        .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+        .set(state.ids.reduce_motion_button, ui);
+
+        if self.global_state.settings.interface.reduce_motion != show_reduce_motion {
+            events.push(ToggleReduceMotion(
+                !self.global_state.settings.interface.reduce_motion,
+            ));
+        }
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-reduce_motion"))
+            .right_from(state.ids.reduce_motion_button, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.reduce_motion_button)
+            .color(TEXT_COLOR)
+            .set(state.ids.reduce_motion_button_label, ui);
+
         // Debug
         let show_debug = ToggleButton::new(
             self.global_state.settings.interface.toggle_debug,
@@ -247,7 +275,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .w_h(18.0, 18.0)
-        .down_from(state.ids.load_tips_button, 8.0)
+        .down_from(state.ids.reduce_motion_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.debug_button, ui);

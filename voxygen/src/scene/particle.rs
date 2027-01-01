@@ -839,7 +839,8 @@ impl ParticleMgr {
             | Outcome::HitFeedback { .. }
             | Outcome::RealmSpecialWindup { .. }
             | Outcome::RealmSpecialHit { .. }
-            | Outcome::LaserBeam { .. } => {},
+            | Outcome::LaserBeam { .. }
+            | Outcome::SurvivalSfx { .. } => {},
         }
     }
 

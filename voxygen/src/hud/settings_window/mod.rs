@@ -11,7 +11,9 @@ mod video;
 
 use crate::{
     GlobalState,
-    hud::{Show, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs},
+    hud::{
+        Show, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs, motion, ui_icons::{self, ICON_SIZE},
+    },
     session::settings_change::SettingsChange,
     ui::fonts::Fonts,
 };
@@ -35,6 +37,7 @@ widget_ids! {
         settings_content_align,
 
         tabs[],
+        tab_icons[],
         interface,
         gameplay,
         controls,
@@ -105,6 +108,8 @@ pub struct SettingsWindow<'a> {
     localized_strings: &'a Localization,
     server_view_distance_limit: Option<u32>,
     fps: f32,
+    panel_alpha: f32,
+    panel_offset_y: f64,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -118,6 +123,8 @@ impl<'a> SettingsWindow<'a> {
         localized_strings: &'a Localization,
         server_view_distance_limit: Option<u32>,
         fps: f32,
+        panel_alpha: f32,
+        panel_offset_y: f64,
     ) -> Self {
         Self {
             global_state,
@@ -127,6 +134,8 @@ impl<'a> SettingsWindow<'a> {
             localized_strings,
             server_view_distance_limit,
             fps,
+            panel_alpha,
+            panel_offset_y,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -172,16 +181,17 @@ impl Widget for SettingsWindow<'_> {
         let tab_font_scale = 18;
 
         // Frame
+        let alpha = self.panel_alpha.clamp(0.0, 1.0);
         Image::new(self.imgs.settings_bg)
             .w_h(1052.0, 886.0)
-            .mid_top_with_margin_on(ui.window, 5.0)
-            .color(Some(UI_MAIN))
+            .mid_top_with_margin_on(ui.window, 5.0 - self.panel_offset_y)
+            .color(Some(motion::with_alpha(UI_MAIN, alpha)))
             .set(state.ids.settings_bg, ui);
 
         Image::new(self.imgs.settings_frame)
             .w_h(1052.0, 886.0)
             .middle_of(state.ids.settings_bg)
-            .color(Some(UI_HIGHLIGHT_0))
+            .color(Some(motion::with_alpha(UI_HIGHLIGHT_0, alpha)))
             .set(state.ids.frame, ui);
 
         // Content Alignment
@@ -197,7 +207,10 @@ impl Widget for SettingsWindow<'_> {
             .set(state.ids.tabs_align, ui);
 
         // Icon
-        Image::new(self.imgs.settings)
+        Image::new(ui_icons::settings_tab_icon(
+            self.imgs,
+            self.show.settings_tab,
+        ))
             .w_h(29.0 * 1.5, 25.0 * 1.5)
             .top_left_with_margins_on(state.ids.frame, 2.0, 1.0)
             .set(state.ids.icon, ui);
@@ -228,10 +241,14 @@ impl Widget for SettingsWindow<'_> {
 
         // Tabs
         if state.ids.tabs.len() < SettingsTab::iter().len() {
+            let len = SettingsTab::iter().len();
             state.update(|s| {
                 s.ids
                     .tabs
-                    .resize(SettingsTab::iter().len(), &mut ui.widget_id_generator())
+                    .resize(len, &mut ui.widget_id_generator());
+                s.ids
+                    .tab_icons
+                    .resize(len, &mut ui.widget_id_generator());
             });
         }
         for (i, settings_tab) in SettingsTab::iter().enumerate() {
@@ -248,7 +265,8 @@ impl Widget for SettingsWindow<'_> {
             .label(&tab_name)
             .label_font_size(self.fonts.cyri.scale(tab_font_scale))
             .label_font_id(self.fonts.cyri.conrod_id)
-            .label_color(TEXT_COLOR);
+            .label_color(TEXT_COLOR)
+            .label_x(conrod_core::position::Relative::Scalar(12.0));
 
             button = if i == 0 {
                 button.mid_top_with_margin_on(state.ids.tabs_align, 28.0)
@@ -260,6 +278,10 @@ impl Widget for SettingsWindow<'_> {
                 events.push(Event::ChangeTab(settings_tab));
                 events.push(Event::ResetBindingMode); // stop input mapping if tab changed
             }
+            Image::new(ui_icons::settings_tab_icon(self.imgs, settings_tab))
+                .w_h(ICON_SIZE, ICON_SIZE)
+                .top_left_with_margins_on(state.ids.tabs[i], 14.0, 10.0)
+                .set(state.ids.tab_icons[i], ui);
         }
 
         // Content Area
