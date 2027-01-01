@@ -190,6 +190,7 @@
     (1.0, Item("common.items.ocean.drops.drowned_relic")),
     (1.0, Item("common.items.ocean.drops.fish_scale")),
     (1.0, Item("common.items.ocean.drops.guardian_core")),
+    (1.0, Item("common.items.ocean.drops.sanctum_guardian_sigil")),
     (1.0, Item("common.items.ocean.drops.jellyfish_gel")),
     (1.0, Item("common.items.ocean.drops.kelp_frond")),
     (1.0, Item("common.items.ocean.drops.kraken_ink_sac")),
