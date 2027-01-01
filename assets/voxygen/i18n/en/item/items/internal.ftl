@@ -239,6 +239,12 @@ common-items-blocks-ice = Ice Block
 common-items-blocks-seamforge = Seamforge
     .desc = A portable forge station for fusing Seamcraft traits.
 
+common-items-boss_drops-kiln_wraith_ember = Kiln-Wraith Ember
+    .desc = A cold-smoking ember left by the Kiln-Wraith of the Hearthwake wilds.
+
+common-items-boss_drops-forge_heart_core = Forge-Heart Core
+    .desc = The burning core of the Forge-Heart Warden. It holds the heat of the tier 50 delve forge.
+
 common-items-blocks-small_crate = Small Crate
     .desc = A small wooden storage crate for kingdom goods.
 

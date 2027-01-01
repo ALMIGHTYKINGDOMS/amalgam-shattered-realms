@@ -13,7 +13,8 @@ use common::{
     },
     event::{
         CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
-        CreateKingdomVillagerEvent, CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
+        CreateKingdomVillagerEvent, CreateKingdomWarHostEvent, CreateNpcEvent, EventBus,
+        KingdomActionEvent, NpcBuilder,
     },
     generation::{EntityConfig, EntityInfo},
     kingdom::{
@@ -712,6 +713,15 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 },
+                KingdomAction::RaiseWarHost(realm_arg) => {
+                    match kingdoms.raise_realm_war_host(uuid, &realm_arg, day) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
             }
         }
     }
@@ -887,6 +897,51 @@ pub fn handle_create_kingdom_villager(server: &mut Server, ev: CreateKingdomVill
             .ecs()
             .write_resource::<KingdomManager>()
             .register_villager_entity(uid, ev.kingdom_id);
+    }
+}
+
+/// Spawn a war host captain NPC and track it so the kingdom system can move
+/// it with the host and remove it when the host ends.
+pub fn handle_create_kingdom_war_host(server: &mut Server, ev: CreateKingdomWarHostEvent) {
+    let config = server
+        .state
+        .ecs()
+        .read_resource::<KingdomManager>()
+        .config()
+        .clone();
+    let Some(unit_config) = config.unit_config(UnitKind::Knight).cloned() else {
+        warn!("Could not spawn war host captain: knight unit config is missing");
+        return;
+    };
+    let Some(mut npc_builder) = npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
+    else {
+        warn!(
+            %unit_config.entity_config,
+            "Could not spawn war host captain because its entity config is unavailable"
+        );
+        return;
+    };
+    apply_unit_stats(&mut npc_builder, &unit_config);
+    let entity = handle_create_npc(
+        server,
+        CreateNpcEvent {
+            pos: ev.pos,
+            ori: ev.ori,
+            npc: npc_builder,
+        },
+    );
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    if let Some(uid) = uid {
+        server
+            .state
+            .ecs()
+            .write_resource::<KingdomManager>()
+            .register_war_host_entity(ev.host_id, uid);
     }
 }
 
