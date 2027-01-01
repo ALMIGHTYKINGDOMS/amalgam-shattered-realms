@@ -636,8 +636,8 @@ impl ServerEvent for InventoryManipEvent {
                                             && p.0.distance_squared(pos) < 4.0f32.powi(2)
                                     })
                                     .filter_map(|(e, body, p, _, st)| {
-                                        let held = inventory.get(slot).map_or("", |i| i.id());
-                                        common::animals::produce_offer(body, held).map(|(h, o)| {
+                                        let held = inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id().map(|s| s.to_owned())).unwrap_or_default();
+                                        common::animals::produce_offer(body, &held).map(|(h, o)| {
                                             (e, h, o, (p.0.distance_squared(pos) * 100.0) as i32, st.animal_produce_ready)
                                         })
                                     })
@@ -650,7 +650,7 @@ impl ServerEvent for InventoryManipEvent {
                                 if hand == "common.items.utility.farm_bucket" {
                                     let _ = inventory.take(slot, &data.ability_map, &data.msm);
                                 }
-                                if let Some(st) = data.stats.get_mut(target) {
+                                if let Some(mut st) = data.stats.get_mut(target) {
                                     st.animal_produce_ready = data.program_time.0 + 3.0;
                                 }
                                 Some(InventoryUpdateEvent::Used)

@@ -1,0 +1,28 @@
+// Animal farm tools.
+{
+    "animal_bucket": (
+        output: ("common.items.utility.farm_bucket", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.iron"), 3, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "animal_shears": (
+        output: ("common.items.utility.farm_shears", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.iron"), 2, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "animal_saddle": (
+        output: ("common.items.utility.farm_saddle", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.leather.simple_leather"), 2, false),
+            (Item("common.items.mineral.ingot.iron"), 2, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(CraftingBench),
+    ),
+}

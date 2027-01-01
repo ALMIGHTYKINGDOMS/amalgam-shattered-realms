@@ -98,3 +98,27 @@ pub fn next_state(kind: AnimalKind, hit: bool, hungry_predator: bool, near_prey:
 pub const PRODUCE_ITEMS: [&str; 3] = ["common.items.food.milk", "common.items.food.egg", "common.items.crafting_ing.cloth.wool"];
 
 pub fn produce_item_exists(id: &str) -> bool { Item::new_from_asset(id).is_ok() }
+
+/// Returns (hand item required, output item) for a right-click harvest on this body.
+/// Empty required id means any hand item may be used. Returns None for other animals.
+pub fn produce_offer(body: &crate::comp::Body, held_item_id: &str) -> Option<(&'static str, &'static str)> {
+    use crate::comp::body::{bird_medium, quadruped_medium, quadruped_small};
+    match body {
+        crate::comp::Body::QuadrupedMedium(q) if q.species == quadruped_medium::Species::Cattle => {
+            (held_item_id == "common.items.utility.farm_bucket")
+                .then_some(("common.items.utility.farm_bucket", "common.items.utility.milk_bucket"))
+        },
+        crate::comp::Body::QuadrupedSmall(q) if q.species == quadruped_small::Species::Goat => {
+            (held_item_id == "common.items.utility.farm_bucket")
+                .then_some(("common.items.utility.farm_bucket", "common.items.utility.milk_bucket"))
+        },
+        crate::comp::Body::QuadrupedSmall(q) if q.species == quadruped_small::Species::Sheep => {
+            (held_item_id == "common.items.utility.farm_shears")
+                .then_some(("common.items.utility.farm_shears", "common.items.crafting_ing.cloth.wool"))
+        },
+        crate::comp::Body::BirdMedium(b) if b.species == bird_medium::Species::Chicken => {
+            Some(("", "common.items.food.egg"))
+        },
+        _ => None,
+    }
+}
