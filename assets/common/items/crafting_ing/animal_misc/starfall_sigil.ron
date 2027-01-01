@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Starfall Sigil",
+    legacy_description: "A silver sigil taken from the Starfall Herald. Tiny stars wheel inside the metal.",
+    kind: Ingredient(
+        descriptor: "Starfall Sigil",
+    ),
+    quality: Legendary,
+    tags: [],
+)

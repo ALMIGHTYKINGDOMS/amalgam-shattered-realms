@@ -1,0 +1,16 @@
+ItemDef(
+    legacy_name: "Troll Hide Belt",
+    legacy_description: "A thick troll-hide belt with river-bone buckles.",
+    kind: Armor((
+        kind: Pants,
+        stats: Direct((
+            protection: Some(Normal(10.5)),
+            poise_resilience: Some(Normal(9.0)),
+            energy_max: Some(1.0),
+            precision_power: Some(0.01),
+            stealth: Some(0.04),
+        )),
+    )),
+    quality: Epic,
+    tags: [],
+)

@@ -1805,6 +1805,12 @@ fn apply_entity_spawns<R: Rng>(canvas: &mut Canvas, wpos: Vec3<i32>, biome: &Bio
                 0.5,
             ),
             (
+                Some("common.entity.wild.aggressive.bridge_troll"),
+                biome.dusty.max(biome.snowy).max(biome.leafy) + 0.05,
+                0.04,
+                0.5,
+            ),
+            (
                 Some("common.entity.wild.peaceful.bat"),
                 biome.leafy + 0.1,
                 0.25,

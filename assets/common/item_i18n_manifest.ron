@@ -2,6 +2,126 @@
         // >>> SURVIVAL_CROPS_FOOD
 map: {
         Simple(
+            "common.items.mythic.drake_ember_maul",
+        ): "mythic-mythic-drake-ember-maul",
+        Simple(
+            "common.items.mythic.drake_scale_harness",
+        ): "mythic-mythic-drake-scale-harness",
+        Simple(
+            "common.items.mythic.drake_heart_charm",
+        ): "mythic-mythic-drake-heart-charm",
+        Simple(
+            "common.items.mythic.wyrm_frost_glaive",
+        ): "mythic-mythic-wyrm-frost-glaive",
+        Simple(
+            "common.items.mythic.wyrm_scale_hauberk",
+        ): "mythic-mythic-wyrm-scale-hauberk",
+        Simple(
+            "common.items.mythic.wyrm_fang_pendant",
+        ): "mythic-mythic-wyrm-fang-pendant",
+        Simple(
+            "common.items.mythic.elder_dragon_greatblade",
+        ): "mythic-mythic-elder-dragon-greatblade",
+        Simple(
+            "common.items.mythic.elder_dragon_wing_mail",
+        ): "mythic-mythic-elder-dragon-wing-mail",
+        Simple(
+            "common.items.mythic.elder_dragon_eye",
+        ): "mythic-mythic-elder-dragon-eye",
+        Simple(
+            "common.items.mythic.troll_bridge_club",
+        ): "mythic-mythic-troll-bridge-club",
+        Simple(
+            "common.items.mythic.troll_hide_belt",
+        ): "mythic-mythic-troll-hide-belt",
+        Simple(
+            "common.items.mythic.troll_tooth_charm",
+        ): "mythic-mythic-troll-tooth-charm",
+        Simple(
+            "common.items.mythic.griffin_talon_trinket",
+        ): "mythic-mythic-griffin-talon-trinket",
+        Simple(
+            "common.items.mythic.hydra_venom_flask",
+        ): "mythic-mythic-hydra-venom-flask",
+        Simple(
+            "common.items.mythic.phoenix_feather_mantle",
+        ): "mythic-mythic-phoenix-feather-mantle",
+        Simple(
+            "common.items.mythic.phoenix_ember_ring",
+        ): "mythic-mythic-phoenix-ember-ring",
+        Simple(
+            "common.items.mythic.titan_core_sigil",
+        ): "mythic-mythic-titan-core-sigil",
+        Simple(
+            "common.items.mythic.leviathan_tide_trident",
+        ): "mythic-mythic-leviathan-tide-trident",
+        Simple(
+            "common.items.mythic.leviathan_scale_coat",
+        ): "mythic-mythic-leviathan-scale-coat",
+        Simple(
+            "common.items.mythic.leviathan_pearl_amulet",
+        ): "mythic-mythic-leviathan-pearl-amulet",
+        Simple(
+            "common.items.crafting_ing.animal_misc.hydra_scale",
+        ): "mythic-crafting-ing-animal-misc-hydra-scale",
+        Simple(
+            "common.items.crafting_ing.animal_misc.phoenix_ember",
+        ): "mythic-crafting-ing-animal-misc-phoenix-ember",
+        Simple(
+            "common.items.crafting_ing.animal_misc.titan_plate",
+        ): "mythic-crafting-ing-animal-misc-titan-plate",
+        Simple(
+            "common.items.mythic.griffin_greatsword",
+        ): "mythic-mythic-griffin-greatsword",
+        Simple(
+            "common.items.mythic.hydra_spear",
+        ): "mythic-mythic-hydra-spear",
+        Simple(
+            "common.items.mythic.phoenix_blade",
+        ): "mythic-mythic-phoenix-blade",
+        Simple(
+            "common.items.mythic.dragonfire_maul",
+        ): "mythic-mythic-dragonfire-maul",
+        Simple(
+            "common.items.mythic.titan_breaker",
+        ): "mythic-mythic-titan-breaker",
+        Simple(
+            "common.items.mythic.starfall_staff",
+        ): "mythic-mythic-starfall-staff",
+        Simple(
+            "common.items.mythic.griffin_chestguard",
+        ): "mythic-mythic-griffin-chestguard",
+        Simple(
+            "common.items.mythic.hydra_leggings",
+        ): "mythic-mythic-hydra-leggings",
+        Simple(
+            "common.items.mythic.dragonfire_cuirass",
+        ): "mythic-mythic-dragonfire-cuirass",
+        Simple(
+            "common.items.mythic.titan_plate_chest",
+        ): "mythic-mythic-titan-plate-chest",
+        Simple(
+            "common.items.mythic.warden_pauldrons",
+        ): "mythic-mythic-warden-pauldrons",
+        Simple(
+            "common.items.mythic.ashen_crown",
+        ): "mythic-mythic-ashen-crown",
+        Simple(
+            "common.items.mythic.starfall_ring",
+        ): "mythic-mythic-starfall-ring",
+        Simple(
+            "common.items.mythic.phoenix_ration",
+        ): "mythic-mythic-phoenix-ration",
+        Simple(
+            "common.items.mythic.dragon_egg_feast",
+        ): "mythic-mythic-dragon-egg-feast",
+        Simple(
+            "common.items.mythic.warden_charm",
+        ): "mythic-mythic-warden-charm",
+        Simple(
+            "common.items.mythic.dragonfire_ingot",
+        ): "mythic-mythic-dragonfire-ingot",
+        Simple(
             "common.items.blocks.earth",
         ): "common-items-blocks-earth",
         Simple(
@@ -3785,6 +3905,15 @@ map: {
             "common.items.crafting_ing.hide.dragon_scale",
         ): "sprite-crafting_ing-hide-dragon_scale",
         Simple(
+            "common.items.crafting_ing.hide.drake_scale",
+        ): "sprite-crafting_ing-hide-drake_scale",
+        Simple(
+            "common.items.crafting_ing.hide.wyrm_scale",
+        ): "sprite-crafting_ing-hide-wyrm_scale",
+        Simple(
+            "common.items.crafting_ing.hide.elder_dragon_scale",
+        ): "sprite-crafting_ing-hide-elder_dragon_scale",
+        Simple(
             "common.items.crafting_ing.hide.leather_troll",
         ): "sprite-crafting_ing-hide-troll_hide",
         Simple(
@@ -3835,6 +3964,48 @@ map: {
         Simple(
             "common.items.crafting_ing.animal_misc.phoenix_feather",
         ): "sprite-crafting_ing-animal_misc-phoenix_feather",
+        Simple(
+            "common.items.crafting_ing.animal_misc.griffin_feather",
+        ): "sprite-crafting_ing-animal_misc-griffin_feather",
+        Simple(
+            "common.items.crafting_ing.animal_misc.griffin_talon",
+        ): "sprite-crafting_ing-animal_misc-griffin_talon",
+        Simple(
+            "common.items.crafting_ing.animal_misc.hydra_venom",
+        ): "sprite-crafting_ing-animal_misc-hydra_venom",
+        Simple(
+            "common.items.crafting_ing.animal_misc.hydra_heart",
+        ): "sprite-crafting_ing-animal_misc-hydra_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.troll_heart",
+        ): "sprite-crafting_ing-animal_misc-troll_heart",
+        Simple(
+            "common.items.crafting_ing.animal_misc.phoenix_ash",
+        ): "sprite-crafting_ing-animal_misc-phoenix_ash",
+        Simple(
+            "common.items.crafting_ing.animal_misc.titan_core",
+        ): "sprite-crafting_ing-animal_misc-titan_core",
+        Simple(
+            "common.items.crafting_ing.animal_misc.bridge_warden",
+        ): "sprite-crafting_ing-animal_misc-bridge_warden",
+        Simple(
+            "common.items.crafting_ing.animal_misc.dragon_egg",
+        ): "sprite-crafting_ing-animal_misc-dragon_egg",
+        Simple(
+            "common.items.mineral.ore.dragonfire",
+        ): "sprite-mineral-ore-dragonfire",
+        Simple(
+            "common.items.crafting_ing.animal_misc.clue_ashen_map",
+        ): "sprite-crafting_ing-animal_misc-clue_ashen_map",
+        Simple(
+            "common.items.crafting_ing.animal_misc.clue_starfall_book",
+        ): "sprite-crafting_ing-animal_misc-clue_starfall_book",
+        Simple(
+            "common.items.crafting_ing.animal_misc.crown_of_ash",
+        ): "sprite-crafting_ing-animal_misc-crown_of_ash",
+        Simple(
+            "common.items.crafting_ing.animal_misc.starfall_sigil",
+        ): "sprite-crafting_ing-animal_misc-starfall_sigil",
         Simple(
             "common.items.crafting_ing.animal_misc.raptor_feather",
         ): "object-raptor_feather",

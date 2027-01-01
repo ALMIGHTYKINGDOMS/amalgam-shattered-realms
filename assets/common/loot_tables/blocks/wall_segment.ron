@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.blocks.wall_segment"), 1, 1),
+    ])),
+]

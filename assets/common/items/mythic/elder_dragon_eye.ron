@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Elder Dragon Eye",
+    legacy_description: "A slit-pupil dragon eye set in gold. It watches the wearer's back.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.46,
+                    duration: Some(50),
+                    secondary_duration: Some(12),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Legendary,
+    tags: [Charm],
+)

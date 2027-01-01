@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Bridge Warden",
+    legacy_description: "A heavy iron ward stone torn from a bridge troll chief. River crossings grow quiet near it.",
+    kind: Ingredient(
+        descriptor: "Bridge Warden",
+    ),
+    quality: Legendary,
+    tags: [],
+)

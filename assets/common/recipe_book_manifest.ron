@@ -4219,7 +4219,11 @@
     ),
     "block_school": (
         output: ("common.items.blocks.school", 1),
-        inputs: [],
+        inputs: [
+            (Item("common.items.blocks.stone"), 4, false),
+            (Item("common.items.log.wood"), 4, false),
+            (Item("common.items.tool.craftsman_hammer"), 0, false),
+        ],
         craft_sprite: Some(CraftingBench),
     ),
     "block_library": (

@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// The Starfall Herald, hidden secret boss of the starfall arena.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.starfall_herald"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

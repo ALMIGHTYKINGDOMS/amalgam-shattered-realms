@@ -17,6 +17,8 @@ use crate::{
     },
     sys::terrain::SpawnEntityData,
     wiring::{self, OutputFormula},
+    events::entity_creation::handle_create_npc,
+    hunt::HuntRuntime,
 };
 #[cfg(feature = "worldgen")]
 use common::{cmd::SPOT_PARSER, spot::Spot};
@@ -41,7 +43,7 @@ use common::{
         aura::{AuraKindVariant, AuraTarget},
         buff::{Buff, BuffData, BuffKind, BuffSource, DestInfo, MiscBuffData},
         inventory::{
-            item::{MaterialStatManifest, Quality, all_items_expect, tool::AbilityMap},
+            item::{ItemKind, MaterialStatManifest, Quality, all_items_expect, tool::AbilityMap},
             slot::Slot,
         },
         invite::InviteKind,
@@ -54,7 +56,12 @@ use common::{
         GroupManipEvent, InitiateInviteEvent, PermanentChange, TamePetEvent,
     },
     generation::{EntityConfig, EntityInfo, SpecialEntity},
+    hunt::{HUNT_CONTRACTS, SKIN_RANGE, SkinResult, contract_beast, is_skinning_tool},
     link::Is,
+    mythic_beasts::SECRET_BOSSES,
+    mythic_content::{
+        gear_pieces_for, nearest_territory, set_bonus_for, territory_for, titan_for,
+    },
     mounting::{Rider, Volume, VolumeRider},
     npc::{self, get_npc_name},
     outcome::Outcome,
@@ -185,6 +192,7 @@ fn do_command(
         ServerChatCommand::GroupLeave => handle_group_leave,
         ServerChatCommand::GroupPromote => handle_group_promote,
         ServerChatCommand::Health => handle_health,
+        ServerChatCommand::Hunt => handle_hunt,
         ServerChatCommand::IntoNpc => handle_into_npc,
         ServerChatCommand::JoinFaction => handle_join_faction,
         ServerChatCommand::Jump => handle_jump,
@@ -1851,6 +1859,657 @@ fn handle_health(
         }
     } else {
         Err(Content::Plain("You must specify health amount!".into()))
+    }
+}
+
+fn hunt_tell(server: &mut Server, client: EcsEntity, text: impl Into<String>) {
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(text.into())),
+    );
+}
+
+fn set_hunt_marker(server: &mut Server, client: EcsEntity, target: EcsEntity, pos: Vec3<f32>) -> CmdResult<()> {
+    let marker = pos.xy().as_::<i32>();
+    insert_or_replace_component(server, target, comp::MapMarker(marker), "target")?;
+    server.notify_client(
+        client,
+        ServerGeneral::MapMarker(comp::MapMarkerUpdate::Owned(comp::MapMarkerChange::Update(
+            marker,
+        ))),
+    );
+    Ok(())
+}
+
+fn spawn_hunt_beast(server: &mut Server, entity_config: &str, pos: Vec3<f32>) -> CmdResult<EcsEntity> {
+    let config = Ron::<EntityConfig>::load_expect_cloned(entity_config).into_inner();
+    let mut loadout_rng = rng();
+    let info = EntityInfo::at(pos).with_entity_config(
+        config,
+        Some(entity_config),
+        &mut loadout_rng,
+        None,
+    );
+    match SpawnEntityData::from_entity_info(info) {
+        SpawnEntityData::Special(_, _) => Err(Content::Plain(
+            "Hunt beast spawned as a special entity, which is unsupported.".to_string(),
+        )),
+        SpawnEntityData::Npc(data) => {
+            let (npc, _) = data.to_npc_builder();
+            Ok(handle_create_npc(
+                server,
+                CreateNpcEvent {
+                    pos: comp::Pos(pos),
+                    ori: comp::Ori::default(),
+                    npc,
+                },
+            ))
+        },
+    }
+}
+
+fn hunt_entity_alive(server: &Server, uid: Uid) -> Option<(EcsEntity, Vec3<f32>)> {
+    let ecs = server.state.ecs();
+    let id_maps = ecs.read_resource::<common::uid::IdMaps>();
+    let entity = id_maps.uid_entity(uid)?;
+    let healths = ecs.read_storage::<comp::Health>();
+    let health = healths.get(entity)?;
+    if health.is_dead || health.current() <= 0.0 {
+        return None;
+    }
+    let positions = ecs.read_storage::<comp::Pos>();
+    let pos = positions.get(entity)?.0;
+    Some((entity, pos))
+}
+
+fn handle_hunt(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let sub = args
+        .first()
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_else(|| "board".to_string());
+    let arg = args.get(1).cloned();
+    let player_uid = *server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(target)
+        .ok_or_else(|| Content::Plain("Hunt requires a player with a UID.".to_string()))?;
+    let player_pos = position(server, target, "target")?.0;
+
+    match sub.as_str() {
+        "board" | "contracts" => {
+            let mut lines = vec!["== Hunt board ==".to_string()];
+            for c in HUNT_CONTRACTS {
+                lines.push(format!(
+                    "/hunt accept {} - {} ({}). Worth {} gold. {}",
+                    c.id, c.name, c.beast_id, c.trophy_worth, c.hint
+                ));
+            }
+            lines.push("Use /hunt accept <id>, /hunt track, /hunt bait, /hunt trap, /hunt skin (needs dagger/knife in hand), /hunt trophies, /hunt territory [beast], /hunt gear [beast].".to_string());
+            hunt_tell(server, client, lines.join("\n"));
+            Ok(())
+        }
+        "accept" => {
+            let Some(id) = arg else {
+                return Err(Content::Plain("Use /hunt accept <contract id>. See /hunt board.".to_string()));
+            };
+            let angle = rand::random::<f32>() * std::f32::consts::TAU;
+            let dir = Vec3::new(angle.cos(), angle.sin(), 0.0);
+            let (contract, trail, first) = {
+                let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+                let state = rt.sessions.entry(player_uid).or_default();
+                let contract = state
+                    .accept(&id, player_pos, dir)
+                    .map_err(Content::Plain)?;
+                let trail = state.trail.clone();
+                let first = trail[0];
+                (contract, trail, first)
+            };
+            let trail_end = *trail.last().unwrap();
+            let beast = contract_beast(contract)
+                .ok_or_else(|| Content::Plain("Contract beast missing.".to_string()))?;
+            let spawned = spawn_hunt_beast(
+                server,
+                beast.entity_config,
+                trail_end + Vec3::new(0.0, 0.0, 1.0),
+            )?;
+            let spawned_uid = {
+                let uids = server.state.ecs().read_storage::<Uid>();
+                uids.get(spawned).copied()
+            };
+            if let Some(uid) = spawned_uid {
+                server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<HuntRuntime>()
+                    .targets
+                    .insert(player_uid, uid);
+            }
+            set_hunt_marker(server, client, target, first)?;
+            hunt_tell(
+                server,
+                client,
+                format!(
+                    "Contract accepted: {} ({}). Follow the tracks: /hunt track. First tracks are {:.0}m away; marker set.",
+                    contract.name,
+                    contract.beast_id,
+                    player_pos.distance(first)
+                ),
+            );
+            Ok(())
+        }
+        "track" => {
+            let result = {
+                let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+                let Some(state) = rt.sessions.get_mut(&player_uid) else {
+                    return Err(Content::Plain("No active contract. Use /hunt board and /hunt accept <id>.".to_string()));
+                };
+                state.track(player_pos)
+            };
+            match result.progress {
+                common::hunt::TrailProgress::NoContract => {
+                    Err(Content::Plain("No active contract. Use /hunt board and /hunt accept <id>.".to_string()))
+                }
+                common::hunt::TrailProgress::Hint {
+                    point_index,
+                    distance,
+                    bearing,
+                    ..
+                } => {
+                    if let Some(point) = result.target_point {
+                        set_hunt_marker(server, client, target, point)?;
+                    }
+                    hunt_tell(
+                        server,
+                        client,
+                        format!(
+                            "Tracks continue to the {bearing}, {distance:.0}m away (point {}/{}). Use /hunt track when you reach them.",
+                            point_index + 1,
+                            common::hunt::TRAIL_POINT_COUNT
+                        ),
+                    );
+                    Ok(())
+                }
+                common::hunt::TrailProgress::Reached {
+                    point_index,
+                    is_last,
+                    point,
+                } => {
+                    if !is_last {
+                        if let Some(next) = result.target_point {
+                            set_hunt_marker(server, client, target, next)?;
+                        }
+                        hunt_tell(
+                            server,
+                            client,
+                            format!(
+                                "You found tracks and claw marks (point {}/{}). The trail leads on to the {}; follow the marker.",
+                                point_index + 1,
+                                common::hunt::TRAIL_POINT_COUNT,
+                                common::hunt::compass_bearing(player_pos, result.target_point.unwrap_or(point))
+                            ),
+                        );
+                        return Ok(());
+                    }
+                    // Last trail point: make sure the named beast is alive there.
+                    let existing_uid = server
+                        .state
+                        .ecs()
+                        .read_resource::<HuntRuntime>()
+                        .targets
+                        .get(&player_uid)
+                        .copied();
+                    let (beast_name, entity_config) = {
+                        let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                        let state = rt.sessions.get(&player_uid).unwrap();
+                        let c = state.contract().unwrap();
+                        (c.name, contract_beast(c).unwrap().entity_config)
+                    };
+                    let (beast_pos, target_uid) = match existing_uid.and_then(|u| hunt_entity_alive(server, u)) {
+                        Some((_, pos)) => (pos, existing_uid),
+                        None => {
+                            let spawned = spawn_hunt_beast(server, entity_config, point + Vec3::new(0.0, 0.0, 1.0))?;
+                            let uid = {
+                                let uids = server.state.ecs().read_storage::<Uid>();
+                                uids.get(spawned).copied()
+                            };
+                            if let Some(uid) = uid {
+                                server.state.ecs_mut().write_resource::<HuntRuntime>().targets.insert(player_uid, uid);
+                            }
+                            (point, uid)
+                        }
+                    };
+                    let _ = target_uid;
+                    set_hunt_marker(server, client, target, beast_pos)?;
+                    let steps = {
+                        let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                        rt.sessions.get(&player_uid).and_then(|s| s.contract()).map(|c| {
+                            (c.bait_item, c.trap_item)
+                        })
+                    };
+                    let (bait, trap) = steps.unwrap_or(("bait item", "trap item"));
+                    hunt_tell(
+                        server,
+                        client,
+                        format!(
+                            "You found {} at ({:.0}, {:.0}). Put out {} with /hunt bait, set {} with /hunt trap to weaken it, then kill it and /hunt skin the carcass.",
+                            beast_name, beast_pos.x, beast_pos.y, bait, trap
+                        ),
+                    );
+                    Ok(())
+                }
+                common::hunt::TrailProgress::AlreadyLocated => {
+                    let pos = result
+                        .target_point
+                        .or_else(|| {
+                            server
+                                .state
+                                .ecs()
+                                .read_resource::<HuntRuntime>()
+                                .targets
+                                .get(&player_uid)
+                                .copied()
+                                .and_then(|u| hunt_entity_alive(server, u))
+                                .map(|(_, pos)| pos)
+                        })
+                        .unwrap_or(player_pos);
+                    set_hunt_marker(server, client, target, pos)?;
+                    hunt_tell(
+                        server,
+                        client,
+                        format!(
+                            "The beast is located near ({:.0}, {:.0}). /hunt bait draws it to you, /hunt trap weakens it; kill and /hunt skin it.",
+                            pos.x, pos.y
+                        ),
+                    );
+                    Ok(())
+                }
+            }
+        }
+        "bait" | "use" => {
+            let (bait_item, existing_uid) = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                let c = rt
+                    .sessions
+                    .get(&player_uid)
+                    .and_then(|s| s.contract())
+                    .ok_or_else(|| Content::Plain("No active contract. Use /hunt board first.".to_string()))?;
+                (c.bait_item, rt.targets.get(&player_uid).copied())
+            };
+            let has_bait = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .is_some_and(|inv| crate::mythic_beasts::inventory_has_item(inv, bait_item));
+            let beast_distance = existing_uid
+                .and_then(|u| hunt_entity_alive(server, u))
+                .map(|(_, pos)| pos.distance(player_pos));
+            let (contract_name, entity_config) = {
+                let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+                let state = rt.sessions.get_mut(&player_uid).ok_or_else(|| {
+                    Content::Plain("No active contract. Use /hunt board first.".to_string())
+                })?;
+                state
+                    .bait(player_pos, has_bait, beast_distance)
+                    .map_err(Content::Plain)?;
+                let c = state.contract().unwrap();
+                (c.name, contract_beast(c).unwrap().entity_config)
+            };
+            // Consume one bait item.
+            let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+            let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+            let bait_slot = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .and_then(|inv| {
+                    inv.slots_with_id()
+                        .find(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id() == Some(bait_item)
+                            })
+                        })
+                        .map(|(id, _)| id)
+                });
+            if let Some(slot) = bait_slot {
+                let mut invs = server.state.ecs().write_storage::<Inventory>();
+                if let Some(mut inv) = invs.get_mut(target) {
+                    inv.take_amount(slot, NonZeroU32::new(1).unwrap(), &ability_map, &msm);
+                }
+            }
+            drop(ability_map);
+            drop(msm);
+            // Move an existing beast to the bait spot, or draw a new one there.
+            let target_uid = match existing_uid.and_then(|u| hunt_entity_alive(server, u)) {
+                Some((entity, _)) => {
+                    if let Some(mut pos) = server.state.ecs().write_storage::<comp::Pos>().get_mut(entity) {
+                        pos.0 = player_pos;
+                    }
+                    if let Some(mut vel) = server.state.ecs().write_storage::<comp::Vel>().get_mut(entity) {
+                        vel.0 = Vec3::zero();
+                    }
+                    existing_uid
+                }
+                None => {
+                    let spawned = spawn_hunt_beast(server, entity_config, player_pos + Vec3::new(0.0, 0.0, 1.0))?;
+                    let uid = {
+                        let uids = server.state.ecs().read_storage::<Uid>();
+                        uids.get(spawned).copied()
+                    };
+                    if let Some(uid) = uid {
+                        server.state.ecs_mut().write_resource::<HuntRuntime>().targets.insert(player_uid, uid);
+                    }
+                    uid
+                }
+            };
+            let _ = target_uid;
+            set_hunt_marker(server, client, target, player_pos)?;
+            hunt_tell(
+                server,
+                client,
+                format!(
+                    "Bait placed. {} is drawn to your spot ({:.0}, {:.0}) - one {} used. Now set your trap with /hunt trap, kill it, then /hunt skin the carcass.",
+                    contract_name, player_pos.x, player_pos.y, bait_item
+                ),
+            );
+            Ok(())
+        }
+        "trap" => {
+            let (trap_item, contract_name) = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                let c = rt
+                    .sessions
+                    .get(&player_uid)
+                    .and_then(|s| s.contract())
+                    .ok_or_else(|| Content::Plain("No active contract. Use /hunt board first.".to_string()))?;
+                (c.trap_item, c.name)
+            };
+            let has_trap = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .is_some_and(|inv| crate::mythic_beasts::inventory_has_item(inv, trap_item));
+            {
+                let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+                let state = rt.sessions.get_mut(&player_uid).ok_or_else(|| {
+                    Content::Plain("No active contract. Use /hunt board first.".to_string())
+                })?;
+                state.set_trap(player_pos, has_trap).map_err(Content::Plain)?;
+            }
+            let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+            let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+            let trap_slot = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .and_then(|inv| {
+                    inv.slots_with_id()
+                        .find(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id() == Some(trap_item)
+                            })
+                        })
+                        .map(|(id, _)| id)
+                });
+            if let Some(slot) = trap_slot {
+                let mut invs = server.state.ecs().write_storage::<Inventory>();
+                if let Some(mut inv) = invs.get_mut(target) {
+                    inv.take_amount(slot, NonZeroU32::new(1).unwrap(), &ability_map, &msm);
+                }
+            }
+            drop(ability_map);
+            drop(msm);
+            set_hunt_marker(server, client, target, player_pos)?;
+            hunt_tell(
+                server,
+                client,
+                format!(
+                    "Trap ({}) set. {} is weakened - finish it, then /hunt skin the carcass.",
+                    trap_item, contract_name
+                ),
+            );
+            Ok(())
+        }
+        "territory" => {
+            let territory = arg
+                .as_deref()
+                .and_then(territory_for)
+                .or_else(|| {
+                    let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                    rt.sessions
+                        .get(&player_uid)
+                        .and_then(|s| s.contract())
+                        .and_then(|c| territory_for(c.beast_id))
+                })
+                .or_else(|| nearest_territory(player_pos).map(|(t, _)| t))
+                .ok_or_else(|| Content::Plain("No territory found.".to_string()))?;
+            let mut lines = vec![
+                format!("{} territory: {}", territory.beast_id, territory.region_name),
+                format!("  lair: {} at ({}, {}), radius {}", territory.lair, territory.center.x, territory.center.y, territory.radius),
+                format!("  biome: {} | weather: {}", territory.biome, territory.weather),
+                format!("  prey: {}", territory.prey.join(", ")),
+                format!("  signs: {}", territory.signs.join(", ")),
+            ];
+            if let Some(titan) = titan_for(territory.beast_id) {
+                lines.push(format!("  TITAN group of {}+ | phases: {} | hazard: {} ({:.1}s telegraph)", titan.min_group_size, titan.phases.join(" -> "), titan.hazard, titan.telegraph_secs));
+            }
+            hunt_tell(server, client, lines.join("\n"));
+            Ok(())
+        }
+        "gear" => {
+            let beast_id = arg
+                .as_deref()
+                .and_then(territory_for)
+                .map(|t| t.beast_id)
+                .or_else(|| {
+                    let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                    rt.sessions
+                        .get(&player_uid)
+                        .and_then(|s| s.contract())
+                        .map(|c| c.beast_id)
+                })
+                .ok_or_else(|| Content::Plain("Use /hunt gear <beast> or take that beast's contract first.".to_string()))?;
+            let pieces = gear_pieces_for(beast_id);
+            let mut lines = vec![format!("{} mythic gear set:", beast_id)];
+            for p in pieces {
+                lines.push(format!("  {}: {} ({})", p.slot.label(), p.item, p.stats));
+            }
+            if let Some(b) = set_bonus_for(beast_id) {
+                lines.push(format!("  set bonus ({}): 2 pieces x{:.2} damage; 3 pieces x{:.2} damage, +{:.1} armour, {}", b.set_name, b.two_piece_damage_mult, b.three_piece_damage_mult, b.three_piece_armour_bonus, b.effect));
+            }
+            hunt_tell(server, client, lines.join("\n"));
+            Ok(())
+        }
+        "skin" => {
+            let has_tool = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .is_some_and(|inv| {
+                    inv.equipped_items().any(|item| {
+                        let item_id = item.item_definition_id();
+                        let id = item_id.itemdef_id();
+                        let kind = match &*item.kind() {
+                            ItemKind::Tool(tool) => Some(tool.kind),
+                            _ => None,
+                        };
+                        is_skinning_tool(id, kind)
+                    })
+                });
+            let (beast_id, contract_name) = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                let state = rt.sessions.get(&player_uid).ok_or_else(|| {
+                    Content::Plain("No active contract. Use /hunt board first.".to_string())
+                })?;
+                let c = state.contract().ok_or_else(|| Content::Plain("No active contract.".to_string()))?;
+                (c.beast_id, c.name)
+            };
+            let carcass = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                rt.best_carcass(beast_id, player_pos, SKIN_RANGE)
+                    .map(|(i, c)| (i, c.pos, c.beast_id))
+            };
+            let Some((carcass_idx, carcass_pos, carcass_beast)) = carcass else {
+                return Err(Content::Plain(format!(
+                    "No slain {} carcass within {:.0}m to skin. Kill the beast first, then stand next to it.",
+                    contract_name, SKIN_RANGE
+                )));
+            };
+            let skin: SkinResult = {
+                let mut rt = server.state.ecs().write_resource::<HuntRuntime>();
+                let state = rt.sessions.get_mut(&player_uid).unwrap();
+                state
+                    .skin(has_tool, carcass_beast, carcass_pos, player_pos)
+                    .map_err(Content::Plain)?
+            };
+            // Give the parts and trophy to the player.
+            {
+                let ability_map = server.state.ecs().read_resource::<AbilityMap>();
+                let msm = server.state.ecs().read_resource::<MaterialStatManifest>();
+                let mut invs = server.state.ecs().write_storage::<Inventory>();
+                let Some(mut inv) = invs.get_mut(target) else {
+                    return Err(Content::Plain("No inventory to hold the hunt yields.".to_string()));
+                };
+                for (item_id, amount) in skin
+                    .parts
+                    .iter()
+                    .copied()
+                    .chain(std::iter::once((skin.trophy.item, 1)))
+                {
+                    let mut item = Item::new_from_asset(item_id)
+                        .map_err(|_| Content::Plain(format!("Hunt yield item missing: {item_id}")))?;
+                    if item.is_stackable() {
+                        item.set_amount(amount).ok();
+                        if inv.push(item).is_err() {
+                            return Err(Content::Plain("Inventory full; could not store hunt yields.".to_string()));
+                        }
+                    } else {
+                        for _ in 0..amount {
+                            if inv.push(item.duplicate(&ability_map, &msm)).is_err() {
+                                return Err(Content::Plain("Inventory full; could not store hunt yields.".to_string()));
+                            }
+                        }
+                    }
+                }
+            }
+            server
+                .state
+                .ecs_mut()
+                .write_resource::<HuntRuntime>()
+                .carcasses
+                .get_mut(carcass_idx)
+                .map(|c| c.skinned = true);
+            let trophy_name = skin
+                .trophy
+                .item
+                .rsplit('.')
+                .next()
+                .unwrap_or(skin.trophy.item)
+                .replace('_', " ");
+            let mut lines = vec![format!(
+                "You skin {} with a real tool.",
+                skin.name
+            )];
+            for (item, amount) in &skin.parts {
+                lines.push(format!("  +{} x {}", amount, item));
+            }
+            lines.push(format!("Story: {}", skin.story));
+            lines.push(format!(
+                "Trophy: {} x{} ({}), worth {} gold. Trophy book value: {} gold. Total yield worth: {} gold.",
+                trophy_name,
+                skin.trophy.count,
+                skin.trophy.item,
+                skin.trophy.worth,
+                {
+                    let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                    rt.sessions.get(&player_uid).map_or(skin.trophy.worth, |s| s.trophy_worth())
+                },
+                skin.total_worth
+            ));
+            hunt_tell(server, client, lines.join("\n"));
+            Ok(())
+        }
+        "trophies" | "trophy" => {
+            let lines = {
+                let rt = server.state.ecs().read_resource::<HuntRuntime>();
+                rt.sessions.get(&player_uid).map(|state| {
+                    if state.trophies.is_empty() {
+                        return "No trophies yet. Skin a named beast to earn one.".to_string();
+                    }
+                    let mut lines = vec![format!(
+                        "Hunt trophies (total worth {} gold):",
+                        state.trophy_worth()
+                    )];
+                    for t in &state.trophies {
+                        let name = t.item.rsplit('.').next().unwrap_or(t.item).replace('_', " ");
+                        lines.push(format!(
+                            "  {} x{} - {} - worth {} gold each, {} gold total",
+                            name, t.count, t.name, t.worth, t.worth * t.count
+                        ));
+                    }
+                    lines.join("\n")
+                })
+            };
+            let Some(lines) = lines else {
+                hunt_tell(server, client, "No trophies yet. Take a contract with /hunt board.");
+                return Ok(());
+            };
+            hunt_tell(server, client, lines);
+            Ok(())
+        }
+        "clue" | "marker" => {
+            // Re-send or set the secret arena marker for a clue the player carries.
+            let clue = server
+                .state
+                .ecs()
+                .read_storage::<Inventory>()
+                .get(target)
+                .and_then(|inv| {
+                    crate::mythic_beasts::inventory_has_item(inv, SECRET_BOSSES[0].clue_item)
+                        .then_some(SECRET_BOSSES[0])
+                        .or_else(|| {
+                            crate::mythic_beasts::inventory_has_item(inv, SECRET_BOSSES[1].clue_item)
+                                .then_some(SECRET_BOSSES[1])
+                        })
+                });
+            let Some(def) = clue else {
+                return Err(Content::Plain("You carry no secret boss clue. Find one in a ruin or arena chest.".to_string()));
+            };
+            let wanted = SECRET_BOSSES.iter().position(|d| d.id == def.id).unwrap_or(0);
+            let marker = server
+                .world
+                .civs()
+                .sites()
+                .filter(|site| site.kind == world::site::SiteKind::SecretArena)
+                .find(|site| common::mythic_beasts::secret_arena_index(site.center) == wanted)
+                .map(|site| site.center);
+            if let Some(marker) = marker {
+                set_hunt_marker(
+                    server,
+                    client,
+                    target,
+                    Vec3::new(marker.x as f32, marker.y as f32, player_pos.z),
+                )?;
+                hunt_tell(server, client, format!("Clue {} points to {} arena at ({}, {}). Marker set.", def.clue_item, def.name, marker.x, marker.y));
+            } else {
+                hunt_tell(server, client, format!("Clue {} points to {} ({}). No arena site found in this world.", def.clue_item, def.name, def.arena_site));
+            }
+            Ok(())
+        }
+        _ => Err(Content::Plain(
+            "Unknown hunt subcommand. Use /hunt board, accept <id>, track, bait, trap, skin, trophies, territory, gear.".to_string(),
+        )),
     }
 }
 
@@ -5123,6 +5782,7 @@ fn handle_outcome(
             pos: pos_arg!(),
             body: body_arg!()?,
             kind: parse_or_default!(comp::UtteranceKind::Greeting, @|arg| comp::UtteranceKind::from_str(arg).ok()),
+            art: None,
         },
         "Glider" => Outcome::Glider {
             pos: pos_arg!(),
@@ -6483,6 +7143,125 @@ fn handle_skill_point(
     } else {
         Err(action.help_content())
     }
+}
+
+fn handle_class(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path_id) = parse_cmd_args!(args, String) else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(&path_id) else {
+        return Err(Content::Plain(format!(
+            "Unknown class path '{path_id}'. Choose: warrior, ranger, mage, rogue."
+        )));
+    };
+
+    let existing = server
+        .state
+        .ecs()
+        .read_storage::<comp::ClassPath>()
+        .get(target)
+        .and_then(|c| c.path.clone());
+
+    if existing.is_some()
+        && existing.as_deref() != Some(def.id.as_str())
+        && !near_class_shrine(server, target)
+    {
+        return Err(Content::Plain(
+            "You already picked a path. Find a class shrine (magical seal) to change it.".into(),
+        ));
+    }
+
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    if let Some(mut class_path) = class_paths.get_mut(target) {
+        *class_path = comp::ClassPath::new(def.id.clone());
+    } else {
+        class_paths
+            .insert(target, comp::ClassPath::new(def.id.clone()))
+            .map_err(|_| Content::Plain("Could not set class path on that entity".into()))?;
+    }
+    drop(class_paths);
+
+    let active = def
+        .first_active()
+        .map(|s| format!(" Active skill on Z: {}.", s.name))
+        .unwrap_or_default();
+    let msg = Content::Plain(format!(
+        "Class path set to {} ({}) with {} skill rows, {} starter class points and opening passives unlocked.{}",
+        def.name,
+        def.id,
+        def.skills.len(),
+        common::class_path::STARTER_POINTS,
+        active
+    ));
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg.clone()));
+    if client != target {
+        server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    }
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = parse_cmd_args!(args, u32).unwrap_or(1);
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Entity has no class path component".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
+    let msg = Content::Plain(format!(
+        "Class points: {} (+{}). Use U to open the class skill tree.",
+        class_path.points, amount
+    ));
+    drop(class_paths);
+    let _ = action;
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    Ok(())
+}
+
+/// True if a class shrine sprite (magical seal) is close to the entity.
+fn near_class_shrine(server: &Server, entity: EcsEntity) -> bool {
+    let Some(pos) = server
+        .state
+        .ecs()
+        .read_storage::<comp::Pos>()
+        .get(entity)
+        .map(|p| p.0)
+    else {
+        return false;
+    };
+    let center = pos.map(|v| v.floor() as i32);
+    let terrain = server
+        .state
+        .ecs()
+        .read_resource::<common::terrain::TerrainGrid>();
+    for dx in -8..=8 {
+        for dz in -8..=8 {
+            for dy in -3..=4 {
+                if terrain
+                    .get(center + Vec3::new(dx, dy, dz))
+                    .ok()
+                    .and_then(|b| b.get_sprite())
+                    == Some(SpriteKind::MagicalSeal)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn parse_skill_tree(skill_tree: &str) -> CmdResult<comp::skillset::SkillGroupKind> {

@@ -2751,4 +2751,160 @@
         era: Bronze,
         craft_sprite: Some(Loom),
     ),
+    "mythic_griffin_greatsword": (
+        output: ("common.items.mythic.griffin_greatsword", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.griffin_feather"), 4, false),
+            (Item("common.items.crafting_ing.animal_misc.griffin_talon"), 2, false),
+            (Item("common.items.mineral.ingot.steel"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_griffin_chestguard": (
+        output: ("common.items.mythic.griffin_chestguard", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.griffin_feather"), 6, false),
+            (Item("common.items.crafting_ing.leather.thick_leather"), 3, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(Loom),
+    ),
+    "mythic_hydra_leggings": (
+        output: ("common.items.mythic.hydra_leggings", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.hydra_scale"), 5, false),
+            (Item("common.items.crafting_ing.leather.thick_leather"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(Loom),
+    ),
+    "mythic_hydra_spear": (
+        output: ("common.items.mythic.hydra_spear", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.hydra_scale"), 3, false),
+            (Item("common.items.crafting_ing.animal_misc.hydra_venom"), 2, false),
+            (Item("common.items.mineral.ingot.iron"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_phoenix_blade": (
+        output: ("common.items.mythic.phoenix_blade", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.phoenix_ember"), 3, false),
+            (Item("common.items.mineral.ingot.steel"), 2, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_phoenix_ration": (
+        output: ("common.items.mythic.phoenix_ration", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.phoenix_ember"), 1, false),
+            (Item("common.items.food.meat.tough_raw"), 1, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CookingPot),
+    ),
+    "mythic_dragonfire_ingot": (
+        output: ("common.items.mythic.dragonfire_ingot", 1),
+        inputs: [
+            (Item("common.items.mineral.ore.dragonfire"), 2, false),
+            (Item("common.items.crafting_ing.animal_misc.phoenix_ember"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_dragonfire_cuirass": (
+        output: ("common.items.mythic.dragonfire_cuirass", 1),
+        inputs: [
+            (Item("common.items.mythic.dragonfire_ingot"), 3, false),
+            (Item("common.items.crafting_ing.hide.dragon_scale"), 4, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_dragonfire_maul": (
+        output: ("common.items.mythic.dragonfire_maul", 1),
+        inputs: [
+            (Item("common.items.mythic.dragonfire_ingot"), 4, false),
+            (Item("common.items.crafting_ing.animal_misc.titan_plate"), 1, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_dragon_egg_feast": (
+        output: ("common.items.mythic.dragon_egg_feast", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.dragon_egg"), 1, false),
+            (Item("common.items.food.meat.bird_raw"), 2, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(CookingPot),
+    ),
+    "mythic_titan_plate_chest": (
+        output: ("common.items.mythic.titan_plate_chest", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.titan_plate"), 4, false),
+            (Item("common.items.crafting_ing.leather.thick_leather"), 2, false),
+        ],
+        era: Arcane,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_titan_breaker": (
+        output: ("common.items.mythic.titan_breaker", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.titan_plate"), 3, false),
+            (Item("common.items.crafting_ing.animal_misc.titan_core"), 1, false),
+        ],
+        era: Arcane,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_warden_pauldrons": (
+        output: ("common.items.mythic.warden_pauldrons", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.bridge_warden"), 1, false),
+            (Item("common.items.crafting_ing.hide.rugged_hide"), 1, false),
+            (Item("common.items.mineral.ingot.iron"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_warden_charm": (
+        output: ("common.items.mythic.warden_charm", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.bridge_warden"), 1, false),
+            (Item("common.items.crafting_ing.animal_misc.bone"), 2, false),
+        ],
+        era: Iron,
+        craft_sprite: Some(CraftingBench),
+    ),
+    "mythic_ashen_crown": (
+        output: ("common.items.mythic.ashen_crown", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.crown_of_ash"), 1, false),
+            (Item("common.items.mythic.dragonfire_ingot"), 2, false),
+        ],
+        era: Arcane,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_starfall_ring": (
+        output: ("common.items.mythic.starfall_ring", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.starfall_sigil"), 1, false),
+            (Item("common.items.mythic.dragonfire_ingot"), 2, false),
+        ],
+        era: Arcane,
+        craft_sprite: Some(Anvil),
+    ),
+    "mythic_starfall_staff": (
+        output: ("common.items.mythic.starfall_staff", 1),
+        inputs: [
+            (Item("common.items.crafting_ing.animal_misc.starfall_sigil"), 1, false),
+            (Item("common.items.crafting_ing.animal_misc.titan_core"), 1, false),
+        ],
+        era: Arcane,
+        craft_sprite: Some(Anvil),
+    ),
 }

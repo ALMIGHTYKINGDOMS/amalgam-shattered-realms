@@ -1,0 +1,17 @@
+ItemDef(
+    legacy_name: "Crown of Ash",
+    legacy_description: "A crown reforged from the Ashen Colossus's broken crest. Embers drift from it.",
+    kind: Armor((
+        kind: Head,
+        stats: Direct((
+            protection: Some(Normal(5.5)),
+            poise_resilience: Some(Normal(4.0)),
+            energy_max: Some(5.0),
+            precision_power: Some(0.03),
+            stealth: Some(0.0),
+        )),
+    )),
+    seam_traits: [],
+    quality: Legendary,
+    tags: [],
+)

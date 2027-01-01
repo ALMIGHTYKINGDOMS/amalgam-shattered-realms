@@ -158,6 +158,9 @@ pub enum Outcome {
         pos: Vec3<f32>,
         body: comp::Body,
         kind: UtteranceKind,
+        /// Overworld art id, when the speaker has one. Gives mythic beasts
+        /// their own voice even when they share a body with other mobs.
+        art: Option<String>,
     },
     /// Sea sound from a ship, sea monster, boarding fight or the Pirate King.
     NavySfx {

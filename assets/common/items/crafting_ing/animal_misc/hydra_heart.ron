@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hydra Heart",
+    legacy_description: "The shared heart of a swamp hydra. Three pulses beat as one.",
+    kind: Ingredient(
+        descriptor: "Hydra Heart",
+    ),
+    quality: Legendary,
+    tags: [],
+)

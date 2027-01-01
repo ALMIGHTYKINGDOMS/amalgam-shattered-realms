@@ -16,6 +16,7 @@ mod desert_city_airship_dock;
 mod desert_city_arena;
 mod desert_city_multiplot;
 mod desert_city_temple;
+mod dragon_lair;
 mod dwarven_mine;
 mod farm_field;
 mod giant_tree;
@@ -33,6 +34,7 @@ mod plaza;
 mod road;
 mod rock_circle;
 mod sahagin;
+mod secret_arena;
 mod savannah_airship_dock;
 mod savannah_guard_hut;
 mod savannah_hut;
@@ -65,6 +67,7 @@ pub use self::{
     desert_city_arena::DesertCityArena,
     desert_city_multiplot::DesertCityMultiPlot,
     desert_city_temple::DesertCityTemple,
+    dragon_lair::DragonLair,
     dwarven_mine::DwarvenMine,
     farm_field::FarmField,
     giant_tree::GiantTree,
@@ -82,6 +85,7 @@ pub use self::{
     road::{Road, RoadKind, RoadLights, RoadMaterial},
     rock_circle::RockCircle,
     sahagin::Sahagin,
+    secret_arena::{ArenaPart, SecretArena},
     savannah_airship_dock::SavannahAirshipDock,
     savannah_guard_hut::SavannahGuardHut,
     savannah_hut::SavannahHut,
@@ -157,6 +161,8 @@ pub enum PlotKind {
     Workshop(Workshop),
     DesertCityMultiPlot(DesertCityMultiPlot),
     DesertCityTemple(DesertCityTemple),
+    DragonLair(DragonLair),
+    SecretArena(SecretArena),
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
@@ -211,6 +217,8 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityAirshipDock($x) => $y,
             PlotKind::DesertCityMultiPlot($x) => $y,
             PlotKind::DesertCityTemple($x) => $y,
+            PlotKind::DragonLair($x) => $y,
+            PlotKind::SecretArena($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
             PlotKind::JungleRuin($x) => $y,

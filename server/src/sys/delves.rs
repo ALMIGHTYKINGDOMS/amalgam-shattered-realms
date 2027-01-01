@@ -471,7 +471,11 @@ mod tests {
 
     #[test]
     fn lift_floor_state_unlocks_every_ten_floors_and_survives_reload() {
-        let path = std::env::temp_dir().join(format!(
+        let temp = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("test-temp");
+        let _ = std::fs::create_dir_all(&temp);
+        let path = temp.join(format!(
             "amalgam_delve_lifts_{}.json",
             std::process::id()
         ));

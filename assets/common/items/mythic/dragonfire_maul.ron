@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Dragonfire Maul",
+    legacy_description: "A heavy maul forged from dragonfire ingots and titan plate.",
+    kind: Tool((
+        kind: Hammer,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.3,
+            power: 2.55,
+            effect_power: 1.4,
+            speed: 0.66,
+            range: 1.0,
+            energy_efficiency: 0.8,
+            buff_strength: 1.25,
+        ),
+    )),
+    quality: Legendary,
+    tags: [],
+    ability_spec: None,
+)

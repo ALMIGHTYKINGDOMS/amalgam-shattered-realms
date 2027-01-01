@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Troll Heart",
+    legacy_description: "A slow-beating heart from a bridge troll. It still twitches with healing warmth.",
+    kind: Ingredient(
+        descriptor: "Troll Heart",
+    ),
+    quality: High,
+    tags: [],
+)

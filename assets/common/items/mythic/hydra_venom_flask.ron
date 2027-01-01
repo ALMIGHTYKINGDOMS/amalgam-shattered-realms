@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Hydra Venom Flask",
+    legacy_description: "A sealed flask of green hydra venom that coats the wearer's guard.",
+    kind: Consumable(
+        kind: Charm,
+        effects: All([
+            Buff((
+                kind: ProtectingWard,
+                data: (
+                    strength: 0.36,
+                    duration: Some(40),
+                    secondary_duration: Some(9),
+                ),
+                cat_ids: [RemoveOnAttack],
+            )),
+        ])
+    ),
+    quality: Epic,
+    tags: [Charm],
+)

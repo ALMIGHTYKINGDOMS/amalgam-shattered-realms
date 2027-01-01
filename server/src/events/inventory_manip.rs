@@ -37,7 +37,11 @@ use common::{
 use comp::LightEmitter;
 
 use crate::client::Client;
-use common::comp::{Alignment, CollectFailedReason, Group, InventoryUpdateEvent, pet::is_tameable};
+use common::comp::{
+    Alignment, CollectFailedReason, Group, InventoryUpdateEvent, SkillSet,
+    pet::{is_tameable, is_tameable_art},
+};
+use crate::mythic_beasts::can_tame_with_collar;
 use common_net::msg::ServerGeneral;
 
 use super::{ServerEvent, entity_manipulation::emit_effect_events, event_dispatch};
@@ -122,6 +126,7 @@ pub struct InventoryManipData<'a> {
     alignments: ReadStorage<'a, comp::Alignment>,
     bodies: ReadStorage<'a, comp::Body>,
     players: ReadStorage<'a, comp::Player>,
+    skill_sets: ReadStorage<'a, SkillSet>,
     groups: ReadStorage<'a, comp::Group>,
     stats: WriteStorage<'a, comp::Stats>,
     clients: ReadStorage<'a, Client>,
@@ -830,21 +835,38 @@ impl ServerEvent for InventoryManipEvent {
                                                     &data.bodies,
                                                     &data.positions,
                                                     &data.alignments,
+                                                    &data.stats,
                                                 )
                                                     .join()
-                                                    .filter(|(_, _, wild_pos, _)| {
+                                                    .filter(|(_, _, wild_pos, _, _)| {
                                                         wild_pos.0.distance_squared(pos.0)
                                                             < 5.0f32.powi(2)
                                                     })
-                                                    .filter(|(_, body, _, alignment)| {
+                                                    .filter(|(_, body, _, alignment, stats)| {
                                                         alignment == &&Alignment::Wild
-                                                            && is_tameable(body)
+                                                            && is_tameable_art(
+                                                                body,
+                                                                stats.overworld_art.as_deref(),
+                                                            )
                                                     })
-                                                    .min_by_key(|(_, _, wild_pos, _)| {
+                                                    .filter(|(_, _, _, _, stats)| {
+                                                        let level = data
+                                                            .skill_sets
+                                                            .get(entity)
+                                                            .map(|skills| {
+                                                                crate::mob_runtime::player_level_from_skills(skills)
+                                                            })
+                                                            .unwrap_or(1);
+                                                        can_tame_with_collar(
+                                                            level,
+                                                            stats.overworld_art.as_deref(),
+                                                        )
+                                                    })
+                                                    .min_by_key(|(_, _, wild_pos, _, _)| {
                                                         (wild_pos.0.distance_squared(pos.0) * 100.0)
                                                             as i32
                                                     })
-                                                    .map(|(entity, _, _, _)| entity)
+                                                    .map(|(entity, _, _, _, _)| entity)
                                             } {
                                                 emitters.emit(TamePetEvent {
                                                     owner_entity: entity,

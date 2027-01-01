@@ -1,0 +1,20 @@
+ItemDef(
+    legacy_name: "Leviathan Tide Trident",
+    legacy_description: "A three-pronged trident of sea bone and blue steel. It pulls like a tide.",
+    kind: Tool((
+        kind: Spear,
+        hands: Two,
+        stats: (
+            equip_time_secs: 0.32,
+            power: 2.1,
+            effect_power: 1.4,
+            speed: 0.8,
+            range: 1.35,
+            energy_efficiency: 0.9,
+            buff_strength: 1.1,
+        ),
+    )),
+    quality: Legendary,
+    tags: [],
+    ability_spec: None,
+)
