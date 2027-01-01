@@ -796,13 +796,12 @@ fn build_cave_theme(
                     for dx in -radius..=radius {
                         let dist = ((dx * dx + dy * dy) as f32).sqrt();
                         let p = center + Vec2::new(dx, dy);
-                        if dist >= 4.0 && dist < 7.0 && (dx + dy).rem_euclid(2) == 0
+                        if dist >= 1.0
+                            && dist < 7.0
+                            && (dx + dy).rem_euclid(2) == 0
                             && in_chunk(p, chunk_wpos2d, chunk_size)
                         {
-                            let cur = canvas.get(Vec3::new(p.x, p.y, floor_y - 1));
-                            if cur.kind() == BlockKind::Lava {
-                                canvas.set(Vec3::new(p.x, p.y, floor_y - 1), pb);
-                            }
+                            canvas.set(Vec3::new(p.x, p.y, floor_y - 1), pb);
                         }
                     }
                 }
