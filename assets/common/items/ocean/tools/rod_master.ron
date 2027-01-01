@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Master Fishing Rod",
+    legacy_description: "A master-crafted rod that reads deep currents and rare bites.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

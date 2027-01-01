@@ -1,0 +1,20 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.utility.coins"), 40, 100)),
+            (0.0, Nothing),
+        ]),
+        Lottery([
+            (0.8, MultiDrop(Item("common.items.ocean.dive_finds.ancient_coin"), 1, 2)),
+            (0.2, Nothing),
+        ]),
+        Lottery([
+            (0.3, MultiDrop(Item("common.items.ocean.dive_finds.siren_pearl"), 1, 1)),
+            (0.7, Nothing),
+        ]),
+        Lottery([
+            (0.2, MultiDrop(Item("common.items.ocean.tools.treasure_map"), 1, 1)),
+            (0.8, Nothing),
+        ]),
+    ])),
+]

@@ -10897,7 +10897,7 @@ map: {
         Simple("common.items.realm.nodes.the_unmade_node"): "common-items-realm-node-the_unmade_node",
         // <<< REALM_ART_ITEMS
         // >>> FISHING_ITEMS
-
+        // >>> OCEAN_DEEP_SIMPLE_ITEMS
         Simple("common.items.food.fish.river_minnow"): "fish-river_minnow",
         Simple("common.items.food.fish.river_minnow_cooked"): "fish-river_minnow_cooked",
         Simple("common.items.food.fish.river_perch"): "fish-river_perch",
@@ -10929,7 +10929,6 @@ map: {
         Simple("common.items.food.fish.abyssal_eel"): "fish-abyssal_eel",
         Simple("common.items.food.fish.abyssal_eel_cooked"): "fish-abyssal_eel_cooked",
             // <<< FISHING_ITEMS
-
         // >>> OVERWORLD_LIBRARY_PORTALS_ANIMALS
         Simple("common.items.recipes.overworld_library"): "overworld-library-recipes",
         Simple("common.items.overworld_library.stone_slab"): "overworld-library-stone_slab",
@@ -11860,8 +11859,6 @@ map: {
         Simple("common.items.overworld_library.sulfur_brick_slab"): "overworld-library-sulfur_brick_slab",
         Simple("common.items.overworld_library.sulfur_brick_stair"): "overworld-library-sulfur_brick_stair",
         Simple("common.items.overworld_library.sulfur_brick_wall"): "overworld-library-sulfur_brick_wall",
-    // <<< OVERWORLD_LIBRARY
-    // >>> OCEAN_DEEP
         Simple("common.items.recipes.ocean"): "recipe-ocean",
         Simple("common.items.ocean.blocks.reef_rock"): "ocean-blocks-reef-rock",
         Simple("common.items.ocean.blocks.brain_coral_block"): "ocean-blocks-brain-coral-block",
@@ -11897,7 +11894,6 @@ map: {
         Simple("common.items.ocean.tools.diving_bell"): "ocean-tools-diving-bell",
         Simple("common.items.ocean.boats.rowboat"): "ocean-boats-rowboat",
         Simple("common.items.ocean.boats.fishing_boat"): "ocean-boats-fishing-boat",
-    // >>> OCEAN_LIFE
         Simple("common.items.ocean.dive_finds.siren_pearl"): "ocean-life-siren-pearl",
         Simple("common.items.ocean.dive_finds.sun_coral"): "ocean-life-sun-coral",
         Simple("common.items.ocean.dive_finds.ancient_coin"): "ocean-life-ancient-coin",
@@ -11907,6 +11903,18 @@ map: {
         Simple("common.items.ocean.dive_finds.abyss_stalker_tooth"): "ocean-life-abyss-stalker-tooth",
         Simple("common.items.ocean.tools.pressure_suit"): "ocean-life-pressure-suit",
         Simple("common.items.ocean.tools.heat_suit"): "ocean-life-heat-suit",
+        Simple("common.items.ocean.tools.rod_basic"): "ocean-life-rod-basic",
+        Simple("common.items.ocean.tools.rod_reinforced"): "ocean-life-rod-reinforced",
+        Simple("common.items.ocean.tools.rod_master"): "ocean-life-rod-master",
+        Simple("common.items.ocean.tools.rod_legendary"): "ocean-life-rod-legendary",
+        Simple("common.items.ocean.bait.worm_bait"): "ocean-life-worm-bait",
+        Simple("common.items.ocean.bait.glow_bait"): "ocean-life-glow-bait",
+        Simple("common.items.ocean.bait.storm_bait"): "ocean-life-storm-bait",
+        Simple("common.items.ocean.dive_finds.legendary_ember_koi"): "ocean-life-legendary-ember-koi",
+        Simple("common.items.ocean.dive_finds.legendary_frost_whale_fry"): "ocean-life-legendary-frost-whale-fry",
+        Simple("common.items.ocean.dive_finds.legendary_abyss_king"): "ocean-life-legendary-abyss-king",
+        Simple("common.items.ocean.dive_finds.legendary_tide_oracle"): "ocean-life-legendary-tide-oracle",
+        Simple("common.items.ocean.tools.treasure_map"): "ocean-life-treasure-map",
     // <<< OCEAN_LIFE
     // <<< OCEAN_DEEP
         Simple("common.items.realm_portals.hearthwake_reach_frame"): "realm-portals-hearthwake_reach-frame",
@@ -12111,6 +12119,9 @@ map: {
         Simple(
             "common.items.weapons.sword.velorite_sword",
         ): "common-items-weapons-sword-velorite_sword",
+        // <<< OCEAN_DEEP_SIMPLE_ITEMS
+    // >>> OCEAN_LIFE
+    // <<< OCEAN_LIFE
     },
     // Templating support
     //

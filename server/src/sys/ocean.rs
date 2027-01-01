@@ -4,6 +4,7 @@
 use common::{
     comp::{self, HealthChange, Player},
     ocean::{self, Salinity},
+    ocean_depths::{self, BaitKind, FishingSkill, RodTier, TreasureSpot},
     ocean_fishing::{NetState, TrophyBook},
     ocean_trench,
     ocean_weather::{self, TsunamiFront},
@@ -27,6 +28,8 @@ pub struct PendingCast {
     pub ready_at: f64,
     pub zone: &'static str,
     pub depth: f32,
+    pub rod: RodTier,
+    pub bait: BaitKind,
 }
 
 /// Playable ocean state for one player. Trophies are saved; cast/net/dive
@@ -39,12 +42,25 @@ pub struct PlayerOceanRuntime {
     pub trophies: TrophyBook,
     pub last_pos: Option<Vec3<f32>>,
     pub tide_z: Option<i32>,
+    pub skill: FishingSkill,
+    pub quest_stage: usize,
+    pub treasure: Option<TreasureSpot>,
+    pub siren_resist_until: f64,
+    pub raid_day: u32,
+    pub raid_hits: u32,
+    pub raid_done: bool,
+    pub last_siren_msg: Option<f64>,
+    pub last_fog_msg: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct OceanSave {
     #[serde(default)]
     trophies: HashMap<String, TrophyBook>,
+    #[serde(default)]
+    skills: HashMap<String, FishingSkill>,
+    #[serde(default)]
+    quest_stages: HashMap<String, usize>,
 }
 
 /// A running tsunami warning and front.
@@ -73,6 +89,8 @@ pub struct OceanState {
     pub tsunami: Option<TsunamiRuntime>,
     save_path: Option<PathBuf>,
     saved_trophies: HashMap<String, TrophyBook>,
+    saved_skills: HashMap<String, FishingSkill>,
+    saved_quests: HashMap<String, usize>,
 }
 
 impl OceanState {
@@ -84,6 +102,8 @@ impl OceanState {
         Self {
             save_path: Some(path),
             saved_trophies: save.trophies,
+            saved_skills: save.skills,
+            saved_quests: save.quest_stages,
             ..Default::default()
         }
     }
@@ -91,8 +111,15 @@ impl OceanState {
     pub fn player_mut(&mut self, uid: Uid) -> &mut PlayerOceanRuntime {
         if !self.players.contains_key(&uid) {
             let mut runtime = PlayerOceanRuntime::default();
-            if let Some(trophies) = self.saved_trophies.remove(&uid.0.to_string()) {
+            let key = uid.0.to_string();
+            if let Some(trophies) = self.saved_trophies.remove(&key) {
                 runtime.trophies = trophies;
+            }
+            if let Some(skill) = self.saved_skills.remove(&key) {
+                runtime.skill = skill;
+            }
+            if let Some(stage) = self.saved_quests.remove(&key) {
+                runtime.quest_stage = stage;
             }
             self.players.insert(uid, runtime);
         }
@@ -106,12 +133,21 @@ impl OceanState {
     pub fn save(&self) {
         let Some(path) = &self.save_path else { return };
         let mut trophies = self.saved_trophies.clone();
+        let mut skills = self.saved_skills.clone();
+        let mut quest_stages = self.saved_quests.clone();
         for (uid, runtime) in &self.players {
+            let key = uid.0.to_string();
             if !runtime.trophies.is_empty() {
-                trophies.insert(uid.0.to_string(), runtime.trophies.clone());
+                trophies.insert(key.clone(), runtime.trophies.clone());
+            }
+            if runtime.skill != FishingSkill::default() {
+                skills.insert(key.clone(), runtime.skill);
+            }
+            if runtime.quest_stage != 0 {
+                quest_stages.insert(key, runtime.quest_stage);
             }
         }
-        let save = OceanSave { trophies };
+        let save = OceanSave { trophies, skills, quest_stages };
         if let Ok(text) = serde_json::to_string_pretty(&save) {
             let _ = fs::write(path, text);
         }

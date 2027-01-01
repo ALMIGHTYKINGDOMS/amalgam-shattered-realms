@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.ocean.dive_finds.legendary_tide_oracle"), 1, 2)),
+            (0.0, Nothing),
+        ]),
+    ])),
+]

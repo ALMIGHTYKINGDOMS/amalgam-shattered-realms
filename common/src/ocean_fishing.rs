@@ -157,6 +157,10 @@ pub fn weight_range(species: &str, rarity: FishRarity) -> (f32, f32) {
         "blind_fish" => (0.4, 3.5),
         "storm_marlin" => (8.0, 34.0),
         "coral_grouper" => (2.5, 16.0),
+        "ember_koi" => (4.0, 18.0),
+        "frost_whale_fry" => (5.0, 24.0),
+        "abyss_king" => (30.0, 160.0),
+        "tide_oracle" => (8.0, 42.0),
         _ => (lo, hi),
     }
 }
@@ -178,7 +182,8 @@ pub fn make_catch(entry: &CatchEntry, roll: f32) -> Catch {
     let t = roll.clamp(0.0, 1.0).powf(2.0);
     let weight_kg = ((lo + (hi - lo) * t) * 10.0).round() / 10.0;
     let threshold = (lo + (hi - lo) * 0.72).max(TROPHY_WEIGHT_KG * 0.5);
-    let trophy = weight_kg >= threshold && (weight_kg >= TROPHY_WEIGHT_KG || entry.rarity >= FishRarity::Rare);
+    let trophy = matches!(entry.species.as_str(), "ember_koi" | "frost_whale_fry" | "abyss_king" | "tide_oracle")
+        || (weight_kg >= threshold && (weight_kg >= TROPHY_WEIGHT_KG || entry.rarity >= FishRarity::Rare));
     Catch {
         item_id: entry.item_id.clone(),
         species: entry.species.clone(),
@@ -282,7 +287,7 @@ pub struct OceanCookingRecipe {
     pub inputs: &'static [(&'static str, u32)],
 }
 
-pub const OCEAN_COOKING_RECIPES: [OceanCookingRecipe; 3] = [
+pub const OCEAN_COOKING_RECIPES: [OceanCookingRecipe; 7] = [
     OceanCookingRecipe {
         id: "ocean_life_vent_worm_skillet",
         output: "common.items.food.fish.blue_mackerel_cooked",
@@ -306,6 +311,26 @@ pub const OCEAN_COOKING_RECIPES: [OceanCookingRecipe; 3] = [
             ("common.items.ocean.dive_finds.abyss_stalker_tooth", 1),
             ("common.items.food.fish.storm_marlin", 1),
         ],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_ember_koi_grill",
+        output: "common.items.food.fish.coral_grouper_cooked",
+        inputs: &[("common.items.ocean.dive_finds.legendary_ember_koi", 1)],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_frost_whale_fry_stew",
+        output: "common.items.food.fish.ice_cod_cooked",
+        inputs: &[("common.items.ocean.dive_finds.legendary_frost_whale_fry", 1)],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_abyss_king_feast",
+        output: "common.items.food.fish.abyssal_eel_cooked",
+        inputs: &[("common.items.ocean.dive_finds.legendary_abyss_king", 1)],
+    },
+    OceanCookingRecipe {
+        id: "ocean_life_tide_oracle_plate",
+        output: "common.items.food.fish.golden_carp_cooked",
+        inputs: &[("common.items.ocean.dive_finds.legendary_tide_oracle", 1)],
     },
 ];
 

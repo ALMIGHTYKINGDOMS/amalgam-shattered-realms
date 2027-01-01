@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Frost Whale Fry",
+    legacy_description: "A legendary young whale that carries cold mist.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

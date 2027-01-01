@@ -1,0 +1,16 @@
+[
+    (1.0, All([
+        Lottery([
+            (0.5, MultiDrop(Item("common.items.ocean.dive_finds.siren_pearl"), 1, 1)),
+            (0.5, Nothing),
+        ]),
+        Lottery([
+            (0.8, MultiDrop(Item("common.items.ocean.drops.crab_shell"), 1, 2)),
+            (0.2, Nothing),
+        ]),
+        Lottery([
+            (0.7, MultiDrop(Item("common.items.ocean.blocks.abyssal_ore"), 1, 2)),
+            (0.3, Nothing),
+        ]),
+    ])),
+]

@@ -73,6 +73,7 @@ pub mod overworld_blocks;
 pub mod overworld_trees;
 pub mod ocean;
 pub mod ocean_bosses;
+pub mod ocean_depths;
 pub mod ocean_fishing;
 pub mod ocean_life;
 pub mod ocean_trench;

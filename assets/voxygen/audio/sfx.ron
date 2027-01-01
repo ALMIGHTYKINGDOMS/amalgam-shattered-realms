@@ -4161,6 +4161,118 @@
         threshold: 0.0,
         subtitle: None,
     ),
+    OceanLifeEmberKoiSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFrySwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
     // <<< OCEAN_LIFE
     // >>> NAVY
     NavyCreakWood: (
