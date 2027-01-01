@@ -724,6 +724,7 @@ impl From<&CharacterState> for CharacterAbilityType {
             | CharacterState::Climb(_)
             | CharacterState::Sit
             | CharacterState::Dance
+            | CharacterState::Emote(_)
             | CharacterState::Talk(_)
             | CharacterState::Glide(_)
             | CharacterState::GlideWield(_)

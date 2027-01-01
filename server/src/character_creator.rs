@@ -97,6 +97,7 @@ pub fn create_character(
         class_path: common::comp::ClassPath::default(),
         race: common::comp::Race::default(),
         outfit: common::comp::Outfit::default(),
+        tech_era: common::comp::TechEra::default(),
     });
     Ok(())
 }

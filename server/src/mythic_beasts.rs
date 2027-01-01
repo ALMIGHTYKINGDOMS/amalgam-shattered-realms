@@ -241,7 +241,10 @@ mod tests {
     fn beast_lookup_uses_overworld_art_only() {
         let mut stats = Stats::new(
             common::comp::Content::Plain("Test".to_string()),
-            common::comp::Body::QuadrupedSmall(Default::default()),
+            common::comp::Body::QuadrupedSmall(common::comp::body::quadruped_small::Body {
+                species: common::comp::body::quadruped_small::Species::Pig,
+                body_type: common::comp::body::quadruped_small::BodyType::Female,
+            }),
         );
         stats.overworld_art = Some("bridge_troll".to_string());
         assert_eq!(beast_for_stats(&stats).unwrap().id, "bridge_troll");

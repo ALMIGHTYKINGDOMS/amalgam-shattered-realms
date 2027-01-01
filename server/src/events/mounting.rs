@@ -7,6 +7,7 @@ use common::{
     link::Is,
     mounting::{Mounting, Rider, VolumeMounting, VolumePos, VolumeRider},
     uid::Uid,
+    vol::ReadVol,
 };
 #[cfg(feature = "worldgen")]
 use common::{rtsim, uid::IdMaps};
@@ -206,9 +207,10 @@ fn handle_unmount(server: &mut Server, rider: EcsEntity) {
                 let bx = horse_pos.x.floor() as i32 + x;
                 let by = horse_pos.y.floor() as i32 + y;
                 let bz = horse_pos.z.floor() as i32;
-                let feet = terrain.get(Vec3::new(bx, by, bz)).ok().copied().unwrap_or_default();
-                let head = terrain.get(Vec3::new(bx, by, bz + 1)).ok().copied().unwrap_or_default();
-                let ground = terrain.get(Vec3::new(bx, by, bz - 1)).ok().copied().unwrap_or_default();
+                let empty = || common::terrain::Block::empty();
+                let feet = terrain.get(Vec3::new(bx, by, bz)).ok().copied().unwrap_or_else(empty);
+                let head = terrain.get(Vec3::new(bx, by, bz + 1)).ok().copied().unwrap_or_else(empty);
+                let ground = terrain.get(Vec3::new(bx, by, bz - 1)).ok().copied().unwrap_or_else(empty);
                 !feet.is_solid() && !head.is_solid() && ground.is_solid()
             };
             let dry = |x: i32, y: i32| {
@@ -266,43 +268,6 @@ mod unmount_tests {
     fn unmount_uses_wet_free_block_when_no_dry_exists() {
         let free = |x: i32, y: i32| (x, y) == (1, 0);
         assert_eq!(pick_unmount_offset(free, |_, _| false), (1, 0));
-    }
-}
-
-/// Why a player cannot mount an animal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MountRefusal {
-    NoSaddle,
-    NotOwner,
-    NotMountable,
-}
-
-/// Decide if a player may mount an animal. A saddle is required.
-pub fn mount_decision(saddled: bool, owned: bool, can_ride: bool) -> Result<(), MountRefusal> {
-    if !owned {
-        Err(MountRefusal::NotOwner)
-    } else if !saddled {
-        Err(MountRefusal::NoSaddle)
-    } else if !can_ride {
-        Err(MountRefusal::NotMountable)
-    } else {
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{MountRefusal, mount_decision};
-
-    #[test]
-    fn saddled_tamed_horse_mounts() {
-        assert_eq!(mount_decision(true, true, true), Ok(()));
-    }
-
-    #[test]
-    fn unsaddled_horse_refuses_mount() {
-        assert_eq!(mount_decision(false, true, true), Err(MountRefusal::NoSaddle));
-        assert_eq!(mount_decision(false, false, true), Err(MountRefusal::NotOwner));
     }
 }
 
