@@ -136,8 +136,16 @@ fn build_sky_island(
     }
 
     let top_z = island.altitude;
-    let soil = themed_block(BlockKind::SkyStone, island.biome.soil_color());
-    let accent = themed_block(BlockKind::SkyStone, island.biome.accent_color());
+    let look = common::sky_caves::island_look(island.id);
+    let ground_kind = look.map(|l| l.ground_block).unwrap_or(BlockKind::SkyStone);
+    let soil = themed_block(
+        ground_kind,
+        look.map(|l| l.ground_color).unwrap_or_else(|| island.biome.soil_color()),
+    );
+    let accent = themed_block(
+        ground_kind,
+        look.map(|l| l.accent_color).unwrap_or_else(|| island.biome.accent_color()),
+    );
     let dark = themed_block(BlockKind::SkyStone, [54, 58, 74]);
     let ore = themed_block(island.rare_ore, [212, 178, 96]);
     let glow = themed_block(BlockKind::GlowingCrystal, [196, 232, 255]);
@@ -376,6 +384,40 @@ fn build_sky_island(
                 Vec3::new(pos.x as f32 + 0.5, pos.y as f32 + 0.5, z),
                 rng,
                 time,
+            );
+        }
+    }
+
+    // Each island has its own creature set and plant look.
+    if let Some(look) = common::sky_caves::island_look(island.id) {
+        for (i, mob_id) in look.creatures.iter().enumerate() {
+            if common::sky_caves::SKY_BOSSES.iter().any(|b| b.mob_id == *mob_id) {
+                continue;
+            }
+            if let Some(mob) = SKY_MOBS.iter().find(|mob| mob.id == *mob_id) {
+                let angle = i as f32 * 2.2 + 0.7;
+                let ring = island.radius as f32 * 0.45;
+                let cpos = Vec2::new(
+                    center.x + (angle.cos() * ring).round() as i32,
+                    center.y + (angle.sin() * ring).round() as i32,
+                );
+                if in_chunk(cpos, chunk_wpos2d, chunk_size) {
+                    spawn_sky_mob(
+                        canvas,
+                        mob,
+                        Vec3::new(cpos.x as f32 + 0.5, cpos.y as f32 + 0.5, top_z as f32 + 0.1),
+                        rng,
+                        time,
+                    );
+                }
+            }
+        }
+        // Plant patch on the island top.
+        let plant_pos = center + Vec2::new(-island.radius / 3, island.radius / 4);
+        if in_chunk(plant_pos, chunk_wpos2d, chunk_size) {
+            canvas.set(
+                Vec3::new(plant_pos.x, plant_pos.y, top_z),
+                Block::air(SpriteKind::DungeonChest0),
             );
         }
     }
@@ -1959,6 +2001,38 @@ fn build_underground_lake(
     }
 }
 
+fn build_cloud_platforms(
+    canvas: &mut Canvas,
+    chunk_wpos2d: Vec2<i32>,
+    chunk_size: Vec2<i32>,
+) {
+    for platform in common::sky_caves::CLOUD_PLATFORMS {
+        let center = Vec2::new(platform.center[0], platform.center[1]);
+        if !overlaps_chunk(center, platform.radius + 1, chunk_wpos2d, chunk_size) {
+            continue;
+        }
+        let cloud = themed_block(BlockKind::SkyStone, platform.color);
+        for dy in 0..chunk_size.y {
+            for dx in 0..chunk_size.x {
+                let wpos = chunk_wpos2d + Vec2::new(dx, dy);
+                let dist = (wpos - center).map(|e| e as f32).magnitude();
+                if dist > platform.radius as f32 {
+                    continue;
+                }
+                for dz in 0..platform.thickness {
+                    canvas.set(
+                        Vec3::new(wpos.x, wpos.y, platform.top_y - 1 - dz),
+                        cloud,
+                    );
+                }
+                for z in platform.top_y..platform.top_y + 8 {
+                    canvas.set(Vec3::new(wpos.x, wpos.y, z), Block::empty());
+                }
+            }
+        }
+    }
+}
+
 /// Apply the sky and cave layer to one chunk canvas.
 pub fn apply_sky_caves_to(
     canvas: &mut Canvas,
@@ -1975,6 +2049,23 @@ pub fn apply_sky_caves_to(
         build_sky_island(canvas, island, chunk_wpos2d, chunk_size, rng, time);
     }
     build_sky_bridges(canvas, chunk_wpos2d, chunk_size);
+    build_cloud_platforms(canvas, chunk_wpos2d, chunk_size);
+    for pirate in common::sky_caves::SKY_PIRATES {
+        let pos = common::sky_caves::sky_pirate_spawn_pos(&pirate);
+        let p = Vec2::new(pos[0] as i32, pos[1] as i32);
+        if in_chunk(p, chunk_wpos2d, chunk_size) {
+            let name = format!("Pirate Airship - {}", pirate.name);
+            spawn_use_marker(
+                canvas,
+                "common.entity.sky_caves.sky_airship",
+                "sky_pirate_ship",
+                &name,
+                Vec3::new(pos[0], pos[1], pos[2]),
+                rng,
+                time,
+            );
+        }
+    }
     for chain in &ISLAND_CHAINS {
         build_island_chain(canvas, chain, chunk_wpos2d, chunk_size, rng, time);
     }

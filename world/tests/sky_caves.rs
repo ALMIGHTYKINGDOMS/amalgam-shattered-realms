@@ -190,9 +190,10 @@ fn sky_caves_generate_blocks_mobs_waterfalls_and_mines() {
     for island in SKY_ISLANDS {
         let center = Vec2::new(island.center[0], island.center[1]);
         assert!(island.altitude > CLOUD_ALTITUDE);
+        let look = common::sky_caves::island_look(island.id).expect("island look");
         let top = block_at(&chunks, Vec3::new(center.x, center.y, island.altitude - 1));
         assert!(
-            top.is_solid() && top.kind() == BlockKind::SkyStone,
+            top.is_solid() && top.kind() == look.ground_block,
             "{}: no island top at altitude {}: {:?}",
             island.id,
             island.altitude,
