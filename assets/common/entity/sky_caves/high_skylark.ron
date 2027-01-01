@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("eagle"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.creature.sky_caves.high_skylark"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

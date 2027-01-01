@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("roc"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.creature.sky_caves.sky_whale"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

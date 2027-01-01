@@ -98,6 +98,22 @@ MOBS = [
         ("common.items.mineral.ingot.iron", 1, 2),
         ("common.items.utility.coins", 10, 20),
     ]),
+    ("sky_whale", "roc", "Wild", [
+        ("common.items.crafting_ing.hide.carapace", 4, 8),
+        ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 4),
+    ]),
+    ("sky_drifter", "wyvern_cloud", "Wild", [
+        ("common.items.crafting_ing.animal_misc.venom_sac", 1, 3),
+        ("common.items.mineral.gem.topaz", 1, 2),
+    ]),
+    ("high_skylark", "eagle", "Wild", [
+        ("common.items.crafting_ing.animal_misc.feather", 1, 4),
+        ("common.items.food.meat.bird_raw", 1, 2),
+    ]),
+    ("sky_stalker", "cockatrice", "Enemy", [
+        ("common.items.crafting_ing.animal_misc.strong_pincer", 2, 5),
+        ("common.items.mineral.gem.sapphire", 1, 3),
+    ]),
 ]
 
 
@@ -123,7 +139,7 @@ def write_entity(mob_id: str, body: str, alignment: str) -> None:
     meta: [],
 )
 """
-    (ENTITY_DIR / f"{mob_id}.ron").write_text(text, encoding="utf-8")
+    (ENTITY_DIR / f"{mob_id}.ron").write_text(text, encoding="utf-8", newline="\n")
 
 
 def write_loot(mob_id: str, drops: list[tuple[str, int, int]]) -> None:
@@ -131,7 +147,9 @@ def write_loot(mob_id: str, drops: list[tuple[str, int, int]]) -> None:
     for item, lo, hi in drops:
         lines.append(f'    (1.0, MultiDrop(Item("{item}"), {lo}, {hi})),')
     lines.append("]")
-    (LOOT_DIR / f"{mob_id}.ron").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (LOOT_DIR / f"{mob_id}.ron").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -312,6 +330,60 @@ def sky_wind(seed: int) -> np.ndarray:
     return normalize(fade_loop(high * 0.5 + low * 0.4, 0.8), 0.55)
 
 
+def sky_whale_call(seed: int) -> np.ndarray:
+    """Long low whale call that drifts up and down."""
+    rng = np.random.default_rng(seed)
+    n = int(5.0 * SR)
+    t = np.arange(n, dtype=np.float32) / SR
+    glide = 92.0 + 38.0 * np.sin(2 * np.pi * 0.11 * t) + 12.0 * np.sin(2 * np.pi * 0.37 * t)
+    phase = 2 * np.pi * np.cumsum(glide) / SR
+    x = np.sin(phase) * 0.5 + 0.25 * np.sin(2.0 * phase) + 0.12 * np.sin(3.0 * phase)
+    env = np.sin(np.pi * t / t[-1]) ** 2
+    x = x * env + band_noise(n, rng, 60.0, 300.0) * 0.12
+    return normalize(fade_loop(x, 0.8), 0.6)
+
+
+def sky_drifter_hum(seed: int) -> np.ndarray:
+    """Soft humming pulse of a manta drifter."""
+    rng = np.random.default_rng(seed)
+    n = int(6.0 * SR)
+    t = np.arange(n, dtype=np.float32) / SR
+    x = np.sin(2 * np.pi * 138.6 * t) * (0.35 + 0.2 * np.sin(2 * np.pi * 0.3 * t))
+    x += np.sin(2 * np.pi * 207.7 * t) * (0.18 + 0.12 * np.sin(2 * np.pi * 0.2 * t + 1.0))
+    x += band_noise(n, rng, 100.0, 700.0) * 0.18
+    return normalize(fade_loop(x, 0.7), 0.5)
+
+
+def high_birds_flock(seed: int) -> np.ndarray:
+    """Loose looping flock of high bird calls."""
+    rng = np.random.default_rng(seed)
+    n = int(7.0 * SR)
+    x = band_noise(n, rng, 300.0, 1200.0) * 0.05
+    for _ in range(26):
+        i0 = int(rng.uniform(0.0, 6.3) * SR)
+        ln = int(rng.uniform(0.08, 0.22) * SR)
+        ln = min(ln, n - i0)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f0 = rng.uniform(2200.0, 3800.0)
+        chirp = np.sin(2 * np.pi * (f0 + 900.0 * np.sin(2 * np.pi * 18.0 * tt)) * tt)
+        env = np.sin(np.pi * tt / tt[-1]) ** 2
+        x[i0 : i0 + ln] += chirp * env * rng.uniform(0.25, 0.6)
+    return normalize(fade_loop(x, 0.6), 0.55)
+
+
+def sky_predator_cry(seed: int) -> np.ndarray:
+    """Sharp diving cry of the sky predator."""
+    rng = np.random.default_rng(seed)
+    n = int(2.2 * SR)
+    t = np.arange(n, dtype=np.float32) / SR
+    f = 760.0 - 420.0 * (t / t[-1]) + 80.0 * np.sin(2 * np.pi * 22.0 * t)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(phase) * 0.55 + 0.3 * np.sin(2.0 * phase) + 0.15 * np.sin(3.0 * phase)
+    x *= np.exp(-t * 1.9) * (1.0 - np.exp(-t * 60.0))
+    x += band_noise(n, rng, 500.0, 2400.0) * np.exp(-t * 4.0) * 0.22
+    return normalize(fade_loop(x, 0.3), 0.6)
+
+
 def write_ogg(name: str, samples: np.ndarray) -> None:
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     path = SFX_DIR / f"{name}.ogg"
@@ -362,6 +434,10 @@ def main() -> None:
         write_ogg(f"cave_{theme}_drip", cave_drip(800 + i, base))
         write_ogg(f"cave_{theme}_echo", cave_echo(810 + i, base * 0.6))
     write_ogg("sky_wind", sky_wind(900))
+    write_ogg("sky_whale_call", sky_whale_call(910))
+    write_ogg("sky_drifter_hum", sky_drifter_hum(911))
+    write_ogg("high_birds_flock", high_birds_flock(912))
+    write_ogg("sky_predator_cry", sky_predator_cry(913))
 
 
 if __name__ == "__main__":
