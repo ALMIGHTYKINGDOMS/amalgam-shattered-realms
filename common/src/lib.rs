@@ -75,6 +75,7 @@ pub mod ray;
 pub mod recipe;
 pub mod region;
 pub mod rtsim;
+pub mod character_creation;
 pub mod class_path;
 pub mod cosmetic;
 pub mod race;

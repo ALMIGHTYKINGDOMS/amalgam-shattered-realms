@@ -114,6 +114,7 @@ pub use self::{
     teleport::Teleporting,
     visual::{FrontendMarker, LightAnimation, LightEmitter},
 };
+pub use crate::character_creation::CharacterCreation;
 pub use crate::class_path::ClassPath;
 pub use crate::cosmetic::Outfit;
 pub use crate::race::Race;
