@@ -50,6 +50,8 @@ pub struct AmbienceMgr {
     chatter_strength: f32,
     market_strength: f32,
     chatter_last_update: Instant,
+    gust_time: f32,
+    last_update: Instant,
 }
 
 impl AmbienceMgr {
@@ -66,6 +68,8 @@ impl AmbienceMgr {
             chatter_strength: 0.0,
             market_strength: 0.0,
             chatter_last_update: Instant::now(),
+            gust_time: 0.0,
+            last_update: Instant::now(),
         }
     }
 
@@ -83,6 +87,11 @@ impl AmbienceMgr {
         }
 
         let ambience_sounds = self.ambience.read();
+
+        // Advance the storm gust swell timer with real elapsed time.
+        let dt = self.last_update.elapsed().as_secs_f32().min(0.25);
+        self.last_update = Instant::now();
+        self.gust_time = (self.gust_time + dt) % 120.0;
 
         self.cam_pos = camera.get_pos_with_focus();
         self.cam_pos_i32 = self.cam_pos.map(|e| e.floor() as i32);
@@ -445,7 +454,11 @@ impl AmbienceMgr {
                 } else {
                     1.0
                 };
-                storm * indoor_factor * (1.0 - tree_density * 0.25)
+                // Add slow irregular gust swells so the storm wind rises and falls.
+                let gust = 1.0
+                    + 0.28 * (self.gust_time * 0.55).sin().max(0.0).powi(2)
+                    + 0.16 * (self.gust_time * 1.3 + 1.7).sin().max(0.0).powi(3);
+                storm * indoor_factor * (1.0 - tree_density * 0.25) * gust
             }
             _ => 1.0,
         }

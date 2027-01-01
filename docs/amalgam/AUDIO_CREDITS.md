@@ -26,6 +26,14 @@ These files already exist in the repository. Their authors and licences are in
 | Thunder crack | `assets/voxygen/audio/sfx/ambient/lightning_1.ogg` | Veloren upstream asset set | See `assets/credits.ron` |
 | Forest birdsong (4 variants), mountain wind, lake water, cave drips, cave rumble, village chatter, market chatter, night crickets, snow hush, storm wind | `assets/voxygen/audio/ambience/*.ogg` listed below | Amalgam project, generated from scratch by `scripts/generate_amalgam_audio.py` | CC0-1.0 (original procedural synthesis, no third-party samples) |
 
+Weather sounds:
+
+- Rain loop uses the existing `ambience/rain.ogg` and fades with local rain.
+- Thunder crack uses the existing `sfx/ambient/lightning_1.ogg` on lightning
+  events, delayed by distance at about 340 m/s.
+- Snow hush (`snow_hush.ogg`) blends in cold snowy or cloudy weather.
+- Storm wind (`storm_wind.ogg`) blends in strong wind, with slow gust swells.
+
 New ambience files generated for this feature:
 
 - `assets/voxygen/audio/ambience/forest_birds_1.ogg`
@@ -41,3 +49,13 @@ New ambience files generated for this feature:
 - `assets/voxygen/audio/ambience/crickets_night.ogg`
 - `assets/voxygen/audio/ambience/snow_hush.ogg`
 - `assets/voxygen/audio/ambience/storm_wind.ogg`
+
+## 3. Settings and mobile audio routing
+
+- `AudioSettings` now stores `mob_volume` and `sound_carry_distance` next to the
+  other audio values. Both load from `settings.ron` like the existing sliders.
+- Sound settings window shows Master, Inactive Window, Music, Sound Effects,
+  Instrument, Ambience, Mob, Sound Carry Distance, rain, indoor, music spacing
+  and SFX channel capacity controls.
+- `sound_carry_distance` ranges from 32 to 640 blocks and controls positional
+  culling, attenuation and spatial track distance.
