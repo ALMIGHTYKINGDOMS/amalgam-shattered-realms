@@ -389,6 +389,7 @@ impl Server {
             .insert(EventBus::<chunk_serialize::ChunkSendEntry>::default());
         state.ecs_mut().insert(Locations::default());
         state.ecs_mut().insert(sys::boss::BossManager::default());
+        state.ecs_mut().insert(sys::sky_caves::SkyCaveState::default());
         state
             .ecs_mut()
             .insert(sys::realm_combat::RealmCombatRuntime::default());

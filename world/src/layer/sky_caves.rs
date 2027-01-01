@@ -87,6 +87,7 @@ fn spawn_sky_mob(
     entity.idle_wander_factor = (MOB_ROAM / 80.0).clamp(0.15, 3.0);
     entity.aggro_range_multiplier = (MOB_AGGRO / 16.0).clamp(0.25, 4.0);
     entity.scale = mob.scale;
+    entity.overworld_art = Some(mob.id.to_owned());
     canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
 }
 
