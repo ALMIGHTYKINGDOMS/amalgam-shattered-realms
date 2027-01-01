@@ -1,0 +1,16 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.ocean.drops.megalodon_tooth"), 1, 2)),
+            (0.0, Nothing),
+        ]),
+        Lottery([
+            (0.9, MultiDrop(Item("common.items.ocean.drops.shark_tooth"), 2, 3)),
+            (0.1, Nothing),
+        ]),
+        Lottery([
+            (0.9, MultiDrop(Item("common.items.food.meat.fish_raw"), 3, 5)),
+            (0.1, Nothing),
+        ]),
+    ])),
+]

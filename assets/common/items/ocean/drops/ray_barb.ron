@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ray Barb",
+    legacy_description: "A venomous barb from a manta ray tail.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

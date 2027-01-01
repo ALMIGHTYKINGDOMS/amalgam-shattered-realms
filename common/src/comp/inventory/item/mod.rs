@@ -54,6 +54,8 @@ pub enum Utility {
     Collar,
     Key,
     AbilityReq,
+    Boat,
+    DivingBell,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]

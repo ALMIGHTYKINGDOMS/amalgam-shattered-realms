@@ -1097,6 +1097,39 @@ const UNMADE_AVATAR: BossFightDef = story_profile!(
     2.0,
     1.4
 );
+const KRAKEN_PROFILE: BossFightDef = story_profile!(
+    FALLBACK_STORY_PHASES,
+    "Ink and Beak",
+    "ocean_kraken_beak",
+    "ink_circle",
+    Circle,
+    12.0,
+    6.0,
+    1.8,
+    1.3
+);
+const LEVIATHAN_PROFILE: BossFightDef = story_profile!(
+    FALLBACK_STORY_PHASES,
+    "Trench Breaker",
+    "ocean_leviathan_wake",
+    "wake_ring",
+    Ring,
+    18.0,
+    8.0,
+    2.0,
+    1.35
+);
+const MEGALODON_PROFILE: BossFightDef = story_profile!(
+    FALLBACK_STORY_PHASES,
+    "Blood Frenzy",
+    "ocean_megalodon_bite",
+    "bite_lane",
+    Lane,
+    9.0,
+    5.0,
+    1.6,
+    1.15
+);
 
 /// Fight profile for one boss. The 13 custom overworld beasts each have their
 /// own data. Other rows use a role fallback with full phases and attacks.
@@ -1115,6 +1148,9 @@ pub fn boss_fight_def(def: &BossDef) -> &'static BossFightDef {
         "starfall_archon" => &STARFALL_ARCHON,
         "the_unmade" => &THE_UNMADE,
         "unmade_avatar" => &UNMADE_AVATAR,
+        "kraken" => &KRAKEN_PROFILE,
+        "leviathan" => &LEVIATHAN_PROFILE,
+        "megalodon" => &MEGALODON_PROFILE,
         _ => match def.kind {
             BossKind::MiniBoss => &FALLBACK_MINI,
             BossKind::StoryBoss => &FALLBACK_STORY,
@@ -1124,7 +1160,7 @@ pub fn boss_fight_def(def: &BossDef) -> &'static BossFightDef {
 }
 
 /// The 13 overworld bosses with their own fight profiles.
-pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 13] = [
+pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 16] = [
     "ashen_warden",
     "cinder_colossus",
     "ember_tusk",
@@ -1138,6 +1174,9 @@ pub const OVERWORLD_BOSS_PROFILE_IDS: [&str; 13] = [
     "stormcrown_tyrant",
     "the_unmade",
     "unmade_avatar",
+    "kraken",
+    "leviathan",
+    "megalodon",
 ];
 
 #[cfg(test)]

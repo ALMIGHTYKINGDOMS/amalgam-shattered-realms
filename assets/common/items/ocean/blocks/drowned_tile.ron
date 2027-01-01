@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Drowned Tile",
+    legacy_description: "A worn floor tile from a flooded hall.",
+    kind: Block((
+        block: (kind: Misc, data: (52, 86, 94)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

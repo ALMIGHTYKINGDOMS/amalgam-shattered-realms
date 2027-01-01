@@ -16,6 +16,8 @@ pub enum DungeonKindMeta {
     Adlet,
     Haniwa,
     SeaChapel,
+    SunkenCity,
+    AbyssalCity,
     Terracotta,
     Cultist,
     Sahagin,

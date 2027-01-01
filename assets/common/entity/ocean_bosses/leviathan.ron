@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Translate("hud-boss-leviathan-name"),
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean_bosses.leviathan"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 4.0,
+    meta: [],
+)

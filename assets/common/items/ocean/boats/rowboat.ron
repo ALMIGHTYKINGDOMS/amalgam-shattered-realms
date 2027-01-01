@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Rowboat",
+    legacy_description: "A small wooden rowboat with two oars. Craft it, place it on water and step aboard.",
+    kind: Utility(
+        kind: Boat,
+    ),
+    quality: Common,
+    tags: [],
+)

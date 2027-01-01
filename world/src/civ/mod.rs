@@ -463,6 +463,54 @@ impl Civs {
                 }))
             });
         }
+        // Guarantee one drowned coastal city and one deeper abyssal city on
+        // every world. Their sites render rooms, chests and mob spawns into the
+        // live terrain.
+        for kind in [SiteKind::SunkenCity, SiteKind::AbyssalCity] {
+            let already = this.sites().any(|site| site.kind == kind);
+            if !already {
+                let world_dims = ctx.sim.get_aabr();
+                let placed = find_site_loc(
+                    &mut ctx,
+                    &ProximityRequirementsBuilder::new()
+                        .avoid_all_of(this.chapel_site_enemies(), 40)
+                        .finalize(&world_dims),
+                    &kind,
+                );
+                if let Some(loc) = placed {
+                    this.establish_site(&mut ctx.reseed(), loc, |place| Site {
+                        kind,
+                        center: loc,
+                        place,
+                        site_tmp: None,
+                    });
+                }
+            }
+        }
+        // Guarantee three coastal fishing villages on every world.
+        let mut fishing_villages = this
+            .sites()
+            .filter(|site| site.kind == SiteKind::FishingVillage)
+            .count();
+        while fishing_villages < 3 && fishing_villages < 6 {
+            let world_dims = ctx.sim.get_aabr();
+            let placed = find_site_loc(
+                &mut ctx,
+                &ProximityRequirementsBuilder::new().finalize(&world_dims),
+                &SiteKind::FishingVillage,
+            );
+            if let Some(loc) = placed {
+                this.establish_site(&mut ctx.reseed(), loc, |place| Site {
+                    kind: SiteKind::FishingVillage,
+                    center: loc,
+                    place,
+                    site_tmp: None,
+                });
+                fishing_villages += 1;
+            } else {
+                break;
+            }
+        }
         drop(guard);
 
         // Tick
@@ -527,6 +575,11 @@ impl Civs {
                         wpos,
                         &mut gen_meta,
                     ),
+                    SiteKind::FishingVillage => WorldSite::generate_fishing_village(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
+                    ),
                     SiteKind::PirateHideout => {
                         WorldSite::generate_pirate_hideout(&Land::from_sim(ctx.sim), &mut rng, wpos)
                     },
@@ -561,7 +614,19 @@ impl Civs {
                     },
                     SiteKind::ChapelSite => {
                         WorldSite::generate_chapel_site(&Land::from_sim(ctx.sim), &mut rng, wpos)
-                    },
+                    }
+                    SiteKind::SunkenCity => WorldSite::generate_ocean_city(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
+                        "sunken_city",
+                    ),
+                    SiteKind::AbyssalCity => WorldSite::generate_ocean_city(
+                        &Land::from_sim(ctx.sim),
+                        &mut rng,
+                        wpos,
+                        "abyssal_city",
+                    ),
                     SiteKind::Terracotta => WorldSite::generate_terracotta(
                         &Land::from_sim(ctx.sim),
                         index_ref,
@@ -1841,6 +1906,25 @@ impl SiteKind {
                     (2.0..3.5).contains(&(chunk.water_alt - CONFIG.sea_level))
                         && suitable_for_town()
                 },
+                SiteKind::FishingVillage => {
+                    let near_ocean = [
+                        Vec2::new(1, 0),
+                        Vec2::new(-1, 0),
+                        Vec2::new(0, 1),
+                        Vec2::new(0, -1),
+                    ]
+                    .into_iter()
+                    .any(|dir| {
+                        sim.get(loc + dir).is_some_and(|c| {
+                            c.is_underwater()
+                                || c.river.is_ocean()
+                                || matches!(c.get_biome(), BiomeKind::Ocean)
+                        })
+                    });
+                    on_land()
+                        && near_ocean
+                        && (chunk.alt - CONFIG.sea_level).abs() <= 24.0
+                },
                 SiteKind::PirateHideout => {
                     (0.5..3.5).contains(&(chunk.water_alt - CONFIG.sea_level))
                 },
@@ -1869,6 +1953,14 @@ impl SiteKind {
                 SiteKind::ChapelSite => {
                     matches!(chunk.get_biome(), BiomeKind::Ocean)
                         && CONFIG.sea_level < chunk.alt + 1.0
+                },
+                SiteKind::SunkenCity => {
+                    matches!(chunk.get_biome(), BiomeKind::Ocean)
+                        && (10.0..26.0).contains(&(CONFIG.sea_level - chunk.alt))
+                },
+                SiteKind::AbyssalCity => {
+                    matches!(chunk.get_biome(), BiomeKind::Ocean)
+                        && (CONFIG.sea_level - chunk.alt) >= 26.0
                 },
                 SiteKind::Terracotta => {
                     (0.9..1.0).contains(&chunk.temp)
@@ -1923,6 +2015,8 @@ impl Site {
             SiteKind::Adlet
                 | SiteKind::Gnarling
                 | SiteKind::ChapelSite
+                | SiteKind::SunkenCity
+                | SiteKind::AbyssalCity
                 | SiteKind::Terracotta
                 | SiteKind::Haniwa
                 | SiteKind::Myrmidon
@@ -1941,6 +2035,7 @@ impl Site {
                 | SiteKind::DesertCity
                 | SiteKind::SavannahTown
                 | SiteKind::CoastalTown
+                | SiteKind::FishingVillage
         )
     }
 

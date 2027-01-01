@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Kraken Ink Sac",
+    legacy_description: "A heavy ink sac from the Kraken. The ink still stains everything it touches.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Translate("hud-boss-megalodon-name"),
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean_bosses.megalodon"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 2.6,
+    meta: [],
+)

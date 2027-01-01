@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Reef Rock",
+    legacy_description: "A porous rock grown from centuries of coral sand.",
+    kind: Block((
+        block: (kind: Misc, data: (84, 118, 128)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

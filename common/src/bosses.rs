@@ -2437,6 +2437,66 @@ pub const BOSSES: &[BossDef] = &[
         scale: 1.3,
     },
     BossDef {
+        id: "kraken",
+        name: "Kraken",
+        description: "A ship-breaker that wraps boats in its arms and hides behind black ink. Cut every tentacle to break free.",
+        kind: BossKind::StoryBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 50,
+        health: 12000.0,
+        damage: 74.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam, BossAttack::Ranged],
+        arena_place: "Kraken's Ink Deep",
+        arena_pos: [424, 352],
+        entity_config: "common.entity.ocean_bosses.kraken",
+        loot_table: "common.loot_tables.ocean_bosses.kraken",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Deft],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
+        id: "leviathan",
+        name: "Leviathan",
+        description: "A deep-sea serpent that dives through flooded caves and drowned cities and surfaces to strike with its tail.",
+        kind: BossKind::WorldBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 52,
+        health: 16000.0,
+        damage: 92.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam, BossAttack::Ranged],
+        arena_place: "Leviathan's Trench",
+        arena_pos: [360, 336],
+        entity_config: "common.entity.ocean_bosses.leviathan",
+        loot_table: "common.loot_tables.ocean_bosses.leviathan",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Duelist],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
+        id: "megalodon",
+        name: "Megalodon",
+        description: "A giant shark that circles reefs and shallow bays before it bites. Blood in the water calls more of its kind.",
+        kind: BossKind::MiniBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 49,
+        health: 9000.0,
+        damage: 68.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::Ranged],
+        arena_place: "Megalodon's Reef",
+        arena_pos: [608, 304],
+        entity_config: "common.entity.ocean_bosses.megalodon",
+        loot_table: "common.loot_tables.ocean_bosses.megalodon",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Deft, SeamTrait::Duelist],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
         id: "crag_stormroc",
         name: "Crag Stormroc",
         description: "A storm-fed roc that nests on the lightning-bitten crags of Stormfall.",
@@ -3289,10 +3349,10 @@ mod tests {
         let mini = BOSSES.iter().filter(|b| b.kind == BossKind::MiniBoss).count();
         let story = BOSSES.iter().filter(|b| b.kind == BossKind::StoryBoss).count();
         let world = BOSSES.iter().filter(|b| b.kind == BossKind::WorldBoss).count();
-        assert_eq!(BOSSES.len(), 44);
-        assert_eq!(mini, 33);
-        assert_eq!(story, 9);
-        assert_eq!(world, 2);
+        assert_eq!(BOSSES.len(), 47);
+        assert_eq!(mini, 34);
+        assert_eq!(story, 10);
+        assert_eq!(world, 3);
         for realm in ALL_REALMS {
             let realm_mini = BOSSES
                 .iter()

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Tube Coral",
+    legacy_description: "A cluster of hollow coral tubes.",
+    kind: Block((
+        block: (kind: Misc, data: (232, 142, 58)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

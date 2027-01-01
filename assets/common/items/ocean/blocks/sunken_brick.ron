@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sunken Brick",
+    legacy_description: "A weathered brick from a drowned city.",
+    kind: Block((
+        block: (kind: Misc, data: (72, 104, 112)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

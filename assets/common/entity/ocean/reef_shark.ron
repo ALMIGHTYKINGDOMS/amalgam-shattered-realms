@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean.reef_shark"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 1.4,
+    meta: [],
+)

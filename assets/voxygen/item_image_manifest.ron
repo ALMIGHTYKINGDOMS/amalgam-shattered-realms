@@ -12464,6 +12464,52 @@
     Simple("common.items.overworld_library.sulfur_brick_stair"): Png("texture.overworld_library.icons.sulfur_brick_stair"),
     Simple("common.items.overworld_library.sulfur_brick_wall"): Png("texture.overworld_library.icons.sulfur_brick_wall"),
     // <<< OVERWORLD_LIBRARY
+    // >>> OCEAN_DEEP
+    Simple("common.items.recipes.ocean"): Png("texture.ocean.icons.recipe_ocean"),
+    Simple("common.items.ocean.blocks.reef_rock"): Png("texture.ocean.icons.reef_rock"),
+    Simple("common.items.ocean.blocks.brain_coral_block"): Png("texture.ocean.icons.brain_coral_block"),
+    Simple("common.items.ocean.blocks.tube_coral_block"): Png("texture.ocean.icons.tube_coral_block"),
+    Simple("common.items.ocean.blocks.kelp_stalk"): Png("texture.ocean.icons.kelp_stalk"),
+    Simple("common.items.ocean.blocks.seagrass_clump"): Png("texture.ocean.icons.seagrass_clump"),
+    Simple("common.items.ocean.blocks.sea_urchin"): Png("texture.ocean.icons.sea_urchin"),
+    Simple("common.items.ocean.blocks.pearl_clam"): Png("texture.ocean.icons.pearl_clam"),
+    Simple("common.items.ocean.blocks.abyssal_ore"): Png("texture.ocean.icons.abyssal_ore"),
+    Simple("common.items.ocean.blocks.brine_crystal_ore"): Png("texture.ocean.icons.brine_crystal_ore"),
+    Simple("common.items.ocean.blocks.sunken_brick"): Png("texture.ocean.icons.sunken_brick"),
+    Simple("common.items.ocean.blocks.drowned_tile"): Png("texture.ocean.icons.drowned_tile"),
+    Simple("common.items.ocean.blocks.sanctum_stone"): Png("texture.ocean.icons.sanctum_stone"),
+    Simple("common.items.ocean.drops.brain_coral"): Png("texture.ocean.icons.drop_brain_coral"),
+    Simple("common.items.ocean.drops.tube_coral"): Png("texture.ocean.icons.drop_tube_coral"),
+    Simple("common.items.ocean.drops.kelp_frond"): Png("texture.ocean.icons.drop_kelp_frond"),
+    Simple("common.items.ocean.drops.seagrass_blade"): Png("texture.ocean.icons.drop_seagrass_blade"),
+    Simple("common.items.ocean.drops.urchin_spine"): Png("texture.ocean.icons.drop_urchin_spine"),
+    Simple("common.items.ocean.drops.clam_pearl"): Png("texture.ocean.icons.drop_clam_pearl"),
+    Simple("common.items.ocean.drops.abyssal_ore"): Png("texture.ocean.icons.drop_abyssal_ore"),
+    Simple("common.items.ocean.drops.brine_crystal"): Png("texture.ocean.icons.drop_brine_crystal"),
+    Simple("common.items.ocean.drops.fish_scale"): Png("texture.ocean.icons.drop_fish_scale"),
+    Simple("common.items.ocean.drops.ray_barb"): Png("texture.ocean.icons.drop_ray_barb"),
+    Simple("common.items.ocean.drops.jellyfish_gel"): Png("texture.ocean.icons.drop_jellyfish_gel"),
+    Simple("common.items.ocean.drops.shark_tooth"): Png("texture.ocean.icons.drop_shark_tooth"),
+    Simple("common.items.ocean.drops.crab_shell"): Png("texture.ocean.icons.drop_crab_shell"),
+    Simple("common.items.ocean.drops.drowned_guard_token"): Png("texture.ocean.icons.drop_drowned_guard_token"),
+    Simple("common.items.ocean.drops.drowned_relic"): Png("texture.ocean.icons.drop_drowned_relic"),
+    Simple("common.items.ocean.drops.guardian_core"): Png("texture.ocean.icons.drop_guardian_core"),
+    Simple("common.items.ocean.drops.kraken_ink_sac"): Png("texture.ocean.icons.drop_kraken_ink_sac"),
+    Simple("common.items.ocean.drops.leviathan_scale"): Png("texture.ocean.icons.drop_leviathan_scale"),
+    Simple("common.items.ocean.drops.megalodon_tooth"): Png("texture.ocean.icons.drop_megalodon_tooth"),
+    Simple("common.items.ocean.tools.diving_bell"): Png("texture.ocean.icons.diving_bell"),
+    Simple("common.items.ocean.boats.rowboat"): Png("texture.ocean.icons.boat_rowboat"),
+    Simple("common.items.ocean.boats.fishing_boat"): Png("texture.ocean.icons.boat_fishing_boat"),
+    // >>> OCEAN_LIFE
+    Simple("common.items.ocean.dive_finds.siren_pearl"): Png("texture.ocean_life.icon_siren_pearl"),
+    Simple("common.items.ocean.dive_finds.sun_coral"): Png("texture.ocean_life.icon_sun_coral"),
+    Simple("common.items.ocean.dive_finds.ancient_coin"): Png("texture.ocean_life.icon_ancient_coin"),
+    // <<< OCEAN_LIFE
+    // <<< OCEAN_DEEP
+
+
+
+
     Simple("common.items.realm_portals.hearthwake_reach_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),
     Simple("common.items.realm_portals.cinderfall_marches_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),
     Simple("common.items.realm_portals.broken_throne_frame"): Png("texture.realms.hearthwake_reach.blocks.hw_decor_oak_gate_frame_albedo"),

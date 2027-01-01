@@ -99,6 +99,24 @@ pub enum WorldGenerateStage {
     SpotGeneration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OceanCitySite {
+    pub city_id: &'static str,
+    pub kind: SiteKind,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+    pub depth_below_sea: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FishingVillageSite {
+    pub village_index: usize,
+    pub village_id: &'static str,
+    pub name: String,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+}
+
 pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
@@ -223,6 +241,63 @@ impl World {
     }
 
     pub fn dungeons(&self) -> &layer::dungeons::DungeonPlan { &self.dungeons }
+
+    /// Sunken ocean cities placed on this world. Each entry has the site
+    /// center in world blocks, the chunk depth and the city id.
+    pub fn ocean_cities(&self) -> Vec<OceanCitySite> {
+        self.civs
+            .sites()
+            .filter_map(|site| {
+                let city_id = match site.kind {
+                    SiteKind::SunkenCity => "sunken_city",
+                    SiteKind::AbyssalCity => "abyssal_city",
+                    _ => return None,
+                };
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let depth_below_sea = self
+                    .sim
+                    .get(site.center)
+                    .map(|chunk| CONFIG.sea_level - chunk.alt);
+                Some(OceanCitySite {
+                    city_id,
+                    kind: site.kind,
+                    chunk: site.center,
+                    wpos,
+                    depth_below_sea,
+                })
+            })
+            .collect()
+    }
+
+    /// Coastal fishing villages placed on this world.
+    pub fn fishing_villages(&self) -> Vec<FishingVillageSite> {
+        self.civs
+            .sites()
+            .filter(|site| site.kind == SiteKind::FishingVillage)
+            .map(|site| {
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let village_index = common::ocean_villages::village_index_for(site.center);
+                let def = common::ocean_villages::villages()
+                    .get(village_index)
+                    .expect("fishing village row");
+                FishingVillageSite {
+                    village_index,
+                    village_id: def.id.as_str(),
+                    name: def.name.clone(),
+                    chunk: site.center,
+                    wpos,
+                }
+            })
+            .collect()
+    }
 
     pub fn tick(&self, _dt: Duration) {
         // TODO
@@ -732,6 +807,13 @@ impl World {
         // Apply layer supplement. Hearthwake Reach spawns only its own realm
         // mobs and bosses, so overworld wildlife and site NPCs are skipped there.
         if !in_hearthwake_realm {
+            layer::ocean_life::apply_ocean_life_supplement(
+                &mut dynamic_rng,
+                chunk_wpos2d,
+                sim_chunk,
+                &self.sim,
+                &mut supplement,
+            );
             layer::wildlife::apply_wildlife_supplement(
                 &mut dynamic_rng,
                 chunk_wpos2d,

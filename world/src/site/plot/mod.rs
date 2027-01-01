@@ -18,6 +18,7 @@ mod desert_city_multiplot;
 mod desert_city_temple;
 mod dwarven_mine;
 mod farm_field;
+mod fishing_village;
 mod giant_tree;
 mod glider_finish;
 mod glider_platform;
@@ -38,6 +39,7 @@ mod savannah_guard_hut;
 mod savannah_hut;
 mod savannah_workshop;
 mod sea_chapel;
+mod sunken_city;
 pub mod tavern;
 mod terracotta_house;
 mod terracotta_palace;
@@ -67,6 +69,7 @@ pub use self::{
     desert_city_temple::DesertCityTemple,
     dwarven_mine::DwarvenMine,
     farm_field::FarmField,
+    fishing_village::FishingVillage,
     giant_tree::GiantTree,
     glider_finish::GliderFinish,
     glider_platform::GliderPlatform,
@@ -87,6 +90,7 @@ pub use self::{
     savannah_hut::SavannahHut,
     savannah_workshop::SavannahWorkshop,
     sea_chapel::SeaChapel,
+    sunken_city::SunkenCity,
     tavern::Tavern,
     terracotta_house::TerracottaHouse,
     terracotta_palace::TerracottaPalace,
@@ -160,6 +164,8 @@ pub enum PlotKind {
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
+    SunkenCity(SunkenCity),
+    FishingVillage(FishingVillage),
     JungleRuin(JungleRuin),
     Plaza(Plaza),
     Castle(Castle),
@@ -213,6 +219,8 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityTemple($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
+            PlotKind::SunkenCity($x) => $y,
+            PlotKind::FishingVillage($x) => $y,
             PlotKind::JungleRuin($x) => $y,
             PlotKind::Plaza($x) => $y,
             PlotKind::Castle($x) => $y,

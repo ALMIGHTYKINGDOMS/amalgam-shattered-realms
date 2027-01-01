@@ -3,6 +3,7 @@ pub mod cave;
 pub mod delve;
 pub mod dungeons;
 pub mod hearthwake;
+pub mod ocean_life;
 pub mod overworld;
 pub mod overworld_places;
 pub mod realm;

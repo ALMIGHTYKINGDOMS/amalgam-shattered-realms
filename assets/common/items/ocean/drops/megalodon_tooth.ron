@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Megalodon Tooth",
+    legacy_description: "A huge fossil tooth from the Megalodon.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

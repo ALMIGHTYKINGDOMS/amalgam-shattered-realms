@@ -122,6 +122,15 @@ pub enum SfxEvent {
     SurvivalHarvest,
     SurvivalCookingLoop,
     SurvivalCookingFinish,
+    OceanBossKrakenRoar,
+    OceanBossKrakenSplash,
+    OceanBossKrakenDeath,
+    OceanBossLeviathanRoar,
+    OceanBossLeviathanSplash,
+    OceanBossLeviathanDeath,
+    OceanBossMegalodonRoar,
+    OceanBossMegalodonSplash,
+    OceanBossMegalodonDeath,
     Birdcall,
     Owl,
     Cricket1,
@@ -590,6 +599,23 @@ impl SfxMgr {
             return;
         }
         match outcome {
+            Outcome::OceanBossSfx { pos, sound } => {
+                let event = match sound.rsplit('.').next().unwrap_or("") {
+                    "kraken_roar" => Some(SfxEvent::OceanBossKrakenRoar),
+                    "kraken_splash" => Some(SfxEvent::OceanBossKrakenSplash),
+                    "kraken_death" => Some(SfxEvent::OceanBossKrakenDeath),
+                    "leviathan_call" => Some(SfxEvent::OceanBossLeviathanRoar),
+                    "leviathan_wake" => Some(SfxEvent::OceanBossLeviathanSplash),
+                    "leviathan_death" => Some(SfxEvent::OceanBossLeviathanDeath),
+                    "megalodon_roar" => Some(SfxEvent::OceanBossMegalodonRoar),
+                    "megalodon_bite" => Some(SfxEvent::OceanBossMegalodonSplash),
+                    "megalodon_death" => Some(SfxEvent::OceanBossMegalodonDeath),
+                    _ => None,
+                };
+                if let Some(event) = event {
+                    audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(2.4), SfxTag::Combat);
+                }
+            }
             Outcome::SurvivalSfx { pos, kind } => {
                 let event = match kind {
                     SurvivalSfxKind::Plant => SfxEvent::SurvivalPlant,
