@@ -1,11 +1,13 @@
 use common::{
     generation::EntitySpawn,
     ocean_life,
+    ocean_trench,
     ocean_villages,
     terrain::TerrainChunkSize,
     vol::RectVolSize,
 };
-use vek::Vec2;
+use common::vol::ReadVol;
+use vek::{Vec2, Vec3};
 use veloren_world::{
     IndexOwned, World,
     sim::{DEFAULT_WORLD_MAP, DEFAULT_WORLD_SEED, FileOpts, WorldOpts},
@@ -124,4 +126,53 @@ fn world_has_three_fishing_villages_with_workers_and_ocean_life() {
         .collect();
     assert!(kinds.iter().any(|k| *k == "fish"), "fish should spawn in ocean chunks");
     assert!(kinds.iter().any(|k| *k == "plant"), "sea-floor plants should spawn in ocean chunks");
+
+    // A deep trench chunk gets chimney/vent terrain blocks and trench-only life.
+    let sea_level = veloren_world::config::CONFIG.sea_level as f32;
+    let mut trench_found = None;
+    for dx in -100..=100 {
+        for dy in -100..=100 {
+            let cp = cities
+                .iter()
+                .find(|c| c.city_id == "abyssal_city")
+                .unwrap()
+                .chunk
+                + Vec2::new(dx, dy);
+            let Some(sim_chunk) = world.sim().get(cp) else {
+                continue;
+            };
+            let depth = (sea_level - sim_chunk.alt).max(0.0);
+            if ocean_trench::trench_for_chunk(cp, depth, sim_chunk.temp).is_some() {
+                trench_found = Some(cp);
+                break;
+            }
+        }
+        if trench_found.is_some() {
+            break;
+        }
+    }
+    let trench_chunk = trench_found.expect("world has a deep trench site near the abyssal city");
+    let (chunk, supplement) = world
+        .generate_chunk(index_ref, trench_chunk, None, || false, None)
+        .expect("trench chunk generates");
+    let mut glowing = 0usize;
+    for z in chunk.get_min_z()..chunk.get_max_z() {
+        for y in 0..TerrainChunkSize::RECT_SIZE.y as i32 {
+            for x in 0..TerrainChunkSize::RECT_SIZE.x as i32 {
+                if let Ok(block) = chunk.get(Vec3::new(x, y, z))
+                    && block.kind() == common::terrain::BlockKind::GlowingRock
+                {
+                    glowing += 1;
+                }
+            }
+        }
+    }
+    assert!(glowing > 0, "trench chunk should contain glowing vent and chimney blocks");
+    let trench_ids = spawn_art_ids(&supplement);
+    assert!(
+        trench_ids
+            .iter()
+            .any(|id| ocean_trench::TRENCH_LIFE.contains(&id.as_str())),
+        "trench chunk should spawn trench-only life, got {trench_ids:?}"
+    );
 }

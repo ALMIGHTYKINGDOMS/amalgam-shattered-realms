@@ -4,6 +4,7 @@ pub mod delve;
 pub mod dungeons;
 pub mod hearthwake;
 pub mod ocean_life;
+pub mod ocean_trench;
 pub mod overworld;
 pub mod overworld_places;
 pub mod realm;
