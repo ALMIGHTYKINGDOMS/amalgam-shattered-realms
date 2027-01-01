@@ -233,12 +233,12 @@ fn beast_combat_rules_and_lair_are_wired_into_real_systems() {
         "regeneration_heal",
         "rock_throw_dir",
         "breath_affects",
-        "titan_is_hostile",
         "rock_projectile",
     ] {
         assert!(server_mod.contains(needle), "server rule {needle} missing");
     }
     assert!(server_sys.contains("const NAME: &'static str = \"mythic_beasts\""));
+    assert!(server_sys.contains("titan_is_hostile(def"));
     assert!(repo_read("server/src/sys/mod.rs").unwrap_or_default().contains("mythic_beasts::Sys"));
     assert!(
         repo_read("server/src/events/inventory_manip.rs")
