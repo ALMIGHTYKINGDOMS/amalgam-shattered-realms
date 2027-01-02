@@ -2,7 +2,7 @@
 mod animation;
 mod bag;
 mod inventory_tabs;
-mod recipe_browser;
+pub mod recipe_browser;
 mod motion;
 mod toast;
 mod ui_icons;

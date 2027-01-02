@@ -1,6 +1,7 @@
 use crate::{
     Direction, GlobalState, PlayState, PlayStateResult,
     menu::main::MainMenuState,
+    overworld_pages::intro_state::IntroState,
     settings::get_fps,
     ui,
     window::{Event, EventLoop},
@@ -15,7 +16,12 @@ pub fn run(
     event_loop: EventLoop,
 ) -> Result<(), winit::error::EventLoopError> {
     // Set up the initial play state.
-    let mut states: Vec<Box<dyn PlayState>> = vec![Box::new(MainMenuState::new(&mut global_state))];
+    // The opening story intro sits on top of the main menu while the
+    // startup load runs. When it ends it pops and the main menu is shown.
+    let mut states: Vec<Box<dyn PlayState>> = vec![
+        Box::new(MainMenuState::new(&mut global_state)),
+        Box::new(IntroState::new(&mut global_state)),
+    ];
     states.last_mut().map(|current_state| {
         current_state.enter(&mut global_state, Direction::Forwards);
         let current_state = current_state.name();

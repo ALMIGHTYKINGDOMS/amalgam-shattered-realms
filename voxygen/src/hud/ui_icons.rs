@@ -208,14 +208,14 @@ pub fn img_id(imgs: &Imgs, icon: UiIcon) -> conrod_core::image::Id {
 
 pub fn inventory_tab_icon(imgs: &Imgs, tab: InventoryTab) -> conrod_core::image::Id {
     let slot = match tab {
+        InventoryTab::Items => IconSlot::TabInventory,
+        InventoryTab::Craft => IconSlot::TabCrafting,
         InventoryTab::Gear => IconSlot::TabGear,
-        InventoryTab::Inventory => IconSlot::TabInventory,
-        InventoryTab::Crafting => IconSlot::TabCrafting,
+        InventoryTab::Recipes => IconSlot::TabCrafting,
         InventoryTab::Skills => IconSlot::TabSkills,
-        InventoryTab::Kingdoms => IconSlot::TabKingdoms,
         InventoryTab::Map => IconSlot::TabMap,
         InventoryTab::Mods => IconSlot::TabMods,
-        InventoryTab::Settings => IconSlot::TabSettings,
+        InventoryTab::Setup => IconSlot::TabSettings,
     };
     img_id(imgs, icon_for_slot(slot))
 }
@@ -293,14 +293,14 @@ mod tests {
         for tab in InventoryTab::ALL {
             assert!(matches!(
                 icon_for_slot(match tab {
+                    InventoryTab::Items => IconSlot::TabInventory,
+                    InventoryTab::Craft => IconSlot::TabCrafting,
                     InventoryTab::Gear => IconSlot::TabGear,
-                    InventoryTab::Inventory => IconSlot::TabInventory,
-                    InventoryTab::Crafting => IconSlot::TabCrafting,
+                    InventoryTab::Recipes => IconSlot::TabCrafting,
                     InventoryTab::Skills => IconSlot::TabSkills,
-                    InventoryTab::Kingdoms => IconSlot::TabKingdoms,
                     InventoryTab::Map => IconSlot::TabMap,
                     InventoryTab::Mods => IconSlot::TabMods,
-                    InventoryTab::Settings => IconSlot::TabSettings,
+                    InventoryTab::Setup => IconSlot::TabSettings,
                 }),
                 UiIcon::Gear
                     | UiIcon::Bag

@@ -23,7 +23,6 @@ use conrod_core::{
     widget_ids,
 };
 use i18n::Localization;
-use strum::IntoEnumIterator;
 
 widget_ids! {
     struct Ids {
@@ -100,11 +99,12 @@ impl Widget for Keybinds<'_> {
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
-        let sorted_inputs: Vec<GameInput> = {
-            let mut v: Vec<GameInput> = GameInput::iter().collect();
-            v.sort();
-            v
-        };
+        // Grouped by category: actions come in category order so every group
+        // stays together on the page.
+        let sorted_inputs: Vec<GameInput> = crate::overworld_pages::keybinds_page::grouped_actions()
+            .into_iter()
+            .flat_map(|(_, actions)| actions)
+            .collect();
         if state.ids.key_labels.len() < sorted_inputs.len()
             || state.ids.key_buttons.len() < sorted_inputs.len()
             || state.ids.key_icons.len() < sorted_inputs.len()
@@ -149,6 +149,18 @@ impl Widget for Keybinds<'_> {
             ))
         } else {
             None
+        };
+        // Any shared key that cannot be shared gets its own conflict line,
+        // even when it came from a loaded settings file rather than a swap.
+        let conflict_text = crate::overworld_pages::keybinds_page::conflict_lines(
+            &self.global_state.settings.controls,
+            |input| self.localized_strings.get_msg(input.get_localization_key()).into_owned(),
+        )
+        .into_iter()
+        .next();
+        let warning_text = match (warning_text, conflict_text) {
+            (Some(a), Some(b)) => Some(format!("{a}  {b}")),
+            (a, b) => a.or(b),
         };
         let mut previous_element_id = Some(state.ids.helper);
         if let Some(text) = warning_text {
