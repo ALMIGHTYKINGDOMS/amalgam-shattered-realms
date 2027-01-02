@@ -1,0 +1,34 @@
+name: Publish Android APK release
+
+on:
+  push:
+    branches:
+      - android-port
+    paths:
+      - '.github/workflows/android-release-asset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from temporary upload
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o app-release.apk "https://filebin.net/amalgam-s12-2027-01-02/app-release.zip"
+          stat -c '%s %n' app-release.apk
+          test "$(stat -c '%s' app-release.apk)" = "547369198"
+          echo "fd6413de4753e6a30d67317f403b6c111ae6ecde446cafb164b026877ab7efb4  app-release.apk" | sha256sum -c -
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create amalgam-android-v0.1.1-s12 app-release.apk \
+            --repo ALMIGHTYKINGDOMS/amalgam-shattered-realms \
+            --target android-port \
+            --title "Amalgam Android 0.1.1 (Android pad input and rumble, pad picture and settings)" \
+            --notes "Twelfth phone build for Android 8.0+ (arm64). Android now has its own gamepad input path: a small Java activity registers for gamepad and joystick devices and passes joystick key and motion events over JNI to Rust. Left and right sticks, dpad, A B X Y, shoulders and triggers, Start and Back work on the phone, with the s11 dead zones, curves, sensitivity, remaps and touch hide unchanged. Hit, block and damage use the pad vibrator when the pad has one, else a short phone vibrator pulse, with the same 80 ms guard; no pad keeps the s11 behaviour and no runtime permission is asked. The Controller tab pad picture lights pressed buttons on the phone and pad settings save and reload. Keeps s6-s11 fixes. Singleplayer only. 522 MiB APK. Needs a good Wi-Fi connection."
