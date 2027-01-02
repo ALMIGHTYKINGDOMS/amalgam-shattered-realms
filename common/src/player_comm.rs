@@ -15,17 +15,25 @@ pub enum CommChannel {
     Party,
     /// Members of the player's kingdom.
     Kingdom,
+    /// Friends of the player (online friends, regardless of distance).
+    Friends,
 }
 
 impl CommChannel {
-    pub const ALL: [Self; 3] = [Self::Proximity, Self::Party, Self::Kingdom];
+    pub const ALL: [Self; 4] = [
+        Self::Proximity,
+        Self::Party,
+        Self::Kingdom,
+        Self::Friends,
+    ];
 
     /// Cycle to the next channel (used by the channel switch key).
     pub fn next(self) -> Self {
         match self {
             Self::Proximity => Self::Party,
             Self::Party => Self::Kingdom,
-            Self::Kingdom => Self::Proximity,
+            Self::Kingdom => Self::Friends,
+            Self::Friends => Self::Proximity,
         }
     }
 
@@ -34,6 +42,18 @@ impl CommChannel {
             Self::Proximity => "hud-comm-channel-proximity",
             Self::Party => "hud-comm-channel-party",
             Self::Kingdom => "hud-comm-channel-kingdom",
+            Self::Friends => "hud-comm-channel-friends",
+        }
+    }
+
+    /// The corresponding text chat channel.
+    pub fn social_channel(self) -> crate::social::SocialChannel {
+        match self {
+            Self::Proximity => crate::social::SocialChannel::Local,
+            Self::Party => crate::social::SocialChannel::Party,
+            Self::Friends => crate::social::SocialChannel::Friends,
+            // Kingdom text is not an overworld social channel; use World.
+            Self::Kingdom => crate::social::SocialChannel::World,
         }
     }
 }
@@ -67,6 +87,7 @@ pub fn voice_falloff(distance: f32) -> f32 {
 pub struct VoiceContext {
     pub in_party: bool,
     pub in_kingdom: bool,
+    pub in_friends: bool,
 }
 
 /// Decide whether a voice packet from a speaker on `channel` reaches a
@@ -80,6 +101,7 @@ pub fn route_voice(channel: CommChannel, context: VoiceContext, distance: f32) -
         },
         CommChannel::Party => context.in_party.then_some(1.0),
         CommChannel::Kingdom => context.in_kingdom.then_some(1.0),
+        CommChannel::Friends => context.in_friends.then_some(1.0),
     }
 }
 
@@ -151,7 +173,7 @@ pub enum CommAction {
     Emote(Emote),
 }
 
-/// The eight emotes on the quick emote wheel.
+/// The twelve emotes on the emote wheel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Emote {
     Wave,
@@ -162,10 +184,14 @@ pub enum Emote {
     Salute,
     Point,
     Dance,
+    Clap,
+    Flex,
+    Beckon,
+    Facepalm,
 }
 
 impl Emote {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Wave,
         Self::Bow,
         Self::Cheer,
@@ -174,6 +200,10 @@ impl Emote {
         Self::Salute,
         Self::Point,
         Self::Dance,
+        Self::Clap,
+        Self::Flex,
+        Self::Beckon,
+        Self::Facepalm,
     ];
 
     pub fn from_index(index: usize) -> Self { Self::ALL[index % Self::ALL.len()] }
@@ -188,16 +218,42 @@ impl Emote {
             Self::Salute => "hud-comm-emote-salute",
             Self::Point => "hud-comm-emote-point",
             Self::Dance => "hud-comm-emote-dance",
+            Self::Clap => "hud-comm-emote-clap",
+            Self::Flex => "hud-comm-emote-flex",
+            Self::Beckon => "hud-comm-emote-beckon",
+            Self::Facepalm => "hud-comm-emote-facepalm",
         }
     }
 
     /// Short animation length on the character figure, in seconds.
     pub fn duration_secs(self) -> f32 {
         match self {
-            Self::Wave | Self::Salute | Self::Point => 1.6,
+            Self::Wave | Self::Salute | Self::Point | Self::Beckon => 1.6,
             Self::Bow | Self::Shrug => 1.4,
-            Self::Cheer | Self::Laugh | Self::Dance => 2.0,
+            Self::Cheer | Self::Laugh | Self::Dance | Self::Clap | Self::Flex | Self::Facepalm => {
+                2.0
+            }
         }
+    }
+
+    /// Text line shown in chat and as a speech bubble for this emote.
+    pub fn text_line(self, name: &str) -> String {
+        let action = match self {
+            Self::Wave => "waves hello",
+            Self::Bow => "bows",
+            Self::Cheer => "cheers",
+            Self::Laugh => "laughs",
+            Self::Shrug => "shrugs",
+            Self::Salute => "salutes",
+            Self::Point => "points ahead",
+            Self::Dance => "dances",
+            Self::Clap => "claps",
+            Self::Flex => "flexes",
+            Self::Beckon => "beckons",
+            Self::Facepalm => "slaps their forehead",
+        };
+        let punct = if matches!(self, Self::Cheer) { "!" } else { "." };
+        format!("{name} {action}{punct}")
     }
 }
 
@@ -225,12 +281,23 @@ mod tests {
         let party = VoiceContext {
             in_party: true,
             in_kingdom: false,
+            in_friends: false,
         };
         let kingdom = VoiceContext {
             in_party: false,
             in_kingdom: true,
+            in_friends: false,
+        };
+        let friend = VoiceContext {
+            in_party: false,
+            in_kingdom: false,
+            in_friends: true,
         };
         let stranger = VoiceContext::default();
+
+        assert_eq!(route_voice(CommChannel::Friends, friend, 1000.0), Some(1.0));
+        assert_eq!(route_voice(CommChannel::Friends, party, 0.0), None);
+        assert_eq!(route_voice(CommChannel::Friends, stranger, 0.0), None);
 
         assert_eq!(route_voice(CommChannel::Proximity, stranger, 0.0), Some(1.0));
         assert!(route_voice(CommChannel::Proximity, party, 20.0).is_some());
@@ -268,6 +335,7 @@ mod tests {
         let party = VoiceContext {
             in_party: true,
             in_kingdom: true,
+            in_friends: true,
         };
         assert_eq!(
             hear_voice(true, true, &muted, "alice", CommChannel::Party, party, 0.0),
@@ -291,9 +359,16 @@ mod tests {
     fn channel_and_emote_tables_are_complete() {
         assert_eq!(CommChannel::Proximity.next(), CommChannel::Party);
         assert_eq!(CommChannel::Party.next(), CommChannel::Kingdom);
-        assert_eq!(CommChannel::Kingdom.next(), CommChannel::Proximity);
-        assert_eq!(Emote::ALL.len(), 8);
-        assert_eq!(Emote::from_index(8), Emote::Wave);
+        assert_eq!(CommChannel::Kingdom.next(), CommChannel::Friends);
+        assert_eq!(CommChannel::Friends.next(), CommChannel::Proximity);
+        assert_eq!(Emote::ALL.len(), 12);
+        assert_eq!(Emote::from_index(12), Emote::Wave);
         assert!(Emote::ALL.iter().all(|e| e.duration_secs() > 0.0));
+        let mut lines: Vec<_> = Emote::ALL.iter().map(|e| e.text_line("Ann")).collect();
+        lines.sort();
+        lines.dedup();
+        assert_eq!(lines.len(), 12);
+        assert!(Emote::ALL.iter().all(|e| e.text_line("Ann").contains("Ann")));
+        assert_eq!(CommChannel::Friends.social_channel(), crate::social::SocialChannel::Friends);
     }
 }

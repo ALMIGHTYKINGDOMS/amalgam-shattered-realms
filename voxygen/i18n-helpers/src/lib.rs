@@ -225,7 +225,11 @@ pub fn localize_chat_message(
         },
         ChatType::Group(uid, descriptor) | ChatType::Faction(uid, descriptor) => {
             message_format(uid, msg.content(), Some(descriptor))
-        },
+        }
+        ChatType::Friends(uid) | ChatType::Trade(uid) => {
+            message_format(uid, msg.content(), None)
+        }
+        ChatType::Emote(uid, emote) => emote.text_line(&name_format(uid)),
         ChatType::Npc(uid) | ChatType::NpcSay(uid) => message_format(uid, msg.content(), None),
         ChatType::NpcTell(from, to) => {
             // If `from` is you, it means you're writing to someone

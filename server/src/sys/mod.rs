@@ -19,6 +19,7 @@ pub mod persistence;
 pub mod pets;
 pub mod sentinel;
 pub mod server_info;
+pub mod social;
 pub mod subscription;
 pub mod survival;
 pub mod play;
@@ -68,6 +69,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<survival::Sys>(dispatch_builder, &[]);
     dispatch::<play::Sys>(dispatch_builder, &[]);
     dispatch::<server_info::Sys>(dispatch_builder, &[]);
+    dispatch::<social::Sys>(dispatch_builder, &[]);
 }
 
 pub fn run_sync_systems(ecs: &mut specs::World) {

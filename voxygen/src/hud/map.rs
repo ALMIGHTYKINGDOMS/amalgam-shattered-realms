@@ -56,6 +56,7 @@ widget_ids! {
         member_indicators[],
         location_marker,
         location_marker_group[],
+        ping_markers[],
         map_settings_align,
         show_towns_img,
         show_towns_box,
@@ -131,6 +132,7 @@ pub struct Map<'a> {
     location_markers: &'a MapMarkers,
     map_drag: Vec2<f64>,
     extra_markers: &'a [ExtraMarker],
+    ping_book: &'a common::social::PingBook,
 }
 impl<'a> Map<'a> {
     pub fn new(
@@ -146,6 +148,7 @@ impl<'a> Map<'a> {
         location_markers: &'a MapMarkers,
         map_drag: Vec2<f64>,
         extra_markers: &'a [ExtraMarker],
+        ping_book: &'a common::social::PingBook,
     ) -> Self {
         Self {
             imgs,
@@ -161,6 +164,7 @@ impl<'a> Map<'a> {
             location_markers,
             map_drag,
             extra_markers,
+            ping_book,
         }
     }
 }
@@ -1600,6 +1604,43 @@ impl Widget for Map<'_> {
                 &mut events,
                 state.ids.map_layers[0],
             );
+        }
+
+        // Party pings: coloured markers with kind, sender and distance.
+        let active_pings: Vec<common::social::Ping> =
+            self.ping_book.active().cloned().collect();
+        if state.ids.ping_markers.len() < active_pings.len() {
+            state.update(|s| {
+                s.ids
+                    .ping_markers
+                    .resize(active_pings.len(), &mut ui.widget_id_generator())
+            });
+        }
+        for (i, ping) in active_pings.iter().enumerate() {
+            let pside = side_length * 0.8;
+            let Some((rpos, fade)) =
+                wpos_to_rpos_fade(ping.pos.xy(), Vec2::from(pside / 2.0), pside / 2.0)
+            else {
+                continue;
+            };
+            let c = ping.color();
+            Button::image(self.imgs.indicator)
+                .x_y_position_relative_to(
+                    state.ids.map_layers[0],
+                    position::Relative::Scalar(rpos.x as f64),
+                    position::Relative::Scalar(rpos.y as f64),
+                )
+                .w_h(pside as f64, pside as f64)
+                .image_color(Color::Rgba(c[0], c[1], c[2], fade))
+                .floating(true)
+                .with_tooltip(
+                    self.tooltip_manager,
+                    &ping.map_label(player_pos),
+                    &format!("X: {}, Y: {}", ping.pos.x as i32, ping.pos.y as i32),
+                    &site_tooltip,
+                    TEXT_COLOR,
+                )
+                .set(state.ids.ping_markers[i], ui);
         }
 
         // Cursor pos relative to playerpos and widget size

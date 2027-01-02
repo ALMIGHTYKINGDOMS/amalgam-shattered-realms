@@ -148,6 +148,8 @@ pub enum Event {
         samples: Vec<i16>,
         gain: f32,
     },
+    /// Social system snapshot, notice or ping from the server.
+    Social(common::social::SocialServerMsg),
 }
 
 /// A message for the user to be displayed through the UI.
@@ -370,6 +372,7 @@ pub struct Client {
     survival_looked_pot: Option<Vec3<i32>>,
     fishing_view: common::fishing::FishingView,
     smithing_view: common::smithing::SmithingView,
+    social_snapshot: Option<common::social::SocialSnapshot>,
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1071,6 +1074,7 @@ impl Client {
             survival_looked_pot: None,
             fishing_view: common::fishing::FishingView::default(),
             smithing_view: common::smithing::SmithingView::default(),
+            social_snapshot: None,
         })
     }
 
@@ -1188,6 +1192,8 @@ impl Client {
                     | ClientGeneral::VoiceState { .. }
                     | ClientGeneral::VoiceFrame { .. }
                     | ClientGeneral::Emote(_)
+                    | ClientGeneral::Social(_)
+                    | ClientGeneral::SocialChat { .. }
                     | ClientGeneral::ExitInGame
                     | ClientGeneral::PlayerPhysics { .. }
                     | ClientGeneral::UnlockSkill(_)
@@ -2431,6 +2437,18 @@ impl Client {
         self.send_msg(ClientGeneral::Emote(emote));
     }
 
+    pub fn send_social(&mut self, msg: common::social::SocialClientMsg) {
+        self.send_msg(ClientGeneral::Social(msg));
+    }
+
+    pub fn send_social_chat(&mut self, channel: common::social::SocialChannel, text: String) {
+        self.send_msg(ClientGeneral::SocialChat { channel, text });
+    }
+
+    pub fn social_snapshot(&self) -> Option<&common::social::SocialSnapshot> {
+        self.social_snapshot.as_ref()
+    }
+
     pub fn collect_block(&mut self, pos: Vec3<i32>) {
         self.control_action(ControlAction::InventoryAction(InventoryAction::Collect(
             pos,
@@ -3241,6 +3259,12 @@ impl Client {
             ServerGeneral::SmithingUpdate(view) => {
                 self.smithing_view = view;
             },
+            ServerGeneral::Social(msg) => {
+                if let common::social::SocialServerMsg::Snapshot(snapshot) = &msg {
+                    self.social_snapshot = Some(snapshot.clone());
+                }
+                frontend_events.push(Event::Social(msg));
+            }
             ServerGeneral::VoiceState {
                 from,
                 from_name,
@@ -3674,6 +3698,9 @@ impl Client {
             comp::ChatType::Say(uid)
             | comp::ChatType::Region(uid)
             | comp::ChatType::World(uid)
+            | comp::ChatType::Friends(uid)
+            | comp::ChatType::Trade(uid)
+            | comp::ChatType::Emote(uid, _)
             | comp::ChatType::NpcSay(uid)
             | comp::ChatType::Group(uid, _)
             | comp::ChatType::Faction(uid, _)

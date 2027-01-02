@@ -1,6 +1,7 @@
 use super::{
     ChatTab, ERROR_COLOR, FACTION_COLOR, GROUP_COLOR, INFO_COLOR, KILL_COLOR, OFFLINE_COLOR,
-    ONLINE_COLOR, REGION_COLOR, SAY_COLOR, TELL_COLOR, TEXT_COLOR, WORLD_COLOR, img_ids::Imgs,
+    ONLINE_COLOR, REGION_COLOR, SAY_COLOR, TELL_COLOR, TEXT_COLOR, UI_HIGHLIGHT_0, WORLD_COLOR,
+    img_ids::Imgs,
 };
 use crate::{
     GlobalState,
@@ -16,6 +17,7 @@ use client::Client;
 use common::{
     cmd::ServerChatCommand,
     comp::{ChatMode, ChatMsg, ChatType, group::Role},
+    social::{SocialChannel, channel_of},
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Ui, UiCell, Widget, WidgetCommon, color,
@@ -115,6 +117,7 @@ widget_ids! {
         chat_tab_align,
         chat_tab_all,
         chat_tab_selected,
+        channel_tabs[],
         chat_tabs[],
         chat_tab_tooltip_bg,
         chat_tab_tooltip_text,
@@ -238,6 +241,8 @@ pub struct State {
     prev_chat_tab: Option<ChatTab>,
     //whether or not a scroll action is queued
     scroll_next: bool,
+    // unread message count for each of the five channel tabs
+    unread: [usize; 5],
 }
 
 pub enum Event {
@@ -246,6 +251,7 @@ pub enum Event {
     SendCommand(String, Vec<String>),
     Focus(Id),
     ChangeChatTab(Option<usize>),
+    ChangeChannelTab(Option<SocialChannel>),
     ShowChatTabSettings(usize),
     ResizeChat(Vec2<f64>),
     MoveChat(Vec2<f64>),
@@ -273,6 +279,7 @@ impl Widget for Chat<'_> {
             tabs_last_hover_pulse: None,
             prev_chat_tab: None,
             scroll_next: false,
+            unread: [0; 5],
         }
     }
 
@@ -360,9 +367,21 @@ impl Widget for Chat<'_> {
                 }
             }
             // new messages - update chat w/ them & scroll down if at bottom of chat
+            let incoming: Vec<ChatMsg> = self.new_messages.drain(..).collect();
+            let mut added = [0usize; 5];
+            for m in &incoming {
+                if let Some(ch) = channel_of(&m.chat_type)
+                    && chat_settings.channel_tab != Some(ch)
+                {
+                    added[ch.index()] += 1;
+                }
+            }
             state.update(|s| {
                 s.messages
-                    .extend(self.new_messages.drain(..).map(|m| (m, Local::now())))
+                    .extend(incoming.into_iter().map(|m| (m, Local::now())));
+                for (unread, add) in s.unread.iter_mut().zip(added) {
+                    *unread = unread.saturating_add(add);
+                }
             });
             // Prevent automatic scroll upon new messages if not already scrolled to bottom
             if Self::scrolled_to_bottom(state, ui) {
@@ -515,7 +534,10 @@ impl Widget for Chat<'_> {
                 });
             }
 
-            let (color, icon) = render_chat_mode(&state.input.mode, self.imgs);
+            let (color, icon) = match chat_settings.channel_tab {
+                Some(ch) => channel_tab_style(ch, self.imgs),
+                None => render_chat_mode(&state.input.mode, self.imgs),
+            };
             Image::new(icon)
                 .w_h(CHAT_ICON_WIDTH, CHAT_ICON_HEIGHT)
                 .top_left_with_margin_on(state.ids.chat_input_bg, 2.0)
@@ -620,12 +642,16 @@ impl Widget for Chat<'_> {
             .collect::<HashSet<_>>();
         let show_char_name = chat_settings.chat_character_name;
         let show_timestamp = chat_settings.show_chat_timestamp;
+        let selected_channel = chat_settings.channel_tab;
         let messages = &state
             .messages
             .iter()
             .filter(|(m, _)| {
                 if let Some(chat_tab) = current_chat_tab {
                     chat_tab.filter.satisfies(m, &group_members)
+                } else if let Some(channel) = selected_channel {
+                    // System lines (notices, errors) show in every channel tab.
+                    channel_of(&m.chat_type).is_none_or(|c| c == channel)
                 } else {
                     true
                 }
@@ -765,34 +791,26 @@ impl Widget for Chat<'_> {
             state.update(|s| s.tabs_last_hover_pulse = Some(self.pulse));
         }
 
-        if let Some(time_since_hover) = state
-            .tabs_last_hover_pulse
-            .map(|t| self.pulse - t)
-            .filter(|t| t <= &1.5)
         {
-            let alpha = 1.0 - (time_since_hover / 1.5).powi(4);
+            let alpha = 1.0;
             let shading = color::rgba(1.0, 0.82, 0.27, chat_settings.chat_opacity * alpha);
 
             Rectangle::fill([chat_size.x, CHAT_TAB_HEIGHT])
                 .rgba(0.0, 0.0, 0.0, chat_settings.chat_opacity * alpha)
                 .up_from(state.ids.message_box_bg, 0.0)
                 .set(state.ids.chat_tab_align, ui);
-            if ui
-                .rect_of(state.ids.chat_tab_align)
-                .is_some_and(|r| r.is_over(ui.global_input().current.mouse.xy))
-            {
-                state.update(|s| s.tabs_last_hover_pulse = Some(self.pulse));
-            }
 
-            if Button::image(if chat_settings.chat_tab_index.is_none() {
-                self.imgs.selection
-            } else {
-                self.imgs.nothing
-            })
+            if Button::image(
+                if selected_channel.is_none() && chat_settings.chat_tab_index.is_none() {
+                    self.imgs.selection
+                } else {
+                    self.imgs.nothing
+                },
+            )
             .top_left_with_margins_on(state.ids.chat_tab_align, 0.0, 0.0)
             .w_h(CHAT_TAB_ALL_WIDTH, CHAT_TAB_HEIGHT)
             .hover_image(self.imgs.selection_hover)
-            .hover_image(self.imgs.selection_press)
+            .press_image(self.imgs.selection_press)
             .image_color(shading)
             .label(&self.localized_strings.get_msg("hud-chat-all"))
             .label_font_size(self.fonts.cyri.scale(14))
@@ -802,19 +820,37 @@ impl Widget for Chat<'_> {
             .was_clicked()
             {
                 events.push(Event::ChangeChatTab(None));
+                events.push(Event::ChangeChannelTab(None));
             }
 
-            let chat_tab_width = (chat_size.x - CHAT_TAB_ALL_WIDTH) / (MAX_CHAT_TABS as f64);
+            let channel_count = SocialChannel::ALL.len();
+            let custom_tabs = chat_tabs.len().min(MAX_CHAT_TABS);
+            let total_tabs = (channel_count + custom_tabs).max(1) as f64;
+            let chat_tab_width = (chat_size.x - CHAT_TAB_ALL_WIDTH) / total_tabs;
 
-            if state.ids.chat_tabs.len() < chat_tabs.len() {
+            if state.ids.channel_tabs.len() < channel_count {
                 state.update(|s| {
                     s.ids
-                        .chat_tabs
-                        .resize(chat_tabs.len(), &mut ui.widget_id_generator())
+                        .channel_tabs
+                        .resize(channel_count, &mut ui.widget_id_generator())
                 });
             }
-            for (i, chat_tab) in chat_tabs.iter().enumerate() {
-                if Button::image(if chat_settings.chat_tab_index == Some(i) {
+            for (i, channel) in SocialChannel::ALL.iter().enumerate() {
+                let unread = state.unread[channel.index()];
+                let name = self.localized_strings.get_msg(channel.name_key());
+                let label = if unread > 0 {
+                    format!("{name} ({unread})")
+                } else {
+                    name.into_owned()
+                };
+                let selected = selected_channel == Some(*channel)
+                    && chat_settings.chat_tab_index.is_none();
+                let prev_id = if i == 0 {
+                    state.ids.chat_tab_all
+                } else {
+                    state.ids.channel_tabs[i - 1]
+                };
+                if Button::image(if selected {
                     self.imgs.selection
                 } else {
                     self.imgs.nothing
@@ -823,22 +859,57 @@ impl Widget for Chat<'_> {
                 .hover_image(self.imgs.selection_hover)
                 .press_image(self.imgs.selection_press)
                 .image_color(shading)
+                .label(&label)
+                .label_font_size(self.fonts.cyri.scale(12))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_color(if unread > 0 {
+                    UI_HIGHLIGHT_0
+                } else {
+                    TEXT_COLOR.alpha(alpha)
+                })
+                .right_from(prev_id, 0.0)
+                .set(state.ids.channel_tabs[i], ui)
+                .was_clicked()
+                {
+                    events.push(Event::ChangeChannelTab(Some(*channel)));
+                    events.push(Event::ChangeChatTab(None));
+                }
+            }
+
+            if state.ids.chat_tabs.len() < custom_tabs {
+                state.update(|s| {
+                    s.ids
+                        .chat_tabs
+                        .resize(custom_tabs, &mut ui.widget_id_generator())
+                });
+            }
+            for (i, chat_tab) in chat_tabs.iter().take(custom_tabs).enumerate() {
+                let prev_id = if i == 0 {
+                    state.ids.channel_tabs[channel_count - 1]
+                } else {
+                    state.ids.chat_tabs[i - 1]
+                };
+                if Button::image(
+                    if chat_settings.chat_tab_index == Some(i) && selected_channel.is_none() {
+                        self.imgs.selection
+                    } else {
+                        self.imgs.nothing
+                    },
+                )
+                .w_h(chat_tab_width, CHAT_TAB_HEIGHT)
+                .hover_image(self.imgs.selection_hover)
+                .press_image(self.imgs.selection_press)
+                .image_color(shading)
                 .label(chat_tab.label.as_str())
-                .label_font_size(self.fonts.cyri.scale(14))
+                .label_font_size(self.fonts.cyri.scale(12))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR.alpha(alpha))
-                .right_from(
-                    if i == 0 {
-                        state.ids.chat_tab_all
-                    } else {
-                        state.ids.chat_tabs[i - 1]
-                    },
-                    0.0,
-                )
+                .right_from(prev_id, 0.0)
                 .set(state.ids.chat_tabs[i], ui)
                 .was_clicked()
                 {
                     events.push(Event::ChangeChatTab(Some(i)));
+                    events.push(Event::ChangeChannelTab(None));
                 }
 
                 if ui
@@ -873,6 +944,12 @@ impl Widget for Chat<'_> {
                 {
                     events.push(Event::ShowChatTabSettings(i));
                 }
+            }
+            // The active tab clears its unread count; "All" clears every tab.
+            if let Some(channel) = selected_channel {
+                state.update(|s| s.unread[channel.index()] = 0);
+            } else if chat_settings.chat_tab_index.is_none() {
+                state.update(|s| s.unread = [0; 5]);
             }
         }
 
@@ -1038,6 +1115,19 @@ fn cursor_offset_to_index(
     cursor::index_before_char(infos, offset)
 }
 
+/// Color and icon for one of the five social channel tabs.
+fn channel_tab_style(
+    channel: SocialChannel,
+    imgs: &Imgs,
+) -> (Color, conrod_core::image::Id) {
+    match channel {
+        SocialChannel::Local => (SAY_COLOR, imgs.chat_say_small),
+        SocialChannel::Party => (GROUP_COLOR, imgs.chat_group_small),
+        SocialChannel::Friends => (TELL_COLOR, imgs.chat_tell_small),
+        SocialChannel::World | SocialChannel::Trade => (WORLD_COLOR, imgs.chat_world_small),
+    }
+}
+
 /// Get the color and icon for a client's ChatMode.
 fn render_chat_mode(chat_mode: &ChatMode, imgs: &Imgs) -> (Color, conrod_core::image::Id) {
     match chat_mode {
@@ -1066,6 +1156,9 @@ fn render_chat_line(chat_type: &ChatType<String>, imgs: &Imgs) -> (Color, conrod
         ChatType::Faction(_uid, _s) => (FACTION_COLOR, imgs.chat_faction_small),
         ChatType::Region(_uid) => (REGION_COLOR, imgs.chat_region_small),
         ChatType::World(_uid) => (WORLD_COLOR, imgs.chat_world_small),
+        ChatType::Friends(_uid) => (TELL_COLOR, imgs.chat_tell_small),
+        ChatType::Trade(_uid) => (WORLD_COLOR, imgs.chat_world_small),
+        ChatType::Emote(_uid, _) => (SAY_COLOR, imgs.chat_say_small),
         ChatType::Npc(_uid) => panic!("NPCs can't talk!"), // Should be filtered by hud/mod.rs
         ChatType::NpcSay(_uid) => (SAY_COLOR, imgs.chat_say_small),
         ChatType::NpcTell(_from, _to) => (TELL_COLOR, imgs.chat_tell_small),

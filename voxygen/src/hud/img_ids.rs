@@ -1036,6 +1036,8 @@ image_ids! {
         skill_warrior_undying: "voxygen.element.skills.class_icons.warrior_undying",
         skill_warrior_titan_charge: "voxygen.element.skills.class_icons.warrior_titan_charge",
         // End class skill icons
+        // Page background art (dark amber-and-teal social page background)
+        page_bg_social: "voxygen.background.pages.social",
         <BlankGraphic>
         nothing: (),
     }

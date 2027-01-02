@@ -63,6 +63,8 @@ event_emitters! {
         fishing_action: event::FishingActionEvent,
         smithing_action: event::SmithingActionEvent,
         comm_request: event::CommRequestEvent,
+        social_request: event::SocialRequestEvent,
+        social_chat: event::SocialChatEvent,
     }
 }
 
@@ -392,6 +394,16 @@ impl Sys {
                     action: common::player_comm::CommAction::Emote(emote),
                 });
             }
+            ClientGeneral::Social(msg) => {
+                emitters.emit(event::SocialRequestEvent { entity, msg });
+            },
+            ClientGeneral::SocialChat { channel, text } => {
+                emitters.emit(event::SocialChatEvent {
+                    entity,
+                    channel,
+                    text,
+                });
+            },
             ClientGeneral::SetBattleMode(battle_mode) => {
                 emitters.emit(event::SetBattleModeEvent {
                     entity,

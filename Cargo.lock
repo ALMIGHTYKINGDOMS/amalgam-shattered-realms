@@ -9341,6 +9341,7 @@ dependencies = [
  "tokio",
  "tracing",
  "treeculler",
+ "uuid",
  "vek 0.17.2",
  "veloren-client",
  "veloren-client-i18n",

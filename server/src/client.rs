@@ -200,6 +200,7 @@ impl Client {
                     | ServerGeneral::SmithingUpdate(_)
                     | ServerGeneral::VoiceState { .. }
                     | ServerGeneral::VoiceFrame { .. }
+                    | ServerGeneral::Social(_)
                     | ServerGeneral::TerrainEditResult { .. }
                     | ServerGeneral::Outcomes(_)
                     | ServerGeneral::Knockback(_)

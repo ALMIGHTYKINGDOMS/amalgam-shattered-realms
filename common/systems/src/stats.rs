@@ -118,6 +118,7 @@ impl<'a> System<'a> for Sys {
                 // Accelerate recharging energy.
                 CharacterState::Idle(_)
                 | CharacterState::Talk(_)
+                | CharacterState::Emote(_)
                 | CharacterState::Dance
                 | CharacterState::Skate(_)
                 | CharacterState::Glide(_)

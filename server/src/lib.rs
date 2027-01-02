@@ -29,6 +29,7 @@ mod pet;
 pub mod presence;
 pub mod rtsim;
 pub mod settings;
+pub mod social;
 pub mod state_ext;
 pub mod sys;
 #[cfg(feature = "persistent_world")]
@@ -411,6 +412,11 @@ impl Server {
         state
             .ecs_mut()
             .insert(sys::villagers::VillagerStore::load_from(data_dir.join("villagers.json")));
+        state.ecs_mut().insert(crate::social::SocialManager::load_from(
+            data_dir.join("social.json"),
+            data_dir.join("social_reports.log"),
+            settings.server_name.clone(),
+        ));
         state.ecs_mut().insert(LoginProvider::new(
             settings.auth_server_address.clone(),
             Arc::clone(&runtime),

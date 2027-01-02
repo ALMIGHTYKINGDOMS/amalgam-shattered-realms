@@ -134,6 +134,13 @@ pub enum ClientGeneral {
     },
     /// Play an emote animation.
     Emote(common::player_comm::Emote),
+    /// Social system request (friends, party, pings, reports).
+    Social(common::social::SocialClientMsg),
+    /// Send a message on one of the five social text channels.
+    SocialChat {
+        channel: common::social::SocialChannel,
+        text: String,
+    },
     ExitInGame,
     PlayerPhysics {
         pos: comp::Pos,
@@ -218,6 +225,7 @@ impl ClientMsg {
                         | ClientGeneral::VoiceState { .. }
                         | ClientGeneral::VoiceFrame { .. }
                         | ClientGeneral::Emote(_)
+                        | ClientGeneral::Social(_)
                         | ClientGeneral::ExitInGame
                         | ClientGeneral::PlayerPhysics { .. }
                         | ClientGeneral::TerrainChunkRequest { .. }
@@ -242,6 +250,9 @@ impl ClientMsg {
                         },
                         ClientGeneral::ChatMsg(_) => {
                             c_type.can_send_message()
+                        },
+                        ClientGeneral::SocialChat { .. } => {
+                            c_type.can_send_message() && presence.is_some()
                         },
                         //Always possible
                         ClientGeneral::Command(_, _)

@@ -305,6 +305,15 @@ impl ControlSettings {
             GameInput::ClassTreeLeft => Key::Named(NamedKey::ArrowLeft),
             GameInput::ClassTreeRight => Key::Named(NamedKey::ArrowRight),
             GameInput::ToggleLookMode => Key::Named(NamedKey::F12),
+            GameInput::QuickStack => Key::Named(NamedKey::Home),
+            GameInput::QuickSort => Key::Named(NamedKey::End),
+            GameInput::PushToTalk => char("`"),
+            GameInput::SwitchChannel => char("="),
+            GameInput::EmoteWheel => char("\\"),
+            GameInput::Mods => Key::Named(NamedKey::F7),
+            GameInput::PingSpot => char("["),
+            GameInput::PingHelp => char("?"),
+            GameInput::PingComeHere => char("!"),
         }))
     }
 

@@ -359,6 +359,21 @@ pub struct CommRequestEvent {
     pub action: crate::player_comm::CommAction,
 }
 
+/// Social system request from a player entity (friends, party, pings,
+/// reports).
+pub struct SocialRequestEvent {
+    pub entity: EcsEntity,
+    pub msg: crate::social::SocialClientMsg,
+}
+
+/// Text chat on one of the five social channels. The text is raw and is
+/// validated and filtered on the server before it is relayed.
+pub struct SocialChatEvent {
+    pub entity: EcsEntity,
+    pub channel: crate::social::SocialChannel,
+    pub text: String,
+}
+
 pub struct CreateNpcEvent {
     pub pos: Pos,
     pub ori: Ori,

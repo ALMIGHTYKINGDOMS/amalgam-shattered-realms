@@ -52,6 +52,7 @@ mod mounting;
 mod player;
 mod race;
 mod cosmetic;
+mod social;
 mod trade;
 
 pub(crate) use event_types::register_event_busses;
@@ -129,6 +130,7 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     survival::register_event_systems(builder);
     play::register_event_systems(builder);
     comm::register_event_systems(builder);
+    social::register_event_systems(builder);
 }
 
 /// Server frontend events.

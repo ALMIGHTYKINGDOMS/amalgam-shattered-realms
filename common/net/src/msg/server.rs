@@ -220,6 +220,8 @@ pub enum ServerGeneral {
         request_id: u64,
         result: Result<u64, TerrainEditRejectReason>,
     },
+    /// Social system state update, notice or ping.
+    Social(common::social::SocialServerMsg),
     Outcomes(Vec<Outcome>),
     Knockback(Vec3<f32>),
     /// The current kingdom view of the receiver, or `None` when the receiver
@@ -450,6 +452,7 @@ impl ServerMsg {
                         | ServerGeneral::SmithingUpdate(_)
     | ServerGeneral::VoiceState { .. }
     | ServerGeneral::VoiceFrame { .. }
+                        | ServerGeneral::Social(_)
     | ServerGeneral::TerrainEditResult { .. }
                         | ServerGeneral::Outcomes(_)
                         | ServerGeneral::Knockback(_)

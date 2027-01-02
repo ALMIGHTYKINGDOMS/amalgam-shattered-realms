@@ -71,6 +71,7 @@ pub mod tech_machines;
 pub mod path;
 pub mod player_storage;
 pub mod player_comm;
+pub mod social;
 pub mod ray;
 pub mod recipe;
 pub mod region;

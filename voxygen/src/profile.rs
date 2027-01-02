@@ -68,6 +68,9 @@ pub struct Profile {
     #[serde(skip)]
     pub transient_character: Option<CharacterProfile>,
     pub tutorial: hud::tutorial::TutorialState,
+    /// Cached social state (friends, party, requests) from the server, saved
+    /// with the profile so the social page can show it right after a reload.
+    pub social: Option<common::social::SocialSnapshot>,
 }
 
 impl Profile {

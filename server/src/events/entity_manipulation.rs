@@ -363,11 +363,12 @@ impl ServerEvent for KillEvent {
         Read<'a, common::resources::TimeOfDay>,
         Entities<'a>,
         WriteExpect<'a, crate::kingdom::KingdomManager>,
+        WriteExpect<'a, crate::social::SocialManager>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut healths, uids, players, clients, time_of_day, entities, mut kingdoms): Self::SystemData<'_>,
+        (mut healths, uids, players, clients, time_of_day, entities, mut kingdoms, mut social): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
         let mut contract_changed = false;
@@ -391,6 +392,21 @@ impl ServerEvent for KillEvent {
                         .is_some()
                 {
                     contract_changed = true;
+                }
+                // Party quest progress: count monster kills for the killer's party.
+                // The kill id is the victim's uid, so the same kill can never count
+                // twice even if several events or party members report it.
+                if players.get(ev.entity).is_none()
+                    && !victim_is_kingdom
+                    && let Some(attacker_uid) = health.last_change.damage_by().map(|c| c.uid())
+                    && let Some((_, _, attacker)) = (&entities, &uids, &players)
+                        .join()
+                        .find(|(_, uid, _)| **uid == attacker_uid)
+                    && let Some(victim_uid) = victim_uid
+                {
+                    let kill_id =
+                        common::uuid::Uuid::from_u128(victim_uid.0.get() as u128);
+                    social.record_party_kill(attacker.uuid(), kill_id, &attacker.alias);
                 }
                 health.kill();
             }

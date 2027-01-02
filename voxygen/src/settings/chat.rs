@@ -1,6 +1,7 @@
 use crate::hud::ChatTab;
 use common::{
     comp::{ChatMsg, ChatType},
+    social::SocialChannel,
     uid::Uid,
 };
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,9 @@ impl ChatFilter {
             ChatType::Faction(..) => self.message_all || self.message_faction,
             ChatType::Region(_) => self.message_all || self.message_region,
             ChatType::World(_) => self.message_all || self.message_world,
+            ChatType::Friends(_) => true,
+            ChatType::Trade(_) => self.message_all || self.message_world,
+            ChatType::Emote(..) => true,
             ChatType::Npc(..) => true,
             ChatType::NpcSay(..) => true,
             ChatType::NpcTell(..) => true,
@@ -77,6 +81,9 @@ pub struct ChatSettings {
     pub show_chat_timestamp: bool,
     pub chat_tabs: Vec<ChatTab>,
     pub chat_tab_index: Option<usize>,
+    /// Selected social channel tab (Local, Party, Friends, World, Trade).
+    /// `None` shows every message (the "All" tab).
+    pub channel_tab: Option<SocialChannel>,
     pub chat_cmd_prefix: char,
     pub chat_pos_x: f64,
     pub chat_pos_y: f64,
@@ -90,14 +97,15 @@ impl Default for ChatSettings {
             chat_opacity: 0.4,
             lock_chat: false,
             chat_character_name: true,
-            chat_tabs: vec![ChatTab::default()],
-            chat_tab_index: Some(0),
+            chat_tabs: Vec::new(),
+            chat_tab_index: None,
+            channel_tab: Some(SocialChannel::Local),
             chat_cmd_prefix: '/',
             chat_pos_x: 10.0,
             chat_pos_y: 10.0,
             chat_size_x: DEFAULT_CHAT_BOX_WIDTH,
             chat_size_y: DEFAULT_CHAT_BOX_HEIGHT,
-            show_chat_timestamp: false,
+            show_chat_timestamp: true,
         }
     }
 }

@@ -479,13 +479,37 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
+                client::Event::Social(msg) => match msg {
+                    common::social::SocialServerMsg::Snapshot(snapshot) => {
+                        global_state.profile.social = Some(snapshot);
+                        global_state
+                            .profile
+                            .save_to_file_warn(&global_state.config_dir);
+                    },
+                    common::social::SocialServerMsg::Notice(notice) => {
+                        let chat_type = match notice.kind {
+                            common::social::NoticeKind::Info => ChatType::CommandInfo,
+                            common::social::NoticeKind::Blocked
+                            | common::social::NoticeKind::Error => ChatType::CommandError,
+                        };
+                        self.hud.new_message(chat_type.into_plain_msg(notice.text));
+                    },
+                    common::social::SocialServerMsg::Ping(ping) => {
+                        let at = self.scene.camera().get_focus_pos();
+                        let text = ping.notice(at);
+                        self.hud.on_ping(ping);
+                        self.hud.new_message(ChatType::CommandInfo.into_plain_msg(text));
+                    },
+                },
                 client::Event::VoiceState {
                     from,
                     from_name,
                     channel: _,
                     talking,
                 } => {
-                    if !global_state.settings.voice.muted.is_muted(&from_name) {
+                    if global_state.settings.voice.voice_active()
+                        && !global_state.settings.voice.muted.is_muted(&from_name)
+                    {
                         self.hud.on_voice_state(from, from_name, talking);
                     }
                 },
@@ -496,10 +520,8 @@ impl SessionState {
                     samples,
                     gain,
                 } => {
-                    if global_state.settings.voice.voice_active()
-                        && !global_state.settings.voice.muted.is_muted(&from_name)
-                    {
-                        let gain = global_state.settings.voice.output_gain(gain);
+                    let gain = global_state.settings.voice.effective_gain(&from_name, gain);
+                    if gain > 0.0 {
                         self.hud.on_voice_frame(from, from_name, gain);
                         self.voice.play_frame(&samples, gain);
                     }
@@ -2217,10 +2239,21 @@ impl PlayState for SessionState {
             // Maintain the UI.
             for event in hud_events {
                 match event {
-                    HudEvent::SendMessage(msg) => {
-                        // TODO: Handle result
-                        let channel = self.hud.comm_channel();
-                        self.client.borrow_mut().send_comm_chat(channel, msg);
+                    HudEvent::SendChat(channel, msg) => {
+                        self.client.borrow_mut().send_social_chat(channel, msg);
+                    },
+                    HudEvent::SocialRequest(msg) => match msg {
+                        common::social::SocialClientMsg::Ping { kind, aim: None } => {
+                            let camera = self.scene.camera();
+                            let aim = Some(common::social::PingAim {
+                                origin: camera.get_focus_pos(),
+                                dir: camera.forward(),
+                            });
+                            self.client.borrow_mut().send_social(
+                                common::social::SocialClientMsg::Ping { kind, aim },
+                            );
+                        },
+                        msg => self.client.borrow_mut().send_social(msg),
                     },
                     HudEvent::SendCommand(name, args) => {
                         match run_command(self, global_state, &name, args) {

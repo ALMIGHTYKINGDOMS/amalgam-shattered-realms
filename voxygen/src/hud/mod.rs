@@ -36,6 +36,7 @@ mod skillbar;
 mod slot_grid;
 mod slots;
 mod social;
+mod social_page;
 mod subtitles;
 mod trade;
 
@@ -749,8 +750,9 @@ pub struct HudInfo<'a> {
 
 #[derive(Clone)]
 pub enum Event {
-    SendMessage(String),
+    SendChat(common::social::SocialChannel, String),
     SendCommand(String, Vec<String>),
+    SocialRequest(common::social::SocialClientMsg),
 
     CharacterSelection,
     UseSlot {
@@ -1582,6 +1584,7 @@ pub struct Hud {
     comm_channel: CommChannel,
     local_talking: bool,
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+    ping_book: common::social::PingBook,
 }
 
 #[derive(Clone, Copy)]
@@ -1731,6 +1734,7 @@ impl Hud {
             comm_channel: CommChannel::default(),
             local_talking: false,
             voice_speakers: HashMap::new(),
+            ping_book: common::social::PingBook::new(),
         }
     }
 
@@ -1750,6 +1754,8 @@ impl Hud {
             self.voice_speakers.remove(&from);
         }
     }
+
+    pub fn on_ping(&mut self, ping: common::social::Ping) { self.ping_book.push(ping); }
 
     pub fn on_voice_frame(&mut self, from: Uid, from_name: String, gain: f32) {
         let until = Instant::now() + Duration::from_millis(700);
@@ -4339,7 +4345,16 @@ impl Hud {
                         self.tab_complete = Some(input);
                     },
                     chat::Event::SendMessage(message) => {
-                        events.push(Event::SendMessage(message));
+                        let channel = global_state
+                            .settings
+                            .chat
+                            .channel_tab
+                            .unwrap_or(common::social::SocialChannel::Local);
+                        events.push(Event::SendChat(channel, message));
+                    },
+                    chat::Event::ChangeChannelTab(channel) => {
+                        global_state.settings.chat.channel_tab = channel;
+                        global_state.settings.chat.chat_tab_index = None;
                     },
                     chat::Event::SendCommand(name, args) => {
                         events.push(Event::SendCommand(name, args));
@@ -4515,25 +4530,26 @@ impl Hud {
             }));
         }
 
-        // Social Window
+        // Social page: friends, party, requests, blocked, invite code, voice
         if self.show.social {
-            let ecs = client.state().ecs();
-            let _stats = ecs.read_storage::<comp::Stats>();
-            for event in Social::new(
-                &self.show,
+            let speaking: Vec<String> = self
+                .voice_speakers
+                .values()
+                .map(|(name, _, _)| name.to_lowercase())
+                .collect();
+            for event in social_page::SocialPage::new(
                 client,
                 &self.imgs,
                 &self.fonts,
                 i18n,
-                info.selected_entity,
-                &self.rot_imgs,
-                tooltip_manager,
                 global_state,
+                &self.menu_events,
+                &speaking,
             )
             .set(self.ids.social_window, ui_widgets)
             {
                 match event {
-                    social::Event::Close => {
+                    social_page::Event::Close => {
                         self.show.social(false);
                         if !self.show.bag {
                             self.show.want_grab = true;
@@ -4542,18 +4558,39 @@ impl Hud {
                             self.force_ungrab = true
                         };
                     },
-                    social::Event::Focus(widget_id) => {
+                    social_page::Event::Focus(widget_id) => {
                         self.to_focus = Some(Some(widget_id));
                     },
-                    social::Event::Invite(uid) => events.push(Event::InviteMember(uid)),
-                    social::Event::SearchPlayers(search_key) => {
-                        self.show.search_social_players(search_key)
+                    social_page::Event::Request(msg) => {
+                        events.push(Event::SocialRequest(msg));
                     },
-                    social::Event::SetBattleMode(mode) => {
-                        events.push(Event::SetBattleMode(mode));
-                    },
-                    social::Event::MoveSocial(pos) => {
-                        global_state.settings.hud_position.social = pos;
+                    social_page::Event::Voice(action) => {
+                        use social_page::VoiceAction;
+                        let voice = &mut global_state.settings.voice;
+                        match action {
+                            VoiceAction::ToggleVoiceEnabled => {
+                                voice.voice_enabled = !voice.voice_enabled
+                            },
+                            VoiceAction::ToggleTarget => voice.target = voice.target.next(),
+                            VoiceAction::ToggleMuteAll => {
+                                voice.toggle_mute_all();
+                            },
+                            VoiceAction::ToggleMuted(name) => {
+                                voice.toggle_player_muted(&name);
+                            },
+                            VoiceAction::VolumeDown(name) => {
+                                voice.adjust_player_volume(&name, -0.1);
+                            },
+                            VoiceAction::VolumeUp(name) => {
+                                voice.adjust_player_volume(&name, 0.1);
+                            },
+                        }
+                        if !voice.voice_active() {
+                            self.local_talking = false;
+                        }
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
                     },
                 }
             }
@@ -5056,6 +5093,7 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                &self.ping_book,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -6143,6 +6181,10 @@ impl Hud {
                     },
                     GameInput::Social if state => {
                         self.show.toggle_social();
+                        if self.show.social {
+                            self.events
+                                .push(Event::SocialRequest(common::social::SocialClientMsg::Refresh));
+                        }
                         true
                     },
                     GameInput::ClassTree
@@ -6258,11 +6300,38 @@ impl Hud {
                         true
                     },
                     GameInput::PushToTalk => {
-                        self.local_talking = state;
+                        let voice = &global_state.settings.voice;
+                        let active = voice.voice_active();
+                        let channel = voice.target.channel();
+                        self.local_talking = state && active;
                         self.events.push(Event::VoiceState {
-                            channel: self.comm_channel,
-                            talking: state,
+                            channel,
+                            talking: state && active,
                         });
+                        true
+                    },
+                    GameInput::PingSpot if state => {
+                        self.events
+                            .push(Event::SocialRequest(common::social::SocialClientMsg::Ping {
+                                kind: common::social::PingKind::Spot,
+                                aim: None,
+                            }));
+                        true
+                    },
+                    GameInput::PingHelp if state => {
+                        self.events
+                            .push(Event::SocialRequest(common::social::SocialClientMsg::Ping {
+                                kind: common::social::PingKind::Help,
+                                aim: None,
+                            }));
+                        true
+                    },
+                    GameInput::PingComeHere if state => {
+                        self.events
+                            .push(Event::SocialRequest(common::social::SocialClientMsg::Ping {
+                                kind: common::social::PingKind::ComeHere,
+                                aim: None,
+                            }));
                         true
                     },
                     input @ (GameInput::Slot1
@@ -6508,6 +6577,7 @@ impl Hud {
 
         let voice_now = Instant::now();
         self.voice_speakers.retain(|_, (_, until, _)| *until > voice_now);
+        self.ping_book.tick(dt.as_secs_f32());
         self.storage_look = client.storage_look().cloned();
         if let Some(view) = client.storage_view().cloned() {
             self.storage_view = Some(view);

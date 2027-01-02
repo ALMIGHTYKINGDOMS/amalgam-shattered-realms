@@ -1,5 +1,6 @@
 use crate::{
     comp::{BuffKind, group::Group},
+    player_comm::Emote,
     uid::Uid,
 };
 use common_i18n::Content;
@@ -118,6 +119,12 @@ pub enum ChatType<G> {
     Region(Uid),
     /// World chat
     World(Uid),
+    /// Chat with your friends (relayed to online friends)
+    Friends(Uid),
+    /// Trade chat (relayed to every player in the world)
+    Trade(Uid),
+    /// An emote line in local chat (who, which emote)
+    Emote(Uid, Emote),
     /// Messages sent from NPCs (Not shown in chat but as speech bubbles)
     Npc(Uid),
     /// From NPCs but in the chat for clients in the near vicinity
@@ -140,6 +147,9 @@ impl<G> ChatType<G> {
                 | Self::Faction(_, _)
                 | Self::Region(_)
                 | Self::World(_)
+                | Self::Friends(_)
+                | Self::Trade(_)
+                | Self::Emote(_, _)
         )
     }
 
@@ -173,6 +183,9 @@ impl<G> ChatType<G> {
             ChatType::Faction(u, _s) => Some(*u),
             ChatType::Region(u) => Some(*u),
             ChatType::World(u) => Some(*u),
+            ChatType::Friends(u) => Some(*u),
+            ChatType::Trade(u) => Some(*u),
+            ChatType::Emote(u, _) => Some(*u),
             ChatType::Npc(u) => Some(*u),
             ChatType::NpcSay(u) => Some(*u),
             ChatType::NpcTell(u, _t) => Some(*u),
@@ -194,8 +207,15 @@ impl<G> ChatType<G> {
             | ChatType::NpcTell(_, _)
             | ChatType::Meta
             | ChatType::Kill(_, _) => None,
-            ChatType::Tell(_, _) | ChatType::Group(_, _) | ChatType::Faction(_, _) => Some(true),
-            ChatType::Say(_) | ChatType::Region(_) | ChatType::World(_) => Some(false),
+            ChatType::Tell(_, _)
+            | ChatType::Group(_, _)
+            | ChatType::Faction(_, _)
+            | ChatType::Friends(_) => Some(true),
+            ChatType::Say(_)
+            | ChatType::Region(_)
+            | ChatType::World(_)
+            | ChatType::Trade(_)
+            | ChatType::Emote(_, _) => Some(false),
         }
     }
 }
@@ -254,6 +274,9 @@ impl<G> GenericChatMsg<G> {
             ChatType::Faction(a, b) => ChatType::Faction(a, b),
             ChatType::Region(a) => ChatType::Region(a),
             ChatType::World(a) => ChatType::World(a),
+            ChatType::Friends(a) => ChatType::Friends(a),
+            ChatType::Trade(a) => ChatType::Trade(a),
+            ChatType::Emote(a, e) => ChatType::Emote(a, e),
             ChatType::Npc(a) => ChatType::Npc(a),
             ChatType::NpcSay(a) => ChatType::NpcSay(a),
             ChatType::NpcTell(a, b) => ChatType::NpcTell(a, b),
@@ -294,6 +317,9 @@ impl<G> GenericChatMsg<G> {
             ChatType::Faction(_u, _s) => SpeechBubbleType::Faction,
             ChatType::Region(_u) => SpeechBubbleType::Region,
             ChatType::World(_u) => SpeechBubbleType::World,
+            ChatType::Friends(_u) => SpeechBubbleType::Tell,
+            ChatType::Trade(_u) => SpeechBubbleType::World,
+            ChatType::Emote(_u, _) => SpeechBubbleType::Say,
             ChatType::Npc(_u) => SpeechBubbleType::None,
             ChatType::NpcSay(_u) => SpeechBubbleType::Say,
             ChatType::NpcTell(_f, _t) => SpeechBubbleType::Say,

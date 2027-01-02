@@ -24,6 +24,7 @@ pub use common::event::{
 
 #[cfg(feature = "plugins")]
 pub use common::event::RequestPluginsEvent;
+pub use common::event::{SocialChatEvent, SocialRequestEvent};
 
 /// X-macro that provides list of server events to the macro this is called
 /// with.
@@ -92,6 +93,8 @@ macro_rules! server_events {
             FishingActionEvent
             SmithingActionEvent
             CommRequestEvent
+            SocialRequestEvent
+            SocialChatEvent
             TeleportToEvent
             SoundEvent
             CreateSpriteEvent
