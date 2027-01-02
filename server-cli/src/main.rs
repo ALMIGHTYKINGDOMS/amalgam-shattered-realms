@@ -448,5 +448,7 @@ fn server_loop(
         #[cfg(feature = "tracy")]
         common_base::tracy_client::frame_mark();
     }
+    // Clean shutdown: flush saves before the server is dropped.
+    server.flush_saves();
     Ok(())
 }

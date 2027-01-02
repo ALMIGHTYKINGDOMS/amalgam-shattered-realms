@@ -241,4 +241,6 @@ fn run_server(mut server: Server, stop_server_r: Receiver<()>, paused: Arc<Atomi
         // Clean up the server after a tick.
         server.cleanup();
     }
+    // Clean shutdown: flush saves before the server thread ends.
+    server.flush_saves();
 }

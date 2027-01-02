@@ -1315,6 +1315,32 @@ impl Server {
         Ok(frontend_events)
     }
 
+    /// Flush all pending saves before the server stops.
+    ///
+    /// Call this once when the main loop ends. It maintains the last tick,
+    /// forces the terrain edit journal to disk and logs the result. Dropping
+    /// the server afterwards also joins the character update thread, which
+    /// writes its queued character updates before it exits.
+    pub fn flush_saves(&mut self) {
+        self.cleanup();
+        #[cfg(feature = "persistent_world")]
+        {
+            let result = self
+                .state
+                .ecs()
+                .try_fetch_mut::<TerrainPersistence>()
+                .map(|mut terrain| terrain.flush());
+            match result {
+                Some(Ok(())) => info!("Shutdown: flushed terrain edits to disk"),
+                Some(Err(error)) => {
+                    error!(?error, "Shutdown: failed to flush terrain edits")
+                }
+                None => {}
+            }
+        }
+        info!("Shutdown: save flush complete");
+    }
+
     /// Clean up the server after a tick.
     pub fn cleanup(&mut self) {
         // Cleanup the local state
