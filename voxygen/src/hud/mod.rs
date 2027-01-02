@@ -714,6 +714,8 @@ pub struct DebugInfo {
     pub frame_p99_ms: f32,
     /// Slowest frame in the window from the engine frame stats, in ms.
     pub frame_worst_ms: f32,
+    /// Process memory line from the engine memory sampler.
+    pub memory_line: String,
     pub ping_ms: f64,
     pub coordinates: Option<comp::Pos>,
     pub velocity: Option<comp::Vel>,
@@ -3293,7 +3295,10 @@ impl Hud {
             debug_msg_line_count += 1;
 
             // Ping
-            let debug_msg_ping = format!("Ping: {:.0}ms", debug_info.ping_ms);
+            let debug_msg_ping = format!(
+                "Ping: {:.0}ms | {}",
+                debug_info.ping_ms, debug_info.memory_line
+            );
             Text::new(&debug_msg_ping)
                 .color(TEXT_COLOR)
                 .down_from(self.ids.fps_counter, V_PAD)

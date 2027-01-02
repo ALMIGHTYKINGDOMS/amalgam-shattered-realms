@@ -262,6 +262,8 @@ fn main() {
         discord,
         args: args.clone(),
         frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
+        memory_sampler: common::engine::memory::MemorySampler::new(30),
+        frame_budget: common::engine::budget::BudgetMonitor::new("frame", 33.4, 300),
     };
 
     run::run(global_state, event_loop).unwrap();

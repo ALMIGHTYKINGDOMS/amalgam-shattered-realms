@@ -85,6 +85,10 @@ pub struct GlobalState {
     pub discord: crate::discord::Discord,
     /// Rolling frame time statistics for the debug screen overlay.
     pub frame_stats: common::engine::frame_stats::FrameTimeStats,
+    /// Process memory sampler for the debug screen (F3).
+    pub memory_sampler: common::engine::memory::MemorySampler,
+    /// Frame time budget monitor with a rate-limited log line.
+    pub frame_budget: common::engine::budget::BudgetMonitor,
 }
 
 impl GlobalState {
@@ -100,6 +104,13 @@ impl GlobalState {
         // Record the real frame time for the overlay and debug screen.
         let frame_dt = self.clock.real_dt();
         self.frame_stats.record(frame_dt);
+        self.memory_sampler.update();
+        if let Some(line) = self
+            .frame_budget
+            .observe_frame(frame_dt.as_secs_f32() * 1000.0)
+        {
+            tracing::warn!("{line}");
+        }
         self.audio.maintain();
         self.window.renderer().maintain()
     }
