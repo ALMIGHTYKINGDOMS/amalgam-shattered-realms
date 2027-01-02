@@ -851,6 +851,19 @@ impl Window {
                 if matches!(event.state, winit::event::ElementState::Pressed) && is_synthetic {
                     return;
                 }
+                // Android Back button (API < 33, before the predictive-back callback):
+                // treat it like the on-screen MENU button (Escape).
+                #[cfg(target_os = "android")]
+                if matches!(
+                    &event.logical_key,
+                    winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack)
+                ) {
+                    self.events.push(Event::InputUpdate(
+                        crate::game_input::GameInput::Escape,
+                        event.state == winit::event::ElementState::Pressed,
+                    ));
+                    return;
+                }
                 // Ignore Alt-F4 so we don't try to do anything heavy like take a screenshot
                 // when the window is about to close
                 if matches!(event, winit::event::KeyEvent {

@@ -4,6 +4,48 @@ plugins {
 
 def generatedAssetsDir = layout.buildDirectory.dir('generated/assets')
 
+// Release signing comes from voxygen/android/keystore.properties (created by
+// scripts/android/create_release_keystore.py) or from AMALGAM_KEYSTORE_* env
+// variables. The release build never falls back to the debug key.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def releaseStoreFile = System.getenv('AMALGAM_KEYSTORE_FILE') ?: keystoreProperties['storeFile']
+def releaseStorePassword = System.getenv('AMALGAM_KEYSTORE_PASSWORD') ?: keystoreProperties['storePassword']
+def releaseKeyAlias = System.getenv('AMALGAM_KEY_ALIAS') ?: keystoreProperties['keyAlias']
+def releaseKeyPassword = System.getenv('AMALGAM_KEY_PASSWORD') ?: keystoreProperties['keyPassword']
+def releaseSigningConfigured = releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+def resolvedReleaseStore = releaseSigningConfigured ? rootProject.file(releaseStoreFile) : null
+
+// Fail before any release task runs if the release key is missing or is the
+// debug key, so a release APK can never be signed with the throwaway debug key.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+    if (!wantsRelease) {
+        return
+    }
+    if (!releaseSigningConfigured) {
+        throw new GradleException(
+            "Release signing is not configured. Run scripts/android/create_release_keystore.py " +
+            "to create a permanent release key and voxygen/android/keystore.properties, or set " +
+            "AMALGAM_KEYSTORE_FILE, AMALGAM_KEYSTORE_PASSWORD, AMALGAM_KEY_ALIAS and " +
+            "AMALGAM_KEY_PASSWORD."
+        )
+    }
+    if (!resolvedReleaseStore.exists()) {
+        throw new GradleException("Release keystore not found: ${resolvedReleaseStore}")
+    }
+    def debugKeystore = new File(System.getProperty('user.home'), '.android/debug.keystore').canonicalFile
+    if (resolvedReleaseStore.canonicalFile == debugKeystore || releaseKeyAlias == 'androiddebugkey') {
+        throw new GradleException(
+            "Refusing to sign a release build with the Android debug key. " +
+            "Configure a real release keystore in voxygen/android/keystore.properties."
+        )
+    }
+}
+
 android {
     namespace 'com.amalgam.shatteredrealms'
     compileSdk 36
@@ -32,6 +74,17 @@ android {
         noCompress += ['zip']
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            release {
+                storeFile resolvedReleaseStore
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false
@@ -39,8 +92,11 @@ android {
         }
         release {
             minifyEnabled false
-            // Sign with the debug key so the sideloadable release APK can be installed.
-            signingConfig signingConfigs.debug
+            // Never signingConfigs.debug: the taskGraph check above fails the
+            // build when no permanent release key is configured.
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

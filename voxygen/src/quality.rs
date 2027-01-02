@@ -13,6 +13,7 @@ use crate::{
     settings::{Fps, GraphicsSettings},
 };
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 /// Saved quality level.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -33,6 +34,39 @@ impl QualityLevel {
             QualityLevel::Medium => "Medium",
             QualityLevel::High => "High",
         }
+    }
+}
+
+/// Thread cap for each quality preset. A 4 GB phone gets Low and at most 2
+/// worker threads instead of one per core.
+pub fn thread_cap_for_level(level: QualityLevel) -> usize {
+    match level {
+        QualityLevel::Low => 2,
+        QualityLevel::Medium => 3,
+        QualityLevel::High => 4,
+    }
+}
+
+/// Preset thread cap, limited by the real core count.
+pub fn capped_threads(level: QualityLevel, cores: usize) -> usize {
+    thread_cap_for_level(level).min(cores.max(1))
+}
+
+static CURRENT_THREAD_CAP: AtomicUsize = AtomicUsize::new(0);
+
+/// Store the cap chosen by the current quality preset. `0` means unset.
+pub fn set_thread_cap(level: QualityLevel, cores: usize) {
+    let cap = capped_threads(level, cores);
+    CURRENT_THREAD_CAP.store(cap, AtomicOrdering::Relaxed);
+    common_state::set_global_thread_cap(Some(cap));
+}
+
+/// Current thread cap from the active quality preset, or `None` on desktop
+/// when no phone preset has been applied.
+pub fn current_thread_cap() -> Option<usize> {
+    match CURRENT_THREAD_CAP.load(AtomicOrdering::Relaxed) {
+        0 => common_state::global_thread_cap(),
+        n => Some(n),
     }
 }
 
@@ -97,8 +131,15 @@ impl GraphicsSettings {
             QualityLevel::High => 100.0,
         };
         self.shadows_enabled = level != QualityLevel::Low;
+        let cores = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
+        set_thread_cap(level, cores);
         self.apply_phone_graphics();
     }
+
+    /// Thread cap of the current quality preset (before the core-count limit).
+    pub fn thread_cap(&self) -> usize { thread_cap_for_level(self.quality_level) }
 
     /// Rebuild the render mode and view distance from the quality level plus
     /// the manual overrides (resolution scale, shadows off, battery saver).
@@ -273,6 +314,25 @@ mod tests {
                 "low should be much lower than high at {w}x{h}: {l} vs {hi}"
             );
         }
+    }
+
+    #[test]
+    fn presets_set_thread_cap_and_frame_cap() {
+        for (level, threads, fps) in [
+            (QualityLevel::Low, 2usize, 30u32),
+            (QualityLevel::Medium, 3, 60),
+            (QualityLevel::High, 4, 60),
+        ] {
+            assert_eq!(thread_cap_for_level(level), threads);
+            let mut g = GraphicsSettings::default();
+            g.apply_quality_preset(level);
+            assert_eq!(g.thread_cap(), threads);
+            assert!(matches!(g.effective_fps(), Fps::Max(n) if n == fps));
+        }
+        // 4 GB phone with 8 cores: Low preset caps threads at 2 and frames at 30.
+        assert_eq!(pick_quality(4096, 8, "Adreno 619"), QualityLevel::Low);
+        assert_eq!(capped_threads(QualityLevel::Low, 8), 2);
+        assert_eq!(capped_threads(QualityLevel::Low, 1), 1);
     }
 
     #[test]

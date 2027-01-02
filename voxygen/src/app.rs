@@ -129,10 +129,13 @@ fn prepare_and_run(args: cli::Args, event_loop: winit::event_loop::EventLoop<()>
     let cores = num_cpus::get();
     #[cfg(target_os = "android")]
     crate::android::startup_log("startup: build tokio runtime");
+    let tokio_threads = (cores / 4)
+        .max(MIN_RECOMMENDED_TOKIO_THREADS)
+        .min(crate::quality::current_thread_cap().unwrap_or(cores));
     let tokio_runtime = Arc::new(
         Builder::new_multi_thread()
             .enable_all()
-            .worker_threads((cores / 4).max(MIN_RECOMMENDED_TOKIO_THREADS))
+            .worker_threads(tokio_threads.max(MIN_RECOMMENDED_TOKIO_THREADS))
             .thread_name_fn(|| {
                 static ATOMIC_ID: AtomicUsize = AtomicUsize::new(0);
                 let id = ATOMIC_ID.fetch_add(1, Ordering::SeqCst);

@@ -42,7 +42,7 @@ use specs::{
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Instant,
 };
@@ -141,8 +141,28 @@ pub struct State {
 
 pub type Pools = Arc<ThreadPool>;
 
+static GLOBAL_THREAD_CAP: AtomicUsize = AtomicUsize::new(0);
+
+/// Cap the worker threads of pools made by [`State::pools`] (used on phones by
+/// the quality presets). `None` restores one thread per core.
+pub fn set_global_thread_cap(cap: Option<usize>) {
+    GLOBAL_THREAD_CAP.store(cap.unwrap_or(0), Ordering::Relaxed);
+}
+
+/// Current thread cap, or `None` when pools use all cores.
+pub fn global_thread_cap() -> Option<usize> {
+    match GLOBAL_THREAD_CAP.load(Ordering::Relaxed) {
+        0 => None,
+        n => Some(n),
+    }
+}
+
 impl State {
     pub fn pools(game_mode: GameMode) -> Pools {
+        Self::pools_with_limit(game_mode, global_thread_cap())
+    }
+
+    pub fn pools_with_limit(game_mode: GameMode, max_threads: Option<usize>) -> Pools {
         let (thread_name_infix, is_main_task) = match game_mode {
             GameMode::Server => ("s", true),
             GameMode::Client => ("c", true),
@@ -176,9 +196,15 @@ impl State {
             }
         };
 
+        let threads = max_threads
+            .map(|n| n.max(common::consts::MIN_RECOMMENDED_RAYON_THREADS))
+            .unwrap_or_else(|| {
+                num_cpus::get().max(common::consts::MIN_RECOMMENDED_RAYON_THREADS)
+            });
+
         Arc::new(
             ThreadPoolBuilder::new()
-                .num_threads(num_cpus::get().max(common::consts::MIN_RECOMMENDED_RAYON_THREADS))
+                .num_threads(threads)
                 .thread_name(move |i| format!("rayon-{}-{}", thread_name_infix, i))
                 .spawn_handler(|thread| {
                     let mut b = std::thread::Builder::new();

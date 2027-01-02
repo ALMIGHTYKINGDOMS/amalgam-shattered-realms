@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "source": "assets/",
+  "rules": {
+    "music": "voxygen/audio/soundtrack/**",
+    "extra_languages": "voxygen/i18n/** except voxygen/i18n/en/** and README.md",
+    "high_resolution_textures": "voxygen/texture/**/*.jpg or .jpeg, and PNG files with width >= 512 px",
+    "world_maps": "world/map/**",
+    "test_only": "test/** (never shipped)"
+  },
+  "base_pack": {
+    "bytes": 175532560,
+    "mb": 167.4,
+    "files": 32754
+  },
+  "optional_packs": {
+    "music": {
+      "bytes": 260155178,
+      "mb": 248.1,
+      "files": 85,
+      "note": "Soundtrack music (download on demand, or stream from the server)."
+    },
+    "extra_languages": {
+      "bytes": 32993367,
+      "mb": 31.46,
+      "files": 1723,
+      "note": "All localizations except English (download per language in settings)."
+    },
+    "high_resolution_textures": {
+      "bytes": 63269887,
+      "mb": 60.34,
+      "files": 847,
+      "note": "512 px and larger PNGs plus all JPG block texture maps; a lower-resolution fallback stays in the base pack."
+    },
+    "world_maps": {
+      "bytes": 50331756,
+      "mb": 48.0,
+      "files": 3,
+      "note": "Prebuilt world map files. New worlds can be generated or downloaded."
+    }
+  },
+  "test_only": {
+    "bytes": 6380,
+    "mb": 0.01,
+    "files": 12
+  },
+  "all_assets": {
+    "bytes": 582289128,
+    "mb": 555.31,
+    "files": 35424
+  }
+}

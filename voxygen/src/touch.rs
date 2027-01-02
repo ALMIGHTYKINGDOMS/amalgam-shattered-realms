@@ -844,14 +844,28 @@ impl TouchOverlay {
                 px * 0.6,
                 Rgba::new(0.95, 0.95, 0.95, 0.95),
             );
-            draw_label(
-                &mut mesh,
-                size,
-                "THEN PLAY NORMALLY",
-                Vec2::new(size.x * 0.5, size.y * 0.57),
-                px * 0.45,
-                Rgba::new(0.80, 0.80, 0.85, 0.90),
-            );
+            // Show the first lines of the reason on the screen so the player can
+            // read what failed without opening the log file.
+            if let Some(text) = visual.crash.as_deref() {
+                let mut y = size.y * 0.57;
+                for line in text
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty() && *line != "GRAPHICS ERROR")
+                    .take(4)
+                {
+                    let short: String = line.chars().take(52).collect();
+                    draw_label(
+                        &mut mesh,
+                        size,
+                        &short,
+                        Vec2::new(size.x * 0.5, y),
+                        px * 0.42,
+                        Rgba::new(0.95, 0.95, 0.95, 0.95),
+                    );
+                    y += px * 0.7;
+                }
+            }
             if self.model.len() < mesh.vertices().len() {
                 self.model = renderer.create_dynamic_model(mesh.vertices().len() * 2);
             }

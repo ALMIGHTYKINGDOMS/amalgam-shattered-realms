@@ -301,7 +301,7 @@ impl Server {
 
         let battlemode_buffer = BattleModeBuffer::default();
 
-        let pools = State::pools(GameMode::Server);
+        let pools = State::pools_with_limit(GameMode::Server, settings.max_threads);
 
         // Load plugins before generating the world.
         #[cfg(feature = "plugins")]
@@ -431,7 +431,10 @@ impl Server {
         ));
         state.ecs_mut().insert(HwStats {
             hardware_threads: num_cpus::get() as u32,
-            rayon_threads: num_cpus::get() as u32,
+            rayon_threads: settings
+                .max_threads
+                .unwrap_or_else(num_cpus::get)
+                .max(common::consts::MIN_RECOMMENDED_RAYON_THREADS) as u32,
         });
         state.ecs_mut().insert(ServerConstants {
             day_cycle_coefficient: settings.day_cycle_coefficient(),
@@ -1547,6 +1550,23 @@ impl Server {
 
     pub fn number_of_players(&self) -> i64 {
         self.state.ecs().read_storage::<Client>().join().count() as i64
+    }
+
+    /// Wait for pending character saves after the local player disconnected.
+    ///
+    /// `Ok(true)` means the database write was acknowledged. `Ok(false)` means a
+    /// client is still connected (the disconnect has not been processed yet), so
+    /// the caller should tick again and retry. `Err(())` means the save failed
+    /// or did not finish within `timeout`.
+    pub fn flush_character_saves(&mut self, timeout: std::time::Duration) -> Result<bool, ()> {
+        if self.number_of_players() > 0 {
+            return Ok(false);
+        }
+        let mut updater = self
+            .state
+            .ecs()
+            .write_resource::<crate::persistence::character_updater::CharacterUpdater>();
+        Ok(updater.flush_pending_now(timeout))
     }
 
     /// NOTE: Do *not* allow this to be called from any command that doesn't go

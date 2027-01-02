@@ -60,6 +60,21 @@ struct Running {
     /// Frames presented since the game state was created (Android loading
     /// screen is dismissed after the first menu frames).
     startup_frames: u32,
+    /// Android: audio focus was lost (call, navigation, another app).
+    #[cfg(target_os = "android")]
+    audio_focus_lost: bool,
+    /// Android: we paused singleplayer for audio focus loss and must resume it.
+    #[cfg(target_os = "android")]
+    paused_by_focus: bool,
+    /// Android: FLAG_KEEP_SCREEN_ON is set.
+    #[cfg(target_os = "android")]
+    keep_screen_on: bool,
+    /// Android: the failed screen was already shown for a renderer error.
+    #[allow(dead_code)]
+    gpu_failed: bool,
+    /// Android: consecutive failed frames.
+    #[allow(dead_code)]
+    frame_errors: u32,
 }
 
 /// The winit application handler shared by desktop and Android.
@@ -133,14 +148,23 @@ impl App {
         let device_report = crate::device_report::DeviceReport::detect();
         st_end("startup: detect device", t_device);
         #[cfg(target_os = "android")]
-        if !settings.graphics.quality_chosen {
-            let quality = device_report.recommended_quality();
-            settings.graphics.apply_quality_preset(quality);
-            settings.graphics.quality_chosen = true;
-            settings.save_to_file_warn(&self.config_dir);
-            info!(
-                "First start: picked quality {} from device profile",
-                quality.label()
+        {
+            if !settings.graphics.quality_chosen {
+                let quality = device_report.recommended_quality();
+                settings.graphics.apply_quality_preset(quality);
+                settings.graphics.quality_chosen = true;
+                settings.save_to_file_warn(&self.config_dir);
+                info!(
+                    "First start: picked quality {} from device profile",
+                    quality.label()
+                );
+            }
+            // Saved preset: apply the thread cap for this run too.
+            crate::quality::set_thread_cap(
+                settings.graphics.quality_level,
+                std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(1),
             );
         }
         for line in device_report.lines(Some(settings.graphics.quality_level)) {
@@ -350,6 +374,14 @@ impl App {
             states: Vec::new(),
             polled_twice: false,
             startup_frames: 0,
+            #[cfg(target_os = "android")]
+            audio_focus_lost: false,
+            #[cfg(target_os = "android")]
+            paused_by_focus: false,
+            #[cfg(target_os = "android")]
+            keep_screen_on: false,
+            gpu_failed: false,
+            frame_errors: 0,
         };
 
         #[cfg(target_os = "android")]
@@ -424,6 +456,10 @@ impl ApplicationHandler for App {
         }
 
         self.running = self.create_running(event_loop);
+        #[cfg(target_os = "android")]
+        if self.running.is_some() {
+            crate::android::on_resume();
+        }
     }
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
@@ -455,6 +491,7 @@ impl ApplicationHandler for App {
                 self.resume_singleplayer = resume;
                 // Mute everything before audio is released on suspend.
                 global_state.audio.set_master_volume(0.0);
+                crate::android::on_pause();
             }
             #[cfg(not(target_os = "android"))]
             let _ = &mut states;
@@ -555,6 +592,9 @@ impl ApplicationHandler for App {
             return;
         };
 
+        #[cfg(target_os = "android")]
+        android_poll_lifecycle(running);
+
         // Ignore every other `about_to_wait` (macOS mouse motion workaround).
         if running.polled_twice {
             handle_main_events_cleared(running, event_loop);
@@ -571,6 +611,52 @@ impl ApplicationHandler for App {
         }
         self.save_state();
         self.running = None;
+    }
+}
+
+/// Handle Android events that arrive outside winit: predictive Back and audio
+/// focus changes, plus keep-screen-on while in a game session.
+#[cfg(target_os = "android")]
+fn android_poll_lifecycle(running: &mut Running) {
+    use crate::game_input::GameInput;
+    {
+        let global_state = &mut running.global_state;
+        if crate::android::consume_back_pressed() {
+            global_state
+                .window
+                .send_event(Event::InputUpdate(GameInput::Escape, true));
+            global_state
+                .window
+                .send_event(Event::InputUpdate(GameInput::Escape, false));
+        }
+        let lost = crate::android::audio_focus_lost();
+        if lost != running.audio_focus_lost {
+            running.audio_focus_lost = lost;
+            if lost {
+                // Pause audio completely and pause the singleplayer world.
+                global_state.audio.set_master_volume(0.0);
+                running.paused_by_focus = !global_state.paused();
+                if running.paused_by_focus {
+                    global_state.pause();
+                }
+                crate::android::startup_log("audio focus lost: audio muted, game paused");
+            } else {
+                set_audio_active(global_state, true);
+                if running.paused_by_focus {
+                    global_state.unpause();
+                }
+                running.paused_by_focus = false;
+                crate::android::startup_log("audio focus gained: audio and game resumed");
+            }
+        }
+    }
+    let playing = running
+        .states
+        .last()
+        .is_some_and(|state| state.name() == "Session");
+    if playing != running.keep_screen_on {
+        running.keep_screen_on = playing;
+        crate::android::set_keep_screen_on(playing);
     }
 }
 
@@ -592,6 +678,8 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         global_state,
         states,
         startup_frames,
+        gpu_failed,
+        frame_errors,
         ..
     } = running;
     #[cfg(not(target_os = "android"))]
@@ -689,34 +777,66 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         // must not panic or blank the screen: log it, keep the last presented
         // frame, and try again next frame.
         let mut frame_drawn = false;
-        match global_state
-            .window
-            .renderer_mut()
-            .start_recording_frame(last.globals_bind_group())
-        {
-            Ok(Some(mut drawer)) => {
-                if global_state.clear_shadows_next_frame {
-                    drawer.clear_shadows();
-                }
+        let frame_error = {
+            let mut error = None;
+            match global_state
+                .window
+                .renderer_mut()
+                .start_recording_frame(last.globals_bind_group())
+            {
+                Ok(Some(mut drawer)) => {
+                    if global_state.clear_shadows_next_frame {
+                        drawer.clear_shadows();
+                    }
 
-                last.render(&mut drawer, &global_state.settings);
+                    last.render(&mut drawer, &global_state.settings);
 
-                #[cfg(feature = "egui-ui")]
-                if last.egui_enabled() && global_state.settings.interface.egui_enabled() {
-                    platform_output =
-                        Some(drawer.draw_egui(&mut global_state.egui_state.winit_state, scale_factor));
+                    #[cfg(feature = "egui-ui")]
+                    if last.egui_enabled() && global_state.settings.interface.egui_enabled() {
+                        platform_output = Some(
+                            drawer.draw_egui(&mut global_state.egui_state.winit_state, scale_factor),
+                        );
+                    }
+                    #[cfg(target_os = "android")]
+                    {
+                        *frame_errors = 0;
+                    }
+                    frame_drawn = true;
+                },
+                Ok(None) => {},
+                Err(err) => error = Some(err),
+            }
+            error
+        };
+        if let Some(err) = frame_error {
+            #[cfg(target_os = "android")]
+            {
+                *frame_errors = frame_errors.saturating_add(1);
+                let device_err = global_state.window.renderer().device_error();
+                // Show a readable failed screen on a fatal GPU error or after
+                // 60 failed frames in a row (about one second). Never panic.
+                if (device_err.is_some() || *frame_errors >= 60) && !*gpu_failed {
+                    *gpu_failed = true;
+                    let reason = device_err
+                        .unwrap_or_else(|| format!("frame could not be drawn: {err:?}"));
+                    let msg = format!(
+                        "GRAPHICS ERROR\n\n{reason}\n\nThe game could not draw. Log: {}",
+                        crate::android::startup_log_path().display()
+                    );
+                    crate::android::startup_log(&format!("renderer failed screen: {reason}"));
+                    let _ = std::fs::create_dir_all(crate::android::log_dir());
+                    let _ = std::fs::write(crate::android::crash_pending_path(), &msg);
+                    global_state.window.set_touch_splash(false);
+                    global_state.window.set_crash_screen(Some(msg));
                 }
-                frame_drawn = true;
-            },
-            Ok(None) => {},
-            Err(err) => {
-                #[cfg(target_os = "android")]
                 if *startup_frames < 5 || *startup_frames % 600 == 0 {
                     crate::android::startup_log(&format!(
                         "frame error (frame skipped, last frame stays): {err:?}"
                     ));
                 }
-            },
+            }
+            #[cfg(not(target_os = "android"))]
+            let _ = err;
         }
         #[cfg(target_os = "android")]
         if frame_drawn {

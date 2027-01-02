@@ -417,6 +417,58 @@ impl CharacterUpdater {
             );
     }
 
+    /// Submit any pending database actions now and wait until the database
+    /// thread reports that the batch transaction finished. Returns true if the
+    /// save was acknowledged before `timeout`.
+    pub fn flush_pending_now(&mut self, timeout: std::time::Duration) -> bool {
+        use std::time::Instant;
+        if self
+            .disconnect_all_clients_requested
+            .load(Ordering::Relaxed)
+        {
+            warn!("Cannot flush pending saves: disconnect of all clients is in progress");
+            return false;
+        }
+        let batch_id = self.next_pending_database_event_id();
+        let actions: Vec<DatabaseActionKind> = self
+            .pending_database_actions
+            .values_mut()
+            .filter_map(|event| event.take_new(batch_id))
+            .collect();
+        if actions.is_empty() {
+            return true;
+        }
+        if let Err(e) = self
+            .update_tx
+            .as_ref()
+            .unwrap()
+            .send(CharacterUpdaterAction::BatchUpdate {
+                batch_id,
+                updates: actions,
+            })
+        {
+            error!(?e, "Could not send persistence flush batch");
+            return false;
+        }
+        let deadline = Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return false;
+            }
+            match self.response_rx.recv_timeout(remaining) {
+                Ok(CharacterUpdaterMessage::DatabaseBatchCompletion(id)) => {
+                    self.process_batch_completion(id);
+                    if id == batch_id {
+                        return true;
+                    }
+                },
+                Ok(_) => {},
+                Err(_) => return false,
+            }
+        }
+    }
+
     /// Returns a non-blocking iterator over CharacterUpdaterMessage messages
     pub fn messages(&self) -> TryIter<'_, CharacterUpdaterMessage> { self.response_rx.try_iter() }
 }

@@ -972,15 +972,16 @@ pub(super) fn initial_create_pipelines(
     crate::android::step_end("graphics: translate shader modules", t_modules);
 
     let is_opengl = matches!(backend, wgpu::Backend::Gl);
+    // Phone presets cap the worker threads; 0 tells rayon to pick all cores
+    // (desktop default when no preset has been applied).
+    let worker_threads = crate::quality::current_thread_cap().unwrap_or(0);
     // Create threadpool for parallel portion
     let pool = rayon::ThreadPoolBuilder::new()
         .thread_name(|n| format!("pipeline-creation-{}", n))
         // Use a single thread for opengl because the pipeline creation is serialized by a lock in
         // the backend anyway and having many threads waiting for the lock for a long time can
         // trigger a time based deadlock detection panic used in the backend.
-        //
-        // 0 tells rayon to select the number automatically
-        .num_threads(if is_opengl { 1 } else { 0 })
+        .num_threads(if is_opengl { 1 } else { worker_threads })
         .build()
         .unwrap();
 
@@ -1085,11 +1086,11 @@ pub(super) fn recreate_pipelines(
     prof_span!(_guard, "recreate_pipelines");
 
     let is_opengl = matches!(backend, wgpu::Backend::Gl);
+    let worker_threads = crate::quality::current_thread_cap().unwrap_or(0);
     // Create threadpool for parallel portion
     let pool = rayon::ThreadPoolBuilder::new()
         .thread_name(|n| format!("pipeline-recreation-{}", n))
-        // 0 tells rayon to select the number automatically
-        .num_threads(if is_opengl { 1 } else { 0 })
+        .num_threads(if is_opengl { 1 } else { worker_threads })
         .build()
         .unwrap();
     let pool = Arc::new(pool);

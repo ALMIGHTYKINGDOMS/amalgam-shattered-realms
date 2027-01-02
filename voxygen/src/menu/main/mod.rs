@@ -702,6 +702,8 @@ impl PlayState for MainMenuState {
         }
 
         if let Some(info) = global_state.info_message.take() {
+            #[cfg(target_os = "android")]
+            crate::android::startup_log(&format!("menu message: {info}"));
             self.main_menu_ui.show_info(info);
         }
 
@@ -727,6 +729,33 @@ impl PlayState for MainMenuState {
     fn egui_enabled(&self) -> bool { false }
 }
 
+/// Plain-language hint for common socket error texts, so the player sees what
+/// is wrong on the screen instead of only a raw OS error number.
+pub(crate) fn network_error_hint(raw: &str) -> Option<&'static str> {
+    let lower = raw.to_ascii_lowercase();
+    let has = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
+    if has(&["permission denied", "os error 13", "eacces", "access denied", "operation not permitted"]) {
+        Some(
+            "The app is not allowed to use the network. INTERNET permission may be missing or \
+             the system blocked the connection.",
+        )
+    } else if has(&["connection refused", "os error 111", "os error 10061"]) {
+        Some(
+            "The server refused the connection. Check the server address and port, and make \
+             sure the server is running. On a phone, localhost is the phone itself.",
+        )
+    } else if has(&["no route to host", "network is unreachable", "os error 101", "os error 113"]) {
+        Some(
+            "The phone has no network route to the server. Check Wi-Fi or mobile data and the \
+             server address.",
+        )
+    } else if has(&["timed out", "os error 110", "os error 10060"]) {
+        Some("The server did not answer in time. Check the server address and your network connection.")
+    } else {
+        None
+    }
+}
+
 pub(crate) fn get_client_msg_error(
     error: client::Error,
     mismatched_server_info: Option<ServerInfo>,
@@ -747,6 +776,13 @@ pub(crate) fn get_client_msg_error(
                 *common::util::DISPLAY_VERSION,
                 localization.get_msg("main-login-server_version"),
                 common::util::make_display_version(server_info.git_hash, server_info.git_timestamp),
+            )
+        } else if let Some(hint) = network_error_hint(&error) {
+            format!(
+                "{}\n{}\n{}",
+                localization.get_msg("main-login-network_error"),
+                error,
+                hint
             )
         } else {
             format!(
@@ -896,5 +932,19 @@ fn attempt_login(
             config_dir,
             client_type,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::network_error_hint;
+
+    #[test]
+    fn network_errors_explain_common_causes() {
+        assert!(network_error_hint("Permission denied (os error 13)").unwrap().contains("INTERNET"));
+        assert!(network_error_hint("Connection refused (os error 111)").unwrap().contains("localhost"));
+        assert!(network_error_hint("Network is unreachable (os error 101)").unwrap().contains("Wi-Fi"));
+        assert!(network_error_hint("operation timed out").unwrap().contains("time"));
+        assert_eq!(network_error_hint("something else"), None);
     }
 }

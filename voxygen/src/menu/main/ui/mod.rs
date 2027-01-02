@@ -29,7 +29,6 @@ use crate::settings::Settings;
 use common::assets::{AssetExt, Image, Ron};
 use rand::{rng, seq::IndexedRandom};
 use std::time::Duration;
-use tracing::warn;
 
 use super::DetailedInitializationStage;
 
@@ -708,15 +707,12 @@ impl Controls {
     }
 
     fn connection_error(&mut self, error: String) {
-        if matches!(&self.screen, Screen::Connecting { .. })
-            || matches!(&self.screen, Screen::Login { .. })
-        {
-            self.screen = Screen::Login {
-                screen: Box::default(),
-                error: Some(error),
-            }
-        } else {
-            warn!("connection_error invoked on unhandled screen!");
+        // Always show the message on the login screen. It used to be dropped
+        // when the player was on another menu screen (servers, worlds, credits).
+        tracing::warn!("Showing menu error: {error}");
+        self.screen = Screen::Login {
+            screen: Box::default(),
+            error: Some(error),
         }
     }
 

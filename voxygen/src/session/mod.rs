@@ -666,13 +666,37 @@ impl PlayState for SessionState {
         global_state.audio.stop_all_ambience();
         global_state.audio.stop_all_sfx();
         if was_singleplayer {
-            // The embedded server ticks on its own thread at 30 TPS. Give it time
-            // to handle the disconnect and save the character and world before the
-            // state (and server) are dropped.
+            // Wait for the embedded server to process the logout and for the
+            // database thread to confirm the save, with a time limit so a slow
+            // or stuck database cannot block the suspend callback forever.
+            const SAVE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
             let start = std::time::Instant::now();
-            while start.elapsed() < std::time::Duration::from_millis(1200) {
-                std::thread::sleep(std::time::Duration::from_millis(50));
+            let result = global_state
+                .singleplayer
+                .as_running()
+                .map(|s| s.save_and_wait(SAVE_TIMEOUT))
+                .unwrap_or(crate::singleplayer::SaveResult::Failed);
+            let ms = start.elapsed().as_millis();
+            let line = match result {
+                crate::singleplayer::SaveResult::Acknowledged => {
+                    format!("Android suspend: save acknowledged in {ms} ms")
+                },
+                crate::singleplayer::SaveResult::TimedOut => {
+                    format!(
+                        "Android suspend: save NOT acknowledged within {} s ({ms} ms elapsed)",
+                        SAVE_TIMEOUT.as_secs()
+                    )
+                },
+                crate::singleplayer::SaveResult::Failed => {
+                    format!("Android suspend: save failed after {ms} ms")
+                },
+            };
+            match result {
+                crate::singleplayer::SaveResult::Acknowledged => info!("{line}"),
+                crate::singleplayer::SaveResult::TimedOut
+                | crate::singleplayer::SaveResult::Failed => tracing::warn!("{line}"),
             }
+            crate::android::startup_log(&line);
         }
         was_singleplayer
     }

@@ -250,6 +250,9 @@ pub struct Settings {
     pub client_timeout: Duration,
     pub max_player_for_kill_broadcast: Option<usize>,
     pub calendar_mode: CalendarMode,
+    /// Cap for server thread pools (ECS/rayon). None means one thread per core.
+    #[serde(default)]
+    pub max_threads: Option<usize>,
 
     #[serde(default)]
     pub gameplay: GameplaySettings,
@@ -283,6 +286,7 @@ impl Default for Settings {
             calendar_mode: CalendarMode::Auto,
             client_timeout: Duration::from_secs(40),
             max_player_for_kill_broadcast: None,
+            max_threads: None,
             gameplay: GameplaySettings::default(),
             moderation: ModerationSettings::default(),
             world: WorldSettings::default(),

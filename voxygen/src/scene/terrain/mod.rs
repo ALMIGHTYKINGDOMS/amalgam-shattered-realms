@@ -1052,10 +1052,15 @@ impl<V: RectRasterableVol> Terrain<V> {
 
         // Limit ourselves to u16::MAX even if larger textures are supported.
         let max_texture_size = renderer.max_texture_size();
-        let meshing_cores = match num_cpus::get() as u64 {
-            n if n < 4 => 1,
-            n if n < 8 => n - 3,
-            n => n - 4,
+        let cores = num_cpus::get() as u64;
+        let meshing_cores = match crate::quality::current_thread_cap() {
+            // Phone presets: keep meshing to a small slice of the capped pool.
+            Some(cap) => cores.min(cap as u64).saturating_sub(1).clamp(1, 2),
+            None => match cores {
+                n if n < 4 => 1,
+                n if n < 8 => n - 3,
+                n => n - 4,
+            },
         };
 
         span!(guard, "Queue meshing from todo list");

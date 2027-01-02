@@ -326,3 +326,76 @@ pub fn system_insets() -> crate::hud_layout::Insets {
     });
     result.unwrap_or_default()
 }
+
+fn call_void_with_bool(name: &str, value: bool) -> bool {
+    with_activity(|env, activity| {
+        env.call_method(
+            &activity,
+            name,
+            "(Z)V",
+            &[jni::objects::JValue::Bool(if value { 1 } else { 0 })],
+        )
+        .ok()?;
+        Some(())
+    })
+    .is_some()
+}
+
+fn call_bool(name: &str) -> Option<bool> {
+    with_activity(|env, activity| {
+        env.call_method(&activity, name, "()Z", &[])
+            .ok()?
+            .z()
+            .ok()
+    })
+}
+
+/// Hide the status and gesture bars and draw into the cutout area. Re-read
+/// [`system_insets`] after this to get the safe-area values.
+pub fn set_immersive(on: bool) -> bool { call_void_with_bool("setImmersive", on) }
+
+/// Keep the screen awake while in game; clear in menus.
+pub fn set_keep_screen_on(on: bool) -> bool { call_void_with_bool("setKeepScreenOn", on) }
+
+/// Ask Android for audio focus (game usage).
+pub fn request_audio_focus() -> bool {
+    with_activity(|env, activity| {
+        env.call_method(&activity, "requestAudioFocus", "()V", &[]).ok()?;
+        Some(())
+    })
+    .is_some()
+}
+
+/// Give audio focus back so other apps can play.
+pub fn abandon_audio_focus() -> bool {
+    with_activity(|env, activity| {
+        env.call_method(&activity, "abandonAudioFocus", "()V", &[]).ok()?;
+        Some(())
+    })
+    .is_some()
+}
+
+/// True when another app (call, navigation, video) took audio focus away.
+pub fn audio_focus_lost() -> bool { call_bool("isAudioFocusLost").unwrap_or(false) }
+
+/// True once per Back press/gesture (predictive back callback on Android 13+).
+pub fn consume_back_pressed() -> bool { call_bool("consumeBackPressed").unwrap_or(false) }
+
+/// Called when the app comes to the foreground.
+pub fn on_resume() {
+    let immersive = set_immersive(true);
+    let focus = request_audio_focus();
+    startup_log(&format!(
+        "lifecycle: resume immersive={immersive} audio_focus={focus}"
+    ));
+    // Bars are hidden asynchronously; read safe-area insets again.
+    let _ = system_insets();
+}
+
+/// Called when the app goes to the background or is about to be suspended.
+pub fn on_pause() {
+    abandon_audio_focus();
+    set_keep_screen_on(false);
+    set_immersive(false);
+    startup_log("lifecycle: pause (audio focus released, screen flag cleared)");
+}

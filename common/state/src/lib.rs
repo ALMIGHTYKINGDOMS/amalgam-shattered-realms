@@ -6,4 +6,7 @@ mod special_areas;
 mod state;
 // TODO: breakup state module and remove glob
 pub use special_areas::*;
-pub use state::{BlockChange, BlockDiff, ScheduledBlockChange, State, TerrainChanges};
+pub use state::{
+    BlockChange, BlockDiff, ScheduledBlockChange, State, TerrainChanges, global_thread_cap,
+    set_global_thread_cap,
+};

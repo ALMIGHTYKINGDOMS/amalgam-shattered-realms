@@ -10,11 +10,11 @@ use server::{
 
 use std::{
     sync::{
-        Arc,
+        Arc, Condvar, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::runtime::Runtime;
 use tracing::{error, info, trace, warn};
@@ -23,6 +23,23 @@ mod singleplayer_world;
 pub use singleplayer_world::{SingleplayerWorld, SingleplayerWorlds};
 
 const TPS: u64 = 30;
+
+/// Result of waiting for the singleplayer character save on suspend.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum SaveResult {
+    /// The database thread confirmed that the save was written.
+    Acknowledged,
+    /// The time limit ran out before the save was confirmed.
+    TimedOut,
+    /// The save failed or the database reported an error.
+    Failed,
+}
+
+#[derive(Default)]
+struct SaveRequest {
+    pending: bool,
+    done: Option<bool>,
+}
 
 /// Used to start and stop the background thread running the server
 /// when in singleplayer mode.
@@ -33,6 +50,8 @@ pub struct Singleplayer {
     pub init_stage_receiver: Receiver<ServerInitStage>,
     // Wether the server is stopped or not
     paused: Arc<AtomicBool>,
+    /// Shared with the server thread: ask it to flush the save and report back.
+    save_request: Arc<(Mutex<SaveRequest>, Condvar)>,
 }
 
 impl Singleplayer {
@@ -42,6 +61,45 @@ impl Singleplayer {
     /// Pauses if true is passed and unpauses if false (Does nothing if in that
     /// state already)
     pub fn pause(&self, state: bool) { self.paused.store(state, Ordering::SeqCst); }
+
+    /// Ask the embedded server to flush pending character saves and wait until
+    /// the database thread confirms the write, or `timeout` runs out.
+    pub fn save_and_wait(&self, timeout: Duration) -> SaveResult {
+        let (lock, condvar) = &*self.save_request;
+        {
+            let mut req = lock.lock().unwrap_or_else(|e| e.into_inner());
+            req.pending = true;
+            req.done = None;
+        }
+        condvar.notify_all();
+        let deadline = Instant::now() + timeout;
+        let mut req = lock.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if let Some(ok) = req.done {
+                return if ok {
+                    SaveResult::Acknowledged
+                } else {
+                    SaveResult::Failed
+                };
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                req.pending = false;
+                return SaveResult::TimedOut;
+            }
+            let (guard, _) = condvar
+                .wait_timeout(req, remaining)
+                .unwrap_or_else(|e| e.into_inner());
+            req = guard;
+        }
+    }
+}
+
+fn finish_save(save_request: &(Mutex<SaveRequest>, Condvar), ok: bool) {
+    let mut req = save_request.0.lock().unwrap_or_else(|e| e.into_inner());
+    req.pending = false;
+    req.done = Some(ok);
+    save_request.1.notify_all();
 }
 
 impl Drop for Singleplayer {
@@ -80,6 +138,7 @@ impl SingleplayerState {
             let server_data_dir = world.path.clone();
 
             let mut settings = server::Settings::singleplayer(&server_data_dir);
+            settings.max_threads = crate::quality::current_thread_cap();
             let mut editable_settings = server::EditableSettings::singleplayer(&server_data_dir);
 
             let i18n = i18n.read();
@@ -131,6 +190,11 @@ impl SingleplayerState {
 
             let paused = Arc::new(AtomicBool::new(false));
             let paused1 = Arc::clone(&paused);
+            let save_request = Arc::new((
+                Mutex::new(SaveRequest::default()),
+                Condvar::new(),
+            ));
+            let save_request1 = Arc::clone(&save_request);
 
             let (result_sender, result_receiver) = bounded(1);
 
@@ -162,7 +226,9 @@ impl SingleplayerState {
                              Stopping Server"
                         ),
                         (Ok(()), None) => (),
-                        (Ok(()), Some(server)) => run_server(server, stop_server_r, paused1),
+                        (Ok(()), Some(server)) => {
+                            run_server(server, stop_server_r, paused1, save_request1)
+                        },
                     }
 
                     trace!("ending singleplayer server thread");
@@ -175,6 +241,7 @@ impl SingleplayerState {
                 init_stage_receiver: server_stage_rx,
                 receiver: result_receiver,
                 paused,
+                save_request,
             });
         } else {
             error!("SingleplayerState::run was called, but singleplayer is already running!");
@@ -192,7 +259,12 @@ impl SingleplayerState {
     pub fn is_running(&self) -> bool { matches!(self, SingleplayerState::Running(_)) }
 }
 
-fn run_server(mut server: Server, stop_server_r: Receiver<()>, paused: Arc<AtomicBool>) {
+fn run_server(
+    mut server: Server,
+    stop_server_r: Receiver<()>,
+    paused: Arc<AtomicBool>,
+    save_request: Arc<(Mutex<SaveRequest>, Condvar)>,
+) {
     info!("Starting server-cli...");
 
     // Set up an fps clock
@@ -209,8 +281,18 @@ fn run_server(mut server: Server, stop_server_r: Receiver<()>, paused: Arc<Atomi
         // Wait for the next tick.
         clock.tick();
 
-        // Skip updating the server if it's paused
-        if paused.load(Ordering::SeqCst) && server.number_of_players() < 2 {
+        let save_pending = save_request
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending;
+
+        // Skip updating the server if it's paused, but never skip while a save
+        // request is pending: the logout must be processed to save the player.
+        if paused.load(Ordering::SeqCst)
+            && !save_pending
+            && server.number_of_players() < 2
+        {
             continue;
         } else if server.number_of_players() > 1 {
             paused.store(false, Ordering::SeqCst);
@@ -230,5 +312,16 @@ fn run_server(mut server: Server, stop_server_r: Receiver<()>, paused: Arc<Atomi
 
         // Clean up the server after a tick.
         server.cleanup();
+
+        // Save acknowledgement: when the app is suspending, wait for the logout
+        // to be handled and the database write to finish, then report back.
+        if save_pending {
+            match server.flush_character_saves(Duration::from_millis(250)) {
+                Ok(true) => finish_save(&save_request, true),
+                // Client still connected: tick again and retry.
+                Ok(false) => {},
+                Err(()) => finish_save(&save_request, false),
+            }
+        }
     }
 }

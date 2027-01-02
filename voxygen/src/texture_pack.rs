@@ -363,18 +363,29 @@ pub fn build_overworld_atlas_images(
         Ok(padded)
     };
 
-    // Build all layers in parallel on every available CPU core.
+    // Build all layers in parallel. Phone presets cap the worker threads.
     use rayon::prelude::*;
-    let tiles: Result<Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, String> = pack
-        .layers
-        .par_iter()
-        .map(|layer| {
-            let albedo = load_tile(&layer.albedo, 0, "albedo", &layer.id)?;
-            let normal = load_tile(&layer.normal, 1, "normal", &layer.id)?;
-            let roughness = load_tile(&layer.roughness, 2, "roughness", &layer.id)?;
-            Ok((albedo, normal, roughness))
-        })
-        .collect();
+    let build_tiles = || {
+        let tiles: Result<Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, String> = pack
+            .layers
+            .par_iter()
+            .map(|layer| {
+                let albedo = load_tile(&layer.albedo, 0, "albedo", &layer.id)?;
+                let normal = load_tile(&layer.normal, 1, "normal", &layer.id)?;
+                let roughness = load_tile(&layer.roughness, 2, "roughness", &layer.id)?;
+                Ok((albedo, normal, roughness))
+            })
+            .collect();
+        tiles
+    };
+    let tiles = match crate::quality::current_thread_cap() {
+        Some(cap) => rayon::ThreadPoolBuilder::new()
+            .num_threads(cap)
+            .build()
+            .map(|pool| pool.install(build_tiles))
+            .unwrap_or_else(|_| build_tiles()),
+        None => build_tiles(),
+    };
     let tiles = tiles?;
 
     let mut albedo = image::RgbaImage::new(width, height);

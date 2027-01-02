@@ -174,9 +174,9 @@ fn early_draw(
 }
 
 /// Run one graphics backend attempt on a worker thread with a hard time
-/// limit. Used for Vulkan: a hung driver cannot block start-up, because after
-/// the limit we stop waiting and fall back to OpenGL ES. The worker thread is
-/// left detached if it times out.
+/// limit. Used for both GLES and Vulkan: a hung driver cannot block start-up,
+/// because after the limit we stop waiting and try the next backend. The worker
+/// thread is left detached if it times out.
 #[cfg(target_os = "android")]
 fn try_with_timeout<F>(
     timeout: std::time::Duration,
@@ -187,31 +187,46 @@ where
 {
     let (tx, rx) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("vulkan-attempt".into())
+        .name("gpu-attempt".into())
         .spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
             let _ = tx.send(result);
         });
     if spawned.is_err() {
         return Ok(Err(RenderError::CustomError(
-            "could not start Vulkan attempt thread".into(),
+            "could not start graphics attempt thread".into(),
         )));
     }
     match rx.recv_timeout(timeout) {
         Ok(Ok(result)) => Ok(result),
         Ok(Err(_)) => Ok(Err(RenderError::CustomError(
-            "Vulkan backend panicked during startup".into(),
+            "graphics backend panicked during startup".into(),
         ))),
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(()),
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Err(RenderError::CustomError(
-            "Vulkan attempt ended without a result".into(),
+            "graphics attempt ended without a result".into(),
         ))),
     }
+}
+
+/// Pick an sRGB surface format when the adapter offers one, instead of blindly
+/// taking the first format (which may be non-sRGB or in a different order on
+/// each driver). Falls back to the first supported format.
+pub(crate) fn choose_surface_format(
+    formats: &[wgpu::TextureFormat],
+) -> Option<wgpu::TextureFormat> {
+    use wgpu::TextureFormat as F;
+    [F::Bgra8UnormSrgb, F::Rgba8UnormSrgb]
+        .into_iter()
+        .find(|f| formats.contains(f))
+        .or_else(|| formats.first().copied())
 }
 
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
+    /// Fatal wgpu device error reported since creation, if any.
+    gpu_error: Arc<std::sync::Mutex<Option<String>>>,
     surface: wgpu::Surface<'static>,
     surface_config: wgpu::SurfaceConfiguration,
 
@@ -299,16 +314,29 @@ impl Renderer {
             safe.point_glow = 0.0;
             safe.upscale_mode = UpscaleMode { factor: 0.5 };
             // OpenGL ES first (works on every Adreno 600 driver): try the
-            // settings mode, then the lowest mode.
+            // settings mode, then the lowest mode. Each attempt runs on a worker
+            // thread with a hard time limit so a hung GLES driver cannot freeze
+            // start-up and the Vulkan fallback still runs.
+            const GL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
             let mut last_err = None;
             for (attempt_mode, label) in [(&mode, "settings"), (&safe, "lowest")] {
-                crate::android::startup_log(&format!("graphics: trying gl backend (mode {label})"));
+                crate::android::startup_log(&format!(
+                    "graphics: trying gl backend (mode {label}), time limit 15 s"
+                ));
                 let t = crate::android::step_begin("graphics: opengl es start attempt");
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    Self::new_inner(Arc::clone(&window), attempt_mode.clone(), runtime, Some("gl"))
-                }));
+                let win = Arc::clone(&window);
+                let mode_clone = attempt_mode.clone();
+                let attempt = try_with_timeout(GL_TIMEOUT, move || {
+                    let rt = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|err| {
+                            RenderError::CustomError(format!("tokio runtime failed: {err}"))
+                        })?;
+                    Self::new_inner(win, mode_clone, &rt, Some("gl"))
+                });
                 crate::android::step_end("graphics: opengl es start attempt", t);
-                match result {
+                match attempt {
                     Ok(Ok(renderer)) => {
                         crate::android::startup_log("graphics: started with gl backend");
                         return Ok(renderer);
@@ -317,9 +345,9 @@ impl Renderer {
                         crate::android::startup_log(&format!("graphics: gl backend failed: {err:?}"));
                         last_err = Some(err);
                     },
-                    Err(_) => {
+                    Err(()) => {
                         crate::android::startup_log(
-                            "graphics: gl backend panicked during startup",
+                            "graphics: gl attempt timed out after 15 s, trying next backend",
                         );
                     },
                 }
@@ -421,9 +449,9 @@ impl Renderer {
         ));
 
         let t_surface = st_begin("graphics: create surface");
-        let surface = instance
-            .create_surface(window)
-            .expect("Failed to create a surface");
+        let surface = instance.create_surface(window).map_err(|err| {
+            RenderError::CustomError(format!("Failed to create a surface: {err}"))
+        })?;
         st_end("graphics: create surface", t_surface);
 
         let t_adapters = st_begin("graphics: list gpu adapters");
@@ -581,20 +609,32 @@ impl Renderer {
                 },
                 required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
+                memory_hints: if cfg!(target_os = "android") {
+                    wgpu::MemoryHints::MemoryUsage
+                } else {
+                    wgpu::MemoryHints::Performance
+                },
                 trace: wgpu::Trace::Off,
             }))?;
         st_end("graphics: create gpu device", t_device);
 
-        // Set error handler for wgpu errors
-        // This is better for use than their default because it includes the error in
-        // the panic message
+        // Set error handler for wgpu errors. It logs and records the error
+        // instead of panicking: the render loop checks device_error() and shows
+        // a readable failed screen.
+        let gpu_error: Arc<std::sync::Mutex<Option<String>>> =
+            Arc::new(std::sync::Mutex::new(None));
+        let gpu_error_handler = Arc::clone(&gpu_error);
+        let gpu_name = info.name.clone();
         device.on_uncaptured_error(Arc::new(move |error| {
-            error!("{}", &error);
-            panic!(
-                "wgpu error (handling all wgpu errors as fatal):\n{:?}\n{:?}",
-                error, info,
-            );
+            let text = format!("{error:?} (adapter: {gpu_name})");
+            error!("wgpu error (logged, not fatal): {text}");
+            if let Ok(mut slot) = gpu_error_handler.lock()
+                && slot.is_none()
+            {
+                *slot = Some(text.clone());
+            }
+            #[cfg(target_os = "android")]
+            crate::android::startup_log(&format!("wgpu uncaptured error: {text}"));
         }));
 
         let profiler_features_enabled = device
@@ -611,7 +651,9 @@ impl Renderer {
 
         let t_caps = st_begin("graphics: choose surface format");
         let surface_capabilities = surface.get_capabilities(&adapter);
-        let format = surface_capabilities.formats[0];
+        let format = choose_surface_format(&surface_capabilities.formats).ok_or_else(|| {
+            RenderError::CustomError("The window surface has no usable texture format".into())
+        })?;
         info!("Using {:?} as the surface format", format);
         #[cfg(target_os = "android")]
         crate::android::startup_log(&format!(
@@ -636,13 +678,37 @@ impl Renderer {
                     .present_modes
                     .iter()
                     .find(|mode| PresentMode::try_from(**mode).is_ok())
-                    .expect("There should never be no supported present modes")
+                    .ok_or_else(|| {
+                        RenderError::CustomError(
+                            "The window surface has no supported present mode".into(),
+                        )
+                    })?
             },
             alpha_mode: wgpu::CompositeAlphaMode::Opaque,
             view_formats: Vec::new(),
         };
 
-        let supported_internal_formats = [wgpu::TextureFormat::Rgba16Float, format];
+        // On Android prefer an 8-bit sRGB target (half the memory and bandwidth of
+        // Rgba16Float). Desktop keeps Rgba16Float first.
+        let mut supported_internal_formats: Vec<wgpu::TextureFormat> = Vec::new();
+        let candidates = if cfg!(target_os = "android") {
+            [
+                wgpu::TextureFormat::Rgba8UnormSrgb,
+                format,
+                wgpu::TextureFormat::Rgba16Float,
+            ]
+        } else {
+            [
+                wgpu::TextureFormat::Rgba16Float,
+                format,
+                wgpu::TextureFormat::Rgba16Float,
+            ]
+        };
+        for candidate in candidates {
+            if !supported_internal_formats.contains(&candidate) {
+                supported_internal_formats.push(candidate);
+            }
+        }
         let intermediate_format = supported_internal_formats
             .into_iter()
             .find(|format| {
@@ -670,9 +736,9 @@ impl Renderer {
 
                 usage_ok && flags_ok
             })
-            // This should be unreachable as the surface format should always support the
-            // needed capabilities
-            .expect("No supported intermediate format");
+            .ok_or_else(|| {
+                RenderError::CustomError("No supported intermediate texture format".into())
+            })?;
         info!("Using {:?} as the intermediate format", intermediate_format);
 
         st_end("graphics: choose surface format", t_caps);
@@ -989,6 +1055,7 @@ impl Renderer {
         Ok(Self {
             device,
             queue,
+            gpu_error,
             surface,
             surface_config,
 
@@ -1039,6 +1106,15 @@ impl Renderer {
 
     /// Get the graphics backend being used.
     pub fn graphics_backend(&self) -> wgpu::Backend { self.graphics_backend }
+
+    /// First fatal wgpu device error reported since startup, if any. The render
+    /// loop uses this to show a readable failed screen instead of panicking.
+    pub fn device_error(&self) -> Option<String> {
+        self.gpu_error
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
+    }
 
     /// Whether this device supports clamp-to-border samplers (some GLES devices do not).
     pub fn supports_clamp_to_border(&self) -> bool {
@@ -2087,4 +2163,24 @@ pub enum CullingMode {
     /// We only need to render shallow (i.e: in the overlapping region) and deep
     /// elements of the structure
     Underground,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choose_surface_format;
+    use wgpu::TextureFormat as F;
+
+    #[test]
+    fn picks_srgb_surface_format() {
+        assert_eq!(
+            choose_surface_format(&[F::Rgba8Unorm, F::Rgba8UnormSrgb]),
+            Some(F::Rgba8UnormSrgb)
+        );
+        assert_eq!(
+            choose_surface_format(&[F::Rgba8UnormSrgb, F::Bgra8UnormSrgb]),
+            Some(F::Bgra8UnormSrgb)
+        );
+        assert_eq!(choose_surface_format(&[F::Rgba8Unorm]), Some(F::Rgba8Unorm));
+        assert_eq!(choose_surface_format(&[]), None);
+    }
 }
