@@ -361,6 +361,57 @@ Results:
 
 ---
 
+## 8. Round 5: release 0.1.1 and download page
+
+### 8.1 Version
+
+- Android Gradle: `versionCode 2`, `versionName '0.1.1'`.
+- `common::brand::ENGINE_VERSION` is `0.1.1`. On Android only, `DISPLAY_VERSION` now equals `ENGINE_VERSION`, so the title screen and the boot log show `0.1.1` (desktop keeps the git hash/date string).
+
+### 8.2 Phone fixes
+
+- **Touch labels** (`voxygen/src/touch.rs`): each top-level button now draws a small white 5x7 pixel-font label: `ATK`, `JMP`, `USE`, `SLOT`, `MENU`. The old hotbar tick marks are gone.
+- **Automatic character select after resume**: fixed the resume flow. `MainMenuState::enter` used to clear the resumed singleplayer server before login. A `GlobalState::android_resume_pending` flag now keeps it alive; once the character selection state opens, `android_auto_character` picks the saved profile character (or the first character) and requests it automatically. If no character exists, the normal character screen remains.
+- **Small-screen scaling**: Android default `interface.ui_scale` is now `RelativeToWindow(1280x720)` instead of `RelativeToWindow(1920x1080)`, so text and menu widgets are about 1.5x larger on a 1080p phone screen. Desktop default is unchanged. This is a default only for new settings; an existing saved `settings.ron` keeps its value.
+- Desktop dev check (`cargo check -p veloren-voxygen --bin amalgam --no-default-features --features singleplayer,simd`) passes after the changes.
+
+### 8.3 Release APK and build
+
+- Android release native build: `cargo ndk -t arm64-v8a -P 26 -o voxygen/android/app/src/main/jniLibs build --profile android-release -p amalgam-android` -> exit 0 in 9m 54s. `libamalgam.so` 66,872,624 bytes, stripped.
+- Gradle: `gradle --no-daemon assembleRelease` -> BUILD SUCCESSFUL.
+- APK: `voxygen/android/app/build/outputs/apk/release/app-release.apk`
+  - size **539,307,654 bytes (515 MiB)**
+  - sha256 `2d9f8b3dbe14704cdba2ef55b92d385e0723754ad6fd1cf09ff52f89a03b9cc0`
+  - `aapt2 dump badging`: package `com.amalgam.shatteredrealms`, versionCode 2, versionName `0.1.1`, minSdk 26, targetSdk 36, activity `android.app.NativeActivity`.
+  - `unzip -v`: `lib/arm64-v8a/libamalgam.so` 66,872,624 bytes (Stored); `assets/assets.zip` 471,692,349 bytes (Stored).
+  - Signed with the debug key (APK Signature Scheme v2).
+
+### 8.4 GitHub release
+
+- Repository: `ALMIGHTYKINGDOMS/amalgam-shattered-realms`
+- Release and tag: `amalgam-android-v0.1.1-s1`
+- Page: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/tag/amalgam-android-v0.1.1-s1`
+- Asset URL: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s1/app-release.apk`
+- Release notes: first phone build; touch controls; singleplayer only; 515 MiB; needs a good download.
+
+### 8.5 Cloudflare Pages download page
+
+- Project: `amalgam-shattered-realms` (account `eb8d5d08b1a788d8ac8b8a4254b016ce`), production deployment `f75bbbfa-ba14-49dd-847d-fe998b060a1e`.
+- Live link: `https://amalgam-shattered-realms.pages.dev/`
+- Source file: `docs/amalgam/android-site/index.html`
+- Content: title, credit only CommanderDavid, one phone download button to the GitHub release asset, size, version, sha256 and the phone test steps.
+- Checked with curl: HTTP 200, 3117 bytes, contains the download button, credit and sha256.
+
+### 8.6 Still open
+
+- **No phone test yet.** Touch labels, resume/auto-character-select, scaling, audio and graphics are still unverified on a device.
+- Server login and online play remain on `localhost` and are not usable on the phone.
+- APK is still 515 MiB (no download-on-first-run).
+- No on-screen text input / IME keyboard or touch button size settings.
+- No Android audio focus requests.
+
+---
+
 ## 7. What is next
 
 1. Install `app-release.apk` on the phone, test touch gameplay/menus, pause/resume, sound and read logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
