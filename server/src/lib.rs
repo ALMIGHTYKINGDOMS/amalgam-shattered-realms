@@ -19,6 +19,7 @@ pub mod error;
 pub mod events;
 pub mod input;
 pub mod kingdom;
+pub mod living_world_r8;
 pub mod quest;
 pub mod location;
 pub mod lod;

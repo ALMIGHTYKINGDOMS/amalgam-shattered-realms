@@ -1,0 +1,41 @@
+// Draft schema note for the local simulation log and opt-in upload.
+// This is a reference data file; the runtime log itself is JSONL.
+(
+    schema_version: 1,
+    log_file: "living/simlog.jsonl",
+    consent_file: "living/upload_consent.ron",
+    queue_dir: "living/upload_queue",
+    rotation: (
+        max_file_mb: 32,
+        keep_files: 3,
+    ),
+    default_mode: LocalOnly,
+    upload: (
+        requires_opt_in: true,
+        requires_online: true,
+        preview_before_upload: true,
+        allow_raw_events_default: false,
+        max_raw_events_per_batch: 500,
+        max_queue_mb: 10,
+        install_hash_rotate_days: 90,
+        uploads_save_files: false,
+        uploads_chat_text: false,
+        uploads_voice_audio: false,
+        uploads_player_names: false,
+        uploads_account_ids: false,
+    ),
+    event_kinds: [
+        "trade",
+        "invention",
+        "taught",
+        "birth",
+        "marriage",
+        "death",
+        "inheritance",
+        "price_point",
+        "mood_shift",
+        "era_changed",
+        "research",
+        "balance_reject",
+    ],
+)

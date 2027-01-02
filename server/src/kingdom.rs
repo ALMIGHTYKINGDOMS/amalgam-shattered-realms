@@ -12,6 +12,12 @@ use std::{
 use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     comp::{ChatType, Content, Energy, Health, HealthChange, Inventory, Player},
+    nobility::{
+        CourtDecision, CourtReport, CrimeKind, CrimeReport, District, DistrictFeud, DistrictMapView,
+        FestivalDay, Guild, GuildTrade, JailTerm, MAX_DISTRICT_TAX_RATE, MAX_NOBLE_TITLE_LEN, Noble,
+        NobleRank, Retinue, WorkPriority, FEUD_DURATION_DAYS, FEUD_PEACE_COST_COINS,
+        FESTIVAL_COST_COINS, FESTIVAL_MARKET_BONUS_PERCENT, FESTIVAL_STALL_BONUS_PERCENT,
+    },
     kingdom::{
         ArmyPhase, BuildCancelReport, BuildJob, BuildJobKind, BuildingKind, BuildingUpgradeReport,
         ClaimDefense, ClaimError, ContractKind, DiplomacyState, DiplomacyView, DramaReport,
@@ -32,10 +38,19 @@ use vek::Vec3;
 
 use crate::client::Client;
 
-/// Find the enchantment stored on the first equipped enchanted item.
+/// Result of paying coins from the treasury to end a district feud.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FeudPeaceReport {
+    pub feud: DistrictFeud,
+    pub cost_coins: u64,
+}
+
+/// Find the enchantment stored on the first enchanted item in an inventory.
 pub fn kingdom_enchantment_in_inventory(inventory: &Inventory) -> Option<String> {
     inventory
-        .equipped_items()
+        .slots()
+        .filter_map(|slot| slot.as_ref())
+        .chain(inventory.equipped_items())
         .find_map(|item| item.kingdom_enchantment().map(str::to_string))
 }
 
@@ -203,6 +218,8 @@ pub struct TradeCaravan {
     pub goods_amount: u32,
     pub initial_goods: u32,
     pub payout_coins: u64,
+    /// Toll paid by the arriving caravan to the source kingdom.
+    pub toll_coins: u64,
     pub raided: bool,
     pub entity_uid: Option<Uid>,
     pub departed_day: u64,
@@ -424,8 +441,11 @@ impl KingdomManager {
                         let mut contracts_changed = false;
                         for kingdom in &mut manager.kingdoms {
                             let before = kingdom.contracts.len();
+                            let had_districts = !kingdom.districts.is_empty();
                             kingdom.ensure_contract_board(&config);
-                            contracts_changed |= kingdom.contracts.len() != before;
+                            kingdom.ensure_districts();
+                            contracts_changed |= kingdom.contracts.len() != before
+                                || had_districts != !kingdom.districts.is_empty();
                         }
                         if contracts_changed {
                             manager.save_best_effort();
@@ -727,6 +747,7 @@ impl KingdomManager {
                         pact.kingdom_a_name.clone()
                     },
                     next_caravan_day: pact.next_caravan_day,
+                    toll_coins: pact.toll_coins,
                     goods_item: self.config.trade_goods_item.clone(),
                     goods_amount: self.config.trade_goods_amount,
                     payout_coins: self.config.caravan_payout_coins,
@@ -895,6 +916,7 @@ impl KingdomManager {
             kingdom_b_name: offer.to_name.clone(),
             signed_day: day,
             next_caravan_day: day.saturating_add(self.config.caravan_interval_days.max(1)),
+            toll_coins: 5,
         };
         self.trade_pacts.push(pact.clone());
         if let Some(kingdom) = self.kingdom_by_id_mut(offer.from_id) {
@@ -1350,6 +1372,7 @@ impl KingdomManager {
                 goods_amount: config.trade_goods_amount,
                 initial_goods: config.trade_goods_amount,
                 payout_coins: config.caravan_payout_coins,
+                toll_coins: pact.toll_coins,
                 raided: false,
                 entity_uid: None,
                 departed_day: day,
@@ -1386,12 +1409,13 @@ impl KingdomManager {
             .kingdom_by_id(caravan.kingdom_b)
             .map(|kingdom| kingdom.name.clone())
             .unwrap_or_default();
-        for (id, partner) in [
-            (caravan.kingdom_a, name_b.clone()),
-            (caravan.kingdom_b, name_a.clone()),
+        let toll = caravan.toll_coins.min(caravan.payout_coins);
+        for (id, partner, delta) in [
+            (caravan.kingdom_a, name_b.clone(), caravan.payout_coins.saturating_add(toll)),
+            (caravan.kingdom_b, name_a.clone(), caravan.payout_coins.saturating_sub(toll)),
         ] {
             if let Some(kingdom) = self.kingdom_by_id_mut(id) {
-                kingdom.treasury = kingdom.treasury.saturating_add(caravan.payout_coins);
+                kingdom.treasury = kingdom.treasury.saturating_add(delta);
                 kingdom.push_log(day, KingdomLogKind::CaravanArrived, partner);
                 let _ = kingdom.recompute_level(&config);
             }
@@ -1594,7 +1618,7 @@ impl KingdomManager {
     ) -> Result<Kingdom, ClaimError> {
         let half_extent = self.validate_new_claim(owner, center, requested_half_extent)?;
         let name = format!("{owner_alias}'s Kingdom");
-        let kingdom = Kingdom::new(
+        let mut kingdom = Kingdom::new(
             Uuid::new_v4(),
             name,
             owner,
@@ -1602,6 +1626,7 @@ impl KingdomManager {
             LandClaim::new(center, half_extent),
             day,
         );
+        kingdom.ensure_districts();
         self.kingdoms.push(kingdom.clone());
         if let Err(error) = self.save() {
             self.kingdoms.pop();
@@ -1644,6 +1669,7 @@ impl KingdomManager {
         );
         kingdom.capital = Some(center);
         kingdom.ensure_contract_board(&config);
+        kingdom.ensure_districts();
         let _ = kingdom.recompute_level(&config);
         let kingdom_id = kingdom.id;
         self.kingdoms.push(kingdom);
@@ -2680,6 +2706,725 @@ impl KingdomManager {
         })
     }
 
+    /// Pay coins from the kingdom treasury to a district noble. Coins stay conserved.
+    pub fn pay_noble(&mut self, actor: Uuid, district_id: u32, coins: u64) -> Result<Noble, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if kingdom.treasury < coins {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let result = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.district_id == district_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            kingdom.treasury = kingdom.treasury.saturating_sub(coins);
+            noble.coins = noble.coins.saturating_add(coins);
+            noble.clone()
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save noble payment: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(result)
+    }
+
+    /// Invite a guild master for a trade and update the guild master name.
+    pub fn invite_guild(
+        &mut self,
+        actor: Uuid,
+        trade: GuildTrade,
+        master_name: &str,
+    ) -> Result<Guild, ClaimError> {
+        let name = master_name.trim();
+        if name.is_empty() {
+            return Err(ClaimError::InvalidName);
+        }
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let guild = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            kingdom.ensure_guilds();
+            let guild = kingdom
+                .guilds
+                .iter_mut()
+                .find(|guild| guild.trade == trade)
+                .ok_or(ClaimError::TargetUnavailable)?;
+            guild.master_name = name.to_string();
+            guild.clone()
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save guild invite: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(guild)
+    }
+
+    /// Sign a trade pact directly with a nearby kingdom.
+    pub fn sign_trade_pact(&mut self, actor: Uuid, target_id: Uuid, day: u64) -> Result<TradePact, ClaimError> {
+        let (from_id, from_name, target_name) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !matches!(
+                kingdom.role_of(actor),
+                Some(KingdomRole::Owner | KingdomRole::Officer)
+            ) {
+                return Err(ClaimError::NotOwner);
+            }
+            let target = self
+                .kingdom_by_id(target_id)
+                .ok_or(ClaimError::TradeUnavailable)?;
+            if target.id == kingdom.id || self.war_between(kingdom.id, target.id).is_some() {
+                return Err(ClaimError::TradeUnavailable);
+            }
+            if Self::min_claim_gap(kingdom, target) > self.config.trade_range {
+                return Err(ClaimError::TradeUnavailable);
+            }
+            if self.trade_pacts.iter().any(|pact| {
+                (pact.kingdom_a == kingdom.id && pact.kingdom_b == target.id)
+                    || (pact.kingdom_a == target.id && pact.kingdom_b == kingdom.id)
+            }) {
+                return Err(ClaimError::TradeAlreadyExists);
+            }
+            (kingdom.id, kingdom.name.clone(), target.name.clone())
+        };
+        let pact = TradePact {
+            id: Uuid::new_v4(),
+            kingdom_a: from_id,
+            kingdom_a_name: from_name.clone(),
+            kingdom_b: target_id,
+            kingdom_b_name: target_name.clone(),
+            signed_day: day,
+            next_caravan_day: day.saturating_add(self.config.caravan_interval_days.max(1)),
+            toll_coins: 5,
+        };
+        self.trade_pacts.push(pact.clone());
+        if let Some(kingdom) = self.kingdom_by_id_mut(from_id) {
+            kingdom.push_log(day, KingdomLogKind::TradePactSigned, target_name.clone());
+        }
+        if let Some(kingdom) = self.kingdom_by_id_mut(target_id) {
+            kingdom.push_log(day, KingdomLogKind::TradePactSigned, from_name.clone());
+        }
+        self.trade_offers.retain(|offer| {
+            !((offer.from_id == from_id && offer.to_id == target_id)
+                || (offer.from_id == target_id && offer.to_id == from_id))
+        });
+        if let Err(error) = self.save() {
+            warn!("Could not save signed trade pact: {error}");
+            self.trade_pacts.retain(|existing| existing.id != pact.id);
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(pact)
+    }
+
+    /// Ensure district castles, jails and active festival blocks are queued.
+    pub fn queue_world_structures(&mut self, day: u64) {
+        for kingdom in &mut self.kingdoms {
+            kingdom.ensure_districts();
+            kingdom.queue_festival_blocks(day);
+        }
+    }
+
+    /// A noble pays for a festival day: decorations, a market bonus and
+    /// villagers gathering in the district.
+    pub fn hold_noble_festival(
+        &mut self,
+        actor: Uuid,
+        district_id: u32,
+        day: u64,
+    ) -> Result<FestivalReport, ClaimError> {
+        let config = self.config.clone();
+        let (kingdom_id, noble_id, center) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            let noble = kingdom
+                .nobles
+                .iter()
+                .find(|noble| noble.district_id == district_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            if noble.coins < FESTIVAL_COST_COINS {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            let center = kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == district_id)
+                .ok_or(ClaimError::UnknownDistrict)?
+                .center;
+            (kingdom.id, noble.id, center)
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.id == noble_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            noble.coins = noble.coins.saturating_sub(FESTIVAL_COST_COINS);
+            kingdom.festivals.push(FestivalDay {
+                day,
+                district_id,
+                noble_id,
+                cost_coins: FESTIVAL_COST_COINS,
+                decorations: true,
+                market_bonus_percent: FESTIVAL_MARKET_BONUS_PERCENT,
+                stall_bonus_percent: FESTIVAL_STALL_BONUS_PERCENT,
+                music_pos: Some(center),
+            });
+            kingdom.festival_boost_until = day;
+            kingdom.festival_market_bonus_percent = FESTIVAL_MARKET_BONUS_PERCENT;
+            kingdom.festival_stall_bonus_percent = FESTIVAL_STALL_BONUS_PERCENT;
+            kingdom.end_feuds_involving(district_id, day);
+            if let Some(district) = kingdom.districts.iter_mut().find(|d| d.id == district_id) {
+                district.happiness = (district.happiness + 15).clamp(0, 100);
+            }
+            kingdom.push_log(day, KingdomLogKind::FestivalHeld, kingdom.name.clone());
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save noble festival: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::Plain(format!(
+                "Town crier: A festival starts in district {district_id}! Stalls give +{FESTIVAL_STALL_BONUS_PERCENT}% trade today and music plays at the square."
+            )),
+        );
+        Ok(FestivalReport {
+            boost: config.festival_boost.max(FESTIVAL_MARKET_BONUS_PERCENT),
+            until_day: day,
+            settlers: 0,
+            cost_coins: FESTIVAL_COST_COINS,
+        })
+    }
+
+    /// Report an overworld crime at a world position. The kingdom that owns
+    /// the claim and the nearest district respond. No ruler permission is needed.
+    pub fn report_overworld_crime(
+        &mut self,
+        pos: Vec3<f32>,
+        kind: CrimeKind,
+        offender_name: &str,
+        offender_uuid: Option<Uuid>,
+        day: u64,
+    ) -> Option<CrimeReport> {
+        let ipos = pos.map(|e| e.floor() as i32);
+        let (owner, district_id) = self.kingdoms.iter().find_map(|kingdom| {
+            if !kingdom.contains_claim(ipos) {
+                return None;
+            }
+            let district = kingdom.districts.iter().min_by_key(|district| {
+                let dx = i64::from(district.center.x - ipos.x);
+                let dy = i64::from(district.center.y - ipos.y);
+                dx * dx + dy * dy
+            })?;
+            Some((kingdom.owner, district.id))
+        })?;
+        let report = self
+            .report_crime(owner, district_id, kind, offender_name, day)
+            .ok()?;
+        let mut updated = false;
+        if let Some(jail_id) = report.jail_id
+            && let Some(kingdom_id) = self.kingdom_of(owner).map(|kingdom| kingdom.id)
+            && let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id)
+            && let Some(jail) = kingdom.jails.iter_mut().find(|jail| jail.id == jail_id)
+        {
+            jail.offender_pos = Some(ipos);
+            jail.offender_uuid = offender_uuid;
+            updated = true;
+        }
+        if updated {
+            self.save_best_effort();
+        }
+        Some(report)
+    }
+
+    /// Corrupt the noble of the district at a world position. Crime rises at
+    /// once and the noble's corrupt trait lowers next-day district output.
+    pub fn corrupt_district(&mut self, pos: Vec3<f32>, day: u64) -> Option<u32> {
+        let ipos = pos.map(|e| e.floor() as i32);
+        let (kingdom_id, district_id) = self.kingdoms.iter().find_map(|kingdom| {
+            if !kingdom.contains_claim(ipos) {
+                return None;
+            }
+            let district = kingdom.districts.iter().min_by_key(|district| {
+                let dx = i64::from(district.center.x - ipos.x);
+                let dy = i64::from(district.center.y - ipos.y);
+                dx * dx + dy * dy
+            })?;
+            Some((kingdom.id, district.id))
+        })?;
+        let old = self.kingdom_by_id(kingdom_id)?.clone();
+        let crime = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id)?;
+            let crime = {
+                let district = kingdom
+                    .districts
+                    .iter_mut()
+                    .find(|district| district.id == district_id)?;
+                district.crime = (district.crime + 12).clamp(0, 100);
+                district.record_crime_event(CrimeKind::Theft);
+                district.crime
+            };
+            if let Some(noble) = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.district_id == district_id)
+            {
+                noble.traits.corrupt = true;
+                noble.note_crime(day);
+            }
+            kingdom.push_log(day, KingdomLogKind::ClaimAttacked, format!("corrupt noble district {district_id}"));
+            crime
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save corrupted district: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return None;
+        }
+        Some(crime as u32)
+    }
+
+    /// A crime is reported in a district. The guard responds, crime rises,
+    /// and the offender is held in jail for a number of days.
+    pub fn report_crime(
+        &mut self,
+        actor: Uuid,
+        district_id: u32,
+        kind: CrimeKind,
+        offender_name: &str,
+        day: u64,
+    ) -> Result<CrimeReport, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let members = self.member_uuids(kingdom_id);
+        let (report, crier) = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter()
+                .find(|noble| noble.district_id == district_id)
+                .cloned();
+            let guards = noble.as_ref().map_or(0, |noble| noble.retinue.guards);
+            let crime_after = {
+                let district = kingdom
+                    .districts
+                    .iter_mut()
+                    .find(|district| district.id == district_id)
+                    .ok_or(ClaimError::UnknownDistrict)?;
+                district.record_crime_event(kind)
+            };
+            let guard_responded = guards > 0;
+            let jail_days = kind.base_jail_days();
+            let jail_id = if guard_responded {
+                let id = Uuid::new_v4();
+                kingdom.jails.push(JailTerm {
+                    id,
+                    offender_name: if offender_name.trim().is_empty() {
+                        "Unknown offender".to_string()
+                    } else {
+                        offender_name.trim().to_string()
+                    },
+                    district_id,
+                    crime: kind,
+                    days_remaining: jail_days,
+                    fine_coins: kind.base_fine(),
+                    offender_purse: 40,
+                    paid_fine: 0,
+                    offender_pos: None,
+                    jail_pos: kingdom
+                        .districts
+                        .iter()
+                        .find(|district| district.id == district_id)
+                        .map(|district| {
+                            common::nobility::jail_position(district.center, district.radius.max(1))
+                        }),
+                    offender_uuid: None,
+                });
+                Some(id)
+            } else {
+                None
+            };
+            if let Some(noble) = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.district_id == district_id)
+            {
+                noble.note_crime(day);
+            }
+            let report = CrimeReport {
+                district_id,
+                kind,
+                crime_after,
+                guard_responded,
+                guards_sent: if guard_responded { guards.min(4) } else { 0 },
+                jail_id,
+                jail_days: if guard_responded { jail_days } else { 0 },
+            };
+            let crier = report.jail_id.map(|_| {
+                let name = if offender_name.trim().is_empty() {
+                    "An unknown offender"
+                } else {
+                    offender_name.trim()
+                };
+                format!(
+                    "Town crier: {name} was jailed in district {} for {} days.",
+                    report.district_id, report.jail_days
+                )
+            });
+            (report, crier)
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save crime report: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        if let Some(crier) = crier {
+            self.push_notice(members, Content::Plain(crier));
+        }
+        Ok(report)
+    }
+
+    /// Start a feud between two districts of the actor's kingdom. Feuds last
+    /// 14 days unless ended by paid peace or a festival.
+    pub fn declare_district_feud(
+        &mut self,
+        actor: Uuid,
+        district_a: u32,
+        district_b: u32,
+        day: u64,
+    ) -> Result<DistrictFeud, ClaimError> {
+        let (kingdom_id, name_a, name_b) = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if district_a == district_b {
+                return Err(ClaimError::TargetUnavailable);
+            }
+            let name_a = kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == district_a)
+                .ok_or(ClaimError::UnknownDistrict)?
+                .name
+                .clone();
+            let name_b = kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == district_b)
+                .ok_or(ClaimError::UnknownDistrict)?
+                .name
+                .clone();
+            if kingdom.feud_between(district_a, district_b, day).is_some() {
+                return Err(ClaimError::TargetUnavailable);
+            }
+            (kingdom.id, name_a, name_b)
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let feud = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            kingdom.expire_feuds(day);
+            let feud = DistrictFeud::new(Uuid::new_v4(), district_a, district_b, day);
+            kingdom.feuds.push(feud.clone());
+            kingdom.push_log(
+                day,
+                KingdomLogKind::WarDeclared,
+                format!("feud between districts {district_a} and {district_b}"),
+            );
+            feud
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save district feud: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::Plain(format!(
+                "Town crier: {name_a} and {name_b} are in a feud! Trade stops between them for {FEUD_DURATION_DAYS} days."
+            )),
+        );
+        Ok(feud)
+    }
+
+    /// Pay coins from the treasury to end a feud with peace. The coins go to
+    /// the two feuding district nobles so coins stay conserved.
+    pub fn pay_feud_peace(
+        &mut self,
+        actor: Uuid,
+        feud_id: Uuid,
+        day: u64,
+    ) -> Result<FeudPeaceReport, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            if !kingdom
+                .feuds
+                .iter()
+                .any(|feud| feud.id == feud_id && feud.active(day))
+            {
+                return Err(ClaimError::TargetUnavailable);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let report = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            if kingdom.treasury < FEUD_PEACE_COST_COINS {
+                return Err(ClaimError::InsufficientTreasury);
+            }
+            let index = kingdom
+                .feuds
+                .iter()
+                .position(|feud| feud.id == feud_id && feud.active(day))
+                .ok_or(ClaimError::TargetUnavailable)?;
+            let feud = kingdom.feuds.remove(index);
+            kingdom.treasury = kingdom.treasury.saturating_sub(FEUD_PEACE_COST_COINS);
+            let share = FEUD_PEACE_COST_COINS / 2;
+            let rest = FEUD_PEACE_COST_COINS - share;
+            for (district_id, coins) in [(feud.district_a, share), (feud.district_b, rest)] {
+                if let Some(noble) = kingdom
+                    .nobles
+                    .iter_mut()
+                    .find(|noble| noble.district_id == district_id)
+                {
+                    noble.coins = noble.coins.saturating_add(coins);
+                }
+            }
+            kingdom.push_log(
+                day,
+                KingdomLogKind::PeaceMade,
+                format!("feud {} ended for {} coins", feud.id, FEUD_PEACE_COST_COINS),
+            );
+            FeudPeaceReport {
+                feud,
+                cost_coins: FEUD_PEACE_COST_COINS,
+            }
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save feud peace: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::Plain(format!(
+                "Town crier: Peace made between districts {} and {} for {} coins.",
+                report.feud.district_a, report.feud.district_b, report.cost_coins
+            )),
+        );
+        Ok(report)
+    }
+
+    /// Jail a district noble: adds a jail term and a town crier chat line.
+    pub fn jail_noble(
+        &mut self,
+        actor: Uuid,
+        district_id: u32,
+        days: u32,
+        day: u64,
+    ) -> Result<JailTerm, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let term = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let district = kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == district_id)
+                .ok_or(ClaimError::UnknownDistrict)?
+                .clone();
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.district_id == district_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            noble.note_crime(day);
+            let term = JailTerm {
+                id: Uuid::new_v4(),
+                offender_name: noble.name.clone(),
+                district_id,
+                crime: CrimeKind::Assault,
+                days_remaining: days.clamp(1, 30),
+                fine_coins: CrimeKind::Assault.base_fine(),
+                offender_purse: 0,
+                paid_fine: 0,
+                offender_pos: None,
+                jail_pos: Some(common::nobility::jail_position(
+                    district.center,
+                    district.radius.max(1),
+                )),
+                offender_uuid: None,
+            };
+            kingdom.jails.push(term.clone());
+            kingdom.push_log(
+                day,
+                KingdomLogKind::ClaimAttacked,
+                format!(
+                    "noble {} jailed in district {district_id}",
+                    term.offender_name
+                ),
+            );
+            term
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save jailed noble: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        let recipients = self.member_uuids(kingdom_id);
+        self.push_notice(
+            recipients,
+            Content::Plain(format!(
+                "Town crier: Noble {} is jailed for {} days!",
+                term.offender_name, term.days_remaining
+            )),
+        );
+        Ok(term)
+    }
+
+    /// The noble's court fines or releases a jailed offender.
+    pub fn hold_court(
+        &mut self,
+        actor: Uuid,
+        jail_id: Uuid,
+        decision: CourtDecision,
+        day: u64,
+    ) -> Result<CourtReport, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let report = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let index = kingdom
+                .jails
+                .iter()
+                .position(|jail| jail.id == jail_id)
+                .ok_or(ClaimError::TargetUnavailable)?;
+            let term = kingdom.jails.remove(index);
+            let days_remaining = term.days_remaining;
+            let fine_paid = match decision {
+                CourtDecision::Fine => {
+                    let paid = term.fine_coins.min(term.offender_purse);
+                    kingdom.treasury = kingdom.treasury.saturating_add(paid);
+                    paid
+                }
+                CourtDecision::Release => 0,
+            };
+            CourtReport {
+                jail_id,
+                decision,
+                released: true,
+                days_remaining,
+                fine_paid,
+            }
+        };
+        let _ = day;
+        if let Err(error) = self.save() {
+            warn!("Could not save court decision: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(report)
+    }
+
+    /// Change guild dues. Price effect follows the dues rate.
+    pub fn set_guild_dues(
+        &mut self,
+        actor: Uuid,
+        trade: GuildTrade,
+        dues_percent: u32,
+    ) -> Result<Guild, ClaimError> {
+        let kingdom_id = {
+            let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+            if !kingdom.can_build(actor) {
+                return Err(ClaimError::NotOwner);
+            }
+            kingdom.id
+        };
+        let old = self.kingdom_by_id(kingdom_id).ok_or(ClaimError::NoKingdom)?.clone();
+        let guild = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            kingdom.ensure_districts();
+            let guild = kingdom
+                .guilds
+                .iter_mut()
+                .find(|guild| guild.trade == trade)
+                .ok_or(ClaimError::TargetUnavailable)?;
+            guild.dues_percent = dues_percent.min(20);
+            guild.price_effect_percent = -(guild.dues_percent as i32);
+            guild.clone()
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save guild dues: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(guild)
+    }
+
     /// Hold a paid festival day for a bigger happiness boost and a chance of
     /// new settlers.
     pub fn hold_festival(&mut self, actor: Uuid, day: u64) -> Result<FestivalReport, ClaimError> {
@@ -3665,6 +4410,362 @@ impl KingdomManager {
         Ok(())
     }
 
+    fn ruler_kingdom_id(&self, actor: Uuid) -> Result<Uuid, ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        if kingdom.owner != actor {
+            return Err(ClaimError::NotOwner);
+        }
+        Ok(kingdom.id)
+    }
+
+    /// All kingdoms' district map data for the realm map screen.
+    pub fn district_map_views(&self) -> Vec<DistrictMapView> {
+        self.kingdoms
+            .iter()
+            .flat_map(|kingdom| kingdom.district_map_views())
+            .collect()
+    }
+
+    /// Appoint a noble to a district. Only the ruler can appoint. Any old
+    /// noble in that district returns their coins to the treasury.
+    pub fn appoint_noble(
+        &mut self,
+        actor: Uuid,
+        district_id: u32,
+        noble_id: Uuid,
+        alias: &str,
+        rank: NobleRank,
+    ) -> Result<Noble, ClaimError> {
+        let kingdom_id = self.ruler_kingdom_id(actor)?;
+        let old = self.kingdom_by_id(kingdom_id).cloned().ok_or(ClaimError::NoKingdom)?;
+        let alias = alias.trim();
+        let name = if alias.is_empty() {
+            format!("Lord of District {district_id}")
+        } else {
+            alias.to_string()
+        };
+        if name.chars().count() > MAX_NOBLE_TITLE_LEN {
+            return Err(ClaimError::InvalidName);
+        }
+        let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+        kingdom.ensure_districts();
+        if !kingdom.districts.iter().any(|district| district.id == district_id) {
+            return Err(ClaimError::UnknownDistrict);
+        }
+        if kingdom
+            .nobles
+            .iter()
+            .any(|noble| noble.id == noble_id && noble.district_id != district_id)
+        {
+            return Err(ClaimError::TargetUnavailable);
+        }
+        let previous_owner = kingdom
+            .districts
+            .iter()
+            .find(|district| district.id == district_id)
+            .and_then(|district| district.owner);
+        if let Some(previous) = previous_owner
+            && previous != noble_id
+        {
+            if let Some(index) = kingdom.nobles.iter().position(|noble| noble.id == previous) {
+                let removed = kingdom.nobles.remove(index);
+                kingdom.treasury = kingdom.treasury.saturating_add(removed.coins);
+            }
+        }
+        kingdom
+            .nobles
+            .retain(|noble| !(noble.id == noble_id && noble.district_id != district_id));
+        let noble = if let Some(existing) = kingdom.nobles.iter_mut().find(|noble| noble.id == noble_id) {
+            existing.name = name;
+            existing.rank = rank;
+            existing.district_id = district_id;
+            existing.clone()
+        } else {
+            let noble = Noble::new(noble_id, name, rank, district_id);
+            kingdom.nobles.push(noble.clone());
+            noble
+        };
+        if let Some(district) = kingdom.districts.iter_mut().find(|district| district.id == district_id) {
+            district.owner = Some(noble.id);
+            district.rebelling = false;
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save noble appointment: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(noble)
+    }
+
+    /// Promote a noble one rank. Only the ruler can promote.
+    pub fn promote_noble(&mut self, actor: Uuid, noble_id: Uuid) -> Result<NobleRank, ClaimError> {
+        let kingdom_id = self.ruler_kingdom_id(actor)?;
+        let old = self.kingdom_by_id(kingdom_id).cloned().ok_or(ClaimError::NoKingdom)?;
+        let new_rank = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.id == noble_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            let new_rank = noble.rank.promote().ok_or(ClaimError::InvalidNobleRank)?;
+            noble.rank = new_rank;
+            new_rank
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save noble promotion: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(new_rank)
+    }
+
+    /// Demote a noble one rank. Only the ruler can demote.
+    pub fn demote_noble(&mut self, actor: Uuid, noble_id: Uuid) -> Result<NobleRank, ClaimError> {
+        let kingdom_id = self.ruler_kingdom_id(actor)?;
+        let old = self.kingdom_by_id(kingdom_id).cloned().ok_or(ClaimError::NoKingdom)?;
+        let new_rank = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.id == noble_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            let new_rank = noble.rank.demote().ok_or(ClaimError::InvalidNobleRank)?;
+            noble.rank = new_rank;
+            new_rank
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save noble demotion: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(new_rank)
+    }
+
+    /// Strip a noble of district and title. Their coins return to the treasury.
+    pub fn strip_noble(&mut self, actor: Uuid, noble_id: Uuid) -> Result<Noble, ClaimError> {
+        let kingdom_id = self.ruler_kingdom_id(actor)?;
+        let old = self.kingdom_by_id(kingdom_id).cloned().ok_or(ClaimError::NoKingdom)?;
+        let removed = {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let index = kingdom
+                .nobles
+                .iter()
+                .position(|noble| noble.id == noble_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            let removed = kingdom.nobles.remove(index);
+            for district in &mut kingdom.districts {
+                if district.owner == Some(noble_id) {
+                    district.owner = None;
+                }
+            }
+            kingdom.treasury = kingdom.treasury.saturating_add(removed.coins);
+            removed
+        };
+        if let Err(error) = self.save() {
+            warn!("Could not save noble removal: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(removed)
+    }
+
+    /// Grant a custom title to a noble. Only the ruler can grant titles.
+    pub fn grant_noble_title(
+        &mut self,
+        actor: Uuid,
+        noble_id: Uuid,
+        title: &str,
+    ) -> Result<String, ClaimError> {
+        let kingdom_id = self.ruler_kingdom_id(actor)?;
+        let title = title.trim();
+        if title.is_empty() || title.chars().count() > MAX_NOBLE_TITLE_LEN {
+            return Err(ClaimError::InvalidTitle);
+        }
+        let old = self.kingdom_by_id(kingdom_id).cloned().ok_or(ClaimError::NoKingdom)?;
+        {
+            let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+            let noble = kingdom
+                .nobles
+                .iter_mut()
+                .find(|noble| noble.id == noble_id)
+                .ok_or(ClaimError::NobleUnavailable)?;
+            noble.title = title.to_string();
+        }
+        if let Err(error) = self.save() {
+            warn!("Could not save noble title: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(title.to_string())
+    }
+
+    /// Set a district tax rate percent. The ruler or the district's own noble
+    /// can set it.
+    pub fn set_district_tax(&mut self, actor: Uuid, district_id: u32, rate: u32) -> Result<u32, ClaimError> {
+        if rate > MAX_DISTRICT_TAX_RATE {
+            return Err(ClaimError::InvalidTaxRate);
+        }
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        let kingdom_id = kingdom.id;
+        let is_ruler = kingdom.owner == actor;
+        let is_noble = kingdom
+            .districts
+            .iter()
+            .any(|district| district.id == district_id && district.owner == Some(actor));
+        if !is_ruler && !is_noble {
+            return Err(ClaimError::NotOwner);
+        }
+        let old = kingdom.clone();
+        let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+        let district = kingdom
+            .districts
+            .iter_mut()
+            .find(|district| district.id == district_id)
+            .ok_or(ClaimError::UnknownDistrict)?;
+        district.tax_rate = rate;
+        if let Err(error) = self.save() {
+            warn!("Could not save district tax: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(rate)
+    }
+
+    /// Set a district work priority. The ruler or the district's own noble can
+    /// set it.
+    pub fn set_district_priority(
+        &mut self,
+        actor: Uuid,
+        district_id: u32,
+        priority: WorkPriority,
+    ) -> Result<WorkPriority, ClaimError> {
+        let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
+        let kingdom_id = kingdom.id;
+        let is_ruler = kingdom.owner == actor;
+        let is_noble = kingdom
+            .districts
+            .iter()
+            .any(|district| district.id == district_id && district.owner == Some(actor));
+        if !is_ruler && !is_noble {
+            return Err(ClaimError::NotOwner);
+        }
+        let old = kingdom.clone();
+        let kingdom = self.kingdom_by_id_mut(kingdom_id).ok_or(ClaimError::NoKingdom)?;
+        let district = kingdom
+            .districts
+            .iter_mut()
+            .find(|district| district.id == district_id)
+            .ok_or(ClaimError::UnknownDistrict)?;
+        district.work_priority = priority;
+        if let Err(error) = self.save() {
+            warn!("Could not save district priority: {error}");
+            if let Some(kingdom) = self.kingdom_by_id_mut(kingdom_id) {
+                *kingdom = old;
+            }
+            return Err(ClaimError::StorageUnavailable);
+        }
+        Ok(priority)
+    }
+
+    /// Low-loyalty districts defect to the nearest other kingdom. With no
+    /// other kingdom they rebel in place. Noble coins move with the noble, so
+    /// total coins stay conserved.
+    fn settle_district_rebellions(&mut self) -> bool {
+        let mut moves: Vec<(usize, u32, Option<usize>)> = Vec::new();
+        for (from_idx, kingdom) in self.kingdoms.iter().enumerate() {
+            let rebelling: Vec<(u32, Vec3<i32>)> = kingdom
+                .districts
+                .iter()
+                .filter(|district| district.should_rebel())
+                .map(|district| (district.id, district.center))
+                .collect();
+            for (district_id, center) in rebelling {
+                let target = self
+                    .kingdoms
+                    .iter()
+                    .enumerate()
+                    .filter(|(idx, _)| *idx != from_idx)
+                    .min_by_key(|(_, other)| {
+                        let dx = i64::from(other.claim.center.x) - i64::from(center.x);
+                        let dy = i64::from(other.claim.center.y) - i64::from(center.y);
+                        dx * dx + dy * dy
+                    })
+                    .map(|(idx, _)| idx);
+                moves.push((from_idx, district_id, target));
+            }
+        }
+        let changed = !moves.is_empty();
+        for (from_idx, district_id, target) in moves {
+            let Some(district_index) = self.kingdoms[from_idx]
+                .districts
+                .iter()
+                .position(|district| district.id == district_id)
+            else {
+                continue;
+            };
+            let mut district = self.kingdoms[from_idx].districts.remove(district_index);
+            let noble = district.owner.and_then(|owner| {
+                let index = self.kingdoms[from_idx]
+                    .nobles
+                    .iter()
+                    .position(|noble| noble.id == owner)?;
+                Some(self.kingdoms[from_idx].nobles.remove(index))
+            });
+            if let Some(target_idx) = target
+                && target_idx != from_idx
+                && target_idx < self.kingdoms.len()
+            {
+                let new_id = self.kingdoms[target_idx]
+                    .districts
+                    .iter()
+                    .map(|district| district.id)
+                    .max()
+                    .unwrap_or(1)
+                    .saturating_add(1);
+                district.id = new_id;
+                district.rebelling = false;
+                district.loyalty = district.loyalty.max(35);
+                district.owner = noble.as_ref().map(|noble| noble.id);
+                if let Some(mut noble) = noble {
+                    noble.district_id = new_id;
+                    self.kingdoms[target_idx].nobles.push(noble);
+                }
+                self.kingdoms[target_idx].districts.push(district);
+            } else {
+                district.rebelling = true;
+                district.owner = None;
+                district.tax_rate = 0;
+                if let Some(noble) = noble {
+                    self.kingdoms[from_idx].treasury = self.kingdoms[from_idx]
+                        .treasury
+                        .saturating_add(noble.coins);
+                }
+                if !self.kingdoms[from_idx]
+                    .districts
+                    .iter()
+                    .any(|existing| existing.id == district.id)
+                {
+                    self.kingdoms[from_idx].districts.push(district);
+                }
+            }
+        }
+        changed
+    }
+
     /// Select a town need and return its exact build target.
     pub fn focus_need(
         &self,
@@ -4085,9 +5186,15 @@ impl KingdomManager {
         for kingdom in &mut self.kingdoms {
             kingdom.trade_active = trade_ids.contains(&kingdom.id);
             kingdom.ensure_contract_board(&config);
+            kingdom.ensure_districts();
             if let Some(report) = kingdom.apply_daily_yield(day, &config) {
                 reports.push((kingdom.id, report));
             }
+            // Jail terms count down each day. An expired term releases the offender.
+            for jail in &mut kingdom.jails {
+                jail.days_remaining = jail.days_remaining.saturating_sub(1);
+            }
+            kingdom.jails.retain(|jail| jail.days_remaining > 0);
             if kingdom.heir.is_some()
                 && day.saturating_sub(kingdom.ruler_seen_day) >= config.heir_absent_days
                 && let Some(succession) = kingdom.succeed_heir(day)
@@ -4113,6 +5220,7 @@ impl KingdomManager {
                 ),
             );
         }
+        self.settle_district_rebellions();
         self.spawn_due_caravans(day);
         // Spawn real NPCs for villagers grown at this day boundary.
         let mut new_spawns = Vec::new();
@@ -4203,6 +5311,10 @@ pub fn claim_error_message(error: ClaimError) -> Content {
         ClaimError::FestivalUnavailable => "command-kingdom-error-festival_unavailable",
         ClaimError::EnchantUnavailable => "command-kingdom-error-enchant_unavailable",
         ClaimError::InvalidUpgrade => "command-kingdom-error-invalid_upgrade",
+        ClaimError::UnknownDistrict => "command-kingdom-error-target_unavailable",
+        ClaimError::NobleUnavailable => "command-kingdom-error-target_unavailable",
+        ClaimError::InvalidNobleRank => "command-kingdom-error-not_officer",
+        ClaimError::InvalidTitle => "command-kingdom-error-invalid_name",
     })
 }
 
@@ -4608,6 +5720,12 @@ mod tests {
             .unwrap();
         manager.add_farm(owner, Vec3::new(2, 2, 64)).unwrap();
         manager.add_farm(owner, Vec3::new(3, 2, 64)).unwrap();
+        // Keep this test on farm yield only; district rent has its own test.
+        manager
+            .kingdom_by_id_mut(manager.kingdom_of(owner).unwrap().id)
+            .unwrap()
+            .districts[0]
+            .tax_rate = 0;
         for day in 11..=14 {
             manager.process_day(day);
         }
@@ -5580,8 +6698,8 @@ mod tests {
         let arrival = manager.complete_caravan_arrival(caravan.id, 12).unwrap();
         assert_eq!(arrival.coins_each, 30);
         assert_eq!(arrival.goods_delivered, 4);
-        assert_eq!(manager.kingdom_by_id(ka.id).unwrap().treasury, treasury_a + 30);
-        assert_eq!(manager.kingdom_by_id(kb.id).unwrap().treasury, treasury_b + 30);
+        assert_eq!(manager.kingdom_by_id(ka.id).unwrap().treasury, treasury_a + 35);
+        assert_eq!(manager.kingdom_by_id(kb.id).unwrap().treasury, treasury_b + 25);
         assert_eq!(
             manager
                 .kingdom_by_id(kb.id)
@@ -6389,6 +7507,15 @@ mod tests {
             .unwrap();
         let config = manager.config().clone();
         let id = manager.kingdom_of(owner).unwrap().id;
+        {
+            // Make the test deterministic: a neutral noble and no district tax
+            // so the only treasury change is the shop tax.
+            let kingdom = manager.kingdom_by_id_mut(id).unwrap();
+            kingdom.ensure_districts();
+            kingdom.nobles[0].traits = common::nobility::NobleTraits::default();
+            kingdom.districts[0].work_priority = WorkPriority::Balanced;
+            kingdom.districts[0].tax_rate = 0;
+        }
         let before = manager.kingdom_of(owner).unwrap().treasury;
         let mut shop = Kingdom::make_town_building(
             TownBuildingKind::Bakery,
@@ -6764,6 +7891,962 @@ mod tests {
         assert!(manager.kingdom_of(owner_a).unwrap().ledger.iter().any(|entry| entry.day == 14));
         let view = manager.view_for(owner_a).unwrap();
         assert!(view.ledger.iter().any(|entry| entry.day == 14 && entry.coins_in > 0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ruler_can_appoint_a_noble_to_a_district() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let district_id = kingdom.districts[0].id;
+        let target = Uuid::new_v4();
+        let before = manager.kingdom_by_id(kingdom.id).unwrap().total_kingdom_coins();
+        let noble = manager
+            .appoint_noble(ruler, district_id, target, "Lady Mara", NobleRank::Baron)
+            .unwrap();
+        assert_eq!(noble.id, target);
+        assert_eq!(noble.name, "Lady Mara");
+        assert_eq!(noble.rank, NobleRank::Baron);
+        let updated = manager.kingdom_by_id(kingdom.id).unwrap();
+        assert_eq!(updated.districts[0].owner, Some(target));
+        assert!(updated.nobles.iter().any(|noble| noble.id == target));
+        assert_eq!(updated.nobles.len(), 1);
+        assert_eq!(updated.total_kingdom_coins(), before);
+        let stranger = Uuid::new_v4();
+        assert_eq!(
+            manager.appoint_noble(stranger, district_id, Uuid::new_v4(), "X", NobleRank::Baron),
+            Err(ClaimError::NoKingdom)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ruler_can_promote_a_noble() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let district_id = kingdom.districts[0].id;
+        let target = Uuid::new_v4();
+        manager
+            .appoint_noble(ruler, district_id, target, "Lord A", NobleRank::CourtAdvisor)
+            .unwrap();
+        assert_eq!(
+            manager.promote_noble(ruler, target),
+            Ok(NobleRank::GuildMaster)
+        );
+        assert_eq!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .nobles
+                .iter()
+                .find(|noble| noble.id == target)
+                .unwrap()
+                .rank,
+            NobleRank::GuildMaster
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ruler_can_demote_a_noble() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let district_id = kingdom.districts[0].id;
+        let target = Uuid::new_v4();
+        manager
+            .appoint_noble(ruler, district_id, target, "Lord B", NobleRank::Baron)
+            .unwrap();
+        assert_eq!(manager.demote_noble(ruler, target), Ok(NobleRank::Steward));
+        assert_eq!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .nobles
+                .iter()
+                .find(|noble| noble.id == target)
+                .unwrap()
+                .rank,
+            NobleRank::Steward
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ruler_can_strip_a_noble_and_coins_return_to_treasury() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let district_id = kingdom.districts[0].id;
+        let target = Uuid::new_v4();
+        manager
+            .appoint_noble(ruler, district_id, target, "Lord C", NobleRank::Baron)
+            .unwrap();
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.treasury = 100;
+            kingdom.nobles[0].coins = 50;
+        }
+        let before = manager.kingdom_by_id(kingdom.id).unwrap().total_kingdom_coins();
+        let removed = manager.strip_noble(ruler, target).unwrap();
+        assert_eq!(removed.id, target);
+        let kingdom_after = manager.kingdom_by_id(kingdom.id).unwrap();
+        assert!(kingdom_after.nobles.is_empty());
+        assert_eq!(kingdom_after.districts[0].owner, None);
+        assert_eq!(kingdom_after.treasury, 150);
+        assert_eq!(kingdom_after.total_kingdom_coins(), before);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ruler_can_grant_a_noble_title() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let district_id = kingdom.districts[0].id;
+        let target = Uuid::new_v4();
+        manager
+            .appoint_noble(ruler, district_id, target, "Lord D", NobleRank::Baron)
+            .unwrap();
+        assert_eq!(
+            manager.grant_noble_title(ruler, target, "Warden of the North"),
+            Ok("Warden of the North".to_string())
+        );
+        assert_eq!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .nobles
+                .iter()
+                .find(|noble| noble.id == target)
+                .unwrap()
+                .title,
+            "Warden of the North"
+        );
+        assert_eq!(
+            manager.grant_noble_title(ruler, target, "  "),
+            Err(ClaimError::InvalidTitle)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn low_loyalty_district_changes_hands_and_conserves_coins() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler_a = Uuid::new_v4();
+        let ruler_b = Uuid::new_v4();
+        let kingdom_a = manager
+            .found_kingdom(ruler_a, "A".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let kingdom_b = manager
+            .found_kingdom(ruler_b, "B".to_string(), Vec3::new(120, 0, 64), 24, 0)
+            .unwrap();
+        let noble = Noble {
+            id: Uuid::new_v4(),
+            name: "Lord Rebel".to_string(),
+            rank: NobleRank::Baron,
+            district_id: 2,
+            traits: common::nobility::NobleTraits::default(),
+            title: String::new(),
+            coins: 77,
+            retinue: Default::default(),
+            last_crime_day: None,
+            corrupt_calm_days: 0,
+        };
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom_a.id).unwrap();
+            let mut district = District::new(2, "North March".to_string(), Vec3::new(30, 0, 64), 16);
+            district.owner = Some(noble.id);
+            district.population = 30;
+            district.tax_rate = 15;
+            district.loyalty = 1;
+            kingdom.districts.push(district);
+            kingdom.nobles.push(noble.clone());
+            kingdom.treasury = 100;
+        }
+        manager.kingdom_by_id_mut(kingdom_b.id).unwrap().treasury = 200;
+        let total_coins = |manager: &KingdomManager| -> u64 {
+            manager
+                .kingdoms()
+                .iter()
+                .map(Kingdom::total_kingdom_coins)
+                .sum()
+        };
+        let before = total_coins(&manager);
+        manager.process_day(1);
+        let a_after = manager.kingdom_by_id(kingdom_a.id).unwrap();
+        let b_after = manager.kingdom_by_id(kingdom_b.id).unwrap();
+        assert!(!a_after.districts.iter().any(|d| d.name == "North March"));
+        let moved = b_after
+            .districts
+            .iter()
+            .find(|d| d.name == "North March")
+            .expect("low-loyalty district must defect to the other kingdom");
+        assert_eq!(moved.owner, Some(noble.id));
+        assert!(!moved.rebelling);
+        assert!(moved.loyalty >= 35);
+        assert!(
+            b_after
+                .nobles
+                .iter()
+                .any(|n| n.id == noble.id && n.coins + n.retinue.upkeep_coins() >= 77),
+            "moved noble must keep their coins after retinue upkeep: {:?}",
+            b_after.nobles
+        );
+        assert_eq!(total_coins(&manager), before, "coins must stay conserved across kingdoms");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ninety_day_district_run_keeps_numbers_and_save_reload() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler_a = Uuid::new_v4();
+        let ruler_b = Uuid::new_v4();
+        let kingdom_a = manager
+            .found_kingdom(ruler_a, "A".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        let kingdom_b = manager
+            .found_kingdom(ruler_b, "B".to_string(), Vec3::new(120, 0, 64), 24, 0)
+            .unwrap();
+        for (kingdom_id, base_x) in [(kingdom_a.id, 0), (kingdom_b.id, 120)] {
+            let kingdom = manager.kingdom_by_id_mut(kingdom_id).unwrap();
+            kingdom.capital = Some(Vec3::new(base_x, 0, 64));
+            kingdom.villagers = 20;
+            for i in 0..6 {
+                kingdom.farms.push(Vec3::new(base_x + i - 2, 3, 64));
+            }
+            let mut district = District::new(2, "Outer March".to_string(), Vec3::new(base_x + 12, 0, 64), 16);
+            let mut noble = Noble::new(
+                Uuid::from_u128((base_x as u128 + 999).max(1)),
+                "March Lord".to_string(),
+                NobleRank::Earl,
+                2,
+            );
+            noble.traits = common::nobility::NobleTraits {
+                greedy: true,
+                just: false,
+                competent: true,
+                corrupt: false,
+            };
+            district.owner = Some(noble.id);
+            district.population = 30;
+            district.tax_rate = 15;
+            district.buildings = vec!["farm".to_string(), "town_hall".to_string()];
+            kingdom.districts.push(district);
+            kingdom.nobles.push(noble);
+        }
+        for day in 1..=90 {
+            manager.process_day(day);
+        }
+        let a = manager.kingdom_by_id(kingdom_a.id).unwrap();
+        let b = manager.kingdom_by_id(kingdom_b.id).unwrap();
+        let all_districts: Vec<_> = a.districts.iter().chain(b.districts.iter()).collect();
+        let total_pop: u32 = all_districts.iter().map(|d| d.population).sum();
+        let total_prod: u64 = all_districts.iter().map(|d| d.production).sum();
+        let total_tax: u64 = all_districts.iter().map(|d| d.tax_income).sum();
+        let avg_happy: i64 = all_districts.iter().map(|d| d.happiness as i64).sum::<i64>() / all_districts.len().max(1) as i64;
+        let avg_loyalty: i64 = all_districts.iter().map(|d| d.loyalty as i64).sum::<i64>() / all_districts.len().max(1) as i64;
+        let total_crime: i32 = all_districts.iter().map(|d| d.crime).sum();
+        let noble_coins: u64 = a.nobles.iter().chain(b.nobles.iter()).map(|n| n.coins).sum();
+        let retinue_paid = a.retinue_paid + b.retinue_paid;
+        let treasury = a.treasury + b.treasury;
+        println!(
+            "NINETY_DAY_DISTRICTS districts={} pop={} production={} tax_income={} avg_happiness={} avg_loyalty={} crime={} treasury={} noble_coins={} retinue_paid={} total_coins={}",
+            all_districts.len(), total_pop, total_prod, total_tax, avg_happy, avg_loyalty, total_crime, treasury, noble_coins, retinue_paid, treasury + noble_coins + retinue_paid
+        );
+        assert_eq!(all_districts.len(), 4);
+        assert_eq!(treasury + noble_coins + retinue_paid, a.total_kingdom_coins() + b.total_kingdom_coins());
+        assert!(total_prod > 0 && total_tax > 0);
+        let map = manager.district_map_views();
+        assert_eq!(map.len(), 4);
+        assert!(map.iter().all(|d| d.owner.is_some() && !d.owner_name.is_empty() && !d.buildings.is_empty()));
+        let reloaded = manager_at(&dir);
+        let a2 = reloaded.kingdom_by_id(kingdom_a.id).unwrap();
+        assert_eq!(a2.districts.len(), a.districts.len());
+        assert_eq!(a2.nobles.len(), a.nobles.len());
+        assert_eq!(a2.nobles[0].coins, a.nobles[0].coins);
+        assert_eq!(a2.districts[0].loyalty, a.districts[0].loyalty);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn noble_retinue_upkeep_and_castle_show_in_map_and_unpaid_loyalty_falls() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 0)
+            .unwrap();
+        manager.add_farm(ruler, Vec3::new(2, 0, 64)).unwrap();
+        let map = manager.district_map_views();
+        let home = map.iter().find(|d| d.district_id == 1).unwrap();
+        assert_eq!(home.retinue_size, 4);
+        assert!(home.castle_pos.is_some());
+        assert!(!home.guild_master.is_empty());
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.nobles[0].coins = 0;
+            kingdom.villagers = 20;
+            kingdom.districts[0].tax_rate = 0;
+            kingdom.districts[0].loyalty = 60;
+            kingdom.districts[0].population = 20;
+        }
+        manager.process_day(1);
+        let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+        assert_eq!(kingdom.nobles[0].retinue.upkeep_coins(), 1);
+        assert!(kingdom.nobles[0].retinue.unpaid_days >= 1);
+        assert!(kingdom.nobles[0].retinue.resentment >= 10);
+        assert!(kingdom.districts[0].loyalty < 60);
+        let reloaded = manager_at(&dir);
+        assert_eq!(
+            reloaded.kingdom_by_id(kingdom.id).unwrap().nobles[0].retinue.size(),
+            4
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn crime_event_raises_crime_guard_responds_and_jail_term_is_fined() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 1)
+            .unwrap();
+        let before_crime = manager.kingdom_by_id(kingdom.id).unwrap().districts[0].crime;
+        let report = manager
+            .report_crime(ruler, 1, CrimeKind::Theft, "Bram", 1)
+            .unwrap();
+        assert!(report.crime_after > before_crime);
+        assert!(report.guard_responded);
+        assert!(report.guards_sent > 0);
+        assert_eq!(report.jail_days, CrimeKind::Theft.base_jail_days());
+        let jail_id = report.jail_id.expect("guard jails the offender");
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert_eq!(kingdom.jails.len(), 1);
+            assert_eq!(kingdom.jails[0].days_remaining, 2);
+            assert_eq!(kingdom.jails[0].offender_name, "Bram");
+        }
+        let treasury_before = manager.kingdom_by_id(kingdom.id).unwrap().treasury;
+        let court = manager
+            .hold_court(ruler, jail_id, CourtDecision::Fine, 1)
+            .unwrap();
+        assert!(court.released);
+        assert!(court.fine_paid > 0);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert!(kingdom.jails.is_empty());
+            assert_eq!(kingdom.treasury, treasury_before + court.fine_paid);
+        }
+        // Court release also frees an offender.
+        let second = manager
+            .report_crime(ruler, 1, CrimeKind::Assault, "Tess", 2)
+            .unwrap();
+        let second_id = second.jail_id.unwrap();
+        assert_eq!(second.jail_days, CrimeKind::Assault.base_jail_days());
+        let release = manager
+            .hold_court(ruler, second_id, CourtDecision::Release, 2)
+            .unwrap();
+        assert!(release.released);
+        assert_eq!(release.fine_paid, 0);
+        assert!(manager.kingdom_by_id(kingdom.id).unwrap().jails.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn guilds_have_master_dues_and_price_effect() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 1)
+            .unwrap();
+        manager.add_farm(ruler, Vec3::new(2, 0, 64)).unwrap();
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.villagers = 40;
+            kingdom.districts[0].population = 40;
+            kingdom.districts[0].buildings = vec!["town_hall".into(), "farm".into()];
+        }
+        let guild = manager.set_guild_dues(ruler, GuildTrade::Smiths, 8).unwrap();
+        assert_eq!(guild.dues_percent, 8);
+        assert_eq!(guild.price_effect_percent, -8);
+        assert_eq!(guild.price_percent(), 92);
+        manager.process_day(2);
+        let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+        let smiths = kingdom.guilds.iter().find(|g| g.trade == GuildTrade::Smiths).unwrap();
+        assert!(!smiths.master_name.is_empty());
+        assert_eq!(smiths.price_effect_percent, -8);
+        assert!(smiths.dues_collected > 0);
+        let view = manager.view_for(ruler).unwrap();
+        assert_eq!(view.guilds.len(), 3);
+        assert!(view.guilds.iter().all(|g| !g.master_name.is_empty()));
+        let reloaded = manager_at(&dir);
+        let smiths2 = reloaded
+            .kingdom_by_id(kingdom.id)
+            .unwrap()
+            .guilds
+            .iter()
+            .find(|g| g.trade == GuildTrade::Smiths)
+            .unwrap();
+        assert_eq!(smiths2.master_name, smiths.master_name);
+        assert_eq!(smiths2.price_effect_percent, -8);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn trade_pact_opens_route_with_toll_and_broken_pact_stops_it() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        manager
+            .found_kingdom(a, "Alice".to_string(), Vec3::new(0, 0, 64), 24, 10)
+            .unwrap();
+        let kb = manager
+            .found_kingdom(b, "Bob".to_string(), Vec3::new(100, 0, 64), 24, 10)
+            .unwrap();
+        let ka = manager.kingdom_of(a).unwrap().clone();
+        manager.add_town_hall(a, Vec3::new(2, 0, 64), 10).unwrap();
+        manager.add_town_hall(b, Vec3::new(102, 0, 64), 10).unwrap();
+        let offer = manager.offer_trade_pact(a, kb.id, 10).unwrap();
+        let pact = manager.accept_trade_pact(b, offer.id, 10).unwrap();
+        assert_eq!(pact.toll_coins, 5);
+        assert_eq!(manager.view_for(a).unwrap().trade_pacts[0].toll_coins, 5);
+        manager.process_day(11);
+        assert!(manager.active_caravans().is_empty());
+        manager.process_day(12);
+        assert_eq!(manager.active_caravans().len(), 1);
+        assert_eq!(manager.take_pending_caravan_spawns().len(), 1);
+        // Breaking the pact stops the active route and pending spawn.
+        manager.cancel_trade_pact(b, pact.id).unwrap();
+        assert!(manager.trade_pacts().is_empty());
+        assert!(manager.active_caravans().is_empty());
+        assert!(manager.take_pending_caravan_spawns().is_empty());
+        manager.process_day(14);
+        assert!(manager.active_caravans().is_empty(), "broken pact must not reopen the route");
+        let _ = (ka, fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn round6_world_structures_festival_blocks_and_crime_are_real() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 12, 1)
+            .unwrap();
+        manager.process_day(1);
+        let structure_changes = manager.take_world_block_changes();
+        assert!(
+            structure_changes.len() > 120,
+            "castle and jail must place many real blocks, got {}",
+            structure_changes.len()
+        );
+        let district = manager.kingdom_by_id(kingdom.id).unwrap().districts[0].clone();
+        let castle = district.castle_pos.unwrap();
+        let jail = common::nobility::jail_position(district.center, district.radius.max(1));
+        assert!(structure_changes.iter().any(|(pos, _)| *pos == castle + Vec3::new(0, -4, 2)) == false,
+            "south doorway must stay open for walking inside");
+        assert!(structure_changes.iter().any(|(pos, _)| *pos == castle + Vec3::new(0, 0, 1)) == false,
+            "castle interior must stay hollow and walkable");
+        assert!(structure_changes.iter().any(|(pos, _)| pos.x >= jail.x - 2 && pos.x <= jail.x + 2 && pos.y >= jail.y - 2 && pos.y <= jail.y + 2 && pos.z == jail.z),
+            "jail cell must be a real block structure");
+        assert!(structure_changes.iter().any(|(pos, _)| *pos == jail + Vec3::new(0, -2, 1)) == false,
+            "jail doorway must stay open");
+        // A noble-paid festival adds real town-square decoration blocks.
+        manager.kingdom_by_id_mut(kingdom.id).unwrap().nobles[0].coins = 100;
+        manager.hold_noble_festival(ruler, 1, 2).unwrap();
+        manager.queue_world_structures(2);
+        let festival_changes = manager.take_world_block_changes();
+        assert!(!festival_changes.is_empty(), "festival must place real decoration blocks");
+        assert!(
+            festival_changes.iter().all(|(pos, _)| (*pos != district.center + Vec3::new(0, 0, 1))),
+            "festival square center stays open for villagers to gather"
+        );
+        // Overworld crime rises at once and corrupt noble changes district output.
+        let crime_report = manager
+            .report_overworld_crime(
+                district.center.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0),
+                CrimeKind::Theft,
+                "Tester",
+                Some(ruler),
+                2,
+            )
+            .expect("overworld crime must be reported");
+        assert!(crime_report.crime_after >= CrimeKind::Theft.crime_raise());
+        assert!(crime_report.jail_id.is_some(), "guard must jail the offender");
+        let jail_id = crime_report.jail_id.unwrap();
+        let jail_term = manager.kingdom_by_id(kingdom.id).unwrap().jails[0].clone();
+        assert_eq!(jail_term.id, jail_id);
+        assert!(jail_term.offender_pos.is_some() && jail_term.jail_pos.is_some());
+        assert!(manager.view_for(ruler).unwrap().jails.iter().any(|jail| jail.id == jail_id));
+        manager.hold_court(ruler, jail_id, CourtDecision::Fine, 2).unwrap();
+        assert!(manager.kingdom_by_id(kingdom.id).unwrap().jails.is_empty());
+        // Corrupt noble test: compare two identical kingdoms across one day.
+        let dir2 = temp_data_dir();
+        let mut base = manager_at(&dir2);
+        let ruler2 = Uuid::new_v4();
+        let kingdom2 = base
+                .found_kingdom(ruler2, "Ruler".to_string(), Vec3::new(0, 0, 64), 12, 1)
+                .unwrap();
+        {
+            let kingdom = base.kingdom_by_id_mut(kingdom2.id).unwrap();
+            kingdom.villagers = 20;
+            for i in 0..4 {
+                kingdom.farms.push(Vec3::new(i - 2, 3, 64));
+            }
+        }
+        base.process_day(1);
+        {
+            let kingdom = base.kingdom_by_id_mut(kingdom2.id).unwrap();
+            kingdom.nobles[0].traits = common::nobility::NobleTraits::default();
+            kingdom.districts[0].work_priority = WorkPriority::Balanced;
+        }
+        let dir3 = temp_data_dir();
+        let mut corrupt = manager_at(&dir3);
+        let ruler3 = Uuid::new_v4();
+        let kingdom3 = corrupt
+                .found_kingdom(ruler3, "Ruler".to_string(), Vec3::new(0, 0, 64), 12, 1)
+                .unwrap();
+        {
+            let kingdom = corrupt.kingdom_by_id_mut(kingdom3.id).unwrap();
+            kingdom.villagers = 20;
+            for i in 0..4 {
+                kingdom.farms.push(Vec3::new(i - 2, 3, 64));
+            }
+        }
+        corrupt.process_day(1);
+        {
+            let kingdom = corrupt.kingdom_by_id_mut(kingdom3.id).unwrap();
+            kingdom.nobles[0].traits = common::nobility::NobleTraits::default();
+            kingdom.districts[0].work_priority = WorkPriority::Balanced;
+        }
+        let crime_before = corrupt.kingdom_by_id(kingdom3.id).unwrap().districts[0].crime;
+        let crime_after = corrupt
+            .corrupt_district(Vec3::new(0.5, 0.5, 65.0), 2)
+            .expect("corrupt district");
+        assert!(crime_after > crime_before as u32);
+        base.process_day(2);
+        corrupt.process_day(2);
+        let baseline = base.view_for(ruler2).unwrap();
+        let changed = corrupt.view_for(ruler3).unwrap();
+        let b = baseline.districts.iter().find(|d| d.district_id == 1).unwrap();
+        let c = changed.districts.iter().find(|d| d.district_id == 1).unwrap();
+        println!(
+            "ROUND6_CORRUPT production {} -> {} tax {} -> {} crime {} -> {} retinue {}",
+            b.production, c.production, b.tax_income, c.tax_income, b.crime, c.crime, c.retinue_size
+        );
+        assert!(c.production < b.production, "corrupt noble must lower district production");
+        assert!(c.tax_income <= b.tax_income, "corrupt noble must not raise tax income");
+        assert!(c.crime > b.crime, "corrupt noble must raise crime");
+        let _ = (kingdom2, kingdom3, kingdom);
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&dir2);
+        let _ = fs::remove_dir_all(&dir3);
+    }
+
+    #[test]
+    fn round6_bind_methods_pay_guild_pact_conserve_and_update() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let k = manager
+            .found_kingdom(ruler, "Alpha".to_string(), Vec3::new(0, 0, 64), 12, 1)
+            .unwrap();
+        let k2 = manager
+            .found_kingdom(other, "Beta".to_string(), Vec3::new(120, 0, 64), 12, 1)
+            .unwrap();
+        manager.kingdom_by_id_mut(k.id).unwrap().treasury = 50;
+        let total_coins = |manager: &KingdomManager| -> u64 {
+            manager
+                .kingdoms()
+                .iter()
+                .map(|kingdom| kingdom.total_kingdom_coins())
+                .sum()
+        };
+        let before = total_coins(&manager);
+        let noble = manager.pay_noble(ruler, 1, 20).unwrap();
+        assert!(noble.coins >= 20);
+        assert_eq!(total_coins(&manager), before, "paying a noble keeps coins conserved");
+        let guild = manager.invite_guild(ruler, GuildTrade::Smiths, "Master Smith").unwrap();
+        assert_eq!(guild.master_name, "Master Smith");
+        assert!(manager.view_for(ruler).unwrap().guilds.iter().any(|g| g.master_name == "Master Smith"));
+        let pact = manager.sign_trade_pact(ruler, k2.id, 2).unwrap();
+        assert!(manager.view_for(ruler).unwrap().trade_pacts.iter().any(|p| p.pact_id == pact.id));
+        let broken = manager.cancel_trade_pact(ruler, pact.id).unwrap();
+        assert_eq!(broken.id, pact.id);
+        assert!(manager.view_for(ruler).unwrap().trade_pacts.iter().all(|p| p.pact_id != pact.id));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn noble_paid_festival_adds_decorations_market_bonus_and_map_data() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 1)
+            .unwrap();
+        manager.process_day(4);
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.nobles[0].coins = 100;
+            kingdom.districts[0].loyalty = 55;
+            kingdom.districts[0].happiness = 50;
+        }
+        let report = manager.hold_noble_festival(ruler, 1, 5).unwrap();
+        assert_eq!(report.cost_coins, FESTIVAL_COST_COINS);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert_eq!(kingdom.nobles[0].coins, 70);
+            let festival = kingdom.active_festival(5).unwrap();
+            assert!(festival.decorations);
+            assert_eq!(festival.market_bonus_percent, FESTIVAL_MARKET_BONUS_PERCENT);
+            assert_eq!(festival.stall_bonus_percent, FESTIVAL_STALL_BONUS_PERCENT);
+            assert_eq!(festival.music_pos, Some(kingdom.districts[0].center));
+            assert!(kingdom.districts[0].happiness > 50);
+        }
+        manager.process_day(5);
+        let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+        // Market +25% and festival stalls +10% give a 135% shop multiplier.
+        assert_eq!(kingdom.shop_sales_multiplier_percent(&manager.config), 135);
+        assert_eq!(kingdom.festival_stall_bonus_percent, FESTIVAL_STALL_BONUS_PERCENT);
+        let map = manager.district_map_views();
+        let home = map.iter().find(|d| d.district_id == 1).unwrap();
+        assert_eq!(home.active_festival.as_ref().map(|f| f.day), Some(5));
+        let reloaded = manager_at(&dir);
+        assert!(reloaded
+            .kingdom_by_id(kingdom.id)
+            .unwrap()
+            .festivals
+            .iter()
+            .any(|festival| festival.day == 5 && festival.decorations));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn round7_festival_trade_bonus_numbers_and_banners_come_and_go() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 12, 1)
+            .unwrap();
+        manager.process_day(1);
+        let _ = manager.take_world_block_changes();
+        let center = manager.kingdom_by_id(kingdom.id).unwrap().districts[0].center;
+        let normal_multiplier = manager
+            .kingdom_by_id(kingdom.id)
+            .unwrap()
+            .shop_sales_multiplier_percent(&manager.config);
+        assert_eq!(normal_multiplier, 100, "no bonus outside a festival");
+        assert_eq!(FESTIVAL_MARKET_BONUS_PERCENT, 25);
+        assert_eq!(FESTIVAL_STALL_BONUS_PERCENT, 10);
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.nobles[0].coins = 100;
+        }
+        manager.hold_noble_festival(ruler, 1, 2).unwrap();
+        let notices = manager.take_war_notices();
+        assert!(
+            notices.iter().any(|notice| {
+                matches!(&notice.content, Content::Plain(text) if text.contains("Town crier") && text.contains("festival"))
+            }),
+            "town crier announces the festival"
+        );
+        manager.process_day(2);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            let festival = kingdom.active_festival(2).unwrap();
+            assert_eq!(festival.stall_bonus_percent, 10);
+            assert_eq!(festival.music_pos, Some(center));
+            assert_eq!(kingdom.festival_stall_bonus_percent, 10);
+            assert_eq!(
+                kingdom.shop_sales_multiplier_percent(&manager.config),
+                100 + FESTIVAL_MARKET_BONUS_PERCENT + FESTIVAL_STALL_BONUS_PERCENT,
+                "festival day gives 25% market and 10% stall bonus for 135%"
+            );
+        }
+        let placed = manager.take_world_block_changes();
+        let festival_blocks = common::nobility::festival_blocks(center);
+        assert!(!festival_blocks.is_empty());
+        assert!(
+            festival_blocks
+                .iter()
+                .all(|(pos, block)| placed.iter().any(|(p, b)| p == pos && b == block)),
+            "banners, stalls, posts and bunting appear on the festival day"
+        );
+        // The day after, the festival ends: multiplier returns to 100 and the
+        // festival blocks return to air so banners come and go.
+        manager.process_day(3);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert_eq!(kingdom.shop_sales_multiplier_percent(&manager.config), 100);
+            assert_eq!(kingdom.festival_stall_bonus_percent, 0);
+            assert!(kingdom.active_festival(3).is_none());
+        }
+        let removed = manager.take_world_block_changes();
+        assert!(
+            festival_blocks
+                .iter()
+                .all(|(pos, _)| removed
+                    .iter()
+                    .any(|(p, b)| p == pos && *b == common::terrain::Block::empty())),
+            "festival blocks are removed after the festival"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn round7_district_feud_drops_production_ends_and_survives_reload() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 24, 1)
+            .unwrap();
+        manager.process_day(1);
+        {
+            let kingdom = manager.kingdom_by_id_mut(kingdom.id).unwrap();
+            kingdom.villagers = 100;
+            kingdom.districts[0].population = 100;
+            kingdom.districts[0].tax_rate = 10;
+            let mut second = District::new(2, "Riverside".to_string(), Vec3::new(80, 40, 64), 16);
+            second.population = 100;
+            second.tax_rate = 10;
+            let noble = Noble::new(
+                Uuid::new_v4(),
+                "Lord Riverside".to_string(),
+                NobleRank::Baron,
+                2,
+            );
+            second.owner = Some(noble.id);
+            kingdom.districts.push(second);
+            kingdom.nobles.push(noble);
+        }
+        manager.process_day(2);
+        let (base_a, base_b) = {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            (
+                kingdom.districts[0].production,
+                kingdom.districts[1].production,
+            )
+        };
+        assert!(base_a > 0 && base_b > 0);
+        let total_coins = |manager: &KingdomManager| -> u64 {
+            manager
+                .kingdoms()
+                .iter()
+                .map(|kingdom| kingdom.total_kingdom_coins())
+                .sum()
+        };
+        let feud = manager.declare_district_feud(ruler, 1, 2, 3).unwrap();
+        assert_eq!(feud.ends_day, 3 + FEUD_DURATION_DAYS);
+        assert!(manager.declare_district_feud(ruler, 1, 2, 3).is_err());
+        assert!(manager.declare_district_feud(ruler, 1, 1, 3).is_err());
+        let notices = manager.take_war_notices();
+        assert!(
+            notices.iter().any(|notice| {
+                matches!(&notice.content, Content::Plain(text) if text.contains("Town crier") && text.contains("feud"))
+            }),
+            "town crier announces the feud"
+        );
+        manager.process_day(3);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert_eq!(
+                kingdom.districts[0].production,
+                base_a * u64::from(common::nobility::FEUD_PRODUCTION_PERCENT) / 100,
+                "district A production drops to 80%"
+            );
+            assert_eq!(
+                kingdom.districts[1].production,
+                base_b * u64::from(common::nobility::FEUD_PRODUCTION_PERCENT) / 100,
+                "district B production drops to 80%"
+            );
+        }
+        let views = manager.district_map_views();
+        assert!(views.iter().filter(|d| d.in_feud).count() == 2, "both districts show in feud");
+        // Save and reload keep the feud active.
+        let reloaded = manager_at(&dir);
+        {
+            let kingdom = reloaded.kingdom_by_id(kingdom.id).unwrap();
+            assert!(kingdom.feuds.iter().any(|f| f.id == feud.id && f.active(3)));
+        }
+        // Paid peace costs 40 coins from the treasury, goes to the two nobles
+        // and keeps coins conserved. Production returns to normal.
+        manager.kingdom_by_id_mut(kingdom.id).unwrap().treasury = 100;
+        let before = total_coins(&manager);
+        let treasury_before = manager.kingdom_by_id(kingdom.id).unwrap().treasury;
+        let noble_coins_before: u64 = manager
+            .kingdom_by_id(kingdom.id)
+            .unwrap()
+            .nobles
+            .iter()
+            .map(|noble| noble.coins)
+            .sum();
+        let peace = manager.pay_feud_peace(ruler, feud.id, 4).unwrap();
+        assert_eq!(peace.cost_coins, FEUD_PEACE_COST_COINS);
+        assert_eq!(FEUD_PEACE_COST_COINS, 40);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert!(kingdom.feuds.is_empty());
+            assert_eq!(kingdom.treasury, treasury_before - FEUD_PEACE_COST_COINS);
+            let noble_coins_after: u64 = kingdom.nobles.iter().map(|noble| noble.coins).sum();
+            assert_eq!(noble_coins_after, noble_coins_before + FEUD_PEACE_COST_COINS);
+        }
+        assert_eq!(total_coins(&manager), before, "paid peace conserves coins");
+        manager.process_day(4);
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert_eq!(kingdom.districts[0].production, base_a, "production recovers after peace");
+            assert_eq!(kingdom.districts[1].production, base_b, "production recovers after peace");
+        }
+        // A festival in either district ends a feud.
+        let feud = manager.declare_district_feud(ruler, 1, 2, 5).unwrap();
+        manager.kingdom_by_id_mut(kingdom.id).unwrap().nobles[0].coins = 100;
+        manager.hold_noble_festival(ruler, 1, 5).unwrap();
+        {
+            let kingdom = manager.kingdom_by_id(kingdom.id).unwrap();
+            assert!(!kingdom.feuds.iter().any(|f| f.id == feud.id), "festival ends the feud");
+        }
+        // A feud lasts 14 days and then ends by itself.
+        let feud = manager.declare_district_feud(ruler, 1, 2, 6).unwrap();
+        assert_eq!(feud.ends_day, 20);
+        manager.process_day(6);
+        assert!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .feuds
+                .iter()
+                .any(|f| f.id == feud.id)
+        );
+        manager.process_day(20);
+        assert!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .feuds
+                .is_empty(),
+            "feud ends after 14 days"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn round7_crime_crier_corrupt_sign_and_seven_day_recovery() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let ruler = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(ruler, "Ruler".to_string(), Vec3::new(0, 0, 64), 12, 1)
+            .unwrap();
+        manager.process_day(1);
+        manager.kingdom_by_id_mut(kingdom.id).unwrap().nobles[0].retinue.guards = 4;
+        let _ = manager.take_war_notices();
+        let report = manager
+            .report_crime(ruler, 1, CrimeKind::Theft, "Bram", 2)
+            .unwrap();
+        assert!(report.jail_id.is_some());
+        let notices = manager.take_war_notices();
+        assert!(
+            notices.iter().any(|notice| {
+                matches!(&notice.content, Content::Plain(text) if text.contains("Town crier") && text.contains("Bram") && text.contains("jailed"))
+            }),
+            "town crier announces a jailed offender"
+        );
+        let crime = manager
+            .corrupt_district(Vec3::new(0.5, 0.5, 65.0), 3)
+            .expect("corrupt district");
+        assert!(crime > 0);
+        assert!(
+            manager
+                .district_map_views()
+                .iter()
+                .any(|d| d.district_id == 1 && d.noble_corrupt),
+            "corrupt noble shows a sign on the Kingdom page"
+        );
+        // Six calm days: still corrupt.
+        for day in 4..=9 {
+            manager.process_day(day);
+            assert!(
+                manager
+                    .kingdom_by_id(kingdom.id)
+                    .unwrap()
+                    .nobles[0]
+                    .is_corrupt(),
+                "noble stays corrupt on day {day}"
+            );
+        }
+        // Seventh calm day: the corrupt trait clears.
+        manager.process_day(10);
+        assert!(
+            !manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .nobles[0]
+                .is_corrupt(),
+            "noble recovers after 7 calm days"
+        );
+        assert!(
+            manager
+                .district_map_views()
+                .iter()
+                .all(|d| !d.noble_corrupt),
+            "corrupt sign is gone after recovery"
+        );
+        // Jailing a noble adds a jail term and a town crier line.
+        let _ = manager.take_war_notices();
+        let term = manager.jail_noble(ruler, 1, 3, 11).unwrap();
+        assert_eq!(term.days_remaining, 3);
+        assert!(
+            manager
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .jails
+                .iter()
+                .any(|jail| jail.id == term.id)
+        );
+        let notices = manager.take_war_notices();
+        assert!(
+            notices.iter().any(|notice| {
+                matches!(&notice.content, Content::Plain(text) if text.contains("Town crier") && text.contains("Noble") && text.contains("jailed for 3 days"))
+            }),
+            "town crier announces a jailed noble"
+        );
+        let reloaded = manager_at(&dir);
+        assert!(
+            reloaded
+                .kingdom_by_id(kingdom.id)
+                .unwrap()
+                .jails
+                .iter()
+                .any(|jail| jail.id == term.id),
+            "jail term survives reload"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

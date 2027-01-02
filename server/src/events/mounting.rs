@@ -260,7 +260,8 @@ mod unmount_tests {
     #[test]
     fn unmount_picks_free_dry_block_in_tight_spot() {
         let free = |x: i32, y: i32| !matches!((x, y), (1, 0) | (-1, 0) | (0, 1) | (0, -1) | (1, 1) | (1, -1) | (-1, 1) | (-1, -1));
-        let wet = |x: i32, y: i32| (x, y) == (2, 0);
+        // Both east and west are wet, so the first free dry spot is south.
+        let wet = |x: i32, y: i32| matches!((x, y), (2, 0) | (-2, 0));
         assert_eq!(pick_unmount_offset(free, |x, y| !wet(x, y)), (0, 2));
     }
 

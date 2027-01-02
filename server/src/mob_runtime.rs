@@ -212,7 +212,9 @@ mod tests {
     }
 
     fn wolf_builder() -> (NpcBuilder, Body, Health) {
-        let body = Body::Object(ObjectBody::TrainingDummy);
+        // Use a normal low-health body so the level 61 health scaling stays
+        // below the Health maximum clamp.
+        let body = Body::Object(ObjectBody::HaniwaSentry);
         let stats = Stats::new(Content::Plain("Wolf".to_owned()), body);
         let health = Health::new(body);
         let npc = NpcBuilder::new(stats, body, Alignment::Wild).with_health(health.clone());

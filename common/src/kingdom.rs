@@ -15,6 +15,11 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::{
     assets::{AssetExt, AssetHandle, Ron},
+    nobility::{
+        District, DistrictDayIncome, DistrictMapView, FestivalDay, FestivalView,
+        FESTIVAL_MARKET_BONUS_PERCENT, Guild, GuildTrade, GuildView, JailTerm, Noble, NobleRank,
+        NobleTraits, WorkPriority,
+    },
     comp::{
         ability::CharacterAbility,
         melee::{MeleeConstructor, MeleeConstructorKind},
@@ -1952,7 +1957,12 @@ pub struct TradePact {
     pub kingdom_b_name: String,
     pub signed_day: u64,
     pub next_caravan_day: u64,
+    /// Toll paid by the arriving caravan to the source kingdom.
+    #[serde(default = "default_trade_pact_toll")]
+    pub toll_coins: u64,
 }
+
+fn default_trade_pact_toll() -> u64 { 5 }
 
 /// Kind of town-hall contract job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2124,6 +2134,42 @@ pub struct Kingdom {
     /// Appointed kingdom offices and their holders.
     #[serde(default)]
     pub offices: BTreeMap<KingdomOffice, Uuid>,
+    /// Land districts with their numbers and noble owners.
+    #[serde(default)]
+    pub districts: Vec<District>,
+    /// Nobles who own districts and hold their rents.
+    #[serde(default)]
+    pub nobles: Vec<Noble>,
+    /// True after default districts and nobles have been created once.
+    #[serde(default)]
+    pub nobles_initialized: bool,
+    /// Guilds per trade, with a master, dues and a price effect.
+    #[serde(default)]
+    pub guilds: Vec<Guild>,
+    /// Noble-paid festival days on the kingdom calendar.
+    #[serde(default)]
+    pub festivals: Vec<FestivalDay>,
+    /// Offenders held in the district jail.
+    #[serde(default)]
+    pub jails: Vec<JailTerm>,
+    /// Market bonus active during a festival day.
+    #[serde(default)]
+    pub festival_market_bonus_percent: u32,
+    /// Stall trade bonus active during a festival day.
+    #[serde(default)]
+    pub festival_stall_bonus_percent: u32,
+    /// Coins paid to noble retinues; kept for coin conservation.
+    #[serde(default)]
+    pub retinue_paid: u64,
+    /// Day the current festival decoration blocks were queued.
+    #[serde(default)]
+    pub festival_built_day: Option<u64>,
+    /// Square center where the current festival decoration blocks stand.
+    #[serde(default)]
+    pub festival_built_center: Option<Vec3<i32>>,
+    /// Declared feuds between pairs of districts in this kingdom.
+    #[serde(default)]
+    pub feuds: Vec<crate::nobility::DistrictFeud>,
     /// Terrain block changes queued for the world system (scaffold -> final).
     #[serde(skip)]
     pub pending_world_blocks: Vec<(Vec3<i32>, Block)>,
@@ -2190,6 +2236,18 @@ impl Kingdom {
             trade_active: false,
             ledger: Vec::new(),
             offices: BTreeMap::new(),
+            districts: Vec::new(),
+            nobles: Vec::new(),
+            nobles_initialized: false,
+            guilds: Vec::new(),
+            festivals: Vec::new(),
+            jails: Vec::new(),
+            festival_market_bonus_percent: 0,
+            festival_stall_bonus_percent: 0,
+            retinue_paid: 0,
+            festival_built_day: None,
+            festival_built_center: None,
+            feuds: Vec::new(),
             pending_world_blocks: Vec::new(),
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
@@ -2951,10 +3009,94 @@ impl Kingdom {
     }
 
     pub fn shop_sales_multiplier_percent(&self, config: &KingdomConfig) -> u32 {
-        100u32.saturating_add(
-            self.school_level()
-                .saturating_mul(config.school_sales_percent),
-        )
+        100u32
+            .saturating_add(
+                self.school_level()
+                    .saturating_mul(config.school_sales_percent),
+            )
+            .saturating_add(self.festival_market_bonus_percent)
+            .saturating_add(self.festival_stall_bonus_percent)
+    }
+
+    /// Festival scheduled on this day, if any.
+    pub fn festival_on(&self, day: u64) -> Option<&FestivalDay> {
+        self.festivals.iter().find(|festival| festival.day == day)
+    }
+
+    /// Client-safe festival data for this day.
+    pub fn active_festival(&self, day: u64) -> Option<FestivalView> {
+        let festival = self.festival_on(day)?;
+        let noble = self
+            .nobles
+            .iter()
+            .find(|noble| noble.id == festival.noble_id);
+        let district_name = self
+            .districts
+            .iter()
+            .find(|district| district.id == festival.district_id)
+            .map(|district| district.name.clone())
+            .unwrap_or_default();
+        Some(FestivalView {
+            day: festival.day,
+            district_id: festival.district_id,
+            district_name,
+            noble_name: noble.map(|noble| noble.name.clone()).unwrap_or_default(),
+            cost_coins: festival.cost_coins,
+            decorations: festival.decorations,
+            market_bonus_percent: festival.market_bonus_percent,
+            stall_bonus_percent: festival.stall_bonus_percent,
+            music_pos: festival.music_pos.or_else(|| {
+                self.districts
+                    .iter()
+                    .find(|district| district.id == festival.district_id)
+                    .map(|district| district.center)
+            }),
+        })
+    }
+
+    /// True while `district_id` is in an active feud on `day`.
+    pub fn district_in_feud(&self, district_id: u32, day: u64) -> bool {
+        self.feuds
+            .iter()
+            .any(|feud| feud.active(day) && feud.involves(district_id))
+    }
+
+    /// Remove feuds whose end day has passed. Returns how many ended.
+    pub fn expire_feuds(&mut self, day: u64) -> usize {
+        let before = self.feuds.len();
+        self.feuds.retain(|feud| feud.active(day));
+        before - self.feuds.len()
+    }
+
+    /// Remove active feuds that involve a district, such as on a festival day.
+    pub fn end_feuds_involving(&mut self, district_id: u32, day: u64) -> usize {
+        let before = self.feuds.len();
+        self.feuds
+            .retain(|feud| !(feud.active(day) && feud.involves(district_id)));
+        before - self.feuds.len()
+    }
+
+    /// Active feud between two district ids on `day`.
+    pub fn feud_between(&self, a: u32, b: u32, day: u64) -> Option<&crate::nobility::DistrictFeud> {
+        self.feuds.iter().find(|feud| feud.active(day) && feud.between(a, b))
+    }
+
+    /// Guild master name for one trade.
+    pub fn guild_master_name(&self, trade: GuildTrade) -> String {
+        self.guilds
+            .iter()
+            .find(|guild| guild.trade == trade)
+            .map(|guild| guild.master_name.clone())
+            .unwrap_or_default()
+    }
+
+    /// Guild price multiplier percent for one trade. 100 means normal prices.
+    pub fn guild_price_percent(&self, trade: GuildTrade) -> i32 {
+        self.guilds
+            .iter()
+            .find(|guild| guild.trade == trade)
+            .map(Guild::price_percent)
+            .unwrap_or(100)
     }
 
     pub fn food_total(&self) -> u64 {
@@ -3191,6 +3333,392 @@ impl Kingdom {
         leveled_up
     }
 
+    /// Create the home district and one district per captured town. Old saves
+    /// call this once to get default districts and nobles.
+    pub fn ensure_districts(&mut self) {
+        let buildings = self.kingdom_building_ids();
+        if self.districts.is_empty() {
+            let center = self.capital.unwrap_or(self.claim.center);
+            let mut home = District::new(
+                1,
+                format!("{} Heartland", self.name),
+                center,
+                self.claim.half_extent.max(1),
+            );
+            home.population = self.villagers;
+            home.buildings = buildings;
+            let noble_seed = self.id.as_u128() ^ 1;
+            let noble_id = Uuid::from_u128(noble_seed.max(1));
+            let noble = Noble::new(
+                noble_id,
+                format!("Lord of {}", home.name),
+                NobleRank::Baron,
+                1,
+            );
+            apply_default_district_policy(&mut home, noble.traits);
+            home.owner = Some(noble.id);
+            self.districts.push(home);
+            self.nobles.push(noble);
+            let towns: Vec<(Vec3<i32>, i32, u32, Option<Vec3<i32>>, Option<Vec3<i32>>, Option<Vec3<i32>>, Option<Vec3<i32>>, Option<Vec3<i32>>, Option<Vec3<i32>>, bool)> = self
+                .towns
+                .iter()
+                .map(|town| {
+                    (
+                        town.claim.center,
+                        town.claim.half_extent.max(1),
+                        town.villagers.max(10),
+                        town.capital,
+                        town.barracks,
+                        town.storehouse_upgrade,
+                        town.mine,
+                        town.sawmill,
+                        town.quarry,
+                        !town.farms.is_empty(),
+                    )
+                })
+                .collect();
+            for (index, (town_center, radius, population, capital, barracks, store, mine, sawmill, quarry, has_farm)) in towns.into_iter().enumerate() {
+                let id = (index + 2) as u32;
+                let mut district = District::new(
+                    id,
+                    format!("{} District {id}", self.name),
+                    town_center,
+                    radius,
+                );
+                district.population = population;
+                let mut town_buildings = Vec::new();
+                if capital.is_some() { town_buildings.push("town_hall".to_string()); }
+                if barracks.is_some() { town_buildings.push("barracks".to_string()); }
+                if store.is_some() { town_buildings.push("storehouse".to_string()); }
+                if mine.is_some() { town_buildings.push("mine".to_string()); }
+                if sawmill.is_some() { town_buildings.push("sawmill".to_string()); }
+                if quarry.is_some() { town_buildings.push("quarry".to_string()); }
+                if has_farm { town_buildings.push("farm".to_string()); }
+                district.buildings = town_buildings;
+                let noble_id = Uuid::from_u128((self.id.as_u128() ^ (id as u128) ^ 0x5A5A).max(1));
+                let noble = Noble::new(
+                    noble_id,
+                    format!("Lord of {}", district.name),
+                    NobleRank::Steward,
+                    id,
+                );
+                apply_default_district_policy(&mut district, noble.traits);
+                district.owner = Some(noble.id);
+                self.districts.push(district);
+                self.nobles.push(noble);
+            }
+            self.nobles_initialized = true;
+            for district in &mut self.districts {
+                if district.castle_pos.is_none() {
+                    district.castle_pos = Some(crate::nobility::castle_position(
+                        district.center,
+                        district.radius.max(1),
+                    ));
+                }
+            }
+            self.ensure_guilds();
+            self.queue_district_structures();
+            return;
+        }
+        if !self.nobles_initialized {
+            let existing: Vec<(u32, Vec3<i32>, i32)> = self
+                .districts
+                .iter()
+                .filter(|district| district.owner.is_none())
+                .map(|district| (district.id, district.center, district.radius))
+                .collect();
+            for (id, center, radius) in existing {
+                let noble_id = Uuid::from_u128((self.id.as_u128() ^ (id as u128) ^ 0x5A5A).max(1));
+                let Some(district) = self.districts.iter_mut().find(|district| district.id == id) else {
+                    continue;
+                };
+                let name = if district.name.is_empty() {
+                    format!("District {id}")
+                } else {
+                    district.name.clone()
+                };
+                if district.name.is_empty() {
+                    district.name = name.clone();
+                }
+                if district.radius <= 0 {
+                    district.radius = radius.max(1);
+                }
+                if district.center == Vec3::zero() {
+                    district.center = center;
+                }
+                let noble = Noble::new(
+                    noble_id,
+                    format!("Lord of {name}"),
+                    NobleRank::Steward,
+                    id,
+                );
+                apply_default_district_policy(district, noble.traits);
+                district.owner = Some(noble.id);
+                self.nobles.push(noble);
+            }
+            self.nobles_initialized = true;
+        }
+        // Keep district owners linked to an existing noble.
+        let valid_ids: Vec<Uuid> = self.nobles.iter().map(|noble| noble.id).collect();
+        for district in &mut self.districts {
+            if district.owner.is_some_and(|owner| !valid_ids.contains(&owner)) {
+                district.owner = None;
+            }
+            if district.castle_pos.is_none() {
+                district.castle_pos = Some(crate::nobility::castle_position(
+                    district.center,
+                    district.radius.max(1),
+                ));
+            }
+        }
+        self.ensure_guilds();
+        self.queue_district_structures();
+    }
+
+    /// Queue real castle and jail blocks once per district. Saved blocks are
+    /// already in terrain persistence, so this only builds a district once.
+    pub fn queue_district_structures(&mut self) {
+        let mut queued = Vec::new();
+        for district in &mut self.districts {
+            if district.castle_built {
+                continue;
+            }
+            let base = district
+                .castle_pos
+                .unwrap_or_else(|| crate::nobility::castle_position(district.center, district.radius.max(1)));
+            district.castle_pos = Some(base);
+            queued.extend(crate::nobility::castle_blocks(base));
+            queued.extend(crate::nobility::jail_blocks(crate::nobility::jail_position(
+                district.center,
+                district.radius.max(1),
+            )));
+            district.castle_built = true;
+        }
+        self.pending_world_blocks.extend(queued);
+    }
+
+    /// Queue real decoration blocks for the town square while a festival runs.
+    /// When the festival day ends or the square changes, the old decorations
+    /// are removed (set to air) so banners come and go with the festival state.
+    pub fn queue_festival_blocks(&mut self, day: u64) {
+        let festival = self.festivals.iter().find(|festival| festival.day == day).cloned();
+        let new_center = festival.as_ref().and_then(|festival| {
+            self.districts
+                .iter()
+                .find(|district| district.id == festival.district_id)
+                .map(|district| district.center)
+        });
+        match new_center {
+            Some(center) => {
+                if self.festival_built_day == Some(day) && self.festival_built_center == Some(center) {
+                    return;
+                }
+                if let Some(old) = self.festival_built_center
+                    && old != center
+                {
+                    for (pos, _) in crate::nobility::festival_blocks(old) {
+                        self.pending_world_blocks.push((pos, Block::empty()));
+                    }
+                }
+                if self.festival_built_center != Some(center) {
+                    self.pending_world_blocks
+                        .extend(crate::nobility::festival_blocks(center));
+                }
+                if let Some(festival) = self.festivals.iter_mut().find(|festival| festival.day == day) {
+                    if festival.stall_bonus_percent == 0 {
+                        festival.stall_bonus_percent = crate::nobility::FESTIVAL_STALL_BONUS_PERCENT;
+                    }
+                    if festival.music_pos.is_none() {
+                        festival.music_pos = Some(center);
+                    }
+                }
+                self.festival_built_day = Some(day);
+                self.festival_built_center = Some(center);
+            }
+            None => {
+                if let Some(old) = self.festival_built_center.take() {
+                    for (pos, _) in crate::nobility::festival_blocks(old) {
+                        self.pending_world_blocks.push((pos, Block::empty()));
+                    }
+                }
+                self.festival_built_day = None;
+            }
+        }
+    }
+
+    /// Create one guild per trade for old saves and new kingdoms.
+    pub fn ensure_guilds(&mut self) {
+        let home_district = self.districts.first().map(|d| d.id).unwrap_or(1);
+        let noble_name = self
+            .nobles
+            .first()
+            .map(|n| n.name.clone())
+            .unwrap_or_else(|| self.name.clone());
+        for trade in GuildTrade::ALL {
+            if self.guilds.iter().any(|guild| guild.trade == trade) {
+                continue;
+            }
+            let seed = self.id.as_u128()
+                ^ (home_district as u128)
+                ^ ((trade as u128 + 1) << 32)
+                ^ 0x61_1D;
+            let mut guild = Guild::new(Uuid::from_u128(seed.max(1)), trade, home_district);
+            guild.master_name = format!("{} ({})", noble_name, trade.label());
+            self.guilds.push(guild);
+        }
+    }
+
+    /// Building ids in the home district for the map screen.
+    pub fn kingdom_building_ids(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.capital.is_some() { out.push("town_hall".to_string()); }
+        if self.barracks.is_some() { out.push("barracks".to_string()); }
+        if self.storehouse_upgrade.is_some() { out.push("storehouse".to_string()); }
+        if self.mine.is_some() { out.push("mine".to_string()); }
+        if self.sawmill.is_some() { out.push("sawmill".to_string()); }
+        if self.quarry.is_some() { out.push("quarry".to_string()); }
+        if self.tavern.is_some() { out.push("tavern".to_string()); }
+        if !self.farms.is_empty() { out.push("farm".to_string()); }
+        for building in &self.town_buildings {
+            let id = building.kind.id().to_string();
+            if !out.contains(&id) {
+                out.push(id);
+            }
+        }
+        out
+    }
+
+    /// Advance every district one day. Rents move coins from the treasury to
+    /// the owning noble; coins are never created or lost here.
+    pub fn process_districts(&mut self, day: u64) -> Vec<DistrictDayIncome> {
+        self.ensure_districts();
+        let home_buildings = self.kingdom_building_ids();
+        for district in &mut self.districts {
+            if district.id == 1 {
+                district.population = self.villagers;
+                district.buildings = home_buildings.clone();
+            } else if district.population == 0 {
+                district.population = 10;
+            }
+        }
+        // Feuds last until their end day. A festival in either district ends
+        // the feud, and both sides get a production penalty while it runs.
+        self.expire_feuds(day);
+        let festival_districts: Vec<u32> = self
+            .festivals
+            .iter()
+            .filter(|festival| festival.day == day)
+            .map(|festival| festival.district_id)
+            .collect();
+        for district_id in festival_districts {
+            self.end_feuds_involving(district_id, day);
+        }
+        let feud_districts: Vec<u32> = self
+            .feuds
+            .iter()
+            .filter(|feud| feud.active(day))
+            .flat_map(|feud| [feud.district_a, feud.district_b])
+            .collect();
+        let mut rents: Vec<(Uuid, u64)> = Vec::new();
+        let mut incomes = Vec::new();
+        for district in &mut self.districts {
+            let noble = district
+                .owner
+                .and_then(|owner| self.nobles.iter().find(|noble| noble.id == owner));
+            let in_feud = feud_districts.contains(&district.id);
+            let income = district.advance_day_with_feud(noble, day, in_feud);
+            if income.noble_share > 0
+                && let Some(owner) = district.owner
+            {
+                rents.push((owner, income.noble_share));
+            }
+            incomes.push(income);
+        }
+        for (noble_id, want) in rents {
+            let paid = want.min(self.treasury);
+            self.treasury = self.treasury.saturating_sub(paid);
+            if let Some(noble) = self.nobles.iter_mut().find(|noble| noble.id == noble_id) {
+                noble.coins = noble.coins.saturating_add(paid);
+            } else {
+                // No noble to receive the rent: keep the coins with the ruler.
+                self.treasury = self.treasury.saturating_add(paid);
+            }
+        }
+        // Retinue upkeep is paid from the noble's rent. An unpaid noble
+        // resents the ruler, and their district loyalty falls.
+        let mut unpaid_owners = Vec::new();
+        let mut paid_upkeep = 0u64;
+        for noble in &mut self.nobles {
+            let upkeep = noble.retinue.upkeep_coins();
+            if noble.coins >= upkeep {
+                noble.coins = noble.coins.saturating_sub(upkeep);
+                paid_upkeep = paid_upkeep.saturating_add(upkeep);
+                noble.retinue.unpaid_days = 0;
+                noble.retinue.resentment = noble.retinue.resentment.saturating_sub(2);
+            } else {
+                paid_upkeep = paid_upkeep.saturating_add(noble.coins);
+                noble.coins = 0;
+                noble.retinue.unpaid_days = noble.retinue.unpaid_days.saturating_add(1);
+                noble.retinue.resentment = noble.retinue.resentment.saturating_add(10).min(100);
+                unpaid_owners.push(noble.district_id);
+            }
+        }
+        self.retinue_paid = self.retinue_paid.saturating_add(paid_upkeep);
+        for district in &mut self.districts {
+            if unpaid_owners.contains(&district.id) {
+                district.loyalty = (district.loyalty - 2).clamp(0, 100);
+            }
+        }
+        // Guilds collect dues and set their trade price effect every day.
+        let productions: Vec<(u32, u64)> = self
+            .districts
+            .iter()
+            .map(|district| (district.id, district.production))
+            .collect();
+        for guild in &mut self.guilds {
+            let production = productions
+                .iter()
+                .find(|(id, _)| *id == guild.district_id)
+                .map(|(_, production)| *production)
+                .unwrap_or(0);
+            guild.advance_day(production);
+        }
+        incomes
+    }
+
+    /// Client-safe per-district map data.
+    pub fn district_map_views(&self) -> Vec<DistrictMapView> {
+        let today = self.last_yield_day;
+        self.districts
+            .iter()
+            .map(|district| {
+                let noble = district
+                    .owner
+                    .and_then(|owner| self.nobles.iter().find(|noble| noble.id == owner));
+                let guild_master = self.guild_master_name(match district.id % 3 {
+                    0 => GuildTrade::Merchants,
+                    1 => GuildTrade::Smiths,
+                    _ => GuildTrade::Farmers,
+                });
+                let active_festival = if self.festival_on(today).is_some_and(|f| f.district_id == district.id) {
+                    self.active_festival(today)
+                } else {
+                    None
+                };
+                let mut view = district.map_view(self.id, &self.name, noble, &guild_master, active_festival);
+                view.in_feud = self.district_in_feud(district.id, today);
+                view
+            })
+            .collect()
+    }
+
+    /// All coins held by the kingdom treasury and its nobles.
+    pub fn total_kingdom_coins(&self) -> u64 {
+        self.treasury
+            .saturating_add(self.nobles.iter().map(|noble| noble.coins).sum::<u64>())
+            .saturating_add(self.retinue_paid)
+    }
+
     /// Apply one day: grow villagers, assign jobs, pay farm yield, pay unit
     /// upkeep (deserting unpaid units), and raise the level when the claim
     /// becomes a town.
@@ -3208,6 +3736,19 @@ impl Kingdom {
         }
         if self.festival_boost_until > 0 && day > self.festival_boost_until {
             self.festival_boost_until = 0;
+            self.festival_market_bonus_percent = 0;
+            self.festival_stall_bonus_percent = 0;
+        }
+        if self.festival_on(day).is_some() {
+            self.festival_market_bonus_percent = FESTIVAL_MARKET_BONUS_PERCENT;
+            self.festival_stall_bonus_percent = crate::nobility::FESTIVAL_STALL_BONUS_PERCENT;
+            self.festival_boost_until = day;
+        }
+        // Banners and stalls come and go with the festival state.
+        self.queue_festival_blocks(day);
+        // A noble who stays clear of crime recovers after seven calm days.
+        for noble in &mut self.nobles {
+            noble.advance_corruption_day(day);
         }
 
         let capacity = self.villager_capacity(config);
@@ -3521,6 +4062,8 @@ impl Kingdom {
         if !had_activity {
             return None;
         }
+        // District numbers and rents are updated on active kingdom days.
+        self.process_districts(day);
         self.record_ledger(
             LedgerEntry {
                 day,
@@ -3670,6 +4213,8 @@ pub struct TradePactView {
     pub partner_id: Uuid,
     pub partner_name: String,
     pub next_caravan_day: u64,
+    #[serde(default)]
+    pub toll_coins: u64,
     pub goods_item: String,
     pub goods_amount: u32,
     pub payout_coins: u64,
@@ -3883,6 +4428,20 @@ pub struct KingdomView {
     #[serde(default)]
     pub festival_boost_until: u64,
     #[serde(default)]
+    pub active_festival: Option<FestivalView>,
+    /// Active district feuds with their start and end days.
+    #[serde(default)]
+    pub feuds: Vec<crate::nobility::DistrictFeud>,
+    #[serde(default)]
+    pub guilds: Vec<GuildView>,
+    /// Offenders held in district jails for the justice page and commands.
+    #[serde(default)]
+    pub jails: Vec<crate::nobility::JailTerm>,
+    #[serde(default)]
+    pub retinue_size: u32,
+    #[serde(default)]
+    pub castle_pos: Option<Vec3<i32>>,
+    #[serde(default)]
     pub festival_boost: u32,
     #[serde(default)]
     pub festival_cost_coins: u64,
@@ -3920,6 +4479,9 @@ pub struct KingdomView {
     pub diplomacy: Vec<DiplomacyView>,
     #[serde(default)]
     pub town_need_targets: Vec<TownNeedTargetView>,
+    /// Per-district map screen data: owner, tax rate, loyalty, population and buildings.
+    #[serde(default)]
+    pub districts: Vec<DistrictMapView>,
 }
 
 impl KingdomView {
@@ -4123,6 +4685,25 @@ impl KingdomView {
             drama_boost: config.drama_boost,
             drama_event: kingdom.drama_event.clone(),
             festival_boost_until: kingdom.festival_boost_until,
+            active_festival: kingdom.active_festival(kingdom.last_yield_day),
+            feuds: kingdom
+                .feuds
+                .iter()
+                .filter(|feud| feud.active(kingdom.last_yield_day))
+                .cloned()
+                .collect(),
+            guilds: kingdom.guilds.iter().map(Guild::view).collect(),
+            jails: kingdom.jails.clone(),
+            retinue_size: kingdom
+                .nobles
+                .iter()
+                .find(|noble| noble.district_id == 1)
+                .map_or(0, |noble| noble.retinue.size()),
+            castle_pos: kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == 1)
+                .and_then(|district| district.castle_pos),
             festival_boost: config.festival_boost,
             festival_cost_coins: config.festival_cost_coins,
             expansion_cost_coins: kingdom
@@ -4152,6 +4733,7 @@ impl KingdomView {
             offices: kingdom.roster_offices(),
             diplomacy: Vec::new(),
             town_need_targets: kingdom.town_need_targets(config),
+            districts: kingdom.district_map_views(),
         }
     }
 }
@@ -4209,6 +4791,40 @@ pub enum KingdomAction {
     UnassignOffice(KingdomOffice),
     /// Select a town need and point at its exact build spot.
     FocusNeed(TownNeedKind),
+    /// Appoint a noble to a district with a rank.
+    AppointNoble { district_id: u32, noble: Uuid, rank: NobleRank, name: String },
+    /// Promote a noble one rank.
+    PromoteNoble(Uuid),
+    /// Demote a noble one rank.
+    DemoteNoble(Uuid),
+    /// Strip a noble of district and title.
+    StripNoble(Uuid),
+    /// Grant a noble a custom title.
+    GrantNobleTitle(Uuid, String),
+    /// Set a district tax rate percent.
+    SetDistrictTax { district_id: u32, rate: u32 },
+    /// Set a district work priority.
+    SetDistrictPriority { district_id: u32, priority: WorkPriority },
+    /// Pay coins from the treasury to a district noble.
+    PayNoble { district_id: u32, coins: u64 },
+    /// Invite or appoint a guild master for a trade.
+    InviteGuild { trade: GuildTrade, master_name: String },
+    /// Sign a trade pact directly with a nearby kingdom.
+    SignTradePact(Uuid),
+    /// Break an active trade pact.
+    BreakTradePact(Uuid),
+    /// Call a noble-paid festival in a district today.
+    CallFestival(u32),
+    /// Fine a jailed offender.
+    FinePrisoner(Uuid),
+    /// Release a jailed offender without a fine.
+    ReleasePrisoner(Uuid),
+    /// Show a noble's retinue in chat.
+    ViewRetinue(u32),
+    /// Declare a feud between two districts of the player's kingdom.
+    DeclareFeud { district_a: u32, district_b: u32 },
+    /// Pay coins from the treasury to end a feud.
+    PayFeudPeace(Uuid),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -4262,6 +4878,25 @@ pub enum ClaimError {
     FestivalUnavailable,
     EnchantUnavailable,
     InvalidUpgrade,
+    UnknownDistrict,
+    NobleUnavailable,
+    InvalidNobleRank,
+    InvalidTitle,
+}
+
+fn apply_default_district_policy(district: &mut District, traits: NobleTraits) {
+    if traits.greedy || traits.corrupt {
+        district.tax_rate = 15;
+    } else {
+        district.tax_rate = 10;
+    }
+    district.work_priority = if traits.competent {
+        WorkPriority::Industry
+    } else if traits.just {
+        WorkPriority::Food
+    } else {
+        WorkPriority::Balanced
+    };
 }
 
 #[cfg(test)]
@@ -4765,6 +5400,10 @@ mod tests {
         let config = test_config();
         let owner = Uuid::new_v4();
         let mut kingdom = test_kingdom(owner);
+        // Flush the one-time district castle and jail blocks so this test sees
+        // only the building block change.
+        kingdom.ensure_districts();
+        let _ = kingdom.take_world_block_changes();
         assert_ne!(TownBuildingKind::scaffold_block(), TownBuildingKind::GrainFarm.block());
         assert_eq!(
             TownBuildingKind::GrainFarm.block_for_level(1),
@@ -4823,5 +5462,64 @@ mod tests {
         assert_eq!(kingdom.town_building_at(pos).unwrap().level, 2);
         let changes = kingdom.take_world_block_changes();
         assert_eq!(changes, vec![(pos, TownBuildingKind::GrainFarm.block_for_level(2))]);
+    }
+
+    #[test]
+    fn old_save_without_districts_loads_defaults_and_district_rents_conserve_coins() {
+        let config = test_config();
+        let owner = Uuid::new_v4();
+        let mut kingdom = test_kingdom(owner);
+        kingdom.capital = Some(Vec3::new(0, 0, 64));
+        kingdom.villagers = 40;
+        kingdom.farms.push(Vec3::new(2, 2, 64));
+        let mut old = serde_json::to_value(&kingdom).unwrap();
+        let object = old.as_object_mut().unwrap();
+        object.remove("districts");
+        object.remove("nobles");
+        object.remove("nobles_initialized");
+        // Remove Round 5 fields too so this is a pre-Round-5 save.
+        object.remove("guilds");
+        object.remove("festivals");
+        object.remove("jails");
+        object.remove("festival_market_bonus_percent");
+        // Remove the Round 6 field too.
+        object.remove("festival_built_day");
+        let mut loaded: Kingdom = serde_json::from_value(old).unwrap();
+        assert!(loaded.districts.is_empty());
+        assert!(loaded.nobles.is_empty());
+        assert!(loaded.guilds.is_empty());
+        assert!(loaded.festival_built_day.is_none());
+        loaded.ensure_districts();
+        assert_eq!(loaded.districts.len(), 1);
+        assert_eq!(loaded.nobles.len(), 1);
+        assert_eq!(loaded.districts[0].owner, Some(loaded.nobles[0].id));
+        assert_eq!(loaded.guilds.len(), 3);
+        assert_eq!(loaded.nobles[0].retinue.size(), 4);
+        assert!(loaded.districts[0].castle_pos.is_some());
+        assert!(!loaded.guilds[0].master_name.is_empty());
+        let district = &loaded.districts[0];
+        assert_eq!(district.population, 40);
+        assert!(district.buildings.contains(&"town_hall".to_string()));
+        assert!(district.buildings.contains(&"farm".to_string()));
+        // Tax shares add up and rent only moves coins to the noble.
+        loaded.treasury = 500;
+        let total_before = loaded.total_kingdom_coins();
+        let incomes = loaded.process_districts(11);
+        assert_eq!(incomes.len(), 1);
+        assert_eq!(
+            incomes[0].tax_income,
+            incomes[0].noble_share + incomes[0].ruler_share
+        );
+        // Retinue upkeep now costs coins; nothing is created.
+        assert!(loaded.total_kingdom_coins() <= total_before);
+        assert!(loaded.nobles[0].retinue.upkeep_coins() > 0);
+        let view = KingdomView::from_kingdom(&loaded, &config, owner);
+        assert_eq!(view.districts.len(), 1);
+        assert_eq!(
+            view.districts[0].owner,
+            Some(loaded.nobles[0].id)
+        );
+        assert!(view.districts[0].population > 0);
+        assert!(!view.districts[0].buildings.is_empty());
     }
 }

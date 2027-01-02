@@ -413,11 +413,12 @@ mod tests {
     };
 
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "amalgam_player_portals_{}_{}.json",
-            tag,
+        let dir = std::env::temp_dir().join(format!(
+            "amalgam_player_portals_{}",
             std::process::id()
-        ))
+        ));
+        let _ = fs::create_dir_all(&dir);
+        dir.join(format!("{tag}.json"))
     }
 
     #[derive(Default)]

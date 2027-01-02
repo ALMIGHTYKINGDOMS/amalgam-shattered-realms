@@ -393,6 +393,8 @@ pub struct CreateKingdomUnitSpawnEvent {
 }
 
 /// Spawns a trade caravan NPC traveling between pact kingdoms on a pact route.
+/// Spawns a trade caravan NPC walking a pact route.
+/// Spawns a trade caravan NPC traveling between pact kingdoms.
 pub struct CreateKingdomCaravanEvent {
     pub pos: Pos,
     pub ori: Ori,
