@@ -700,7 +700,7 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 **Release and site:**
 - Release: `amalgam-android-v0.1.1-s10` (title `Amalgam Android 0.1.1 (Block, Map and Quests buttons, controller, frame cap, HUD scale)`), asset `app-release.apk` 547,241,642 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s10/app-release.apk`.
-- Site: production direct-upload deployment DEPLOYMENT_ID_PENDING on project `amalgam-shattered-realms`; live `/download` shows build s10, 522 MiB (547,241,642 bytes) and sha256 `994a8c21...2afc`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s10-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
+- Site: production direct-upload deployment 106cc3f6-1668-4749-bbf5-8687fc3fce80 on project `amalgam-shattered-realms`; live `/download` shows build s10, 522 MiB (547,241,642 bytes) and sha256 `994a8c21...2afc`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s10-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
 
 **Build (s10):**
 - Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `inventory_tabs` 4 passed, `phone_pages` 12 passed (35 total), plus `s10_tests` 5 passed.
