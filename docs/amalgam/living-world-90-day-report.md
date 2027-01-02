@@ -255,3 +255,104 @@ Headless run results:
   the actual festival music playback (the music source position is sent
   in `FestivalView.music_pos`), and the Kingdom page corrupt/feud labels
   on screen.
+
+## Round 8: seasons, waystones, sailing ships, companions and player homes
+
+### Seasons (world clock)
+
+- `common/src/seasons.rs` loads `assets/common/living_world/seasons.ron`.
+  Four seasons turn on the world clock: Spring, Summer, Autumn and
+  Winter, ten days each in a forty day year (`DAYS_PER_YEAR = 40`,
+  `DAYS_PER_SEASON = 10`).
+- Each season has its own ground and leaf look: `ground_tint`,
+  `grass_tint`, `leaf_tint`, `ground_texture` and `leaf_texture`. The
+  textures are generated PNG files in `assets/common/living_world/art/`
+  by `scripts/generate_living_world_round8_art.py`, listed in
+  `round8_art.ron`.
+- Each season has two own crops (eight season crops: Spring Barley, Spring
+  Pea, Summer Oats, Summer Berry, Autumn Beet, Autumn Cabbage, Winter
+  Kale, Winter Turnip), each with its own art, growth days and yield item.
+  `SeasonTable::advance_crop` adds growth only in the crop's own season;
+  out of season the growth value does not move. So a season changes what
+  grows, not only the colour.
+- Each season has its own festival on its own day inside the season:
+  Seedtide Planting Fair (Spring day 4), Suntide Sun Fair (Summer day 5),
+  Harvesttide Feast (Autumn day 6), Frosttide Lantern Night (Winter day 7).
+- Day length follows the season: winter days are 0.75x, summer days are
+  1.25x, spring and autumn are 1.0x (`SeasonTable::day_minutes`).
+
+### Waystones
+
+- `common/src/waystones.rs` loads `waystones.ron`. Town waystones stand
+  in towns from the start (`WaystoneKind::Town`). A player can craft one
+  base waystone from 6 stone and 2 iron ingots; one base waystone per
+  player (`craft_at_base`).
+- The travel page (`WaystoneRegistry::travel_page`, title `Waystone
+  Travel`) lists only waystones that player has found (`discover`). Each
+  entry shows cost and cooldown left.
+- Travel costs 15 coins and starts a 30 second cooldown. A second travel
+  during the cooldown returns `OnCooldown(seconds_left)`. Travel to an
+  unfound waystone is refused. Portals are not changed.
+
+### Sailing ships
+
+- `common/src/sailing.rs`: a boat is built from 20 wood and 4 iron ingots
+  (`craft_boat`), has a deck stand spot (`stand_position`), two crew
+  places (`board`, `leave`), a sail trim (0..1) and 400 cargo units
+  (`load_cargo`).
+- Wind comes from the world clock (`wind_at(tick_secs, day)`), so it is
+  repeatable. `sail_thrust` answers the wind: a tailwind gives full push,
+  a headwind gives much less, a furled sail gives zero.
+- `sail_step` moves the boat only when the next hull cell is deep water
+  (depth >= 2). On land or shallow water it returns `BlockedByLand` and
+  the boat stays where it is.
+- Docking: `dock` ties up at the nearest dock in reach (8 blocks), a
+  tied boat stays tied up, `unload_cargo` works only while docked, and
+  `undock` casts off.
+- Server tests cover boarding, sailing on deep water, headwind versus
+  tailwind, cargo, docking and refusing to sail onto land or shallow
+  water.
+
+### Companions
+
+- `common/src/companions.rs` loads `companions.ron`. A player can have
+  at most three companions. The data has three companions: Mira the Scout
+  (level 2), Borin the Porter (level 1) and Sable the Ranger (level 3).
+  Each has its own look art, look tint, voice line, health, damage and
+  carry capacity.
+- They follow (`follow_step`), fight (`choose_target`, `attack`) and
+  carry (`carry`), limited by carry capacity. Every 100 XP gives a level,
+  which raises health, damage and carry capacity.
+- Companions never push the player: `companion_pushes_player` is false and
+  `follow_step` stops at 1.4 blocks from the player. They never block
+  doors: `companion_can_block_door` is false and `follow_step` refuses to
+  step into a door cell.
+
+### Player home
+
+- `common/src/homestead.rs`: one claim per player (`place_claim_block`),
+  started by a claim block that costs 8 stone and 4 wood. The claim is a
+  33 x 33 x 33 block box around the claim block. A second claim for the
+  same player returns `AlreadyOwnsHome`.
+- Build and break rights: `can_build_or_break` is true only inside the
+  claim for the owner and friends, and false outside the claim and for
+  strangers inside it.
+- A chest placed in the claim opens only for the owner and friends
+  (`chest`, `store_in_chest`); strangers get `NotAllowed`. The owner sets
+  the name sign (`set_sign`); others cannot change it. Breaking the claim
+  block (`break_claim_block`, owner only) frees the claim slot.
+
+### Headless checks and window-only items
+
+- Round 8 art: 24 generated PNG files and `round8_art.ron` from
+  `scripts/generate_living_world_round8_art.py`.
+- Server `living_world_r8` tests (5): seasons turn on the world clock and
+  change growth, look, festival and day length; waystone craft, travel
+  page, cost and cooldown; ship build, board, sail deep water, refuse land,
+  wind, cargo and dock; companions max three, own look/voice/level, follow,
+  fight, carry, level up, no push and no door block; player home one
+  claim, build/break rights, chest access and name sign.
+- Still needs a window run: how the season ground and leaf textures look
+  on the terrain, the season crop and companion art in game, the sailing
+  boat on water with real wind, the waystone travel page on screen, and
+  the home claim bounds and name sign in the world.

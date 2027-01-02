@@ -1,0 +1,18 @@
+// Round 8 waystones. Loaded by `common::waystones`.
+// Town waystones exist from the start. Player bases can craft one waystone each
+// with the craft cost below. Travel costs coins and has a short cooldown.
+(
+    schema_version: 1,
+    travel_cost_coins: 15,
+    cooldown_seconds: 30,
+    craft_cost: [
+        ("common.items.blocks.stone", 6),
+        ("common.items.mineral.ingot.iron", 2),
+    ],
+    town_waystones: [
+        (id: "hearth_harbour", name: "Hearth Harbour Waystone", pos: (512.0, 384.0, 42.0), kind: Town),
+        (id: "seedtide_cross", name: "Seedtide Crossroads Waystone", pos: (620.0, 470.0, 58.0), kind: Town),
+        (id: "frostmere_gate", name: "Frostmere Gate Waystone", pos: (310.0, 720.0, 36.0), kind: Town),
+        (id: "cinder_watch", name: "Cinder Watch Waystone", pos: (840.0, 260.0, 70.0), kind: Town),
+    ],
+)
