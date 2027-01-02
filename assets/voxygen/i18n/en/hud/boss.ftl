@@ -797,7 +797,6 @@ hud-realm-mob-frostmere_hunter-name = Frost Hunter
 hud-realm-mob-frostmere_icepicker-name = Rime Icepicker
 hud-realm-mob-frostmere_tracker-name = Glacier Tracker
 hud-realm-mob-frostmere_elder-name = Winter Elder
-hud-realm-mob-frostmere_yeti-name = Frost Yeti
 hud-realm-mob-frostmere_coralgolem-name = Rime Coralgolem
 hud-realm-mob-frostmere_dagonite-name = Glacier Dagonite
 hud-realm-mob-frostmere_husk-name = Winter Husk
