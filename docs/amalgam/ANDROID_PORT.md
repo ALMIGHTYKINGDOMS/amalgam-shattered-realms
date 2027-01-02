@@ -413,11 +413,62 @@ Results:
 
 ---
 
+## 9. Round 6: touch controls for thumbs (release s2, 2027-01-02)
+
+### 9.1 Code changes (Android only)
+
+- **Hotbar and bag by touch** (`voxygen/src/touch.rs`, `voxygen/src/ui/widgets/slot.rs`, `voxygen/src/window.rs`):
+  - New `SLOT` button toggles a 10-cell slot picker (2 rows of 5). A tap sends `GameInput::Slot1..Slot10`. The in-game hotbar slots also accept taps to select, move and swap.
+  - New `BAG` button opens the inventory as a touch grid overlay drawn with the pixel font. Tap an item to pick it up, tap a cell to move or swap, hold still on a stack for about 0.55 s and lift to split it (sends a synthetic right click; `SlotManager` returns to Idle after the split so the lift does not also swap). A clear `CLOSE` button closes the grid.
+- **On-screen keyboard** (`voxygen/src/touch.rs`, `voxygen/src/window.rs`, menus): a `TXT` button toggles an on-screen A-Z, 0-9, Shift, Backspace, Enter and Close keyboard. It writes text and keys into the focused text field for chat and for world/character name fields. The overlay is drawn in the main menu and character selection states as well as in game, and the text field stays above the keyboard area. This is a game-drawn keyboard, not the Android system IME (winit native-activity has no text commit path).
+- **Touch settings** (`voxygen/src/settings/interface.rs`, `voxygen/src/session/settings_change.rs`, `voxygen/src/hud/settings_window/touch.rs` and `mod.rs`):
+  - New `InterfaceSettings` fields `touch_button_size` (default 1.0, clamp 0.6..1.8), `touch_stick_size` (default 1.0, clamp 0.6..1.8), `touch_left_handed` (default false) and `touch_look_sensitivity` (default 1.0, clamp 0.2..3.0). They are saved in `settings.ron`.
+  - New Android-only Settings tab `Touch` with sliders for button size, stick size and look sensitivity and a left-handed toggle. Changes apply live: `Window::fetch_events` syncs the values to `TouchInput::set_config` on each call.
+- **Resume splash**: a short dark overlay with `LOADING WORLD` / `PLEASE WAIT` is shown when the client resumes a singleplayer world and cleared when the session starts.
+- Desktop build path is unchanged (all new behavior is behind `#[cfg(target_os = "android")]` or defaulted settings).
+
+### 9.2 Checks and release APK
+
+- Android check: `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android` -> exit 0.
+- Desktop check: `cargo check -p veloren-voxygen --bin amalgam --no-default-features --features singleplayer,simd` -> exit 0 (pre-existing warnings only).
+- Android release native build: `cargo ndk -t arm64-v8a -P 26 -o voxygen/android/app/src/main/jniLibs build --profile android-release -p amalgam-android` -> exit 0 in 3m 48s. `libamalgam.so` 66,865,224 bytes, stripped.
+- Gradle: `gradle --no-daemon assembleRelease` -> BUILD SUCCESSFUL.
+- APK: `voxygen/android/app/build/outputs/apk/release/app-release.apk`
+  - size **539,300,254 bytes (514 MiB)**
+  - sha256 `b2ddee9f96ff2d4242e5deca8717df77bbb66945abc2514b1e5aca3b48d0369d`
+  - `aapt2 dump badging`: package `com.amalgam.shatteredrealms`, versionCode 2, versionName `0.1.1`, minSdk 26, targetSdk 36, activity `android.app.NativeActivity`.
+  - `unzip -v`: `lib/arm64-v8a/libamalgam.so` 66,865,224 bytes (Stored); `assets/assets.zip` 471,692,349 bytes (Stored).
+  - `apksigner verify`: verifies with APK Signature Scheme v2 (debug key).
+
+### 9.3 GitHub release (new tag s2)
+
+- Release and tag: `amalgam-android-v0.1.1-s2` (title `Amalgam Android 0.1.1 (touch controls)`).
+- Asset URL: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s2/app-release.apk`
+- Asset: `app-release.apk` 539,300,254 bytes. Download URL checked with curl: HTTP 200, size 539,300,254 bytes.
+- The old `amalgam-android-v0.1.1-s1` release and its APK are left in place.
+- The APK was moved with a temporary upload + workflow (temp.sh was down, so filebin.net was used; the temporary workflow was removed after the upload).
+
+### 9.4 Download page
+
+- Deployed to Cloudflare Pages project `amalgam-shattered-realms`, deployment `0fdc3a6b-75dd-42db-b7ee-f0dee8e51681`, live at `https://amalgam-shattered-realms.pages.dev/`.
+- `index.html` now links to the s2 APK, shows `514 MiB` and sha256 `b2ddee9f96ff2d4242e5deca8717df77bbb66945abc2514b1e5aca3b48d0369d`, and lists the new touch steps.
+- All 12 site files (index, plans, panel, css, scripts, hero images) return HTTP 200 with matching content; the live `index.html` md5 matches the source file. Other site files were left as they were.
+
+### 9.5 Still open
+
+- **No phone test.** All touch controls, the bag grid, the on-screen keyboard, touch settings and the resume splash are unverified on a device.
+- Online play and login still need real HTTPS server/auth addresses.
+- The APK is still 514 MiB (no download-on-first-run).
+- The keyboard is a game-drawn overlay, not the Android system keyboard; no native IME text commit.
+- Button opacity, zoom buttons and Android audio focus requests are still not done.
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` on the phone, test touch gameplay/menus, pause/resume, sound and read logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
-2. Fix what the phone test finds; add labels and settings for touch buttons.
-3. Optional: download-on-first-run to cut APK size, then a download page.
+1. Install `app-release.apk` (s2) on the phone, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
+2. Fix what the phone test finds.
+3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.
 
 **Needs from David:** install the release APK on the phone and send back the boot log and newest game log, plus what works or fails with touch, sound and pause/resume. No answer is needed to continue other work.
