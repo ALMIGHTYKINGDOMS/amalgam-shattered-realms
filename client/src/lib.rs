@@ -354,8 +354,9 @@ pub struct Client {
     loaded_distance: f32,
 
     pending_chunks: HashMap<Vec2<i32>, Instant>,
-    /// Per-frame asset budget for chunk requests while walking.
-    chunk_load_budget: common::engine::asset_budget::AssetLoadBudget,
+    /// Frame governor for chunk upload and request batches while walking. It
+    /// applies the same mesh and upload caps as the frame loop.
+    chunk_governor: common::engine::frame_governor::FrameGovernor,
     /// Lazy, byte-bounded cache of terrain chunks already received from the
     /// server. A chunk the player walks back to is reused from here instead of
     /// asking the server again. Set `AMALGAM_LAZY_CHUNK_CACHE=off` (or 0/false)
@@ -1100,11 +1101,8 @@ impl Client {
             loaded_distance: 0.0,
 
             pending_chunks: HashMap::new(),
-            chunk_load_budget: common::engine::asset_budget::AssetLoadBudget::new(
-                common::engine::asset_budget::AssetBudgetConfig {
-                    max_assets_per_frame: 2,
-                    max_bytes_per_frame: 2,
-                },
+            chunk_governor: common::engine::frame_governor::FrameGovernor::new(
+                common::engine::frame_governor::DEFAULT_BUDGET_MS,
             ),
             lazy_chunks: common::engine::lazy_assets::LazyAssetCache::new(
                 common::engine::memory_profile::MemoryBudgets::detect().chunk_cache_bytes,
@@ -2784,8 +2782,9 @@ impl Client {
                 self.state.remove_chunk(key);
             }
 
-            // Asset load budget: only start this many chunk requests per frame.
-            self.chunk_load_budget.begin_frame();
+            // Frame governor: only start chunk requests that fit in the
+            // upload cap and the frame budget.
+            self.chunk_governor.begin_frame(0.0);
             // Request chunks from the server.
             self.loaded_distance = ((view_distance * TerrainChunkSize::RECT_SIZE.x) as f32).powi(2);
             // +1 so we can find a chunk that's outside the vd for better fog
@@ -2842,11 +2841,12 @@ impl Client {
                             if !skip_mode && !self.pending_chunks.contains_key(key) {
                                 const TOTAL_PENDING_CHUNKS_LIMIT: usize = 12;
                                 const CURRENT_TICK_PENDING_CHUNKS_LIMIT: usize = 2;
+                                const CHUNK_REQUEST_COST_MS: f32 = 0.5;
                                 let budget_fits = self
                                     .pending_chunks
                                     .len()
                                     < TOTAL_PENDING_CHUNKS_LIMIT
-                                    && self.chunk_load_budget.try_start(1);
+                                    && self.chunk_governor.try_start_upload(CHUNK_REQUEST_COST_MS);
                                 let _ = CURRENT_TICK_PENDING_CHUNKS_LIMIT;
                                 if budget_fits {
                                     self.send_msg_err(ClientGeneral::TerrainChunkRequest {
