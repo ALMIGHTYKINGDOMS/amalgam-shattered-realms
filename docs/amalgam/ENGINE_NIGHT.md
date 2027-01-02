@@ -328,8 +328,8 @@ Tests and checks:
 - `cargo test --release -p veloren-common --lib engine::` -> 175 passed, 0 failed (8 new tests: 4 platform and 4 render backend).
 - `cargo test --release -p veloren-common --test startup_headless` -> 1 passed, 0 failed (18.99 s).
 - `cargo test --release -p veloren-common --test engine_release_notes` -> passed; notes have 14 huge and 57 small items.
-- `cargo check --release -p veloren-common -p veloren-server` -> see final report line.
-- `cargo check --release -p veloren-voxygen` -> see final report line.
+- `cargo check --release -p veloren-common -p veloren-server` -> passed (EXIT=0).
+- `cargo check --release -p veloren-voxygen` -> 35 errors, all in other chats' files (hud, figure, particle, simple and others), same count as 0.1.5. No error points at client/src/lib.rs, terrain/mod.rs, voxygen/src/lib.rs or voxygen/src/main.rs. The main binary is still not type-checked; main.rs parses (`rustfmt --emit stdout` exit 0).
 - Build scripts: `bash -n` passed for all five files.
 
 Commits: 5ff175c platform interface, budgets, render backend plan, preload; 74b0c3b voxygen main wiring; 442bad4 build scripts; c7a4df7 0.1.6 notes, platform audit, version bump.
