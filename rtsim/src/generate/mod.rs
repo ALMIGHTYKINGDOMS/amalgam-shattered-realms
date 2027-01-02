@@ -108,6 +108,8 @@ impl Data {
             time_of_day: TimeOfDay(settings.start_time),
             should_purge: false,
             households: Default::default(),
+            life_day: 0,
+            kingdom_purse: 1000,
         };
 
         let initial_factions = (0..16)

@@ -124,6 +124,8 @@ mod tests {
             time_of_day: common::resources::TimeOfDay(0.0),
             should_purge: false,
             households: Default::default(),
+            life_day: 0,
+            kingdom_purse: 1000,
             airship_sim: Default::default(),
         }
     }
@@ -221,7 +223,7 @@ mod tests {
         let migrated = Data::from_reader(bytes.as_slice()).expect("old save should load");
 
         assert_eq!(migrated.version, CURRENT_VERSION);
-        assert_eq!(CURRENT_VERSION, 12);
+        assert_eq!(CURRENT_VERSION, 13);
         assert_eq!(migrated.actors.len(), 1);
         let (actor_id, actor) = migrated.actors.actors.iter().next().unwrap();
         let npc = actor.npc().unwrap();

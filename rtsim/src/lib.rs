@@ -142,6 +142,7 @@ pub mod ai;
 pub mod data;
 pub mod event;
 pub mod generate;
+pub mod life_sim;
 pub mod living;
 pub mod rule;
 

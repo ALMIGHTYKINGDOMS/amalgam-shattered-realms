@@ -36,7 +36,7 @@ use std::{
 /// Note that this number does *not* need incrementing on every change: most
 /// field removals/additions are fine. This number should only be incremented
 /// when we wish to perform a *hard purge* of rtsim data.
-pub const CURRENT_VERSION: u32 = 12;
+pub const CURRENT_VERSION: u32 = 13;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Data {
@@ -70,6 +70,13 @@ pub struct Data {
     #[serde(default)]
     pub households: Households,
 
+    /// Day counter for the slow living-world clock.
+    #[serde(default)]
+    pub life_day: u32,
+    /// Shared town purse used for wages when a household cannot pay.
+    #[serde(default = "default_kingdom_purse")]
+    pub kingdom_purse: u32,
+
     #[serde(skip)]
     pub airship_sim: AirshipSim,
 }
@@ -90,6 +97,8 @@ impl fmt::Debug for ReadError {
 }
 
 pub type WriteError = rmp_serde::encode::Error;
+
+fn default_kingdom_purse() -> u32 { 1000 }
 
 impl Data {
     pub fn spawn_actor(&mut self, actor: Actor) -> ActorId {
@@ -112,8 +121,14 @@ impl Data {
 
     /// Migrate older saves forward in place instead of purging them.
     pub fn migrate(&mut self) {
-        if self.version < CURRENT_VERSION {
+        let from = self.version;
+        if from < 12 {
             self.migrate_living_from_legacy();
+        }
+        if from < 13 && self.kingdom_purse == 0 {
+            self.kingdom_purse = default_kingdom_purse();
+        }
+        if from < CURRENT_VERSION {
             self.version = CURRENT_VERSION;
         }
         self.normalize_living();

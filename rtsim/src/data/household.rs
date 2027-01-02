@@ -1,8 +1,8 @@
 use crate::data::{Data, actor::default_job_id_for_role};
 use common::{
     living::{
-        ADULT_AGE_DAYS, DAYS_PER_YEAR, MemoryKind, MemoryLine, Sex, Storehouse, store_add,
-        store_take,
+        ADULT_AGE_DAYS, DAYS_PER_YEAR, MemoryKind, MemoryLine, Sex, Storehouse, job_def,
+        store_add, store_take,
     },
     rtsim::{ActorId, Role, SiteId},
 };
@@ -12,20 +12,8 @@ use std::collections::BTreeMap;
 use vek::Vec3;
 
 pub type HouseholdId = u32;
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Household {
-    pub id: HouseholdId,
-    #[serde(default)]
-    pub site: Option<SiteId>,
-    pub home_pos: Vec3<f32>,
-    #[serde(default)]
-    pub members: Vec<ActorId>,
-    #[serde(default)]
-    pub storehouse: Storehouse,
-    #[serde(default)]
-    pub coins: u32,
-}
+pub type Household = common::living::Household<ActorId>;
+pub use common::living::SaleError;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Households {
@@ -60,14 +48,7 @@ impl Households {
     pub fn is_empty(&self) -> bool { self.households.is_empty() }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SaleError {
-    NoSuchHousehold,
-    NotEnoughStock,
-    Overflow,
-}
-
-fn seed_for_job(job_id: &str) -> (Storehouse, u32) {
+fn seed_for_job(job_id: &str) -> (Storehouse, Storehouse, u32) {
     let mut store = Storehouse::new();
     let coins = match job_id {
         "farmer" => {
@@ -103,21 +84,43 @@ fn seed_for_job(job_id: &str) -> (Storehouse, u32) {
         "king" => 300,
         _ => 20,
     };
-    (store, coins)
+    let shop_stock = job_def(job_id)
+        .map(|job| job.shop_target())
+        .unwrap_or_default();
+    (store, shop_stock, coins)
 }
 
 impl Data {
     pub fn create_household(&mut self, site: Option<SiteId>, home_pos: Vec3<f32>) -> HouseholdId {
         let id = self.households.next_id.max(1);
         self.households.next_id = id + 1;
-        let (storehouse, coins) = seed_for_job("");
+        let (storehouse, shop_stock, coins) = seed_for_job("");
         self.households.households.insert(id, Household {
             id,
-            site,
+            place_id: site.map(|site| format!("{site:?}")).unwrap_or_default(),
             home_pos,
             members: Vec::new(),
             storehouse,
+            shop_stock,
             coins,
+            owner: None,
+        });
+        id
+    }
+
+    /// Create a household without seeding any coins or goods.
+    pub fn create_empty_household(&mut self, home_pos: Vec3<f32>) -> HouseholdId {
+        let id = self.households.next_id.max(1);
+        self.households.next_id = id + 1;
+        self.households.households.insert(id, Household {
+            id,
+            place_id: String::new(),
+            home_pos,
+            members: Vec::new(),
+            storehouse: Storehouse::new(),
+            shop_stock: Storehouse::new(),
+            coins: 0,
+            owner: None,
         });
         id
     }
@@ -125,14 +128,16 @@ impl Data {
     fn create_household_for(&mut self, job_id: &str, site: Option<SiteId>, home_pos: Vec3<f32>) -> HouseholdId {
         let id = self.households.next_id.max(1);
         self.households.next_id = id + 1;
-        let (storehouse, coins) = seed_for_job(job_id);
+        let (storehouse, shop_stock, coins) = seed_for_job(job_id);
         self.households.households.insert(id, Household {
             id,
-            site,
+            place_id: site.map(|site| format!("{site:?}")).unwrap_or_default(),
             home_pos,
             members: Vec::new(),
             storehouse,
+            shop_stock,
             coins,
+            owner: None,
         });
         id
     }
@@ -153,7 +158,9 @@ impl Data {
         let Some(hh) = self.households.get_mut(household) else {
             return Err(SaleError::NoSuchHousehold);
         };
-        if !store_take(&mut hh.storehouse, item, qty) {
+        if !store_take(&mut hh.shop_stock, item, qty)
+            && !store_take(&mut hh.storehouse, item, qty)
+        {
             return Err(SaleError::NotEnoughStock);
         }
         let Some(total) = qty.checked_mul(price) else {
@@ -236,14 +243,19 @@ impl Data {
                 if !hh.members.contains(&heir) {
                     hh.members.push(heir);
                 }
+                hh.owner = Some(heir);
             }
             hh_id
         } else {
-            let hh_id = self.create_household(dead_home_site, dead_wpos);
+            let hh_id = self.create_empty_household(dead_wpos);
             if let Some(hh) = self.households.get_mut(hh_id) {
+                hh.place_id = dead_home_site
+                    .map(|site| format!("{site:?}"))
+                    .unwrap_or_default();
                 hh.members.push(heir);
                 hh.storehouse.extend(dead_store);
                 hh.coins = old_hh_coins;
+                hh.owner = Some(heir);
             }
             hh_id
         };
@@ -441,9 +453,15 @@ impl Data {
             let mut seen = HashSet::new();
             hh.members
                 .retain(|member| alive.contains(member) && seen.insert(*member));
+            if hh.owner.is_none_or(|owner| !alive.contains(&owner)) {
+                hh.owner = hh.members.first().copied();
+            }
         }
         self.households.households.retain(|_, hh| {
-            !hh.members.is_empty() || hh.coins > 0 || !hh.storehouse.is_empty()
+            !hh.members.is_empty()
+                || hh.coins > 0
+                || !hh.storehouse.is_empty()
+                || !hh.shop_stock.is_empty()
         });
     }
 
@@ -470,6 +488,13 @@ impl Data {
             }
             npc.mood.clamp();
         }
+    }
+
+    pub fn shop_shortfall(&self, household: HouseholdId) -> Option<&'static str> {
+        self.households
+            .get(household)
+            .filter(|hh| hh.shop_shortfall())
+            .map(|_| common::living::SHOP_SHORTFALL)
     }
 }
 

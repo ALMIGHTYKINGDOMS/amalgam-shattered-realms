@@ -16,13 +16,17 @@ use common::{
         item::Item,
     },
     event::{DeleteEvent, EventBus},
+    living::{
+        ADULT_AGE_DAYS, Household, RoutinePlace, SHOP_SHORTFALL, Storehouse, job_def,
+        npc_life_data, store_add, store_take,
+    },
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     trade::{SiteId, SitePrices},
     uid::IdMaps,
     villagers::{
-        Activity, PlaceInfo, PlaceKind, RealmStyle, Villager, VillagerJob, hour_from_time_of_day,
-        nearest_hostile, plan_residents, site_prices,
+        PlaceInfo, PlaceKind, RealmStyle, Villager, VillagerJob, hour_from_time_of_day,
+        nearest_hostile, plan_families, plan_residents, site_prices,
     },
 };
 use common_ecs::{Job, Origin, Phase, System};
@@ -48,16 +52,23 @@ const SPAWN_MARGIN: f32 = 96.0;
 const DESPAWN_MARGIN: f32 = 150.0;
 const GUARD_RANGE: f32 = 28.0;
 
+fn default_purse() -> u32 { 1000 }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct VillagerSave {
     villagers: Vec<Villager>,
     #[serde(default)]
-    households: BTreeMap<String, VillagerHousehold>,
+    households: BTreeMap<u32, Household<String>>,
+    #[serde(default = "default_purse")]
+    kingdom_purse: u32,
+    #[serde(default)]
+    next_household_id: u32,
 }
 
-/// Persistent household for a villager: home, shared storehouse and coins.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct VillagerHousehold {
+/// Old round-one save shape: one household record keyed by villager id.
+#[derive(Deserialize)]
+struct LegacyVillagerHousehold {
+    #[serde(default)]
     home: Vec3<f32>,
     #[serde(default)]
     members: Vec<String>,
@@ -67,19 +78,11 @@ struct VillagerHousehold {
     coins: u32,
 }
 
-impl VillagerHousehold {
-    fn from_villager(villager: &Villager) -> Self {
-        let mut storehouse = BTreeMap::new();
-        for offer in villager.goods() {
-            storehouse.insert(offer.item.to_string(), offer.stock);
-        }
-        Self {
-            home: villager.home,
-            members: vec![villager.id.clone()],
-            storehouse,
-            coins: 600,
-        }
-    }
+#[derive(Deserialize)]
+struct LegacyVillagerSave {
+    villagers: Vec<Villager>,
+    #[serde(default)]
+    households: BTreeMap<String, LegacyVillagerHousehold>,
 }
 
 #[derive(Clone, Debug)]
@@ -104,7 +107,10 @@ pub struct VillagerStore {
     spawned: HashMap<String, Vec<SpawnedVillager>>,
     live: HashMap<Entity, LiveVillager>,
     saved_pool: HashMap<String, Villager>,
-    households: BTreeMap<String, VillagerHousehold>,
+    households: BTreeMap<u32, Household<String>>,
+    kingdom_purse: u32,
+    next_household_id: u32,
+    last_day: u64,
     dirty: bool,
     last_save: Instant,
 }
@@ -115,20 +121,15 @@ impl Default for VillagerStore {
 
 impl VillagerStore {
     pub fn load_from(path: PathBuf) -> Self {
-        let save = fs::read_to_string(&path)
-            .ok()
-            .and_then(|text| serde_json::from_str::<VillagerSave>(&text).ok());
-        let (saved, households) = save
-            .map(|save| {
-                (
-                    save.villagers
-                        .into_iter()
-                        .map(|v| (v.id.clone(), v))
-                        .collect(),
-                    save.households,
-                )
-            })
-            .unwrap_or_default();
+        let text = fs::read_to_string(&path).ok();
+        let (villagers, households, kingdom_purse, next_household_id) = text
+            .as_deref()
+            .map(parse_villager_save)
+            .unwrap_or_else(|| (Vec::new(), BTreeMap::new(), default_purse(), 1));
+        let saved_pool = villagers
+            .into_iter()
+            .map(|v| (v.id.clone(), v))
+            .collect();
         Self {
             path,
             world_seed: None,
@@ -136,8 +137,11 @@ impl VillagerStore {
             rosters: HashMap::new(),
             spawned: HashMap::new(),
             live: HashMap::new(),
-            saved_pool: saved,
+            saved_pool,
             households,
+            kingdom_purse,
+            next_household_id,
+            last_day: 0,
             dirty: false,
             last_save: Instant::now(),
         }
@@ -164,6 +168,8 @@ impl VillagerStore {
         let text = serde_json::to_string_pretty(&VillagerSave {
             villagers,
             households: self.households.clone(),
+            kingdom_purse: self.kingdom_purse,
+            next_household_id: self.next_household_id,
         })
         .map_err(|error| std::io::Error::other(error.to_string()))?;
         fs::write(&self.path, text)
@@ -201,35 +207,130 @@ impl VillagerStore {
         self.spawned.clear();
         self.live.clear();
         for info in self.infos.clone() {
-            let roster = plan_residents(&info)
-                .into_iter()
-                .map(|planned| {
-                    if let Some(saved) = self.saved_pool.get(&planned.id) {
-                        let mut merged = planned;
-                        merged.alive = saved.alive;
-                        merged.last_pos = saved.last_pos;
-                        merged
-                    } else {
-                        planned
+            let mut roster = plan_residents(&info);
+            let groups = plan_families(&mut roster);
+            for planned in &mut roster {
+                if let Some(saved) = self.saved_pool.get(&planned.id) {
+                    planned.alive = saved.alive;
+                    planned.last_pos = saved.last_pos;
+                    if saved.household.is_some() {
+                        planned.household = saved.household;
+                        planned.spouse = saved.spouse.clone();
+                        planned.children = saved.children.clone();
+                        planned.parents = saved.parents.clone();
+                        planned.age_days = saved.age_days;
+                        planned.sex = saved.sex;
+                        planned.coins = saved.coins;
                     }
-                })
-                .collect::<Vec<_>>();
-            self.rosters.insert(info.id.clone(), roster);
-        }
-        for roster in self.rosters.values() {
-            for villager in roster {
-                let household = self
-                    .households
-                    .entry(villager.id.clone())
-                    .or_insert_with(|| VillagerHousehold::from_villager(villager));
-                household.home = villager.home;
-                if !household.members.contains(&villager.id) {
-                    household.members.push(villager.id.clone());
                 }
             }
+            self.assign_family_households(&info.id, &mut roster, &groups);
+            self.rosters.insert(info.id.clone(), roster);
         }
         self.world_seed = Some(seed);
         self.dirty = true;
+    }
+
+    /// Make sure every planned family group points at one shared household.
+    fn assign_family_households(
+        &mut self,
+        place_id: &str,
+        roster: &mut [Villager],
+        groups: &[Vec<String>],
+    ) {
+        for group in groups {
+            let existing = group
+                .iter()
+                .find_map(|id| {
+                    roster
+                        .iter()
+                        .find(|v| &v.id == id)
+                        .and_then(|v| v.household)
+                })
+                .filter(|hh| self.households.contains_key(hh));
+            let members: Vec<&Villager> = roster
+                .iter()
+                .filter(|v| group.iter().any(|id| id == &v.id))
+                .collect();
+            let Some(first) = members.first() else {
+                continue;
+            };
+            let hh_id = if let Some(hh_id) = existing {
+                hh_id
+            } else {
+                let hh_id = self.next_household_id.max(1);
+                self.next_household_id = hh_id + 1;
+                let mut storehouse = Storehouse::new();
+                let mut shop_stock = Storehouse::new();
+                for villager in &members {
+                    if let Some(job) = job_def(villager.job.life_job_id()) {
+                        let target = job.shop_target();
+                        for (item, amount) in &target {
+                            store_add(&mut storehouse, item, amount.saturating_mul(3));
+                            let slot = shop_stock.entry(item.clone()).or_insert(0);
+                            if *amount > *slot {
+                                *slot = *amount;
+                            }
+                        }
+                        for item in &job.produces {
+                            store_add(&mut storehouse, &item.item, item.amount.saturating_mul(2));
+                        }
+                    }
+                }
+                let mut household = Household::new(
+                    hh_id,
+                    place_id.to_string(),
+                    household_home(first),
+                    storehouse,
+                    shop_stock,
+                    600,
+                );
+                household.members = group.clone();
+                household.owner = Some(group[0].clone());
+                self.households.insert(hh_id, household);
+                hh_id
+            };
+            if let Some(household) = self.households.get_mut(&hh_id) {
+                for id in group {
+                    if !household.members.contains(id) {
+                        household.members.push(id.clone());
+                    }
+                }
+                if household.owner.is_none() {
+                    household.owner = Some(group[0].clone());
+                }
+            }
+            for villager in roster.iter_mut() {
+                if group.iter().any(|id| id == &villager.id) {
+                    villager.household = Some(hh_id);
+                }
+            }
+        }
+        // Fallback for any villager not in a group (for example odd old saves).
+        let missing: Vec<String> = roster
+            .iter()
+            .filter(|v| v.household.is_none_or(|hh| !self.households.contains_key(&hh)))
+            .map(|v| v.id.clone())
+            .collect();
+        for id in missing {
+            let hh_id = self.next_household_id.max(1);
+            self.next_household_id = hh_id + 1;
+            if let Some(villager) = roster.iter_mut().find(|v| v.id == id) {
+                let household = Household::new(
+                    hh_id,
+                    place_id.to_string(),
+                    household_home(villager),
+                    Storehouse::new(),
+                    Storehouse::new(),
+                    200,
+                );
+                let mut household = household;
+                household.members.push(id.clone());
+                household.owner = Some(id.clone());
+                self.households.insert(hh_id, household);
+                villager.household = Some(hh_id);
+            }
+        }
     }
 
     fn info(&self, place_id: &str) -> Option<&PlaceInfo> {
@@ -257,22 +358,152 @@ impl VillagerStore {
 
     pub fn is_villager(&self, entity: Entity) -> bool { self.live.contains_key(&entity) }
 
-    /// Update the villager's household storehouse/coins after a completed
-    /// player trade. `given` left the villager, `received` went to them.
+    /// Update the family household's shop counter/storehouse/coins after a
+    /// completed player trade. `given` left the villager, `received` went to
+    /// them.
     pub fn record_trade(
         &mut self,
         entity: Entity,
         given: &[(String, u32)],
         received: &[(String, u32)],
     ) {
-        let Some(villager_id) = self.live.get(&entity).map(|live| live.villager_id.clone())
+        let Some(hh_id) = self
+            .live
+            .get(&entity)
+            .and_then(|live| live.villager.household)
         else {
             return;
         };
-        let Some(household) = self.households.get_mut(&villager_id) else {
+        let Some(household) = self.households.get_mut(&hh_id) else {
             return;
         };
         apply_household_trade(household, given, received);
+        self.dirty = true;
+    }
+
+    /// Once per in-game day: wages, work goods, shop restock from own
+    /// storehouse, and villagers buying food from each other. Coins and goods
+    /// are only moved between purses, never created.
+    pub fn daily_tick(&mut self, day: u64) {
+        if self.last_day == day || day == 0 {
+            return;
+        }
+        self.last_day = day;
+        let life = npc_life_data();
+        let price = life.household.coins_per_food_purchase.max(1);
+        let all_goods = |roster: &[Villager], v: &Villager| {
+            let _ = roster;
+            job_def(v.job.life_job_id()).map(|job| job.shop_target())
+        };
+
+        // Wages and work production.
+        for roster in self.rosters.values_mut() {
+            for v in roster.iter_mut().filter(|v| v.alive) {
+                v.age_days = v.age_days.saturating_add(1);
+                if v.age_days < ADULT_AGE_DAYS {
+                    continue;
+                }
+                let Some(job) = job_def(v.job.life_job_id()) else {
+                    continue;
+                };
+                let wage = job.wage_coins_per_day;
+                let Some(hh_id) = v.household else {
+                    continue;
+                };
+                let mut paid = false;
+                if let Some(hh) = self.households.get_mut(&hh_id) {
+                    if hh.coins >= wage {
+                        hh.coins = hh.coins.saturating_sub(wage);
+                        paid = true;
+                    }
+                    for item in &job.produces {
+                        if item.amount > 0 {
+                            store_add(&mut hh.storehouse, &item.item, item.amount);
+                        }
+                    }
+                }
+                if !paid && self.kingdom_purse >= wage {
+                    self.kingdom_purse = self.kingdom_purse.saturating_sub(wage);
+                    paid = true;
+                }
+                if paid {
+                    v.coins = v.coins.saturating_add(wage);
+                }
+            }
+        }
+
+        // Restock shop counters from each household's own storehouse.
+        let mut targets: HashMap<u32, Storehouse> = HashMap::new();
+        for roster in self.rosters.values() {
+            for v in roster.iter().filter(|v| v.alive) {
+                let Some(hh_id) = v.household else {
+                    continue;
+                };
+                if let Some(target) = all_goods(roster, v) {
+                    let entry = targets.entry(hh_id).or_default();
+                    for (item, amount) in target {
+                        let slot = entry.entry(item).or_insert(0);
+                        if amount > *slot {
+                            *slot = amount;
+                        }
+                    }
+                }
+            }
+        }
+        for (hh_id, target) in targets {
+            if let Some(hh) = self.households.get_mut(&hh_id) {
+                hh.restock_shop(&target);
+                self.dirty = true;
+            }
+        }
+
+        // Food purchases between households.
+        let hh_ids: Vec<u32> = self.households.keys().copied().collect();
+        for roster in self.rosters.values_mut() {
+            for v in roster.iter_mut() {
+                if !v.alive || v.age_days < ADULT_AGE_DAYS || v.coins < price {
+                    continue;
+                }
+                let Some(buyer_hh) = v.household else {
+                    continue;
+                };
+                let mut sale = None;
+                for seller_hh in hh_ids.iter().copied() {
+                    if seller_hh == buyer_hh {
+                        continue;
+                    }
+                    if let Some(hh) = self.households.get(&seller_hh)
+                        && let Some(item) = hh
+                            .storehouse
+                            .iter()
+                            .find(|(item, amount)| {
+                                **amount > 0 && item.starts_with("common.items.food.")
+                            })
+                            .map(|(item, _)| item.clone())
+                    {
+                        sale = Some((seller_hh, item));
+                        break;
+                    }
+                }
+                let Some((seller_hh, item)) = sale else {
+                    continue;
+                };
+                if self
+                    .households
+                    .get_mut(&seller_hh)
+                    .is_some_and(|hh| store_take(&mut hh.storehouse, &item, 1))
+                {
+                    if let Some(hh) = self.households.get_mut(&seller_hh) {
+                        hh.coins = hh.coins.saturating_add(price);
+                    }
+                    if let Some(hh) = self.households.get_mut(&buyer_hh) {
+                        store_add(&mut hh.storehouse, &item, 1);
+                    }
+                    v.coins = v.coins.saturating_sub(price);
+                    self.dirty = true;
+                }
+            }
+        }
         self.dirty = true;
     }
 
@@ -286,6 +517,15 @@ impl VillagerStore {
     /// nearby places with news or quests.
     pub fn talk_line(&self, entity: Entity) -> Option<String> {
         let live = self.live.get(&entity)?;
+        if live.villager.trades()
+            && live
+                .villager
+                .household
+                .and_then(|hh| self.households.get(&hh))
+                .is_some_and(|hh| hh.shop_shortfall())
+        {
+            return Some(SHOP_SHORTFALL.to_string());
+        }
         if live.villager.job != VillagerJob::TownCrier {
             return Some(live.villager.voice.clone());
         }
@@ -339,26 +579,72 @@ impl VillagerStore {
     }
 }
 
+fn parse_villager_save(
+    text: &str,
+) -> (Vec<Villager>, BTreeMap<u32, Household<String>>, u32, u32) {
+    if let Ok(save) = serde_json::from_str::<VillagerSave>(text) {
+        let next = save
+            .next_household_id
+            .max(save.households.keys().next_back().map_or(1, |id| id + 1));
+        return (save.villagers, save.households, save.kingdom_purse, next);
+    }
+    if let Ok(legacy) = serde_json::from_str::<LegacyVillagerSave>(text) {
+        let mut households = BTreeMap::new();
+        let mut by_member = HashMap::new();
+        let mut next_id = 1u32;
+        for (member_id, old) in legacy.households {
+            let id = next_id;
+            next_id += 1;
+            let members = if old.members.is_empty() {
+                vec![member_id.clone()]
+            } else {
+                old.members
+            };
+            let mut household = Household::new(
+                id,
+                String::new(),
+                old.home,
+                old.storehouse,
+                Storehouse::new(),
+                old.coins,
+            );
+            household.owner = members.first().cloned();
+            household.members = members.clone();
+            for member in &members {
+                by_member.insert(member.clone(), id);
+            }
+            households.insert(id, household);
+        }
+        let mut villagers = legacy.villagers;
+        for v in &mut villagers {
+            if v.household.is_none() {
+                v.household = by_member.get(&v.id).copied();
+            }
+        }
+        return (villagers, households, default_purse(), next_id);
+    }
+    (Vec::new(), BTreeMap::new(), default_purse(), 1)
+}
+
+fn household_home(villager: &Villager) -> Vec3<f32> { villager.home }
+
 fn apply_household_trade(
-    household: &mut VillagerHousehold,
+    household: &mut Household<String>,
     given: &[(String, u32)],
     received: &[(String, u32)],
 ) {
     for (item, qty) in given {
         if item == COIN_ITEM {
             household.coins = household.coins.saturating_sub(*qty);
-        } else if let Some(stock) = household.storehouse.get_mut(item) {
-            *stock = stock.saturating_sub(*qty);
-            if *stock == 0 {
-                household.storehouse.remove(item);
-            }
+        } else if !store_take(&mut household.shop_stock, item, *qty) {
+            store_take(&mut household.storehouse, item, *qty);
         }
     }
     for (item, qty) in received {
         if item == COIN_ITEM {
             household.coins = household.coins.saturating_add(*qty);
         } else if *qty > 0 {
-            *household.storehouse.entry(item.clone()).or_insert(0) += *qty;
+            store_add(&mut household.storehouse, item, *qty);
         }
     }
 }
@@ -414,7 +700,7 @@ fn build_inventory(
     villager: &Villager,
     body: &Body,
     time: &Time,
-    household: Option<&VillagerHousehold>,
+    household: Option<&Household<String>>,
 ) -> Inventory {
     let mut rng = rand::rng();
     let loadout = LoadoutBuilder::empty()
@@ -440,7 +726,7 @@ fn build_inventory(
     if villager.trades() {
         if let Some(household) = household {
             add(COIN_ITEM, household.coins);
-            for (item, stock) in &household.storehouse {
+            for (item, stock) in &household.shop_stock {
                 add(item, *stock);
             }
         } else {
@@ -514,6 +800,8 @@ impl<'a> System<'a> for Sys {
         ): Self::SystemData,
     ) {
         store.ensure_world(&world);
+        let day = (time.0 / 86_400.0) as u64;
+        store.daily_tick(day);
 
         let players = (&positions, &clients)
             .join()
@@ -654,10 +942,17 @@ impl<'a> System<'a> for Sys {
                 continue;
             }
 
-            let target = match villager.activity(hour) {
-                Activity::Work => work_patrol_pos(villager, time.0),
-                Activity::Home | Activity::Social => villager.home,
-            };
+            let info = store.info(&live.place_id).cloned();
+            let household = villager
+                .household
+                .and_then(|hh| store.households.get(&hh));
+            let target = activity_target(
+                villager,
+                info.as_ref(),
+                household,
+                hour,
+                time.0,
+            );
             let flat_dist_sq = (target - pos).xy().magnitude_squared();
             if flat_dist_sq > 3.0 {
                 let need_update = match agent.rtsim_controller.activity {
@@ -693,6 +988,36 @@ impl<'a> System<'a> for Sys {
     }
 }
 
+fn activity_target(
+    villager: &Villager,
+    info: Option<&PlaceInfo>,
+    household: Option<&Household<String>>,
+    hour: f32,
+    time_secs: f64,
+) -> Vec3<f32> {
+    let place = villager
+        .routine_place(hour)
+        .unwrap_or(RoutinePlace::Home);
+    match place {
+        RoutinePlace::Work => work_patrol_pos(villager, time_secs),
+        RoutinePlace::Home => household
+            .map(|hh| hh.home_pos)
+            .unwrap_or(villager.home),
+        RoutinePlace::Market
+        | RoutinePlace::Tavern
+        | RoutinePlace::TownHall
+        | RoutinePlace::Shrine => info
+            .map(|info| {
+                Vec3::new(
+                    info.center.x as f32,
+                    info.center.y as f32,
+                    info.base_z as f32 + 1.0,
+                )
+            })
+            .unwrap_or(villager.home),
+    }
+}
+
 fn spawn_place(
     info: &PlaceInfo,
     roster: &[Villager],
@@ -701,22 +1026,22 @@ fn spawn_place(
     lazy: &LazyUpdate,
     id_maps: &mut IdMaps,
     time: &Time,
-    households: &BTreeMap<String, VillagerHousehold>,
+    households: &BTreeMap<u32, Household<String>>,
 ) -> Vec<(Villager, Entity)> {
     let mut placed = Vec::new();
     for villager in roster.iter().filter(|v| v.alive) {
+        let household = villager
+            .household
+            .and_then(|hh| households.get(&hh));
         let start = villager.last_pos.unwrap_or_else(|| {
-            let base = match villager.activity(hour) {
-                Activity::Work => villager.work,
-                Activity::Home | Activity::Social => villager.home,
-            };
+            let base = activity_target(villager, Some(info), household, hour, time.0);
             Vec3::new(base.x, base.y, info.base_z as f32 + 1.0)
         });
         let seed = seed_hash(&villager.id);
         let mut rng = rand::rng();
         let species = humanoid::ALL_SPECIES[(seed as usize) % humanoid::ALL_SPECIES.len()];
         let body = Body::Humanoid(humanoid::Body::random_with(&mut rng, &species));
-        let inventory = build_inventory(villager, &body, time, households.get(&villager.id));
+        let inventory = build_inventory(villager, &body, time, household);
         let stats = Stats::new(comp::Content::Plain(villager.name.clone()), body);
         let agent = build_agent(villager, &body);
         let builder = lazy.create_entity(entities);
@@ -765,15 +1090,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn household_trade_deducts_stock_and_adds_coins() {
-        let mut household = VillagerHousehold {
-            home: Vec3::zero(),
-            members: vec!["v#000".to_string()],
-            storehouse: BTreeMap::new(),
-            coins: 10,
-        };
+    fn household_trade_uses_shop_counter_and_storehouse() {
+        let mut household = Household::new(
+            1,
+            "place".to_string(),
+            Vec3::zero(),
+            Storehouse::new(),
+            Storehouse::new(),
+            10,
+        );
         household
-            .storehouse
+            .shop_stock
             .insert("common.items.food.carrot".to_string(), 5);
         apply_household_trade(
             &mut household,
@@ -781,19 +1108,89 @@ mod tests {
                 ("common.items.food.carrot".to_string(), 2),
                 (COIN_ITEM.to_string(), 3),
             ],
-            &[(COIN_ITEM.to_string(), 9)],
+            &[
+                (COIN_ITEM.to_string(), 9),
+                ("common.items.log.wood".to_string(), 4),
+            ],
         );
         assert_eq!(
-            household.storehouse.get("common.items.food.carrot"),
+            household.shop_stock.get("common.items.food.carrot"),
             Some(&3)
         );
+        assert_eq!(household.storehouse.get("common.items.log.wood"), Some(&4));
         assert_eq!(household.coins, 16);
     }
 
     #[test]
+    fn shop_restocks_only_from_own_storehouse() {
+        let mut household: Household<String> = Household::new(
+            1,
+            "place".to_string(),
+            Vec3::zero(),
+            Storehouse::new(),
+            Storehouse::new(),
+            0,
+        );
+        household
+            .storehouse
+            .insert("common.items.food.carrot".to_string(), 5);
+        let target = Storehouse::from([("common.items.food.carrot".to_string(), 3)]);
+        let first = household.restock_shop(&target);
+        assert_eq!(first.moved, 3);
+        assert!(!first.shortfall);
+        assert_eq!(household.shop_stock.get("common.items.food.carrot"), Some(&3));
+        assert_eq!(household.storehouse.get("common.items.food.carrot"), Some(&2));
+        // Sell all stock on the counter, then restock only from the reserve.
+        household.shop_stock.clear();
+        let second = household.restock_shop(&target);
+        assert_eq!(second.moved, 2);
+        assert_eq!(household.shop_stock.get("common.items.food.carrot"), Some(&2));
+        assert!(!household.storehouse.contains_key("common.items.food.carrot"));
+        household.shop_stock.clear();
+        let third = household.restock_shop(&target);
+        assert_eq!(third.moved, 0);
+        assert!(third.shortfall);
+        assert_eq!(household.shop_shortfall(), true);
+    }
+
+    #[test]
     fn old_villager_save_without_households_loads() {
-        let save: VillagerSave = serde_json::from_str(r#"{"villagers":[]}"#).unwrap();
-        assert!(save.villagers.is_empty());
-        assert!(save.households.is_empty());
+        let (villagers, households, purse, next) = parse_villager_save(r#"{"villagers":[]}"#);
+        assert!(villagers.is_empty());
+        assert!(households.is_empty());
+        assert!(purse > 0);
+        assert_eq!(next, 1);
+    }
+
+    #[test]
+    fn legacy_one_member_household_save_migrates_to_shared_model() {
+        let legacy = r#"{
+            "villagers": [{
+                "id": "p#000",
+                "place_id": "p",
+                "place_name": "P",
+                "name": "Ada",
+                "job": "Farmer",
+                "home": [1.0, 2.0, 3.0],
+                "work": [4.0, 5.0, 6.0],
+                "schedule": {"wake_hour":6,"work_start":7,"work_end":18,"dusk_hour":19,"sleep_hour":21},
+                "voice": "hello",
+                "realm": "Greenwood",
+                "alive": true
+            }],
+            "households": {
+                "p#000": {"home": [1.0,2.0,3.0], "members": ["p#000"], "storehouse": {"common.items.food.carrot": 4}, "coins": 25}
+            }
+        }"#;
+        let (villagers, households, purse, next) = parse_villager_save(legacy);
+        assert_eq!(villagers.len(), 1);
+        assert_eq!(villagers[0].household, Some(1));
+        assert_eq!(households.len(), 1);
+        let hh = households.get(&1).unwrap();
+        assert_eq!(hh.coins, 25);
+        assert_eq!(hh.storehouse.get("common.items.food.carrot"), Some(&4));
+        assert_eq!(hh.members, vec!["p#000".to_string()]);
+        assert!(purse > 0);
+        assert_eq!(next, 2);
     }
 }

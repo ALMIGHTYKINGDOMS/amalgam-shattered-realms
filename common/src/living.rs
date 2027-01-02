@@ -11,6 +11,7 @@ use std::{
     collections::BTreeMap,
     sync::OnceLock,
 };
+use vek::Vec3;
 
 pub const DAYS_PER_YEAR: u32 = 40;
 pub const ADULT_AGE_DAYS: u32 = 18 * DAYS_PER_YEAR;
@@ -18,6 +19,82 @@ pub const ELDER_AGE_DAYS: u32 = 65 * DAYS_PER_YEAR;
 pub const MAX_MEMORY_LINES: usize = 12;
 
 pub type Storehouse = BTreeMap<String, u32>;
+
+pub const SHOP_SHORTFALL: &str = "Shortfall: this shop has nothing to sell.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaleError {
+    NoSuchHousehold,
+    NotEnoughStock,
+    Overflow,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RestockResult {
+    pub moved: u32,
+    pub shortfall: bool,
+}
+
+/// A family household shared by rtsim and the server villager layer.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Household<M = String> {
+    pub id: u32,
+    #[serde(default)]
+    pub place_id: String,
+    pub home_pos: Vec3<f32>,
+    #[serde(default)]
+    pub members: Vec<M>,
+    #[serde(default)]
+    pub storehouse: Storehouse,
+    /// Goods currently on the shop counter. Restocked only from `storehouse`.
+    #[serde(default)]
+    pub shop_stock: Storehouse,
+    #[serde(default)]
+    pub coins: u32,
+    #[serde(default)]
+    pub owner: Option<M>,
+}
+
+impl<M> Household<M> {
+    pub fn new(id: u32, place_id: String, home_pos: Vec3<f32>, storehouse: Storehouse, shop_stock: Storehouse, coins: u32) -> Self {
+        Self {
+            id,
+            place_id,
+            home_pos,
+            members: Vec::new(),
+            storehouse,
+            shop_stock,
+            coins,
+            owner: None,
+        }
+    }
+
+    /// Move shop goods from this household's own storehouse to the counter.
+    /// Goods are never created, only moved.
+    pub fn restock_shop(&mut self, target: &Storehouse) -> RestockResult {
+        let mut moved = 0;
+        for (item, wanted) in target {
+            let have = self.shop_stock.get(item).copied().unwrap_or(0);
+            if have >= *wanted {
+                continue;
+            }
+            let need = *wanted - have;
+            let available = self.storehouse.get(item).copied().unwrap_or(0);
+            let take = available.min(need);
+            if take > 0 {
+                store_take(&mut self.storehouse, item, take);
+                store_add(&mut self.shop_stock, item, take);
+                moved += take;
+            }
+        }
+        RestockResult {
+            moved,
+            shortfall: self.shop_stock.is_empty(),
+        }
+    }
+
+    pub fn shop_shortfall(&self) -> bool { self.shop_stock.is_empty() }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Sex {
@@ -165,6 +242,12 @@ impl RoutineDef {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ItemAmount {
+    pub item: String,
+    pub amount: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct JobDef {
     pub id: String,
     pub label_key: String,
@@ -174,6 +257,74 @@ pub struct JobDef {
     pub wage_coins_per_day: u32,
     #[serde(default)]
     pub skill: String,
+    /// Goods made by one working day into the household storehouse.
+    #[serde(default)]
+    pub produces: Vec<ItemAmount>,
+    /// Target stock on the shop counter, restocked from the storehouse.
+    #[serde(default)]
+    pub shop_stock: Vec<ItemAmount>,
+}
+
+impl JobDef {
+    pub fn shop_target(&self) -> Storehouse {
+        let mut target = Storehouse::new();
+        for item in &self.shop_stock {
+            store_add(&mut target, &item.item, item.amount);
+        }
+        target
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LifeEventsData {
+    #[serde(default = "default_marriage_interval")]
+    pub marriage_interval_days: u32,
+    #[serde(default = "default_marriage_chance")]
+    pub marriage_chance_percent: u32,
+    #[serde(default = "default_birth_interval")]
+    pub birth_interval_days: u32,
+    #[serde(default = "default_birth_chance")]
+    pub birth_chance_percent: u32,
+    #[serde(default = "default_death_interval")]
+    pub death_check_interval_days: u32,
+    #[serde(default = "default_adult_death")]
+    pub adult_death_chance_percent: u32,
+    #[serde(default = "default_elder_death")]
+    pub elder_death_chance_percent: u32,
+    #[serde(default = "default_mourning_days")]
+    pub mourning_days: u32,
+    #[serde(default = "default_max_children")]
+    pub max_children_per_household: u32,
+    #[serde(default = "default_max_birth_age")]
+    pub max_birth_age_days: u32,
+}
+
+fn default_marriage_interval() -> u32 { 20 }
+fn default_marriage_chance() -> u32 { 55 }
+fn default_birth_interval() -> u32 { 12 }
+fn default_birth_chance() -> u32 { 35 }
+fn default_death_interval() -> u32 { 10 }
+fn default_adult_death() -> u32 { 2 }
+fn default_elder_death() -> u32 { 30 }
+fn default_mourning_days() -> u32 { 10 }
+fn default_max_children() -> u32 { 5 }
+fn default_max_birth_age() -> u32 { 55 * DAYS_PER_YEAR }
+
+impl Default for LifeEventsData {
+    fn default() -> Self {
+        Self {
+            marriage_interval_days: default_marriage_interval(),
+            marriage_chance_percent: default_marriage_chance(),
+            birth_interval_days: default_birth_interval(),
+            birth_chance_percent: default_birth_chance(),
+            death_check_interval_days: default_death_interval(),
+            adult_death_chance_percent: default_adult_death(),
+            elder_death_chance_percent: default_elder_death(),
+            mourning_days: default_mourning_days(),
+            max_children_per_household: default_max_children(),
+            max_birth_age_days: default_max_birth_age(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -310,6 +461,8 @@ pub struct NpcLifeData {
     pub routines: Vec<RoutineDef>,
     #[serde(default)]
     pub household: HouseholdData,
+    #[serde(default)]
+    pub life_events: LifeEventsData,
 }
 
 fn default_schema_version() -> u32 { 1 }
@@ -331,7 +484,20 @@ impl NpcLifeData {
     pub fn fallback_routine(&self) -> Option<&RoutineDef> {
         self.routine_for_job("farmer").or_else(|| self.routines.first())
     }
+
+    pub fn routine_state_for_job(&self, job_id: &str, hour: f32) -> Option<RoutineState> {
+        self.routine_for_job(job_id)
+            .or_else(|| self.fallback_routine())?
+            .state_at(hour)
+    }
 }
+
+pub fn routine_state_for_job(job_id: &str, hour: f32) -> Option<RoutineState> {
+    npc_life_data().routine_state_for_job(job_id, hour)
+}
+
+pub fn job_def(job_id: &str) -> Option<&'static JobDef> { npc_life_data().job(job_id) }
+
 
 static NPC_LIFE_DATA: OnceLock<NpcLifeData> = OnceLock::new();
 

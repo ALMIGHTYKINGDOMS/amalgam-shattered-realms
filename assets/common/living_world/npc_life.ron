@@ -53,6 +53,14 @@
             workplace: "farm",
             wage_coins_per_day: 3,
             skill: "farming",
+            produces: [
+                (item: "common.items.food.carrot", amount: 5),
+                (item: "common.items.food.tomato", amount: 3),
+            ],
+            shop_stock: [
+                (item: "common.items.food.carrot", amount: 20),
+                (item: "common.items.food.tomato", amount: 16),
+            ],
         ),
         (
             id: "miner",
@@ -61,6 +69,14 @@
             workplace: "mine",
             wage_coins_per_day: 5,
             skill: "mining",
+            produces: [
+                (item: "common.items.mineral.ore.iron", amount: 5),
+                (item: "common.items.mineral.ingot.iron", amount: 1),
+            ],
+            shop_stock: [
+                (item: "common.items.mineral.ore.iron", amount: 24),
+                (item: "common.items.mineral.ingot.iron", amount: 8),
+            ],
         ),
         (
             id: "lumberjack",
@@ -69,6 +85,14 @@
             workplace: "forest",
             wage_coins_per_day: 4,
             skill: "woodcutting",
+            produces: [
+                (item: "common.items.log.wood", amount: 6),
+                (item: "common.items.log.hardwood", amount: 2),
+            ],
+            shop_stock: [
+                (item: "common.items.log.wood", amount: 30),
+                (item: "common.items.log.hardwood", amount: 12),
+            ],
         ),
         (
             id: "smith",
@@ -77,6 +101,15 @@
             workplace: "smithy",
             wage_coins_per_day: 8,
             skill: "smithing",
+            produces: [
+                (item: "common.items.mineral.ingot.iron", amount: 2),
+                (item: "common.items.weapons.sword.iron_sword", amount: 1),
+            ],
+            shop_stock: [
+                (item: "common.items.mineral.ingot.iron", amount: 24),
+                (item: "common.items.weapons.sword.iron_sword", amount: 4),
+                (item: "common.items.mineral.ore.iron", amount: 30),
+            ],
         ),
         (
             id: "trader",
@@ -85,6 +118,17 @@
             workplace: "market",
             wage_coins_per_day: 6,
             skill: "trade",
+            produces: [
+                (item: "common.items.food.cheese", amount: 4),
+                (item: "common.items.consumable.potion_minor", amount: 1),
+                (item: "common.items.log.wood", amount: 2),
+            ],
+            shop_stock: [
+                (item: "common.items.food.cheese", amount: 16),
+                (item: "common.items.log.wood", amount: 20),
+                (item: "common.items.consumable.potion_minor", amount: 8),
+                (item: "common.items.weapons.sword.iron_sword", amount: 3),
+            ],
         ),
         (
             id: "guard",
@@ -93,6 +137,8 @@
             workplace: "watchtower",
             wage_coins_per_day: 6,
             skill: "combat",
+            produces: [],
+            shop_stock: [],
         ),
         (
             id: "noble",
@@ -101,6 +147,8 @@
             workplace: "town_hall",
             wage_coins_per_day: 12,
             skill: "leadership",
+            produces: [],
+            shop_stock: [],
         ),
         (
             id: "king",
@@ -109,6 +157,8 @@
             workplace: "keep",
             wage_coins_per_day: 20,
             skill: "leadership",
+            produces: [],
+            shop_stock: [],
         ),
     ],
     routines: [
@@ -230,5 +280,17 @@
         wage_pay_hour: 18,
         coins_per_food_purchase: 3,
         starting_coins: 80,
+    ),
+    life_events: (
+        marriage_interval_days: 20,
+        marriage_chance_percent: 55,
+        birth_interval_days: 12,
+        birth_chance_percent: 35,
+        death_check_interval_days: 10,
+        adult_death_chance_percent: 2,
+        elder_death_chance_percent: 30,
+        mourning_days: 10,
+        max_children_per_household: 5,
+        max_birth_age_days: 2200,
     ),
 )

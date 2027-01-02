@@ -5,7 +5,10 @@
 //! comes near. The plan is deterministic from the place, so a saved roster and
 //! a freshly generated world agree.
 
-use crate::trade::{Good, SitePrices};
+use crate::{
+    living::{RoutineActivity, RoutinePlace, RoutineState, Sex, routine_state_for_job},
+    trade::{Good, SitePrices},
+};
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
@@ -351,18 +354,51 @@ pub struct Villager {
     /// Last world position when the villager was near a player, saved to disk.
     #[serde(default)]
     pub last_pos: Option<Vec3<f32>>,
+    #[serde(default)]
+    pub age_days: u32,
+    #[serde(default)]
+    pub sex: Sex,
+    /// Shared family household id in `villagers.json`.
+    #[serde(default)]
+    pub household: Option<u32>,
+    #[serde(default)]
+    pub spouse: Option<String>,
+    #[serde(default)]
+    pub children: Vec<String>,
+    #[serde(default)]
+    pub parents: Vec<String>,
+    /// Personal coins saved between server runs.
+    #[serde(default)]
+    pub coins: u32,
 }
 
 impl Villager {
+    pub fn routine_state(&self, hour: f32) -> Option<RoutineState> {
+        routine_state_for_job(self.job.life_job_id(), hour)
+    }
+
+    pub fn routine_place(&self, hour: f32) -> Option<RoutinePlace> {
+        self.routine_state(hour).map(|state| state.place)
+    }
+
     pub fn target_pos(&self, hour: f32) -> Vec3<f32> {
-        match self.schedule.activity(hour) {
+        match self.activity(hour) {
             Activity::Work => self.work,
             Activity::Home | Activity::Social => self.home,
         }
     }
 
+    /// Day activity comes from the new living-world routine data. The old
+    /// `schedule` field is kept only so old saves still deserialize.
     pub fn activity(&self, hour: f32) -> Activity {
-        self.schedule.activity(hour)
+        match self.routine_state(hour).map(|state| state.activity) {
+            Some(RoutineActivity::Work) => Activity::Work,
+            Some(RoutineActivity::Market | RoutineActivity::Evening) => Activity::Social,
+            Some(
+                RoutineActivity::Wake | RoutineActivity::Meal | RoutineActivity::Bed,
+            ) => Activity::Home,
+            None => self.schedule.activity(hour),
+        }
     }
 
     pub fn goods(&self) -> &'static [TradeOffer] {
@@ -667,9 +703,59 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 realm,
                 alive: true,
                 last_pos: None,
+                age_days: 30 * crate::living::DAYS_PER_YEAR,
+                sex: if i % 2 == 0 { Sex::Female } else { Sex::Male },
+                household: None,
+                spouse: None,
+                children: Vec::new(),
+                parents: Vec::new(),
+                coins: 0,
             }
         })
         .collect()
+}
+
+/// Group a planned place roster into small multi-member families.
+/// Each group shares a household: spouses, a child and, in groups of four, a
+/// parent. Returns the member id groups so the server can assign household ids.
+pub fn plan_families(roster: &mut [Villager]) -> Vec<Vec<String>> {
+    let mut groups = Vec::new();
+    for (group_index, chunk) in roster.chunks_mut(4).enumerate() {
+        let ids: Vec<String> = chunk.iter().map(|v| v.id.clone()).collect();
+        let len = ids.len();
+        let days = crate::living::DAYS_PER_YEAR;
+        for (j, villager) in chunk.iter_mut().enumerate() {
+            villager.spouse = None;
+            villager.children.clear();
+            villager.parents.clear();
+            villager.sex = if (group_index + j) % 2 == 0 {
+                Sex::Female
+            } else {
+                Sex::Male
+            };
+            villager.age_days = match (len, j) {
+                (4, 3) => 68 * days,
+                (_, 2) => 10 * days,
+                (_, 0 | 1) => 30 * days,
+                _ => 24 * days,
+            };
+        }
+        if ids.len() >= 2 {
+            chunk[0].spouse = Some(ids[1].clone());
+            chunk[1].spouse = Some(ids[0].clone());
+        }
+        if ids.len() >= 3 {
+            chunk[2].parents = vec![ids[0].clone(), ids[1].clone()];
+            chunk[0].children.push(ids[2].clone());
+            chunk[1].children.push(ids[2].clone());
+        }
+        if ids.len() >= 4 {
+            chunk[0].parents.push(ids[3].clone());
+            chunk[3].children.push(ids[0].clone());
+        }
+        groups.push(ids);
+    }
+    groups
 }
 
 /// Pick the nearest hostile within range of a guard.
@@ -810,8 +896,8 @@ mod tests {
                     "{} lives outside the place",
                     v.name
                 );
-                assert_eq!(v.schedule.activity(12.0), Activity::Work, "{} at noon", v.name);
-                assert_eq!(v.schedule.activity(23.0), Activity::Home, "{} at night", v.name);
+                assert_eq!(v.activity(10.0), Activity::Work, "{} mid-morning", v.name);
+                assert_eq!(v.activity(23.0), Activity::Home, "{} at night", v.name);
                 assert!(v.timetable_targets_home_and_work());
                 assert!(!v.voice.is_empty());
                 assert!(v.home != v.work, "{} works at home", v.name);
@@ -880,7 +966,25 @@ mod tests {
 
     impl Villager {
         fn timetable_targets_home_and_work(&self) -> bool {
-            self.target_pos(12.0) == self.work && self.target_pos(23.0) == self.home
+            self.target_pos(10.0) == self.work && self.target_pos(23.0) == self.home
         }
+    }
+
+    #[test]
+    fn families_share_households_and_use_routine_data() {
+        let village = place(PlaceKind::Village, 0, Vec2::new(1000, 1000));
+        let mut people = plan_residents(&village);
+        let groups = plan_families(&mut people);
+        assert!(groups.len() >= 2);
+        assert!(groups.iter().any(|g| g.len() >= 2));
+        assert!(people.iter().any(|v| v.spouse.is_some()));
+        assert!(people.iter().any(|v| !v.children.is_empty()));
+        assert!(people.iter().any(|v| !v.parents.is_empty()));
+        let farmer = people
+            .iter()
+            .find(|v| v.job == VillagerJob::Farmer)
+            .expect("farmer");
+        assert_eq!(farmer.routine_place(10.0), Some(RoutinePlace::Work));
+        assert_eq!(farmer.routine_place(23.0), Some(RoutinePlace::Home));
     }
 }
