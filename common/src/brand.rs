@@ -37,14 +37,20 @@ pub const UPSTREAM_NAME: &str = "Veloren";
 /// directly to this URL.
 pub const AUTH_SERVER_URL: &str = match option_env!("AMALGAM_AUTH_SERVER_URL") {
     Some(url) => url,
+    #[cfg(debug_assertions)]
     None => "http://localhost:8081",
+    #[cfg(not(debug_assertions))]
+    None => "https://amalgam-shattered-realms.amalgam-essentials.workers.dev",
 };
 
 /// Default Amalgam game server address shown in the client's server list.
 /// Override at build time with `AMALGAM_SERVER_ADDRESS` (`host:port`).
 pub const OFFICIAL_SERVER_ADDRESS: &str = match option_env!("AMALGAM_SERVER_ADDRESS") {
     Some(address) => address,
+    #[cfg(debug_assertions)]
     None => "localhost:14004",
+    #[cfg(not(debug_assertions))]
+    None => "amalgam-shattered-realms.amalgam-essentials.workers.dev:14004",
 };
 
 #[cfg(test)]
@@ -74,6 +80,10 @@ mod tests {
     #[test]
     fn service_defaults_are_owned_by_amalgam_not_upstream() {
         assert!(AUTH_SERVER_URL.starts_with("http://") || AUTH_SERVER_URL.starts_with("https://"));
+        if !cfg!(debug_assertions) {
+            assert!(!AUTH_SERVER_URL.contains("localhost"));
+            assert!(!OFFICIAL_SERVER_ADDRESS.contains("localhost"));
+        }
         assert!(!AUTH_SERVER_URL.ends_with('/'));
         assert!(!AUTH_SERVER_URL.contains("veloren"));
         assert!(!OFFICIAL_SERVER_ADDRESS.contains("veloren"));

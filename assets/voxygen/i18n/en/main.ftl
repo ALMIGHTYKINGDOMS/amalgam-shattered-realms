@@ -29,10 +29,9 @@ main-notice =
 main-login_process =
     About multiplayer mode:
 
-    Amalgam servers use Amalgam accounts. You need an account on the server's account service to play on servers with authentication enabled.
-
-    The default Amalgam account service runs at http://localhost:8081. You can create an account at:
-    http://localhost:8081/account/
+    Choose a server and sign in with your account for that server.
+    Ask the server owner where to create your account if you do not have one yet.
+    Singleplayer needs no account.
 main-singleplayer-new = New
 main-singleplayer-delete = Delete
 main-singleplayer-regenerate = Regenerate

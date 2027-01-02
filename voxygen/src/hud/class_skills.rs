@@ -28,6 +28,18 @@ pub struct ClassSkillBar<'a> {
     common: widget::CommonBuilder,
 }
 
+/// Number of skill slots to draw. Returns 0 when the class path has no skills,
+/// so an empty or unknown class cannot index into an empty widget-id list.
+pub fn visible_slot_count(class_path: &ClassPath) -> usize {
+    if class_path.path.is_none() {
+        return 0;
+    }
+    class_path
+        .def()
+        .filter(|def| !def.skills.is_empty())
+        .map_or(0, |_| CLASS_SKILL_SLOTS)
+}
+
 impl<'a> ClassSkillBar<'a> {
     pub fn new(
         imgs: &'a Imgs,
@@ -66,15 +78,22 @@ impl Widget for ClassSkillBar<'_> {
 
     fn update(self, args: widget::UpdateArgs<Self>) {
         let widget::UpdateArgs { state, ui, .. } = args;
-        if self.class_path.path.is_none() {
+        let slot_count = visible_slot_count(self.class_path);
+        if slot_count == 0 {
             return;
         }
+        state.update(|state| {
+            let generator = &mut ui.widget_id_generator();
+            state.ids.slot_icons.resize(slot_count, generator);
+            state.ids.slot_keys.resize(slot_count, generator);
+            state.ids.slot_texts.resize(slot_count, generator);
+        });
 
         Rectangle::fill_with([216.0, 62.0], Color::Rgba(0.06, 0.05, 0.08, 0.72))
             .mid_bottom_with_margin_on(ui.window, 214.0)
             .set(state.ids.bg, ui);
 
-        for slot in 0..CLASS_SKILL_SLOTS {
+        for slot in 0..slot_count {
             let x = 8.0 + slot as f64 * 70.0;
             let icon_id = class_icon_map::icon_for(
                 self.imgs,
@@ -129,5 +148,23 @@ impl Widget for ClassSkillBar<'_> {
                 .top_left_with_margins_on(state.ids.bg, x + 4.0, 40.0)
                 .set(state.ids.slot_texts[slot], ui);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible_slot_count;
+    use common::class_path::{CLASS_SKILL_SLOTS, ClassPath};
+
+    #[test]
+    fn empty_or_missing_class_has_no_visible_slots() {
+        assert_eq!(visible_slot_count(&ClassPath::default()), 0);
+        assert_eq!(visible_slot_count(&ClassPath::new("missing_class")), 0);
+    }
+
+    #[test]
+    fn known_class_has_all_visible_slots() {
+        let path = ClassPath::new("warrior");
+        assert_eq!(visible_slot_count(&path), CLASS_SKILL_SLOTS);
     }
 }

@@ -252,8 +252,10 @@ impl PlayState for CharSelectionState {
                     body: humanoid_body,
                     outfit,
                     gamma: global_state.settings.graphics.gamma,
-                    exposure: global_state.settings.graphics.exposure,
-                    ambiance: global_state.settings.graphics.ambiance,
+                    // Portrait preview uses a stable, softer exposure so skin and
+                    // face details read like the in-game model instead of blowing out.
+                    exposure: (global_state.settings.graphics.exposure * 0.55).clamp(0.3, 0.75),
+                    ambiance: global_state.settings.graphics.ambiance.clamp(0.3, 0.6),
                     mouse_smoothing: global_state.settings.gameplay.smooth_pan_enable,
                     figure_lod_render_distance: global_state
                         .settings

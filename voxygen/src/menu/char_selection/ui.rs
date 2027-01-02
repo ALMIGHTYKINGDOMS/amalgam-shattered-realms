@@ -8,7 +8,7 @@ use crate::{
         ice::{
             Element, IcedRenderer, IcedUi as Ui,
             component::{
-                neat_button,
+                neat_button, neat_button_font,
                 tooltip::{self, WithTooltip},
             },
             style,
@@ -315,13 +315,13 @@ impl Mode {
             start_site_idx: None,
             race_id: "human".to_string(),
             origin_idx: ORIGINS.iter().position(|o| o.id == "blacksmith").unwrap_or(0),
-            class_idx: all_path_defs().iter().position(|d| d.id == "warrior").unwrap_or(0),
+            class_idx: creation_classes().iter().position(|d| d.id == "warrior").unwrap_or(0),
             birth_idx: BIRTH_SIGNS.iter().position(|s| s.id == "the_forge").unwrap_or(0),
             god_idx: PATRON_GODS.iter().position(|g| g.id == "dawnfather").unwrap_or(0),
             flaw_idx: None,
             reviewing: false,
             origin_buttons: (0..ORIGINS.len()).map(|_| Default::default()).collect(),
-            class_buttons: (0..all_path_defs().len()).map(|_| Default::default()).collect(),
+            class_buttons: (0..creation_classes().len()).map(|_| Default::default()).collect(),
             birth_buttons: (0..BIRTH_SIGNS.len()).map(|_| Default::default()).collect(),
             god_buttons: (0..PATRON_GODS.len()).map(|_| Default::default()).collect(),
             flaw_buttons: (0..=FLAWS.len()).map(|_| Default::default()).collect(),
@@ -358,13 +358,13 @@ impl Mode {
             start_site_idx: None,
             race_id: "human".to_string(),
             origin_idx: ORIGINS.iter().position(|o| o.id == "blacksmith").unwrap_or(0),
-            class_idx: all_path_defs().iter().position(|d| d.id == "warrior").unwrap_or(0),
+            class_idx: creation_classes().iter().position(|d| d.id == "warrior").unwrap_or(0),
             birth_idx: BIRTH_SIGNS.iter().position(|s| s.id == "the_forge").unwrap_or(0),
             god_idx: PATRON_GODS.iter().position(|g| g.id == "dawnfather").unwrap_or(0),
             flaw_idx: None,
             reviewing: false,
             origin_buttons: (0..ORIGINS.len()).map(|_| Default::default()).collect(),
-            class_buttons: (0..all_path_defs().len()).map(|_| Default::default()).collect(),
+            class_buttons: (0..creation_classes().len()).map(|_| Default::default()).collect(),
             birth_buttons: (0..BIRTH_SIGNS.len()).map(|_| Default::default()).collect(),
             god_buttons: (0..PATRON_GODS.len()).map(|_| Default::default()).collect(),
             flaw_buttons: (0..=FLAWS.len()).map(|_| Default::default()).collect(),
@@ -468,23 +468,45 @@ fn class_starter_weapon(class_id: &str) -> (&'static str, Option<&'static str>) 
     }
 }
 
+fn creation_classes() -> Vec<&'static common::class_path::ClassPathDef> {
+    let mut defs: Vec<_> = all_path_defs().iter().collect();
+    defs.sort_by_key(|d| {
+        let category = match d.category {
+            common::class_path::ClassCategory::Base => 0,
+            common::class_path::ClassCategory::Sin => 1,
+            common::class_path::ClassCategory::God => 2,
+        };
+        let base_order = match d.id.as_str() {
+            "warrior" => 0,
+            "mage" => 1,
+            "ranger" => 2,
+            "rogue" => 3,
+            _ => 4,
+        };
+        (category, base_order, d.id.clone())
+    });
+    defs
+}
+
 fn choice_rows<'a>(
     items: Vec<(String, Message)>,
     states: &'a mut [button::State],
     button_style: style::button::Style,
     per_row: usize,
+    font: ui::ice::FontId,
 ) -> Vec<Element<'a, Message>> {
     let mut rows = Vec::new();
     for (row_states, chunk) in states.chunks_mut(per_row).zip(items.chunks(per_row)) {
         let mut children = Vec::new();
         for (state, (label, msg)) in row_states.iter_mut().zip(chunk.iter()) {
             children.push(
-                neat_button(
+                neat_button_font(
                     state,
                     label.clone(),
                     FILL_FRAC_ONE,
                     button_style,
                     Some(msg.clone()),
+                    font,
                 )
                 .into(),
             );
@@ -497,6 +519,14 @@ fn choice_rows<'a>(
         );
     }
     rows
+}
+
+fn body_text(fonts: &Fonts, text: impl Into<String>, size: u16) -> Element<'static, Message> {
+    Text::new(text)
+        .font(fonts.cyri.id)
+        .size(fonts.cyri.scale(size))
+        .width(Length::Fill)
+        .into()
 }
 
 impl Controls {
@@ -514,7 +544,7 @@ impl Controls {
         let version = format!(
             "{} {}",
             common::brand::PRODUCT_SHORT_NAME,
-            *common::util::DISPLAY_VERSION
+            common::brand::ENGINE_VERSION
         );
         let server_mismatched_version = (*common::util::GIT_HASH != server_info.git_hash
             || *common::util::GIT_TIMESTAMP != server_info.git_timestamp)
@@ -1587,9 +1617,10 @@ impl Controls {
                 if character_id.is_none() {
                     let race_def = common::race::race_def(race_id)
                         .or_else(|| common::race::all_race_defs().first());
-                    let class_defs = all_path_defs();
-                    let class_idx = (*class_idx).min(class_defs.len().saturating_sub(1));
-                    let class_def = class_defs.get(class_idx);
+                    let class_defs = creation_classes();
+                    *class_idx = (*class_idx).min(class_defs.len().saturating_sub(1));
+                    let class_def = class_defs.get(*class_idx);
+                    let class_idx = *class_idx;
                     let origin = ORIGINS.get(*origin_idx).unwrap_or(&ORIGINS[0]);
                     let sign = BIRTH_SIGNS.get(*birth_idx).unwrap_or(&BIRTH_SIGNS[0]);
                     let god = PATRON_GODS.get(*god_idx).unwrap_or(&PATRON_GODS[0]);
@@ -1608,18 +1639,18 @@ impl Controls {
 
                     // Race card.
                     let mut race_children: Vec<Element<Message>> = vec![
-                        Text::new("Race").size(fonts.cyri.scale(22)).into(),
+                        body_text(fonts, "Race", 22),
                     ];
                     if let Some(def) = race_def {
-                        race_children.push(Text::new(format!(
+                        race_children.push(body_text(fonts, format!(
                             "{} - homeland: {}",
                             def.name, def.origin
-                        )).width(Length::Fill).into());
-                        race_children.push(Text::new(def.description.clone()).width(Length::Fill).into());
-                        race_children.push(Text::new(format!(
+                        ), 16));
+                        race_children.push(body_text(fonts, def.description.clone(), 16));
+                        race_children.push(body_text(fonts, format!(
                             "Racial passive: {} - {}",
                             def.passive.name, def.passive.description
-                        )).width(Length::Fill).into());
+                        ), 16));
                     }
                     right_column_content.push(
                         Container::new(Column::with_children(race_children).spacing(3))
@@ -1634,14 +1665,14 @@ impl Controls {
                         (format!("{}{}", if i == *origin_idx { "> " } else { "" }, o.name), Message::OriginSelected(i))
                     }).collect();
                     let mut origin_children: Vec<Element<Message>> = vec![
-                        Text::new("Origin").size(fonts.cyri.scale(22)).into(),
+                        body_text(fonts, "Origin", 22),
                     ];
-                    origin_children.extend(choice_rows(origin_items, origin_buttons, button_style, 4));
-                    origin_children.push(Text::new(format!("{} - {}", origin.name, origin.description)).width(Length::Fill).into());
-                    origin_children.push(Text::new(format!("Power: {} - {}", origin.power_name, origin.power_desc)).width(Length::Fill).into());
-                    origin_children.push(Text::new(format!("Passive: {} - {}", origin.passive_name, origin.passive_desc)).width(Length::Fill).into());
-                    origin_children.push(Text::new(format!("Drawback: {} - {}", origin.drawback_name, origin.drawback_desc)).width(Length::Fill).into());
-                    origin_children.push(Text::new(format!("Home: {} | {}, the temple remembers you.", origin.home_region, origin.dialogue)).width(Length::Fill).into());
+                    origin_children.extend(choice_rows(origin_items, origin_buttons, button_style, 3, fonts.cyri.id));
+                    origin_children.push(body_text(fonts, format!("{} - {}", origin.name, origin.description), 16));
+                    origin_children.push(body_text(fonts, format!("Power: {} - {}", origin.power_name, origin.power_desc), 16));
+                    origin_children.push(body_text(fonts, format!("Passive: {} - {}", origin.passive_name, origin.passive_desc), 16));
+                    origin_children.push(body_text(fonts, format!("Drawback: {} - {}", origin.drawback_name, origin.drawback_desc), 16));
+                    origin_children.push(body_text(fonts, format!("Home: {} | {}, the temple remembers you.", origin.home_region, origin.dialogue), 16));
                     right_column_content.push(
                         Container::new(Column::with_children(origin_children).spacing(3))
                             .style(style::container::Style::image(imgs.panel_parchment))
@@ -1655,34 +1686,34 @@ impl Controls {
                         (format!("{}{}", if i == class_idx { "> " } else { "" }, d.name), Message::ClassSelected(i))
                     }).collect();
                     let mut class_children: Vec<Element<Message>> = vec![
-                        Text::new("Class").size(fonts.cyri.scale(22)).into(),
+                        body_text(fonts, "Class", 22),
                     ];
-                    class_children.extend(choice_rows(class_items, class_buttons, button_style, 4));
+                    class_children.extend(choice_rows(class_items, class_buttons, button_style, 2, fonts.cyri.id));
                     if let Some(def) = class_def {
                         let category = match def.category {
                             common::class_path::ClassCategory::Base => "Base class",
                             common::class_path::ClassCategory::Sin => "Deadly sin class",
                             common::class_path::ClassCategory::God => "God class",
                         };
-                        class_children.push(Text::new(format!("{} - {} ({})", def.name, def.description, category)).width(Length::Fill).into());
-                        class_children.push(Text::new(format!("Resource: {} | Cost: {}", def.resource, def.cost)).width(Length::Fill).into());
-                        class_children.push(Text::new(format!("Evolution: {}", def.evolution)).width(Length::Fill).into());
-                        class_children.push(Text::new(format!("Fantasy: {}", def.fantasy)).width(Length::Fill).into());
+                        class_children.push(body_text(fonts, format!("{} - {} ({})", def.name, def.description, category), 16));
+                        class_children.push(body_text(fonts, format!("Resource: {} | Cost: {}", def.resource, def.cost), 15));
+                        class_children.push(body_text(fonts, format!("Evolution: {}", def.evolution), 15));
+                        class_children.push(body_text(fonts, format!("Fantasy: {}", def.fantasy), 15));
                         if !def.blessing.is_empty() {
-                            class_children.push(Text::new(format!("Blessing: {}", def.blessing)).width(Length::Fill).into());
+                            class_children.push(body_text(fonts, format!("Blessing: {}", def.blessing), 15));
                         }
                         if common::character_creation::is_sin_class(&def.id) {
-                            class_children.push(Text::new("Sin rule: sins can only be bound or banished, never destroyed.").width(Length::Fill).into());
+                            class_children.push(body_text(fonts, "Sin rule: sins can only be bound or banished, never destroyed.", 15));
                         }
                         let extra = flaw.map_or(0, |f| f.extra_points);
-                        class_children.push(Text::new(format!(
+                        class_children.push(body_text(fonts, format!(
                             "Branches: {} | Starter ranks: {} | Spent ranks: {} | Class points: {} (+{} flaw) | Tree tiers: 3",
                             def.branch_count(),
                             preview_path.unlocked.len(),
                             preview_path.spent_points,
                             preview_path.points + extra,
                             extra,
-                        )).width(Length::Fill).into());
+                        ), 14));
                         for (bi, root) in def.branch_roots().iter().enumerate() {
                             let children = def.skills.iter().filter(|s| {
                                 let mut cur = *s;
@@ -1696,17 +1727,17 @@ impl Controls {
                                 }
                                 s.id == root.id
                             }).count();
-                            class_children.push(Text::new(format!("Branch {}: {} ({} skills)", bi + 1, root.name, children)).width(Length::Fill).into());
+                            class_children.push(body_text(fonts, format!("Branch {}: {} ({} skills)", bi + 1, root.name, children), 14));
                         }
                         for skill in &def.skills {
                             let kind = match skill.kind {
                                 common::class_path::SkillKind::Active => "Active",
                                 common::class_path::SkillKind::Passive => "Passive",
                             };
-                            class_children.push(Text::new(format!(
+                            class_children.push(body_text(fonts, format!(
                                 "  Tier {} | {} | {} | rank {}/{}",
                                 skill.tier, skill.name, kind, preview_path.rank(&skill.id), skill.ranks
-                            )).width(Length::Fill).into());
+                            ), 14));
                         }
                     }
                     right_column_content.push(
@@ -1730,20 +1761,20 @@ impl Controls {
                         }))
                         .collect();
                     let mut faith_children: Vec<Element<Message>> = vec![
-                        Text::new("Birth Sign, Patron God and Flaw").size(fonts.cyri.scale(22)).into(),
+                        body_text(fonts, "Birth Sign, Patron God and Flaw", 22),
                     ];
-                    faith_children.push(Text::new("Birth sign").into());
-                    faith_children.extend(choice_rows(sign_items, birth_buttons, button_style, 4));
-                    faith_children.push(Text::new(format!("{} - {} ({})", sign.name, sign.description, sign.perk)).width(Length::Fill).into());
-                    faith_children.push(Text::new("Patron god").into());
-                    faith_children.extend(choice_rows(god_items, god_buttons, button_style, 3));
-                    faith_children.push(Text::new(format!("{} ({}): {} - {}", god.name, god.domain, god.blessing_name, god.blessing_desc)).width(Length::Fill).into());
-                    faith_children.push(Text::new("Flaw for extra class points").into());
-                    faith_children.extend(choice_rows(flaw_items, flaw_buttons, button_style, 3));
+                    faith_children.push(body_text(fonts, "Birth sign", 17));
+                    faith_children.extend(choice_rows(sign_items, birth_buttons, button_style, 2, fonts.cyri.id));
+                    faith_children.push(body_text(fonts, format!("{} - {} ({})", sign.name, sign.description, sign.perk), 15));
+                    faith_children.push(body_text(fonts, "Patron god", 17));
+                    faith_children.extend(choice_rows(god_items, god_buttons, button_style, 2, fonts.cyri.id));
+                    faith_children.push(body_text(fonts, format!("{} ({}): {} - {}", god.name, god.domain, god.blessing_name, god.blessing_desc), 15));
+                    faith_children.push(body_text(fonts, "Flaw for extra class points", 17));
+                    faith_children.extend(choice_rows(flaw_items, flaw_buttons, button_style, 2, fonts.cyri.id));
                     if let Some(f) = flaw {
-                        faith_children.push(Text::new(format!("Flaw: {} - {} (+{} class points)", f.name, f.drawback, f.extra_points)).width(Length::Fill).into());
+                        faith_children.push(body_text(fonts, format!("Flaw: {} - {} (+{} class points)", f.name, f.drawback, f.extra_points), 15));
                     } else {
-                        faith_children.push(Text::new("No flaw taken. Take one for +2 class points.").into());
+                        faith_children.push(body_text(fonts, "No flaw taken. Take one for +2 class points.", 15));
                     }
                     right_column_content.push(
                         Container::new(Column::with_children(faith_children).spacing(3))
@@ -1756,17 +1787,17 @@ impl Controls {
                     // Live stat sheet with running totals, gains and losses.
                     if let Some(totals) = &totals {
                         let mut sheet: Vec<Element<Message>> = vec![
-                            Text::new("Live Character Sheet").size(fonts.cyri.scale(22)).into(),
-                            Text::new("Base: 100 Health | 100 Energy | 100% Damage | 100% Speed | 0% Guard").width(Length::Fill).into(),
+                            body_text(fonts, "Live Character Sheet", 22),
+                            body_text(fonts, "Base: 100 Health | 100 Energy | 100% Damage | 100% Speed | 0% Guard", 15),
                         ];
                         for line in totals.stat_lines() {
-                            sheet.push(Text::new(line).width(Length::Fill).into());
+                            sheet.push(body_text(fonts, line, 15));
                         }
-                        let gains = Column::with_children(totals.gains.iter().map(|g| Text::new(g.clone()).size(fonts.cyri.scale(14)).into()).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
-                        let losses = Column::with_children(totals.losses.iter().map(|l| Text::new(l.clone()).size(fonts.cyri.scale(14)).into()).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
+                        let gains = Column::with_children(totals.gains.iter().map(|g| body_text(fonts, g.clone(), 14)).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
+                        let losses = Column::with_children(totals.losses.iter().map(|l| body_text(fonts, l.clone(), 14)).collect::<Vec<Element<Message>>>()).width(Length::Fill).spacing(2);
                         sheet.push(Row::with_children(vec![
-                            Column::with_children(vec![Text::new("Gains").size(fonts.cyri.scale(18)).into(), gains.into()]).width(Length::Fill).into(),
-                            Column::with_children(vec![Text::new("Losses").size(fonts.cyri.scale(18)).into(), losses.into()]).width(Length::Fill).into(),
+                            Column::with_children(vec![body_text(fonts, "Gains", 18), gains.into()]).width(Length::Fill).into(),
+                            Column::with_children(vec![body_text(fonts, "Losses", 18), losses.into()]).width(Length::Fill).into(),
                         ]).spacing(8).into());
                         right_column_content.push(
                             Container::new(Column::with_children(sheet).spacing(3))
@@ -1787,23 +1818,23 @@ impl Controls {
                             .map(|label| i18n.get_content(label))
                             .unwrap_or_else(|| "Starting village".to_string());
                         let mut card: Vec<Element<Message>> = vec![
-                            Text::new("Final Character Card").size(fonts.cyri.scale(26)).into(),
-                            Container::new(Image::new(portrait).width(Length::Units(120)).height(Length::Units(120))).center_x().into(),
-                            Text::new(name.clone()).size(fonts.cyri.scale(24)).into(),
-                            Text::new(format!("Race: {} | Origin: {}", race_def.map_or("-", |d| d.name.as_str()), origin.name)).width(Length::Fill).into(),
-                            Text::new(format!("Class: {} | Birth sign: {} | Patron god: {}", class_def.map_or("-", |d| d.name.as_str()), sign.name, god.name)).width(Length::Fill).into(),
-                            Text::new(format!("Flaw: {} | Starting village: {}", flaw.map_or("None", |f| f.name), site_name)).width(Length::Fill).into(),
+                            body_text(fonts, "Final Character Card", 24),
+                            Container::new(Image::new(portrait).width(Length::Units(96)).height(Length::Units(96))).center_x().into(),
+                            body_text(fonts, name.clone(), 22),
+                            body_text(fonts, format!("Race: {} | Origin: {}", race_def.map_or("-", |d| d.name.as_str()), origin.name), 15),
+                            body_text(fonts, format!("Class: {} | Birth sign: {} | Patron god: {}", class_def.map_or("-", |d| d.name.as_str()), sign.name, god.name), 15),
+                            body_text(fonts, format!("Flaw: {} | Starting village: {}", flaw.map_or("None", |f| f.name), site_name), 15),
                         ];
                         if let Some(totals) = &totals {
-                            card.push(Text::new(totals.stat_lines().join(" | ")).width(Length::Fill).into());
+                            card.push(body_text(fonts, totals.stat_lines().join(" | "), 14));
                         }
                         if let Some(def) = class_def {
-                            card.push(Text::new(format!("Skill tree: {} branches, {} skills | points {} | spent ranks {}", def.branch_count(), def.skills.len(), preview_path.points + flaw.map_or(0, |f| f.extra_points), preview_path.spent_points)).width(Length::Fill).into());
+                            card.push(body_text(fonts, format!("Skill tree: {} branches, {} skills | points {} | spent ranks {}", def.branch_count(), def.skills.len(), preview_path.points + flaw.map_or(0, |f| f.extra_points), preview_path.spent_points), 14));
                             for (bi, root) in def.branch_roots().iter().enumerate() {
-                                card.push(Text::new(format!("Branch {}: {}", bi + 1, root.name)).width(Length::Fill).into());
+                                card.push(body_text(fonts, format!("Branch {}: {}", bi + 1, root.name), 14));
                             }
                         }
-                        card.push(Text::new("Press Confirm Creation to enter the world.").into());
+                        card.push(body_text(fonts, "Press Confirm Creation to enter the world.", 14));
                         right_column_content.push(
                             Container::new(Column::with_children(card).spacing(5).align_items(Align::Center))
                                 .style(style::container::Style::image(imgs.panel_stone))
@@ -1978,7 +2009,7 @@ impl Controls {
                                 scroller: style::scrollable::Scroller::Color(UI_MAIN),
                             }),
                     )
-                    .width(Length::Units(520)) // TODO: see if we can get iced to work with settings below
+                    .width(Length::Units(430)) // fits beside the preview at 1280x720
                     // .max_width(360)
                     // .width(Length::Fill)
                     .height(Length::Fill);
@@ -1986,12 +2017,12 @@ impl Controls {
                         Column::with_children(vec![
                             Container::new(column)
                                 .style(style::container::Style::image(imgs.panel_wood))
-                                .width(Length::Units(520))
+                                .width(Length::Units(430))
                                 .center_x()
                                 .into(),
                             Image::new(imgs.frame_bottom)
-                                .height(Length::Units(40))
-                                .width(Length::Units(520))
+                                .height(Length::Units(32))
+                                .width(Length::Units(430))
                                 .color(Rgba::from_translucent(0, BANNER_ALPHA))
                                 .into(),
                         ])
@@ -2017,7 +2048,7 @@ impl Controls {
                     .height(Length::Fill)
                     .into(),
                     column_right(right_column_content, right_scroll)
-                        .width(Length::Units(520))
+                        .width(Length::Units(430))
                         .into(),
                 ])
                 .padding(10)
@@ -2114,22 +2145,26 @@ impl Controls {
                     create
                 };
 
-                let bottom = Row::with_children(vec![
-                    Container::new(back)
-                        .width(Length::Fill)
-                        .height(Length::Units(SMALL_BUTTON_HEIGHT))
-                        .into(),
-                    Container::new(bottom_center)
-                        .width(Length::Fill)
-                        .center_x()
-                        .into(),
-                    Container::new(create)
-                        .width(Length::Fill)
-                        .height(Length::Units(SMALL_BUTTON_HEIGHT))
-                        .align_x(Align::End)
-                        .into(),
-                ])
-                .align_items(Align::End);
+                let bottom = Container::new(
+                    Row::with_children(vec![
+                        Container::new(back)
+                            .width(Length::Units(170))
+                            .height(Length::Units(SMALL_BUTTON_HEIGHT))
+                            .into(),
+                        Container::new(bottom_center)
+                            .width(Length::Fill)
+                            .center_x()
+                            .into(),
+                        Container::new(create)
+                            .width(Length::Units(190))
+                            .height(Length::Units(SMALL_BUTTON_HEIGHT))
+                            .align_x(Align::End)
+                            .into(),
+                    ])
+                    .align_items(Align::End),
+                )
+                .width(Length::Fill)
+                .padding(12);
 
                 Column::with_children(vec![top.into(), bottom.into()])
                     .width(Length::Fill)
@@ -2277,7 +2312,7 @@ impl Controls {
                     ..
                 } = &self.mode
                 {
-                    let class_id = all_path_defs()
+                    let class_id = creation_classes()
                         .get(*class_idx)
                         .map(|def| def.id.clone())
                         .unwrap_or_else(|| "warrior".to_string());
@@ -2338,7 +2373,7 @@ impl Controls {
                 }
             },
             Message::ClassSelected(idx) => {
-                let defs = all_path_defs();
+                let defs = creation_classes();
                 let Some(def) = defs.get(idx) else {
                     return;
                 };
@@ -2499,7 +2534,7 @@ impl Controls {
                             }
                         }
                         *origin_idx = rng.random_range(0..ORIGINS.len());
-                        let classes = all_path_defs();
+                        let classes = creation_classes();
                         if !classes.is_empty() {
                             *class_idx = rng.random_range(0..classes.len());
                         }

@@ -6,6 +6,8 @@ mod credits;
 mod login;
 mod servers;
 #[cfg(feature = "singleplayer")]
+mod world_map_preview;
+#[cfg(feature = "singleplayer")]
 mod world_selector;
 
 use crate::{
@@ -311,8 +313,8 @@ impl Controls {
         let version = format!(
             "{} {}  |  {}",
             common::brand::PRODUCT_SHORT_NAME,
-            *common::util::DISPLAY_VERSION,
-            common::brand::engine_version_line(),
+            common::brand::ENGINE_VERSION,
+            common::brand::TAGLINE,
         );
 
         let credits = Ron::<Credits>::load_expect_cloned("credits").into_inner();

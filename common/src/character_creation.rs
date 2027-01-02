@@ -282,6 +282,22 @@ pub fn origin_def(id: &str) -> Option<&'static OriginDef> {
     ORIGINS.iter().find(|o| o.id.eq_ignore_ascii_case(id))
 }
 
+#[cfg(test)]
+mod origin_spelling_tests {
+    use super::ORIGINS;
+
+    #[test]
+    fn blacksmith_origin_is_spelled_correctly_and_has_its_own_text() {
+        let blacksmith = ORIGINS.iter().find(|o| o.id == "blacksmith").unwrap();
+        assert_eq!(blacksmith.name, "Blacksmith");
+        assert!(blacksmith.description.contains("forge"));
+        for origin in ORIGINS {
+            assert!(!origin.name.eq_ignore_ascii_case("Blacksmyth"));
+            assert!(!origin.name.trim().is_empty());
+        }
+    }
+}
+
 pub const BLACKSMITH: &str = "blacksmith";
 pub const HUNTER: &str = "hunter";
 pub const TEMPLE_ACOLYTE: &str = "temple_acolyte";

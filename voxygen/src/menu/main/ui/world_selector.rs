@@ -23,7 +23,8 @@ use crate::{
     },
 };
 
-use super::{Imgs, Message};
+use super::{world_map_preview::{self, MapPreview}, Imgs, Message};
+use std::{path::PathBuf, sync::mpsc::Receiver};
 
 const INPUT_TEXT_SIZE: u16 = 20;
 
@@ -61,6 +62,10 @@ pub struct Screen {
     generate_map: button::State,
 
     pub confirmation: Option<Confirmation>,
+
+    map_for: Option<PathBuf>,
+    map_rx: Option<Receiver<Result<MapPreview, String>>>,
+    map_result: Option<Result<MapPreview, String>>,
 }
 
 impl Screen {
@@ -186,6 +191,34 @@ impl Screen {
 
         if let Some(i) = worlds.current {
             let world = &worlds.worlds[i];
+            if self.map_for.as_ref() != Some(&world.path) {
+                self.map_for = Some(world.path.clone());
+                self.map_result = None;
+                self.map_rx = Some(world_map_preview::spawn(world));
+            }
+            if let Some(rx) = &self.map_rx {
+                if let Some(result) = world_map_preview::poll(rx) {
+                    self.map_result = Some(result);
+                    self.map_rx = None;
+                }
+            }
+            let map_panel: Element<'_, Message> = match &self.map_result {
+                Some(Ok(map)) => world_map_preview::view(map, fonts),
+                Some(Err(err)) => Column::new()
+                    .push(
+                        Text::new(format!("Map error: {err}"))
+                            .font(fonts.cyri.id)
+                            .size(fonts.cyri.scale(15)),
+                    )
+                    .into(),
+                None => Column::new()
+                    .push(
+                        Text::new("Drawing world map...")
+                            .font(fonts.cyri.id)
+                            .size(fonts.cyri.scale(16)),
+                    )
+                    .into(),
+            };
             let can_edit = !world.is_generated;
             let message = |m| Message::WorldChanged(super::WorldsChange::CurrentWorldChange(m));
 
@@ -585,6 +618,10 @@ impl Screen {
             gen_content.push(play_button.into());
 
             let gen_opts = Column::with_children(gen_content).align_items(Align::Center);
+            let opts_body = Row::with_children(vec![map_panel, gen_opts.into()])
+                .spacing(8)
+                .align_items(Align::Start)
+                .height(Length::Fill);
 
             let opts_menu = BackgroundContainer::new(
                 CompoundGraphic::from_graphics(vec![
@@ -596,7 +633,7 @@ impl Screen {
                 .fix_aspect_ratio()
                 .height(Length::Fill)
                 .width(Length::Fill),
-                gen_opts,
+                opts_body,
             )
             .padding(Padding::new().horizontal(5).top(15));
 

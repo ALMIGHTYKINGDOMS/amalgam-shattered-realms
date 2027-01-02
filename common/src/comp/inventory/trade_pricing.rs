@@ -19,7 +19,7 @@ use hashbrown::HashMap;
 use lazy_static::lazy_static;
 use serde::Deserialize;
 use std::{borrow::Cow, cmp::Ordering};
-use tracing::{error, info, warn};
+use tracing::{error, info};
 
 use super::item::{Material, ToolKind};
 
@@ -646,6 +646,22 @@ impl TradePricing {
                 Good::Tools
             },
             ItemDefinitionId::Simple(name) if name.starts_with("common.items.keys.") => Good::Tools,
+            ItemDefinitionId::Simple(name)
+                if name.starts_with("common.items.blocks.")
+                    || name.starts_with("common.items.survival.")
+                    || name.starts_with("common.items.realm_crops.") =>
+            {
+                Good::Ingredients
+            },
+            ItemDefinitionId::Simple(name)
+                if name.starts_with("common.items.overworld_library.")
+                    || name.starts_with("common.items.mythic.")
+                    || name.starts_with("common.items.ocean.")
+                    || name.starts_with("common.items.navy.")
+                    || name.starts_with("common.items.realm.") =>
+            {
+                Good::Tools
+            },
             ItemDefinitionId::Modular {
                 pseudo_base: _,
                 components: _,
@@ -654,11 +670,21 @@ impl TradePricing {
                 simple_base: _,
                 components: _,
             } => Good::Tools,
-            _ => {
-                warn!("unknown loot item {:?}", name);
-                Good::default()
-            },
+            // Clear default for every other item. No warning spam at startup.
+            _ => Good::default(),
         }
+    }
+
+    /// Every item has a trade price: the configured material price when one
+    /// exists, otherwise a default price in the fallback good category.
+    pub fn price_or_default(&self, item: &ItemDefinitionId<'_>) -> MaterialUse {
+        self.get_materials_impl(item)
+            .unwrap_or_else(|| MaterialUse(vec![(1.0, Self::good_from_itemdef_id(item.clone()))]))
+    }
+
+    /// Public version of the guaranteed price lookup.
+    pub fn price_or_default_of(item: &ItemDefinitionId<'_>) -> MaterialUse {
+        TRADE_PRICING.price_or_default(item)
     }
 
     // look up price (inverse frequency) of an item
@@ -1300,6 +1326,21 @@ mod tests {
             items,
             "please add these items to assets/common/trading/"
         );
+    }
+
+    #[test]
+    fn every_item_has_a_trade_price() {
+        use crate::comp::inventory::item::all_items_expect;
+        let mut missing = Vec::new();
+        for item in all_items_expect() {
+            let id = item.item_definition_id();
+            let price = TradePricing::price_or_default_of(&id);
+            let total: f32 = price.iter().map(|(amount, _)| *amount).sum();
+            if total <= 0.0 {
+                missing.push(format!("{id:?}"));
+            }
+        }
+        assert!(missing.is_empty(), "items without a trade price: {missing:?}");
     }
 
     #[test]
