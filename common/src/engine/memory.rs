@@ -11,6 +11,10 @@ pub fn working_set_bytes() -> Option<u64> {
     imp::working_set_bytes()
 }
 
+/// Total physical RAM of this machine in bytes, if the operating system can
+/// report it.
+pub fn total_ram_bytes() -> Option<u64> { imp::total_ram_bytes() }
+
 /// Short human-readable size, e.g. `512.4 MB`.
 pub fn format_bytes(bytes: u64) -> String {
     const KIB: u64 = 1024;
@@ -115,6 +119,19 @@ mod imp {
         peak_pagefile_usage: usize,
     }
 
+    #[repr(C)]
+    struct MemoryStatusEx {
+        length: u32,
+        memory_load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page_file: u64,
+        avail_page_file: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended_virtual: u64,
+    }
+
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn K32GetProcessMemoryInfo(
@@ -123,6 +140,28 @@ mod imp {
             cb: u32,
         ) -> i32;
         fn GetCurrentProcess() -> *mut c_void;
+        fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
+    }
+
+    pub fn total_ram_bytes() -> Option<u64> {
+        let mut status = MemoryStatusEx {
+            length: core::mem::size_of::<MemoryStatusEx>() as u32,
+            memory_load: 0,
+            total_phys: 0,
+            avail_phys: 0,
+            total_page_file: 0,
+            avail_page_file: 0,
+            total_virtual: 0,
+            avail_virtual: 0,
+            avail_extended_virtual: 0,
+        };
+        // SAFETY: the struct is valid for writes and `length` is its exact size.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+        if ok == 0 {
+            None
+        } else {
+            Some(status.total_phys)
+        }
     }
 
     pub fn working_set_bytes() -> Option<u64> {
@@ -156,11 +195,19 @@ mod imp {
         let pages: u64 = text.split_whitespace().nth(1)?.parse().ok()?;
         Some(pages * 4096)
     }
+
+    pub fn total_ram_bytes() -> Option<u64> {
+        let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let line = text.lines().find(|line| line.starts_with("MemTotal:"))?;
+        let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+        Some(kib * 1024)
+    }
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod imp {
     pub fn working_set_bytes() -> Option<u64> { None }
+    pub fn total_ram_bytes() -> Option<u64> { None }
 }
 
 #[cfg(test)]

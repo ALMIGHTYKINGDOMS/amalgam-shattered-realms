@@ -1107,7 +1107,7 @@ impl Client {
                 },
             ),
             lazy_chunks: common::engine::lazy_assets::LazyAssetCache::new(
-                LAZY_CHUNK_CACHE_BYTES,
+                common::engine::memory_profile::MemoryBudgets::detect().chunk_cache_bytes,
             ),
             lazy_chunk_cache_enabled: lazy_chunk_cache_enabled_from_env(),
             chunk_budget_monitor: common::engine::budget::BudgetMonitor::new(
