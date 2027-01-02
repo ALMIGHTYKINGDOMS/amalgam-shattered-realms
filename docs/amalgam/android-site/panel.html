@@ -339,7 +339,7 @@
       }
       pdata.purchases.forEach(function (p) {
         const tr = el("tr");
-        [p.email || "-", p.productName || p.productId, p.status, p.currencySymbol + Number(p.price).toFixed(2) + " " + p.currency, new Date(p.createdAt).toLocaleString()].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        [p.email || "-", (p.productName || p.productId) + (p.note ? " · " + p.note : ""), p.status, p.currencySymbol + Number(p.price).toFixed(2) + " " + p.currency, new Date(p.createdAt).toLocaleString()].forEach(function (t) { tr.appendChild(el("td", "", t)); });
         const td = el("td");
         if (p.status === "pending") {
           const b = el("button", "btn small", "Mark paid"); b.type = "button";

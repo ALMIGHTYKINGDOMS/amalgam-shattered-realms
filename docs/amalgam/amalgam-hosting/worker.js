@@ -70,9 +70,19 @@ async function currentUser(req) {
   const u = await r.json();
   return u && u.id ? u : null;
 }
+// Workspace owner account. Checked by user id or email (email casing does not matter).
+// Extra admins can be added with the ADMIN_EMAILS, ADMIN_USER_IDS or OWNER_USER_IDS worker vars/secrets.
+const OWNER_EMAILS = ["dcooper22xbox@gmail.com"];
+const OWNER_USER_IDS = ["0a2a1538-83a7-45be-baae-28f83ed6e6f1"];
 function isAdmin(user, env) {
-  const list = (env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return !!user.email && list.includes(user.email.toLowerCase());
+  if (!user) return false;
+  const emails = [...OWNER_EMAILS, ...(env.ADMIN_EMAILS || "").split(",")]
+    .map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const ids = [...OWNER_USER_IDS, ...((env.ADMIN_USER_IDS || "") + "," + (env.OWNER_USER_IDS || "")).split(",")]
+    .map((s) => s.trim()).filter(Boolean);
+  const emailOk = !!user.email && emails.includes(String(user.email).trim().toLowerCase());
+  const idOk = !!user.id && ids.includes(String(user.id).trim());
+  return emailOk || idOk;
 }
 
 async function pc(env, path, method, body) {
@@ -335,7 +345,7 @@ function publicPurchase(p) {
     creatorPercent: Number(p.creator_percent || SPLIT.creatorPercent), ownerPercent: Number(p.owner_percent || SPLIT.ownerPercent),
     creatorAmount: Number(p.creator_amount == null ? round2(Number(p.price) * SPLIT.creatorPercent / 100) : p.creator_amount),
     ownerAmount: Number(p.owner_amount == null ? round2(Number(p.price) - round2(Number(p.price) * SPLIT.creatorPercent / 100)) : p.owner_amount),
-    listingId: p.listing_id || null, currency: p.currency || "USD", currencySymbol: sym,
+    listingId: p.listing_id || null, note: p.note || null, currency: p.currency || "USD", currencySymbol: sym,
     createdAt: p.created_at, paidAt: p.paid_at || null,
   };
 }

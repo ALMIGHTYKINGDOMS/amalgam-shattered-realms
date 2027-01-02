@@ -91,6 +91,7 @@ alter table public.amalgam_purchases add column if not exists creator_amount num
 alter table public.amalgam_purchases add column if not exists owner_amount numeric(10,2);
 alter table public.amalgam_purchases add column if not exists listing_id uuid;
 alter table public.amalgam_purchases add column if not exists seller_user_id uuid;
+alter table public.amalgam_purchases add column if not exists note text;
 create index if not exists amalgam_purchases_user_idx on public.amalgam_purchases (user_id, created_at desc);
 alter table public.amalgam_purchases enable row level security;
 revoke all on public.amalgam_purchases from anon, authenticated;
