@@ -302,3 +302,25 @@ Tests and checks:
 - `cargo check --release -p veloren-voxygen` -> 35 errors, all in other chats' files (hud, figure, particle, simple and others), same count as 0.1.4. No error points at client/src/lib.rs, voxygen/src/scene/terrain/mod.rs, voxygen/src/lib.rs or voxygen/src/main.rs. The voxygen main binary is still not type-checked because the library fails first.
 
 Commits: 0f4ec89 governor and stutter, 7d6e143 client chunk governor, c93f350 headless startup stages, 4656011 0.1.5 notes, dee9a5d round report, bf2132f startup breakdown step fix.
+
+## Round 8: engine 0.1.6 (platform work)
+
+Items:
+1. Voxygen start-up wiring: platform backend, device budget and graphics backend plan lines in the run log; tokio worker threads sized from the core count via `platform::worker_threads(cores, 2, 8)`; `startup_load::preload_for_startup(chosen_language, device_budget.worker_threads)` runs the parallel registry file load and the chosen-language locale file load as a timed start-up step. Open gap: the voxygen asset registry still loads through `common::assets`; the preload warms the files through the new loaders only. `voxygen/src/main.rs` parses (`rustfmt --emit stdout` exits 0) but is not type-checked because the voxygen library fails on 35 errors in other chats' files.
+2. Platform audit in `docs/amalgam/ENGINE_PLATFORMS.md`: every direct OS touch file by file (clock, threads, files, window/input, audio, network, graphics, memory) marked Interface, Partial or Direct.
+3. Three worst touches behind one interface: clock, thread count and app data/cache folders through `PlatformBackend` in `common/src/engine/platform/mod.rs`, with `desktop.rs`, `android.rs` and `ios.rs` backends. All three backends compile and are tested on the Windows PC. Android/iOS env bridges (JNI, Objective-C) are not written yet.
+4. Graphics backends: `common/src/engine/render_backend.rs` with Vulkan on Windows/Linux, Metal on macOS/iOS, Vulkan then OpenGL ES on Android, clear `RenderBackendError` text when no API is usable. Compile-checked on Windows: module and logic tests. Not compiled: wgpu Metal, Android Vulkan/GLES (no Mac, no NDK/targets here). Renderer still picks wgpu `PRIMARY | SECONDARY`; calling `render_backend::select` there is next.
+5. Build scripts in `scripts/platform/`: `build_windows.sh`, `build_linux.sh` (native, cargo-zigbuild or cross), `build_android.sh` (cargo-ndk, arm64 + armv7), `build_macos.sh`, `build_ios.sh`. All five pass `bash -n`. None was run: no Linux cross tool, no NDK, no Mac. iOS needs a Mac with Xcode, an app project and an Apple account for signing; no iOS app project exists in the repo.
+6. Budgets in code and run log: PC 16.6 ms target / 33.4 ms hard, 2048 MiB, cores-1 clamp 1..12; high phone 33.4 ms, 1024 MiB, cores-1 clamp 1..6; 4 GB phone 720p 33.4 ms, 512 MiB, cores-1 clamp 1..4. `AMALGAM_DEVICE_CLASS` overrides. Headless run log now carries `platform backend:`, `device class ...`, and `graphics backend plan:` lines.
+
+Launch-to-menu with a window: not measured. Work is batch/headless only and no window is opened on the PC. Headless stage times remain the measured values in round 7 (registry, locale, texture, sound, save, first chunk batches); the round 8 headless run re-measured them with the platform and budget lines in the log.
+
+Tests and checks:
+- `cargo test --release -p veloren-common --lib engine::` -> 175 passed, 0 failed (8 new tests: 4 platform and 4 render backend).
+- `cargo test --release -p veloren-common --test startup_headless` -> see final report line.
+- `cargo test --release -p veloren-common --test engine_release_notes` -> see final report line; notes have 14 huge and 57 small items.
+- `cargo check --release -p veloren-common -p veloren-server` -> see final report line.
+- `cargo check --release -p veloren-voxygen` -> see final report line.
+- Build scripts: `bash -n` passed for all five files.
+
+Commits: 5ff175c platform interface, budgets, render backend plan, preload; 74b0c3b voxygen main wiring; 442bad4 build scripts; c7a4df7 0.1.6 notes, platform audit, version bump.
