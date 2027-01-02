@@ -53,6 +53,59 @@ Scope: overworld pages only, PC sizes 1280x720 and up. No window was opened and 
 - `Reset all` in the keybinds widget resets keyboard bindings through `ResetKeyBindingsKeyboard`; controller bindings stay untouched.
 - Key capture for rebind is provided by the window remapping mode (the widget sets it and shows the waiting line); if another system opens the same mode, the widget warning reads it. Window close save after a single rebind is the existing close handler; the explicit save event runs on resets and clears.
 
+## Round 3: finishing the pages
+
+- **Main menu destinations** (`overworld_pages::main_menu`):
+  - Continue and Load open the world selector and load the chosen world.
+  - New World opens the paged character creation screen. Start stores the
+    finished character and opens the world create flow (`AddNew`).
+  - Join Server opens a server join page with an address field and Join
+    button. It starts a login attempt, not the old login form.
+  - Settings opens the five-tab settings page from the main menu. Every row
+    uses the same 38 rows and saves `settings.ron`.
+  - Mods opens the installed mods page (`overworld_pages::mods_page`):
+    folder, name, version, enabled state, Enable/Disable toggle, Refresh,
+    Open mods folder button and a clear empty state.
+  - Quit opens a confirmation page before quitting.
+  - Esc, Backspace and controller Back return to the menu from every subpage.
+    Controller/keyboard move and confirm on the home page; subpage rows and
+    buttons are mouse clickable.
+- **Character creation** (`overworld_pages::char_creation`): five pages in
+  order: Race (all six real species with description and portrait preview),
+  Class (six starter classes with real starter weapon item ids), Body and
+  Look (body type plus eight sliders), Name (validation with the game's
+  alias rule and 20-character limit, hardcore toggle), Summary and Start.
+  The finished draft is `PendingCharacter` with a real
+  `comp::Body::Humanoid`. The main menu stores it in
+  `GlobalState::pending_character`; `CharSelectionState` sends it through
+  `Client::create_character` and plays the character when the server creates
+  it.
+- **Map page** (`overworld_pages::map_page` and `hud/map.rs`): layout for the
+  full map, zoom controls (clamped 0.5..16), player marker, mouse-set
+  waypoint markers with hit test and removal, marker list and legend
+  (Player, Waypoint, Town, Dungeon, Landmark) drawn on the map panel.
+  Layout is checked at 1280x720 and 720x1600.
+- **Controller bindings** (`overworld_pages::keybinds_page`,
+  `hud/settings_window/keybinds.rs`): the Controls tab now lists actions
+  with controller button bindings below the keyboard list. Click a button
+  then press a controller button (`RemappingMode::RemapGamepadButtons`),
+  right click clears, `Reset controller` resets all controller bindings,
+  and `Reset all` resets both keyboard and controller bindings. Conflicts
+  in controller bindings show a warning line.
+- **Shared page frame** (`overworld_pages::page_frame`): every page kind has
+  one title, one dimmed background art choice with dark fill fallback, a back
+  button and a content area. Frame, title size, back button hit test and
+  layout checks run at 1280x720 and 720x1600.
+
+### Round 3 checks
+
+- `cargo check --release -p veloren-common`: passed, 0 errors.
+- `cargo check --release -p veloren-voxygen`: passed, 0 errors.
+- `cargo test --release -p veloren-voxygen --lib overworld_pages::`: 65 passed, 0 failed.
+- `cargo test --release -p veloren-voxygen --lib settings::control::`: 6 passed.
+- `cargo test --release -p veloren-voxygen --lib hud::inventory_tabs::`: 4 passed.
+- `cargo test --release -p veloren-voxygen --lib hud::ui_icons::`: 3 passed.
+
 ## Round 2 checks
 
 - `cargo check --release -p veloren-common`: passed, 0 errors.

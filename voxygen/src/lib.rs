@@ -87,6 +87,9 @@ pub struct GlobalState {
     pub mod_tables: common::mods::ModTables,
     /// Rolling frame time statistics for the debug screen overlay.
     pub frame_stats: common::engine::frame_stats::FrameTimeStats,
+    /// Character finished in the New World creation page and not yet sent to
+    /// the local server.
+    pub pending_character: Option<crate::overworld_pages::char_creation::PendingCharacter>,
 }
 
 impl GlobalState {

@@ -52,6 +52,8 @@ widget_ids! {
         realms_statuses[],
         selected_title,
         selected_desc,
+        legend_title,
+        legend_entries[],
         player_info,
         mmap_site_icons[],
         mmap_poi_icons[],
@@ -429,6 +431,34 @@ impl Widget for Map<'_> {
                 .color(TEXT_COLOR)
                 .set(state.ids.selected_desc, ui);
         }
+
+        // Legend for the player marker and map marker kinds.
+        let legend = crate::overworld_pages::map_page::MapPage::new();
+        let legend_entries = legend.legend();
+        if state.ids.legend_entries.len() < legend_entries.len() {
+            state.update(|s| {
+                s.ids
+                    .legend_entries
+                    .resize(legend_entries.len(), &mut ui.widget_id_generator());
+            });
+        }
+        Text::new("Legend")
+            .top_left_with_margins_on(state.ids.qlog_align, 356.0, 8.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(14))
+            .color(UI_HIGHLIGHT_0)
+            .set(state.ids.legend_title, ui);
+        for (i, entry) in legend_entries.iter().enumerate() {
+            let c = entry.color;
+            let legend_line = format!("{}: {}", "\u{25A0}", entry.label);
+            Text::new(&legend_line)
+                .top_left_with_margins_on(state.ids.qlog_align, 378.0 + i as f64 * 19.0, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(Color::Rgba(c[0], c[1], c[2], 1.0))
+                .set(state.ids.legend_entries[i], ui);
+        }
+        let _ = (legend.zoom(), legend.has_map_content());
 
         // Location Name
         /*match self.client.current_chunk() {

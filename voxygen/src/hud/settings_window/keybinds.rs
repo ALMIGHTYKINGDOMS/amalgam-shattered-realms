@@ -42,6 +42,10 @@ widget_ids! {
         key_labels[],
         key_buttons[],
         key_icons[],
+        controller_heading,
+        controller_labels[],
+        controller_buttons[],
+        controller_reset_button,
     }
 }
 
@@ -122,7 +126,7 @@ impl Widget for Keybinds<'_> {
             });
         }
 
-        Text::new("Click a key, then press a new key. Right click clears a key. Reset saves at once.")
+        Text::new("Click a key or controller button, then press the new one. Right click clears. Reset saves at once.")
             .color(TEXT_COLOR)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(14))
@@ -131,12 +135,15 @@ impl Widget for Keybinds<'_> {
         let mut previous_element_id = Some(state.ids.helper);
 
         let waiting = match self.global_state.window.remapping_mode {
-            RemappingMode::RemapKeyboard(action) => Some(action),
+            RemappingMode::RemapKeyboard(action) => Some((action, "Press the new key for")),
+            RemappingMode::RemapGamepadButtons(action) => {
+                Some((action, "Press the new controller button for"))
+            }
             _ => None,
         };
-        let warning_text = if let Some(waiting) = waiting {
+        let warning_text = if let Some((waiting, prompt)) = waiting {
             Some(format!(
-                "Press the new key for {} ...  (Esc cancels)",
+                "{prompt} {} ...  (Esc cancels)",
                 self.localized_strings.get_msg(waiting.get_localization_key())
             ))
         } else {
@@ -147,6 +154,18 @@ impl Widget for Keybinds<'_> {
             })
             .into_iter()
             .next()
+            .or_else(|| {
+                keybinds_page::controller_conflict_lines(
+                    &self.global_state.settings.controller,
+                    |input| {
+                        self.localized_strings
+                            .get_msg(input.get_localization_key())
+                            .into_owned()
+                    },
+                )
+                .into_iter()
+                .next()
+            })
         };
         if let Some(text) = warning_text {
             Text::new(&text)
@@ -195,7 +214,7 @@ impl Widget for Keybinds<'_> {
                 let icon_id = state.ids.key_icons[action_index];
                 action_index += 1;
 
-                let is_waiting = waiting == Some(game_input);
+                let is_waiting = matches!(waiting, Some((action, _)) if action == game_input);
                 let (key_string, key_color) = if is_waiting {
                     ("Press a key ...".to_string(), color::rgba(1.0, 0.82, 0.27, 1.0))
                 } else {
@@ -243,6 +262,99 @@ impl Widget for Keybinds<'_> {
             }
         }
 
+        // ---- Controller bindings: same click-then-press flow ----
+        let controller_actions = keybinds_page::controller_actions();
+        let controller_count = controller_actions.len();
+        if state.ids.controller_labels.len() < controller_count
+            || state.ids.controller_buttons.len() < controller_count
+        {
+            state.update(|s| {
+                let mut id_gen = ui.widget_id_generator();
+                s.ids.controller_labels.resize(controller_count, &mut id_gen);
+                s.ids.controller_buttons.resize(controller_count, &mut id_gen);
+            });
+        }
+        if let Some(prev_id) = previous_element_id {
+            Text::new("Controller buttons")
+                .color(color::rgba(0.95, 0.74, 0.41, 1.0))
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(17))
+                .down_from(prev_id, 16.0)
+                .set(state.ids.controller_heading, ui);
+            previous_element_id = Some(state.ids.controller_heading);
+        }
+        let controller = &self.global_state.settings.controller;
+        for (i, game_input) in controller_actions.iter().enumerate() {
+            let text_id = state.ids.controller_labels[i];
+            let button_id = state.ids.controller_buttons[i];
+            let action_label = self
+                .localized_strings
+                .get_msg(game_input.get_localization_key())
+                .into_owned();
+            let text_widget = Text::new(action_label.as_str())
+            .color(TEXT_COLOR)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(15));
+            let text_widget = match previous_element_id {
+                None => text_widget.top_left_with_margins_on(state.ids.window, 6.0, 18.0),
+                Some(prev_id) => text_widget.down_from(prev_id, 4.0),
+            };
+            let text_width = text_widget.get_w(ui).unwrap_or(0.0);
+            text_widget.set(text_id, ui);
+            let is_waiting = matches!(
+                self.global_state.window.remapping_mode,
+                RemappingMode::RemapGamepadButtons(action) if action == *game_input
+            );
+            let key_string = controller
+                .get_game_button_binding(*game_input)
+                .map(|button| {
+                    button
+                        .try_shortened()
+                        .unwrap_or_else(|| button.display_string(self.localized_strings))
+                })
+                .unwrap_or_else(|| "Unbound".to_string());
+            Button::image(if is_waiting { self.imgs.selection } else { self.imgs.button })
+                .hover_image(self.imgs.selection_hover)
+                .press_image(self.imgs.selection_press)
+                .label(&key_string)
+                .label_color(TEXT_COLOR)
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_font_size(self.fonts.cyri.scale(14))
+                .w_h(190.0, 26.0)
+                .label_x(Relative::Scalar(14.0))
+                .label_y(Relative::Scalar(3.0))
+                .right_from(text_id, 350.0 - text_width)
+                .set(button_id, ui);
+            for _ in ui.widget_input(button_id).clicks().left() {
+                events.push(ChangeBindingGamepadButton(*game_input));
+            }
+            for _ in ui.widget_input(button_id).clicks().right() {
+                events.push(RemoveBindingGamepadButton(*game_input));
+                events.push(SaveKeybindings);
+            }
+            previous_element_id = Some(text_id);
+        }
+        if let Some(prev_id) = previous_element_id {
+            if Button::image(self.imgs.button)
+                .w_h(RESET_BUTTONS_WIDTH, RESET_BUTTONS_HEIGHT)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .down_from(prev_id, 10.0)
+                .label("Reset controller")
+                .label_font_size(self.fonts.cyri.scale(14))
+                .label_color(TEXT_COLOR)
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_x(Relative::Scalar(12.0))
+                .label_y(Relative::Scalar(2.0))
+                .set(state.ids.controller_reset_button, ui)
+                .was_clicked()
+            {
+                events.push(ResetKeyBindingsGamepad);
+                events.push(SaveKeybindings);
+            }
+            previous_element_id = Some(state.ids.controller_reset_button);
+        }
+
         if let Some(prev_id) = previous_element_id {
             if Button::image(self.imgs.button)
                 .w_h(RESET_BUTTONS_WIDTH, RESET_BUTTONS_HEIGHT)
@@ -259,6 +371,7 @@ impl Widget for Keybinds<'_> {
                 .was_clicked()
             {
                 events.push(ResetKeyBindingsKeyboard);
+                events.push(ResetKeyBindingsGamepad);
                 events.push(SaveKeybindings);
             }
             Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindReset))

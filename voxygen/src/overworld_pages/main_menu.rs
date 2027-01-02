@@ -4,7 +4,7 @@
 //! The view lives in `menu/main/ui`; this file owns the ordered items, the
 //! selection rules and the action produced by a confirm.
 
-use crate::window::MenuInput;
+use crate::{overworld_pages::page_frame::PageKind, window::MenuInput};
 
 /// The seven main menu entries, in draw order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +66,61 @@ impl From<MainMenuItem> for MainMenuAction {
             MainMenuItem::Quit => MainMenuAction::Quit,
         }
     }
+}
+
+/// The real page that a main menu action opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuDestination {
+    /// Continue and Load open the world list and load the chosen world.
+    WorldSelect { continue_last: bool },
+    /// New World opens character creation, then the world create flow.
+    CharacterCreation,
+    /// Join Server opens the server join page.
+    ServerJoin,
+    /// Settings opens the new five-tab settings page, with a back button.
+    Settings,
+    /// Mods opens the installed mods page.
+    Mods,
+    /// Quit asks for confirmation before quitting.
+    QuitConfirm,
+}
+
+impl MenuDestination {
+    pub fn page_kind(self) -> PageKind {
+        match self {
+            MenuDestination::WorldSelect { .. } => PageKind::WorldSelect,
+            MenuDestination::CharacterCreation => PageKind::CharacterCreation,
+            MenuDestination::ServerJoin => PageKind::ServerJoin,
+            MenuDestination::Settings => PageKind::Settings,
+            MenuDestination::Mods => PageKind::Mods,
+            MenuDestination::QuitConfirm => PageKind::QuitConfirm,
+        }
+    }
+}
+
+impl MainMenuAction {
+    pub fn destination(self) -> MenuDestination {
+        match self {
+            MainMenuAction::Continue => MenuDestination::WorldSelect { continue_last: true },
+            MainMenuAction::Load => MenuDestination::WorldSelect { continue_last: false },
+            MainMenuAction::NewWorld => MenuDestination::CharacterCreation,
+            MainMenuAction::JoinServer => MenuDestination::ServerJoin,
+            MainMenuAction::Settings => MenuDestination::Settings,
+            MainMenuAction::Mods => MenuDestination::Mods,
+            MainMenuAction::Quit => MenuDestination::QuitConfirm,
+        }
+    }
+}
+
+/// Esc or Backspace goes back to the menu from any subpage.
+pub fn subpage_back_key(key: iced::keyboard::KeyCode) -> bool {
+    use iced::keyboard::KeyCode;
+    matches!(key, KeyCode::Escape | KeyCode::Backspace)
+}
+
+/// Controller Back (B / East) or Exit goes back to the menu.
+pub fn subpage_back_input(input: MenuInput, pressed: bool) -> bool {
+    pressed && matches!(input, MenuInput::Back | MenuInput::Exit)
 }
 
 /// Selection state of the main menu page.
@@ -244,4 +299,49 @@ mod tests {
         assert_eq!(MainMenuPage::menu_column_width(720.0), 520.0);
         assert_eq!(MainMenuPage::menu_column_width(480.0), 360.0);
     }
+
+    #[test]
+    fn every_menu_item_opens_its_real_page() {
+        assert_eq!(
+            MainMenuAction::Continue.destination(),
+            MenuDestination::WorldSelect { continue_last: true }
+        );
+        assert_eq!(
+            MainMenuAction::Load.destination(),
+            MenuDestination::WorldSelect { continue_last: false }
+        );
+        assert_eq!(MainMenuAction::NewWorld.destination(), MenuDestination::CharacterCreation);
+        assert_eq!(MainMenuAction::JoinServer.destination(), MenuDestination::ServerJoin);
+        assert_eq!(MainMenuAction::Settings.destination(), MenuDestination::Settings);
+        assert_eq!(MainMenuAction::Mods.destination(), MenuDestination::Mods);
+        assert_eq!(MainMenuAction::Quit.destination(), MenuDestination::QuitConfirm);
+        // None of the seven items lands on the old login form.
+        for item in MainMenuItem::ALL {
+            let action: MainMenuAction = item.into();
+            assert_ne!(action.destination().page_kind(), PageKind::MainMenu);
+        }
+        let kinds: Vec<PageKind> = MainMenuItem::ALL
+            .iter()
+            .map(|i| MainMenuAction::from(*i).destination().page_kind())
+            .collect();
+        assert!(kinds.contains(&PageKind::CharacterCreation));
+        assert!(kinds.contains(&PageKind::ServerJoin));
+        assert!(kinds.contains(&PageKind::Settings));
+        assert!(kinds.contains(&PageKind::Mods));
+        assert!(kinds.contains(&PageKind::QuitConfirm));
+    }
+
+    #[test]
+    fn esc_and_controller_back_return_to_menu_from_subpages() {
+        use iced::keyboard::KeyCode;
+        assert!(subpage_back_key(KeyCode::Escape));
+        assert!(subpage_back_key(KeyCode::Backspace));
+        assert!(!subpage_back_key(KeyCode::Enter));
+        assert!(subpage_back_input(MenuInput::Back, true));
+        assert!(subpage_back_input(MenuInput::Exit, true));
+        assert!(!subpage_back_input(MenuInput::Back, false));
+        assert!(!subpage_back_input(MenuInput::Apply, true));
+    }
 }
+
+mod main_menu_destination_check {}
