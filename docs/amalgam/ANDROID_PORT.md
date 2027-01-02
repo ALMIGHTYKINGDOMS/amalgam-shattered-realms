@@ -15,10 +15,10 @@ This document records the stage plan, the survey of what blocks an Android build
 | 1. Survey | Find what blocks an Android build; write this document | Done (this round) |
 | 2. Cross-compile | Workspace compiles for `aarch64-linux-android` with the NDK; note each crate changed | Done for the Android feature set (this round); not linked into an APK yet |
 | 3. Entry point and window | Android app glue (`android-activity` / NativeActivity), surface, lifecycle (pause/resume), first frame of the existing client | APK builds with Gradle; Rust entry, lifecycle, paths, asset archive and Vulkan/GLES fallback are in. Not run on a phone yet |
-| 4. Touch controls | On-screen stick and look, tap to mine/use, jump, inventory/menu buttons; map to existing `GameInput` so no keyboard is needed | Not started |
-| 5. Assets | Load the 427 MB game assets from the APK or an extracted folder on first run; keep APK size in mind | First-run extraction from `assets.zip` inside the APK done in stage 3; size trimming still open |
-| 6. Audio and phone settings | Check `cpal`/`kira` on Android; safe defaults for memory, resolution and threads | Not started |
-| 7. APK and download | Debug APK, then release APK, published on a simple Cloudflare Pages page like Ultron (pages.dev and GitHub Releases work on the phone) | Not started |
+| 4. Touch controls | On-screen stick and look, tap to mine/use, jump, inventory/menu buttons; map to existing `GameInput` so no keyboard is needed | Stick, look drag, attack/jump/use, hotbar and menu buttons, tap for UI; not run on a phone yet |
+| 5. Assets | Load the 427 MB game assets from the APK or an extracted folder on first run; keep APK size in mind | First-run extraction from `assets.zip` inside the APK done; release APK 515 MB, no download-on-first-run yet |
+| 6. Audio and phone settings | Check `cpal`/`kira` on Android; safe defaults for memory, resolution and threads | Mute on focus loss/occlusion/suspend and restore on resume coded; audio untested on a phone |
+| 7. APK and download | Debug APK, then release APK, published on a simple Cloudflare Pages page like Ultron (pages.dev and GitHub Releases work on the phone) | Signed release APK builds locally (stripped library); no download page yet |
 | 8. Report | Stage reached, APK path/size/sha256, branch and commits, what is untested on a phone | Not started |
 
 ---
@@ -265,12 +265,107 @@ Gradle is not on `PATH`; the cached Gradle 9.8.0 distribution above is used with
 
 ---
 
-## 6. What is next
+## 6. Stage 4: touch controls, audio, size and pause saving
 
-1. Phone install and log check (stage 3 verification): use `adb install` or copy the APK to the phone, start it, and read `files/amalgam-boot.log` plus the game log in `files/userdata/amalgam/logs/`.
-2. Stage 4: touch controls mapped to the existing `GameInput`.
-3. Stage 5: shrink assets/APK (strip native library, compress or download assets, release build).
-4. Stage 6: audio focus/interruptions, phone graphics defaults, server/auth address, keep singleplayer alive across suspend.
-5. Stage 7: release APK and a download page.
+All changes are Android-gated except the desktop-visible refactor in `run.rs` (the desktop checks pass).
 
-**Needs from David:** a phone test path: install `app-debug.apk` with `adb install -r` (or copy it to the phone), open the app, wait for the first-run asset extraction, then send back `files/amalgam-boot.log` and the newest log in `files/userdata/amalgam/logs/`. No answer is needed to continue the next stages.
+### 6.1 Touch controls (`voxygen/src/touch.rs`, Android only)
+
+- Left thumb area (lower-left 40%) is an analog movement stick mapped to `AnalogGameInput::MovementX/Y` (so existing movement code is unchanged). A deadzone of 0.15 and clamped radius are applied.
+- Right side drag rotates the camera through the existing `Event::CursorPan` path, scaled by `pan_sensitivity`.
+- Five on-screen buttons on the right: Attack (`GameInput::Primary`, hold), Jump (`Jump`), Use (`Interact`, hold), Hotbar (`Slot1`..`Slot10` cycle per tap) and Menu (`Escape` for the escape menu).
+- Touches outside the control regions in game (for example the HUD hotbar strip at the bottom centre) and all touches in menus are turned into synthetic left mouse move/press/release through the same UI conversion used by desktop, so menus and HUD widgets work by tap. Raw touch events also continue to the UI layers.
+- `Window::grab_cursor` and `offset_cursor` skip desktop cursor calls on Android; `cursor_grabbed` still marks when the player is in game.
+- The overlay is drawn by `TouchOverlay` in the existing HUD UI pass (`SessionState::render`) as translucent squares (joystick base/knob and colour-coded buttons); pressed buttons get a higher alpha. There are no text labels or circular shapes yet.
+
+### 6.2 Sound on the phone
+
+- Existing focus handling now uses one helper `set_audio_active` (active master volume or `inactive_master_volume_perc * master`).
+- Android `Occluded(true/false)` also mutes and restores through the same helper.
+- On `suspended` the master volume is set to 0 before audio is dropped; on resume the `AudioFrontend` is recreated at normal volume.
+
+### 6.3 Pause saving and reload
+
+- `PlayState::android_suspend` is called for the active state before Android releases the surface. `SessionState` logs out (`ClientGeneral::Terminate`), stops audio, and when a singleplayer server is running waits 1.2 s so the embedded server can persist the character/world before it is dropped.
+- `App::suspended` records that a singleplayer session was running. On the next `resumed`, after the main menu is created, `SingleplayerState::init()` + `run()` starts the saved world again, which auto-logs in to the character screen. The player may still need to tap their character (automatic character select is not added).
+- Multiplayer sessions still return to the main menu after suspend.
+
+### 6.4 Size
+
+- Added Cargo profile `android-release` (inherits release, `lto = false`, `strip = "symbols"`).
+- Release Gradle build uses `signingConfigs.debug` so `assembleRelease` produces an installable APK (not for Play Store).
+- `assets.zip` stays stored (not re-compressed inside the APK): the zip is already deflated (582,282,748 bytes of files -> 471,692,349 byte zip) and the Rust glue needs seek/read random access through `AssetManager`; re-compressing saves very little and risks seek behavior.
+- **Result:** release `libamalgam.so` 66,880,192 bytes (was 181,505,768 debug), release APK 539,315,238 bytes (515 MiB, was 624 MB debug).
+- **Download on first run (not built):** an APK without `assets.zip` would be about 65 MB (library ~64 MB + dex/resources ~2 MB); the phone would then download `assets.zip` (471,692,349 bytes, about 450 MiB) on first start. That is better for sharing/installing, but needs a real HTTPS host and a download/progress/retry UI, so it is left as a later option.
+
+### 6.5 Commands and results (2027-01-01, fresh shell from workspace root)
+
+```bash
+export PATH="/c/Users/David/.cargo/bin:/c/Users/David/.rustup/toolchains/nightly-2026-06-13-x86_64-pc-windows-msvc/bin:$PATH"
+export TEMP='C:/Users/David/Downloads/veloren-master/.android-tmp'
+export TMP="$TEMP"
+mkdir -p .android-tmp
+export ANDROID_HOME='/c/Users/David/AppData/Local/Android/Sdk'
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+export JAVA_HOME='/c/Program Files/Android/Android Studio/jbr'
+GRADLE='/c/Users/David/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/bin/gradle.bat'
+
+cd .android-wt
+# Android check
+CARGO_TARGET_DIR='/c/Users/David/Downloads/veloren-master/.android-target' \
+  cargo ndk -t arm64-v8a -P 26 check -p amalgam-android
+# Release native library (stripped, no LTO)
+CARGO_TARGET_DIR='/c/Users/David/Downloads/veloren-master/.android-target' \
+  cargo ndk -t arm64-v8a -P 26 -o voxygen/android/app/src/main/jniLibs \
+  build --profile android-release -p amalgam-android
+# Release APK
+cd voxygen/android
+"$GRADLE" --no-daemon assembleRelease
+cd app/build/outputs/apk/release
+sha256sum app-release.apk
+"$ANDROID_HOME/build-tools/36.0.0/aapt2.exe" dump badging app-release.apk
+unzip -l app-release.apk | grep -E 'lib/arm64-v8a|assets/assets.zip'
+unzip -v app-release.apk | grep -E 'libamalgam|assets.zip'
+"$ANDROID_HOME/build-tools/36.0.0/apksigner.bat" verify --verbose app-release.apk
+
+# Desktop checks
+cd <worktree>
+export SHADERC_LIB_DIR='C:\Users\David\.local\shaderc'
+cargo check -p veloren-voxygen --bin amalgam --no-default-features --features singleplayer,simd
+CARGO_TARGET_DIR='C:/Users/David/Downloads/veloren-master/.desktop-release-target' \
+  cargo check --release -p veloren-voxygen --bin amalgam
+```
+
+Results:
+- Android `cargo ndk ... check`: exit 0.
+- Android release build (`--profile android-release`): exit 0 in 13m 26s; `libamalgam.so` 66,880,192 bytes, AArch64.
+- `gradle --no-daemon assembleRelease`: BUILD SUCCESSFUL (47 tasks, 1m 52s).
+  - APK: `voxygen/android/app/build/outputs/apk/release/app-release.apk`
+  - Size: 539,315,238 bytes (515 MiB), sha256 `3739120add5f30222118d69a78356b09929e1d4f8a9aac84ac91bb592116839c`
+  - `aapt2 dump badging`: `com.amalgam.shatteredrealms`, versionName `0.1.0-stage3`, minSdk 26, targetSdk 36, launchable activity `android.app.NativeActivity`.
+  - `unzip -l` / `unzip -v`: `lib/arm64-v8a/libamalgam.so` 66,880,192 bytes (Stored), `assets/assets.zip` 471,692,349 bytes (Stored).
+  - `apksigner verify`: Verifies, APK Signature Scheme v2 true (debug key).
+- Desktop dev check: exit 0.
+- Desktop release check (`cargo check --release`, default features): exit 0 in 2m 08s.
+- **Still not run on any phone or emulator.** Touch layout, tap mapping, audio mute/restore, pause save/reload, Vulkan/GLES and extraction remain untested on a device.
+
+### 6.6 Still missing after stage 4
+
+- **Phone test** of the release APK (see below).
+- **Server address and login** are still `localhost`; left unchanged this round. They need real HTTPS endpoints later. Android 9+ also blocks plain HTTP by default.
+- **Automatic character select** after resume; currently the saved world reloads and the character screen appears.
+- **Touch UI polish**: buttons are unlabeled colour squares; no on-screen text, no zoom buttons, no chat/IME keyboard, no settings for button size/opacity.
+- **Audio focus**: muting on focus loss/occlusion/suspend is coded, but Android audio focus requests (AAudio/cpal interruption callbacks) are not implemented; audio itself is untested on Android.
+- **Download on first run** and a download page are not built.
+- **APK size**: 515 MiB is large; installing over adb may be slow and low-storage phones may refuse. Download-on-first-run would cut the installed APK to about 65 MB plus a ~450 MiB first-run download.
+
+---
+
+## 7. What is next
+
+1. Install `app-release.apk` on the phone, test touch gameplay/menus, pause/resume, sound and read logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
+2. Fix what the phone test finds; add labels and settings for touch buttons.
+3. Optional: download-on-first-run to cut APK size, then a download page.
+4. Real HTTPS server/auth addresses and login on the phone.
+
+**Needs from David:** install the release APK on the phone and send back the boot log and newest game log, plus what works or fails with touch, sound and pause/resume. No answer is needed to continue other work.
