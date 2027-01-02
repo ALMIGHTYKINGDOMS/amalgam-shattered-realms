@@ -146,6 +146,10 @@ fn build_frame(vol: &mut TestVol, realm_id: &str, origin: [i32; 3], width: i32, 
         vol.blocks
             .insert(Vec3::new(ox + width - 1, oy, z), block);
     }
+    vol.blocks.insert(
+        frame.keystone_pos(),
+        realm_portals::keystone_block(realm_id).unwrap(),
+    );
 }
 
 fn temp_path(name: &str) -> PathBuf {

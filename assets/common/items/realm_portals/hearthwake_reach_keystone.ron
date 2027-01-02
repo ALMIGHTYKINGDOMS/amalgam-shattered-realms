@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Portal Keystone",
+    legacy_description: "A keystone forged from Hearthwake Reach materials. Set it in the bottom centre of a Hearthwake Reach portal frame to light the portal.",
+    kind: Block((
+        block: (kind: RuneStone, data: (196, 120, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

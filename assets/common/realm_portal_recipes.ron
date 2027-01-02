@@ -90,4 +90,95 @@
         era: Bronze,
         craft_sprite: Some(Forge),
     ),
+    // Portal keystones: set in the bottom centre of a full frame to complete it.
+    "realm_portal_keystone_hearthwake_reach": (
+        output: ("common.items.realm_portals.hearthwake_reach_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.hearthwake_emberbark_iron_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_cinderfall_marches": (
+        output: ("common.items.realm_portals.cinderfall_marches_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.cinderfall_ashen_silver_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_broken_throne": (
+        output: ("common.items.realm_portals.broken_throne_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.broken_throne_crown_emerald_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_new_dawn": (
+        output: ("common.items.realm_portals.new_dawn_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.dawn_dawnbreak_gold_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_drowned_meridian": (
+        output: ("common.items.realm_portals.drowned_meridian_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.drowned_anchor_lodestone_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_stormfall_crags": (
+        output: ("common.items.realm_portals.stormfall_crags_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.stormfall_chargestone_gold_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_frostmere_expanse": (
+        output: ("common.items.realm_portals.frostmere_expanse_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.frostmere_frostmere_diamond_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_emberwaste_caldera": (
+        output: ("common.items.realm_portals.emberwaste_caldera_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.emberwaste_basalt_cobalt_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_starfall_steppe": (
+        output: ("common.items.realm_portals.starfall_steppe_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.starfall_ancient_star_gold_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
+    "realm_portal_keystone_the_unmade": (
+        output: ("common.items.realm_portals.the_unmade_keystone", 1),
+        inputs: [
+            (Item("common.items.realm.bars.unmade_abyss_diamond_bar"), 2, false),
+            (Item("common.items.realm_portals.rune_stone"), 1, false),
+        ],
+        era: Bronze,
+        craft_sprite: Some(Forge),
+    ),
 }

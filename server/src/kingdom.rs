@@ -78,7 +78,7 @@ pub fn apply_enchant_combat_tick(
 }
 
 const KINGDOM_STATE_FILE: &str = "state.ron";
-const KINGDOM_SCHEMA_VERSION: u32 = 1;
+const KINGDOM_SCHEMA_VERSION: u32 = 2;
 const MAX_KINGDOM_NAME_LEN: usize = 40;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -107,6 +107,17 @@ impl Default for PersistedKingdoms {
             trade_pacts: Vec::new(),
             realm_wars: RealmWars::default(),
         }
+    }
+}
+
+/// Migrate an older kingdom state to the current schema.
+///
+/// Version 1 saves predate realm holdings. They load with no held realms (serde
+/// fills the missing `realm_wars` field with the default) and are saved again
+/// as version 2.
+fn migrate_kingdom_state(state: &mut PersistedKingdoms) {
+    if state.schema_version < 2 {
+        state.schema_version = 2;
     }
 }
 
@@ -432,13 +443,17 @@ impl KingdomManager {
                 .map_err(|error| error.to_string())
                 .and_then(|text| ron::from_str::<PersistedKingdoms>(&text).map_err(|error| error.to_string()))
             {
-                Ok(state) => {
+                Ok(mut state) => {
                     if state.schema_version > KINGDOM_SCHEMA_VERSION {
                         warn!(
                             "Kingdom state schema {} is newer than supported {}; keeping file untouched",
                             state.schema_version, KINGDOM_SCHEMA_VERSION
                         );
                     } else {
+                        let migrated = state.schema_version < KINGDOM_SCHEMA_VERSION;
+                        if migrated {
+                            migrate_kingdom_state(&mut state);
+                        }
                         manager.kingdoms = state.kingdoms;
                         manager.wars = state.wars;
                         manager.trade_offers = state.trade_offers;
@@ -453,7 +468,7 @@ impl KingdomManager {
                             kingdom.ensure_contract_board(&config);
                             contracts_changed |= kingdom.contracts.len() != before;
                         }
-                        if contracts_changed {
+                        if contracts_changed || migrated {
                             manager.save_best_effort();
                         }
                         info!(
@@ -7287,6 +7302,88 @@ mod tests {
         assert!(manager.kingdom_of(owner_a).unwrap().ledger.iter().any(|entry| entry.day == 14));
         let view = manager.view_for(owner_a).unwrap();
         assert!(view.ledger.iter().any(|entry| entry.day == 14 && entry.coins_in > 0));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_kingdom_save_without_realm_holdings_loads_and_migrates() {
+        let dir = temp_data_dir();
+        let kingdoms_dir = dir.join("kingdoms");
+        fs::create_dir_all(&kingdoms_dir).unwrap();
+        // Schema version 1 save from before realm holdings were saved. It has
+        // no realm_wars field at all.
+        let old = "(schema_version: 1, last_processed_day: 42, kingdoms: [], wars: [], trade_offers: [], trade_pacts: [])";
+        fs::write(kingdoms_dir.join("state.ron"), old).unwrap();
+        let manager = manager_at(&dir);
+        assert_eq!(manager.last_processed_day, 42);
+        assert!(manager.kingdoms().is_empty());
+        assert!(manager.realm_wars().controls.is_empty());
+        assert!(manager.realm_wars().hosts.is_empty());
+        // The loaded old save is written back as schema version 2 with the
+        // realm_wars section present.
+        let upgraded = fs::read_to_string(kingdoms_dir.join("state.ron")).unwrap();
+        assert!(
+            upgraded.contains("schema_version: 2"),
+            "old save was not migrated: {upgraded}"
+        );
+        assert!(
+            upgraded.contains("realm_wars"),
+            "migrated save has no realm holdings section: {upgraded}"
+        );
+        let reloaded = manager_at(&dir);
+        assert_eq!(reloaded.last_processed_day, 42);
+        assert!(reloaded.realm_wars().controls.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kingdom_save_remembers_realm_holding() {
+        let dir = temp_data_dir();
+        let mut manager = manager_at(&dir);
+        let owner = Uuid::new_v4();
+        let kingdom = manager
+            .found_kingdom(
+                owner,
+                "Holders".to_string(),
+                Vec3::new(0, 0, 64),
+                24,
+                1,
+            )
+            .unwrap();
+        manager
+            .realm_wars
+            .controls
+            .push(common::kingdom::RealmControl {
+                realm: "hearthwake_reach".to_string(),
+                owner_id: kingdom.id,
+                owner_name: kingdom.name.clone(),
+                day_conquered: 5,
+                tribute: common::kingdom::RealmTributeTerms {
+                    tax_percent: 20,
+                    coins_per_day: 12,
+                    goods_item: "common.items.log.wood".to_string(),
+                    goods_per_day: 3,
+                },
+                defender_host_id: None,
+                claimed_places: vec!["Hearthwake Capital".to_string()],
+                capital_held: true,
+                last_tribute_day: Some(5),
+                tribute_paid_total: 12,
+            });
+        manager.save_best_effort();
+        assert!(manager.path().exists());
+
+        let reloaded = manager_at(&dir);
+        let control = reloaded
+            .realm_wars()
+            .control("hearthwake_reach")
+            .expect("realm holding must persist in the save");
+        assert_eq!(control.owner_id, kingdom.id);
+        assert_eq!(control.owner_name, kingdom.name);
+        assert!(control.capital_held);
+        assert_eq!(control.claimed_places, vec!["Hearthwake Capital".to_string()]);
+        assert_eq!(control.tribute.coins_per_day, 12);
+        assert_eq!(control.tribute.goods_per_day, 3);
         let _ = fs::remove_dir_all(&dir);
     }
 }

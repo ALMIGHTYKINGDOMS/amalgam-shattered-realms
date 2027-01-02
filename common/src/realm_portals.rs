@@ -30,6 +30,20 @@ pub const FRAME_COLORS: [(u8, u8, u8); 10] = [
     (212, 212, 220),
 ];
 
+/// Keystone block colours, one per realm in `bosses::REALMS` order.
+pub const KEYSTONE_COLORS: [(u8, u8, u8); 10] = [
+    (196, 120, 60),
+    (150, 50, 40),
+    (90, 110, 150),
+    (200, 170, 70),
+    (60, 130, 150),
+    (110, 90, 190),
+    (140, 190, 220),
+    (210, 80, 40),
+    (150, 110, 210),
+    (140, 140, 150),
+];
+
 pub const MIN_FRAME_WIDTH: i32 = 3;
 pub const MAX_FRAME_WIDTH: i32 = 5;
 pub const MIN_FRAME_HEIGHT: i32 = 3;
@@ -74,6 +88,38 @@ pub fn realm_for_frame_block(block: Block) -> Option<&'static str> {
         .find_map(|(realm, frame)| (*frame == rgb).then_some(realm.id))
 }
 
+pub fn keystone_item_id(realm_id: &str) -> String {
+    format!("common.items.realm_portals.{realm_id}_keystone")
+}
+
+pub fn keystone_color(realm_id: &str) -> Option<(u8, u8, u8)> {
+    REALMS
+        .iter()
+        .position(|realm| realm.id == realm_id)
+        .and_then(|index| KEYSTONE_COLORS.get(index).copied())
+}
+
+/// Keystone block for one realm. It is a rune stone with the realm colour.
+pub fn keystone_block(realm_id: &str) -> Option<Block> {
+    let color = keystone_color(realm_id)?;
+    Some(Block::new(
+        BlockKind::RuneStone,
+        Rgb::new(color.0, color.1, color.2),
+    ))
+}
+
+pub fn realm_for_keystone_block(block: Block) -> Option<&'static str> {
+    if block.kind() != BlockKind::RuneStone {
+        return None;
+    }
+    let color = block.get_color()?;
+    let rgb = (color.r, color.g, color.b);
+    REALMS
+        .iter()
+        .zip(KEYSTONE_COLORS.iter())
+        .find_map(|(realm, keystone)| (*keystone == rgb).then_some(realm.id))
+}
+
 pub fn rune_stone_block() -> Block {
     Block::new(
         BlockKind::RuneStone,
@@ -93,6 +139,15 @@ pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
     if world_block_realm(block).is_some() {
         let realm = world_block_realm(block)?;
         let item = portal_frame_item_id(realm);
+        let item: &'static str = Box::leak(item.into_boxed_str());
+        return Some(BlockMiningRule {
+            tool: ToolKind::Pick,
+            required_hits: 3,
+            drop: Some(item),
+        });
+    }
+    if let Some(realm) = realm_for_keystone_block(block) {
+        let item = keystone_item_id(realm);
         let item: &'static str = Box::leak(item.into_boxed_str());
         return Some(BlockMiningRule {
             tool: ToolKind::Pick,
@@ -265,18 +320,64 @@ impl PortalFrame {
         out
     }
 
+    /// Bottom centre frame position where the realm keystone sits.
+    pub fn keystone_pos(&self) -> Vec3<i32> {
+        let [ox, oy, oz] = self.origin;
+        match self.axis {
+            FrameAxis::X => Vec3::new(ox + self.width / 2, oy, oz),
+            FrameAxis::Y => Vec3::new(ox, oy + self.width / 2, oz),
+        }
+    }
+
+    /// True when the frame has the full door shape with a keystone in the
+    /// bottom centre and clear interior. A wrong shape or missing keystone
+    /// fails validation and cannot open.
     pub fn is_valid_in<V: ReadBlockVol + ?Sized>(&self, vol: &V) -> bool {
         let Some(frame_block) = portal_frame_block(&self.realm) else {
             return false;
         };
+        let Some(keystone) = keystone_block(&self.realm) else {
+            return false;
+        };
+        let keystone_pos = self.keystone_pos();
         self.perimeter_positions()
             .into_iter()
-            .all(|pos| read_block(vol, pos) == frame_block)
+            .all(|pos| {
+                if pos == keystone_pos {
+                    read_block(vol, pos) == keystone
+                } else {
+                    read_block(vol, pos) == frame_block
+                }
+            })
             && self
                 .interior_positions()
                 .into_iter()
                 .all(|pos| is_clear(read_block(vol, pos)))
     }
+
+    /// Lit state of this frame: `Unlit` when the shape and keystone are valid
+    /// but the portal is not open yet, `Lit` when the portal is open, and
+    /// `Incomplete` when the shape or keystone is wrong.
+    pub fn state_in<V: ReadBlockVol + ?Sized>(&self, vol: &V, open: bool) -> PortalFrameState {
+        if !self.is_valid_in(vol) {
+            PortalFrameState::Incomplete
+        } else if open {
+            PortalFrameState::Lit
+        } else {
+            PortalFrameState::Unlit
+        }
+    }
+}
+
+/// Lit state of a player-built portal frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortalFrameState {
+    /// Wrong shape, blocked interior, or missing keystone.
+    Incomplete,
+    /// Complete frame with a keystone, but the portal is not open yet.
+    Unlit,
+    /// Complete frame with a keystone and an open portal.
+    Lit,
 }
 
 pub trait ReadBlockVol {
@@ -405,9 +506,46 @@ pub struct PlayerPortalRecord {
     pub exit: [f32; 3],
 }
 
+impl PlayerPortalRecord {
+    /// Realm display name shown as the portal destination.
+    pub fn destination_name(&self) -> &'static str { realm_display_name(&self.realm) }
+
+    /// Readable destination label for prompts and logs.
+    pub fn destination_label(&self) -> String {
+        format!("Portal to {}", self.destination_name())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlayerPortalSave {
     pub portals: Vec<PlayerPortalRecord>,
+}
+
+/// Decide whether a player can travel through an open portal pair.
+/// A broken frame blocks travel first, then the per-player cooldown applies.
+pub fn travel_check(
+    record: &PlayerPortalRecord,
+    frame_intact: bool,
+    last_travel_at: Option<f64>,
+    now: f64,
+) -> PortalTravelOutcome {
+    let destination = record.destination_name().to_string();
+    if !record.open || !frame_intact {
+        return PortalTravelOutcome::FrameBroken {
+            realm: record.realm.clone(),
+            message: broken_frame_message(&record.realm),
+        };
+    }
+    if let Some(last) = last_travel_at {
+        let elapsed = (now - last) as f32;
+        if elapsed >= 0.0 && elapsed < PORTAL_TRAVEL_COOLDOWN_SECS {
+            return PortalTravelOutcome::Cooldown {
+                destination,
+                remaining: PORTAL_TRAVEL_COOLDOWN_SECS - elapsed,
+            };
+        }
+    }
+    PortalTravelOutcome::Allowed { destination }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -461,7 +599,32 @@ pub fn missing_shard_message(realm_id: &str, shard: &str) -> String {
 }
 
 pub fn open_message(realm_id: &str) -> String {
-    format!("The {} portal opens.", realm_display_name(realm_id))
+    format!("The portal to {} opens.", realm_display_name(realm_id))
+}
+
+/// Time in seconds a player must wait between two portal trips.
+pub const PORTAL_TRAVEL_COOLDOWN_SECS: f32 = 5.0;
+
+/// Result of trying to travel through an open player portal.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PortalTravelOutcome {
+    /// Travel is allowed. `destination` is the realm display name.
+    Allowed { destination: String },
+    /// Travel is blocked until the cooldown runs out.
+    Cooldown { destination: String, remaining: f32 },
+    /// Travel is blocked because the frame is broken.
+    FrameBroken { realm: String, message: String },
+}
+
+pub fn broken_frame_message(realm_id: &str) -> String {
+    format!(
+        "The portal to {} is sealed: its frame is broken. Rebuild the frame and keystone to travel.",
+        realm_display_name(realm_id)
+    )
+}
+
+pub fn travel_message(destination: &str) -> String {
+    format!("You step through the portal to {destination}.")
 }
 
 /// Take one shard item from the inventory. Returns false when it is missing.
@@ -589,6 +752,10 @@ mod tests {
         for pos in frame.interior_positions() {
             vol.blocks.insert(pos, Block::empty());
         }
+        vol.blocks.insert(
+            frame.keystone_pos(),
+            keystone_block(realm).unwrap(),
+        );
     }
 
     #[test]
@@ -807,5 +974,153 @@ mod tests {
             mining_rule_for_block(rune_stone_block()).unwrap().drop,
             Some(RUNE_STONE_ITEM)
         );
+        for realm in REALMS {
+            let keystone = keystone_item_id(realm.id);
+            assert!(
+                Item::new_from_asset(&keystone).is_ok(),
+                "missing keystone item {keystone}"
+            );
+            let block = keystone_block(realm.id).expect("keystone block");
+            assert_eq!(realm_for_keystone_block(block), Some(realm.id));
+            assert_eq!(
+                mining_rule_for_block(block).unwrap().drop,
+                Some(keystone.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn wrong_shape_or_missing_keystone_does_not_open() {
+        // A full frame with the keystone removed does not open.
+        let mut vol = TestVol::default();
+        build_frame(&mut vol, "hearthwake_reach", FrameAxis::X, [10, 5, 10], 4, 4);
+        let frame = PortalFrame {
+            realm: "hearthwake_reach".to_owned(),
+            axis: FrameAxis::X,
+            origin: [10, 5, 10],
+            width: 4,
+            height: 4,
+        };
+        assert!(frame.is_valid_in(&vol));
+        assert_eq!(frame.state_in(&vol, false), PortalFrameState::Unlit);
+        vol.blocks.insert(frame.keystone_pos(), Block::empty());
+        assert!(!frame.is_valid_in(&vol));
+        assert_eq!(
+            frame.state_in(&vol, false),
+            PortalFrameState::Incomplete
+        );
+        assert_eq!(
+            frame.state_in(&vol, true),
+            PortalFrameState::Incomplete
+        );
+        let mut inv = Inventory::with_empty();
+        inv.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_ember"))
+            .unwrap();
+        let outcome = use_portal_at(
+            &vol,
+            Vec3::new(10, 5, 10),
+            &mut inv,
+            Vec3::new(0.0, 0.0, 70.0),
+        );
+        assert_eq!(outcome, PortalUseOutcome::Incomplete);
+        assert!(inventory_has_shard(
+            &inv,
+            "common.items.boss_drops.realm_shard_ember"
+        ));
+
+        // Put the keystone back: the frame is lit only when the portal opens.
+        vol.blocks.insert(
+            frame.keystone_pos(),
+            keystone_block("hearthwake_reach").unwrap(),
+        );
+        assert!(frame.is_valid_in(&vol));
+        assert_eq!(frame.state_in(&vol, false), PortalFrameState::Unlit);
+        let PortalUseOutcome::Opened { record, .. } = use_portal_at(
+            &vol,
+            Vec3::new(10, 5, 10),
+            &mut inv,
+            Vec3::new(0.0, 0.0, 70.0),
+        ) else {
+            panic!("frame with keystone must open");
+        };
+        assert_eq!(
+            record.frame.state_in(&vol, record.open),
+            PortalFrameState::Lit
+        );
+
+        // A wrong shape (one side block missing) does not open either.
+        let mut wrong = TestVol::default();
+        build_frame(&mut wrong, "hearthwake_reach", FrameAxis::X, [10, 5, 10], 4, 4);
+        wrong
+            .blocks
+            .insert(Vec3::new(13, 5, 11), Block::empty());
+        assert!(!frame.is_valid_in(&wrong));
+        assert_eq!(
+            frame.state_in(&wrong, false),
+            PortalFrameState::Incomplete
+        );
+    }
+
+    #[test]
+    fn travel_shows_destination_uses_cooldown_and_blocks_broken_frame() {
+        let mut vol = TestVol::default();
+        build_frame(&mut vol, "hearthwake_reach", FrameAxis::X, [10, 5, 10], 4, 4);
+        let frame = PortalFrame {
+            realm: "hearthwake_reach".to_owned(),
+            axis: FrameAxis::X,
+            origin: [10, 5, 10],
+            width: 4,
+            height: 4,
+        };
+        let mut inv = Inventory::with_empty();
+        inv.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_ember"))
+            .unwrap();
+        let exit = Vec3::new(104.5, 96.5, 70.0);
+        let PortalUseOutcome::Opened { record, .. } =
+            use_portal_at(&vol, Vec3::new(10, 5, 10), &mut inv, exit)
+        else {
+            panic!("frame with keystone must open");
+        };
+        assert_eq!(record.destination_name(), "Hearthwake Reach");
+        assert_eq!(record.destination_label(), "Portal to Hearthwake Reach");
+        assert!(record.frame.is_valid_in(&vol));
+
+        // Round trip: the exit point leads back to the entry point.
+        assert_eq!(record.exit, [exit.x, exit.y, exit.z]);
+        assert_eq!(record.entry, [frame.entry().x, frame.entry().y, frame.entry().z]);
+
+        // First trip is allowed and names the destination.
+        match travel_check(&record, true, None, 100.0) {
+            PortalTravelOutcome::Allowed { destination } => {
+                assert_eq!(destination, "Hearthwake Reach");
+            }
+            other => panic!("first trip must be allowed, got {other:?}"),
+        }
+        // A second trip inside the cooldown is blocked.
+        match travel_check(&record, true, Some(100.0), 102.0) {
+            PortalTravelOutcome::Cooldown { destination, remaining } => {
+                assert_eq!(destination, "Hearthwake Reach");
+                assert!(remaining > 0.0 && remaining <= PORTAL_TRAVEL_COOLDOWN_SECS);
+            }
+            other => panic!("cooldown must block travel, got {other:?}"),
+        }
+        // After the cooldown, travel is allowed again.
+        assert!(matches!(
+            travel_check(&record, true, Some(100.0), 105.1),
+            PortalTravelOutcome::Allowed { .. }
+        ));
+
+        // Break the frame by mining the keystone: the intact check fails and
+        // travel is blocked with a clear message.
+        vol.blocks.insert(frame.keystone_pos(), Block::empty());
+        let intact = record.frame.is_valid_in(&vol);
+        assert!(!intact);
+        match travel_check(&record, intact, None, 200.0) {
+            PortalTravelOutcome::FrameBroken { realm, message } => {
+                assert_eq!(realm, "hearthwake_reach");
+                assert!(message.contains("broken"), "message was {message}");
+            }
+            other => panic!("broken frame must block travel, got {other:?}"),
+        }
     }
 }

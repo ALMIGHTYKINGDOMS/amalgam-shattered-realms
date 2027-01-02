@@ -29,6 +29,8 @@ pub struct PlayerPortalState {
     save: PlayerPortalSave,
     frames: HashMap<String, RegisteredFrame>,
     last_attempt: HashMap<(Uid, i32, i32, i32), f64>,
+    /// Last time each player traveled through a player-built portal.
+    last_travel: HashMap<Uid, f64>,
     last_scan: f64,
     last_hum: f64,
     initialized: bool,
@@ -61,6 +63,7 @@ impl PlayerPortalState {
             save,
             frames: HashMap::new(),
             last_attempt: HashMap::new(),
+            last_travel: HashMap::new(),
             last_scan: -100.0,
             last_hum: -100.0,
             initialized: false,
@@ -536,17 +539,44 @@ impl<'a> System<'a> for Sys {
             }
             state.last_attempt.insert(key, now);
             for (portal_entity, portal_pos) in &portal_entities {
-                if player_pos.distance_squared(*portal_pos) <= TELEPORTER_RADIUS.powi(2)
-                    && (state.frame_at_entry(*portal_pos).is_some()
-                        || state.record_at_entry(*portal_pos).is_some()
-                        || state.record_at_exit(*portal_pos).is_some())
-                {
-                    teleport_emitter.emit(StartTeleportingEvent {
-                        entity: *entity,
-                        portal: *portal_entity,
-                    });
-                    break;
+                if player_pos.distance_squared(*portal_pos) > TELEPORTER_RADIUS.powi(2) {
+                    continue;
                 }
+                let entry_record = state.record_at_entry(*portal_pos);
+                let exit_record = state.record_at_exit(*portal_pos);
+                let Some((record, from_entry)) = entry_record
+                    .map(|record| (record, true))
+                    .or_else(|| exit_record.map(|record| (record, false)))
+                else {
+                    continue;
+                };
+                // On the frame side the built frame must still be whole. The
+                // return portal inside the realm has no built frame, so only
+                // the cooldown applies there.
+                let frame_intact = !from_entry || record.frame.is_valid_in(&*terrain);
+                let last = state.last_travel.get(uid).copied();
+                match realm_portals::travel_check(&record, frame_intact, last, now) {
+                    realm_portals::PortalTravelOutcome::Allowed { destination } => {
+                        state.last_travel.insert(*uid, now);
+                        let message = realm_portals::travel_message(&destination);
+                        chat_events.emitter().emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                            from_client: false,
+                        });
+                        teleport_emitter.emit(StartTeleportingEvent {
+                            entity: *entity,
+                            portal: *portal_entity,
+                        });
+                    }
+                    realm_portals::PortalTravelOutcome::FrameBroken { message, .. } => {
+                        chat_events.emitter().emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                            from_client: false,
+                        });
+                    }
+                    realm_portals::PortalTravelOutcome::Cooldown { .. } => {}
+                }
+                break;
             }
         }
 
@@ -629,6 +659,10 @@ mod tests {
                 }
             },
         }
+        vol.blocks.insert(
+            frame.keystone_pos(),
+            realm_portals::keystone_block(realm).unwrap(),
+        );
         frame
     }
 
@@ -806,6 +840,87 @@ mod tests {
         assert!(near_entry(pair, entry));
         assert!(near_exit(pair, exit));
         assert_eq!(reloaded.file_path(), &path);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn portal_round_trip_destination_cooldown_and_broken_frame() {
+        use common::realm_portals::{
+            PortalTravelOutcome, PORTAL_TRAVEL_COOLDOWN_SECS, travel_check,
+        };
+        let mut vol = TestVol::default();
+        let frame = build_frame(
+            &mut vol,
+            "hearthwake_reach",
+            FrameAxis::X,
+            [14, 7, 10],
+            4,
+            4,
+        );
+        let mut inv = Inventory::with_empty();
+        inv.push(Item::new_from_asset_expect("common.items.boss_drops.realm_shard_ember"))
+            .unwrap();
+        let path = temp_path("travel");
+        let _ = fs::remove_file(&path);
+        let mut state = PlayerPortalState::load_from(path.clone());
+        let exit = Vec3::new(104.5, 96.5, 70.0);
+        let PortalUseOutcome::Opened { record, .. } =
+            use_frame(&frame, exit, &mut inv, &mut state)
+        else {
+            panic!("portal should open");
+        };
+        // The destination name is visible, and the exit links back to the entry.
+        assert_eq!(record.destination_name(), "Hearthwake Reach");
+        assert_eq!(record.destination_label(), "Portal to Hearthwake Reach");
+        let entry = Vec3::from(record.entry);
+        assert!(state.record_at_entry(entry).is_some());
+        let back = state.record_at_exit(exit).expect("return portal link");
+        assert_eq!(back.id, record.id);
+        assert_eq!(back.realm, "hearthwake_reach");
+        assert!(frame.is_valid_in(&vol));
+
+        // A second trip inside the cooldown is blocked.
+        let last = Some(50.0);
+        match travel_check(&record, frame.is_valid_in(&vol), last, 51.0) {
+            PortalTravelOutcome::Cooldown {
+                destination,
+                remaining,
+            } => {
+                assert_eq!(destination, "Hearthwake Reach");
+                assert!(remaining > 0.0 && remaining < PORTAL_TRAVEL_COOLDOWN_SECS);
+            }
+            other => panic!("cooldown must block travel, got {other:?}"),
+        }
+        // After the cooldown, travel is allowed again.
+        assert!(matches!(
+            travel_check(
+                &record,
+                true,
+                last,
+                50.0 + f64::from(PORTAL_TRAVEL_COOLDOWN_SECS) + 0.1
+            ),
+            PortalTravelOutcome::Allowed { .. }
+        ));
+
+        // Mining the keystone breaks the frame and blocks travel.
+        vol.blocks.insert(frame.keystone_pos(), Block::empty());
+        assert!(!frame.is_valid_in(&vol));
+        match travel_check(&record, frame.is_valid_in(&vol), None, 70.0) {
+            PortalTravelOutcome::FrameBroken { realm, message } => {
+                assert_eq!(realm, "hearthwake_reach");
+                assert!(message.contains("broken"), "message was {message}");
+            }
+            other => panic!("broken frame must block travel, got {other:?}"),
+        }
+        // Rebuilding the keystone makes the frame whole again.
+        vol.blocks.insert(
+            frame.keystone_pos(),
+            realm_portals::keystone_block("hearthwake_reach").unwrap(),
+        );
+        assert!(matches!(
+            travel_check(&record, frame.is_valid_in(&vol), None, 90.0),
+            PortalTravelOutcome::Allowed { .. }
+        ));
         let _ = fs::remove_file(&path);
     }
 }
