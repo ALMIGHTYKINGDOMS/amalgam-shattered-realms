@@ -754,6 +754,10 @@ The headless proxy has no window, renderer, terrain meshes, GPU textures or worl
 - Gradle `assembleRelease`: BUILD SUCCESSFUL in 2m 15s.
 - APK: 547,328,814 bytes (522 MiB), sha256 `d48449a02804c8ed97df29c14e67fde23058d17c02fd1a4a9c8b0547886c48af`; `zipalign -c -P 16 4` exit 0; `apksigner verify` exit 0; `aapt2`: versionCode 11, versionName 0.1.1, native-code arm64-v8a.
 
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s11` (title `Amalgam Android 0.1.1 (Rumble, pad polish, memory and speed, Low memory, touch layout)`), asset `app-release.apk` 547,328,814 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s11/app-release.apk`.
+- Site: production direct-upload deployment d5770436-2c92-4c16-9bc4-acdacdfa0036 on project `amalgam-shattered-realms`; live `/download` shows build s11, 522 MiB (547,328,814 bytes) and sha256 `d48449a0...c48af`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s11-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
+
 **Not done or not verified on a phone:** Android gamepad input and rumble (no gilrs Android backend; safe no-op), the Controller tab taps and pad picture, the Low memory toggle and view distance, texture/sound cache limits on a device, real start-up/world-load/streaming times, the new default layout visuals, and all memory numbers on real hardware. No screenshots were taken.
 
 ---
