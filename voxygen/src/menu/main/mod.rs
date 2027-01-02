@@ -128,7 +128,7 @@ impl PlayState for MainMenuState {
 
         // Updated localization in case the selected language was changed
         self.main_menu_ui
-            .update_language(global_state.i18n, &global_state.settings);
+            .update_language(global_state.i18n.clone(), &global_state.settings);
         // Set scale mode in case it was change
         self.main_menu_ui
             .set_scale_mode(global_state.settings.interface.ui_scale);
@@ -591,7 +591,7 @@ impl PlayState for MainMenuState {
                         .i18n
                         .set_english_fallback(global_state.settings.language.use_english_fallback);
                     self.main_menu_ui
-                        .update_language(global_state.i18n, &global_state.settings);
+                        .update_language(global_state.i18n.clone(), &global_state.settings);
                 },
                 #[cfg(feature = "singleplayer")]
                 MainMenuEvent::StartSingleplayer => {

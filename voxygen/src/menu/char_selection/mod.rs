@@ -96,7 +96,7 @@ impl PlayState for CharSelectionState {
         }
 
         // Updated localization in case the selected language was changed
-        self.char_selection_ui.update_language(global_state.i18n);
+        self.char_selection_ui.update_language(global_state.i18n.clone());
         // Set scale mode in case it was change
         self.char_selection_ui
             .set_scale_mode(global_state.settings.interface.ui_scale);

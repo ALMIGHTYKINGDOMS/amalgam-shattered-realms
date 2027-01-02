@@ -75,6 +75,9 @@ pub struct GraphicsSettings {
     pub shadows_enabled: bool,
     /// Battery saver: caps frame rate at 30 and lowers scale and view distance.
     pub battery_saver: bool,
+    /// Low memory (phone): halves the texture cache and the view distance.
+    /// On by default on phones with 4 GB of RAM or less.
+    pub low_memory: bool,
 }
 
 impl Default for GraphicsSettings {
@@ -108,6 +111,7 @@ impl Default for GraphicsSettings {
             render_scale: 75.0,
             shadows_enabled: true,
             battery_saver: false,
+            low_memory: false,
         }
     }
 }

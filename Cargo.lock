@@ -9375,6 +9375,7 @@ dependencies = [
  "wgpu",
  "wgpu-profiler",
  "window_clipboard",
+ "windows-sys 0.59.0",
  "winit",
  "winres",
 ]

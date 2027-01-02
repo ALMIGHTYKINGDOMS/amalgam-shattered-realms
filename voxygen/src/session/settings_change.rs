@@ -720,6 +720,9 @@ impl SettingsChange {
 
                 if change_preset {
                     let graphics = &settings.graphics;
+                    // Low memory: halve the texture cache and sound cache or
+                    // restore the normal limits.
+                    crate::quality::apply_low_memory_caches(graphics.low_memory);
                     // View distance
                     client_set_view_distance(settings, session_state);
                     // FOV

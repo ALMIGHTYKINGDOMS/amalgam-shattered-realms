@@ -13,7 +13,7 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use strum::{AsRefStr, EnumIter};
-use tracing::{error, warn};
+use tracing::{debug, error, warn};
 use vek::*;
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::VideoModeHandle;
@@ -223,6 +223,100 @@ pub enum LastInput {
     Controller,
 }
 
+/// Map a gilrs button to the names used by the Controller tab
+/// (`PAD_BUTTON_OPTIONS`), so the pad picture can light it.
+fn gil_button_name(button: GilButton) -> Option<&'static str> {
+    Some(match button {
+        GilButton::South => "A",
+        GilButton::East => "B",
+        GilButton::West => "X",
+        GilButton::North => "Y",
+        GilButton::LeftTrigger => "LB",
+        GilButton::RightTrigger => "RB",
+        GilButton::LeftTrigger2 => "LT",
+        GilButton::RightTrigger2 => "RT",
+        GilButton::LeftThumb => "LS",
+        GilButton::RightThumb => "RS",
+        GilButton::DPadUp => "DpadUp",
+        GilButton::DPadDown => "DpadDown",
+        GilButton::DPadLeft => "DpadLeft",
+        GilButton::DPadRight => "DpadRight",
+        GilButton::Start => "Start",
+        GilButton::Select => "Back",
+        _ => return None,
+    })
+}
+
+/// Set or clear the pressed bit for a pad button on the Controller tab mask.
+fn set_pad_mask_button(mask: &mut u32, button: GilButton, pressed: bool) {
+    if let Some(bit) = gil_button_name(button).and_then(crate::pad::pad_button_bit) {
+        if pressed {
+            *mask |= bit;
+        } else {
+            *mask &= !bit;
+        }
+    }
+}
+
+/// Apply the phone Controller tab settings (remaps, dead zones on both sticks
+/// and look inversion) to the live controller settings.
+fn apply_pad_to_controller(
+    controller: &mut ControllerSettings,
+    pad: &crate::phone_pages::PadSettings,
+) {
+    use crate::phone_pages::PadAction;
+    use gilrs::Axis as GilAxis;
+    let axis = |a: GilAxis| crate::settings::controller::Axis::Simple(a);
+    controller.axis_deadzones.insert(axis(GilAxis::LeftStickX), pad.deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::LeftStickY), pad.deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::RightStickX), pad.look_deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::RightStickY), pad.look_deadzone);
+    controller.inverted_axes.retain(|a| {
+        !matches!(
+            a,
+            crate::settings::controller::Axis::Simple(GilAxis::RightStickX)
+                | crate::settings::controller::Axis::Simple(GilAxis::RightStickY)
+        )
+    });
+    if pad.invert_look {
+        controller.inverted_axes.push(axis(GilAxis::RightStickX));
+        controller.inverted_axes.push(axis(GilAxis::RightStickY));
+    }
+    let gil_button = |name: &str| match name {
+        "A" => Some(GilButton::South),
+        "B" => Some(GilButton::East),
+        "X" => Some(GilButton::West),
+        "Y" => Some(GilButton::North),
+        "LB" => Some(GilButton::LeftTrigger),
+        "RB" => Some(GilButton::RightTrigger),
+        "LT" => Some(GilButton::LeftTrigger2),
+        "RT" => Some(GilButton::RightTrigger2),
+        "LS" => Some(GilButton::LeftThumb),
+        "RS" => Some(GilButton::RightThumb),
+        "DpadUp" => Some(GilButton::DPadUp),
+        "DpadDown" => Some(GilButton::DPadDown),
+        "DpadLeft" => Some(GilButton::DPadLeft),
+        "DpadRight" => Some(GilButton::DPadRight),
+        "Start" => Some(GilButton::Start),
+        "Back" => Some(GilButton::Select),
+        _ => None,
+    };
+    let map = |c: &mut ControllerSettings, action: PadAction, input: GameInput| {
+        if let Some(b) = gil_button(pad.button_for(action)) {
+            c.modify_button_binding(input, Button::Simple(b));
+        }
+    };
+    map(controller, PadAction::Jump, GameInput::Jump);
+    map(controller, PadAction::Attack, GameInput::Primary);
+    map(controller, PadAction::Use, GameInput::Interact);
+    map(controller, PadAction::Block, GameInput::Block);
+    map(controller, PadAction::Inventory, GameInput::Inventory);
+    map(controller, PadAction::Map, GameInput::Map);
+    map(controller, PadAction::Quests, GameInput::Diary);
+    map(controller, PadAction::Chat, GameInput::Chat);
+    map(controller, PadAction::Pause, GameInput::Escape);
+}
+
 pub struct Window {
     renderer: Renderer,
     window: Arc<winit::window::Window>,
@@ -244,6 +338,12 @@ pub struct Window {
     pub focused: bool,
     gilrs: Option<Gilrs>,
     pad_connected: bool,
+    pad_pressed_mask: u32,
+    pad_effect: Option<(crate::pad::RumbleKind, gilrs::ff::Effect)>,
+    last_rumble: Option<std::time::Instant>,
+    pad_settings: crate::phone_pages::PadSettings,
+    pad_reload_frames: u32,
+    pad_applied: bool,
     pub controller_modifiers: Vec<Button>,
     cursor_position: winit::dpi::PhysicalPosition<f64>,
     mouse_emulation_vec: Vec2<f32>,
@@ -368,6 +468,14 @@ impl Window {
             focused: true,
             gilrs,
             pad_connected: false,
+            pad_pressed_mask: 0,
+            pad_effect: None,
+            last_rumble: None,
+            pad_settings: crate::phone_pages::PadSettings::load(
+                &common_base::userdata_dir().join("amalgam"),
+            ),
+            pad_reload_frames: 0,
+            pad_applied: false,
             controller_modifiers: Vec::new(),
             cursor_position: winit::dpi::PhysicalPosition::new(0.0, 0.0),
             mouse_emulation_vec: Vec2::zero(),
@@ -440,73 +548,42 @@ impl Window {
             });
         }
 
+        // Pad settings from the Controller tab. The file is small and only
+        // re-read every 30 frames; on Android the Controller tab edits it.
+        self.pad_reload_frames = self.pad_reload_frames.wrapping_add(1);
+        if self.pad_reload_frames >= 30 {
+            self.pad_reload_frames = 0;
+            let pad = crate::phone_pages::PadSettings::load(
+                &common_base::userdata_dir().join("amalgam"),
+            );
+            if pad != self.pad_settings {
+                self.pad_settings = pad;
+                apply_pad_to_controller(&mut settings.controller, &self.pad_settings);
+            }
+        }
         let controller = &mut settings.controller;
         #[cfg(target_os = "android")]
-        {
-            self.pad_connected = self
-                .gilrs
-                .as_ref()
-                .map(|g| g.gamepads().any(|(_, pad)| pad.is_connected()))
-                .unwrap_or(false);
-            self.touch.set_controller_connected(self.pad_connected);
-            // Phone pad page: apply remaps, dead zones and look inversion to the
-            // live controller settings. The file is small and only read on Android.
-            if let Ok(text) = std::fs::read_to_string(
-                common_base::userdata_dir().join("amalgam").join("controller_pad.txt"),
-            ) {
-                use crate::phone_pages::{PadAction, PadSettings};
-                use gilrs::{Axis as GilAxis, Button as GilButton};
-                let pad = PadSettings::decode(&text);
-                let axis = |a: GilAxis| crate::settings::controller::Axis::Simple(a);
-                controller.axis_deadzones.insert(axis(GilAxis::LeftStickX), pad.deadzone);
-                controller.axis_deadzones.insert(axis(GilAxis::LeftStickY), pad.deadzone);
-                controller.axis_deadzones.insert(axis(GilAxis::RightStickX), pad.look_deadzone);
-                controller.axis_deadzones.insert(axis(GilAxis::RightStickY), pad.look_deadzone);
-                controller.inverted_axes.retain(|a| {
-                    !matches!(
-                        a,
-                        crate::settings::controller::Axis::Simple(GilAxis::RightStickX)
-                            | crate::settings::controller::Axis::Simple(GilAxis::RightStickY)
-                    )
-                });
-                if pad.invert_look {
-                    controller.inverted_axes.push(axis(GilAxis::RightStickX));
-                    controller.inverted_axes.push(axis(GilAxis::RightStickY));
-                }
-                let gil_button = |name: &str| match name {
-                    "A" => Some(GilButton::South),
-                    "B" => Some(GilButton::East),
-                    "X" => Some(GilButton::West),
-                    "Y" => Some(GilButton::North),
-                    "LB" => Some(GilButton::LeftTrigger),
-                    "RB" => Some(GilButton::RightTrigger),
-                    "LT" => Some(GilButton::LeftTrigger2),
-                    "RT" => Some(GilButton::RightTrigger2),
-                    "LS" => Some(GilButton::LeftThumb),
-                    "RS" => Some(GilButton::RightThumb),
-                    "DpadUp" => Some(GilButton::DPadUp),
-                    "DpadDown" => Some(GilButton::DPadDown),
-                    "DpadLeft" => Some(GilButton::DPadLeft),
-                    "DpadRight" => Some(GilButton::DPadRight),
-                    "Start" => Some(GilButton::Start),
-                    "Back" => Some(GilButton::Select),
-                    _ => None,
-                };
-                let map = |c: &mut ControllerSettings, action: PadAction, input: GameInput| {
-                    if let Some(b) = gil_button(pad.button_for(action)) {
-                        c.modify_button_binding(input, Button::Simple(b));
-                    }
-                };
-                map(controller, PadAction::Jump, GameInput::Jump);
-                map(controller, PadAction::Attack, GameInput::Primary);
-                map(controller, PadAction::Use, GameInput::Interact);
-                map(controller, PadAction::Block, GameInput::Block);
-                map(controller, PadAction::Inventory, GameInput::Inventory);
-                map(controller, PadAction::Map, GameInput::Map);
-                map(controller, PadAction::Quests, GameInput::Diary);
-                map(controller, PadAction::Chat, GameInput::Chat);
-                map(controller, PadAction::Pause, GameInput::Escape);
+        if !self.pad_applied {
+            apply_pad_to_controller(controller, &self.pad_settings);
+            self.pad_applied = true;
+        }
+        // Track a connected pad on every platform. gilrs has no Android input
+        // backend, so on a phone this stays false until one is added.
+        let pad_connected = self
+            .gilrs
+            .as_ref()
+            .map(|g| g.gamepads().any(|(_, pad)| pad.is_connected()))
+            .unwrap_or(false);
+        if pad_connected != self.pad_connected {
+            self.pad_connected = pad_connected;
+            if !pad_connected {
+                self.pad_pressed_mask = 0;
+                self.pad_effect = None;
             }
+            #[cfg(target_os = "android")]
+            self.touch.set_pad_state(self.pad_connected, self.pad_pressed_mask);
+            #[cfg(not(target_os = "android"))]
+            crate::pad::set_pressed_mask(self.pad_pressed_mask);
         }
 
         // Refresh ui size (used when changing playstates)
@@ -572,6 +649,7 @@ impl Window {
         }
 
         if let Some(gilrs) = &mut self.gilrs {
+            let mut pad_mask = self.pad_pressed_mask;
             while let Some(event) = gilrs.next_event() {
                 fn handle_buttons(
                     settings: &mut ControllerSettings,
@@ -630,6 +708,7 @@ impl Window {
                 match event.event {
                     EventType::ButtonPressed(button, code)
                     | EventType::ButtonRepeated(button, code) => {
+                        set_pad_mask_button(&mut pad_mask, button, true);
                         handle_buttons(
                             controller,
                             &mut self.remapping_mode,
@@ -645,6 +724,7 @@ impl Window {
                         );
                     },
                     EventType::ButtonReleased(button, code) => {
+                        set_pad_mask_button(&mut pad_mask, button, false);
                         handle_buttons(
                             controller,
                             &mut self.remapping_mode,
@@ -659,7 +739,12 @@ impl Window {
                             self.menu_open,
                         );
                     },
-                    EventType::ButtonChanged(button, _value, code) => {
+                    EventType::ButtonChanged(button, value, code) => {
+                        // Analog triggers report through ButtonChanged: light
+                        // them on the pad picture when held past halfway.
+                        if matches!(button, GilButton::LeftTrigger2 | GilButton::RightTrigger2) {
+                            set_pad_mask_button(&mut pad_mask, button, value > 0.5);
+                        }
                         if let Some(actions) = controller
                             .inverse_game_analog_button_map
                             .get(&AnalogButton::from((button, code)))
@@ -690,6 +775,20 @@ impl Window {
 
                         let value =
                             controller.apply_axis_deadzone(&Axis::from((axis, code)), value);
+                        // s11: curve plus separate move and look sensitivity on
+                        // both sticks (dead zone is already applied above).
+                        let move_value = crate::pad::shape_stick(
+                            value,
+                            0.0,
+                            crate::pad::MOVE_CURVE,
+                            self.pad_settings.move_sensitivity,
+                        );
+                        let look_value = crate::pad::shape_stick(
+                            value,
+                            0.0,
+                            crate::pad::LOOK_CURVE,
+                            self.pad_settings.look_sensitivity,
+                        );
 
                         // update last input to be controller if axis was moved
                         if value.abs() > 0.0001 {
@@ -705,18 +804,18 @@ impl Window {
                                     match *action {
                                         AxisGameAction::MovementX => {
                                             self.events.push(Event::AnalogGameInput(
-                                                AnalogGameInput::MovementX(value),
+                                                AnalogGameInput::MovementX(move_value),
                                             ));
                                         },
                                         AxisGameAction::MovementY => {
                                             self.events.push(Event::AnalogGameInput(
-                                                AnalogGameInput::MovementY(value),
+                                                AnalogGameInput::MovementY(move_value),
                                             ));
                                         },
                                         AxisGameAction::CameraX => {
                                             self.events.push(Event::AnalogGameInput(
                                                 AnalogGameInput::CameraX(
-                                                    value * controller.pan_sensitivity as f32
+                                                    look_value * controller.pan_sensitivity as f32
                                                         / 100.0,
                                                 ),
                                             ));
@@ -729,7 +828,7 @@ impl Window {
 
                                             self.events.push(Event::AnalogGameInput(
                                                 AnalogGameInput::CameraY(
-                                                    -value
+                                                    -look_value
                                                         * controller.pan_sensitivity as f32
                                                         * pan_invert_y
                                                         / 100.0,
@@ -773,6 +872,10 @@ impl Window {
                     _ => {},
                 }
             }
+            self.pad_pressed_mask = pad_mask;
+            crate::pad::set_pressed_mask(pad_mask);
+            #[cfg(target_os = "android")]
+            self.touch.set_pad_state(self.pad_connected, pad_mask);
         }
 
         let mut events = std::mem::take(&mut self.events);
@@ -1186,12 +1289,64 @@ impl Window {
     #[cfg(target_os = "android")]
     pub fn touch_keybinds_open(&self) -> bool { self.touch.keybinds_open() }
 
-    /// True while a physical controller is connected (Android only).
-    pub fn controller_connected(&self) -> bool {
-        #[cfg(target_os = "android")]
-        { self.pad_connected }
-        #[cfg(not(target_os = "android"))]
-        { false }
+    /// True while a physical controller is connected.
+    pub fn controller_connected(&self) -> bool { self.pad_connected }
+
+    /// Play a short rumble on a pad that reports force feedback support.
+    /// Safe when no pad is connected or the pad has no rumble motors: it does
+    /// nothing. Uses the public gilrs force feedback API; on platforms where
+    /// gilrs has no input backend (Android today) `gilrs` is None and this is
+    /// a no-op until such a backend exists.
+    pub fn trigger_rumble(&mut self, kind: crate::pad::RumbleKind) {
+        let now = std::time::Instant::now();
+        if let Some(last) = self.last_rumble {
+            if now.duration_since(last).as_secs_f32() < crate::pad::RUMBLE_MIN_GAP_SECS {
+                return;
+            }
+        }
+        let Some(gilrs) = self.gilrs.as_mut() else {
+            return;
+        };
+        let Some(pad_id) = gilrs
+            .gamepads()
+            .filter(|(_, pad)| pad.is_connected() && pad.is_ff_supported())
+            .map(|(id, _)| id)
+            .next()
+        else {
+            return;
+        };
+        let (strong, weak, ms) = kind.plan();
+        let scheduling = gilrs::ff::Replay {
+            play_for: gilrs::ff::Ticks::from_ms(ms),
+            ..Default::default()
+        };
+        let mut builder = gilrs::ff::EffectBuilder::new();
+        builder
+            .add_effect(gilrs::ff::BaseEffect {
+                kind: gilrs::ff::BaseEffectType::Strong { magnitude: strong },
+                scheduling,
+                envelope: Default::default(),
+            })
+            .add_effect(gilrs::ff::BaseEffect {
+                kind: gilrs::ff::BaseEffectType::Weak { magnitude: weak },
+                scheduling,
+                envelope: Default::default(),
+            })
+            .gamepads(&[pad_id]);
+        let mut effect = match builder.finish(gilrs) {
+            Ok(effect) => effect,
+            Err(err) => {
+                debug!("Rumble effect not created: {err:?}");
+                return;
+            },
+        };
+        match effect.play() {
+            Ok(()) => {
+                self.last_rumble = Some(now);
+                self.pad_effect = Some((kind, effect));
+            },
+            Err(err) => debug!("Rumble play failed: {err:?}"),
+        }
     }
 
     /// HUD scale for the current phone world (0.8..1.3). Android only.

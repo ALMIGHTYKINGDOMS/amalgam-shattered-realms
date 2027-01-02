@@ -159,6 +159,7 @@ winres = "0.1"
 
 [target.'cfg(target_family = "windows")'.dependencies]
 mimalloc = { workspace = true }
+windows-sys = { version = "0.59", features = ["Win32_System_ProcessStatus", "Win32_System_Threading"] }
 
 # Shader compiler: native C++ library, not built on Android (the wgpu compiler is used there).
 [target.'cfg(target_os = "android")'.dependencies]

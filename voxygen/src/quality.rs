@@ -81,6 +81,37 @@ pub fn pick_quality(ram_mb: u32, cores: u32, gpu: &str) -> QualityLevel {
     }
 }
 
+/// Low memory is on by default on phones with 4 GB of RAM or less. A RAM
+/// value of 0 means the device did not report it, so low memory stays off.
+pub fn low_memory_default(ram_mb: u32) -> bool {
+    ram_mb > 0 && ram_mb <= 4096
+}
+
+/// Sound cache limit when Low memory is on (half the normal 24 MiB).
+pub const LOW_MEMORY_SOUND_CACHE_BYTES: usize = 12 * 1024 * 1024;
+
+/// Texture cache caps (unique textures, total entries) for Low memory on/off.
+/// Low memory halves both.
+pub fn texture_cache_caps(low_memory: bool) -> (usize, usize) {
+    let unique = crate::ui::graphic::MAX_CACHED_UNIQUE_TEXTURES;
+    let entries = crate::ui::graphic::MAX_TEXTURE_CACHE_ENTRIES;
+    if low_memory {
+        (unique / 2, entries / 2)
+    } else {
+        (unique, entries)
+    }
+}
+
+/// Apply the Low memory toggle to the texture cache and the sound cache.
+pub fn apply_low_memory_caches(low_memory: bool) {
+    crate::ui::graphic::set_low_memory(low_memory);
+    crate::audio::soundcache::set_cache_limit_bytes(if low_memory {
+        LOW_MEMORY_SOUND_CACHE_BYTES
+    } else {
+        crate::audio::soundcache::SOUND_CACHE_LIMIT_BYTES
+    });
+}
+
 impl GraphicsSettings {
     /// Apply a quality level: view distance, shadows, water, effects, render
     /// resolution scale and frame cap. Manual overrides already saved are kept
@@ -110,6 +141,9 @@ impl GraphicsSettings {
             QualityLevel::High => (12, 260, 250, 320, 300, 0.75),
         };
         let mut view = view;
+        if self.low_memory {
+            view = (view / 2).max(2);
+        }
         if self.battery_saver {
             view = view.min(6);
         }
@@ -480,5 +514,77 @@ mod s10_tests {
         assert_eq!(display_hz(), None);
         set_display_hz(Some(120));
         set_display_hz(None);
+    }
+}
+
+#[cfg(test)]
+mod s11_tests {
+    use super::*;
+
+    #[test]
+    fn low_memory_default_follows_ram() {
+        assert!(low_memory_default(2048));
+        assert!(low_memory_default(3072));
+        assert!(low_memory_default(4096));
+        assert!(!low_memory_default(4097));
+        assert!(!low_memory_default(8192));
+        assert!(!low_memory_default(12288));
+        // Unknown RAM (0) stays off rather than guessing.
+        assert!(!low_memory_default(0));
+    }
+
+    #[test]
+    fn low_memory_toggle_halves_view_and_caches() {
+        let mut g = GraphicsSettings::default();
+        g.quality_level = QualityLevel::Medium;
+        g.low_memory = false;
+        g.apply_phone_graphics();
+        let normal_view = g.terrain_view_distance;
+        assert_eq!(normal_view, 9);
+        g.low_memory = true;
+        g.apply_phone_graphics();
+        assert_eq!(g.terrain_view_distance, 4);
+        assert_eq!(g.entity_view_distance, 4);
+        assert_eq!(g.terrain_view_distance, normal_view / 2);
+        // High: 12 -> 6, Low: 6 -> 3.
+        g.quality_level = QualityLevel::High;
+        g.apply_phone_graphics();
+        assert_eq!(g.terrain_view_distance, 6);
+        g.quality_level = QualityLevel::Low;
+        g.apply_phone_graphics();
+        assert_eq!(g.terrain_view_distance, 3);
+        // Turning Low memory off restores the full view distance.
+        g.quality_level = QualityLevel::Medium;
+        g.low_memory = false;
+        g.apply_phone_graphics();
+        assert_eq!(g.terrain_view_distance, 9);
+        // Battery saver and Low memory together stay safe.
+        g.battery_saver = true;
+        g.quality_level = QualityLevel::High;
+        g.low_memory = true;
+        g.apply_phone_graphics();
+        assert!((2..=6).contains(&g.terrain_view_distance));
+        // Texture cache and sound cache are halved.
+        assert_eq!(texture_cache_caps(true), (24, 1024));
+        assert_eq!(texture_cache_caps(false), (48, 2048));
+        assert_eq!(texture_cache_caps(true).0 * 2, texture_cache_caps(false).0);
+        assert_eq!(texture_cache_caps(true).1 * 2, texture_cache_caps(false).1);
+        assert_eq!(
+            LOW_MEMORY_SOUND_CACHE_BYTES * 2,
+            crate::audio::soundcache::SOUND_CACHE_LIMIT_BYTES
+        );
+        // Applying the toggle changes the live caches and restores them.
+        apply_low_memory_caches(true);
+        assert!(crate::ui::graphic::low_memory());
+        assert_eq!(
+            crate::audio::soundcache::cache_stats().limit_bytes,
+            LOW_MEMORY_SOUND_CACHE_BYTES
+        );
+        apply_low_memory_caches(false);
+        assert!(!crate::ui::graphic::low_memory());
+        assert_eq!(
+            crate::audio::soundcache::cache_stats().limit_bytes,
+            crate::audio::soundcache::SOUND_CACHE_LIMIT_BYTES
+        );
     }
 }

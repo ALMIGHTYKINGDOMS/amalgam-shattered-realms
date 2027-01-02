@@ -6912,6 +6912,16 @@ impl Hud {
                     self.floaters
                         .block_floaters
                         .push(BlockFloater { timer: 1.0 });
+                    // s11: short rumble when I block (parry or normal).
+                    crate::pad::request_rumble(crate::pad::RumbleKind::Block);
+                }
+            },
+            Outcome::Block { uid, .. } => {
+                let ecs = client.state().ecs();
+                let uids = ecs.read_storage::<Uid>();
+                let me = scene_data.viewpoint_entity;
+                if uids.get(me).is_some_and(|me| *me == *uid) {
+                    crate::pad::request_rumble(crate::pad::RumbleKind::Block);
                 }
             },
             Outcome::HitFeedback { target, .. } => {
@@ -6928,6 +6938,18 @@ impl Hud {
                 let uids = ecs.read_storage::<Uid>();
                 let me = scene_data.viewpoint_entity;
                 let my_uid = uids.get(me);
+
+                // s11: rumble on taking damage (Damage) and on landing a hit
+                // (Hit). Only hits and blocks by/to me fire the rumble.
+                if info.amount < 0.0 {
+                    if my_uid.is_some_and(|&uid| info.target == uid) {
+                        crate::pad::request_rumble(crate::pad::RumbleKind::Damage);
+                    } else if my_uid.is_some_and(|&uid| {
+                        info.by.is_some_and(|by| by.uid() == uid)
+                    }) {
+                        crate::pad::request_rumble(crate::pad::RumbleKind::Hit);
+                    }
+                }
 
                 if let Some(entity) = ecs.entity_from_uid(info.target)
                     && let Some(floater_list) = hp_floater_lists.get_mut(entity)

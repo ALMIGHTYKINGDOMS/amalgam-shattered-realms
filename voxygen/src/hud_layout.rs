@@ -233,20 +233,22 @@ pub fn compute_layout(size: Vec2<f32>, insets: Insets, cfg: LayoutConfig) -> Hud
     let row1_y = row0_y - (2.0 * r + gap * d);
     let row2_y = row1_y - (2.0 * r + gap * d);
 
+    // s11: Block, Map and Quests stay in the outer/inner columns because the
+    // far column reaches into the thumb stick area on a 6 inch screen.
     let mut centers = [Vec2::zero(); BTN_COUNT];
     centers[BTN_ATTACK] = Vec2::new(outer_x, row0_y);
     centers[BTN_USE] = Vec2::new(inner_x, row0_y);
     centers[BTN_JUMP] = Vec2::new(outer_x, row1_y);
     centers[BTN_SLOT] = Vec2::new(inner_x, row1_y);
-    centers[BTN_DROP] = Vec2::new(far_x, row1_y);
-    centers[BTN_BAG] = Vec2::new(outer_x, row2_y);
-    centers[BTN_SNEAK] = Vec2::new(inner_x, row2_y);
-    centers[BTN_BLOCK] = Vec2::new(far_x, row2_y);
-    centers[BTN_MAP] = Vec2::new(far_x, row0_y);
-    // Top row, top-right corner: MENU outer, TXT inner, QUESTS far.
+    centers[BTN_DROP] = Vec2::new(far_x, row0_y);
+    centers[BTN_BAG] = Vec2::new(far_x, row1_y);
+    centers[BTN_SNEAK] = Vec2::new(far_x, row2_y);
+    centers[BTN_BLOCK] = Vec2::new(outer_x, row2_y);
+    centers[BTN_MAP] = Vec2::new(inner_x, row2_y);
+    // Top row, top-right corner: MENU outer, QUESTS inner, TXT far.
     centers[BTN_MENU] = Vec2::new(outer_x, sy0 + r);
-    centers[BTN_KEYBOARD] = Vec2::new(inner_x, sy0 + r);
-    centers[BTN_QUESTS] = Vec2::new(far_x, sy0 + r);
+    centers[BTN_QUESTS] = Vec2::new(inner_x, sy0 + r);
+    centers[BTN_KEYBOARD] = Vec2::new(far_x, sy0 + r);
 
     // Hotbar touch zone: between the stick and the button grid at the bottom,
     // or at the top centre when that space is too narrow.
@@ -617,6 +619,86 @@ mod tests {
         for k in &l.keyboard {
             assert!(k.rect.min.x >= 96.0 && k.rect.max.x <= size.x - 96.0);
             assert!(k.rect.max.y <= size.y - 48.0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod s11_tests {
+    use super::*;
+
+    #[test]
+    fn default_layout_keeps_block_map_quests_clear_of_stick() {
+        // 6 inch phones in landscape and portrait, at default size and with a
+        // larger HUD or stick, right and left handed.
+        let screens = [
+            (1280.0f32, 720.0f32, 2.0f32),
+            (2340.0, 1080.0, 2.75),
+            (2400.0, 1080.0, 2.75),
+            (1080.0, 2340.0, 2.75),
+            (720.0, 1600.0, 2.0),
+        ];
+        let cfgs = [
+            LayoutConfig::default(),
+            LayoutConfig {
+                hud_scale: 1.3,
+                ..LayoutConfig::default()
+            },
+            LayoutConfig {
+                stick_scale: 1.8,
+                ..LayoutConfig::default()
+            },
+        ];
+        for (w, h, d) in screens {
+            for cfg in cfgs {
+                let size = Vec2::new(w, h);
+                let insets = Insets::new(0.0, 20.0 * d, 0.0, 16.0 * d);
+                for left_handed in [false, true] {
+                    let l = compute_layout(
+                        size,
+                        insets,
+                        LayoutConfig {
+                            density: d,
+                            left_handed,
+                            ..cfg
+                        },
+                    );
+                    let area = l.stick_radius * 1.9;
+                    // On the landscape phone (the locked game orientation)
+                    // no control sits under the thumb stick area. On portrait
+                    // the three named buttons stay clear at least.
+                    let checked: &[usize] = if w > h {
+                        &(0..BTN_COUNT).collect::<Vec<_>>()
+                    } else {
+                        &[BTN_BLOCK, BTN_MAP, BTN_QUESTS]
+                    };
+                    for &i in checked {
+                        let c = l.button_centers[i];
+                        let r = l.button_radii[i];
+                        let clear = c.distance(l.stick_center) > area + r;
+                        assert!(
+                            clear,
+                            "button {} ({}) sits under the stick area on {w}x{h} d={d} cfg={cfg:?} left={left_handed}: {:.1} <= {:.1}",
+                            i,
+                            BUTTON_LABELS[i],
+                            c.distance(l.stick_center),
+                            area + r
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn block_map_quests_are_in_the_right_columns() {
+        let size = Vec2::new(1280.0, 720.0);
+        let l = compute_layout(size, Insets::default(), LayoutConfig::default());
+        // Right-hand outer/inner columns, never the far column that reaches
+        // toward the thumb stick.
+        let far_x = l.button_centers[BTN_DROP].x;
+        for i in [BTN_BLOCK, BTN_MAP, BTN_QUESTS] {
+            assert!(l.button_centers[i].x > far_x + 1.0);
         }
     }
 }

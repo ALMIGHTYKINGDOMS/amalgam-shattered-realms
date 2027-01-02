@@ -209,7 +209,12 @@ impl Widget for PhoneSettings<'_> {
 
             let editable = !matches!(
                 row.key,
-                "heat_guard" | "volume_placeholder" | "voice"
+                "heat_guard"
+                    | "volume_placeholder"
+                    | "voice"
+                    | "startup_time"
+                    | "world_load"
+                    | "chunk_streaming"
             ) || row.key == "voice";
             if row.key == "edit_keybinds" {
                 if Button::new()
@@ -312,6 +317,18 @@ fn row_change(
             Some(
                 GraphicsChange::ChangeGraphicsSettings(Rc::new(move |mut g: crate::settings::GraphicsSettings| {
                     g.battery_saver = new;
+                    g
+                }))
+                .into(),
+            )
+        },
+        "low_memory" => {
+            let new = !g.low_memory;
+            Some(
+                GraphicsChange::ChangeGraphicsSettings(Rc::new(move |mut g: crate::settings::GraphicsSettings| {
+                    g.low_memory = new;
+                    // Recompute the view distance: Low memory halves it.
+                    g.apply_phone_graphics();
                     g
                 }))
                 .into(),

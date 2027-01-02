@@ -713,11 +713,56 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.14 s11: rumble, pad polish, phone memory and speed, Low memory, touch layout
+
+**What changed:**
+- **Rumble** (`pad.rs`, `window.rs`, `hud/mod.rs`): gilrs 0.11.2 has a real public force feedback API (`gilrs::ff::{EffectBuilder, BaseEffect, BaseEffectType, Replay, Ticks}`, `Effect::play()`, `Gamepad::is_ff_supported()`). `Window::trigger_rumble` builds one strong + weak effect, calls `play()` and ignores every error. The HUD requests a short rumble on a hit I land (Hit: 22k/12k, 70 ms), a block I make (Block: 30k/10k, 90 ms) and damage I take (Damage: 36k/22k, 130 ms). Requests in the same frame merge by priority and an 80 ms gap stops non-stop buzzing. It only runs when the connected pad reports `is_ff_supported()`; with no gilrs instance or no supported pad it is a safe no-op. **Limit:** gilrs-core 0.6.8 has no Android backend (`Gilrs::new()` returns `PlatformError::NotImplemented` on Android), so `Window.gilrs` is `None` on the phone and neither pad input nor rumble can work on Android until an Android input path is added (not in s11). The call site is behind the capability check, so it turns on the day the library supports Android.
+- **Pad polish** (`pad.rs`, `phone_pages.rs`, `touch.rs`, `window.rs`): dead zones (stick 0.15, look 0.10 default) apply to both sticks, then a response curve (move expo 1.5, look expo 2.0) and separate move/look sensitivity (0.4..2.0, default 1.0). The Controller tab now has 14 rows in two columns of seven: 9 button remaps, stick dead zone, look dead zone, move sensitivity, look sensitivity, invert look. The left side shows a pad picture (16 buttons) that lights each pressed button from the live pad state and says PAD CONNECTED or NO PAD CONNECTED. `PadSettings` saves and loads the two sensitivities (old s10 files load with 1.0).
+- **Phone memory** (`memory_report.rs`, `audio/soundcache.rs`, `client/i18n/src/lib.rs`, `scene/terrain/mod.rs`, `ui/graphic/mod.rs`, `run.rs`, `menu/main/*.rs`): brought the headless memory harness and cuts from `android-hardening` commit 7e6a1e8 into android-port: RSS plus named allocator report at menu, world load and 10 minutes; language banks load with `load_owned` and free their memory when dropped; sound cache is a bounded 24 MiB LRU; terrain shadow chunks capped to 8 chunks from the player; UI texture cache capped to 48 unique textures and 2048 entries; duplicate FTL keys fixed. `LocalizationHandle` is now `Clone` (Arc) instead of `Copy`.
+- **Phone speed and Low memory** (`speed.rs`, `quality.rs`, `settings/graphics.rs`, `ui/graphic/mod.rs`, `audio/soundcache.rs`, `hud/phone_settings.rs`, `run.rs`, `settings_change.rs`, `scene/terrain/mod.rs`): `speed::tick` records start-up time (first drawn frame), world load (first drawn Session frame) and chunk streaming (pending terrain mesh jobs set in `Terrain::maintain`); Settings, Phone shows three read-only rows (Start-up time, World load time, Chunk streaming) and the log gets `SPEED REPORT: ... | ... | ...`. New Graphics setting `low_memory` (default off; set on at first start when RAM <= 4096 MB): halves view distance (Medium 9 -> 4, High 12 -> 6, Low 6 -> 3, floor 2) and halves the UI texture cache (24 unique / 1024 entries) and sound cache (12 MiB), applied at startup and when toggled. Unknown RAM (0) leaves it off.
+- **Touch layout** (`hud_layout.rs`, `phone_pages.rs`, `touch.rs`): Block, Map and Quests moved out of the far button column into the outer/inner columns (Block outer row 2, Map inner row 2, Quests inner top row) so no control sits inside `is_stick_area` on a 6 inch landscape screen at default size, HUD 130 % or stick size 1.8. `default_keybinds` updated to match; a fresh world now saves `touch_keybinds_<world>.txt` with the defaults on first load (`ensure_default_keybinds`) and later runs keep edits. Still 12 touch controls.
+- `versionCode 11` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
+- **Phone test doc**: `docs/amalgam/ANDROID_PHONE_TESTS.md` sections 14 to 18 added (rumble, pad visual, sensitivity, Low memory, default layout, plus the speed rows).
+
+**Measured memory (headless harness, base pack, 945 base sound files, this branch):**
+
+| Stage | Resident memory | Largest allocators |
+|---|---|---|
+| Test process baseline | 20.9 MiB | none loaded |
+| Menu proxy (English + localization list) | 56.2 MiB (58,949,632 bytes) | language banks (1) 2.1 MiB |
+| World-load proxy (all 945 base sounds through the cache) | 77.0 MiB (80,723,968 bytes) | sound cache 16.7 MiB (47 sounds, 898 evictions, limit 24 MiB), language banks 2.1 MiB |
+| 10 minutes in a world | needs the phone | needs the phone |
+
+The headless proxy has no window, renderer, terrain meshes, GPU textures or world state; real menu/world/10-minute RSS must come from the phone (`MEMORY REPORT` lines in the log). Under the 1 GiB world-load ceiling test (`world_load_base_pack_memory_under_phone_ceiling`).
+
+**Cuts, before and after:**
+
+| Cut | Before | After | Saved |
+|---|---|---|---|
+| Unselected language banks | 56.0 MiB (36 languages kept by the font scan) | 2.1 MiB (chosen language only, 1 loaded; freed on drop) | 53.9 MiB |
+| Sound cache (decoded SFX) | 351.0 MiB (945 files decoded, unbounded) | 16.7 MiB kept (47 sounds, 24 MiB LRU cap; 12 MiB with Low memory) | 334.3 MiB |
+| Terrain shadow chunks far away | kept for the whole session (no distance cap) | kept only within 8 chunks of the player (17x17); bytes tracked | real freed bytes in the run log on phone |
+| UI texture cache | unbounded unique textures and entries | max 48 unique GPU textures and 2048 entries, LRU evicted and freed (Low memory halves both) | 48 512x512 RGBA textures = 48 MiB max |
+
+**Speed:** the timers did not exist before s11, so no before timings exist on this branch. After: `SpeedTracker` is covered by a synthetic-time test (start-up 1.25 s, world load 3.0 s, streaming 1.5 s case) and the live numbers show in Settings, Phone and the `SPEED REPORT` log line on the phone (start-up to first frame, world load, chunk streaming).
+
+**Build (s11):**
+- Desktop tests: `s11_tests` 15 passed (dead zone maths, sensitivity curves, Low memory toggle, layout defaults, speed tracker, rumble scheduler, pad visual), `hud_layout` 7, `touch_inventory` 14, `inventory_tabs` 4, `phone_pages` 16, `s10_tests` 5, `memory_report::tests` 5, `scene::terrain::memory_tests` 1, `ui::graphic::cache_cap_tests` 1, `soundcache` 3, `veloren-client-i18n` 4. All passed.
+- `cargo check -p veloren-voxygen --lib --tests`: passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (exit 0, warnings only).
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 4m 38s; `libamalgam.so` 74,894,072 bytes copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 2m 15s.
+- APK: 547,328,814 bytes (522 MiB), sha256 `d48449a02804c8ed97df29c14e67fde23058d17c02fd1a4a9c8b0547886c48af`; `zipalign -c -P 16 4` exit 0; `apksigner verify` exit 0; `aapt2`: versionCode 11, versionName 0.1.1, native-code arm64-v8a.
+
+**Not done or not verified on a phone:** Android gamepad input and rumble (no gilrs Android backend; safe no-op), the Controller tab taps and pad picture, the Low memory toggle and view distance, texture/sound cache limits on a device, real start-up/world-load/streaming times, the new default layout visuals, and all memory numbers on real hardware. No screenshots were taken.
+
+---
+
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s10) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s11) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

@@ -213,6 +213,8 @@ pub struct TouchVisual {
     pub keybinds_selected: usize,
     /// True while a physical controller is connected (on-screen controls hide).
     pub pad_connected: bool,
+    /// Bit mask of pad buttons held now, for the Controller tab pad picture.
+    pub pad_pressed: u32,
     /// Keybinds editor shows the Controller tab instead of the Touch tab.
     pub keybinds_tab_controller: bool,
     /// Selected row on the Controller tab (0..12).
@@ -240,6 +242,7 @@ impl TouchVisual {
             keybinds_spots: crate::phone_pages::default_keybinds(),
             keybinds_selected: 0,
             pad_connected: false,
+            pad_pressed: 0,
             keybinds_tab_controller: false,
             pad_selected: 0,
             pad: crate::phone_pages::PadSettings::default(),
@@ -380,6 +383,11 @@ impl TouchInput {
 
     pub fn set_world(&mut self, world: &str) {
         self.world = world.to_owned();
+        // Fresh install: save the default touch layout for this world so the
+        // phone starts from the s11 defaults.
+        let dir = self.keybind_dir();
+        let key = self.world_key();
+        crate::phone_pages::ensure_default_keybinds(&dir, &key);
         self.visual.keybinds_spots = self.saved_keybinds();
         self.hud_scale = Some(crate::phone_pages::load_hud_scale(&self.keybind_dir(), &self.world_key()));
         self.rebuild();
@@ -404,6 +412,15 @@ impl TouchInput {
     /// when it disconnects.
     pub fn set_controller_connected(&mut self, connected: bool) {
         self.visual.pad_connected = connected;
+        if !connected {
+            self.visual.pad_pressed = 0;
+        }
+    }
+
+    /// Update the Controller tab pad picture: connected flag and pressed mask.
+    pub fn set_pad_state(&mut self, connected: bool, pressed_mask: u32) {
+        self.visual.pad_connected = connected;
+        self.visual.pad_pressed = if connected { pressed_mask } else { 0 };
     }
 
     pub fn world_key(&self) -> String { self.world.clone() }
@@ -489,6 +506,7 @@ impl TouchInput {
         fresh.keybinds_spots = old.keybinds_spots;
         fresh.keybinds_selected = old.keybinds_selected;
         fresh.pad_connected = old.pad_connected;
+        fresh.pad_pressed = old.pad_pressed;
         fresh.keybinds_tab_controller = old.keybinds_tab_controller;
         fresh.pad_selected = old.pad_selected;
         fresh.pad = old.pad;
@@ -586,22 +604,37 @@ impl TouchInput {
         (diagram, btns, list)
     }
 
+    /// Controller tab rows (s11): 14 rows in two columns of seven on the
+    /// right, so the left side is free for the pad picture.
     fn pad_row_rects(size: Vec2<f32>) -> Vec<crate::hud_layout::Rect> {
         use crate::hud_layout::Rect;
+        let h = size.y * 0.86;
+        let w = h * 9.0 / 16.0;
+        let panel_x = (size.x * 0.03 + w).min(size.x * 0.45) + size.x * 0.02;
+        let panel_w = (size.x - panel_x - size.x * 0.03).max(120.0);
         let top = size.y * 0.17;
         let bottom = size.y * 0.82;
         let gap = 4.0f32;
-        let row_h = ((bottom - top) / 6.0 - gap).max(18.0);
-        let col_w = (size.x * 0.94 - gap) / 2.0;
+        let row_h = ((bottom - top) / 7.0 - gap).max(18.0);
+        let col_w = (panel_w - gap) / 2.0;
         let mut out = Vec::new();
-        for i in 0..12 {
-            let col = i / 6;
-            let row = i % 6;
-            let x = size.x * 0.03 + col as f32 * (col_w + gap);
+        for i in 0..14 {
+            let col = i / 7;
+            let row = i % 7;
+            let x = panel_x + col as f32 * (col_w + gap);
             let y = top + row as f32 * (row_h + gap);
             out.push(Rect::new(x, y, x + col_w, y + row_h));
         }
         out
+    }
+
+    /// Area of the pad picture on the Controller tab (left side).
+    fn pad_picture_rect(size: Vec2<f32>) -> crate::hud_layout::Rect {
+        use crate::hud_layout::Rect;
+        let h = size.y * 0.86;
+        let w = h * 9.0 / 16.0;
+        let right = (size.x * 0.03 + w).min(size.x * 0.45);
+        Rect::new(size.x * 0.03, size.y * 0.17, right, size.y * 0.82)
     }
 
     fn handle_keybinds_touch(&mut self, touch: Touch, size: Vec2<f32>, result: &mut TouchResult) {
@@ -644,6 +677,8 @@ impl TouchInput {
                             0..=8 => self.visual.pad.cycle_button(PadAction::ALL[i], true),
                             9 => self.visual.pad.deadzone = (self.visual.pad.deadzone + 0.05).clamp(0.05, 0.50),
                             10 => self.visual.pad.look_deadzone = (self.visual.pad.look_deadzone + 0.02).clamp(0.02, 0.40),
+                            11 => self.visual.pad.move_sensitivity = crate::phone_pages::step_pad_sensitivity(self.visual.pad.move_sensitivity),
+                            12 => self.visual.pad.look_sensitivity = crate::phone_pages::step_pad_sensitivity(self.visual.pad.look_sensitivity),
                             _ => self.visual.pad.invert_look = !self.visual.pad.invert_look,
                         }
                     }
@@ -1125,6 +1160,10 @@ impl TouchOverlay {
         TouchInput::pad_row_rects(size)
     }
 
+    fn pad_picture_rect(size: Vec2<f32>) -> crate::hud_layout::Rect {
+        TouchInput::pad_picture_rect(size)
+    }
+
     pub fn new(renderer: &mut Renderer, visual: &TouchVisual) -> Self {
         let resolution = renderer.resolution();
         let texture = {
@@ -1173,31 +1212,96 @@ impl TouchOverlay {
             ] {
                 push_pixel_rect(&mut mesh, size, a, b, Rgba::new(0.95, 0.78, 0.35, 0.9));
             }
-            for (i, s) in visual.keybinds_spots.iter().enumerate() {
-                let w = s.size * diagram.width();
-                let c = Vec2::new(diagram.min.x + s.x * diagram.width(), diagram.min.y + s.y * diagram.height());
-                let selected = i == visual.keybinds_selected;
-                let fill = if selected {
-                    Rgba::new(0.95, 0.78, 0.35, 0.85)
-                } else {
-                    Rgba::new(0.20, 0.55, 0.58, 0.72)
-                };
-                push_pixel_rect(&mut mesh, size, c - Vec2::broadcast(w * 0.5), c + Vec2::broadcast(w * 0.5), fill);
-                if selected {
-                    let h = w * 0.22;
-                    push_pixel_rect(
+            let controller_tab = visual.keybinds_tab_controller;
+            if controller_tab {
+                // Pad picture: every pressed button lights up, so a pad can be
+                // checked on the phone without guessing.
+                let pic = Self::pad_picture_rect(size);
+                push_pixel_rect(&mut mesh, size, pic.min, pic.max, Rgba::new(0.07, 0.09, 0.13, 0.88));
+                let border = (size.x.min(size.y) * 0.004).max(1.5);
+                for (a, b) in [
+                    (pic.min, Vec2::new(pic.max.x, pic.min.y + border)),
+                    (Vec2::new(pic.min.x, pic.max.y - border), pic.max),
+                    (pic.min, Vec2::new(pic.min.x + border, pic.max.y)),
+                    (Vec2::new(pic.max.x - border, pic.min.y), pic.max),
+                ] {
+                    push_pixel_rect(&mut mesh, size, a, b, Rgba::new(0.55, 0.62, 0.72, 0.85));
+                }
+                let mask = crate::pad::pressed_mask() | visual.pad_pressed;
+                for b in crate::pad::pad_visual_layout() {
+                    let lit = mask & crate::pad::pad_button_bit(b.name).unwrap_or(0) != 0;
+                    let p0 = Vec2::new(pic.min.x + b.x * pic.width(), pic.min.y + b.y * pic.height());
+                    let p1 = Vec2::new(p0.x + b.w * pic.width(), p0.y + b.h * pic.height());
+                    let fill = if lit {
+                        Rgba::new(0.95, 0.78, 0.35, 0.98)
+                    } else {
+                        Rgba::new(0.16, 0.24, 0.32, 0.92)
+                    };
+                    push_pixel_rect(&mut mesh, size, p0, p1, fill);
+                    let label = crate::pad::pad_visual_label(b.name);
+                    let px = ((p1.y - p0.y) * 0.50)
+                        .min((p1.x - p0.x) * 0.85 / (label.len() as f32 * 6.0).max(1.0))
+                        .max(1.2);
+                    draw_label(
                         &mut mesh,
                         size,
-                        c + Vec2::new(w * 0.5 - h, w * 0.5 - h),
-                        c + Vec2::broadcast(w * 0.5),
-                        Rgba::new(1.0, 1.0, 1.0, 0.95),
+                        label,
+                        (p0 + p1) * 0.5,
+                        px,
+                        if lit {
+                            Rgba::new(0.10, 0.08, 0.04, 0.98)
+                        } else {
+                            Rgba::new(0.90, 0.94, 0.98, 0.92)
+                        },
                     );
                 }
-                let label: String = s.control.label().to_uppercase();
-                let px = (w * 0.85 / (label.len() as f32 * 6.0).max(1.0)).min(w * 0.16).max(1.2);
-                draw_label(&mut mesh, size, &label, c, px, Rgba::new(1.0, 0.98, 0.92, 0.95));
+                let status = if visual.pad_connected {
+                    "PAD CONNECTED: HOLD A BUTTON TO LIGHT IT"
+                } else {
+                    "NO PAD CONNECTED: PAIR ONE IN BLUETOOTH"
+                };
+                draw_label(
+                    &mut mesh,
+                    size,
+                    status,
+                    Vec2::new(pic.center().x, pic.min.y - size.y * 0.035),
+                    (size.y * 0.022).max(1.2),
+                    Rgba::new(0.85, 0.95, 0.98, 0.95),
+                );
+            } else {
+                for (i, s) in visual.keybinds_spots.iter().enumerate() {
+                    let w = s.size * diagram.width();
+                    let c = Vec2::new(diagram.min.x + s.x * diagram.width(), diagram.min.y + s.y * diagram.height());
+                    let selected = i == visual.keybinds_selected;
+                    let fill = if selected {
+                        Rgba::new(0.95, 0.78, 0.35, 0.85)
+                    } else {
+                        Rgba::new(0.20, 0.55, 0.58, 0.72)
+                    };
+                    push_pixel_rect(&mut mesh, size, c - Vec2::broadcast(w * 0.5), c + Vec2::broadcast(w * 0.5), fill);
+                    if selected {
+                        let h = w * 0.22;
+                        push_pixel_rect(
+                            &mut mesh,
+                            size,
+                            c + Vec2::new(w * 0.5 - h, w * 0.5 - h),
+                            c + Vec2::broadcast(w * 0.5),
+                            Rgba::new(1.0, 1.0, 1.0, 0.95),
+                        );
+                    }
+                    let label: String = s.control.label().to_uppercase();
+                    let px = (w * 0.85 / (label.len() as f32 * 6.0).max(1.0)).min(w * 0.16).max(1.2);
+                    draw_label(&mut mesh, size, &label, c, px, Rgba::new(1.0, 0.98, 0.92, 0.95));
+                }
             }
-            let panel_x = diagram.max.x + size.x * 0.02;
+            let panel_x = if controller_tab {
+                Self::pad_row_rects(size)
+                    .first()
+                    .map(|r| r.min.x)
+                    .unwrap_or(diagram.max.x + size.x * 0.02)
+            } else {
+                diagram.max.x + size.x * 0.02
+            };
             let title_px = (size.y * 0.045).max(2.0);
             draw_label_left(
                 &mut mesh,
@@ -1207,28 +1311,7 @@ impl TouchOverlay {
                 title_px,
                 Rgba::new(1.0, 0.86, 0.45, 0.98),
             );
-            let sel = visual.keybinds_spots.get(visual.keybinds_selected).map(|s| s.control.label()).unwrap_or("NONE");
-            draw_label_left(
-                &mut mesh,
-                size,
-                &format!("SELECTED: {}", sel.to_uppercase()),
-                Vec2::new(panel_x, size.y * 0.115),
-                (size.y * 0.024).max(1.5),
-                Rgba::new(0.85, 0.95, 0.98, 0.95),
-            );
-            for (i, r) in list.iter().enumerate() {
-                let active = i == visual.keybinds_selected;
-                let col = if active {
-                    Rgba::new(0.55, 0.40, 0.16, 0.92)
-                } else {
-                    Rgba::new(0.12, 0.20, 0.24, 0.88)
-                };
-                push_pixel_rect(&mut mesh, size, r.min, r.max, col);
-                let label = TouchControl::ALL[i].label().to_uppercase();
-                let px = (r.height() * 0.42).min(r.width() * 0.85 / (label.len() as f32 * 6.0).max(1.0)).max(1.2);
-                draw_label(&mut mesh, size, &label, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
-            }
-            if visual.keybinds_tab_controller {
+            if controller_tab {
                 let rows = Self::pad_row_rects(size);
                 for (i, r) in rows.iter().enumerate() {
                     let active = i == visual.pad_selected;
@@ -1238,12 +1321,36 @@ impl TouchOverlay {
                         0..=8 => format!("{}: {}", crate::phone_pages::PadAction::ALL[i].label().to_uppercase(), visual.pad.button_for(crate::phone_pages::PadAction::ALL[i])),
                         9 => format!("STICK DEADZONE: {:.2}", visual.pad.deadzone),
                         10 => format!("LOOK DEADZONE: {:.2}", visual.pad.look_deadzone),
+                        11 => format!("MOVE SENSITIVITY: {:.1}", visual.pad.move_sensitivity),
+                        12 => format!("LOOK SENSITIVITY: {:.1}", visual.pad.look_sensitivity),
                         _ => format!("INVERT LOOK: {}", if visual.pad.invert_look { "ON" } else { "OFF" }),
                     };
                     let px = (r.height() * 0.40).min(r.width() * 0.9 / (text.len() as f32 * 6.0).max(1.0)).max(1.2);
                     draw_label(&mut mesh, size, &text, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
                 }
                 draw_label(&mut mesh, size, "TAP A ROW TO CHANGE. TOUCH TAB IS TOP RIGHT.", Vec2::new(panel_x, size.y * 0.115), (size.y * 0.022).max(1.2), Rgba::new(0.85, 0.95, 0.98, 0.95));
+            } else {
+                let sel = visual.keybinds_spots.get(visual.keybinds_selected).map(|s| s.control.label()).unwrap_or("NONE");
+                draw_label_left(
+                    &mut mesh,
+                    size,
+                    &format!("SELECTED: {}", sel.to_uppercase()),
+                    Vec2::new(panel_x, size.y * 0.115),
+                    (size.y * 0.024).max(1.5),
+                    Rgba::new(0.85, 0.95, 0.98, 0.95),
+                );
+                for (i, r) in list.iter().enumerate() {
+                    let active = i == visual.keybinds_selected;
+                    let col = if active {
+                        Rgba::new(0.55, 0.40, 0.16, 0.92)
+                    } else {
+                        Rgba::new(0.12, 0.20, 0.24, 0.88)
+                    };
+                    push_pixel_rect(&mut mesh, size, r.min, r.max, col);
+                    let label = TouchControl::ALL[i].label().to_uppercase();
+                    let px = (r.height() * 0.42).min(r.width() * 0.85 / (label.len() as f32 * 6.0).max(1.0)).max(1.2);
+                    draw_label(&mut mesh, size, &label, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
+                }
             }
             draw_label(&mut mesh, size, if visual.keybinds_tab_controller { "CONTROLLER" } else { "TOUCH TAB" }, Vec2::new(size.x * 0.76, size.y * 0.065), (size.y * 0.035).max(1.5), Rgba::new(1.0, 0.86, 0.45, 0.98));
             let names = ["RESET", "SAVE", "BACK"];

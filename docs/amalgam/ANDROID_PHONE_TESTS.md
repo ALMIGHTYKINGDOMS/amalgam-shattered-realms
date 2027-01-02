@@ -5,8 +5,8 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s10 APK from the site (About 522 MiB, use Wi-Fi).
-2. Install it over the old build. It has versionCode 10 and versionName 0.1.1.
+1. Download the s11 APK from the site (About 522 MiB, use Wi-Fi).
+2. Install it over the old build. It has versionCode 11 and versionName 0.1.1.
 3. Start the game. The early loading screen shows a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
    to read at arm's length.
@@ -180,3 +180,75 @@ The game is locked to **landscape** on purpose (Android manifest setting
 ## 13. Settings Controls tab fix (s10)
 1. On Settings, Controls, the **Button and stick size** row now changes the
    button and stick size only. It must not move the HUD scale.
+
+## 14. Rumble (s11)
+1. Connect a pad with rumble motors (Xbox or PlayStation pad) by USB or
+   Bluetooth.
+2. In a world, land a hit on a creature: the pad gets a short, gentle rumble
+   (about 0.07 s).
+3. Raise block and let an enemy hit the shield: a longer, firmer rumble
+   (about 0.09 s).
+4. Take damage from an enemy: the longest and strongest rumble (about 0.13 s).
+5. Hit fast several times in a row: the pad must not buzz non-stop (a short
+   gap of 80 ms between rumbles).
+6. If the HUD still shows the touch controls and Setup, Keybinds, CONTROLLER
+   says **NO PAD CONNECTED**, this build has no pad input backend on Android
+   yet (the gilrs library has no Android gamepad backend). Rumble then stays
+   off with no error and no crash. Write the pad model in your note.
+
+## 15. Pad visual on the Controller tab (s11)
+1. Open Setup, Keybinds and tap the **CONTROLLER** label at the top right.
+   The left side now shows a pad picture with all 16 buttons (A, B, X, Y, LB,
+   RB, LT, RT, LS, RS, the dpad arrows, START and BACK). The right side has
+   two columns of seven rows: 9 button remaps, stick dead zone, look dead
+   zone, move sensitivity, look sensitivity and invert look.
+2. With a pad connected, hold A, B, X, Y, the shoulders, the triggers, the
+   dpad and click the sticks: each pressed button lights up gold on the
+   picture at once and goes dark when released.
+3. Let go of every button: no button stays lit.
+4. With no pad connected the picture is dark and the line above it says
+   **NO PAD CONNECTED: PAIR ONE IN BLUETOOTH**.
+5. If the line says **PAD CONNECTED** but pressing buttons lights nothing,
+   write which button and which pad model in your note.
+
+## 16. Move and look sensitivity (s11)
+1. On the Controller tab tap **MOVE SENSITIVITY** until it reads 1.5 and
+   **LOOK SENSITIVITY** until it reads 0.7. Tap **SAVE**, then **BACK**.
+2. Walk with the left stick: a full push moves faster than at 1.0, small
+   pushes stay gentle (the stick has a curve), and a tiny push inside the
+   stick dead zone does nothing.
+3. Look with the right stick: 0.7 turns slower, 2.0 turns faster. Small
+   pushes inside the look dead zone do nothing.
+4. Leave the world and start it again: the Controller tab still shows 1.5
+   and 0.7 (the values are saved in controller_pad.txt).
+5. Tap **RESET** on the Controller tab: both sensitivities go back to 1.0.
+
+## 17. Low memory toggle (s11)
+1. On a fresh install on a phone with 4 GB of RAM or less open Settings,
+   Graphics. **Low memory** shows **On**. On a phone with more than 4 GB it
+   shows **Off**.
+2. Tap the right or left button on Low memory to change it. On a Medium
+   phone the render distance goes from 9 chunks to 4 (half) when it turns on,
+   and back to 9 when it turns off. High goes 12 to 6, Low goes 6 to 3.
+3. The texture cache and the sound cache are halved too: the log shows the
+   sound cache limit at 12 MiB with Low memory on instead of 24 MiB.
+4. Close the game and start it again: the Low memory choice is kept.
+5. While playing with Low memory on, check the game does not stutter or
+   reload textures often.
+
+## 18. Default touch layout (s11)
+1. On a fresh install (or after clearing app data) start a world. **BLOCK**,
+   **MAP** and **QUEST** now sit in the right-hand button columns, clear of
+   the thumb stick area on a 6 inch screen. The stick stays bottom-left and
+   ATTACK, JUMP, USE, SLOT, BAG, DROP, SNEAK, TXT and PAUSE stay in reach.
+2. Check the thumb stick area (bottom-left quarter of the screen): no button
+   sits inside it, also with the stick size slider at 1.8 or HUD scale 130 %.
+3. Close the world. In `files/userdata/amalgam/` a new file
+   `touch_keybinds_<world name>.txt` now exists with the default layout.
+4. Open Setup, Keybinds, move **Block**, tap **SAVE**, and start the world
+   again: Block stays at the saved place and the file is not reset.
+5. Tap **RESET** on the keybinds page: the new s11 defaults come back.
+6. Settings, Phone now shows three timing rows: **Start-up time**, **World
+   load time** and **Chunk streaming**. They show real times in seconds
+   after the first frame, after the world loads, and when the chunks finish
+   streaming.

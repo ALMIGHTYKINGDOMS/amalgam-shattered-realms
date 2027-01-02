@@ -52,6 +52,7 @@ fn st_end(name: &str, started: std::time::Instant) {
 struct Running {
     global_state: GlobalState,
     states: Vec<Box<dyn PlayState>>,
+    memory: crate::memory_report::RunMemoryTracker,
     // Used to ignore every other `about_to_wait`.
     // This is a workaround for a bug on macos in which mouse motion events are only
     // reported every other cycle of the event loop.
@@ -119,6 +120,8 @@ impl App {
 
     fn create_running_inner(&mut self, event_loop: &ActiveEventLoop) -> Option<Running> {
         info!("Window resumed, creating window and game state");
+        // Start-up timer: time to the first drawn frame (phone speed report).
+        crate::speed::init_start();
         #[cfg(target_os = "android")]
         crate::android::startup_log("voxygen create_running: loading settings");
 
@@ -126,6 +129,9 @@ impl App {
         let t_settings = st_begin("startup: load settings");
         let mut settings = Settings::load(&self.config_dir);
         settings.display_warnings();
+        // Apply the Low memory toggle to the texture cache and sound cache
+        // before anything loads (halved limits when on).
+        crate::quality::apply_low_memory_caches(settings.graphics.low_memory);
         st_end("startup: load settings", t_settings);
         #[cfg(target_os = "android")]
         crate::android::startup_log("settings loaded; creating window and graphics");
@@ -148,6 +154,9 @@ impl App {
         #[cfg(target_os = "android")]
         if !settings.graphics.quality_chosen {
             let quality = device_report.recommended_quality();
+            // Low memory is on by default on phones with 4 GB of RAM or less.
+            settings.graphics.low_memory =
+                crate::quality::low_memory_default(device_report.ram_mb as u32);
             settings.graphics.apply_quality_preset(quality);
             let cap = crate::quality::pick_frame_cap(quality, display_hz);
             settings.graphics.max_fps = crate::settings::graphics::Fps::Max(cap);
@@ -363,6 +372,7 @@ impl App {
         let mut running = Running {
             global_state,
             states: Vec::new(),
+            memory: crate::memory_report::RunMemoryTracker::new(),
             polled_twice: false,
             startup_frames: 0,
             thermal: crate::quality::ThermalGuard::default(),
@@ -608,6 +618,7 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
     let Running {
         global_state,
         states,
+        memory,
         startup_frames,
         thermal,
         last_frame,
@@ -696,6 +707,8 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
     #[cfg(feature = "egui-ui")]
     let scale_factor = global_state.window.scale_factor() as f32;
 
+    let mut frame_drawn = false;
+    let top_state = states.last().map(|state| state.name());
     if let Some(last) = states.last_mut() {
         capped_fps = last.capped_fps();
 
@@ -707,7 +720,7 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         // Render the screen using the global renderer. On Android a failed frame
         // must not panic or blank the screen: log it, keep the last presented
         // frame, and try again next frame.
-        let mut frame_drawn = false;
+        frame_drawn = false;
         match global_state
             .window
             .renderer_mut()
@@ -829,6 +842,13 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         drop(guard);
         #[cfg(feature = "tracy")]
         common_base::tracy_client::frame_mark();
+
+        // Phone speed timings: start-up, world load and chunk streaming.
+        crate::speed::tick(top_state, frame_drawn);
+
+        // Log resident memory at the menu, at world load, and after 10 minutes
+        // in a world.
+        memory.tick(states.last().map(|state| state.name()));
 
         // Maintain global state.
         global_state.maintain();

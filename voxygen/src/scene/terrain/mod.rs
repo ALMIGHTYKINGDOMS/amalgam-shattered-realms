@@ -6,6 +6,7 @@ use ordered_float::OrderedFloat;
 use sprite::{FilteredSpriteData, SpriteData, SpriteModelData, SpriteSpec};
 
 use crate::{
+    memory_report,
     mesh::{
         segment::generate_atlas_base_vol_sprite,
         terrain::{SUNLIGHT_INV, generate_mesh},
@@ -104,6 +105,22 @@ pub struct TerrainChunkData {
     frustum_last_plane_index: u8,
 
     alt_indices: AltIndices,
+    /// Tracked bytes of this chunk's meshes, sprite instances and atlas slice.
+    memory_bytes: usize,
+}
+
+/// Keep removed chunks as shadow casters only near the player. Chunks farther
+/// than this (Chebyshev distance, in chunks) are freed with their meshes and
+/// atlas references.
+pub const MAX_SHADOW_CHUNK_DISTANCE: i32 = 8;
+
+pub(crate) fn shadow_chunk_in_range(
+    focus_chunk: Vec2<i32>,
+    pos: Vec2<i32>,
+    max_distance: i32,
+) -> bool {
+    let delta = (pos - focus_chunk).map(|e| e.abs());
+    delta.x.max(delta.y) <= max_distance
 }
 
 /// The depth at which the intermediate zone between underground and surface
@@ -779,7 +796,14 @@ impl<V: RectRasterableVol> Terrain<V> {
     fn insert_chunk(&mut self, pos: Vec2<i32>, chunk: TerrainChunkData) {
         if let Some(old) = self.chunks.insert(pos, chunk) {
             self.remove_chunk_meta(pos, &old);
+            memory_report::terrain_chunk_removed(old.memory_bytes);
         }
+        memory_report::terrain_chunk_added(
+            self.chunks
+                .get(&pos)
+                .map(|chunk| chunk.memory_bytes)
+                .unwrap_or(0),
+        );
         /* let (zmin, zmax) = chunk.z_bounds;
         self.z_index_up.insert(Vec3::from(zmin, pos.x, pos.y));
         self.z_index_down.insert(Vec3::from(zmax, pos.x, pos.y)); */
@@ -789,6 +813,8 @@ impl<V: RectRasterableVol> Terrain<V> {
         if let Some(chunk) = self.chunks.remove(&pos) {
             self.remove_chunk_meta(pos, &chunk);
             // Temporarily remember dead chunks for shadowing purposes.
+            memory_report::terrain_chunk_removed(chunk.memory_bytes);
+            memory_report::shadow_chunk_added(chunk.memory_bytes);
             self.shadow_chunks.push((pos, chunk));
         }
 
@@ -875,6 +901,9 @@ impl<V: RectRasterableVol> Terrain<V> {
             cam_pos,
             ..
         } = camera.dependents();
+
+        // s11: tell the speed tracker how many chunk mesh jobs are pending.
+        crate::speed::set_pending_chunks(self.mesh_todo.len() as u32);
 
         // Remove any models for chunks that have been recently removed.
         // Note: Does this before adding to todo list just in case removed chunks were
@@ -1265,6 +1294,21 @@ impl<V: RectRasterableVol> Terrain<V> {
                             &mesh.atlas_texture_data.kinds,
                         );
 
+                        let sprite_bytes: usize = sprite_instances
+                            .iter()
+                            .map(|(instances, _)| {
+                                instances.count()
+                                    * std::mem::size_of::<SpriteInstance>()
+                            })
+                            .sum();
+                        let memory_bytes = mesh.opaque_mesh.vertices().len()
+                            * std::mem::size_of::<TerrainVertex>()
+                            + mesh.fluid_mesh.vertices().len()
+                                * std::mem::size_of::<FluidVertex>()
+                            + sprite_bytes
+                            + usize::from(mesh.atlas_size.x)
+                                * usize::from(mesh.atlas_size.y)
+                                * 5;
                         self.insert_chunk(response.pos, TerrainChunkData {
                             load_time,
                             opaque_model: renderer.create_model(&mesh.opaque_mesh),
@@ -1296,6 +1340,7 @@ impl<V: RectRasterableVol> Terrain<V> {
                             sun_occluder_z_bounds: mesh.sun_occluder_z_bounds,
                             frustum_last_plane_index: 0,
                             alt_indices: mesh.alt_indices,
+                            memory_bytes,
                         });
                     } else if let Some(chunk) = self.chunks.get_mut(&response.pos) {
                         // There was an update that didn't require a remesh (probably related to
@@ -1469,14 +1514,39 @@ impl<V: RectRasterableVol> Terrain<V> {
             // Otherwise we may end up with multiple instances of the chunk trying to cast
             // shadows at the same time.
             let chunks = &self.chunks;
-            self.shadow_chunks
-                .retain(|(pos, chunk)| !chunks.contains_key(pos) && can_shadow_sun(*pos, chunk));
+            let chunk_size = TerrainChunk::RECT_SIZE.x as i32;
+            let focus_chunk = focus_off
+                .xy()
+                .map(|e: f32| (e as i32).div_euclid(chunk_size));
+            let mut freed_chunks = 0usize;
+            let mut freed_bytes = 0usize;
+            let mut kept = Vec::with_capacity(self.shadow_chunks.len());
+            for (pos, chunk) in self.shadow_chunks.drain(..) {
+                let keep = !chunks.contains_key(&pos)
+                    && can_shadow_sun(pos, &chunk)
+                    && shadow_chunk_in_range(focus_chunk, pos, MAX_SHADOW_CHUNK_DISTANCE);
+                if keep {
+                    kept.push((pos, chunk));
+                } else {
+                    freed_chunks += 1;
+                    freed_bytes += chunk.memory_bytes;
+                }
+            }
+            self.shadow_chunks = kept;
+            memory_report::shadow_chunks_freed(freed_chunks, freed_bytes);
 
             (visible_light_volume, visible_bounds)
         } else {
             // There's no daylight or no shadows, so there's no reason to keep any
             // shadow chunks around.
+            let freed_chunks = self.shadow_chunks.len();
+            let freed_bytes: usize = self
+                .shadow_chunks
+                .iter()
+                .map(|(_, chunk)| chunk.memory_bytes)
+                .sum();
             self.shadow_chunks.clear();
+            memory_report::shadow_chunks_freed(freed_chunks, freed_bytes);
             (Vec::new(), math::Aabr {
                 min: math::Vec2::zero(),
                 max: math::Vec2::zero(),
@@ -1892,4 +1962,18 @@ fn glow_normal_at_wpos_inner<'a>(
         bias * weight,
         glow_at_wpos_inner(chunk_glow_map, wpos.map(|e| e.floor() as i32)),
     )
+}
+
+#[cfg(test)]
+mod memory_tests {
+    use super::*;
+
+    #[test]
+    fn far_shadow_chunks_are_pruned() {
+        let focus = Vec2::new(10, 10);
+        assert!(shadow_chunk_in_range(focus, Vec2::new(18, 10), MAX_SHADOW_CHUNK_DISTANCE));
+        assert!(shadow_chunk_in_range(focus, Vec2::new(2, 18), MAX_SHADOW_CHUNK_DISTANCE));
+        assert!(!shadow_chunk_in_range(focus, Vec2::new(19, 10), MAX_SHADOW_CHUNK_DISTANCE));
+        assert!(!shadow_chunk_in_range(focus, Vec2::new(0, 0), MAX_SHADOW_CHUNK_DISTANCE));
+    }
 }

@@ -242,6 +242,11 @@ pub fn rows_for(
                 value: on_off(g.battery_saver).into(),
             },
             Row {
+                key: "low_memory",
+                label: "Low memory".into(),
+                value: on_off(g.low_memory).into(),
+            },
+            Row {
                 key: "heat_guard",
                 label: "Heat guard".into(),
                 value: heat.to_owned(),
@@ -305,7 +310,24 @@ pub fn rows_for(
                 value: on_off(settings.interface.touch_left_handed).into(),
             },
         ],
-        PhoneTab::Phone => vec![
+        PhoneTab::Phone => {
+            let sp = crate::speed::snapshot();
+            vec![
+            Row {
+                key: "startup_time",
+                label: "Start-up time".into(),
+                value: sp.startup_line().trim_start_matches("Start-up: ").to_owned(),
+            },
+            Row {
+                key: "world_load",
+                label: "World load time".into(),
+                value: sp.world_load_line().trim_start_matches("World load: ").to_owned(),
+            },
+            Row {
+                key: "chunk_streaming",
+                label: "Chunk streaming".into(),
+                value: sp.streaming_line().trim_start_matches("Chunks: ").to_owned(),
+            },
             Row {
                 key: "hud_scale",
                 label: "HUD scale".into(),
@@ -326,7 +348,8 @@ pub fn rows_for(
                 label: "Heat guard".into(),
                 value: heat.to_owned(),
             },
-        ],
+            ]
+        },
     }
 }
 
@@ -390,16 +413,18 @@ pub struct KeybindSpot {
 /// Default preview layout: stick bottom-left, buttons bottom-right, menu top-right.
 pub fn default_keybinds() -> Vec<KeybindSpot> {
     use TouchControl::*;
+    // s11: Block, Map and Quests sit in the right-hand columns, clear of the
+    // thumb stick area on a 6 inch screen (portrait and landscape).
     let spots = [
         (MoveStick, 0.16, 0.78, 0.16),
         (Attack, 0.86, 0.80, 0.10),
         (Jump, 0.86, 0.64, 0.10),
         (Use, 0.70, 0.80, 0.09),
-        (Block, 0.78, 0.62, 0.09),
-        (Inventory, 0.86, 0.48, 0.09),
-        (Map, 0.70, 0.64, 0.08),
-        (Quests, 0.62, 0.52, 0.08),
-        (Chat, 0.68, 0.20, 0.09),
+        (Block, 0.86, 0.46, 0.09),
+        (Inventory, 0.70, 0.64, 0.09),
+        (Map, 0.70, 0.46, 0.09),
+        (Quests, 0.70, 0.30, 0.08),
+        (Chat, 0.54, 0.20, 0.09),
         (Pause, 0.86, 0.20, 0.09),
     ];
     spots
@@ -495,6 +520,15 @@ pub fn load_keybinds(dir: &std::path::Path, world: &str) -> Vec<KeybindSpot> {
     std::fs::read_to_string(keybind_path(dir, world))
         .map(|t| decode_keybinds(&t))
         .unwrap_or_else(|_| default_keybinds())
+}
+
+/// Save the default layout when this world has no keybinds file yet, so a
+/// fresh install starts from the s11 defaults. Returns true when it wrote.
+pub fn ensure_default_keybinds(dir: &std::path::Path, world: &str) -> bool {
+    if keybind_path(dir, world).exists() {
+        return false;
+    }
+    save_keybinds(dir, world, &default_keybinds()).is_ok()
 }
 
 /// Save the keybinds of one world. Creates the folder if needed.
@@ -642,6 +676,10 @@ pub struct PadSettings {
     pub buttons: Vec<(PadAction, &'static str)>,
     pub deadzone: f32,
     pub look_deadzone: f32,
+    /// Move stick sensitivity (0.4 .. 2.0).
+    pub move_sensitivity: f32,
+    /// Look stick sensitivity (0.4 .. 2.0).
+    pub look_sensitivity: f32,
     pub invert_look: bool,
 }
 
@@ -651,6 +689,8 @@ impl Default for PadSettings {
             buttons: PadAction::ALL.iter().map(|&a| (a, a.default_button())).collect(),
             deadzone: 0.15,
             look_deadzone: 0.10,
+            move_sensitivity: 1.0,
+            look_sensitivity: 1.0,
             invert_look: false,
         }
     }
@@ -675,6 +715,8 @@ impl PadSettings {
         }
         out.push_str(&format!("deadzone {:.3}\n", self.deadzone));
         out.push_str(&format!("look_deadzone {:.3}\n", self.look_deadzone));
+        out.push_str(&format!("move_sensitivity {:.3}\n", self.move_sensitivity));
+        out.push_str(&format!("look_sensitivity {:.3}\n", self.look_sensitivity));
         out.push_str(&format!("invert_look {}\n", self.invert_look));
         out
     }
@@ -699,6 +741,12 @@ impl PadSettings {
                 (Some("look_deadzone"), Some(v), None) => {
                     if let Ok(v) = v.parse::<f32>() { p.look_deadzone = v.clamp(0.02, 0.40); }
                 }
+                (Some("move_sensitivity"), Some(v), None) => {
+                    if let Ok(v) = v.parse::<f32>() { p.move_sensitivity = v.clamp(0.4, 2.0); }
+                }
+                (Some("look_sensitivity"), Some(v), None) => {
+                    if let Ok(v) = v.parse::<f32>() { p.look_sensitivity = v.clamp(0.4, 2.0); }
+                }
                 (Some("invert_look"), Some(v), None) => p.invert_look = v == "true",
                 _ => {}
             }
@@ -712,6 +760,13 @@ impl PadSettings {
         std::fs::create_dir_all(dir)?;
         std::fs::write(dir.join("controller_pad.txt"), self.encode())
     }
+}
+
+/// Next pad sensitivity when a Controller tab row is tapped: steps up in 0.1
+/// and wraps back to 0.4 after 2.0.
+pub fn step_pad_sensitivity(cur: f32) -> f32 {
+    let next = ((cur.clamp(0.4, 2.0) + 0.1) * 10.0).round() / 10.0;
+    if next > 2.0 + 1e-4 { 0.4 } else { next.min(2.0) }
 }
 
 /// Frame cap choices on the phone, in ascending order.
@@ -954,5 +1009,111 @@ mod s10_tests {
         assert_eq!(step_frame_cap(120, false, 90), 60);
         assert_eq!(step_frame_cap(30, false, 120), 30);
         assert_eq!(step_frame_cap(30, true, 10), 30);
+    }
+}
+
+#[cfg(test)]
+mod s11_tests {
+    use super::*;
+
+    #[test]
+    fn pad_sensitivity_saved_and_clamped() {
+        let mut p = PadSettings::default();
+        assert!((p.move_sensitivity - 1.0).abs() < 1e-4);
+        assert!((p.look_sensitivity - 1.0).abs() < 1e-4);
+        p.move_sensitivity = 1.4;
+        p.look_sensitivity = 0.7;
+        let back = PadSettings::decode(&p.encode());
+        assert!((back.move_sensitivity - 1.4).abs() < 0.002);
+        assert!((back.look_sensitivity - 0.7).abs() < 0.002);
+        let clamped = PadSettings::decode("move_sensitivity 9.0\nlook_sensitivity 0.01\n");
+        assert!((clamped.move_sensitivity - 2.0).abs() < 1e-4);
+        assert!((clamped.look_sensitivity - 0.4).abs() < 1e-4);
+        // Old s10 files without the sensitivity keys still load with defaults.
+        let old = PadSettings::decode("format 1\ndeadzone 0.250\ninvert_look true\n");
+        assert!((old.deadzone - 0.25).abs() < 0.001);
+        assert!((old.move_sensitivity - 1.0).abs() < 1e-4);
+        assert!(old.invert_look);
+        // Touch stepping walks up in 0.1 steps and wraps at the top.
+        assert!((step_pad_sensitivity(1.0) - 1.1).abs() < 1e-4);
+        assert!((step_pad_sensitivity(2.0) - 0.4).abs() < 1e-4);
+        assert!((step_pad_sensitivity(0.4) - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn low_memory_row_and_speed_rows_exist() {
+        let mut s = Settings::default();
+        let checks = StartupChecks::default();
+        s.graphics.low_memory = true;
+        let gfx = rows_for(PhoneTab::Graphics, &s, 1.0, "Normal", &checks, "English");
+        let row = gfx.iter().find(|r| r.key == "low_memory").expect("low_memory row");
+        assert_eq!(row.label, "Low memory");
+        assert_eq!(row.value, "On");
+        s.graphics.low_memory = false;
+        let gfx = rows_for(PhoneTab::Graphics, &s, 1.0, "Normal", &checks, "English");
+        assert_eq!(gfx.iter().find(|r| r.key == "low_memory").unwrap().value, "Off");
+        let phone = rows_for(PhoneTab::Phone, &s, 1.0, "Normal", &checks, "English");
+        for key in ["startup_time", "world_load", "chunk_streaming"] {
+            let r = phone.iter().find(|r| r.key == key).unwrap_or_else(|| panic!("missing {key}"));
+            assert!(!r.value.is_empty());
+        }
+    }
+
+    #[test]
+    fn default_layout_saved_on_fresh_install_only_once() {
+        let dir = std::env::temp_dir().join(format!("amalgam_default_kb_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!keybind_path(&dir, "Fresh World").exists());
+        // Fresh install: the default layout is written to disk.
+        assert!(ensure_default_keybinds(&dir, "Fresh World"));
+        assert_eq!(load_keybinds(&dir, "Fresh World"), default_keybinds());
+        // Second start does not overwrite a saved or edited layout.
+        let mut edited = default_keybinds();
+        drag_spot(&mut edited, 1, 0.03, 0.02, DragMode::Move);
+        save_keybinds(&dir, "Fresh World", &edited).unwrap();
+        assert!(!ensure_default_keybinds(&dir, "Fresh World"));
+        assert_eq!(load_keybinds(&dir, "Fresh World"), edited);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn applied_rect(spots: &[KeybindSpot], control: TouchControl, w: f32, h: f32, d: f32) -> (Vec2<f32>, f32) {
+        let s = spots.iter().find(|s| s.control == control).unwrap();
+        let half = (s.size * w * 0.5).max(24.0 * d);
+        let cx = (s.x * w).clamp(half, w - half);
+        let cy = (s.y * h).clamp(half, h - half);
+        let radius = if control == TouchControl::MoveStick {
+            half.clamp(30.0 * d, 120.0 * d)
+        } else {
+            half.clamp(24.0 * d, 80.0 * d)
+        };
+        (Vec2::new(cx, cy), radius)
+    }
+
+    #[test]
+    fn default_layout_keeps_block_map_quests_clear_of_stick() {
+        let spots = default_keybinds();
+        // 6 inch phones: 720p 16:9, 1080p 20:9 and a tall portrait 720x1600.
+        for (w, h, d) in [(1280.0f32, 720.0f32, 2.0f32), (2340.0, 1080.0, 2.75), (720.0, 1600.0, 2.0)] {
+            let (stick_c, stick_r) = applied_rect(&spots, TouchControl::MoveStick, w, h, d);
+            let area = stick_r * 1.9;
+            for control in [TouchControl::Block, TouchControl::Map, TouchControl::Quests] {
+                let (c, r) = applied_rect(&spots, control, w, h, d);
+                assert!(
+                    c.distance(stick_c) > area + r,
+                    "{:?} sits under the stick area on {w}x{h} d={d}: {:.1} <= {:.1}",
+                    control,
+                    c.distance(stick_c),
+                    area + r
+                );
+            }
+            // None of the twelve controls sits under the stick area.
+            for s in &spots {
+                if s.control == TouchControl::MoveStick {
+                    continue;
+                }
+                let (c, r) = applied_rect(&spots, s.control, w, h, d);
+                assert!(c.distance(stick_c) > area + r, "{:?} under stick on {w}x{h}", s.control);
+            }
+        }
     }
 }
