@@ -552,9 +552,36 @@ pub struct BuildingMarker {
     pub door_south: bool,
     pub variant: u8,
     pub door: Option<Vec3<i32>>,
+    /// Set while the building is under construction. None or Complete means
+    /// the finished building is rendered.
+    pub construction: Option<common::building_plan::BuildStage>,
 }
 
 impl BuildingMarker {
+    /// Change the building level and refresh its palette, size, door and
+    /// interior spots so the finished upgrade renders with new materials at once.
+    pub fn set_level(&mut self, level: u8) {
+        let level = level.clamp(1, 5);
+        self.level = level;
+        self.size = self.kind.size_for_level(level);
+        let layout = building_layout(
+            self.kind,
+            self.center,
+            self.size,
+            self.base_z,
+            self.door_south,
+            self.variant,
+            &self.building_id,
+            self.theme,
+            level,
+        );
+        self.sleep_spots = layout.sleep_spots;
+        self.stock_spots = layout.stock_spots;
+        self.work_spots = layout.work_spots;
+        self.rooms = layout.rooms;
+        self.door = layout.door;
+    }
+
     pub fn footprint(&self) -> (i32, i32, i32, i32) {
         let x0 = self.center.x - self.size.x / 2;
         let y0 = self.center.y - self.size.y / 2;
@@ -703,6 +730,7 @@ fn themed_id(theme: BuildingTheme, level: u8, id: &'static str) -> &'static str 
         "wood_oak_fence" => p.trim,
         "wood_oak_slab" => p.roof_tile,
         "wood_oak_planks" => p.floor_wood,
+        "scaffolding_oak" | "scaffolding_pine" | "scaffolding_light" => "hw_oak_beam_raw",
         "table_oak" => "hw_oak_beam_raw",
         "chair_oak" => "hw_oak_beam_smooth",
         "shelf_oak" => "hw_oak_block_smooth",
@@ -1533,6 +1561,7 @@ pub fn make_marker(
         door_south,
         variant,
         door: layout.door,
+        construction: None,
     }
 }
 
@@ -1910,12 +1939,194 @@ fn render_castle_courtyard<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, lay
     // Ensure the keep approach tile is floor.
 }
 
+/// Render a building site with scaffolding and a visible stage that changes
+/// as construction progresses. Finishing shows the complete building with the
+/// scaffolding still around it; Complete renders the normal finished building.
+fn render_construction_site<W: BuildingWriter>(
+    w: &mut W,
+    b: &BuildingMarker,
+    theme: BuildingTheme,
+    stage: common::building_plan::BuildStage,
+) {
+    use common::building_plan::BuildStage;
+    let (x0, x1, y0, y1) = b.footprint();
+    let bz = b.base_z;
+    let shell = shell_for(b.kind, b.variant, theme, b.level);
+    let wall_h = shell.wall_h.max(4);
+    let scaffold_id = if theme == BuildingTheme::Hearthwake {
+        themed_id(theme, b.level, "scaffolding_oak")
+    } else {
+        // Overworld libraries have no dedicated scaffolding block.
+        "wood_oak_fence"
+    };
+    let platform_id = themed_id(theme, b.level, "wood_oak_planks");
+
+    // Clear the site and lay the foundation slab.
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            for z in (bz - 4)..bz {
+                w.set_id(Vec3::new(x, y, z), shell.foundation);
+            }
+            w.set_id(Vec3::new(x, y, bz - 1), shell.foundation);
+            for z in bz..(bz + 28) {
+                w.clear(Vec3::new(x, y, z));
+            }
+        }
+    }
+
+    if stage == BuildStage::Finishing {
+        // Nearly done: full building with its final level materials, plus
+        // scaffolding that is still being taken down.
+        let mut finished = b.clone();
+        finished.construction = None;
+        render_building(w, &finished, theme);
+    } else {
+        let wall_top = match stage {
+            BuildStage::Foundation => bz,
+            BuildStage::Walls => bz + (wall_h / 2).max(2),
+            BuildStage::Roof => bz + wall_h,
+            BuildStage::Finishing | BuildStage::Complete => bz + wall_h,
+        };
+        // Perimeter foundation and walls up to this stage's height.
+        for z in bz..=wall_top {
+            for x in x0..=x1 {
+                for y in [y0, y1] {
+                    let corner = x == x0 || x == x1;
+                    let id = if corner { shell.trim } else { shell.wall };
+                    w.set_id(Vec3::new(x, y, z), id);
+                }
+            }
+            for y in (y0 + 1)..y1 {
+                for x in [x0, x1] {
+                    w.set_id(Vec3::new(x, y, z), shell.wall);
+                }
+            }
+        }
+        if stage == BuildStage::Foundation {
+            // Low foundation walls and a pile of materials at the centre.
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    w.set_id(Vec3::new(x, y, bz), shell.foundation);
+                }
+            }
+            let pile = themed_id(theme, b.level, "wood_oak_planks");
+            w.set_id(Vec3::new(b.center.x, b.center.y, bz), pile);
+            w.set_id(Vec3::new(b.center.x + 1, b.center.y, bz), pile);
+            w.set_id(Vec3::new(b.center.x, b.center.y, bz - 1), shell.foundation);
+        } else {
+            // Open interior so the half-built walls read clearly.
+            for y in (y0 + 1)..y1 {
+                for x in (x0 + 1)..x1 {
+                    for z in bz..=(wall_top + 2) {
+                        w.clear(Vec3::new(x, y, z));
+                    }
+                }
+            }
+        }
+        if stage == BuildStage::Roof {
+            // Wall plate and roof frame beams waiting for the roof tiles.
+            for x in x0..=x1 {
+                for y in [y0, y1] {
+                    w.set_id(Vec3::new(x, y, bz + wall_h), shell.ridge);
+                }
+            }
+            for y in (y0 + 1)..y1 {
+                for x in [x0, x1] {
+                    w.set_id(Vec3::new(x, y, bz + wall_h), shell.ridge);
+                }
+            }
+            // Window frames and door opening appear at roof stage.
+            for x in ((x0 + 2)..=(x1 - 2)).step_by(2) {
+                for wy in [y0, y1] {
+                    w.set_id(Vec3::new(x, wy, bz + 1), shell.frame);
+                    w.set_block(Vec3::new(x, wy, bz + 2), window_block());
+                }
+            }
+            let door_y = if b.door_south { y1 } else { y0 };
+            w.set_block(Vec3::new(b.center.x, door_y, bz), door_block(if b.door_south { 0 } else { 2 }));
+            w.set_block(Vec3::new(b.center.x, door_y, bz + 1), door_block(if b.door_south { 0 } else { 2 }));
+        } else if stage == BuildStage::Walls {
+            // Mid-wall scaffold platform and a doorway gap.
+            let door_y = if b.door_south { y1 } else { y0 };
+            for z in bz..=bz + 1 {
+                w.clear(Vec3::new(b.center.x, door_y, z));
+            }
+        }
+    }
+
+    // Scaffolding around the outside. It is taller at later stages and has
+    // wooden work platforms at each lift.
+    let scaffold_h = match stage {
+        BuildStage::Foundation => 4,
+        BuildStage::Walls => (wall_h / 2).max(2) + 3,
+        BuildStage::Roof => wall_h + 3,
+        BuildStage::Finishing => wall_h + 4,
+        BuildStage::Complete => 0,
+    };
+    if scaffold_h == 0 {
+        return;
+    }
+    let sx0 = x0 - 1;
+    let sx1 = x1 + 1;
+    let sy0 = y0 - 1;
+    let sy1 = y1 + 1;
+    let mut posts: Vec<Vec2<i32>> = Vec::new();
+    for x in (sx0..=sx1).step_by(2) {
+        posts.push(Vec2::new(x, sy0));
+        posts.push(Vec2::new(x, sy1));
+    }
+    for y in ((sy0 + 1)..sy1).step_by(2) {
+        posts.push(Vec2::new(sx0, y));
+        posts.push(Vec2::new(sx1, y));
+    }
+    // Keep the doorway side open at ground level.
+    let door_x = b.center.x;
+    let door_side_y = if b.door_south { sy1 } else { sy0 };
+    for p in &posts {
+        let blocks_door = p.x == door_x && p.y == door_side_y;
+        let top = if blocks_door { bz + 2 } else { bz + scaffold_h };
+        for z in bz..=top {
+            if blocks_door && z >= bz + 2 {
+                w.set_id(Vec3::new(p.x, p.y, z), scaffold_id);
+            } else if blocks_door {
+                w.clear(Vec3::new(p.x, p.y, z));
+            } else {
+                w.set_id(Vec3::new(p.x, p.y, z), scaffold_id);
+            }
+        }
+    }
+    // Horizontal work platforms and rails every two blocks.
+    let mut z = bz + 2;
+    while z <= bz + scaffold_h {
+        for x in sx0..=sx1 {
+            for y in [sy0, sy1] {
+                if x == door_x && y == door_side_y && z <= bz + 2 {
+                    continue;
+                }
+                w.set_id(Vec3::new(x, y, z), platform_id);
+            }
+        }
+        for y in (sy0 + 1)..sy1 {
+            for x in [sx0, sx1] {
+                w.set_id(Vec3::new(x, y, z), platform_id);
+            }
+        }
+        z += 2;
+    }
+}
+
 /// Render one building marker into the writer.
 pub fn render_building<W: BuildingWriter>(
     w: &mut W,
     b: &BuildingMarker,
     theme: BuildingTheme,
 ) {
+    if let Some(stage) = b.construction {
+        if stage != common::building_plan::BuildStage::Complete {
+            render_construction_site(w, b, theme, stage);
+            return;
+        }
+    }
     let layout = building_layout(
         b.kind,
         b.center,

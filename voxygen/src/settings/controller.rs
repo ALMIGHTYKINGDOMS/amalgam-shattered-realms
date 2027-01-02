@@ -481,6 +481,7 @@ impl ControllerSettings {
             GameInput::EmoteWheel => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Mods => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Kingdom => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::Build => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Settings => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Controls => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ToggleInterface => Some(Button::Simple(GilButton::Unknown)),
@@ -789,6 +790,11 @@ impl ControllerSettings {
                 mod2: Button::Simple(GilButton::Unknown),
             }),
             GameInput::Kingdom => Some(LayerEntry {
+                button: Button::Simple(GilButton::Unknown),
+                mod1: Button::Simple(GilButton::Unknown),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::Build => Some(LayerEntry {
                 button: Button::Simple(GilButton::Unknown),
                 mod1: Button::Simple(GilButton::Unknown),
                 mod2: Button::Simple(GilButton::Unknown),

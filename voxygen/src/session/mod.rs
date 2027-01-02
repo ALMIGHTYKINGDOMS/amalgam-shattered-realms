@@ -2262,6 +2262,10 @@ impl PlayState for SessionState {
                         return PlayStateResult::Shutdown;
                     },
 
+                    HudEvent::UiSfx(sfx_event) => {
+                        let sfx_trigger_item = sfx_triggers.0.get_key_value(&sfx_event);
+                        global_state.audio.emit_ui_sfx(sfx_trigger_item, None, None);
+                    },
                     HudEvent::RemoveBuff(buff_id) => {
                         self.client.borrow_mut().remove_buff(buff_id);
                     },

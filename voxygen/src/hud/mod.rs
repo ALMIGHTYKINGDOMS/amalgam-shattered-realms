@@ -9,6 +9,7 @@ mod chat;
 mod comm;
 mod mods_panel;
 mod sky_panel;
+mod build_page;
 mod class_choice;
 mod class_icon_map;
 mod class_skills;
@@ -61,6 +62,7 @@ use buffs::BuffsBar;
 use change_notification::{ChangeNotification, NotificationReason};
 use chat::Chat;
 use chrono::NaiveTime;
+use build_page::BuildPage;
 use class_choice::ClassChoice;
 use class_skills::ClassSkillBar;
 use class_tree::ClassTree;
@@ -353,6 +355,7 @@ widget_ids! {
         diary,
         kingdom_panel,
         shipyard_panel,
+        build_page,
         mods_panel,
         sky_panel,
         storage_panel,
@@ -829,6 +832,7 @@ pub enum Event {
     AssignLeader(Uid),
     RemoveBuff(BuffKind),
     LeaveStance,
+    UiSfx(crate::audio::sfx::SfxEvent),
     UnlockSkill(Skill),
     RacePick { race_id: String, color: u8 },
     OutfitSet { slot: u8, cosmetic_id: Option<String> },
@@ -1035,6 +1039,7 @@ pub struct Show {
     diary: bool,
     kingdom: bool,
     shipyard: bool,
+    build: bool,
     sky: bool,
     sky_tab: crate::sky_caves::SkyTab,
     storage: bool,
@@ -1088,6 +1093,7 @@ impl Show {
             diary: false,
             kingdom: false,
             shipyard: false,
+            build: false,
             sky: false,
             sky_tab: crate::sky_caves::SkyTab::Shop,
             storage: false,
@@ -1296,6 +1302,30 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
+    pub fn open_build_panel(&mut self) {
+        self.social = false;
+        self.quest = false;
+        self.crafting = false;
+        self.crafting_fields.salvage = false;
+        self.set_bag_state(false);
+        self.map = false;
+        self.diary = false;
+        self.kingdom = false;
+        self.shipyard = false;
+        self.esc_menu = false;
+        self.build = true;
+        self.want_grab = false;
+    }
+
+    pub fn toggle_build(&mut self) {
+        if self.build {
+            self.build = false;
+            self.want_grab = !self.any_window_requires_cursor();
+        } else if !self.esc_menu {
+            self.open_build_panel();
+        }
+    }
+
     pub fn open_sky_panel(&mut self, tab: crate::sky_caves::SkyTab) {
         if !self.esc_menu {
             self.social = false;
@@ -1384,6 +1414,7 @@ impl Show {
             || self.diary
             || self.kingdom
             || self.shipyard
+            || self.build
             || self.storage
             || self.survival_cooking
             || self.mods
@@ -1410,6 +1441,7 @@ impl Show {
             self.diary = false;
             self.kingdom = false;
             self.shipyard = false;
+            self.build = false;
             self.storage = false;
             self.mods = false;
             self.emote_wheel = false;
@@ -1619,6 +1651,8 @@ pub struct Hud {
     survival_looked_bed: Option<Vec3<i32>>,
     survival_looked_pot: Option<Vec3<i32>>,
     survival_counts: HashMap<String, u32>,
+    build_model: build_page::BuildPageModel,
+    build_stock: std::collections::BTreeMap<String, u32>,
     mods_result: Option<common::mods::ModLoadResult>,
     comm_channel: CommChannel,
     local_talking: bool,
@@ -1773,6 +1807,8 @@ impl Hud {
             survival_looked_bed: None,
             survival_looked_pot: None,
             survival_counts: HashMap::new(),
+            build_model: build_page::BuildPageModel::new(),
+            build_stock: std::collections::BTreeMap::new(),
             mods_result: None,
             comm_channel: CommChannel::default(),
             local_talking: false,
@@ -1949,12 +1985,18 @@ impl Hud {
             self.show.want_grab = !self.show.any_window_requires_cursor();
         }
         self.survival_counts.clear();
+        self.build_stock.clear();
         if let Some(inventory) = client.inventories().get(info.viewpoint_entity) {
             for item in inventory.slots().flatten() {
                 if let Some(id) = item.item_definition_id().itemdef_id() {
                     *self.survival_counts.entry(id.to_string()).or_insert(0) += item.amount();
+                    *self.build_stock.entry(id.to_string()).or_insert(0) += item.amount();
                 }
             }
+        }
+        // Advance build orders while the game runs and emit builder sounds.
+        for sfx in self.build_model.tick(dt.as_secs_f32().min(0.25)) {
+            events.push(Event::UiSfx(sfx));
         }
         if self.show.race_choice && !self.class_tree_pending.is_empty() {
             let pending = core::mem::take(&mut self.class_tree_pending);
@@ -4925,6 +4967,34 @@ impl Hud {
                 }
             }
         }
+        // Build page
+        if self.show.build {
+            let stock = self.build_stock.clone();
+            for event in BuildPage::new(&self.imgs, &self.fonts, &self.build_model, &stock)
+                .set(self.ids.build_page, ui_widgets)
+            {
+                match event {
+                    build_page::Event::NextKind => self.build_model.next_kind(),
+                    build_page::Event::PrevKind => self.build_model.prev_kind(),
+                    build_page::Event::NextLevel => self.build_model.next_level(),
+                    build_page::Event::PrevLevel => self.build_model.prev_level(),
+                    build_page::Event::Rotate => self.build_model.rotate(),
+                    build_page::Event::ToggleAssignee => self.build_model.toggle_assignee(),
+                    build_page::Event::PlaceOrder => {
+                        if let Err(err) = self.build_model.place_selected(&stock) {
+                            self.build_model.message = Some(format!("Cannot place order: {err}"));
+                        }
+                    },
+                    build_page::Event::Cancel(id) => {
+                        self.build_model.cancel(id);
+                    },
+                    build_page::Event::Close => {
+                        self.show.build = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                    },
+                }
+            }
+        }
         // Mods screen
         if self.show.mods {
             for event in ModsPanel::new(
@@ -5260,6 +5330,14 @@ impl Hud {
                 Some(esc_menu::Event::Close) => {
                     self.show.esc_menu = false;
                     self.show.want_grab = true;
+                    self.force_ungrab = false;
+
+                    // Unpause the game if we are on singleplayer
+                    #[cfg(feature = "singleplayer")]
+                    global_state.unpause();
+                },
+                Some(esc_menu::Event::Build) => {
+                    self.show.open_build_panel();
                     self.force_ungrab = false;
 
                     // Unpause the game if we are on singleplayer
@@ -6235,6 +6313,9 @@ impl Hud {
                 } else if self.show.emote_wheel {
                     self.show.emote_wheel = false;
                     self.show.want_grab = !self.show.any_window_requires_cursor();
+                } else if self.show.build {
+                    self.show.build = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.shipyard {
                     self.show.shipyard = false;
                     self.show.want_grab = !self.show.any_window_requires_cursor();
@@ -6500,6 +6581,10 @@ impl Hud {
                         } else {
                             false
                         }
+                    },
+                    GameInput::Build if state => {
+                        self.show.toggle_build();
+                        true
                     },
                     GameInput::Kingdom if state => {
                         self.show.toggle_kingdom();

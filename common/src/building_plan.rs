@@ -71,6 +71,11 @@ impl BuildKind {
         }
     }
 
+    /// True when the building has a door opening in the blueprint preview.
+    pub fn has_door(self) -> bool {
+        !matches!(self, Self::Well | Self::Wall | Self::MarketStall)
+    }
+
     /// Base cost weight per level (bigger civic buildings cost more).
     pub fn weight(self) -> u32 {
         match self {
@@ -97,6 +102,76 @@ pub struct BlueprintBlock {
     /// Block id.
     pub id: String,
     pub pos: [i32; 3],
+}
+
+/// Visible construction stage of an ordered building.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BuildStage {
+    Foundation,
+    Walls,
+    Roof,
+    Finishing,
+    Complete,
+}
+
+impl Default for BuildStage {
+    fn default() -> Self { Self::Complete }
+}
+
+impl BuildStage {
+    /// Stage from order progress. Zero progress is the foundation stage.
+    pub fn for_progress(progress: u32, total: u32) -> Self {
+        if total == 0 || progress >= total {
+            return Self::Complete;
+        }
+        let frac = progress as f32 / total as f32;
+        if frac < 0.25 {
+            Self::Foundation
+        } else if frac < 0.55 {
+            Self::Walls
+        } else if frac < 0.8 {
+            Self::Roof
+        } else {
+            Self::Finishing
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Foundation => "Foundation",
+            Self::Walls => "Walls",
+            Self::Roof => "Roof",
+            Self::Finishing => "Finishing",
+            Self::Complete => "Complete",
+        }
+    }
+}
+
+/// Block role from a block id, used for blueprint legends and preview colours.
+pub fn role_of_block(id: &str) -> &'static str {
+    for role in [
+        "foundation",
+        "floor_civic",
+        "floor_alt",
+        "floor",
+        "wall_civic",
+        "wall_alt",
+        "wall",
+        "roof_alt",
+        "roof",
+        "ridge",
+        "pillar",
+        "beam",
+        "door",
+        "window",
+        "stain",
+        "trim",
+    ] {
+        if id.ends_with(&format!("_{role}")) {
+            return role;
+        }
+    }
+    "wall"
 }
 
 /// A buildable blueprint: a building type and level, its material list and
@@ -151,19 +226,47 @@ fn material_set(level: u8) -> &'static [&'static str] {
     }
 }
 
-fn block_id(kind: BuildKind, level: u8) -> String {
-    let role = match kind {
-        BuildKind::Well => "foundation",
-        BuildKind::Wall => "wall",
-        BuildKind::Gate => "foundation",
-        _ => "wall",
-    };
-    format!(
-        "hw_bld_l{}_ {}",
-        level.clamp(1, 5),
-        role
-    )
-    .replace(' ', "")
+fn blueprint_role(kind: BuildKind, level: u8, x: i32, y: i32, z: i32) -> &'static str {
+    let w = (4 + (kind.weight() / 4) as i32).min(9);
+    let d = (3 + (kind.weight() / 6) as i32).min(6);
+    let wall_h = 2 + (level as i32).min(3);
+    let edge = x == 0 || x == w - 1 || y == 0 || y == d - 1;
+    let corner = (x == 0 || x == w - 1) && (y == 0 || y == d - 1);
+    if z == 0 {
+        if corner {
+            "foundation"
+        } else if edge {
+            "floor"
+        } else {
+            "floor_alt"
+        }
+    } else if z >= wall_h + 1 {
+        if x == w / 2 {
+            "ridge"
+        } else {
+            "roof"
+        }
+    } else if z == wall_h {
+        "trim"
+    } else if edge {
+        if corner {
+            "pillar"
+        } else if kind.has_door() && z == 1 && x == w / 2 && y == d - 1 {
+            "door"
+        } else if (x + y + z) % 3 == 0 {
+            "window"
+        } else if z == 1 && (x + y) % 2 == 0 {
+            "beam"
+        } else {
+            "wall"
+        }
+    } else {
+        "beam"
+    }
+}
+
+fn blueprint_block_id(level: u8, role: &str) -> String {
+    format!("hw_bld_l{}_{}", level.clamp(1, 5), role)
 }
 
 /// One blueprint for a building type at a level (1..=5).
@@ -179,14 +282,20 @@ pub fn blueprint_for(kind: BuildKind, level: u8) -> Blueprint {
             count: weight * (level as u32) * (if i == 0 { 2 } else { 1 }),
         })
         .collect();
-    let total = weight * 3 * level as u32;
+    let w = (4 + (weight / 4) as i32).min(9);
+    let d = (3 + (weight / 6) as i32).min(6);
+    let wall_h = 2 + level.min(3) as i32;
+    let layer = (w * d) as u32;
+    // Full shell: foundation, walls, trim and a roof layer.
+    let total = layer * (wall_h as u32 + 2);
     let blocks = (0..total)
         .map(|i| {
-            let x = (i % 5) as i32;
-            let y = ((i / 5) % 5) as i32;
-            let z = (i / 25) as i32;
+            let x = (i % w as u32) as i32;
+            let y = ((i / w as u32) % d as u32) as i32;
+            let z = (i / layer) as i32;
+            let role = blueprint_role(kind, level, x, y, z);
             BlueprintBlock {
-                id: block_id(kind, level),
+                id: blueprint_block_id(level, role),
                 pos: [x, y, z],
             }
         })
@@ -464,11 +573,19 @@ mod tests {
                 assert!(bp.total_blocks() > 0);
             }
         }
-        // Higher levels cost more and use more blocks.
+        // Higher levels cost more and use more blocks; every blueprint has walls and a roof.
         let l1 = blueprint_for(BuildKind::Cottage, 1);
         let l5 = blueprint_for(BuildKind::Cottage, 5);
         assert!(l5.total_blocks() > l1.total_blocks());
         assert_ne!(l1.materials, l5.materials);
+        for level in [1, 3, 5] {
+            let bp = blueprint_for(BuildKind::Cottage, level);
+            let roles: std::collections::BTreeSet<&str> =
+                bp.blocks.iter().map(|b| role_of_block(&b.id)).collect();
+            for role in ["foundation", "wall", "door", "window", "roof", "ridge", "trim"] {
+                assert!(roles.contains(role), "level {level} missing {role}: {roles:?}");
+            }
+        }
     }
 
     #[test]

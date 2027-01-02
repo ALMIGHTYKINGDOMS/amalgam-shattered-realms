@@ -251,6 +251,7 @@ impl ControlSettings {
             GameInput::EmoteWheel => char("^"),
             GameInput::Mods => Key::Named(NamedKey::F10),
             GameInput::Kingdom => char("]"),
+            GameInput::Build => char("B"),
             GameInput::Settings => Key::Named(NamedKey::F10),
             GameInput::Controls => Key::Named(NamedKey::F1),
             GameInput::ToggleInterface => Key::Named(NamedKey::F2),

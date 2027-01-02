@@ -715,3 +715,98 @@ fn hearthwake_town_uses_realm_palette_and_art() {
         assert!(common::realm_buildings::building_block_def(p.roof_tile).is_some());
     }
 }
+
+
+#[test]
+fn construction_shows_scaffolding_and_changing_stages_then_upgrade_is_immediate() {
+    use common::building_plan::BuildStage;
+    let mut b = make_marker(
+        "place", "place-key", BuildingKind::Cottage, Vec2::new(0, 0), 40, true, 0, 0,
+        BuildingTheme::Hearthwake, RealmStyle::Hearthwake, "Testholm", 2,
+    );
+    let render = |b: &BuildingMarker| {
+        let mut w = MapWriter::default();
+        render_building(&mut w, b, b.theme);
+        w
+    };
+    let ids_of = |w: &MapWriter| -> HashSet<&'static str> {
+        w.cells.values().filter_map(|c| c.id).collect()
+    };
+    let mut stage_ids = Vec::new();
+    for stage in [BuildStage::Foundation, BuildStage::Walls, BuildStage::Roof, BuildStage::Finishing] {
+        b.construction = Some(stage);
+        let w = render(&b);
+        // Scaffolding is mapped to the Hearthwake beam block around the site.
+        let beams = w.cells.values().filter(|c| c.id == Some("hw_oak_beam_raw")).count();
+        assert!(beams > 0, "stage {stage:?} shows no scaffolding");
+        stage_ids.push(ids_of(&w));
+        // Each stage visibly differs from the next.
+        if stage_ids.len() > 1 {
+            let prev = stage_ids[stage_ids.len() - 2].clone();
+            let cur = stage_ids[stage_ids.len() - 1].clone();
+            assert_ne!(prev, cur, "stage {stage:?} did not change the block list");
+        }
+    }
+    // Finishing contains the full finished building inside its scaffolding.
+    b.construction = Some(BuildStage::Complete);
+    let done = render(&b);
+    let done_ids = ids_of(&done);
+    assert!(stage_ids[3].is_superset(&done_ids), "finishing is missing finished blocks");
+    assert!(!done_ids.is_empty(), "completed building is empty");
+
+    // Finished upgrade shows the new level materials immediately.
+    b.construction = None;
+    b.set_level(1);
+    let l1 = render(&b);
+    let l1_ids = ids_of(&l1);
+    assert!(l1_ids.iter().all(|id| !id.starts_with("hw_bld_l") || id.starts_with("hw_bld_l1_")));
+    b.set_level(5);
+    let l5 = render(&b);
+    let l5_ids = ids_of(&l5);
+    assert!(l5_ids.iter().all(|id| !id.starts_with("hw_bld_l") || id.starts_with("hw_bld_l5_")));
+    assert!(l5_ids.iter().any(|id| id.starts_with("hw_bld_l5_")));
+    assert_ne!(l1_ids, l5_ids, "upgrade did not change the rendered block list");
+
+}
+
+#[test]
+fn same_building_type_levels_1_3_and_5_differ_in_block_list() {
+    let mut sets = Vec::new();
+    let mut sizes = Vec::new();
+    for level in [1u8, 3, 5] {
+        let marker = make_marker(
+            "place", "place-key", BuildingKind::Cottage, Vec2::new(0, 0), 40, true, 0, 0,
+            BuildingTheme::Hearthwake, RealmStyle::Hearthwake, "Testholm", level,
+        );
+        let mut w = MapWriter::default();
+        render_building(&mut w, &marker, marker.theme);
+        let ids: HashSet<&'static str> = w.cells.values().filter_map(|c| c.id).collect();
+        let walls: Vec<&str> = ids.iter().copied().filter(|id| id.ends_with("_wall")).collect();
+        let roofs: Vec<&str> = ids.iter().copied().filter(|id| id.contains("_roof") || id.ends_with("_ridge")).collect();
+        let windows: Vec<&str> = ids.iter().copied().filter(|id| id.ends_with("_window")).collect();
+        let trims: Vec<&str> = ids.iter().copied().filter(|id| id.ends_with("_trim")).collect();
+        assert!(!walls.is_empty() && !roofs.is_empty() && !windows.is_empty() && !trims.is_empty(), "level {level} missing roles");
+        assert!(walls.iter().all(|id| id.starts_with(&format!("hw_bld_l{level}_"))));
+        assert!(roofs.iter().all(|id| id.starts_with(&format!("hw_bld_l{level}_"))));
+        sets.push(ids);
+        sizes.push((marker.size, w.cells.len()));
+    }
+    assert_ne!(sets[0], sets[1], "level 1 and 3 block lists are equal");
+    assert_ne!(sets[1], sets[2], "level 3 and 5 block lists are equal");
+    assert_ne!(sets[0], sets[2], "level 1 and 5 block lists are equal");
+    assert!(sizes[2].0.x >= sizes[1].0.x && sizes[2].0.y >= sizes[1].0.y);
+    assert!(sizes[2].1 > sizes[0].1, "level 5 has no more blocks than level 1");
+    // Blueprint block lists also differ between level 1, 3 and 5.
+    let bp_sets: Vec<HashSet<String>> = [1u8, 3, 5]
+        .iter()
+        .map(|l| {
+            common::building_plan::blueprint_for(common::building_plan::BuildKind::Cottage, *l)
+                .blocks
+                .into_iter()
+                .map(|b| format!("{}@{:?}", b.id, b.pos))
+                .collect()
+        })
+        .collect();
+    assert_ne!(bp_sets[0], bp_sets[1]);
+    assert_ne!(bp_sets[1], bp_sets[2]);
+}

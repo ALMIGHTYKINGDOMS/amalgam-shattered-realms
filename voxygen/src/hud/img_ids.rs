@@ -100,6 +100,7 @@ image_ids! {
 
         // Painted theme panels and frames (wood, stone, parchment, gold)
         panel_wood: "voxygen.element.ui.generic.frames.panel_wood",
+        build_page_bg: "voxygen.element.ui.build_page.build_page_bg",
         panel_wood_wide: "voxygen.element.ui.generic.frames.panel_wood_wide",
         panel_quest: "voxygen.element.ui.generic.frames.panel_quest",
         panel_class: "voxygen.element.ui.generic.frames.panel_class",
