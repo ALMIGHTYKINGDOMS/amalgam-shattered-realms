@@ -89,6 +89,12 @@ pub struct GlobalState {
     pub memory_sampler: common::engine::memory::MemorySampler,
     /// Frame time budget monitor with a rate-limited log line.
     pub frame_budget: common::engine::budget::BudgetMonitor,
+    /// Per-frame work governor that holds the frame budget under load.
+    pub frame_governor: common::engine::frame_governor::FrameGovernor,
+    /// One plain log file for this run (steps, startup breakdown, errors).
+    pub run_log: common::engine::run_log::RunLog,
+    /// Memory budgets chosen for this machine (cache, mesh queue, atlas).
+    pub memory_budgets: common::engine::memory_profile::MemoryBudgets,
 }
 
 impl GlobalState {
@@ -105,11 +111,17 @@ impl GlobalState {
         let frame_dt = self.clock.real_dt();
         self.frame_stats.record(frame_dt);
         self.memory_sampler.update();
-        if let Some(line) = self
-            .frame_budget
-            .observe_frame(frame_dt.as_secs_f32() * 1000.0)
-        {
+        let frame_ms = frame_dt.as_secs_f32() * 1000.0;
+        if let Some(line) = self.frame_budget.observe_frame(frame_ms) {
             tracing::warn!("{line}");
+            self.run_log.error(&line);
+        }
+        // Hold the frame budget: drop detail steps in order when frames run
+        // long and bring them back after calm frames.
+        if self.frame_governor.end_frame(frame_ms) {
+            let summary = self.frame_governor.summary();
+            tracing::info!("{summary}");
+            self.run_log.line(summary);
         }
         self.audio.maintain();
         self.window.renderer().maintain()
