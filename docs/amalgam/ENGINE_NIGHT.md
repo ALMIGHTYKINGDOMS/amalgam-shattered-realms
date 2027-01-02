@@ -313,12 +313,21 @@ Items:
 5. Build scripts in `scripts/platform/`: `build_windows.sh`, `build_linux.sh` (native, cargo-zigbuild or cross), `build_android.sh` (cargo-ndk, arm64 + armv7), `build_macos.sh`, `build_ios.sh`. All five pass `bash -n`. None was run: no Linux cross tool, no NDK, no Mac. iOS needs a Mac with Xcode, an app project and an Apple account for signing; no iOS app project exists in the repo.
 6. Budgets in code and run log: PC 16.6 ms target / 33.4 ms hard, 2048 MiB, cores-1 clamp 1..12; high phone 33.4 ms, 1024 MiB, cores-1 clamp 1..6; 4 GB phone 720p 33.4 ms, 512 MiB, cores-1 clamp 1..4. `AMALGAM_DEVICE_CLASS` overrides. Headless run log now carries `platform backend:`, `device class ...`, and `graphics backend plan:` lines.
 
-Launch-to-menu with a window: not measured. Work is batch/headless only and no window is opened on the PC. Headless stage times remain the measured values in round 7 (registry, locale, texture, sound, save, first chunk batches); the round 8 headless run re-measured them with the platform and budget lines in the log.
+Launch-to-menu with a window: not measured. Work is batch/headless only and no window is opened on the PC.
+
+Round 8 headless run (real file loads, same process back to back, disk cache warm):
+- Registry files (5752 RON): 1574.96 ms one thread before, 2959.32 ms shared wall time after (4 threads with textures and sound at the same time).
+- Locale files: 727.54 ms for all 1664 files before, 6.88 ms for the chosen language (60 files) after.
+- Texture files (16694 PNG): 6509.12 ms before, 2810.20 ms after.
+- Sound files (720 OGG): 1342.99 ms before, 300.84 ms after.
+- Save load: 0.19 ms. First chunk batches (6 chunks): 0.32 ms. Breakdown total 37863.18 ms.
+- Sum of the four before file stages: about 10155 ms. After concurrent wall time: about 2959 ms, about 3.4 times shorter.
+- Run log lines from the headless run: `platform backend: desktop`, `device class pc: frame target 16.6 ms, hard budget 33.4 ms, memory budget 2048 MiB, worker threads 12 (16 cores)`, `graphics backend plan: Vulkan`.
 
 Tests and checks:
 - `cargo test --release -p veloren-common --lib engine::` -> 175 passed, 0 failed (8 new tests: 4 platform and 4 render backend).
-- `cargo test --release -p veloren-common --test startup_headless` -> see final report line.
-- `cargo test --release -p veloren-common --test engine_release_notes` -> see final report line; notes have 14 huge and 57 small items.
+- `cargo test --release -p veloren-common --test startup_headless` -> 1 passed, 0 failed (18.99 s).
+- `cargo test --release -p veloren-common --test engine_release_notes` -> passed; notes have 14 huge and 57 small items.
 - `cargo check --release -p veloren-common -p veloren-server` -> see final report line.
 - `cargo check --release -p veloren-voxygen` -> see final report line.
 - Build scripts: `bash -n` passed for all five files.
