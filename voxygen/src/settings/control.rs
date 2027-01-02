@@ -290,7 +290,6 @@ impl ControlSettings {
             GameInput::EmoteWheel => char("^"),
             GameInput::Mods => Key::Named(NamedKey::F10),
             GameInput::QuestLog => char("J"),
-            GameInput::Settings => char("<"),
             GameInput::Controls => Key::Named(NamedKey::F1),
             GameInput::ToggleInterface => Key::Named(NamedKey::F2),
             GameInput::ToggleDebug => Key::Named(NamedKey::F3),

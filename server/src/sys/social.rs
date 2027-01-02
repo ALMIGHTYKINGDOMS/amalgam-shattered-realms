@@ -8,9 +8,12 @@ use common::{
 use common_ecs::{Job, Origin, Phase, System};
 use common_net::msg::ServerGeneral::Social;
 use hashbrown::HashMap;
-use specs::{Entities, Join, ReadExpect, ReadStorage, WriteExpect};
-use std::time::{Duration, Instant};
-use uuid::Uuid;
+use specs::{Entities, Join, ReadStorage, WriteExpect};
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+use common::uuid::Uuid;
 
 use crate::{
     client::Client,
@@ -20,10 +23,12 @@ use crate::{
 /// Full refresh period so health and status never go stale.
 const REFRESH_PERIOD: Duration = Duration::from_secs(1);
 
+/// Last time the periodic full refresh ran. `System::run` is a static
+/// function, so the timestamp lives in a process-wide slot.
+static LAST_REFRESH: Mutex<Option<Instant>> = Mutex::new(None);
+
 #[derive(Default)]
-pub struct Sys {
-    last_refresh: Option<Instant>,
-}
+pub struct Sys;
 
 impl<'a> System<'a> for Sys {
     type SystemData = (
@@ -33,7 +38,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Health>,
         ReadStorage<'a, Client>,
-        ReadExpect<'a, SocialManager>,
+        WriteExpect<'a, SocialManager>,
     );
 
     const NAME: &'static str = "social";
@@ -66,11 +71,16 @@ impl<'a> System<'a> for Sys {
         social.sync_presence(&presences);
 
         let now = Instant::now();
-        let periodic = self
-            .last_refresh
-            .is_none_or(|last| now.duration_since(last) >= REFRESH_PERIOD);
+        let periodic = {
+            let mut last_refresh = LAST_REFRESH.lock().unwrap_or_else(|e| e.into_inner());
+            let due = last_refresh
+                .is_none_or(|last| now.duration_since(last) >= REFRESH_PERIOD);
+            if due {
+                *last_refresh = Some(now);
+            }
+            due
+        };
         if periodic {
-            self.last_refresh = Some(now);
             social.mark_all_online_dirty();
         }
 

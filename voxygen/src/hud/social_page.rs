@@ -15,7 +15,7 @@ use crate::{GlobalState, ui::fonts::Fonts, window::MenuInput};
 use client::Client;
 use common::social::{MAX_NAME_CHARS, SocialClientMsg};
 use conrod_core::{
-    Color, Colorable, Labelable, Positionable, Sizeable, Widget, color,
+    Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon, color,
     widget::{self, Button, Image, Rectangle, Text, TextEdit},
     widget_ids,
 };
@@ -256,6 +256,7 @@ widget_ids! {
     }
 }
 
+#[derive(WidgetCommon)]
 pub struct SocialPage<'a> {
     pub client: &'a Client,
     pub imgs: &'a Imgs,
@@ -265,6 +266,8 @@ pub struct SocialPage<'a> {
     pub menu_events: &'a [MenuInput],
     /// Lower-case names of players currently speaking.
     pub speaking: &'a [String],
+    #[conrod(common_builder)]
+    common: widget::CommonBuilder,
 }
 
 impl<'a> SocialPage<'a> {
@@ -286,6 +289,7 @@ impl<'a> SocialPage<'a> {
             global_state,
             menu_events,
             speaking,
+            common: widget::CommonBuilder::default(),
         }
     }
 }
@@ -316,7 +320,7 @@ enum BlockKind {
 
 #[allow(clippy::too_many_arguments)]
 fn draw_text(
-    ui: &mut conrod_core::Ui,
+    ui: &mut UiCell,
     id: widget::Id,
     parent: widget::Id,
     fonts: &Fonts,
@@ -336,7 +340,7 @@ fn draw_text(
 
 #[allow(clippy::too_many_arguments)]
 fn menu_button(
-    ui: &mut conrod_core::Ui,
+    ui: &mut UiCell,
     id: widget::Id,
     parent: widget::Id,
     imgs: &Imgs,
@@ -381,7 +385,7 @@ fn menu_button(
 
 #[allow(clippy::too_many_arguments)]
 fn text_field(
-    ui: &mut conrod_core::Ui,
+    ui: &mut UiCell,
     bg_id: widget::Id,
     id: widget::Id,
     parent: widget::Id,
@@ -1120,7 +1124,10 @@ impl<'a> Widget for SocialPage<'a> {
                     .depth(0.5)
                     .set(state.ids.member_bar_bg[i], ui);
                 let hc = health_color(health);
-                Rectangle::fill([(bar_w * health).max(if health > 0.0 { 2.0 } else { 0.0 }), 10.0])
+                Rectangle::fill([
+                    (bar_w * health as f64).max(if health > 0.0 { 2.0 } else { 0.0 }),
+                    10.0,
+                ])
                     .rgba(hc[0], hc[1], hc[2], 1.0)
                     .top_left_with_margins_on(state.ids.member_bar_bg[i], 0.0, 0.0)
                     .depth(0.6)

@@ -1010,7 +1010,10 @@ impl StateExt for State {
                 | comp::ChatType::CommandInfo
                 | comp::ChatType::CommandError
                 | comp::ChatType::Meta
-                | comp::ChatType::World(_) => {
+                | comp::ChatType::World(_)
+                | comp::ChatType::Friends(_)
+                | comp::ChatType::Trade(_)
+                | comp::ChatType::Emote(_, _) => {
                     self.notify_players(ServerGeneral::ChatMsg(resolved_msg))
                 },
                 comp::ChatType::Online(u) => {

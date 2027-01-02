@@ -7,8 +7,9 @@
 use common::{
     comp::{ChatType, Content, Health, Player, Pos},
     event::{EventBus, SocialChatEvent, SocialRequestEvent, TeleportToPositionEvent},
-    ray::Ray,
+    vol::ReadVol,
     social::*,
+    terrain::TerrainGrid,
     uid::Uid,
     uuid::Uuid,
 };
@@ -22,7 +23,6 @@ use crate::{
     client::Client,
     events::{ServerEvent, event_dispatch},
     social::SocialManager,
-    sys::terrain::TerrainGrid,
 };
 
 pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
@@ -206,14 +206,11 @@ impl ServerEvent for SocialRequestEvent {
                             let target = aim.and_then(|aim| {
                                 let aim = aim.sanitized()?;
                                 let to = aim.origin + aim.dir * PING_MAX_RANGE;
-                                let (dist, hit) = Ray::new(
-                                    &*terrain,
-                                    aim.origin,
-                                    to,
-                                    |b| !b.is_transparent(),
-                                )
-                                .ignore_error()
-                                .cast();
+                                let (dist, hit) = (*terrain)
+                                    .ray(aim.origin, to)
+                                    .until(|b: &common::terrain::Block| b.is_solid())
+                                    .ignore_error()
+                                    .cast();
                                 let hit_dist = matches!(hit, Ok(Some(_))).then_some(dist);
                                 ping_from_aim(aim, hit_dist)
                             });

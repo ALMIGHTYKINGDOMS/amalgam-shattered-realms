@@ -115,6 +115,42 @@ impl Animation for EmoteAnimation {
                 );
                 next.head.orientation = Quaternion::rotation_z(bounce * 0.15 * envelope);
             },
+            Emote::Clap => {
+                let clap = (t * 12.0).sin();
+                let mid = 1.6 + clap * 0.5 * envelope;
+                next.hand_l.position =
+                    Vec3::new(-s_a.hand.0 + 6.0 + mid, s_a.hand.1 + 5.0, s_a.hand.2 + 2.0);
+                next.hand_r.position =
+                    Vec3::new(s_a.hand.0 - 6.0 - mid, s_a.hand.1 + 5.0, s_a.hand.2 + 2.0);
+                next.hand_l.orientation = Quaternion::rotation_x(-1.2);
+                next.hand_r.orientation = Quaternion::rotation_x(-1.2);
+            },
+            Emote::Flex => {
+                let curl = 0.7 + 0.25 * envelope;
+                next.hand_r.position =
+                    Vec3::new(s_a.hand.0 + 3.0, s_a.hand.1 + 7.0 + envelope * 2.0, s_a.hand.2);
+                next.hand_r.orientation = Quaternion::rotation_z(curl) * Quaternion::rotation_x(-1.4);
+                next.hand_l.position = Vec3::new(-s_a.hand.0 - 2.0, s_a.hand.1 + 1.0, s_a.hand.2);
+                next.chest.orientation = Quaternion::rotation_z(0.12 * envelope);
+                next.head.orientation = Quaternion::rotation_z(-0.1 * envelope);
+            },
+            Emote::Beckon => {
+                let pull = (t * 7.0).sin() * 0.5;
+                next.hand_r.position = Vec3::new(
+                    s_a.hand.0 + 1.0 + 3.0 * envelope * (0.5 + pull),
+                    s_a.hand.1 + 6.0 + envelope,
+                    s_a.hand.2 + 2.0,
+                );
+                next.hand_r.orientation = Quaternion::rotation_x(-1.5 - pull * 0.4);
+                next.head.orientation = Quaternion::rotation_z(0.12 * envelope);
+            },
+            Emote::Facepalm => {
+                next.hand_r.position =
+                    Vec3::new(s_a.hand.0 - 2.0, s_a.hand.1 + 11.0 * envelope, s_a.hand.2 + 2.0);
+                next.hand_r.orientation = Quaternion::rotation_x(-1.9) * Quaternion::rotation_z(-0.4);
+                next.head.orientation = Quaternion::rotation_x(0.35 * envelope);
+                next.chest.orientation = Quaternion::rotation_x(0.1 * envelope);
+            },
         }
 
         next

@@ -529,6 +529,9 @@ impl ControllerSettings {
             GameInput::ClassTreeLeft => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ClassTreeRight => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ToggleLookMode => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::PingSpot => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::PingHelp => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::PingComeHere => Some(Button::Simple(GilButton::Unknown)),
         }
     }
 
@@ -1028,6 +1031,13 @@ impl ControllerSettings {
             GameInput::ToggleLookMode => Some(LayerEntry {
                 button: Button::Simple(GilButton::DPadLeft),
                 mod1: Button::Simple(GilButton::LeftTrigger),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::PingSpot
+            | GameInput::PingHelp
+            | GameInput::PingComeHere => Some(LayerEntry {
+                button: Button::Simple(GilButton::Unknown),
+                mod1: Button::Simple(GilButton::Unknown),
                 mod2: Button::Simple(GilButton::Unknown),
             }),
         }

@@ -1727,7 +1727,7 @@ impl Widget for Map<'_> {
                 continue;
             };
             let c = ping.color();
-            Button::image(self.imgs.indicator)
+            Button::image(self.imgs.indicator_mmap_colored)
                 .x_y_position_relative_to(
                     state.ids.map_layers[0],
                     position::Relative::Scalar(rpos.x as f64),

@@ -13,7 +13,7 @@ use std::{
     path::PathBuf,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use uuid::Uuid;
+use common::uuid::Uuid;
 
 /// What is saved to `social.json` in the server data directory.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
