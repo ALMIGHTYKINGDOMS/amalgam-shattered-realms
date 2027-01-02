@@ -491,6 +491,7 @@ Results:
 - Release: `amalgam-android-v0.1.1-s3` (title `Amalgam Android 0.1.1 (startup crash fix)`), asset `app-release.apk` 547,411,902 bytes, target `android-port`.
 - Asset URL: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s3/app-release.apk` (HTTP 200 with range request). The s1 and s2 releases are left in place.
 - Uploaded through a temporary filebin upload + Actions workflow, removed afterwards.
+- Site: `download.html`, `index.html` and `config.js` now point at s3 (`522 MiB`, sha256 `a2314144...c098`). Direct-upload deployment `c3517e38-18f3-4928-b5d1-b51f6fde014a` on project `amalgam-shattered-realms`; all 16 site files return HTTP 200 with matching content (`.html` paths 308 to pretty URLs, as before); live `/download` shows the s3 link, size and sha256. The other site work files (`panel.html` edits and such) were taken as they were in the tree.
 
 **Checks run:**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (3 pre-existing warnings).
