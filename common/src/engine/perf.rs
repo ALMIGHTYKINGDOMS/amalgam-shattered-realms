@@ -122,9 +122,13 @@ pub static CIV_RESOURCES: Counter = Counter::new();
 pub static CIV_ECON: Counter = Counter::new();
 pub static CIV_SEARCH: Counter = Counter::new();
 pub static CIV_ESTABLISH: Counter = Counter::new();
+pub static CIV_FIND_LOC: Counter = Counter::new();
+pub static CIV_TOWN_ATTR: Counter = Counter::new();
+pub static CIV_ROUTE: Counter = Counter::new();
+pub static CIV_FIND_PATH: Counter = Counter::new();
 
 /// All named counters in report order.
-pub fn all() -> [(&'static str, &'static Counter); 11] {
+pub fn all() -> [(&'static str, &'static Counter); 15] {
     [
         ("chunk_mesh", &CHUNK_MESH),
         ("entity_tick", &ENTITY_TICK),
@@ -137,6 +141,10 @@ pub fn all() -> [(&'static str, &'static Counter); 11] {
         ("civ_econ", &CIV_ECON),
         ("civ_search", &CIV_SEARCH),
         ("civ_establish", &CIV_ESTABLISH),
+        ("civ_find_loc", &CIV_FIND_LOC),
+        ("civ_town_attr", &CIV_TOWN_ATTR),
+        ("civ_route", &CIV_ROUTE),
+        ("civ_find_path", &CIV_FIND_PATH),
     ]
 }
 

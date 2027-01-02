@@ -31,6 +31,7 @@ use core::{fmt, hash::BuildHasherDefault, ops::Range};
 use fxhash::FxHasher64;
 use rand::{SeedableRng, prelude::*};
 use rand_chacha::ChaChaRng;
+use std::collections::BinaryHeap;
 use tracing::{debug, info, warn};
 use vek::*;
 
@@ -827,6 +828,7 @@ impl Civs {
                     find_site_loc(ctx, &avoid_town_enemies, &kind).and_then(|loc| {
                         let sim = &*ctx.sim;
                         search_cache::cached_town_attributes(loc, || {
+                            let _attr_scope = perf::scope(&perf::CIV_TOWN_ATTR);
                             town_attributes_of_site(loc, sim)
                         })
                         .map(|town_attrs| (loc, town_attrs.score()))
@@ -1291,9 +1293,11 @@ impl Civs {
                 // Find a route using existing paths
                 //
                 // If the novel path isn't efficient compared to this, don't use it
-                let max_novel_cost = self
-                    .route_between(site, nearby)
-                    .map_or(f32::MAX, |(_, route_cost)| route_cost / 3.0);
+                let max_novel_cost = {
+                    let _route_scope = perf::scope(&perf::CIV_ROUTE);
+                    self.route_between(site, nearby)
+                        .map_or(f32::MAX, |(_, route_cost)| route_cost / 3.0)
+                };
 
                 let start = loc;
                 let end = self.sites.get(nearby).center;
@@ -1491,35 +1495,187 @@ fn find_path(
     if max_path_cost < 2.0 * chebyshev_dist {
         return None;
     }
+    let _path_scope = perf::scope(&perf::CIV_FIND_PATH);
     // NOTE: If heuristic overestimates the actual cost, then A* is not guaranteed
     // to produce the least-cost path (since it will explore partially based on
     // the heuristic).
     // TODO: heuristic can be larger than actual cost, since existing bridges cost
     // 1.0 (after the 1.0 that is added to everthting), but they can cover
     // multiple chunks.
-    let heuristic = move |l: &Vec2<i32>| (l.distance_squared(b) as f32).sqrt();
-    let neighbors = |l: &Vec2<i32>| {
-        let l = *l;
-        let bridge = get_bridge(l);
-        let potential = walk_in_all_dirs(sim, bridge, l);
-        potential
-            .into_iter()
-            .filter_map(|p| p.map(|(node, cost)| (node, cost + 1.0)))
+    //
+    // The search uses dense per-thread arrays indexed by chunk position instead
+    // of a hash map. It follows the same steps as `common::astar::Astar` (same
+    // heap order, same cost update rule, same heuristic), so the result is the
+    // same path and cost.
+    let sz = sim.map_size_lg().chunks();
+    let width = i32::from(sz.x);
+    let height = i32::from(sz.y);
+    let index_of = |p: Vec2<i32>| -> Option<u32> {
+        (p.x >= 0 && p.y >= 0 && p.x < width && p.y < height)
+            .then(|| p.x as u32 + p.y as u32 * width as u32)
     };
-    let satisfied = |l: &Vec2<i32>| *l == b;
-    // We use this hasher (FxHasher64) because
-    // (1) we don't care about DDOS attacks (ruling out SipHash);
-    // (2) we care about determinism across computers (ruling out AAHash);
-    // (3) we have 8-byte keys (for which FxHash is fastest).
-    let mut astar = Astar::new(
-        MAX_PATH_ITERS,
-        a,
-        BuildHasherDefault::<FxHasher64>::default(),
-    )
-    .with_max_cost(max_path_cost);
-    astar
-        .poll(MAX_PATH_ITERS, heuristic, neighbors, satisfied)
-        .into_path()
+    let pos_of = |idx: u32| -> Vec2<i32> {
+        Vec2::new((idx % width as u32) as i32, (idx / width as u32) as i32)
+    };
+    let start_idx = index_of(a)?;
+    let target_idx = index_of(b)?;
+    let heuristic = move |l: Vec2<i32>| (l.distance_squared(b) as f32).sqrt();
+
+    GRID_SCRATCH.with(|scratch| {
+        let mut scratch = scratch.borrow_mut();
+        let generation = scratch.begin(width, height);
+        let start = start_idx as usize;
+        scratch.stamps[start] = generation;
+        scratch.came_from[start] = start_idx;
+        scratch.costs[start] = 0.0;
+        let mut open: BinaryHeap<GridEntry> = BinaryHeap::new();
+        open.push(GridEntry {
+            cost_estimate: 0.0,
+            node: start_idx,
+        });
+        let mut iter = 0usize;
+        while iter < MAX_PATH_ITERS {
+            let Some(GridEntry {
+                node,
+                cost_estimate,
+            }) = open.pop()
+            else {
+                return None;
+            };
+            let node_pos = pos_of(node);
+            let node_cost = scratch.costs[node as usize];
+            let came_from = scratch.came_from[node as usize];
+            if node == target_idx {
+                let mut path = vec![b];
+                let mut cnode = node;
+                loop {
+                    let parent = scratch.came_from[cnode as usize];
+                    if parent == cnode {
+                        break;
+                    }
+                    path.push(pos_of(parent));
+                    cnode = parent;
+                }
+                return Some((Path::from_iter(path.into_iter().rev()), node_cost));
+            } else if cost_estimate > max_path_cost {
+                return None;
+            } else {
+                let bridge = get_bridge(node_pos);
+                let potential = walk_in_all_dirs(sim, bridge, node_pos);
+                for (neighbor, transition_cost) in potential
+                    .into_iter()
+                    .filter_map(|p| p.map(|(n, c)| (n, c + 1.0)))
+                {
+                    // All generated nodes are inside the map (walkable chunks
+                    // and bridges are), so the index is always valid.
+                    let Some(nidx) = index_of(neighbor) else {
+                        continue;
+                    };
+                    if nidx == came_from {
+                        continue;
+                    }
+                    let cost = node_cost + transition_cost;
+                    let idx = nidx as usize;
+                    let visited = scratch.stamps[idx] == generation;
+                    if visited {
+                        if cost < scratch.costs[idx] {
+                            scratch.came_from[idx] = node;
+                            scratch.costs[idx] = cost;
+                        } else {
+                            continue;
+                        }
+                    } else {
+                        scratch.stamps[idx] = generation;
+                        scratch.came_from[idx] = node;
+                        scratch.costs[idx] = cost;
+                    }
+                    if !visited {
+                        let h = heuristic(neighbor);
+                        open.push(GridEntry {
+                            cost_estimate: cost + h,
+                            node: nidx,
+                        });
+                    }
+                }
+            }
+            iter += 1;
+        }
+        None
+    })
+}
+
+/// Heap entry for the grid A* search. It orders the same way as
+/// `common::astar::PathEntry`: lowest cost estimate first.
+#[derive(Copy, Clone, Debug)]
+struct GridEntry {
+    cost_estimate: f32,
+    node: u32,
+}
+
+impl PartialEq for GridEntry {
+    fn eq(&self, other: &GridEntry) -> bool { self.node.eq(&other.node) }
+}
+
+impl Eq for GridEntry {}
+
+impl Ord for GridEntry {
+    fn cmp(&self, other: &GridEntry) -> core::cmp::Ordering {
+        other
+            .cost_estimate
+            .partial_cmp(&self.cost_estimate)
+            .unwrap_or(core::cmp::Ordering::Equal)
+    }
+}
+
+impl PartialOrd for GridEntry {
+    fn partial_cmp(&self, other: &GridEntry) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+
+    fn le(&self, other: &GridEntry) -> bool { other.cost_estimate <= self.cost_estimate }
+}
+
+/// Per-thread arrays for the grid A* search. A new generation number marks a
+/// fresh search without clearing the whole map, so repeated searches stay
+/// cheap.
+struct GridScratch {
+    width: i32,
+    height: i32,
+    generation: u32,
+    stamps: Vec<u32>,
+    came_from: Vec<u32>,
+    costs: Vec<f32>,
+}
+
+impl GridScratch {
+    fn new(width: i32, height: i32) -> Self {
+        let len = width.max(0) as usize * height.max(0) as usize;
+        Self {
+            width,
+            height,
+            generation: 0,
+            stamps: vec![0; len],
+            came_from: vec![0; len],
+            costs: vec![0.0; len],
+        }
+    }
+
+    fn begin(&mut self, width: i32, height: i32) -> u32 {
+        if self.width != width || self.height != height {
+            *self = Self::new(width, height);
+        }
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.stamps.fill(0);
+            self.generation = 1;
+        }
+        self.generation
+    }
+}
+
+thread_local! {
+    static GRID_SCRATCH: core::cell::RefCell<GridScratch> =
+        core::cell::RefCell::new(GridScratch::new(0, 0));
 }
 
 /// Return Some if travel between a location and a chunk next to it is permitted
@@ -1603,6 +1759,7 @@ fn find_site_loc(
     site_kind: &SiteKind,
 ) -> Option<Vec2<i32>> {
     prof_span!("find_site_loc");
+    let _find_loc_scope = perf::scope(&perf::CIV_FIND_LOC);
     const MAX_ATTEMPTS: usize = 10000;
     let mut loc = None;
     let location_hint = proximity_reqs.location_hint;
@@ -1833,6 +1990,7 @@ impl SiteKind {
                     return false;
                 }
                 let attributes = search_cache::cached_town_attributes(loc, || {
+                    let _attr_scope = perf::scope(&perf::CIV_TOWN_ATTR);
                     Some(town_attributes_with_chunk(loc, chunk, sim))
                 })
                 .expect("cached option is always Some");

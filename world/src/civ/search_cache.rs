@@ -17,7 +17,8 @@ use crate::{
     sim::{SimChunk, WorldSim},
     util::NEIGHBORS,
 };
-use std::{cell::RefCell, collections::HashMap};
+use fxhash::FxHashMap;
+use std::cell::RefCell;
 use vek::Vec2;
 
 /// Maximum cached chunk entries before the cache clears itself.
@@ -26,7 +27,7 @@ pub const DEFAULT_CACHE_CAPACITY: usize = 1 << 18;
 #[derive(Debug)]
 pub struct TownAttributesCache {
     capacity: usize,
-    entries: HashMap<Vec2<i32>, Option<TownSiteAttributes>>,
+    entries: FxHashMap<Vec2<i32>, Option<TownSiteAttributes>>,
     hits: u64,
     misses: u64,
     clears: u64,
@@ -36,7 +37,7 @@ impl TownAttributesCache {
     pub fn new(capacity: usize) -> Self {
         Self {
             capacity: capacity.max(1),
-            entries: HashMap::new(),
+            entries: FxHashMap::default(),
             hits: 0,
             misses: 0,
             clears: 0,
