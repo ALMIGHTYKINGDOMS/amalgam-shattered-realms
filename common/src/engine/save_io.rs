@@ -12,6 +12,117 @@ pub fn backup_path(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// Number of previous saves kept by rotating saves: `.bak`, `.bak.1` ...
+pub const MAX_ROTATED_SAVES: usize = 5;
+
+/// Path of rotated backup slot `slot` (0 is the normal `.bak`, 1 is `.bak.1`,
+/// and so on).
+pub fn rotated_backup_path(path: &Path, slot: usize) -> PathBuf {
+    if slot == 0 {
+        return backup_path(path);
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".bak.{slot}"));
+    path.with_file_name(name)
+}
+
+/// What a rotating save did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RotatingSaveOutcome {
+    /// Backup file written with the previous save, if there was one.
+    pub backup: Option<PathBuf>,
+    /// Plain log line for the backup write, ready for a log.
+    pub log_line: Option<String>,
+}
+
+/// Plain log line for one written backup.
+pub fn backup_log_line(path: &Path, backup: &Path, keep: usize) -> String {
+    format!(
+        "save backup written: {} -> {} (keeping last {keep} saves)",
+        path.display(),
+        backup.display()
+    )
+}
+
+/// Shift the rotated backups up by one and drop the oldest, so that
+/// `.bak` stays free for the previous main file. Keeps `slots` previous saves.
+pub fn rotate_backups(path: &Path, slots: usize) -> io::Result<()> {
+    let slots = slots.max(1);
+    let oldest = rotated_backup_path(path, slots - 1);
+    if oldest.exists() {
+        fs::remove_file(&oldest)?;
+    }
+    for slot in (1..slots).rev() {
+        let from = rotated_backup_path(path, slot - 1);
+        let to = rotated_backup_path(path, slot);
+        if from.exists() {
+            fs::rename(&from, &to)?;
+        }
+    }
+    Ok(())
+}
+
+/// Write a save and rotate the previous saves, keeping the last
+/// [`MAX_ROTATED_SAVES`] versions: the main file is the newest, then `.bak`,
+/// `.bak.1` ... `.bak.4`. Returns the new backup path and a log line when a
+/// previous save was kept.
+pub fn write_save_rotating(path: &Path, bytes: &[u8]) -> io::Result<RotatingSaveOutcome> {
+    rotate_backups(path, MAX_ROTATED_SAVES)?;
+    let had_previous = path.exists();
+    write_save_atomic(path, bytes, true)?;
+    if had_previous {
+        let backup = backup_path(path);
+        let log_line = backup_log_line(path, &backup, MAX_ROTATED_SAVES);
+        Ok(RotatingSaveOutcome {
+            backup: Some(backup),
+            log_line: Some(log_line),
+        })
+    } else {
+        Ok(RotatingSaveOutcome {
+            backup: None,
+            log_line: None,
+        })
+    }
+}
+
+/// Read the newest valid save: the main file first, then the rotated backups
+/// `.bak`, `.bak.1` ... The `validate` closure returns true when the bytes are
+/// a usable save. Returns the bytes and the slot used (0 is the main file).
+pub fn read_save_validated(
+    path: &Path,
+    validate: impl Fn(&[u8]) -> bool,
+) -> io::Result<(Vec<u8>, usize)> {
+    let mut last_error: Option<io::Error> = None;
+    for slot in 0..MAX_ROTATED_SAVES {
+        let candidate = if slot == 0 {
+            path.to_path_buf()
+        } else {
+            rotated_backup_path(path, slot - 1)
+        };
+        match fs::read(&candidate) {
+            Ok(bytes) if validate(&bytes) => return Ok((bytes, slot)),
+            Ok(_) => {
+                last_error = Some(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("save {} is not valid", candidate.display()),
+                ));
+            }
+            Err(error) => {
+                last_error = Some(io::Error::new(
+                    error.kind(),
+                    format!("could not read save {}: {error}", candidate.display()),
+                ));
+            }
+        }
+    }
+    Err(last_error.unwrap_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("no valid save or backup found for {}", path.display()),
+        )
+    }))
+}
+
 /// Path of the temporary file used during an atomic write.
 pub fn temp_path(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
@@ -190,6 +301,58 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("amalgam_save_io_{name}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn rotating_saves_keep_the_last_five() {
+        let dir = test_dir("rotating");
+        let path = dir.join("player.json");
+        let first = write_save_rotating(&path, b"save 1").unwrap();
+        assert!(first.backup.is_none());
+        assert!(first.log_line.is_none());
+        let mut last = None;
+        for index in 2..=8u32 {
+            last = Some(write_save_rotating(&path, format!("save {index}").as_bytes()).unwrap());
+        }
+        let last = last.unwrap();
+        let backup = last.backup.expect("backup written");
+        assert_eq!(backup, backup_path(&path));
+        let line = last.log_line.expect("log line");
+        assert!(line.starts_with("save backup written:"), "{line}");
+        assert!(line.contains("keeping last 5 saves"), "{line}");
+        assert_eq!(read_save(&path).unwrap(), b"save 8");
+        assert_eq!(read_save(&rotated_backup_path(&path, 0)).unwrap(), b"save 7");
+        assert_eq!(read_save(&rotated_backup_path(&path, 1)).unwrap(), b"save 6");
+        assert_eq!(read_save(&rotated_backup_path(&path, 2)).unwrap(), b"save 5");
+        assert_eq!(read_save(&rotated_backup_path(&path, 3)).unwrap(), b"save 4");
+        // Sixth backup is not kept: the last 5 previous saves stay.
+        assert_eq!(read_save(&rotated_backup_path(&path, 4)).unwrap(), b"save 3");
+        assert!(!path.with_file_name("player.json.bak.5").exists());
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn validated_read_falls_back_to_the_last_good_backup() {
+        let dir = test_dir("validated");
+        let path = dir.join("player.json");
+        write_save_rotating(&path, b"one").unwrap();
+        write_save_rotating(&path, b"two").unwrap();
+        write_save_rotating(&path, b"three").unwrap();
+        // Cut the main file in half.
+        fs::write(&path, b"thr").unwrap();
+        let validate = |bytes: &[u8]| bytes == b"one" || bytes == b"two" || bytes == b"three";
+        let (bytes, slot) = read_save_validated(&path, validate).unwrap();
+        assert_eq!(bytes, b"two");
+        assert_eq!(slot, 1, "the .bak slot holds the previous save");
+        // Every file bad: a clear error and nothing is changed.
+        fs::write(&path, b"").unwrap();
+        for slot in 0..MAX_ROTATED_SAVES {
+            fs::write(rotated_backup_path(&path, slot), b"").unwrap();
+        }
+        let err = read_save_validated(&path, validate).unwrap_err();
+        assert!(err.to_string().contains("could not read save") || err.to_string().contains("not valid"), "{err}");
+        assert_eq!(read_save(&path).unwrap(), b"");
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

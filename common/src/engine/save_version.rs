@@ -10,7 +10,7 @@ use crate::engine::save_io;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Current version of the save format.
 pub const CURRENT_SAVE_VERSION: u32 = 4;
@@ -263,6 +263,85 @@ impl SaveMigrator {
                 to: self.target,
             })
         }
+    }
+}
+
+/// What [`SaveMigrator::recover_file`] did to a save file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecoveryOutcome {
+    /// The main file was valid and current; nothing was written.
+    Current,
+    /// The main file was old and was migrated and written back.
+    Migrated { from: u32, to: u32 },
+    /// The main file was corrupt or missing and was rebuilt from a rotated
+    /// backup. `slot` is the backup slot used (1 is `.bak`).
+    RecoveredFromBackup {
+        slot: usize,
+        source: PathBuf,
+        log_line: String,
+    },
+}
+
+impl SaveMigrator {
+    /// Load a save through the rotating backups and repair the main file when
+    /// it is corrupt or missing.
+    ///
+    /// The main file is checked first, then `.bak`, `.bak.1` ... up to
+    /// [`save_io::MAX_ROTATED_SAVES`]. A valid save is migrated if it is old.
+    /// When the main file was bad, the repaired file is written without
+    /// touching the good backups, so broken data never replaces a good one.
+    pub fn recover_file(&self, path: &Path) -> Result<RecoveryOutcome, UpgradeError> {
+        let validate = |bytes: &[u8]| -> bool {
+            let Ok(text) = std::str::from_utf8(bytes) else {
+                return false;
+            };
+            let Ok(value) = serde_json::from_str::<Value>(text) else {
+                return false;
+            };
+            !value.is_null() && Self::checked_version_of(&value).is_ok()
+        };
+        let (bytes, slot) = save_io::read_save_validated(path, validate)
+            .map_err(|error| UpgradeError::Io(error.to_string()))?;
+        let text = String::from_utf8(bytes).map_err(|error| {
+            UpgradeError::Save(SaveError::Corrupt(format!(
+                "save is not UTF-8 text: {error}"
+            )))
+        })?;
+        let value: Value = serde_json::from_str(&text)
+            .map_err(|error| UpgradeError::Save(SaveError::Corrupt(error.to_string())))?;
+        let from = Self::checked_version_of(&value).map_err(UpgradeError::Save)?;
+        let migrated = self.migrate_value(&value).map_err(UpgradeError::Save)?;
+        let migrated_text = serde_json::to_string_pretty(&migrated)
+            .map_err(|error| UpgradeError::Save(SaveError::Format(error.to_string())))?;
+        if slot == 0 {
+            if from == self.target {
+                return Ok(RecoveryOutcome::Current);
+            }
+            save_io::write_save_atomic(path, migrated_text.as_bytes(), true)
+                .map_err(|error| UpgradeError::Io(error.to_string()))?;
+            return Ok(RecoveryOutcome::Migrated {
+                from,
+                to: self.target,
+            });
+        }
+        // Repair from a backup: do not overwrite the good backup with the
+        // broken main file.
+        save_io::write_save_atomic(path, migrated_text.as_bytes(), false)
+            .map_err(|error| UpgradeError::Io(error.to_string()))?;
+        let source = save_io::rotated_backup_path(path, slot - 1);
+        let log_line = format!(
+            "save recovered from backup: {} -> {} (slot {}, migrated from version {} to {})",
+            source.display(),
+            path.display(),
+            slot,
+            from,
+            self.target
+        );
+        Ok(RecoveryOutcome::RecoveredFromBackup {
+            slot,
+            source,
+            log_line,
+        })
     }
 }
 
@@ -646,6 +725,66 @@ mod tests {
         assert!(migrator.upgrade_file(&path).is_err());
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), good);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "not json at all");
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn truncated_save_recovers_from_the_previous_rotating_save() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("rotating_recover");
+        let save = |name: &str, coins: u32| SaveData {
+            player_name: name.into(),
+            schema: "amalgam".into(),
+            coins,
+            blocks_placed: 0,
+            content_revision: 0,
+        };
+        let older = migrator.save_json(&save("Older", 11)).unwrap();
+        let good = migrator.save_json(&save("Good", 22)).unwrap();
+        let newest = migrator.save_json(&save("Newest", 33)).unwrap();
+        save_io::write_save_rotating(&path, older.as_bytes()).unwrap();
+        save_io::write_save_rotating(&path, good.as_bytes()).unwrap();
+        let outcome = save_io::write_save_rotating(&path, newest.as_bytes()).unwrap();
+        assert!(outcome.log_line.unwrap().contains("save backup written:"));
+
+        // Cut the newest save in half, as a bad shutdown can do.
+        let cut = &newest.as_bytes()[..newest.len() / 2];
+        std::fs::write(&path, cut).unwrap();
+
+        let recovery = migrator.recover_file(&path).unwrap();
+        let slot = match &recovery {
+            RecoveryOutcome::RecoveredFromBackup { slot, log_line, .. } => {
+                assert!(log_line.contains("save recovered from backup:"), "{log_line}");
+                assert_eq!(slot, &1);
+                *slot
+            }
+            other => panic!("expected recovery from backup, got {other:?}"),
+        };
+        assert_eq!(slot, 1);
+        let repaired = std::fs::read_to_string(&path).unwrap();
+        let (loaded, source) = migrator.load_json::<SaveData>(&repaired).unwrap();
+        assert_eq!(source, CURRENT_SAVE_VERSION);
+        assert_eq!(loaded.player_name, "Good");
+        assert_eq!(loaded.coins, 22);
+        // The good backup was not replaced by the broken data.
+        assert_eq!(
+            std::fs::read_to_string(save_io::backup_path(&path)).unwrap(),
+            good
+        );
+        // A second recovery now sees a valid main file and changes nothing.
+        assert_eq!(migrator.recover_file(&path).unwrap(), RecoveryOutcome::Current);
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn recovery_with_no_good_backup_leaves_files_alone() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("no_good_backup");
+        std::fs::write(&path, "{ cut off").unwrap();
+        let err = migrator.recover_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Io(_)), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ cut off");
+        assert!(!save_io::backup_path(&path).exists());
         std::fs::remove_dir_all(path.parent().unwrap()).ok();
     }
 

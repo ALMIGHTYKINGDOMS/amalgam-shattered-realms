@@ -385,9 +385,13 @@ impl TerrainPersistence {
                 ))
             })?
             .into_bytes();
-        // Atomic temp-file write plus a copy of the last manifest as
-        // `world.ron.bak` so a bad migration can be undone.
-        save_io::write_save_atomic(path, &bytes, true)
+        // Atomic temp-file write plus rotating backups (`world.ron.bak`,
+        // `.bak.1` ... `.bak.4`) so a bad save or migration can be undone.
+        let outcome = save_io::write_save_rotating(path, &bytes)?;
+        if let Some(line) = outcome.log_line {
+            info!("{line}");
+        }
+        Ok(())
     }
 
     fn import_legacy_chunks(root: &Path, world_path: &Path) -> io::Result<()> {
