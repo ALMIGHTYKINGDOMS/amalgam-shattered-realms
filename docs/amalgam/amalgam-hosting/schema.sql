@@ -15,6 +15,9 @@ create table if not exists public.amalgam_servers (
   status text not null default 'awaiting_payment',
   pingcore_deployment_id bigint,
   pingcore_server_id bigint,
+  payment_status text not null default 'unpaid',
+  pingcore_user_id bigint,
+  pingcore_order_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -26,3 +29,34 @@ grant all on public.amalgam_servers to service_role;
 drop policy if exists amalgam_servers_select_own on public.amalgam_servers;
 create policy amalgam_servers_select_own on public.amalgam_servers
   for select to authenticated using (auth.uid() = user_id);
+
+-- One PingCore customer per Amalgam account. Written by the Worker only.
+create table if not exists public.amalgam_customers (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  pingcore_user_id bigint,
+  created_at timestamptz not null default now()
+);
+alter table public.amalgam_customers enable row level security;
+revoke all on public.amalgam_customers from anon, authenticated;
+grant all on public.amalgam_customers to service_role;
+
+-- Per-server activity log (who did what and when). Players read their own.
+create table if not exists public.amalgam_events (
+  id bigserial primary key,
+  server_id uuid not null references public.amalgam_servers(id) on delete cascade,
+  user_id uuid,
+  actor_email text,
+  action text not null,
+  detail text,
+  created_at timestamptz not null default now()
+);
+alter table public.amalgam_events enable row level security;
+revoke all on public.amalgam_events from anon, authenticated;
+grant select on public.amalgam_events to authenticated;
+grant all on public.amalgam_events to service_role;
+drop policy if exists amalgam_events_select_own on public.amalgam_events;
+create policy amalgam_events_select_own on public.amalgam_events
+  for select to authenticated using (
+    exists (select 1 from public.amalgam_servers s where s.id = amalgam_events.server_id and s.user_id = auth.uid())
+  );

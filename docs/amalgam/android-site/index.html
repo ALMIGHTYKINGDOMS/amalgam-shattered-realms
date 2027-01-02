@@ -4,60 +4,77 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Amalgam: The Shattered Realms</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,"Segoe UI",sans-serif;color:#f1e9d8;background:#0e1118 radial-gradient(900px 500px at 80% -10%,#4a3a9e88,transparent 60%);display:flex;justify-content:center;padding:28px 16px 48px}
-main{width:100%;max-width:680px}h1{font-size:clamp(1.8rem,7vw,2.8rem);line-height:1.05;margin:0 0 8px}h1 span{display:block;color:#b9a8ff;font-size:.58em;margin-top:6px}.lead{color:#c8c0b0;line-height:1.5;margin:0 0 22px}
-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;max-width:680px;margin:0 auto 20px}
-nav .brand{font-weight:800;color:#fff;margin-right:auto;text-decoration:none}
-nav a.item{text-decoration:none;color:#c8c0b0;padding:8px 12px;border-radius:10px;border:1px solid transparent}
-nav a.item:hover{color:#fff;border-color:#b9a8ff48}
-nav a.item.on{color:#fff;background:#161a26e0;border-color:#b9a8ff48}
-.card{background:#161a26e0;border:1px solid #b9a8ff48;border-radius:18px;padding:22px;box-shadow:0 18px 50px #0006}
-.download{display:flex;align-items:center;justify-content:center;min-height:64px;padding:16px 20px;border-radius:14px;background:linear-gradient(180deg,#9d86ff,#6f55e8);color:#fff;font-size:1.18rem;font-weight:700;text-align:center;text-decoration:none;border:1px solid #ffffff40;box-shadow:0 10px 24px #6f55e859}
-.download:active{transform:translateY(1px)}.meta{text-align:center;color:#c8c0b0;font-size:.95rem;line-height:1.55;margin:12px 0 0}.meta strong{color:#f1e9d8}
-h2{font-size:1.08rem;margin:24px 0 10px;color:#fff}ol{margin:0;padding-left:1.3rem;line-height:1.6}li{margin-bottom:8px}
-.note{margin-top:18px;padding:12px 14px;border-radius:12px;background:#ffd27814;border:1px solid #ffd27838;color:#ead9b5;font-size:.92rem;line-height:1.5}
-.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.links a{flex:1 1 200px;text-align:center;padding:13px 14px;border-radius:12px;border:1px solid #b9a8ff48;background:#0e1118;color:#e6dfd0;text-decoration:none;font-weight:600}
-.links a:hover{border-color:#b9a8ff}
-footer{margin-top:22px;text-align:center;color:#a9a090}footer strong{color:#f1e9d8}code{word-break:break-all;font-size:.8rem;color:#c8c0b0}
-</style>
+<meta name="description" content="Amalgam: The Shattered Realms - a voxel action-adventure RPG. Download the Android build and host an official server.">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<main>
-<nav>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main">
 <a class="brand" href="./">Amalgam</a>
 <a class="item on" href="./">Home</a>
 <a class="item" href="plans.html">Server Plans</a>
 <a class="item" href="panel.html">Server Panel</a>
 </nav>
-<h1>Amalgam: The Shattered Realms <span>Android phone build 0.1.1</span></h1>
-<p class="lead">First phone build. Touch controls and singleplayer only. A good Wi-Fi connection helps.</p>
-<div class="card">
-<a class="download" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s1/app-release.apk" rel="noopener">Download Amalgam for Android</a>
-<p class="meta">APK size: <strong>515 MiB</strong> (539,307,654 bytes)<br>Version 0.1.1 · Android 8.0+ · arm64</p>
-<h2>What to try on the phone</h2>
-<ol>
-<li>Open the app. Wait for the first-run asset extraction. It takes a while and needs free storage.</li>
-<li>Tap through the menus and start a singleplayer world.</li>
-<li>Try the left stick to move and drag the right side to look.</li>
-<li>Try the buttons: ATK, JMP, USE, SLOT and MENU.</li>
-<li>Check that menu taps work.</li>
-<li>Check the sound after a phone call or after switching apps.</li>
-<li>Pause and resume. Check that the saved world and character come back.</li>
-</ol>
-<p class="note">Singleplayer only. Server login and online play are not set up yet. The APK is large, so start the download on Wi-Fi and keep the screen on if the browser stops.</p>
-<p class="meta">sha256: <code>2d9f8b3dbe14704cdba2ef55b92d385e0723754ad6fd1cf09ff52f89a03b9cc0</code></p>
+<main id="main" class="wrap">
+<section class="hero" id="hero" aria-label="Amalgam gameplay">
+  <div id="frames" aria-hidden="true"></div>
+  <video id="heroVideo" muted loop playsinline autoplay preload="metadata" poster="assets/hero-poster.jpg" aria-label="Amalgam gameplay clip"></video>
+  <div class="shade"></div>
+  <span class="badge">Amalgam engine · Android build 0.1.1</span>
+  <div class="copy">
+    <h1>Amalgam: The Shattered Realms <span>A world forged from what broke.</span></h1>
+    <p>Voxel action-adventure RPG. Every realm fell. Something new is taking shape.</p>
+  </div>
+</section>
+
+<div class="card motion">
+  <a class="btn" style="width:100%;min-height:58px;font-size:1.08rem" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s1/app-release.apk" rel="noopener">Download Amalgam for Android (515 MiB)</a>
+  <p class="meta" style="text-align:center">Version 0.1.1 · Android 8.0+ · arm64 · sha256 <code>2d9f8b3dbe14704cdba2ef55b92d385e0723754ad6fd1cf09ff52f89a03b9cc0</code></p>
+  <p class="meta">First phone build: touch controls and singleplayer only. A good Wi-Fi connection helps. Tap through the menus, start a singleplayer world, use the left stick to move, drag the right side to look, and try ATK, JMP, USE, SLOT and MENU. Pause and resume to check your saved world and character come back.</p>
+  <p class="note">Singleplayer only. Server login and online play are not set up yet. The APK is large, so start the download on Wi-Fi and keep the screen on if the browser stops.</p>
 </div>
-<div class="card">
-<h2>Play online with an Amalgam server</h2>
-<p class="meta" style="text-align:left">Pick a server plan, sign in with your Amalgam account on this site, and manage your own server from the panel. No other account is needed. Online play is still in setup.</p>
-<div class="links">
-<a href="plans.html">See server plans</a>
-<a href="panel.html">Open the server panel</a>
-</div>
+
+<div class="card motion">
+  <h2 class="h2">Play online with an Amalgam server</h2>
+  <p class="meta">Pick a server plan, sign in with your Amalgam account on this site, and manage your own server from the panel. No other account is needed. Online play is still in setup.</p>
+  <div class="row">
+    <a class="btn" href="plans.html">See server plans</a>
+    <a class="btn ghost" href="panel.html">Open the server panel</a>
+  </div>
 </div>
 <footer>Made by <strong>CommanderDavid</strong></footer>
 </main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var C = window.AMALGAM_CONFIG, H = C.hero;
+  var box = document.getElementById("frames");
+  var video = document.getElementById("heroVideo");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var slow = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ""));
+  // Build the motion fallback from real game frames.
+  if (!slow) {
+    H.frames.forEach(function (src, i) {
+      var img = document.createElement("img");
+      img.className = "frame"; img.src = src; img.alt = ""; img.decoding = "async";
+      img.style.setProperty("--i", i); img.style.setProperty("--n", H.frames.length);
+      box.appendChild(img);
+    });
+  } else {
+    var img = document.createElement("img");
+    img.className = "frame"; img.src = H.poster; img.alt = "";
+    img.style.animation = "none"; img.style.opacity = "1";
+    box.appendChild(img);
+  }
+  if (reduce || slow) { video.remove(); return; }
+  // Use the clip when assets/hero.mp4 exists. Otherwise the frame motion stays.
+  video.addEventListener("canplay", function () { video.classList.add("on"); box.style.opacity = "0"; }, { once: true });
+  video.addEventListener("error", function () { video.remove(); }, { once: true });
+  video.src = H.video;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) video.pause(); else video.play().catch(function () {});
+  });
+})();
+</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Amalgam hosting API worker.
-// Holds the PingCore owner key and the Supabase service key as Cloudflare secrets.
-// Never returns either key to the browser, never logs them.
+// Holds the PingCore workspace key and the Supabase service key as Cloudflare secrets.
+// Keys never reach a browser, are never logged, and raw upstream errors are never sent to players.
 
 const SUPABASE_URL = "https://zpmxxokungnfoxzhkvbj.supabase.co";
 const SUPABASE_ANON = "sb_publishable_9odk1Gwb78s03aq1m7UaUQ_Ej18Mu0C";
@@ -16,168 +16,142 @@ const PLANS = {
 };
 
 const LOCATIONS = {
-  20: "US - East - New York",
-  22: "Europe - Amsterdam",
-  23: "US - West - Los Angeles",
-  25: "US - Central - Dallas",
-  26: "UK - London",
-  27: "Europe - Frankfurt",
-  24: "Asia - Singapore",
-  29: "Brazil - Sao Paulo",
-  32: "Australia - Sydney",
+  20: "US - East - New York", 22: "Europe - Amsterdam", 23: "US - West - Los Angeles",
+  25: "US - Central - Dallas", 26: "UK - London", 27: "Europe - Frankfurt",
+  24: "Asia - Singapore", 29: "Brazil - Sao Paulo", 32: "Australia - Sydney",
 };
-
-const ACTIVE_STATUSES = new Set(["provisioning", "active", "stopped"]);
+const ACTIVE_STATUSES = new Set(["provisioning", "active", "stopped", "running", "starting", "stopping"]);
+const SECRET_FIELDS = ["user_id", "pingcore_user_id", "pingcore_server_id", "pingcore_deployment_id", "pingcore_order_id", "payment_status"];
 
 function cors(req) {
   const origin = req.headers.get("Origin") || "";
   const ok =
     origin === "https://amalgam-shattered-realms.pages.dev" ||
     /^https:\/\/[a-z0-9-]+\.amalgam-shattered-realms\.pages\.dev$/.test(origin) ||
-    origin === "http://localhost:8788" ||
-    origin === "http://127.0.0.1:8788";
-  const h = {
-    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type",
-    Vary: "Origin",
-  };
+    origin === "http://localhost:8788" || origin === "http://127.0.0.1:8788";
+  const h = { "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Authorization,Content-Type", Vary: "Origin" };
   if (ok) h["Access-Control-Allow-Origin"] = origin;
   return h;
 }
-
-function json(data, status = 200, req) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(req ? cors(req) : {}) },
-  });
+function json(data, status, req) {
+  return new Response(JSON.stringify(data), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(req ? cors(req) : {}) } });
+}
+function fail(message, status, req, extra) {
+  return json({ ok: false, error: message, ...(extra || {}) }, status || 400, req);
 }
 
-function fail(message, status = 400, req, extra = {}) {
-  return json({ ok: false, error: message, ...extra }, status, req);
+async function sb(path, opts) {
+  const o = opts || {};
+  const k = o.service ? globalThis.__workerEnv.SUPABASE_SERVICE_ROLE_KEY : SUPABASE_ANON;
+  const headers = { apikey: k, Authorization: `Bearer ${k}`, "Content-Type": "application/json", ...(o.headers || {}) };
+  return fetch(SUPABASE_URL + path, { method: o.method || "GET", headers, body: o.body });
 }
-
-async function sb(path, opts = {}, key) {
-  const k = key || (opts.service ? globalThis.__workerEnv.SUPABASE_SERVICE_ROLE_KEY : SUPABASE_ANON);
-  const headers = { apikey: k, Authorization: `Bearer ${k}`, "Content-Type": "application/json", ...(opts.headers || {}) };
-  delete opts.service;
-  return fetch(SUPABASE_URL + path, { ...opts, headers });
-}
-
 async function currentUser(req) {
   const auth = req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return null;
-  const token = auth.slice(7);
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${token}` } });
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON, Authorization: auth } });
   if (!r.ok) return null;
   const u = await r.json();
   return u && u.id ? u : null;
 }
-
 function isAdmin(user, env) {
   const list = (env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   return !!user.email && list.includes(user.email.toLowerCase());
 }
 
-async function pc(env, path, method = "GET", body) {
-  if (!env.PINGCORE_API_KEY) {
-    const e = new Error("hosting_not_configured");
-    e.code = "hosting_not_configured";
-    throw e;
-  }
+async function pc(env, path, method, body) {
+  if (!env.PINGCORE_API_KEY) { const e = new Error("no_key"); e.code = "not_configured"; throw e; }
   const r = await fetch(PINGCORE_BASE + path, {
-    method,
+    method: method || "GET",
     headers: { Authorization: `Bearer ${env.PINGCORE_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
   try { data = await r.json(); } catch (_) { /* not json */ }
-  if (!r.ok) {
-    const msg = (data && (data.message || data.error)) || `PingCore answered ${r.status}`;
-    const e = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
-    e.status = r.status;
-    throw e;
-  }
+  if (!r.ok) { const e = new Error("upstream"); e.code = r.status === 403 || r.status === 401 ? "forbidden" : r.status === 404 ? "missing" : "upstream"; e.status = r.status; throw e; }
   return data;
+}
+function safeReason(code) {
+  return code === "no_key" || code === "not_configured" ? "Hosting is not connected yet." :
+    code === "forbidden" ? "The hosting key does not allow this action." :
+    code === "missing" ? "This server is not on the host." : "The host did not answer. Try again.";
 }
 
 function extractPlayers(status) {
   const resp = status && status.pingQueryStatus && status.pingQueryStatus.response;
   if (!resp) return null;
   const seen = new Set();
-  function scan(v, depth) {
-    if (depth > 4 || v == null) return null;
+  function scan(v, d) {
+    if (d > 4 || v == null) return null;
     if (typeof v === "number") return v;
-    if (typeof v === "string") {
-      const m = v.match(/^\s*(\d{1,4})\s*\/\s*\d{1,4}\s*$/);
-      return m ? Number(m[1]) : null;
-    }
+    if (typeof v === "string") { const m = v.match(/^\s*(\d{1,4})\s*\/\s*\d{1,4}\s*$/); return m ? Number(m[1]) : null; }
     if (typeof v === "object") {
-      if (seen.has(v)) return null;
-      seen.add(v);
-      for (const k of Object.keys(v)) {
-        if (/^(players|players_?online|numplayers|player_?count|currentplayers|clients)$/i.test(k)) {
-          const n = scan(v[k], depth + 1);
-          if (n != null) return n;
-        }
-      }
-      for (const k of Object.keys(v)) {
-        const n = scan(v[k], depth + 1);
-        if (n != null) return n;
-      }
+      if (seen.has(v)) return null; seen.add(v);
+      for (const k of Object.keys(v)) if (/^(players|players_?online|numplayers|player_?count|currentplayers|clients)$/i.test(k)) { const n = scan(v[k], d + 1); if (n != null) return n; }
+      for (const k of Object.keys(v)) { const n = scan(v[k], d + 1); if (n != null) return n; }
     }
     return null;
   }
   const n = scan(resp, 0);
   return Number.isFinite(n) ? n : null;
 }
+function extractMemoryMb(tel) {
+  // Best effort: look for a memory usage field in bytes.
+  if (!tel) return null;
+  const seen = new Set();
+  function scan(v, d, keyHint) {
+    if (d > 5 || v == null) return null;
+    if (typeof v === "number" && keyHint && /mem(ory)?.*(usage|used|rss|total)/i.test(keyHint) && v > 100000) return Math.round(v / 1048576);
+    if (typeof v === "object") {
+      if (seen.has(v)) return null; seen.add(v);
+      for (const k of Object.keys(v)) { const n = scan(v[k], d + 1, k); if (n != null) return n; }
+    }
+    return null;
+  }
+  return scan(tel, 0, "");
+}
 
 async function listOwn(env, user) {
   const r = await sb(`/rest/v1/amalgam_servers?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`, { service: true });
-  if (!r.ok) throw new Error("Could not read servers");
+  if (!r.ok) throw new Error("read");
   return r.json();
 }
-
 async function getRow(env, id) {
   const r = await sb(`/rest/v1/amalgam_servers?id=eq.${encodeURIComponent(id)}`, { service: true });
   if (!r.ok) return null;
-  const rows = await r.json();
-  return rows[0] || null;
+  return (await r.json())[0] || null;
 }
-
 async function updateRow(env, id, patch) {
-  const r = await sb(`/rest/v1/amalgam_servers?id=eq.${encodeURIComponent(id)}`, {
-    service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
-  });
+  const r = await sb(`/rest/v1/amalgam_servers?id=eq.${encodeURIComponent(id)}`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }) });
   if (!r.ok) return null;
+  return (await r.json())[0] || null;
+}
+async function addEvent(env, row, user, action, detail) {
+  try {
+    await sb(`/rest/v1/amalgam_events`, { service: true, method: "POST", body: JSON.stringify({ server_id: row.id, user_id: row.user_id, actor_email: (user && user.email) || null, action, detail: detail || null }) });
+  } catch (_) { /* event log is best effort */ }
+}
+async function eventsFor(env, serverId, limit) {
+  const r = await sb(`/rest/v1/amalgam_events?server_id=eq.${encodeURIComponent(serverId)}&order=created_at.desc&limit=${limit || 12}`, { service: true });
+  if (!r.ok) return [];
   const rows = await r.json();
-  return rows[0] || null;
+  return rows.map((e) => ({ action: e.action, detail: e.detail || null, at: e.created_at, actor: e.actor_email || "player" }));
 }
 
-// Resolve a provisioning deployment to its game server id and enrich with live data.
-async function enrich(env, row) {
+async function enrich(env, row, opts) {
+  const withExtra = !opts || opts.extra !== false;
   const out = {
-    id: row.id,
-    name: row.name,
-    planId: row.plan_id,
+    id: row.id, name: row.name, planId: row.plan_id,
     planName: (PLANS[row.plan_id] && PLANS[row.plan_id].name) || row.plan_id,
-    memoryMb: row.memory_mb,
-    cpuMillicores: row.cpu_millicores,
-    maxPlayers: row.max_players,
-    locationId: row.location_id,
-    locationName: row.location_name,
-    hourlyUsd: Number(row.hourly_usd),
-    monthlyUsd: Number(row.monthly_usd),
-    status: row.status,
-    live: false,
-    running: null,
-    address: null,
-    playersOnline: null,
-    createdAt: row.created_at,
-    ownerEmail: row.owner_email || null,
+    memoryMb: row.memory_mb, cpuMillicores: row.cpu_millicores, maxPlayers: row.max_players,
+    locationId: row.location_id, locationName: row.location_name,
+    hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd),
+    status: row.status, paymentStatus: row.payment_status || "unpaid",
+    live: false, running: null, address: null, playersOnline: null, memoryUsedMb: null,
+    uptimeSeconds: null, createdAt: row.created_at, ownerEmail: row.owner_email || null,
   };
   const hasKey = !!env.PINGCORE_API_KEY;
   let serverId = row.pingcore_server_id;
-  let statusNote = null;
   if (hasKey && !serverId && row.pingcore_deployment_id) {
     try {
       const d = await pc(env, `/brand/servers/deployments/${row.pingcore_deployment_id}`);
@@ -185,84 +159,149 @@ async function enrich(env, row) {
       const s = dep && Array.isArray(dep.servers) && dep.servers[0];
       if (s && s.gameServerId) {
         serverId = s.gameServerId;
-        await updateRow(env, row.id, { pingcore_server_id: serverId, status: dep.status === "active" ? "active" : row.status });
-        out.status = dep.status === "active" ? "active" : row.status;
-      } else if (dep && dep.status === "failed") {
-        await updateRow(env, row.id, { status: "failed" });
-        out.status = "failed";
-      }
-    } catch (e) { statusNote = "PingCore did not answer the deployment check."; }
+        const st = dep.status === "active" ? "active" : row.status;
+        await updateRow(env, row.id, { pingcore_server_id: serverId, status: st });
+        out.status = st;
+      } else if (dep && dep.status === "failed") { await updateRow(env, row.id, { status: "error" }); out.status = "error"; }
+    } catch (e) { out.note = "Could not check the host. Try again."; }
   }
   if (hasKey && serverId) {
     try {
-      const [sRes, stRes] = await Promise.all([
-        pc(env, `/gameservers/${serverId}`),
-        pc(env, `/gameservers/${serverId}/context/status`),
-      ]);
-      const srv = (sRes && sRes.data && sRes.data.server) || {};
-      const ctx = (stRes && stRes.data && stRes.data.context) || {};
+      const jobs = [pc(env, `/gameservers/${serverId}`), pc(env, `/gameservers/${serverId}/context/status`)];
+      if (withExtra) jobs.push(pc(env, `/gameservers/${serverId}/telemetry`).catch(() => null));
+      const res = await Promise.all(jobs);
+      const srv = (res[0] && res[0].data && res[0].data.server) || {};
+      const ctx = (res[1] && res[1].data && res[1].data.context) || {};
       const conn = srv.connection || {};
       out.address = conn.connectAddress || (conn.ip && conn.gamePort ? `${conn.ip}:${conn.gamePort}` : null);
       out.running = ctx.processStatus ? ctx.processStatus.status === "running" : null;
       out.status = out.running === true ? "running" : out.running === false ? "stopped" : out.status;
       out.playersOnline = extractPlayers(ctx);
       out.maxPlayers = srv.players || out.maxPlayers;
+      out.memoryUsedMb = withExtra ? extractMemoryMb(res[2]) : null;
       out.live = true;
-    } catch (e) {
-      statusNote = "PingCore did not answer the live status check.";
-      out.live = false;
-    }
+    } catch (e) { out.note = "Live status is not ready. Retrying soon."; out.live = false; }
   } else if (!hasKey) {
-    statusNote = "Hosting is not connected yet.";
+    out.note = "Hosting is not connected yet.";
   }
-  if (statusNote) out.note = statusNote;
+  if (out.status === "failed") out.status = "error";
+  // Uptime and short-lived starting/stopping states from our own events.
+  const evs = await eventsFor(env, row.id, 8);
+  if (evs.length && out.status !== "awaiting_payment") {
+    const last = evs.find((e) => ["start", "restart", "stop"].includes(e.action));
+    if (last) {
+      const age = (Date.now() - new Date(last.at).getTime()) / 1000;
+      if (age < 45) {
+        if (last.action === "stop" && out.status !== "stopped") out.status = "stopping";
+        if ((last.action === "start" || last.action === "restart") && out.status !== "running" && out.status !== "stopped") out.status = "starting";
+      }
+      if (out.running === true && (last.action === "start" || last.action === "restart")) out.uptimeSeconds = Math.max(0, Math.floor(age));
+      const first = evs.filter((e) => (e.action === "start" || e.action === "restart") && new Date(e.at).getTime() <= Date.now());
+      if (out.running === true && first.length) {
+        const latestStart = Math.max(...first.map((e) => new Date(e.at).getTime()));
+        out.uptimeSeconds = Math.max(0, Math.floor((Date.now() - latestStart) / 1000));
+      }
+    }
+  }
+  if (!out.address && !out.running && out.status === "active") out.status = "offline";
+  if (opts && opts.events) out.events = evs;
   return out;
 }
 
-function findPlan(id) {
-  return Object.prototype.hasOwnProperty.call(PLANS, id) ? PLANS[id] : null;
+function findPlan(id) { return Object.prototype.hasOwnProperty.call(PLANS, id) ? PLANS[id] : null; }
+
+// Create or find the PingCore customer for an Amalgam account. Uses documented /brand/users endpoints.
+async function ensureCustomer(env, user) {
+  const r = await sb(`/rest/v1/amalgam_customers?user_id=eq.${encodeURIComponent(user.id)}`, { service: true });
+  let link = r.ok ? (await r.json())[0] : null;
+  if (link && link.pingcore_user_id) return link;
+  if (!env.PINGCORE_API_KEY) return null;
+  try {
+    let id = null;
+    const found = await pc(env, `/brand/users?search=${encodeURIComponent(user.email || "")}&length=10`);
+    const users = (found && found.data && (found.data.users || found.data.result || found.data)) || [];
+    if (Array.isArray(users)) {
+      const hit = users.find((u) => u && (u.email || "").toLowerCase() === (user.email || "").toLowerCase());
+      if (hit) id = hit.id || hit.userId || hit.brandUserId;
+    }
+    if (!id) {
+      const created = await pc(env, `/brand/users`, "POST", { email: user.email });
+      const u = (created && (created.data && (created.data.user || created.data) || created)) || {};
+      id = u.id || u.userId || u.brandUserId || null;
+    }
+    if (!id) return null;
+    const saved = await sb(`/rest/v1/amalgam_customers`, { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ user_id: user.id, email: user.email || null, pingcore_user_id: id }) });
+    link = saved.ok ? (await saved.json())[0] : { user_id: user.id, pingcore_user_id: id };
+    return link;
+  } catch (e) { return null; }
+}
+
+// Storefront checkout: PingCore permission brand.storefront.checkout.
+// The public PingCore API reference and docs do not list the storefront endpoint path,
+// so the path is a Worker var (PINGCORE_STOREFRONT_CHECKOUT_PATH). Without it we stop
+// and say so; no payment is ever faked.
+async function startCheckout(env, user, plan, order, body) {
+  if (!env.PINGCORE_API_KEY) return { available: false, reason: "Hosting is not connected yet." };
+  const link = await ensureCustomer(env, user);
+  if (!link || !link.pingcore_user_id) {
+    return { available: false, reason: "Could not make the customer account on the host. Check the key permission Create customer accounts (brand.users.create) and Allow User Registration in PingCore Settings." };
+  }
+  const path = (env.PINGCORE_STOREFRONT_CHECKOUT_PATH || "").trim();
+  if (!path) {
+    return { available: false, reason: "Checkout is not switched on yet. The site owner must add the storefront checkout endpoint (PingCore permission brand.storefront.checkout) and turn on Stripe in PingCore." };
+  }
+  try {
+    const res = await pc(env, path, "POST", {
+      userId: link.pingcore_user_id, email: user.email, gameId: GAME_ID,
+      memoryMb: plan.memoryMb, players: plan.maxPlayers, planId: plan.id,
+      currency: body.currency || "USD", promoCode: body.promoCode || undefined,
+      returnUrl: "https://amalgam-shattered-realms.pages.dev/panel?paid=1&order=" + order.id,
+      cancelUrl: "https://amalgam-shattered-realms.pages.dev/plans?cancelled=1",
+    });
+    const d = (res && (res.data || res)) || {};
+    const url = d.checkoutUrl || d.url || d.redirectUrl || d.checkout_url || null;
+    const orderId = d.orderId || d.id || null;
+    if (!url) return { available: false, reason: "The host did not return a checkout page. Try again later." };
+    if (orderId) await updateRow(env, order.id, { pingcore_order_id: String(orderId), pingcore_user_id: link.pingcore_user_id });
+    return { available: true, url, orderId: orderId ? String(orderId) : null };
+  } catch (e) {
+    if (e.code === "forbidden") return { available: false, reason: "The hosting key lacks the Sell through your own website permission (brand.storefront.checkout)." };
+    if (e.code === "missing") return { available: false, reason: "Checkout is not switched on yet. Turn on the storefront checkout endpoint in PingCore." };
+    return { available: false, reason: "Checkout did not answer. Try again later." };
+  }
 }
 
 async function handle(req, env) {
   const url = new URL(req.url);
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const method = req.method;
-
   if (method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
-
-  if (p === "/api/health") {
-    return json({ ok: true, pingcoreConfigured: !!env.PINGCORE_API_KEY, supabaseConfigured: !!env.SUPABASE_SERVICE_ROLE_KEY, gameId: GAME_ID }, 200, req);
-  }
+  if (p === "/api/health") return json({ ok: true, pingcoreConfigured: !!env.PINGCORE_API_KEY, supabaseConfigured: !!env.SUPABASE_SERVICE_ROLE_KEY, storefrontPathSet: !!env.PINGCORE_STOREFRONT_CHECKOUT_PATH, gameId: GAME_ID }, 200, req);
 
   const user = await currentUser(req);
   if (!user) return fail("Sign in with your Amalgam account first.", 401, req);
 
-  if (p === "/api/me") {
-    return json({ ok: true, user: { id: user.id, email: user.email }, isAdmin: isAdmin(user, env) }, 200, req);
-  }
+  if (p === "/api/me") return json({ ok: true, user: { id: user.id, email: user.email }, isAdmin: isAdmin(user, env) }, 200, req);
 
   if (p === "/api/servers" && method === "GET") {
     const rows = await listOwn(env, user);
     const servers = [];
-    for (const row of rows) servers.push(await enrich(env, row));
-    return json({ ok: true, servers, hostingReady: !!env.PINGCORE_API_KEY, limits: WORKSPACE_LIMITS }, 200, req);
+    for (const row of rows) servers.push(await enrich(env, row, { events: false }));
+    return json({ ok: true, servers, hostingReady: !!env.PINGCORE_API_KEY, limits: WORKSPACE_LIMITS, serverTime: new Date().toISOString() }, 200, req);
   }
 
   if (p === "/api/orders" && method === "POST") {
     let body = {};
-    try { body = await req.json(); } catch (_) { return fail("Invalid request body.", 400, req); }
+    try { body = await req.json(); } catch (_) { return fail("Invalid request.", 400, req); }
     const plan = findPlan(String(body.planId || ""));
     if (!plan) return fail("Pick a valid plan.", 400, req);
     const locId = Number(body.locationId);
     if (!Object.prototype.hasOwnProperty.call(LOCATIONS, String(locId))) return fail("Pick a valid server location.", 400, req);
     const name = String(body.name || "").trim().slice(0, 40);
     if (name.length < 2) return fail("Give the server a name of 2 to 40 characters.", 400, req);
-
     const rows = await listOwn(env, user);
-    const active = rows.filter((r) => r.status !== "cancelled" && r.status !== "failed");
-    if (active.length >= WORKSPACE_LIMITS.servers) {
-      return fail(`The current hosting plan allows ${WORKSPACE_LIMITS.servers} servers per player.`, 409, req);
-    }
+    const active = rows.filter((r) => !["cancelled", "error"].includes(r.status));
+    if (active.length >= WORKSPACE_LIMITS.servers) return fail(`Your hosting allows ${WORKSPACE_LIMITS.servers} servers per player.`, 409, req);
 
     const insert = await sb(`/rest/v1/amalgam_servers`, {
       service: true, method: "POST", headers: { Prefer: "return=representation" },
@@ -275,46 +314,42 @@ async function handle(req, env) {
     });
     if (!insert.ok) return fail("Could not save the order.", 500, req);
     const row = (await insert.json())[0];
+    await addEvent(env, row, user, "order", `${plan.name} plan, ${LOCATIONS[String(locId)]}`);
+    const checkout = await startCheckout(env, user, plan, row, body);
+    if (checkout.available && checkout.orderId) await addEvent(env, row, user, "checkout", "Checkout page opened");
     return json({
       ok: true,
       order: { id: row.id, name: row.name, planId: row.plan_id, status: row.status, hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd), locationName: row.location_name },
-      payment: "Payment is not open yet.",
-      costNote: `Cost so far is a quote: $${Number(plan.hourlyUsd).toFixed(2)} per hour or $${Number(plan.monthlyUsd).toFixed(2)} per month. No money was taken.`,
+      checkout,
+      costNote: `Quote: $${Number(plan.hourlyUsd).toFixed(2)} per hour or $${Number(plan.monthlyUsd).toFixed(2)} per month.`,
     }, 201, req);
   }
 
-  const mServer = p.match(/^\/api\/servers\/([0-9a-f-]{36})(?:\/(start|stop|restart|logs))?$/);
+  const mServer = p.match(/^\/api\/servers\/([0-9a-f-]{36})(?:\/(start|stop|restart|logs|events))?$/);
   if (mServer) {
     const row = await getRow(env, mServer[1]);
-    if (!row) return fail("Server not found.", 404, req);
-    if (row.user_id !== user.id) return fail("Server not found.", 404, req);
+    if (!row || row.user_id !== user.id) return fail("Server not found.", 404, req);
     const action = mServer[2];
-
-    if (!action && method === "GET") {
-      return json({ ok: true, server: await enrich(env, row) }, 200, req);
-    }
+    if (!action && method === "GET") return json({ ok: true, server: await enrich(env, row, { events: true }) }, 200, req);
+    if (action === "events" && method === "GET") return json({ ok: true, events: await eventsFor(env, row.id, 25) }, 200, req);
     if (action === "logs" && method === "GET") {
-      if (!row.pingcore_server_id) return fail("This server is not running yet. Its log starts when the server is created.", 409, req);
-      if (!env.PINGCORE_API_KEY) return fail("Hosting is not connected yet.", 503, req, { code: "hosting_not_configured" });
+      if (!row.pingcore_server_id) return fail("This server is not created yet. Its log starts when it is created.", 409, req);
+      if (!env.PINGCORE_API_KEY) return fail("Hosting is not connected yet.", 503, req);
       try {
         const r = await pc(env, `/gameservers/${row.pingcore_server_id}/console/logs`);
-        const logs = Array.isArray(r && r.logs) ? r.logs.slice(-200) : [];
+        const logs = Array.isArray(r && r.logs) ? r.logs.slice(-300).map((l) => ({ timestamp: l.timestamp || "", level: l.level || "", message: String(l.message || "").slice(0, 500) })) : [];
         return json({ ok: true, logs }, 200, req);
-      } catch (e) {
-        return fail("Could not read the console log: " + e.message, e.status || 502, req);
-      }
+      } catch (e) { return fail(safeReason(e.code), e.status === 409 ? 409 : 502, req); }
     }
     if (action === "start" || action === "restart" || action === "stop") {
-      if (!row.pingcore_server_id) return fail("This server is not created yet. An admin must create it first.", 409, req);
-      if (!env.PINGCORE_API_KEY) return fail("Hosting is not connected yet.", 503, req, { code: "hosting_not_configured" });
+      if (!row.pingcore_server_id) return fail("This server is not created yet. It starts when the site owner creates it.", 409, req);
+      if (!env.PINGCORE_API_KEY) return fail("Hosting is not connected yet.", 503, req);
       try {
-        // PingCore starts a stopped server with the restart action.
         const path = action === "stop" ? `/gameservers/${row.pingcore_server_id}/actions/stop` : `/gameservers/${row.pingcore_server_id}/actions/restart`;
-        const r = await pc(env, path, "POST", {});
-        return json({ ok: true, action, result: (r && (r.data || r.message)) || "Sent to the server." }, 200, req);
-      } catch (e) {
-        return fail("Hosting did not accept the action: " + e.message, e.status || 502, req);
-      }
+        await pc(env, path, "POST", {});
+        await addEvent(env, row, user, action, action === "start" ? "Start sent" : action === "stop" ? "Stop sent" : "Restart sent");
+        return json({ ok: true, action, result: action === "stop" ? "Stop sent." : action === "start" ? "Start sent." : "Restart sent." }, 200, req);
+      } catch (e) { return fail(safeReason(e.code), e.status === 409 ? 409 : 502, req); }
     }
     return fail("Unknown action.", 404, req);
   }
@@ -325,13 +360,20 @@ async function handle(req, env) {
     if (!r.ok) return fail("Could not read servers.", 500, req);
     const rows = await r.json();
     const servers = [];
-    for (const row of rows) servers.push(await enrich(env, row));
-    const usedServers = rows.filter((r2) => ACTIVE_STATUSES.has(r2.status)).length;
-    const usedMemoryMb = rows.filter((r2) => ACTIVE_STATUSES.has(r2.status)).reduce((a, b) => a + b.memory_mb, 0);
-    const pending = rows.filter((r2) => r2.status === "awaiting_payment").length;
+    for (const row of rows) servers.push(await enrich(env, row, { extra: false }));
+    const used = rows.filter((x) => ACTIVE_STATUSES.has(x.status) || x.status === "running");
+    const accounts = {};
+    for (const row of rows) {
+      const key = row.user_id;
+      const a = accounts[key] || (accounts[key] = { userId: key, email: row.owner_email || "-", servers: 0, activeServers: 0, memoryMb: 0, hourlyUsd: 0, monthlyUsd: 0, pendingOrders: 0 });
+      a.servers += 1;
+      if (ACTIVE_STATUSES.has(row.status) || row.status === "running") { a.activeServers += 1; a.memoryMb += row.memory_mb; }
+      a.hourlyUsd += Number(row.hourly_usd); a.monthlyUsd += Number(row.monthly_usd);
+      if (row.status === "awaiting_payment") a.pendingOrders += 1;
+    }
     return json({
-      ok: true, servers, hostingReady: !!env.PINGCORE_API_KEY,
-      usage: { servers: usedServers, memoryMb: usedMemoryMb, pendingOrders: pending, limits: WORKSPACE_LIMITS },
+      ok: true, servers, accounts: Object.values(accounts), hostingReady: !!env.PINGCORE_API_KEY,
+      usage: { servers: used.length, memoryMb: used.reduce((a, b) => a + b.memory_mb, 0), pendingOrders: rows.filter((x) => x.status === "awaiting_payment").length, limits: WORKSPACE_LIMITS },
     }, 200, req);
   }
 
@@ -341,7 +383,7 @@ async function handle(req, env) {
     const row = await getRow(env, mAdmin[1]);
     if (!row) return fail("Order not found.", 404, req);
     if (row.pingcore_deployment_id) return fail("This order already has a hosting deployment.", 409, req);
-    if (!env.PINGCORE_API_KEY) return fail("Set the PINGCORE_API_KEY secret on this worker first.", 503, req, { code: "hosting_not_configured" });
+    if (!env.PINGCORE_API_KEY) return fail("Set the PINGCORE_API_KEY secret on this worker first.", 503, req);
     try {
       let specId = Number(env.PINGCORE_DEPLOYMENT_SPEC_ID || 0);
       if (!specId) {
@@ -350,30 +392,25 @@ async function handle(req, env) {
         const spec = list.find((s) => s.active) || list[0];
         specId = spec && spec.specId;
       }
-      if (!specId) return fail("No deployment spec exists for this game. Upload the server files and create a spec in PingCore first.", 409, req);
+      if (!specId) return fail("No server template exists for this game. Upload the server files and make a deployment spec in PingCore first.", 409, req);
       const created = await pc(env, `/brand/servers/deployments`, "POST", {
         gameId: GAME_ID, deploymentSpecId: specId, locationId: row.location_id, count: 1,
         memoryMb: row.memory_mb, players: row.max_players, cpuMillicores: row.cpu_millicores, friendlyName: `Amalgam - ${row.name}`,
       });
       const depId = created && created.data && created.data.brandDeploymentId;
-      if (!depId) return fail("Hosting did not return a deployment id.", 502, req);
+      if (!depId) return fail("The host did not return a deployment id.", 502, req);
       await updateRow(env, row.id, { pingcore_deployment_id: depId, status: "provisioning" });
-      return json({ ok: true, deploymentId: depId, jobId: created.data.jobId || null, note: "Deployment queued on PingCore." }, 200, req);
-    } catch (e) {
-      return fail("Hosting did not create the server: " + e.message, e.status || 502, req);
-    }
+      await addEvent(env, row, user, "provision", "Server creation queued");
+      return json({ ok: true, deploymentId: depId, jobId: created.data.jobId || null, note: "Server creation queued on the host." }, 200, req);
+    } catch (e) { return fail(safeReason(e.code), e.status || 502, req); }
   }
-
   return fail("Not found.", 404, req);
 }
 
 export default {
   async fetch(req, env) {
     globalThis.__workerEnv = env;
-    try {
-      return await handle(req, env);
-    } catch (e) {
-      return json({ ok: false, error: "Server error." }, 500, req);
-    }
+    try { return await handle(req, env); }
+    catch (_) { return json({ ok: false, error: "Server error. Try again." }, 500, req); }
   },
 };

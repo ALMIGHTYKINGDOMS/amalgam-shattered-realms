@@ -7,131 +7,94 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
-<nav>
+<nav aria-label="Main">
 <a class="brand" href="./">Amalgam</a>
 <a class="item" href="./">Home</a>
 <a class="item on" href="plans.html">Server Plans</a>
 <a class="item" href="panel.html">Server Panel</a>
 </nav>
+<main id="main">
 <h1>Server Plans <span>Amalgam: The Shattered Realms</span></h1>
 <p class="lead">Official hosted servers for Amalgam. You pay for a machine that holds your world, never for power. No paid stats, no paid items, no pay-to-win. Self-hosting stays free and open.</p>
-<div id="msg" class="note hidden"></div>
-<div id="plans" class="grid"></div>
-<div class="card">
+<div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+<div class="card motion">
+<div class="row" style="align-items:flex-end">
+<div style="flex:1 1 160px"><label for="currency">Currency</label><select id="currency"></select></div>
+<div style="flex:2 1 220px"><label for="promo">Promo code (optional)</label><input id="promo" maxlength="40" placeholder="SUPPORTER10" autocomplete="off"></div>
+</div>
+<p class="meta" style="margin-bottom:0">Checkout is handled by the host (PingCore) with your card. You sign in only on this Amalgam site. No card details touch this site.</p>
+</div>
+<div id="plans" class="grid" aria-busy="true"><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>
+<div class="card motion">
 <h2 class="h2">What every plan includes</h2>
 <ul class="inc">
 <li>Your own Amalgam account. No other account is needed.</li>
-<li>Your own server panel on this site: status, address, players online, start, stop, restart and console log.</li>
+<li>Your own server panel on this site: status, address, players online, uptime, memory, start, stop, restart, console log and activity log.</li>
 <li>Pick any of the 9 server locations when you order.</li>
 <li>No pay-to-win. Plan price only changes server size, never what your player can do in the game.</li>
 </ul>
-<p class="meta">Prices are a quote. Ordering saves your order and shows its cost. Payment is not open yet, so no money is taken and no server starts until payment and hosting files are ready.</p>
+<p class="meta">Prices are a quote until checkout is switched on. If checkout is not open yet, your order is saved and no money is taken and no server starts.</p>
 </div>
 <footer>Made by <strong>CommanderDavid</strong></footer>
+</main>
 </div>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>
 (function () {
-  const C = window.AMALGAM_CONFIG;
-  const plansEl = document.getElementById("plans");
-  const msgEl = document.getElementById("msg");
-  const A = window.AmalgamAuth;
+  const C = window.AMALGAM_CONFIG, plansEl = document.getElementById("plans"), msgEl = document.getElementById("msg"), A = window.AmalgamAuth;
+  const cur = document.getElementById("currency"), promo = document.getElementById("promo");
+  C.currencies.forEach(function (c) { const o = document.createElement("option"); o.value = c; o.textContent = c; cur.appendChild(o); });
 
-  function say(text, cls) {
-    msgEl.textContent = text;
-    msgEl.className = "note " + (cls || "");
-  }
+  function say(text, cls) { msgEl.textContent = text; msgEl.className = "note " + (cls || ""); msgEl.classList.remove("hidden"); }
+  function money(usd) { return "$" + usd.toFixed(2); }
+  function gb(mb) { return mb % 1024 === 0 ? (mb / 1024) + " GB" : mb + " MB"; }
 
-  C.plans.forEach(function (p) {
+  const params = new URLSearchParams(location.search);
+  if (params.get("cancelled")) say("Checkout was closed. No money was taken. You can order again when you are ready.", "");
+
+  C.plans.forEach(function (p, idx) {
     const card = document.createElement("div");
-    card.className = "card plan";
-
-    const h = document.createElement("h2");
-    h.textContent = p.name + " plan";
-    card.appendChild(h);
-
-    const tag = document.createElement("p");
-    tag.className = "tag";
-    tag.textContent = p.tagline;
-    card.appendChild(tag);
-
-    const price = document.createElement("div");
-    price.className = "price";
-    price.innerHTML = "$" + p.hourlyUsd.toFixed(2) + " <small>per hour</small>";
-    card.appendChild(price);
-
-    const price2 = document.createElement("div");
-    price2.className = "meta";
-    price2.innerHTML = "or <strong>$" + p.monthlyUsd.toFixed(2) + " per month</strong>";
-    card.appendChild(price2);
-
-    const meta = document.createElement("p");
-    meta.className = "meta";
-    meta.innerHTML = "<strong>" + p.maxPlayers + " players</strong> · <strong>" + (p.memoryMb / 1024 === Math.round(p.memoryMb / 1024) ? (p.memoryMb / 1024) + " GB" : p.memoryMb + " MB") + " RAM</strong> · <strong>" + (p.cpuMillicores / 1000) + " CPU core" + (p.cpuMillicores > 1000 ? "s" : "") + "</strong>";
-    card.appendChild(meta);
-
-    const locText = document.createElement("p");
-    locText.className = "meta";
-    locText.textContent = "Locations: " + C.locations.map(function (l) { return l.name.replace("US - ", "US ").replace("Europe - ", "EU "); }).join(", ");
-    card.appendChild(locText);
-
-    const ul = document.createElement("ul");
-    ul.className = "inc";
-    p.includes.forEach(function (t) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
-    card.appendChild(ul);
-
-    const nameLabel = document.createElement("label");
-    nameLabel.textContent = "Server name";
-    nameLabel.htmlFor = "name-" + p.id;
-    card.appendChild(nameLabel);
-    const nameInput = document.createElement("input");
-    nameInput.id = "name-" + p.id;
-    nameInput.maxLength = 40;
-    nameInput.placeholder = "My Amalgam server";
-    card.appendChild(nameInput);
-
-    const locLabel = document.createElement("label");
-    locLabel.textContent = "Location";
-    locLabel.htmlFor = "loc-" + p.id;
-    card.appendChild(locLabel);
-    const sel = document.createElement("select");
-    sel.id = "loc-" + p.id;
-    C.locations.forEach(function (l) {
-      const o = document.createElement("option");
-      o.value = l.id;
-      o.textContent = l.name;
-      if (l.id === 23) o.selected = true;
-      sel.appendChild(o);
-    });
-    card.appendChild(sel);
-
-    const btn = document.createElement("button");
-    btn.className = "btn";
-    btn.style.marginTop = "12px";
-    btn.style.width = "100%";
-    btn.textContent = "Order " + p.name + " plan";
+    card.className = "card plan lift motion"; card.style.animationDelay = (idx * 70) + "ms";
+    card.innerHTML =
+      "<h2>" + p.name + " plan</h2>" +
+      '<p class="tag">' + p.tagline + "</p>" +
+      '<div class="price">' + money(p.hourlyUsd) + " <small>per hour</small></div>" +
+      '<div class="meta">or <strong>' + money(p.monthlyUsd) + " per month</strong></div>" +
+      '<p class="meta"><strong>' + p.maxPlayers + " players</strong> · <strong>" + gb(p.memoryMb) + " RAM</strong> · <strong>" + (p.cpuMillicores / 1000) + " CPU cores</strong></p>" +
+      '<p class="meta">Locations: ' + C.locations.map(function (l) { return l.name.replace("US - ", "US ").replace("Europe - ", "EU "); }).join(", ") + "</p>" +
+      '<ul class="inc">' + p.includes.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>" +
+      '<label for="name-' + p.id + '">Server name</label><input id="name-' + p.id + '" maxlength="40" placeholder="My Amalgam server" autocomplete="off">' +
+      '<label for="loc-' + p.id + '">Location</label><select id="loc-' + p.id + '"></select>' +
+      '<button class="btn" style="margin-top:12px;width:100%" type="button">Continue to checkout</button>' +
+      '<p class="meta out" role="status" aria-live="polite"></p>';
+    const sel = card.querySelector("#loc-" + p.id);
+    C.locations.forEach(function (l) { const o = document.createElement("option"); o.value = l.id; o.textContent = l.name; if (l.id === 23) o.selected = true; sel.appendChild(o); });
+    const btn = card.querySelector("button"), out = card.querySelector(".out");
     btn.addEventListener("click", async function () {
-      btn.disabled = true;
+      btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span> Saving order...';
+      out.textContent = "";
       try {
         const sess = await A.session();
-        if (!sess) {
-          say("Sign in with your Amalgam account first. Opening the panel sign-in...", "");
-          setTimeout(function () { location.href = "panel.html#signin"; }, 900);
-          return;
+        if (!sess) { out.textContent = "Sign in with your Amalgam account first. Opening the panel..."; setTimeout(function () { location.href = "panel.html#signin"; }, 900); return; }
+        const data = await A.api("/api/orders", { method: "POST", body: { planId: p.id, name: card.querySelector("#name-" + p.id).value, locationId: Number(sel.value), currency: cur.value, promoCode: promo.value.trim() || undefined } });
+        if (data.checkout && data.checkout.available && data.checkout.url) {
+          out.textContent = "Order saved. Opening secure checkout...";
+          say("Order saved: " + data.order.name + " (" + p.name + "). Opening the secure checkout page. " + data.costNote, "ok");
+          setTimeout(function () { location.href = data.checkout.url; }, 600);
+        } else {
+          const reason = (data.checkout && data.checkout.reason) || "Checkout is not switched on yet.";
+          out.textContent = "Order saved as awaiting payment. " + reason;
+          say("Order saved: " + data.order.name + " (" + p.name + " layout, " + data.order.locationName + "). Status: awaiting payment. " + data.costNote + " No money was taken. " + reason, "ok");
         }
-        const data = await A.api("/api/orders", { method: "POST", body: { planId: p.id, name: nameInput.value, locationId: Number(sel.value) } });
-        say("Order saved: " + data.order.name + " (" + p.name + " plan, " + data.order.locationName + "). Status: awaiting payment. " + data.costNote + " Payment is not open yet, so no money was taken and no server starts now.", "ok");
-      } catch (e) {
-        say(e.message, "err");
-      } finally {
-        btn.disabled = false;
-      }
+      } catch (e) { out.textContent = e.message; say(e.message, "err"); }
+      finally { btn.disabled = false; btn.innerHTML = old; }
     });
-    card.appendChild(btn);
     plansEl.appendChild(card);
   });
+  plansEl.removeAttribute("aria-busy");
 })();
 </script>
 </body>
