@@ -295,7 +295,7 @@ pub fn rows_for(
                 value: "Open".into(),
             },
             Row {
-                key: "hud_scale",
+                key: "button_size",
                 label: "Button and stick size".into(),
                 value: format!("{:.1}x", settings.interface.touch_button_size.clamp(0.6, 1.8)),
             },
@@ -559,6 +559,175 @@ pub fn portrait_fit_report(settings: &Settings, checks: &StartupChecks) -> Vec<(
     out
 }
 
+
+/// Per-world HUD scale range on the phone (80 to 130 percent).
+pub const HUD_SCALE_MIN: f32 = 0.8;
+pub const HUD_SCALE_MAX: f32 = 1.3;
+
+pub fn clamp_hud_scale(scale: f32) -> f32 {
+    if scale.is_finite() { scale.clamp(HUD_SCALE_MIN, HUD_SCALE_MAX) } else { 1.0 }
+}
+
+pub fn hud_scale_path(dir: &std::path::Path, world: &str) -> std::path::PathBuf {
+    let safe: String = world
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let safe = if safe.is_empty() { "world".to_owned() } else { safe };
+    dir.join(format!("touch_hud_scale_{safe}.txt"))
+}
+
+/// Load the HUD scale of one world. Missing or broken files give 1.0.
+pub fn load_hud_scale(dir: &std::path::Path, world: &str) -> f32 {
+    std::fs::read_to_string(hud_scale_path(dir, world))
+        .ok()
+        .and_then(|t| t.trim().parse::<f32>().ok())
+        .map(clamp_hud_scale)
+        .unwrap_or(1.0)
+}
+
+pub fn save_hud_scale(dir: &std::path::Path, world: &str, scale: f32) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let scale = clamp_hud_scale(scale);
+    std::fs::write(hud_scale_path(dir, world), format!("{scale:.3}\n"))
+}
+
+/// Controller actions that the phone pad page can remap.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum PadAction {
+    Jump,
+    Attack,
+    Use,
+    Block,
+    Inventory,
+    Map,
+    Quests,
+    Chat,
+    Pause,
+}
+
+impl PadAction {
+    pub const ALL: [PadAction; 9] = [
+        PadAction::Jump, PadAction::Attack, PadAction::Use, PadAction::Block,
+        PadAction::Inventory, PadAction::Map, PadAction::Quests, PadAction::Chat,
+        PadAction::Pause,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            PadAction::Jump => "Jump", PadAction::Attack => "Attack", PadAction::Use => "Use",
+            PadAction::Block => "Block", PadAction::Inventory => "Inventory",
+            PadAction::Map => "Map", PadAction::Quests => "Quests",
+            PadAction::Chat => "Chat", PadAction::Pause => "Pause",
+        }
+    }
+    pub fn default_button(self) -> &'static str {
+        match self {
+            PadAction::Jump => "A", PadAction::Attack => "X", PadAction::Use => "Y",
+            PadAction::Block => "LB", PadAction::Inventory => "Back",
+            PadAction::Map => "DpadUp", PadAction::Quests => "DpadDown",
+            PadAction::Chat => "DpadLeft", PadAction::Pause => "Start",
+        }
+    }
+}
+
+/// Button names used for pad remapping (Xbox names; PlayStation pads are mapped by position).
+pub const PAD_BUTTON_OPTIONS: [&str; 16] = [
+    "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "DpadUp", "DpadDown",
+    "DpadLeft", "DpadRight", "Start", "Back",
+];
+
+/// Phone pad mapping: one button per action, two dead zones and look inversion.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PadSettings {
+    pub buttons: Vec<(PadAction, &'static str)>,
+    pub deadzone: f32,
+    pub look_deadzone: f32,
+    pub invert_look: bool,
+}
+
+impl Default for PadSettings {
+    fn default() -> Self {
+        Self {
+            buttons: PadAction::ALL.iter().map(|&a| (a, a.default_button())).collect(),
+            deadzone: 0.15,
+            look_deadzone: 0.10,
+            invert_look: false,
+        }
+    }
+}
+
+impl PadSettings {
+    pub fn button_for(&self, action: PadAction) -> &'static str {
+        self.buttons.iter().find(|(a, _)| *a == action).map(|(_, b)| *b).unwrap_or("A")
+    }
+    pub fn cycle_button(&mut self, action: PadAction, plus: bool) {
+        let n = PAD_BUTTON_OPTIONS.len();
+        if let Some((_, b)) = self.buttons.iter_mut().find(|(a, _)| *a == action) {
+            let cur = PAD_BUTTON_OPTIONS.iter().position(|x| x == b).unwrap_or(0);
+            let next = if plus { (cur + 1) % n } else { (cur + n - 1) % n };
+            *b = PAD_BUTTON_OPTIONS[next];
+        }
+    }
+    pub fn encode(&self) -> String {
+        let mut out = String::from("format 1\n");
+        for (a, b) in &self.buttons {
+            out.push_str(&format!("button {} {}\n", a.label(), b));
+        }
+        out.push_str(&format!("deadzone {:.3}\n", self.deadzone));
+        out.push_str(&format!("look_deadzone {:.3}\n", self.look_deadzone));
+        out.push_str(&format!("invert_look {}\n", self.invert_look));
+        out
+    }
+    pub fn decode(text: &str) -> Self {
+        let mut p = Self::default();
+        for line in text.lines() {
+            let mut it = line.split_whitespace();
+            let (k, a, b) = (it.next(), it.next(), it.next());
+            match (k, a, b) {
+                (Some("button"), Some(action), Some(btn)) => {
+                    if let Some(a) = PadAction::ALL.iter().find(|x| x.label() == action) {
+                        if let Some(opt) = PAD_BUTTON_OPTIONS.iter().find(|x| **x == btn) {
+                            if let Some((_, slot)) = p.buttons.iter_mut().find(|(aa, _)| aa == a) {
+                                *slot = opt;
+                            }
+                        }
+                    }
+                }
+                (Some("deadzone"), Some(v), None) => {
+                    if let Ok(v) = v.parse::<f32>() { p.deadzone = v.clamp(0.05, 0.50); }
+                }
+                (Some("look_deadzone"), Some(v), None) => {
+                    if let Ok(v) = v.parse::<f32>() { p.look_deadzone = v.clamp(0.02, 0.40); }
+                }
+                (Some("invert_look"), Some(v), None) => p.invert_look = v == "true",
+                _ => {}
+            }
+        }
+        p
+    }
+    pub fn load(dir: &std::path::Path) -> Self {
+        std::fs::read_to_string(dir.join("controller_pad.txt")).map(|t| Self::decode(&t)).unwrap_or_default()
+    }
+    pub fn save(&self, dir: &std::path::Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(dir.join("controller_pad.txt"), self.encode())
+    }
+}
+
+/// Frame cap choices on the phone, in ascending order.
+pub const FRAME_CAPS: [u32; 4] = [30, 60, 90, 120];
+
+/// Pick the next frame cap. The result never exceeds `display_hz` or 120.
+pub fn step_frame_cap(current: u32, plus: bool, display_hz: u32) -> u32 {
+    let ceiling = display_hz.max(30).min(120);
+    let allowed: Vec<u32> = FRAME_CAPS.iter().copied().filter(|c| *c <= ceiling).collect();
+    if allowed.is_empty() { return 30; }
+    let cur = allowed.iter().copied().filter(|c| *c <= current).max().unwrap_or(allowed[0]);
+    let idx = allowed.iter().position(|c| *c == cur).unwrap_or(0);
+    let idx = if plus { (idx + 1).min(allowed.len() - 1) } else { idx.saturating_sub(1) };
+    allowed[idx]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,5 +900,59 @@ mod tests {
         // change makes one scroll, this test flags it so the docs get updated.
         let bad: Vec<_> = report.iter().filter(|(_, fit)| !fit).map(|(p, _)| *p).collect();
         assert!(bad.is_empty(), "pages that do not fit portrait: {bad:?}");
+    }
+}
+
+
+#[cfg(test)]
+mod s10_tests {
+    use super::*;
+
+    #[test]
+    fn hud_scale_saved_per_world_and_clamped() {
+        let dir = std::env::temp_dir().join(format!("amalgam_hudscale_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        save_hud_scale(&dir, "World One", 1.15).unwrap();
+        save_hud_scale(&dir, "World Two", 2.5).unwrap();
+        assert!((load_hud_scale(&dir, "World One") - 1.15).abs() < 0.01);
+        assert!((load_hud_scale(&dir, "World Two") - 1.3).abs() < 0.01);
+        assert!((load_hud_scale(&dir, "Missing") - 1.0).abs() < 0.01);
+        save_hud_scale(&dir, "World One", 0.1).unwrap();
+        assert!((load_hud_scale(&dir, "World One") - 0.8).abs() < 0.01);
+        assert_eq!(clamp_hud_scale(f32::NAN), 1.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pad_settings_remap_deadzone_invert_roundtrip() {
+        let mut p = PadSettings::default();
+        assert_eq!(p.button_for(PadAction::Jump), "A");
+        p.cycle_button(PadAction::Jump, true);
+        assert_eq!(p.button_for(PadAction::Jump), "B");
+        p.cycle_button(PadAction::Jump, false);
+        assert_eq!(p.button_for(PadAction::Jump), "A");
+        p.deadzone = 0.30;
+        p.look_deadzone = 0.20;
+        p.invert_look = true;
+        let back = PadSettings::decode(&p.encode());
+        assert_eq!(back.button_for(PadAction::Jump), p.button_for(PadAction::Jump));
+        assert!((back.deadzone - 0.30).abs() < 0.001);
+        assert!((back.look_deadzone - 0.20).abs() < 0.001);
+        assert!(back.invert_look);
+        let clamped = PadSettings::decode("deadzone 9.0\nlook_deadzone 9.0\ninvert_look nope\n");
+        assert!(clamped.deadzone <= 0.50 && clamped.look_deadzone <= 0.40);
+        assert!(!clamped.invert_look);
+    }
+
+    #[test]
+    fn frame_cap_steps_never_pass_display_hz() {
+        assert_eq!(step_frame_cap(60, true, 120), 90);
+        assert_eq!(step_frame_cap(90, true, 120), 120);
+        assert_eq!(step_frame_cap(120, true, 120), 120);
+        assert_eq!(step_frame_cap(60, true, 60), 60);
+        assert_eq!(step_frame_cap(120, false, 60), 30);
+        assert_eq!(step_frame_cap(120, false, 90), 60);
+        assert_eq!(step_frame_cap(30, false, 120), 30);
+        assert_eq!(step_frame_cap(30, true, 10), 30);
     }
 }

@@ -40,6 +40,7 @@ pub enum Event {
     Close,
     SettingsChange(SettingsChange),
     OpenKeybinds,
+    HudScale(f32),
 }
 
 #[derive(WidgetCommon)]
@@ -166,7 +167,8 @@ impl Widget for PhoneSettings<'_> {
             .scroll_kids_vertically()
             .set(state.ids.content, ui);
 
-        let rows = phone_pages::rows_for(
+        let hud_scale = self.global_state.window.touch_hud_scale();
+        let mut rows = phone_pages::rows_for(
             state.tab,
             settings,
             settings.interface.touch_look_sensitivity,
@@ -174,6 +176,11 @@ impl Widget for PhoneSettings<'_> {
             &pc_checks,
             &lang_name,
         );
+        for row in &mut rows {
+            if row.key == "hud_scale" {
+                row.value = format!("{} %", (hud_scale * 100.0).round() as i32);
+            }
+        }
         let n = rows.len();
         if state.ids.labels.len() < n {
             state.update(|s| {
@@ -245,7 +252,10 @@ impl Widget for PhoneSettings<'_> {
                     .set(id, ui)
                     .was_clicked()
                 {
-                    if let Some(change) =
+                    let sign = if plus { 1.0 } else { -1.0 };
+                    if row.key == "hud_scale" {
+                        events.push(Event::HudScale((hud_scale + sign * 0.05).clamp(0.8, 1.3)));
+                    } else if let Some(change) =
                         row_change(row, plus, settings, &lang_list, &lang_name)
                     {
                         events.push(Event::SettingsChange(change));
@@ -275,11 +285,17 @@ fn row_change(
         },
         "frame_cap" => {
             let cur = match g.max_fps {
-                Fps::Max(30) => 30,
+                Fps::Max(n) => n,
                 _ => 60,
             };
-            let new = if cur == 30 { 60 } else { 30 };
+            let hz = crate::quality::display_hz().unwrap_or(60);
+            let new = phone_pages::step_frame_cap(cur, plus, hz);
             Some(GraphicsChange::ChangeMaxFPS(Fps::Max(new)).into())
+        }
+        "button_size" => {
+            let cur = settings.interface.touch_button_size;
+            let new = (cur + sign * 0.1).clamp(0.6, 1.8);
+            Some(InterfaceChange::TouchButtonSize(new).into())
         },
         "render_scale" => {
             let new = (g.render_scale + sign * 5.0).clamp(50.0, 100.0);
@@ -340,8 +356,8 @@ fn row_change(
             Some(LanguageChange::ChangeLanguage(Box::new(langs[next].clone())).into())
         },
         "hud_scale" => {
-            let cur = settings.interface.hud_scale;
-            let new = (cur + sign * 0.1).clamp(0.6, 1.6);
+            let cur = settings.interface.hud_scale.clamp(0.8, 1.3);
+            let new = (cur + sign * 0.05).clamp(0.8, 1.3);
             Some(InterfaceChange::HudScale(new).into())
         },
         "hide_hud" => Some(InterfaceChange::HideHud(!settings.interface.hide_hud).into()),

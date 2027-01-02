@@ -53,16 +53,16 @@
 
     <!-- Unlocked after a paid record -->
     <article id="unlocked" class="card download-card hidden" style="margin-bottom:24px">
-      <span class="chip"><i></i>Android 0.1.1 · build s9</span>
+      <span class="chip"><i></i>Android 0.1.1 · build s10</span>
       <h2 id="unlockedTitle">You own Amalgam</h2>
       <p class="tagline">Your account has a paid purchase. Download the APK below.</p>
-      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s9/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
+      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s10/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
       <dl class="facts">
-        <dt>Version</dt><dd>0.1.1 (build s9)</dd>
-        <dt>Size</dt><dd>522 MiB (547,285,510 bytes)</dd>
+        <dt>Version</dt><dd>0.1.1 (build s10)</dd>
+        <dt>Size</dt><dd>522 MiB (547,241,642 bytes)</dd>
         <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
         <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
-        <dt>File check</dt><dd>sha256<span class="hash">859b296647391abc66d6a1ac4808791de858b6ce0d58ec48579afadbb7960dac</span></dd>
+        <dt>File check</dt><dd>sha256<span class="hash">994a8c21c65f443d529fe27c52cad687fdd9167d350051d03fd6c85554b72afc</span></dd>
       </dl>
       <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
     </article>
@@ -81,6 +81,10 @@
   <article class="card" style="margin-top:32px">
     <h2 class="changes-title">What changed in this build</h2>
     <ul class="changes">
+      <li><strong>Block, Map and Quests buttons (s10).</strong> Block now has its own touch button, separate from sneak. Map and Quests open the map and the quest diary from real HUD buttons. All three can be moved and resized on the keybinds page and the saved layout is used on world load.</li>
+      <li><strong>Controller on the phone (s10).</strong> A connected USB or Bluetooth pad hides the touch stick and buttons and shows a small CONTROLLER CONNECTED line. Xbox, PlayStation and generic pads use both sticks, triggers, dpad, face and shoulder buttons. The keybinds page has a Controller tab for pad button remapping, stick and look dead zones and look inversion.</li>
+      <li><strong>Frame cap 60 / 90 / 120 (s10).</strong> Graphics now offers 60, 90 and 120 fps caps. First start picks one from the phone tier, then clamps it to the screen refresh rate, so a 60 Hz screen never gets 120. Battery saver still drops to 30.</li>
+      <li><strong>HUD scale 80 to 130 percent (s10).</strong> One row in Settings, Phone scales the whole touch HUD from 80 to 130 percent and is saved per world.</li>
       <li><strong>Touch keybinds page (s9).</strong> Setup, then Keybinds opens a new touch keybinds page. It shows a phone-shaped diagram with the ten controls, drag to move, drag the corner to resize, Reset, Save per world, and Back. The saved layout is used by the live touch buttons when the world loads. The PC keyboard list stays on PC.</li>
       <li><strong>Page backgrounds (s9).</strong> The main menu, Singleplayer list, character creation, Settings, Keybinds, inventory and map now draw bg_1 to bg_7 from the PC art folder full screen, fitted without stretching and dimmed to 0.55, with the plain dark background when a file is missing.</li>
       <li><strong>Big settings rows (s9).</strong> Settings on the phone uses a new page with five tabs: Game, Graphics, Audio, Controls and Phone. Every setting is a tall row with its value in words and one-tap left and right buttons; one finger drag scrolls the list. Heat guard and the start-up self-tests are listed.</li>

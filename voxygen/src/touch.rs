@@ -9,8 +9,9 @@
 use crate::{
     game_input::GameInput,
     hud_layout::{
-        BTN_ATTACK, BTN_BAG, BTN_COUNT, BTN_DROP, BTN_JUMP, BTN_KEYBOARD, BTN_MENU, BTN_SLOT,
-        BTN_SNEAK, BTN_USE, BUTTON_LABELS, HudLayout, Insets, KeyKind, LayoutConfig,
+        BTN_ATTACK, BTN_BAG, BTN_BLOCK, BTN_COUNT, BTN_DROP, BTN_JUMP, BTN_KEYBOARD, BTN_MAP,
+        BTN_MENU, BTN_QUESTS, BTN_SLOT, BTN_SNEAK, BTN_USE, BUTTON_LABELS, HudLayout, Insets,
+        KeyKind, LayoutConfig,
     },
     render::{
         DynamicModel, Mesh, Renderer, UiBoundLocals, UiDrawer, UiLocals, UiMode, UiTextureBindGroup,
@@ -33,6 +34,9 @@ const BUTTON_COLORS: [[f32; 3]; BTN_COUNT] = [
     [0.24, 0.42, 0.46], // Text keyboard / chat
     [0.30, 0.26, 0.40], // Sneak
     [0.50, 0.30, 0.16], // Drop
+    [0.50, 0.22, 0.30], // Block (separate from sneak)
+    [0.16, 0.42, 0.46], // Map
+    [0.40, 0.36, 0.18], // Quests
 ];
 
 /// Touch control settings, copied from settings.ron each frame.
@@ -207,6 +211,14 @@ pub struct TouchVisual {
     pub keybinds_spots: Vec<crate::phone_pages::KeybindSpot>,
     /// Selected spot on the keybinds editor page.
     pub keybinds_selected: usize,
+    /// True while a physical controller is connected (on-screen controls hide).
+    pub pad_connected: bool,
+    /// Keybinds editor shows the Controller tab instead of the Touch tab.
+    pub keybinds_tab_controller: bool,
+    /// Selected row on the Controller tab (0..12).
+    pub pad_selected: usize,
+    /// Phone pad mapping, dead zones and look inversion.
+    pub pad: crate::phone_pages::PadSettings,
 }
 
 impl TouchVisual {
@@ -227,6 +239,10 @@ impl TouchVisual {
             keybinds_open: false,
             keybinds_spots: crate::phone_pages::default_keybinds(),
             keybinds_selected: 0,
+            pad_connected: false,
+            keybinds_tab_controller: false,
+            pad_selected: 0,
+            pad: crate::phone_pages::PadSettings::default(),
         }
     }
 }
@@ -300,6 +316,7 @@ pub struct TouchInput {
     hotbar_slot: usize,
     world: String,
     kb_drag: Option<(usize, crate::phone_pages::DragMode, Vec2<f32>)>,
+    hud_scale: Option<f32>,
 }
 
 impl TouchInput {
@@ -329,6 +346,7 @@ impl TouchInput {
             hotbar_slot: 0,
             world: String::new(),
             kb_drag: None,
+            hud_scale: None,
         }
     }
 
@@ -363,7 +381,29 @@ impl TouchInput {
     pub fn set_world(&mut self, world: &str) {
         self.world = world.to_owned();
         self.visual.keybinds_spots = self.saved_keybinds();
+        self.hud_scale = Some(crate::phone_pages::load_hud_scale(&self.keybind_dir(), &self.world_key()));
         self.rebuild();
+    }
+
+    /// Per-world HUD scale (0.8..1.3). Returns the saved scale or the global one.
+    pub fn hud_scale(&self) -> f32 {
+        self.hud_scale.unwrap_or(self.config.hud_scale).clamp(0.8, 1.3)
+    }
+
+    /// Set and save the HUD scale for the current world.
+    pub fn set_hud_scale(&mut self, scale: f32) {
+        let scale = crate::phone_pages::clamp_hud_scale(scale);
+        self.hud_scale = Some(scale);
+        if !self.world.is_empty() {
+            let _ = crate::phone_pages::save_hud_scale(&self.keybind_dir(), &self.world_key(), scale);
+        }
+        self.rebuild();
+    }
+
+    /// Hide the touch controls while a pad is connected, and show them again
+    /// when it disconnects.
+    pub fn set_controller_connected(&mut self, connected: bool) {
+        self.visual.pad_connected = connected;
     }
 
     pub fn world_key(&self) -> String { self.world.clone() }
@@ -381,6 +421,9 @@ impl TouchInput {
         self.visual.keybinds_spots = self.saved_keybinds();
         self.visual.keybinds_open = true;
         self.visual.keybinds_selected = 0;
+        self.visual.pad = crate::phone_pages::PadSettings::load(&self.keybind_dir());
+        self.visual.keybinds_tab_controller = false;
+        self.visual.pad_selected = 0;
         self.visual.keyboard_open = false;
         self.kb_drag = None;
     }
@@ -426,11 +469,13 @@ impl TouchInput {
             return;
         }
         let old = self.visual.clone();
+        let mut cfg = self.config;
+        cfg.hud_scale = self.hud_scale.unwrap_or(cfg.hud_scale).clamp(0.8, 1.3);
         let mut fresh = TouchVisual::new(
             Vec2::new(self.metrics.size.x as f32, self.metrics.size.y as f32),
             self.metrics.insets,
             self.metrics.density,
-            self.config,
+            cfg,
         );
         fresh.stick_offset = old.stick_offset;
         fresh.keyboard_open = old.keyboard_open;
@@ -443,6 +488,10 @@ impl TouchInput {
         fresh.keybinds_open = old.keybinds_open;
         fresh.keybinds_spots = old.keybinds_spots;
         fresh.keybinds_selected = old.keybinds_selected;
+        fresh.pad_connected = old.pad_connected;
+        fresh.keybinds_tab_controller = old.keybinds_tab_controller;
+        fresh.pad_selected = old.pad_selected;
+        fresh.pad = old.pad;
         self.visual = fresh;
         self.apply_keybinds();
     }
@@ -480,8 +529,8 @@ impl TouchInput {
                     layout.button_radii[crate::hud_layout::BTN_USE] = half.clamp(24.0 * d, 80.0 * d);
                 },
                 TouchControl::Block => {
-                    layout.button_centers[crate::hud_layout::BTN_SNEAK] = Vec2::new(cx, cy);
-                    layout.button_radii[crate::hud_layout::BTN_SNEAK] = half.clamp(24.0 * d, 80.0 * d);
+                    layout.button_centers[crate::hud_layout::BTN_BLOCK] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_BLOCK] = half.clamp(24.0 * d, 80.0 * d);
                 },
                 TouchControl::Inventory => {
                     layout.button_centers[crate::hud_layout::BTN_BAG] = Vec2::new(cx, cy);
@@ -495,7 +544,14 @@ impl TouchInput {
                     layout.button_centers[crate::hud_layout::BTN_MENU] = Vec2::new(cx, cy);
                     layout.button_radii[crate::hud_layout::BTN_MENU] = half.clamp(24.0 * d, 80.0 * d);
                 },
-                TouchControl::Map | TouchControl::Quests => {},
+                TouchControl::Map => {
+                    layout.button_centers[crate::hud_layout::BTN_MAP] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_MAP] = half.clamp(24.0 * d, 80.0 * d);
+                }
+                TouchControl::Quests => {
+                    layout.button_centers[crate::hud_layout::BTN_QUESTS] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_QUESTS] = half.clamp(24.0 * d, 80.0 * d);
+                }
             }
         }
     }
@@ -530,25 +586,67 @@ impl TouchInput {
         (diagram, btns, list)
     }
 
+    fn pad_row_rects(size: Vec2<f32>) -> Vec<crate::hud_layout::Rect> {
+        use crate::hud_layout::Rect;
+        let top = size.y * 0.17;
+        let bottom = size.y * 0.82;
+        let gap = 4.0f32;
+        let row_h = ((bottom - top) / 6.0 - gap).max(18.0);
+        let col_w = (size.x * 0.94 - gap) / 2.0;
+        let mut out = Vec::new();
+        for i in 0..12 {
+            let col = i / 6;
+            let row = i % 6;
+            let x = size.x * 0.03 + col as f32 * (col_w + gap);
+            let y = top + row as f32 * (row_h + gap);
+            out.push(Rect::new(x, y, x + col_w, y + row_h));
+        }
+        out
+    }
+
     fn handle_keybinds_touch(&mut self, touch: Touch, size: Vec2<f32>, result: &mut TouchResult) {
         use crate::phone_pages::{DragMode, TouchControl};
         let pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
         let (diagram, btns, list) = Self::keybind_ui(size);
+        let tab_rect = crate::hud_layout::Rect::new(size.x * 0.55, size.y * 0.02, size.x * 0.97, size.y * 0.11);
+        let pad_rows = Self::pad_row_rects(size);
         match touch.phase {
             TouchPhase::Started => {
                 if btns[0].contains(pos) {
-                    self.visual.keybinds_spots = crate::phone_pages::default_keybinds();
-                    self.visual.keybinds_selected = 0;
+                    if self.visual.keybinds_tab_controller {
+                        self.visual.pad = crate::phone_pages::PadSettings::default();
+                    } else {
+                        self.visual.keybinds_spots = crate::phone_pages::default_keybinds();
+                        self.visual.keybinds_selected = 0;
+                    }
                     self.rebuild();
                 } else if btns[1].contains(pos) {
-                    let _ = crate::phone_pages::save_keybinds(
-                        &self.keybind_dir(),
-                        &self.world_key(),
-                        &self.visual.keybinds_spots,
-                    );
+                    if self.visual.keybinds_tab_controller {
+                        let _ = self.visual.pad.save(&self.keybind_dir());
+                    } else {
+                        let _ = crate::phone_pages::save_keybinds(
+                            &self.keybind_dir(),
+                            &self.world_key(),
+                            &self.visual.keybinds_spots,
+                        );
+                    }
                 } else if btns[2].contains(pos) {
                     self.visual.keybinds_open = false;
                     self.kb_drag = None;
+                } else if tab_rect.contains(pos) {
+                    self.visual.keybinds_tab_controller = !self.visual.keybinds_tab_controller;
+                    self.kb_drag = None;
+                } else if self.visual.keybinds_tab_controller {
+                    if let Some(i) = pad_rows.iter().position(|r| r.contains(pos)) {
+                        self.visual.pad_selected = i;
+                        use crate::phone_pages::PadAction;
+                        match i {
+                            0..=8 => self.visual.pad.cycle_button(PadAction::ALL[i], true),
+                            9 => self.visual.pad.deadzone = (self.visual.pad.deadzone + 0.05).clamp(0.05, 0.50),
+                            10 => self.visual.pad.look_deadzone = (self.visual.pad.look_deadzone + 0.02).clamp(0.02, 0.40),
+                            _ => self.visual.pad.invert_look = !self.visual.pad.invert_look,
+                        }
+                    }
                 } else if let Some(i) = list.iter().position(|r| r.contains(pos)) {
                     self.visual.keybinds_selected = i;
                 } else if diagram.contains(pos) {
@@ -628,6 +726,9 @@ impl TouchInput {
         }
         if self.visual.keybinds_open {
             self.handle_keybinds_touch(touch, size, &mut result);
+            return result;
+        }
+        if self.visual.pad_connected {
             return result;
         }
         let layout = self.visual.layout.clone();
@@ -872,6 +973,15 @@ impl TouchInput {
             },
             BTN_JUMP => events.push(Event::InputUpdate(GameInput::Jump, state)),
             BTN_SNEAK => events.push(Event::InputUpdate(GameInput::Sneak, state)),
+            BTN_BLOCK => events.push(Event::InputUpdate(GameInput::Block, state)),
+            BTN_MAP if state => {
+                events.push(Event::InputUpdate(GameInput::Map, true));
+                events.push(Event::InputUpdate(GameInput::Map, false));
+            }
+            BTN_QUESTS if state => {
+                events.push(Event::InputUpdate(GameInput::Diary, true));
+                events.push(Event::InputUpdate(GameInput::Diary, false));
+            }
             BTN_DROP if state => {
                 events.push(Event::DropActiveItem);
             },
@@ -1011,6 +1121,10 @@ pub struct TouchOverlay {
 }
 
 impl TouchOverlay {
+    fn pad_row_rects(size: Vec2<f32>) -> Vec<crate::hud_layout::Rect> {
+        TouchInput::pad_row_rects(size)
+    }
+
     pub fn new(renderer: &mut Renderer, visual: &TouchVisual) -> Self {
         let resolution = renderer.resolution();
         let texture = {
@@ -1088,7 +1202,7 @@ impl TouchOverlay {
             draw_label_left(
                 &mut mesh,
                 size,
-                "TOUCH KEYBINDS",
+                "KEYBINDS",
                 Vec2::new(panel_x, size.y * 0.04),
                 title_px,
                 Rgba::new(1.0, 0.86, 0.45, 0.98),
@@ -1114,6 +1228,24 @@ impl TouchOverlay {
                 let px = (r.height() * 0.42).min(r.width() * 0.85 / (label.len() as f32 * 6.0).max(1.0)).max(1.2);
                 draw_label(&mut mesh, size, &label, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
             }
+            if visual.keybinds_tab_controller {
+                let rows = Self::pad_row_rects(size);
+                for (i, r) in rows.iter().enumerate() {
+                    let active = i == visual.pad_selected;
+                    let col = if active { Rgba::new(0.55, 0.40, 0.16, 0.92) } else { Rgba::new(0.12, 0.20, 0.24, 0.88) };
+                    push_pixel_rect(&mut mesh, size, r.min, r.max, col);
+                    let text = match i {
+                        0..=8 => format!("{}: {}", crate::phone_pages::PadAction::ALL[i].label().to_uppercase(), visual.pad.button_for(crate::phone_pages::PadAction::ALL[i])),
+                        9 => format!("STICK DEADZONE: {:.2}", visual.pad.deadzone),
+                        10 => format!("LOOK DEADZONE: {:.2}", visual.pad.look_deadzone),
+                        _ => format!("INVERT LOOK: {}", if visual.pad.invert_look { "ON" } else { "OFF" }),
+                    };
+                    let px = (r.height() * 0.40).min(r.width() * 0.9 / (text.len() as f32 * 6.0).max(1.0)).max(1.2);
+                    draw_label(&mut mesh, size, &text, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
+                }
+                draw_label(&mut mesh, size, "TAP A ROW TO CHANGE. TOUCH TAB IS TOP RIGHT.", Vec2::new(panel_x, size.y * 0.115), (size.y * 0.022).max(1.2), Rgba::new(0.85, 0.95, 0.98, 0.95));
+            }
+            draw_label(&mut mesh, size, if visual.keybinds_tab_controller { "CONTROLLER" } else { "TOUCH TAB" }, Vec2::new(size.x * 0.76, size.y * 0.065), (size.y * 0.035).max(1.5), Rgba::new(1.0, 0.86, 0.45, 0.98));
             let names = ["RESET", "SAVE", "BACK"];
             for (i, b) in btns.iter().enumerate() {
                 let col = if i == 1 {
@@ -1280,8 +1412,20 @@ impl TouchOverlay {
 
         // Draw the on-screen buttons. When the HUD is hidden only MENU stays so
         // the player can open Settings and turn it back on.
+        if visual.pad_connected {
+            let safe = layout.safe;
+            let d = layout.density;
+            draw_label(
+                &mut mesh,
+                size,
+                "CONTROLLER CONNECTED",
+                Vec2::new(size.x * 0.5, safe.min.y + 22.0 * d),
+                (8.5 * d).max(1.5),
+                Rgba::new(0.75, 0.95, 0.80, 0.95),
+            );
+        }
         for i in 0..BTN_COUNT {
-            if visual.hide_hud && i != BTN_MENU {
+            if visual.pad_connected || (visual.hide_hud && i != BTN_MENU) {
                 continue;
             }
             let r = layout.button_radii[i];
@@ -1308,7 +1452,7 @@ impl TouchOverlay {
             );
         }
 
-        if !visual.hide_hud {
+        if !visual.hide_hud && !visual.pad_connected {
             // Joystick base and knob.
             let c = layout.stick_center;
             let r = layout.stick_radius;
@@ -1331,7 +1475,7 @@ impl TouchOverlay {
         }
 
         // Phone HUD in the world: bars, compass, minimap, crosshair, readout.
-        if hud.in_world && !visual.hide_hud {
+        if hud.in_world && !visual.hide_hud && !visual.pad_connected {
             let safe = layout.safe;
             let d = layout.density;
             // Health, stamina and XP bars, top-left inside the safe area.
@@ -1526,7 +1670,7 @@ impl TouchOverlay {
         }
 
         // Hotbar slot picker.
-        if !visual.hide_hud && visual.slot_picker {
+        if !visual.hide_hud && !visual.pad_connected && visual.slot_picker {
             for (i, rect) in layout.slot_picker.iter().enumerate() {
                 let (min, max) = (rect.min, rect.max);
                 push_pixel_rect(&mut mesh, size, min, max, Rgba::new(0.10, 0.10, 0.14, 0.82));
@@ -1556,7 +1700,7 @@ impl TouchOverlay {
         }
 
         // On-screen keyboard.
-        if !visual.hide_hud && visual.keyboard_open {
+        if !visual.hide_hud && !visual.pad_connected && visual.keyboard_open {
             for key in &layout.keyboard {
                 let (min, max) = (key.rect.min, key.rect.max);
                 let active = matches!(key.kind, KeyKind::Shift) && visual.shift;

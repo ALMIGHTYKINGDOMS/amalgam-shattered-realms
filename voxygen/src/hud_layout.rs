@@ -70,10 +70,13 @@ pub const BTN_MENU: usize = 5;
 pub const BTN_KEYBOARD: usize = 6;
 pub const BTN_SNEAK: usize = 7;
 pub const BTN_DROP: usize = 8;
-pub const BTN_COUNT: usize = 9;
+pub const BTN_BLOCK: usize = 9;
+pub const BTN_MAP: usize = 10;
+pub const BTN_QUESTS: usize = 11;
+pub const BTN_COUNT: usize = 12;
 
 pub const BUTTON_LABELS: [&str; BTN_COUNT] = [
-    "ATK", "JMP", "USE", "SLOT", "BAG", "PAUSE", "TXT", "SNEAK", "DROP",
+    "ATK", "JMP", "USE", "SLOT", "BAG", "PAUSE", "TXT", "SNEAK", "DROP", "BLOCK", "MAP", "QUEST",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -238,9 +241,12 @@ pub fn compute_layout(size: Vec2<f32>, insets: Insets, cfg: LayoutConfig) -> Hud
     centers[BTN_DROP] = Vec2::new(far_x, row1_y);
     centers[BTN_BAG] = Vec2::new(outer_x, row2_y);
     centers[BTN_SNEAK] = Vec2::new(inner_x, row2_y);
-    // Top row, top-right corner: MENU outer, TXT inner.
+    centers[BTN_BLOCK] = Vec2::new(far_x, row2_y);
+    centers[BTN_MAP] = Vec2::new(far_x, row0_y);
+    // Top row, top-right corner: MENU outer, TXT inner, QUESTS far.
     centers[BTN_MENU] = Vec2::new(outer_x, sy0 + r);
     centers[BTN_KEYBOARD] = Vec2::new(inner_x, sy0 + r);
+    centers[BTN_QUESTS] = Vec2::new(far_x, sy0 + r);
 
     // Hotbar touch zone: between the stick and the button grid at the bottom,
     // or at the top centre when that space is too narrow.

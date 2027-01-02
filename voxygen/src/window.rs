@@ -243,6 +243,7 @@ pub struct Window {
     events: Vec<Event>,
     pub focused: bool,
     gilrs: Option<Gilrs>,
+    pad_connected: bool,
     pub controller_modifiers: Vec<Button>,
     cursor_position: winit::dpi::PhysicalPosition<f64>,
     mouse_emulation_vec: Vec2<f32>,
@@ -366,6 +367,7 @@ impl Window {
             events: Vec::new(),
             focused: true,
             gilrs,
+            pad_connected: false,
             controller_modifiers: Vec::new(),
             cursor_position: winit::dpi::PhysicalPosition::new(0.0, 0.0),
             mouse_emulation_vec: Vec2::zero(),
@@ -439,6 +441,74 @@ impl Window {
         }
 
         let controller = &mut settings.controller;
+        #[cfg(target_os = "android")]
+        {
+            self.pad_connected = self
+                .gilrs
+                .as_ref()
+                .map(|g| g.gamepads().any(|(_, pad)| pad.is_connected()))
+                .unwrap_or(false);
+            self.touch.set_controller_connected(self.pad_connected);
+            // Phone pad page: apply remaps, dead zones and look inversion to the
+            // live controller settings. The file is small and only read on Android.
+            if let Ok(text) = std::fs::read_to_string(
+                common_base::userdata_dir().join("amalgam").join("controller_pad.txt"),
+            ) {
+                use crate::phone_pages::{PadAction, PadSettings};
+                use gilrs::{Axis as GilAxis, Button as GilButton};
+                let pad = PadSettings::decode(&text);
+                let axis = |a: GilAxis| crate::settings::controller::Axis::Simple(a);
+                controller.axis_deadzones.insert(axis(GilAxis::LeftStickX), pad.deadzone);
+                controller.axis_deadzones.insert(axis(GilAxis::LeftStickY), pad.deadzone);
+                controller.axis_deadzones.insert(axis(GilAxis::RightStickX), pad.look_deadzone);
+                controller.axis_deadzones.insert(axis(GilAxis::RightStickY), pad.look_deadzone);
+                controller.inverted_axes.retain(|a| {
+                    !matches!(
+                        a,
+                        crate::settings::controller::Axis::Simple(GilAxis::RightStickX)
+                            | crate::settings::controller::Axis::Simple(GilAxis::RightStickY)
+                    )
+                });
+                if pad.invert_look {
+                    controller.inverted_axes.push(axis(GilAxis::RightStickX));
+                    controller.inverted_axes.push(axis(GilAxis::RightStickY));
+                }
+                let gil_button = |name: &str| match name {
+                    "A" => Some(GilButton::South),
+                    "B" => Some(GilButton::East),
+                    "X" => Some(GilButton::West),
+                    "Y" => Some(GilButton::North),
+                    "LB" => Some(GilButton::LeftTrigger),
+                    "RB" => Some(GilButton::RightTrigger),
+                    "LT" => Some(GilButton::LeftTrigger2),
+                    "RT" => Some(GilButton::RightTrigger2),
+                    "LS" => Some(GilButton::LeftThumb),
+                    "RS" => Some(GilButton::RightThumb),
+                    "DpadUp" => Some(GilButton::DPadUp),
+                    "DpadDown" => Some(GilButton::DPadDown),
+                    "DpadLeft" => Some(GilButton::DPadLeft),
+                    "DpadRight" => Some(GilButton::DPadRight),
+                    "Start" => Some(GilButton::Start),
+                    "Back" => Some(GilButton::Select),
+                    _ => None,
+                };
+                let map = |c: &mut ControllerSettings, action: PadAction, input: GameInput| {
+                    if let Some(b) = gil_button(pad.button_for(action)) {
+                        c.modify_button_binding(input, Button::Simple(b));
+                    }
+                };
+                map(controller, PadAction::Jump, GameInput::Jump);
+                map(controller, PadAction::Attack, GameInput::Primary);
+                map(controller, PadAction::Use, GameInput::Interact);
+                map(controller, PadAction::Block, GameInput::Block);
+                map(controller, PadAction::Inventory, GameInput::Inventory);
+                map(controller, PadAction::Map, GameInput::Map);
+                map(controller, PadAction::Quests, GameInput::Diary);
+                map(controller, PadAction::Chat, GameInput::Chat);
+                map(controller, PadAction::Pause, GameInput::Escape);
+            }
+        }
+
         // Refresh ui size (used when changing playstates)
         if self.needs_refresh_resize {
             let scale_factor = self.window.scale_factor();
@@ -1115,6 +1185,22 @@ impl Window {
 
     #[cfg(target_os = "android")]
     pub fn touch_keybinds_open(&self) -> bool { self.touch.keybinds_open() }
+
+    /// True while a physical controller is connected (Android only).
+    pub fn controller_connected(&self) -> bool {
+        #[cfg(target_os = "android")]
+        { self.pad_connected }
+        #[cfg(not(target_os = "android"))]
+        { false }
+    }
+
+    /// HUD scale for the current phone world (0.8..1.3). Android only.
+    #[cfg(target_os = "android")]
+    pub fn touch_hud_scale(&self) -> f32 { self.touch.hud_scale() }
+
+    /// Set and save the HUD scale for the current phone world. Android only.
+    #[cfg(target_os = "android")]
+    pub fn set_touch_hud_scale(&mut self, scale: f32) { self.touch.set_hud_scale(scale); }
 
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {

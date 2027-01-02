@@ -688,9 +688,36 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.13 s10: Block, Map and Quests buttons, controller, frame cap, HUD scale
+
+**What changed:**
+- **Block, Map and Quests HUD buttons** (`hud_layout.rs`, `touch.rs`, `hud/mod.rs`): the touch layout now has 12 buttons. BLOCK is its own button (no longer sneak) and sends the Block input. MAP and QUESTS are live buttons that open the map and the quest diary. All three can be moved and resized in the touch keybinds page, and the saved layout moves the live buttons when the world loads. The keybind editor has 12 controls with BLOCK, MAP and QUEST rows.
+- **Phone controller** (`touch.rs`, `window.rs`): `Window::fetch_events` checks the connected gamepads each frame. When a pad is connected the touch overlay hides the stick, buttons, hotbar, slot, keyboard and menus, and draws a small CONTROLLER CONNECTED line at the top. When the last pad disconnects the touch controls come back. Pad bindings cover both sticks, triggers, dpad, face and shoulder buttons (A/B/X/Y, LB/RB, LT/RT, LS/RS, dpad, Start/Back), with the same default actions as keyboard. The keybinds page toggles between TOUCH TAB and CONTROLLER with a tap on the title tab. The Controller tab shows 12 rows (Jump, Attack, Use, Block, Inventory, Map, Quests, Chat, Pause, dead zone, look dead zone, invert look). Tap a row to cycle its pad button; RESET and SAVE apply to the pad settings and write `userdata/amalgam/controller_pad.txt`. The Android window reads that file each frame and applies pad bindings, stick dead zones and inverted look axes to the controller settings. Rumble is NOT wired: only the pad force-feedback query exists, no setter is called.
+- **Frame cap 60 / 90 / 120** (`quality.rs`, `run.rs`, `hud/phone_settings.rs`, `hud/mod.rs`): Graphics offers 60, 90 and 120. At first start `run.rs` reads the display refresh rate, stores it in `quality::display_hz`, and `pick_frame_cap` picks Low 60, Medium 90, High 120, clamped down in 30 fps steps to the real display rate (60 Hz screen gets 60, never 120; unknown rate gets 60). The Graphics row steps 30/60/90/120 but never above the stored display rate. Battery saver still drops to 30.
+- **HUD scale 80 to 130 percent** (`touch.rs`, `window.rs`, `hud/phone_settings.rs`, `hud/mod.rs`, `phone_pages.rs`): Settings, Phone has one HUD scale row from 80 to 130 percent in 5 percent steps. It scales the whole touch HUD live and is saved per world as `userdata/amalgam/touch_hud_scale_<world>.txt`; the world start loads it. Fixed the s9 Controls tab row: "Button and stick size" now changes the touch button size instead of HUD scale.
+- `versionCode 10` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
+- **Phone test doc**: `docs/amalgam/ANDROID_PHONE_TESTS.md` updated with sections 9 to 13 (one check per s10 item plus the Controls tab fix).
+
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s10` (title `Amalgam Android 0.1.1 (Block, Map and Quests buttons, controller, frame cap, HUD scale)`), asset `app-release.apk` 547,241,642 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s10/app-release.apk`.
+- Site: production direct-upload deployment DEPLOYMENT_ID_PENDING on project `amalgam-shattered-realms`; live `/download` shows build s10, 522 MiB (547,241,642 bytes) and sha256 `994a8c21...2afc`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s10-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
+
+**Build (s10):**
+- Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `inventory_tabs` 4 passed, `phone_pages` 12 passed (35 total), plus `s10_tests` 5 passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 5m 26s; `libamalgam.so` 74,806,552 bytes copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 34s.
+- APK: 547,241,642 bytes, sha256 `994a8c21c65f443d529fe27c52cad687fdd9167d350051d03fd6c85554b72afc`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 10, versionName 0.1.1, native-code arm64-v8a.
+
+**Not verified on a phone:** any real controller detection, touch hide and return, pad input, remap, dead zones, invert look, the Controller tab taps, the Block/Map/Quests buttons, the frame cap on a real display, HUD scale visuals, and rumble (not wired). No screenshots were taken.
+
+---
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` (s9) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s10) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

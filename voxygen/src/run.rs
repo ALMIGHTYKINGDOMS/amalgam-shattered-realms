@@ -136,9 +136,21 @@ impl App {
         let device_report = crate::device_report::DeviceReport::detect();
         st_end("startup: detect device", t_device);
         #[cfg(target_os = "android")]
+        let display_hz: Option<u32> = {
+            let hz = event_loop
+                .primary_monitor()
+                .and_then(|m| m.refresh_rate_millihertz())
+                .map(|mhz| ((mhz as f32) / 1000.0).round() as u32)
+                .filter(|hz| *hz >= 20 && *hz <= 240);
+            crate::quality::set_display_hz(hz);
+            hz
+        };
+        #[cfg(target_os = "android")]
         if !settings.graphics.quality_chosen {
             let quality = device_report.recommended_quality();
             settings.graphics.apply_quality_preset(quality);
+            let cap = crate::quality::pick_frame_cap(quality, display_hz);
+            settings.graphics.max_fps = crate::settings::graphics::Fps::Max(cap);
             settings.graphics.quality_chosen = true;
             settings.save_to_file_warn(&self.config_dir);
             info!(

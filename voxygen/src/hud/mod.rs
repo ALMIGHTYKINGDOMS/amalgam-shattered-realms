@@ -4533,6 +4533,12 @@ impl Hud {
                     phone_settings::Event::SettingsChange(settings_change) => {
                         events.push(Event::SettingsChange(settings_change));
                     },
+                    phone_settings::Event::HudScale(scale) => {
+                        global_state.window.set_touch_hud_scale(scale);
+                        events.push(Event::SettingsChange(
+                            crate::session::settings_change::Interface::HudScale(scale).into(),
+                        ));
+                    }
                     phone_settings::Event::OpenKeybinds => {
                         #[cfg(feature = "singleplayer")]
                         global_state.unpause();

@@ -5,8 +5,8 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s9 APK from the site (About 522 MiB, use Wi-Fi).
-2. Install it over the old build. It has versionCode 9 and versionName 0.1.1.
+1. Download the s10 APK from the site (About 522 MiB, use Wi-Fi).
+2. Install it over the old build. It has versionCode 10 and versionName 0.1.1.
 3. Start the game. The early loading screen shows a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
    to read at arm's length.
@@ -118,3 +118,65 @@ The game is locked to **landscape** on purpose (Android manifest setting
 **Files used:** all seven page art files already exist in the PC folder
 (`bg_1.jpg`, `bg_2.jpg`, `bg_3.jpg`, `bg_4.jpg`, `bg_5.jpg`, `bg_6.jpg`,
 `bg_7.jpg`), so no new art was generated for s9.
+
+
+## 9. Block, Map and Quests buttons (s10)
+1. Start a world. In the bottom-right button grid find three new buttons:
+   **BLOCK** (next to SNEAK), **MAP** (right column, bottom row) and **QUEST**
+   (top row, left of TXT).
+2. Open the keybinds page (Setup, then Keybinds). The diagram now has ten
+   controls. Move Block, Map and Quests, Save, Back, and start the world
+   again: all three live buttons must be at the saved places and sizes.
+3. Hold **SNEAK** and move: you sneak. Hold **BLOCK**: you raise your block
+   and sneak must not change. Hook a keyboard (or check the log) if unsure.
+4. Tap **MAP**: the map opens. Tap it again: it closes.
+5. Tap **QUEST**: the quest diary opens. Tap it again: it closes.
+
+## 10. Controller on the phone (s10)
+1. With no pad connected, in a world all touch controls are visible.
+2. Connect an Xbox, PlayStation or generic Bluetooth/USB pad. Within about a
+   second the on-screen stick and buttons hide and a small line at the top
+   says **CONTROLLER CONNECTED**.
+3. Move both sticks, pull LT and RT, press the dpad, face buttons (A/B/X/Y or
+   the PlayStation symbols) and shoulder buttons (LB/RB): the character moves,
+   looks, jumps, attacks, uses, opens the bag, map, quests, chat and pause.
+4. Turn on rumble in the pad if it has it and check a hit or action rumbles
+   the pad. If it does not, write the pad model.
+5. Disconnect the pad: the touch controls come back and the line goes away.
+6. Open Setup, Keybinds, tap the **CONTROLLER** label at the top right (tap
+   again for **TOUCH TAB**). On the Controller tab tap rows 1 to 9 to cycle the
+   pad button for Jump, Attack, Use, Block, Inventory, Map, Quests, Chat and
+   Pause. Tap row 10 to raise the stick dead zone, row 11 for the look dead
+   zone, row 12 to turn **INVERT LOOK** on or off. Tap **SAVE**, Back, and
+   connect the pad again: the new mapping, dead zones and look direction must
+   be used. **RESET** restores defaults.
+
+## 11. Frame cap 60 / 90 / 120 (s10)
+1. On a fresh install (or after clearing app data) start once, open Settings,
+   Graphics. **Frame cap** shows the value picked for this phone: 60, 90 or
+   120 fps.
+2. It must not show a cap higher than the screen refresh rate. Example: a
+   60 Hz screen shows 60 fps, never 120.
+3. Tap the right button on Frame cap: the value moves up in steps of 30 (30,
+   60, 90, 120) but stops at the screen rate. Tap the left button: it goes
+   down. Check your phone's display setting if the cap stops earlier than
+   expected.
+4. Turn **Battery saver** on: the game drops to 30 fps. Turn it off: the
+   chosen cap comes back.
+5. Play for a minute at 90 or 120: check for stutter or heat. If the phone
+   gets hot, choose a lower cap.
+
+## 12. HUD scale 80 to 130 percent (s10)
+1. In a world open Settings, Phone. The **HUD scale** row shows a percent,
+   for example "100 %".
+2. Tap the right button to raise it in steps of 5 up to 130 %, left to lower
+   to 80 %. The whole touch HUD (stick, buttons, bars, hotbar) must change
+   size at once and stay inside the screen.
+3. Set 115 %, close Settings, start a second world: the second world still
+   uses 100 %. Start the first world again: it uses 115 %.
+4. Check 80 % on a small phone and 130 % on a large phone: every button must
+   stay easy to tap and nothing may overlap.
+
+## 13. Settings Controls tab fix (s10)
+1. On Settings, Controls, the **Button and stick size** row now changes the
+   button and stick size only. It must not move the HUD scale.

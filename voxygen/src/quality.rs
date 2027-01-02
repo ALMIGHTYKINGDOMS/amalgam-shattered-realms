@@ -279,6 +279,47 @@ impl ThermalGuard {
     }
 }
 
+
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Display refresh rate in Hz as last read from the window monitor.
+/// Zero means it has not been read yet; the frame cap then stays at 60.
+static DISPLAY_HZ: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_display_hz(hz: Option<u32>) {
+    let hz = hz.unwrap_or(0).min(240);
+    DISPLAY_HZ.store(hz, Ordering::Relaxed);
+}
+
+pub fn display_hz() -> Option<u32> {
+    let hz = DISPLAY_HZ.load(Ordering::Relaxed);
+    (hz > 0).then_some(hz)
+}
+
+/// Highest frame cap worth offering on a phone of this quality level.
+pub fn phone_peak_fps(level: QualityLevel) -> u32 {
+    match level {
+        QualityLevel::Low => 60,
+        QualityLevel::Medium => 90,
+        QualityLevel::High => 120,
+    }
+}
+
+/// Clamp a wanted frame cap to the display refresh rate, in whole steps of 30.
+/// A screen that cannot show 120 fps never gets a 120 cap. If the display
+/// rate is not known, 60 is used so the game stays safe.
+pub fn clamp_frame_cap_to_display(cap: u32, display_hz: Option<u32>) -> u32 {
+    let hz = display_hz.unwrap_or(60).clamp(1, 240);
+    let ceiling = cap.min(hz).min(120);
+    if ceiling >= 120 { 120 } else if ceiling >= 90 { 90 } else if ceiling >= 60 { 60 } else { 30 }
+}
+
+/// First-run frame cap for a phone: pick from the device quality tier, then
+/// clamp to the display refresh rate.
+pub fn pick_frame_cap(level: QualityLevel, display_hz: Option<u32>) -> u32 {
+    clamp_frame_cap_to_display(phone_peak_fps(level), display_hz)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,5 +442,43 @@ mod tests {
         assert!(g.terrain_view_distance <= 6);
         g.battery_saver = false;
         assert!(matches!(g.effective_fps(), Fps::Unlimited));
+    }
+}
+
+
+#[cfg(test)]
+mod s10_tests {
+    use super::*;
+
+    #[test]
+    fn first_run_frame_cap_by_tier_and_display() {
+        assert_eq!(pick_frame_cap(QualityLevel::Low, Some(120)), 60);
+        assert_eq!(pick_frame_cap(QualityLevel::Medium, Some(120)), 90);
+        assert_eq!(pick_frame_cap(QualityLevel::High, Some(120)), 120);
+        // A 60 Hz screen never gets a 120 cap, even on a high tier phone.
+        assert_eq!(pick_frame_cap(QualityLevel::High, Some(60)), 60);
+        assert_eq!(pick_frame_cap(QualityLevel::Medium, Some(60)), 60);
+        // 90 Hz screen clamps a 120 cap to 90.
+        assert_eq!(pick_frame_cap(QualityLevel::High, Some(90)), 90);
+        // Unknown display rate falls back to the safe 60 cap.
+        assert_eq!(pick_frame_cap(QualityLevel::High, None), 60);
+        assert_eq!(clamp_frame_cap_to_display(120, Some(48)), 30);
+        assert_eq!(clamp_frame_cap_to_display(120, Some(59)), 30);
+        assert_eq!(clamp_frame_cap_to_display(120, Some(75)), 60);
+        // Battery saver still drops to 30 at runtime.
+        let mut g = GraphicsSettings::default();
+        g.max_fps = Fps::Max(120);
+        g.battery_saver = true;
+        assert_eq!(g.effective_fps(), Fps::Max(30));
+    }
+
+    #[test]
+    fn display_hz_setting_roundtrips() {
+        set_display_hz(Some(90));
+        assert_eq!(display_hz(), Some(90));
+        set_display_hz(None);
+        assert_eq!(display_hz(), None);
+        set_display_hz(Some(120));
+        set_display_hz(None);
     }
 }
