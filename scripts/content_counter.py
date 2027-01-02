@@ -169,7 +169,7 @@ def count_creatures(table: dict[str, dict[str, int]]) -> None:
         if group in ("wild/aggressive", "wild/peaceful"):
             table["mobs"]["overworld"] += 1
         elif group == "bosses":
-            table["bosses"]["overworld"] += 1
+            pass  # Counted per boss entity below without double counting.
         elif group == "ocean_life":
             table["mobs"]["ocean"] += 1
         elif group == "ocean_villages":
