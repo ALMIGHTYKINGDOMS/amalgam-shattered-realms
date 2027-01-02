@@ -219,9 +219,123 @@ impl GraphicsSettings {
     }
 }
 
+/// Watches frame times on the phone. When the average frame time stays slow
+/// for a long time (the phone is hot and throttling), it asks for the next
+/// lower quality preset. Pure logic so it can be tested on a desktop.
+#[derive(Clone, Debug, Default)]
+pub struct ThermalGuard {
+    ema: f32,
+    slow_secs: f32,
+    cooldown: f32,
+    samples: u32,
+}
+
+impl ThermalGuard {
+    /// A frame time above this (seconds) is treated as slow (under about 18 fps).
+    pub const SLOW_FRAME_SECS: f32 = 0.055;
+    /// Time (seconds) that frames must stay slow before the quality drops.
+    pub const SLOW_HOLD_SECS: f32 = 20.0;
+    /// Time (seconds) after a drop before another drop is allowed.
+    pub const COOLDOWN_SECS: f32 = 60.0;
+    /// Frame times longer than this are load hits and ignored.
+    pub const MAX_SAMPLE_SECS: f32 = 0.5;
+
+    /// Feed one frame time. Returns the lower quality level when the phone
+    /// has been slow for a while and the level can go down.
+    pub fn frame(&mut self, dt: f32, current: QualityLevel) -> Option<QualityLevel> {
+        if !dt.is_finite() || dt <= 0.0 || dt > Self::MAX_SAMPLE_SECS {
+            return None;
+        }
+        self.samples += 1;
+        if self.cooldown > 0.0 {
+            self.cooldown = (self.cooldown - dt).max(0.0);
+            return None;
+        }
+        if self.samples < 30 {
+            return None;
+        }
+        // Smooth the frame time so one hitch does not count.
+        self.ema = if self.ema <= 0.0 {
+            dt
+        } else {
+            self.ema * 0.95 + dt * 0.05
+        };
+        if self.ema > Self::SLOW_FRAME_SECS {
+            self.slow_secs += dt;
+        } else {
+            self.slow_secs = (self.slow_secs - dt * 2.0).max(0.0);
+        }
+        if self.slow_secs >= Self::SLOW_HOLD_SECS {
+            self.slow_secs = 0.0;
+            self.cooldown = Self::COOLDOWN_SECS;
+            self.ema = 0.0;
+            return match current {
+                QualityLevel::High => Some(QualityLevel::Medium),
+                QualityLevel::Medium => Some(QualityLevel::Low),
+                QualityLevel::Low => None,
+            };
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thermal_guard_lowers_quality_after_long_slow_frames() {
+        let mut g = ThermalGuard::default();
+        // Fast frames for a second: no change.
+        for _ in 0..60 {
+            assert_eq!(g.frame(1.0 / 60.0, QualityLevel::High), None);
+        }
+        // 25 seconds of 60 ms frames (about 16 fps): High drops to Medium once.
+        let mut dropped = None;
+        for _ in 0..450 {
+            if let Some(q) = g.frame(0.06, QualityLevel::High) {
+                dropped = Some(q);
+                break;
+            }
+        }
+        assert_eq!(dropped, Some(QualityLevel::Medium));
+        // Cooldown: a slow frame right after the drop does nothing.
+        assert_eq!(g.frame(0.06, QualityLevel::Medium), None);
+        // Low cannot go lower.
+        let mut low_guard = ThermalGuard::default();
+        let mut low_drop = None;
+        for _ in 0..600 {
+            if let Some(q) = low_guard.frame(0.06, QualityLevel::Low) {
+                low_drop = Some(q);
+            }
+        }
+        assert_eq!(low_drop, None);
+    }
+
+    #[test]
+    fn thermal_guard_ignores_short_hitches_and_fast_frames() {
+        let mut g = ThermalGuard::default();
+        for _ in 0..50 {
+            assert_eq!(g.frame(0.25, QualityLevel::High), None);
+            assert_eq!(g.frame(0.0, QualityLevel::High), None);
+            assert_eq!(g.frame(1.0 / 60.0, QualityLevel::High), None);
+        }
+        for _ in 0..600 {
+            assert_eq!(g.frame(1.0 / 60.0, QualityLevel::High), None);
+        }
+    }
+
+    #[test]
+    fn battery_saver_lowers_render_scale() {
+        let mut g = GraphicsSettings::default();
+        g.apply_quality_preset(QualityLevel::High);
+        let scale_before = g.render_mode.upscale_mode.factor;
+        g.battery_saver = true;
+        g.rebuild_phone_render_mode();
+        assert!(g.render_mode.upscale_mode.factor <= 0.6);
+        assert!(g.render_mode.upscale_mode.factor < scale_before);
+        assert!(matches!(crate::settings::get_fps(g.effective_fps()), 1..=30));
+    }
 
     #[test]
     fn picks_quality_from_phone_profile() {

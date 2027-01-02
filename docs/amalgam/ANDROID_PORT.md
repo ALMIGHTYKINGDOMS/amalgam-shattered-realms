@@ -609,9 +609,35 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.10 s7: world select by touch, rotation, login fit, readable loading, heat throttle
+
+**What changed:**
+- **World select and creation by touch** (`singleplayer_world.rs`, `menu/main/ui/world_selector.rs`, `menu/main/ui/mod.rs`): added `WorldMode` (Survival only for now, saved as field `mode` in `meta.ron` version 3; version 1 and 2 worlds load with Survival). The world options panel now has a Mode line and a Survival button row, and the whole right panel scrolls so the name field, seed, mode, options and Play / Generate and Play are reachable on a phone. World name and seed use the in-game keyboard (TXT). Test: `world_mode_defaults_for_old_meta_files`.
+- **Rotation and portrait** (`window.rs`): the Android manifest already locks the screen to `sensorLandscape` (glue crate, not touched), so portrait play is off. A 180 degree rotation sends a resize: the window reads new safe-area insets, logs `window resized WxH (rotation or screen change), state kept` to `startup.log`, keeps the running game state, resizes the renderer and sends resize events to both UIs. The 1280x900 UI scale still fits menus in 720x1600 portrait (test in `touch_inventory::settings_window_fits_phone_screen_both_orientations`).
+- **Login and servers** (`menu/main/ui/login.rs`, `servers.rs`): the central login area now scrolls and sits near the top, so the on-screen keyboard at the bottom does not cover the server field. Added a big 56 px **Sign in** button that enters the typed server. The error box scrolls its text and fits a phone screen; its Okay button is 44 px. Server list rows are 64 px high and the page padding is 24 px, all inside the existing scroll list.
+- **Phone loading screens** (`early_loading.rs`, `touch.rs`): the early loading title is about 13 font dots (65 px high at 720p), the step text about 8.6 dots (43 px), the spinner is bigger and the progress bar is 23 px high. The touch splash title uses 0.024 of the short screen side per dot, the four startup checks 0.62 of that (about 6.9 dots), the step line 0.62, the progress bar 20 px, and positions were moved to fit 1600x720 without overlap.
+- **Battery and heat** (`quality.rs`, `run.rs`): battery saver already caps the frame rate at 30 fps (`effective_fps`) and lowers render scale to 0.6 and view distance to 6; new test `battery_saver_lowers_render_scale` checks the scale drop. Added `ThermalGuard`: smoothed frame time above 55 ms (under about 18 fps) for 20 s in a row drops quality one step (High to Medium, Medium to Low) with a 60 s cooldown, ignoring load hitches above 0.5 s. On Android the main loop applies the new preset to the renderer and writes `thermal throttle: slow frames for 20 s, quality lowered X -> Y (battery saver ...)` to `startup.log`. Tests: `thermal_guard_lowers_quality_after_long_slow_frames`, `thermal_guard_ignores_short_hitches_and_fast_frames`.
+- **Phone test list**: new `docs/amalgam/ANDROID_PHONE_TESTS.md` with exact repeatable steps for load, world select/create, rotation, login/servers, keyboard, inventory, settings/pause/battery/heat and menu fit.
+- `versionCode 7` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
+
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s7` (title `Amalgam Android 0.1.1 (world select by touch, rotation, login fit, readable loading, heat throttle)`), asset `app-release.apk` 547,662,262 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s7/app-release.apk`.
+- Site: `download.html` and `config.js` point at s7, size 522 MiB (547,662,262 bytes), sha256 `25001f9e...0ffd`; production deployment recorded below after upload.
+
+**Build (s7):**
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 12m 58s; `libamalgam.so` 75,227,176 bytes copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 2m.
+- APK: 547,662,262 bytes, sha256 `25001f9e17b466e862b4ac258972687f5dd3adfe1ef7a6573ba24acda8b40ffd`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 7, versionName 0.1.1, native-code arm64-v8a.
+- Desktop tests: `touch_inventory` 14 passed, `hud_layout` 5 passed, `quality` 7 passed, `singleplayer_world` 1 passed.
+
+**Not verified on a phone:** world mode picker and scroll, Sign in button and login fit with keyboard open, server list fit, bigger loading text, rotation flip keeping the world, thermal throttle log, and battery saver look. Use `docs/amalgam/ANDROID_PHONE_TESTS.md`.
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` (s6) on the phone and test: touch inventory (pick, split with long press, swap, DROP selected stack, use), keyboard text in chat and name fields, Back key closing the keyboard, Phone settings and Reset from the pause menu, menus in landscape and portrait, PAUSE button open and resume. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s7) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

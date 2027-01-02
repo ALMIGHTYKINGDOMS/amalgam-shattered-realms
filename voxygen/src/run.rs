@@ -60,6 +60,9 @@ struct Running {
     /// Frames presented since the game state was created (Android loading
     /// screen is dismissed after the first menu frames).
     startup_frames: u32,
+    /// Android: watches frame times and lowers quality when the phone is hot.
+    thermal: crate::quality::ThermalGuard,
+    last_frame: std::time::Instant,
 }
 
 /// The winit application handler shared by desktop and Android.
@@ -350,6 +353,8 @@ impl App {
             states: Vec::new(),
             polled_twice: false,
             startup_frames: 0,
+            thermal: crate::quality::ThermalGuard::default(),
+            last_frame: std::time::Instant::now(),
         };
 
         #[cfg(target_os = "android")]
@@ -592,6 +597,8 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         global_state,
         states,
         startup_frames,
+        thermal,
+        last_frame,
         ..
     } = running;
     #[cfg(not(target_os = "android"))]
@@ -733,6 +740,34 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         }
         #[cfg(not(target_os = "android"))]
         let _ = frame_drawn;
+
+        // Android battery/heat: if frames stay slow for a long time the phone
+        // is likely hot and throttling. Lower the quality one step and write
+        // it to startup.log so it can be seen. Battery saver (cap 30 fps and
+        // render scale 0.6) is handled in `GraphicsSettings`.
+        #[cfg(target_os = "android")]
+        {
+            let now = std::time::Instant::now();
+            let dt = now.duration_since(*last_frame).as_secs_f32();
+            *last_frame = now;
+            if frame_drawn && *startup_frames > 120 && global_state.window.focused {
+                let current = global_state.settings.graphics.quality_level;
+                if let Some(new_level) = thermal.frame(dt, current) {
+                    let g = &mut global_state.settings.graphics;
+                    g.apply_quality_preset(new_level);
+                    let mode = g.render_mode.clone();
+                    let battery = g.battery_saver;
+                    let _ = global_state.window.renderer_mut().set_render_mode(mode);
+                    crate::android::startup_log(&format!(
+                        "thermal throttle: slow frames for {:.0} s, quality lowered {} -> {} (battery saver {})",
+                        crate::quality::ThermalGuard::SLOW_HOLD_SECS,
+                        current.label(),
+                        new_level.label(),
+                        battery
+                    ));
+                }
+            }
+        }
 
         #[cfg(feature = "egui-ui")]
         if let Some(output) = platform_output {

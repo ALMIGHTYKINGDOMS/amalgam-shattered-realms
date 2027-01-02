@@ -104,7 +104,7 @@ impl Screen {
                             .press_image(imgs.selection_press)
                             .image_color(vek::Rgba::new(color.0, color.1, color.2, 255)),
                     )
-                    .min_height(100)
+                    .min_height(64)
                     .on_press(Message::ServerChanged(i));
                     Row::with_children(vec![
                         Space::new(Length::FillPortion(3), Length::Units(0)).into(),
@@ -142,7 +142,7 @@ impl Screen {
         )
         .width(Length::Fill)
         .align_x(Align::Center)
-        .padding(80)
+        .padding(24)
         .into()
     }
 }

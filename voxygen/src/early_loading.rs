@@ -232,7 +232,7 @@ impl<'a> EarlyScreen<'a> {
         push_rect(&mut verts, w, h, 0.0, 0.0, w, h, [0.045, 0.06, 0.10, 1.0]);
 
         // Title.
-        let title_scale = ((h * 0.05) / 5.0).clamp(3.0, 14.0);
+        let title_scale = ((h * 0.09) / 5.0).clamp(4.0, 20.0);
         let title = "AMALGAM";
         let title_w = title.chars().count() as f32 * 4.0 * title_scale - title_scale;
         draw_text(
@@ -241,16 +241,16 @@ impl<'a> EarlyScreen<'a> {
             h,
             title,
             (w - title_w) * 0.5,
-            h * 0.20,
+            h * 0.12,
             title_scale,
             [0.95, 0.90, 0.75, 1.0],
         );
 
         // Spinner: eight dots around a circle, the leading ones brighter.
         let cx = w * 0.5;
-        let cy = h * 0.36;
-        let radius = (w.min(h) * 0.035).max(14.0);
-        let dot = (radius * 0.38).max(5.0);
+        let cy = h * 0.33;
+        let radius = (w.min(h) * 0.045).max(18.0);
+        let dot = (radius * 0.38).max(7.0);
         for i in 0..8 {
             let angle = spinner_phase + i as f32 * std::f32::consts::TAU / 8.0;
             let brightness = 0.25 + 0.75 * (i as f32 / 7.0);
@@ -270,12 +270,13 @@ impl<'a> EarlyScreen<'a> {
 
         // Step text: wrap to the width, biggest readable size.
         let step = if step.trim().is_empty() { "STARTING" } else { step.trim() };
-        let max_chars = 28usize;
+        let max_chars = 24usize;
         let lines = wrap_text(step, max_chars);
+        // Large enough to read at 720p: 8+ px per font dot on a 720 px high screen.
         let body_scale = ((w * 0.9) / (max_chars as f32 * 4.0))
-            .min((h * 0.035) / 5.0)
-            .clamp(2.0, 10.0);
-        let mut y = h * 0.47;
+            .min((h * 0.062) / 5.0)
+            .clamp(3.5, 16.0);
+        let mut y = h * 0.42;
         for line in &lines {
             let lw = line.chars().count() as f32 * 4.0 * body_scale - body_scale;
             draw_text(
@@ -322,9 +323,9 @@ impl<'a> EarlyScreen<'a> {
         // Progress bar. Some steps have no known total: then show a moving
         // block instead of a bar.
         let bar_w = w * 0.80;
-        let bar_h = (h * 0.018).max(10.0);
+        let bar_h = (h * 0.032).max(16.0);
         let bar_x = (w - bar_w) * 0.5;
-        let bar_y = h * 0.74;
+        let bar_y = h * 0.78;
         push_rect(
             &mut verts,
             w,

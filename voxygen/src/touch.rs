@@ -886,17 +886,18 @@ impl TouchOverlay {
                 size,
                 Rgba::new(0.04, 0.05, 0.08, 0.92),
             );
-            let px = (size.x.min(size.y) * 0.011).max(2.0);
+            // Font dot size: big enough to read on a 720 px high screen.
+            let px = (size.x.min(size.y) * 0.024).max(4.0);
             draw_label(
                 &mut mesh,
                 size,
                 "LOADING WORLD",
-                Vec2::new(size.x * 0.5, size.y * 0.30),
-                px,
+                Vec2::new(size.x * 0.5, size.y * 0.16),
+                px * 0.85,
                 Rgba::new(0.95, 0.90, 0.75, 0.98),
             );
             let states = visual.checks.states();
-            let line_px = px * 0.42;
+            let line_px = px * 0.62;
             for (i, state) in states.iter().enumerate() {
                 let name = StartupChecks::NAMES[i];
                 let (text, color) = match state {
@@ -908,7 +909,7 @@ impl TouchOverlay {
                     &mut mesh,
                     size,
                     &text,
-                    Vec2::new(size.x * 0.5, size.y * (0.44 + i as f32 * 0.055)),
+                    Vec2::new(size.x * 0.5, size.y * (0.36 + i as f32 * 0.07)),
                     line_px,
                     color,
                 );
@@ -926,8 +927,8 @@ impl TouchOverlay {
                     &mut mesh,
                     size,
                     &line,
-                    Vec2::new(size.x * 0.5, size.y * 0.64),
-                    line_px * 0.72,
+                    Vec2::new(size.x * 0.5, size.y * 0.68),
+                    line_px * 0.62,
                     if over_30s {
                         Rgba::new(1.0, 0.72, 0.35, 0.98)
                     } else {
@@ -937,7 +938,7 @@ impl TouchOverlay {
             }
             let pct = crate::android::loading_progress_get() as f32 / 100.0;
             let bar_w = size.x * 0.62;
-            let bar_h = (size.y * 0.014).max(6.0);
+            let bar_h = (size.y * 0.028).max(10.0);
             let bar_x = (size.x - bar_w) * 0.5;
             let bar_y = size.y * 0.80;
             push_pixel_rect(
@@ -965,8 +966,8 @@ impl TouchOverlay {
                 &mut mesh,
                 size,
                 &msg,
-                Vec2::new(size.x * 0.5, size.y * 0.72),
-                line_px * 0.8,
+                Vec2::new(size.x * 0.5, size.y * 0.92),
+                line_px * 0.60,
                 Rgba::new(0.95, 0.80, 0.55, 0.95),
             );
             if self.model.len() < mesh.vertices().len() {

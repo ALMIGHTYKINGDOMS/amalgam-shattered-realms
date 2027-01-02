@@ -20,7 +20,7 @@ use tokio::runtime::Runtime;
 use tracing::{error, info, trace, warn};
 
 mod singleplayer_world;
-pub use singleplayer_world::{SingleplayerWorld, SingleplayerWorlds};
+pub use singleplayer_world::{SingleplayerWorld, SingleplayerWorlds, WorldMode};
 
 const TPS: u64 = 30;
 

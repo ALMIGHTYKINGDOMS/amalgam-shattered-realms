@@ -801,8 +801,15 @@ impl Window {
             WindowEvent::Resized(_) => {
                 #[cfg(target_os = "android")]
                 {
-                    // Rotation or window change: read the new safe-area insets.
+                    // Rotation or window change: read the new safe-area insets and
+                    // log the new size. The game state stays alive and the renderer
+                    // is resized in `fetch_events`, so a rotation keeps the world.
                     self.touch_insets = crate::android::system_insets();
+                    let size = self.window.inner_size();
+                    crate::android::startup_log(&format!(
+                        "window resized {}x{} (rotation or screen change), state kept",
+                        size.width, size.height
+                    ));
                 }
                 self.resized = true;
             },

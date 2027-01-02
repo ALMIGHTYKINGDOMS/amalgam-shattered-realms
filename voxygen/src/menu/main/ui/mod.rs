@@ -128,6 +128,7 @@ pub enum WorldChange {
     MapKind(common::resources::MapKind),
     ErosionQuality(f32),
     DefaultGenOps,
+    Mode(crate::singleplayer::WorldMode),
 }
 
 #[cfg(feature = "singleplayer")]
@@ -145,6 +146,7 @@ impl WorldChange {
             WorldChange::MapKind(kind) => gen_opts.map_kind = kind,
             WorldChange::ErosionQuality(q) => gen_opts.erosion_quality = q,
             WorldChange::DefaultGenOps => world.gen_opts = Some(Default::default()),
+            WorldChange::Mode(mode) => world.mode = mode,
         }
     }
 }

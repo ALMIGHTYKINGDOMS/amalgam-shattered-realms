@@ -54,6 +54,8 @@ pub struct Screen {
 
     map_vertical_scale: slider::State,
     shape_buttons: enum_map::EnumMap<MapKind, button::State>,
+    mode_buttons: Vec<button::State>,
+    gen_scroll: scrollable::State,
     map_erosion_quality: slider::State,
 
     delete_world: button::State,
@@ -201,7 +203,7 @@ impl Screen {
             pub const DAY_LENGTH_MIN: f64 = 10.0;
             pub const DAY_LENGTH_MAX: f64 = 60.0;
 
-            let mut gen_content = vec![
+            let mut gen_content: Vec<Element<'_, Message>> = vec![
                 BackgroundContainer::new(
                     Image::new(imgs.input_bg)
                         .width(Length::Units(230))
@@ -219,6 +221,61 @@ impl Screen {
                 .padding(Padding::new().horizontal(7).top(5))
                 .into(),
             ];
+
+            // World mode. Only Survival exists now; the field is saved in the
+            // world so later modes can be added without changing old saves.
+            if self.mode_buttons.len() != crate::singleplayer::WorldMode::all().len() {
+                self.mode_buttons =
+                    vec![Default::default(); crate::singleplayer::WorldMode::all().len()];
+            }
+            gen_content.push(
+                Text::new(format!("Mode: {}", world.mode.label()))
+                    .size(SLIDER_TEXT_SIZE)
+                    .horizontal_alignment(iced::HorizontalAlignment::Center)
+                    .into(),
+            );
+            if can_edit {
+                let mut mode_row: Vec<Element<'_, Message>> = Vec::new();
+                for (state, mode) in self
+                    .mode_buttons
+                    .iter_mut()
+                    .zip(crate::singleplayer::WorldMode::all())
+                {
+                    let color = if world.mode == *mode {
+                        (97, 255, 18)
+                    } else {
+                        (97, 97, 25)
+                    };
+                    let row_children: Vec<Element<'_, Message>> = vec![
+                        Space::new(Length::FillPortion(5), Length::Units(0)).into(),
+                        Text::new(mode.label())
+                            .width(Length::FillPortion(95))
+                            .size(fonts.cyri.scale(20))
+                            .vertical_alignment(iced::VerticalAlignment::Center)
+                            .into(),
+                    ];
+                    mode_row.push(
+                        Button::new(state, Row::with_children(row_children).align_items(Align::Center))
+                            .style(
+                                style::button::Style::new(imgs.selection)
+                                    .hover_image(imgs.selection_hover)
+                                    .press_image(imgs.selection_press)
+                                    .image_color(Rgba::new(color.0, color.1, color.2, 192)),
+                            )
+                            .width(Length::FillPortion(1))
+                            .min_height(44)
+                            .on_press(Message::WorldChanged(
+                                super::WorldsChange::CurrentWorldChange(WorldChange::Mode(*mode)),
+                            ))
+                            .into(),
+                    );
+                }
+                gen_content.push(
+                    Row::with_children(mode_row)
+                        .width(Length::Fill)
+                        .into(),
+                );
+            }
 
             let seed = world.seed;
             let seed_str = i18n.get_msg("main-singleplayer-seed");
@@ -584,7 +641,14 @@ impl Screen {
 
             gen_content.push(play_button.into());
 
-            let gen_opts = Column::with_children(gen_content).align_items(Align::Center);
+            // Scroll the world options so every field and the Play button stay
+            // reachable on small phone screens.
+            let gen_opts = Scrollable::new(&mut self.gen_scroll)
+                .spacing(6)
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .align_items(Align::Center)
+                .push(Column::with_children(gen_content).align_items(Align::Center));
 
             let opts_menu = BackgroundContainer::new(
                 CompoundGraphic::from_graphics(vec![
