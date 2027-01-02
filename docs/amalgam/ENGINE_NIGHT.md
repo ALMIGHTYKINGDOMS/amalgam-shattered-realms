@@ -259,19 +259,19 @@ Before and after, scripted 1100-frame camera walk (33.4 ms budget):
 - Before: p99 49.5 ms, max 49.5 ms, 132 of 1100 frames over budget, work left 0.
 - After (0.1.5 governor, wired caps, detail steps dropped before work when the frame would pass the budget): p99 33.1 ms, max 33.1 ms, 0 of 1100 frames over budget, work left 0, max level 1, level changes 4.
 
-Headless start-up stages (real asset file reads on this machine, no window, same process back to back; one measured run, disk cache warmed):
+Headless start-up stages (real asset file reads on this machine, no window, same process back to back; disk cache warmed; values from the passing run, an earlier run gave the same pattern with registry 2232.61 -> 3142.23 ms, locale 962.31 -> 8.12 ms, texture 10657.78 -> 2840.19 ms, sound 1371.63 -> 294.29 ms):
 
 | Stage | Before | After |
 |---|---|---|
-| Registry files (items + loot tables, 5752 RON files, 2119 KiB) | 2232.61 ms, one thread | 3142.23 ms shared wall time, 4 threads, run at the same time as textures and sound |
-| Locale files | 962.31 ms, all languages (1664 files, 32999.9 KiB) | 8.12 ms, chosen language `en` only (60 files, 1036.5 KiB) |
-| Texture files (16694 PNG files, 50121 KiB) | 10657.78 ms | 2840.19 ms |
-| Sound files (720 OGG files, 268009 KiB) | 1371.63 ms | 294.29 ms |
-| Save load (rotating save written 3 times, then validated read) | - | 0.16 ms |
-| First chunk batches (6 generated chunks meshed under the governor) | - | 0.33 ms |
+| Registry files (items + loot tables, 5752 RON files, 2119 KiB) | 1306.53 ms, one thread | 2398.34 ms shared wall time, 4 threads, run at the same time as textures and sound |
+| Locale files | 702.35 ms, all languages (1664 files, 32999.9 KiB) | 7.90 ms, chosen language `en` only (60 files, 1036.5 KiB) |
+| Texture files (16694 PNG files, 50121 KiB) | 8439.23 ms | 2385.45 ms |
+| Sound files (720 OGG files, 268009 KiB) | 1087.09 ms | 287.52 ms |
+| Save load (rotating save written 3 times, then validated read) | - | 0.18 ms |
+| First chunk batches (6 generated chunks meshed under the governor) | - | 0.29 ms |
 
-- Sum of the four before file stages: about 15224 ms. After: the four stages run together and the whole concurrent group finishes in about 3142 ms wall time, set by the slowest stage (registry reads while four threads also read textures, sound and locale files).
-- The registry stage after is slower than before in its own number because the other three stages run at the same time on a loaded machine; the total time is about 4.8 times shorter.
+- Sum of the four before file stages: about 11535 ms. After: the four stages run together and the whole concurrent group finishes in about 2398 ms wall time, set by the slowest stage (registry reads while four threads also read textures, sound and locale files). That is about 4.8 times shorter.
+- The registry stage after is slower than before in its own number because the other three stages run at the same time on a loaded machine; the total time is shorter.
 - Stages measured: registry files, locale files, texture files (file side of the block texture atlas), sound files (file side of the sound banks), save load, and first chunk batches. Not measured: full asset decode, GPU texture upload, audio decode. No launch-to-menu number is claimed without a window.
 
 Stutter report (after the fix; 600 frames per path; budget 33.4 ms):
@@ -295,7 +295,7 @@ Stutter report (after the fix; 600 frames per path; budget 33.4 ms):
 
 Tests and checks:
 - `cargo test --release -p veloren-common --lib engine::` -> 167 passed, 0 failed (includes new `busy_frame_lowers_level_and_calm_frames_resume_work` and `stutter_report_has_ten_paths_and_fixes_the_worst_two`).
-- `cargo test --release -p veloren-common --test startup_headless` -> see final report line. Stage timings come from the measured run; the first two runs failed on a missing breakdown step line, fixed in commit bf2132f.
+- `cargo test --release -p veloren-common --test startup_headless` -> 1 passed, 0 failed (19.33 s, real asset reads). The first two runs failed on a missing breakdown step line; fixed in commit bf2132f and rerun passed.
 - `cargo test --release -p veloren-common --test engine_release_notes` -> 1 passed, 0 failed (checks 0.1.0 to 0.1.5); notes have 15 huge and 73 small items.
 - `cargo test --release -p veloren-server --lib terrain_persistence::tests::` -> 9 passed, 0 failed (after the rotating save manifest writer change from 0.1.4).
 - `cargo check --release -p veloren-common -p veloren-server` -> passed (EXIT=0).
