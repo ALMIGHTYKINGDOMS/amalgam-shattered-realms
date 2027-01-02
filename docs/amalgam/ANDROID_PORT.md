@@ -393,6 +393,7 @@ Results:
 - Page: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/tag/amalgam-android-v0.1.1-s1`
 - Asset URL: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s1/app-release.apk`
 - Release notes: first phone build; touch controls; singleplayer only; 515 MiB; needs a good download.
+- Asset: `app-release.apk` 539,307,654 bytes. Download URL checked with curl: HTTP 200, size 539,307,654 bytes.
 
 ### 8.5 Cloudflare Pages download page
 
