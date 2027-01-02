@@ -851,6 +851,19 @@ impl Window {
                 if matches!(event.state, winit::event::ElementState::Pressed) && is_synthetic {
                     return;
                 }
+                // Phone: the system Back key closes the on-screen keyboard first
+                // and does not open or close any menu on the same press.
+                #[cfg(target_os = "android")]
+                if event.state == winit::event::ElementState::Pressed
+                    && matches!(
+                        event.logical_key,
+                        winit::keyboard::Key::Named(winit::keyboard::NamedKey::Escape)
+                    )
+                    && self.touch.close_keyboard()
+                {
+                    return;
+                }
+
                 // Ignore Alt-F4 so we don't try to do anything heavy like take a screenshot
                 // when the window is about to close
                 if matches!(event, winit::event::KeyEvent {

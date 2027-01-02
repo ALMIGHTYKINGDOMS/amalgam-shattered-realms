@@ -22,6 +22,7 @@ pub mod audio;
 pub mod device_report;
 pub mod hud_layout;
 pub mod quality;
+pub mod touch_inventory;
 pub mod cli;
 pub mod cmd;
 mod credits;

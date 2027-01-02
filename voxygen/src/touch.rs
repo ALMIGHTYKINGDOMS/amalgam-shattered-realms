@@ -321,6 +321,18 @@ impl TouchInput {
 
     pub fn visual(&self) -> &TouchVisual { &self.visual }
 
+    /// Close the on-screen keyboard (Done key or the system Back key).
+    /// Returns true when it was open.
+    pub fn close_keyboard(&mut self) -> bool {
+        if self.visual.keyboard_open {
+            self.visual.keyboard_open = false;
+            self.visual.shift = false;
+            true
+        } else {
+            false
+        }
+    }
+
     /// Show or hide the short resume splash shown while the world reloads.
     pub fn set_splash(&mut self, on: bool) { self.visual.splash = on; }
 
@@ -589,11 +601,16 @@ impl TouchInput {
                     self.press_button(idx, false, &mut result.events);
                 }
                 if let Some(ui) = self.ui_touches.remove(&touch.id) {
-                    // Drag an item, hold it still on the target, then let go:
-                    // this is the long press that splits a stack.
+                    // Two long presses:
+                    //  - drag an item, hold it still on the target, then let go:
+                    //    splits the stack.
+                    //  - press and hold on one slot without moving: shows the
+                    //    item menu (use or drop).
+                    let held = ui.last_move.elapsed().as_millis() >= 550;
                     let long_press = touch.phase == TouchPhase::Ended
-                        && ui.moved
-                        && ui.last_move.elapsed().as_millis() >= 550;
+                        && (ui.moved || pos.distance(ui.press_pos) <= 18.0)
+                        && held
+                        && (ui.moved || ui.last_move.elapsed().as_millis() >= 600);
                     result
                         .synth_mouse
                         .push(SynthMouse::Move(Vec2::new(pos.x as f64, pos.y as f64)));

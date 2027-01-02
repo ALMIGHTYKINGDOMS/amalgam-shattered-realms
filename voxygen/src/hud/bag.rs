@@ -306,9 +306,10 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let columns = if compact_mode { 9 } else { 6 };
-        let spacing = if compact_mode { 2.0 } else { 5.8 };
-        let slot_size = if compact_mode { 40.0 } else { 57.8 };
+        let metrics = slot_metrics(compact_mode);
+        let columns = metrics.columns;
+        let spacing = metrics.spacing;
+        let slot_size = metrics.slot_size;
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -331,8 +332,8 @@ impl<'a> InventoryScroller<'a> {
             self.show_salvage,
         )
         .columns(columns)
-        .spacing(if self.details_mode { 0.0 } else { spacing })
-        .slot_size(if self.details_mode { 20.0 } else { slot_size })
+        .spacing(if self.details_mode { 0.0 } else { spacing as f64 })
+        .slot_size(if self.details_mode { 20.0 } else { slot_size as f64 })
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
         .set(state.ids.slot_grid, ui)
@@ -582,6 +583,15 @@ pub fn hub_click_event(action: HubAction) -> BagEvent { BagEvent::HubAction(acti
 
 /// A quick bar press always emits a `BagEvent::QuickAction`.
 pub fn quick_click_event(action: QuickAction) -> BagEvent { BagEvent::QuickAction(action) }
+
+/// Slot grid size: thumb-sized columns on the phone, the classic grid on desktop.
+fn slot_metrics(compact_mode: bool) -> crate::touch_inventory::GridMetrics {
+    if cfg!(target_os = "android") {
+        crate::touch_inventory::GridMetrics::phone(compact_mode)
+    } else {
+        crate::touch_inventory::GridMetrics::desktop(compact_mode)
+    }
+}
 
 /// A collection of dependencies needed for tabs, intended to reduce parameter
 /// bloat
@@ -1542,10 +1552,17 @@ impl Widget for InventoryMenu<'_> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let columns = if compact_mode { 9 } else { 6 };
-        let spacing = if compact_mode { 2.0 } else { 5.8 };
-        let slot_size = if compact_mode { 40.0 } else { 57.8 };
-        let scroll_size = if compact_mode { 117 } else { 54 };
+        let metrics = slot_metrics(compact_mode);
+        let columns = metrics.columns;
+        let spacing = metrics.spacing;
+        let slot_size = metrics.slot_size;
+        let scroll_size = if compact_mode {
+            117
+        } else if cfg!(target_os = "android") {
+            10
+        } else {
+            54
+        };
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -1568,8 +1585,8 @@ impl Widget for InventoryMenu<'_> {
             self.show_salvage,
         )
         .columns(columns)
-        .spacing(if self.details_mode { 0.0 } else { spacing })
-        .slot_size(if self.details_mode { 20.0 } else { slot_size })
+        .spacing(if self.details_mode { 0.0 } else { spacing as f64 })
+        .slot_size(if self.details_mode { 20.0 } else { slot_size as f64 })
         .filter(self.filter)
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
@@ -2150,10 +2167,17 @@ impl Widget for GearMenu<'_> {
                 .settings
                 .interface
                 .toggle_compact_item_slots;
-            let columns = if compact_mode { 9 } else { 6 };
-            let spacing = if compact_mode { 2.0 } else { 5.8 };
-            let slot_size = if compact_mode { 40.0 } else { 57.8 };
-            let scroll_size = if compact_mode { 36 } else { 24 };
+            let metrics = slot_metrics(compact_mode);
+            let columns = metrics.columns;
+            let spacing = metrics.spacing;
+            let slot_size = metrics.slot_size;
+            let scroll_size = if compact_mode {
+                36
+            } else if cfg!(target_os = "android") {
+                15
+            } else {
+                24
+            };
 
             // Bag slots
             for event in SlotGrid::new(
@@ -2176,13 +2200,13 @@ impl Widget for GearMenu<'_> {
                 self.show.crafting_fields.salvage,
             )
             .columns(columns)
-            .spacing(if self.show.bag_details { 0.0 } else { spacing })
+            .spacing(if self.show.bag_details { 0.0 } else { spacing as f64 })
             // If the items are in focused, then gear is not (and vice-versa)
             .is_focused(!state.is_focused)
             .slot_size(if self.show.bag_details {
                 20.0
             } else {
-                slot_size
+                slot_size as f64
             })
             .filter(TabFilters::Gear)
             .w_of(state.ids.inv_alignment)

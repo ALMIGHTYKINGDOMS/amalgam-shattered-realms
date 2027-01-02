@@ -4274,15 +4274,22 @@ impl Hud {
                                 // Switch to the gear tab.
                             },
                             QuickAction::Drop => {
-                                // Drop the first item in the bag.
-                                let first_slot = client
+                                // Phone: drop the selected stack. If nothing is selected,
+                                // fall back to dropping the first item in the bag.
+                                let had_selected = self.slot_manager.selected().is_some();
+                                self.slot_manager.dropped_selected();
+                                let first_slot = if had_selected {
+                                    None
+                                } else {
+                                    client
                                     .inventories()
                                     .get(info.viewpoint_entity)
                                     .and_then(|inv| {
                                         inv.slots_with_id().find_map(|(id, slot)| {
                                             slot.as_ref().map(|_| id)
                                         })
-                                    });
+                                    })
+                                };
                                 if let Some(slot) = first_slot {
                                     self.events.push(Event::DropSlot(
                                         comp::slot::Slot::Inventory(slot),

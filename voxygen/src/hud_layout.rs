@@ -73,7 +73,7 @@ pub const BTN_DROP: usize = 8;
 pub const BTN_COUNT: usize = 9;
 
 pub const BUTTON_LABELS: [&str; BTN_COUNT] = [
-    "ATK", "JMP", "USE", "SLOT", "BAG", "MENU", "TXT", "SNEAK", "DROP",
+    "ATK", "JMP", "USE", "SLOT", "BAG", "PAUSE", "TXT", "SNEAK", "DROP",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -579,9 +579,39 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.9 s6: touch inventory, on-screen keyboard, phone settings and pause
+
+**What changed:**
+- **Touch inventory** (`touch_inventory.rs`, `hud/bag.rs`, `hud/mod.rs`, `touch.rs`):
+  - New pure module `touch_inventory.rs` with the phone grid maths and a pick / split / swap / drop / use state machine. On Android the bag grid now uses 5 columns of 70 px (spacing 5 px) instead of 6 columns of 57.8 px, so each slot is wider than 64 px (thumb-sized). Compact mode stays 9 columns of 40 px. The scroll threshold on Android is lower (10 slots instead of 54) so the taller rows scroll. Desktop keeps the old grid.
+  - Bag `DROP` quick button now drops the **selected** stack (`slot_manager.dropped_selected()`), and only falls back to dropping the first bag item when nothing is selected.
+  - Long press in a UI sends a right click: drag a stack onto another slot and hold it still for 550 ms, then let go, to split it (`SplitDragged`/`SplitDropped`); hold on one slot without moving for 600 ms, then let go, to use the item / open its action.
+  - Tap selects a stack, tap another slot moves it (empty) or swaps it (other item), tap the same slot puts it back; tap empty space drops the selected stack (`SlotManager` path that already existed).
+- **On-screen keyboard and text entry** (`touch.rs`, `window.rs`): the built-in keyboard opens from the TXT button in menus and in game, sends characters, Backspace and Enter to conrod and iced `TextInput` fields (chat, character name, world name, login and server fields), and the Close key closes it. New: the system Back key now closes the open keyboard first and does not open or close a menu on that press. (winit 0.30 on Android does not deliver system IME text events, so the in-game keyboard is the text path; no manifest or glue change.)
+- **Phone settings** (`hud/esc_menu.rs`, `hud/settings_window/touch.rs`): the pause menu Settings button on Android now opens the Phone tab directly (it has tier, render scale, view distance, shadows, frame cap, battery saver, HUD scale, hide HUD, readout, button/stick/look sizes, left-handed). All changes apply at once through `settings_change.rs`. Added a **Reset phone options** button that sets the phone interface sizes, HUD scale, readout and hide HUD back to defaults and applies the Low preset with battery saver off (quality picker runs again on next start).
+- **Small-screen fit** (`settings/interface.rs`): the Android UI scale reference is now 1280x900 instead of 1280x720. Landscape 1600x720 gives scale 0.8, so the 1052x886 settings window is 842x709 and fits; portrait 720x1600 gives 0.56 (592x498). Iced menus (character creation, world list, login, servers, credits) already use `Scrollable`; the settings window and Phone tab scroll with `Scrollbar`.
+- **Pause button** (`hud_layout.rs`): the top-right HUD button is labelled `PAUSE` and still sends Escape, opening the pause menu; tapping it again (or Resume) returns to play. It stays visible when the HUD is hidden.
+- Tests: new `touch_inventory::` tests (14) cover thumb-sized grid fit and hit test, pick, cancel, swap, merge, split (even and odd stacks), split rejected onto another item, drop of stack/half, use, and settings window fit in both orientation. `hud_layout` 5 pass, `quality` 4 pass.
+- `versionCode 6` (versionName 0.1.1).
+
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s6` (title `Amalgam Android 0.1.1 (touch inventory, on-screen keyboard, phone settings)`), asset `app-release.apk` 547,642,438 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s6/app-release.apk`.
+- Site: `download.html` and `config.js` point at s6, size 522 MiB (547,642,438 bytes), sha256 `706f92a2...3aee`.
+
+**Build (s6):**
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (no errors).
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 6m 34s; `libamalgam.so` (75,207,352 bytes) copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL.
+- APK: 547,642,438 bytes, sha256 `706f92a2d6357a3378e0ef57433f633cdf90ba815c46cfbfe4a84da547ad3aee`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 6, versionName 0.1.1, native-code arm64-v8a.
+- Desktop tests: `touch_inventory` 14 passed, `hud_layout` 5 passed, `quality` 4 passed.
+
+**Not verified on a phone:** all touch behaviour (split long press, hold-for-use, DROP selected, bigger slots), keyboard text in chat and name fields, Back key closing the keyboard, Phone settings reset, and the landscape settings window fit. These need the phone test.
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` (s5) on the phone. It should show a moving loading screen with the step name and timer instead of a black screen. If it still hangs, send `files/userdata/amalgam/startup.log` (last 200 lines: the last line names the step where it stopped).
+1. Install `app-release.apk` (s6) on the phone and test: touch inventory (pick, split with long press, swap, DROP selected stack, use), keyboard text in chat and name fields, Back key closing the keyboard, Phone settings and Reset from the pause menu, menus in landscape and portrait, PAUSE button open and resume. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

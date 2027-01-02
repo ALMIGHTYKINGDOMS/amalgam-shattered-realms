@@ -9,7 +9,7 @@ use crate::{
     ui::{ImageSlider, ToggleButton, fonts::Fonts},
 };
 use conrod_core::{
-    Colorable, Positionable, Sizeable, Widget, WidgetCommon, color,
+    Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
     widget::{self, Button, Rectangle, Scrollbar, Text},
     widget_ids,
 };
@@ -68,6 +68,8 @@ widget_ids! {
         fps_unlimited_label,
         battery_button,
         battery_label,
+        reset_button,
+        reset_label,
         note,
     }
 }
@@ -604,11 +606,40 @@ impl Widget for Touch<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.battery_label, ui);
 
+        // Reset every phone option on this screen to its default value.
+        if Button::image(self.imgs.button)
+            .w_h(300.0, 40.0)
+            .hover_image(self.imgs.button_hover)
+            .press_image(self.imgs.button_press)
+            .label("Reset phone options")
+            .label_color(TEXT_COLOR)
+            .label_font_size(self.fonts.cyri.scale(16))
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .down_from(state.ids.battery_button, 30.0)
+            .set(state.ids.reset_button, ui)
+            .was_clicked()
+        {
+            events.push(InterfaceChange::TouchButtonSize(1.0).into());
+            events.push(InterfaceChange::TouchStickSize(1.0).into());
+            events.push(InterfaceChange::TouchLeftHanded(false).into());
+            events.push(InterfaceChange::TouchLookSensitivity(1.0).into());
+            events.push(InterfaceChange::HudScale(1.0).into());
+            events.push(InterfaceChange::HideHud(false).into());
+            events.push(InterfaceChange::ShowReadout(true).into());
+            events.push(gfx(|mut g| {
+                g.apply_quality_preset(QualityLevel::Low);
+                g.battery_saver = false;
+                g.quality_chosen = false;
+                g.rebuild_phone_render_mode();
+                g
+            }));
+        }
+
         Text::new(
             "Changes apply at once and are saved in settings.ron. Layout stays inside the screen \
              cutouts and every button is at least 48 dp wide.",
         )
-        .down_from(state.ids.battery_button, 20.0)
+        .down_from(state.ids.reset_button, 20.0)
         .font_size(self.fonts.cyri.scale(12))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
