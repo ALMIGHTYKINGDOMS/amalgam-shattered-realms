@@ -94,6 +94,7 @@ pub mod player_storage;
 pub mod player_comm;
 pub mod ray;
 pub mod recipe;
+pub mod quests;
 pub mod region;
 pub mod rtsim;
 pub mod character_creation;

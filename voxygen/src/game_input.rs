@@ -111,6 +111,8 @@ pub enum GameInput {
     Crafting,
     #[strum(serialize = "gameinput-diary")]
     Diary,
+    #[strum(serialize = "gameinput-journal")]
+    Journal,
     #[strum(serialize = "gameinput-quickstack")]
     QuickStack,
     #[strum(serialize = "gameinput-quicksort")]

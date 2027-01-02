@@ -474,6 +474,7 @@ impl ControllerSettings {
             GameInput::Social => Some(Button::Simple(GilButton::DPadLeft)),
             GameInput::Crafting => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Diary => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::Journal => Some(Button::Simple(GilButton::Unknown)),
             GameInput::QuickStack => Some(Button::Simple(GilButton::Unknown)),
             GameInput::QuickSort => Some(Button::Simple(GilButton::Unknown)),
             GameInput::PushToTalk => Some(Button::Simple(GilButton::Unknown)),
@@ -754,6 +755,11 @@ impl ControllerSettings {
                 mod2: Button::Simple(GilButton::Unknown),
             }),
             GameInput::Diary => Some(LayerEntry {
+                button: Button::Simple(GilButton::Unknown),
+                mod1: Button::Simple(GilButton::Unknown),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::Journal => Some(LayerEntry {
                 button: Button::Simple(GilButton::Unknown),
                 mod1: Button::Simple(GilButton::Unknown),
                 mod2: Button::Simple(GilButton::Unknown),

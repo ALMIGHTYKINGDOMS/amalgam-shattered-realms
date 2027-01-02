@@ -202,3 +202,13 @@ hud-trader-buy_tool = Buy steel pickaxe (18 coins)
 hud-trader-buy_food = Buy cooked fish (4 coins)
 hud-trader-repair = Repair worn tool (6 coins)
 hud-trader-coins_note = shown in chat after each trade
+
+## Round 3 overworld story and journal
+hud-journal-title = Journal
+hud-journal-active = Active quests
+hud-journal-done = Done
+hud-journal-failed = Failed
+hud-journal-track = Track
+hud-journal-tracked = Tracked
+hud-journal-empty = No active quests. Walk near a town giver to accept one.
+hud-compass-quest = Quest: { $name } - { $step } ({ $distance } m { $direction })

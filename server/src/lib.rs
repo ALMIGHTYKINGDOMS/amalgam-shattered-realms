@@ -28,6 +28,7 @@ pub mod mob_runtime;
 pub mod navy;
 pub mod persistence;
 mod pet;
+pub mod quest;
 pub mod mythic_beasts;
 pub mod hunt;
 pub mod presence;
@@ -390,6 +391,7 @@ impl Server {
         });
         state.ecs_mut().insert(world_mode::NeedsStore::for_path(data_dir));
         state.ecs_mut().insert(sys::overworld::StarterTraderState::default());
+        state.ecs_mut().insert(quest::QuestRuntime::new(data_dir));
 
         state.ecs_mut().insert(Vec::<ChunkRequest>::new());
         state

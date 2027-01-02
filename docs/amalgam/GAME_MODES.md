@@ -334,3 +334,92 @@ These six features are overworld-only and work with the same mode model. Shared 
 - Creative flight input mapping on a real keyboard (whether the default SwimUp/SwimDown keys are comfortable alongside Jump) was not played.
 - Multiplayer Creative non-admin command permissions, join flow and mode sync were not run with a live client.
 - Hardcore death by real gameplay (rather than unit tests on the state file and handler code) was not played.
+
+---
+
+## 10. Round 3 overworld story and quests (same branch)
+
+This round owns the overworld story only. All quest content is data; no quest is hardcoded in Rust. The single source of truth is `assets/common/quests/overworld.ron`, interpreted by `common/src/quests.rs`.
+
+### 10.1 Data format
+
+`OverworldStory` has three lists and a boss entry:
+
+- **Chapters (12):** `number`, `name`, `summary`, `first_quest`. The twelve overworld chapters are:
+  1. Embers of the First Town (playable)
+  2. The Old Road West
+  3. Whispers in the Wood
+  4. The Quarry Below
+  5. Tides of the Coast
+  6. The Broken Watchtower
+  7. Kingdom of Ash and Iron
+  8. The Hollow Peaks
+  9. The Sunken Vault
+  10. Storm over the Reach
+  11. The Gathering Dark
+  12. Dawn of the Overworld
+  Chapters 2-12 are outline entries (`outline: true` quests) with name, summary and a `first_quest` id; they are not accepted yet.
+- **Givers:** `id`, `name`, real `entity_config` (merchant, blacksmith, chef, guard, herbalist) and an `offset` from the first-town spawn point.
+- **Quests:** `id`, `name`, `summary`, `chapter` (0 for side quests), `giver`, `outline`, `requires`, `steps`, `rewards`, `show`, `repeatable`, `cooldown_secs`.
+  - Steps have plain `text` and an action: `Talk { giver }`, `Fetch { item, count }`, `Kill { target, count }`, `Reach { place, radius }`, `Build { place, radius, count }`, `Deliver { giver, item, count }`.
+  - Rewards: `coins`, `items` (`item`, display `name`, `count`), `xp`.
+  - `show`: `journal`, `map_marker`, `hud_tracker`.
+- **Boss:** `id`, `name`, real `entity_config`, `loot_table`, `reset_secs` (300 seconds).
+- Named places: `first_town` (server `SpawnPoint`) and `boss_lair` (the nearest real overworld dungeon site, resolved on the server with `world.civs().sites().filter(|s| s.is_dungeon())`).
+
+### 10.2 Chapter 1 playable chain (8 quests)
+
+All eight quests start in the first town, each requires the previous one, and use real NPCs spawned from the listed village entity configs near the first-town spawn point:
+
+1. **Embers of the First Town** (Mara the Trader): talk to Mara, collect 3 hardwood logs. Reward: 15 coins, 1 cooked fish, 20 XP.
+2. **Hands of the Smith** (Bram the Smith): talk to Bram, bring 3 stones. Reward: 20 coins, 1 stone pickaxe, 25 XP.
+3. **The Town Kitchen** (Tilda the Cook): talk to Tilda, collect 2 apples. Reward: 15 coins, 2 cooked fish, 20 XP.
+4. **Raise the Roof** (Tilda the Cook): talk to Tilda, place 1 block near the first town. Reward: 25 coins, 2 leather strips, 25 XP.
+5. **Wolves at the Gate** (Odo the Guard): talk to Odo, defeat 3 wild creatures. Reward: 30 coins, 1 cooked meat, 40 XP.
+6. **The Road to the Lair** (Odo the Guard): talk to Odo, reach the dungeon lair (80 m radius). Reward: 25 coins, 2 apples, 30 XP.
+7. **Shadows Below** (Wren the Herbalist): talk to Wren, defeat the Hollow Warden at the dungeon lair. Reward: 60 coins, 2 cooked fish, 60 XP.
+8. **Dawn Over the First Town** (Mara the Trader): talk to Mara, bring 2 cooked fish. Reward: 80 coins, 3 cooked fish, 80 XP.
+
+### 10.3 Boss
+
+- `assets/common/entity/bosses/overworld_hollow_warden.ron` is the boss's own entity config. It references the `gigas_fire` body model and the loot table `common.loot_tables.creature.overworld.overworld_hollow_warden`.
+- The boss spawns on the server at the resolved `boss_lair` position (the nearest real dungeon site to the first town).
+- The boss's own drop table has coins, a crown of ash, a minor potion, cooked fish and leather strips.
+- When any player kills "The Hollow Warden", the quest system sets a `boss_dead_until` timer for `reset_secs` (300 s) and then spawns a fresh boss at the same lair, so the fight is repeatable.
+
+### 10.4 Five side quests
+
+From town NPCs; three are repeatable with a 300 s cooldown, two are one-time:
+
+- **Twigs for the Fire** (Mara, repeatable): bring 5 twigs. Reward 8 coins, 10 XP.
+- **Fish Supper** (Tilda, repeatable): bring 2 cooked fish. Reward 12 coins, 1 cooked fish, 15 XP.
+- **Stone for the Walls** (Bram, repeatable): bring 4 stones. Reward 12 coins, 1 apple, 12 XP.
+- **Herbs for Wounds** (Wren, one-time): collect 3 cotton bolls. Reward 10 coins, 2 apples, 15 XP.
+- **Watch the Road** (Odo, one-time): defeat 2 wild creatures. Reward 15 coins, 1 cooked meat, 20 XP.
+
+### 10.5 Server systems and commands
+
+- `server/src/sys/quest.rs` runs in `Phase::Create`. It spawns the data-defined town givers once with their data names, resolves the boss lair, spawns the boss, accepts any available quest whose giver the player stands within 5 m of, checks the current step of each active quest, advances steps, grants rewards (coins/items through `Inventory`, XP through `SkillSet::add_experience(SkillGroupKind::General, xp)`), saves progress to `overworld_quests.json`, and syncs an `OverworldQuestLog` component.
+- Kill checks come from a hook in `DestroyEvent` (`server/src/events/entity_manipulation.rs`) that records victim name, wild/enemy alignment and boss flag for the killing player. Build checks come from the placed-block path in `PlaceBlockIntentEvent` (`server/src/events/interaction.rs`).
+- Chat lines (`ChatType::CommandInfo`) on every change: `Quest accepted: <name>. <summary> Next: <step>`, `Quest advanced: <name>. Next: <step>`, `Quest finished: <name>. Reward: <coins/items/XP>`; abandoning gives `Quest failed: <name>.`
+- `/story status` lists active quests and steps; `/story track <quest_id>` sets the tracked quest; `/story abandon <quest_id>` moves an active quest to the failed list. Existing `/quest` (ocean fishing quests) is unchanged.
+
+### 10.6 Journal, map and compass
+
+- **Journal:** press **Y** (`GameInput::Journal`, rebindable in Controls) to open `voxygen/src/hud/journal.rs`. It lists active quests with chapter, current step in plain words, progress count, distance in metres and compass direction to the next step target, plus a Track button per active quest. It lists Done and Failed quests below in a wrapped summary. Panel size is responsive to the window (`min(90% width, 720) x min(86% height, 680)`), uses the game font (`fonts.cyri`), wraps by word and places the Close button at the bottom; the layout targets both 1280x720 and 720x1600.
+- **Map marker:** the tracked quest adds one extra marker (`MarkerKind::BossStory`, quest flag, always shown) at the tracked step target, labelled with the quest name and step description. It appears on the world map and minimap through the same `extra_markers` list used by delves.
+- **Compass/HUD tracker:** when a tracked quest has a target position, the top-left compass line shows `Quest: <name> - <step> (<N> m <direction>)` and the nearest delve/nest line is the fallback when no quest is tracked.
+- All display targets come from `OverworldQuestLog`, which is built from the quest's `show` flags (journal/map_marker/hud_tracker) and the server-resolved target position.
+
+### 10.7 Round 3 tests and checks
+
+- `common/src/quests.rs` tests: `data_format_has_twelve_chapters_and_real_content` (data format: 12 chapters, chapter 1 chain of 8, 5 side quests with repeatable/one-time mix, all six step kinds, givers exist, boss data non-empty); `step_checking_covers_every_kind` (step checking for all six kinds); `kill_targets_and_places_resolve` (kill target, place and distance/direction helpers); `reward_giving_adds_coins_and_items` (coins and real cooked-fish items granted into an empty inventory, XP sum); `quest_progress_tracks_accept_advance_finish_and_fail` (accept, fail, finish, one-time and repeatable cooldown rules).
+- Command: `cargo test --release -j 1 -p veloren-common --lib quests`. Fixed RON array syntax: fixed-size arrays (`GiverDef.offset`) are stored as tuples `(x, y)` in the data file.
+- Checks: `cargo check --release -j 1 -p veloren-common`, `-p veloren-server` and `-p veloren-voxygen` pass.
+
+### 10.8 Round 3 not verified without a window
+
+- The journal layout at 1280x720 and 720x1600, text wrapping, Track button clicks and Close button were compiled and unit-tested only; no window was opened.
+- Real NPC giver spawn positions/names, auto-accept range, boss model/loot drops in a live world and the boss reset timer were not played in a live game.
+- Step checking was verified with unit tests on observations and with the event hooks compiled, not by playing every step end to end (walking to givers, mining logs, placing blocks, killing wild creatures and the boss).
+- The map marker rendering on the full map and minimap and the compass quest line were not viewed in a live client.

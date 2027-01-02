@@ -244,6 +244,7 @@ impl ControlSettings {
             GameInput::Social => char("O"),
             GameInput::Crafting => Key::Named(NamedKey::F9),
             GameInput::Diary => char("P"),
+            GameInput::Journal => char("Y"),
             GameInput::QuickStack => char("["),
             GameInput::QuickSort => char("\\"),
             GameInput::PushToTalk => Key::Named(NamedKey::F8),

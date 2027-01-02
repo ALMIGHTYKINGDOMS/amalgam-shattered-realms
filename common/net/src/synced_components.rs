@@ -28,6 +28,7 @@ macro_rules! synced_components {
             world_spawn_point: WorldSpawnPoint,
             trader_near: TraderNear,
             death_notice: DeathNotice,
+            overworld_quest_log: OverworldQuestLog,
             stats: Stats,
             buffs: Buffs,
             auras: Auras,
@@ -162,6 +163,10 @@ impl NetSync for TraderNear {
 }
 
 impl NetSync for DeathNotice {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for OverworldQuestLog {
     const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
 }
 

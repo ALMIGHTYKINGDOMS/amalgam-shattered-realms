@@ -479,6 +479,7 @@ pub enum ServerChatCommand {
     Sky,
     Spawn,
     Spot,
+    Story,
     Sudo,
     SurvivalGoals,
     Tell,
@@ -1407,6 +1408,13 @@ impl ServerChatCommand {
                 ),
                 None,
             ),
+            ServerChatCommand::Story => cmd(
+                vec![Any("action", Optional), Any("quest_id", Optional)],
+                Content::Plain(
+                    "Overworld story quests: status, track <id>, abandon <id>".to_string(),
+                ),
+                None,
+            ),
         }
     }
 
@@ -1500,6 +1508,7 @@ impl ServerChatCommand {
             ServerChatCommand::Sky => "sky",
             ServerChatCommand::Spawn => "spawn",
             ServerChatCommand::Spot => "spot",
+            ServerChatCommand::Story => "story",
             ServerChatCommand::Sudo => "sudo",
             ServerChatCommand::Tell => "tell",
             ServerChatCommand::Time => "time",

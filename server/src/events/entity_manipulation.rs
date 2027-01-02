@@ -782,6 +782,7 @@ pub struct DestroyEventData<'a> {
     settings: Read<'a, Settings>,
     data_dir: ReadExpect<'a, crate::data_dir::DataDir>,
     death_notices: WriteStorage<'a, comp::DeathNotice>,
+    quest: WriteExpect<'a, crate::quest::QuestRuntime>,
 }
 
 /// Handle an entity dying. If it is a player, it will send a message to all
@@ -807,6 +808,32 @@ impl ServerEvent for DestroyEvent {
             if let Some(mut health) = data.healths.get_mut(ev.entity) {
                 if !health.is_dead {
                     health.is_dead = true;
+
+                    // Record hostile kills for the overworld story quests.
+                    if data.players.get(ev.entity).is_none()
+                        && let Some(stats) = data.stats.get(ev.entity)
+                        && let Some(player) = ev
+                            .cause
+                            .by
+                            .as_ref()
+                            .and_then(|by| data.id_maps.uid_entity(by.uid()))
+                            .and_then(|attacker| data.players.get(attacker))
+                    {
+                        let victim_name = stats.name.as_plain().unwrap_or("").to_string();
+                        let boss = data.quest.is_boss_name(&victim_name);
+                        let wild_or_enemy = data
+                            .alignments
+                            .get(ev.entity)
+                            .is_some_and(|alignment| {
+                                matches!(alignment, comp::Alignment::Wild | comp::Alignment::Enemy)
+                            });
+                        data.quest.record_kill(
+                            player.uuid(),
+                            victim_name,
+                            wild_or_enemy,
+                            boss,
+                        );
+                    }
 
                     // A player death in a Hardcore world ends the world on disk.
                     if data.players.contains(ev.entity)

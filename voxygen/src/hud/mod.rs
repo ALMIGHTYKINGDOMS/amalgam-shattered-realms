@@ -15,6 +15,7 @@ mod class_skills;
 mod class_tree;
 mod crafting;
 mod diary;
+mod journal;
 mod creative;
 mod trader;
 mod esc_menu;
@@ -68,6 +69,7 @@ use class_skills::ClassSkillBar;
 use class_tree::ClassTree;
 use crafting::Crafting;
 use diary::{Diary, SelectedSkillTree};
+use journal::Journal;
 use creative::CreativePalette;
 use trader::TraderPage;
 use esc_menu::EscMenu;
@@ -355,6 +357,7 @@ widget_ids! {
         social,
         quest,
         diary,
+        journal,
         kingdom_panel,
         shipyard_panel,
         mods_panel,
@@ -1042,6 +1045,7 @@ pub struct Show {
     trade_details: bool,
     social: bool,
     diary: bool,
+    journal: bool,
     kingdom: bool,
     shipyard: bool,
     sky: bool,
@@ -1097,6 +1101,7 @@ impl Show {
             trade_details: false,
             social: false,
             diary: false,
+            journal: false,
             kingdom: false,
             shipyard: false,
             sky: false,
@@ -1180,6 +1185,7 @@ impl Show {
             self.social = false;
             self.quest = false;
             self.diary = false;
+            self.journal = false;
             self.want_grab = !self.any_window_requires_cursor();
         }
     }
@@ -1246,8 +1252,23 @@ impl Show {
             self.crafting_fields.salvage = false;
             self.set_bag_state(false);
             self.map = false;
+            self.journal = false;
             self.diary_fields = diary::DiaryShow::default();
             self.diary = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn journal(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.journal = open;
             self.want_grab = !self.any_window_requires_cursor();
         }
     }
@@ -1278,6 +1299,8 @@ impl Show {
     fn toggle_crafting(&mut self) { self.crafting(!self.crafting) }
 
     fn toggle_diary(&mut self) { self.diary(!self.diary) }
+
+    fn toggle_journal(&mut self) { self.journal(!self.journal) }
 
     pub fn open_kingdom_panel(&mut self) {
         if !self.esc_menu {
@@ -1318,6 +1341,7 @@ impl Show {
             self.set_bag_state(false);
             self.map = false;
             self.diary = false;
+            self.journal = false;
             self.kingdom = false;
             self.mods = false;
             self.sky_tab = tab;
@@ -1342,6 +1366,7 @@ impl Show {
             self.set_bag_state(false);
             self.map = false;
             self.diary = false;
+            self.journal = false;
             self.kingdom = false;
             self.mods = open;
             self.want_grab = !self.any_window_requires_cursor();
@@ -1395,6 +1420,7 @@ impl Show {
             || self.social
             || self.crafting
             || self.diary
+            || self.journal
             || self.kingdom
             || self.shipyard
             || self.storage
@@ -1421,6 +1447,7 @@ impl Show {
             self.social = false;
             self.quest = false;
             self.diary = false;
+            self.journal = false;
             self.kingdom = false;
             self.shipyard = false;
             self.storage = false;
@@ -1802,6 +1829,8 @@ impl Hud {
     }
 
     pub fn clear_chat(&mut self) { self.clear_chat = true; }
+
+
 
     pub fn comm_channel(&self) -> CommChannel { self.comm_channel }
 
@@ -4156,6 +4185,7 @@ impl Hud {
 
         self.new_loot_messages.clear();
 
+        refresh_quest_marker(&mut self.extra_markers, client);
         let persisted_state = self.persisted_state.borrow();
         // MiniMap
         for event in MiniMap::new(
@@ -5216,6 +5246,39 @@ impl Hud {
                 }
             }
         }
+        // Journal
+        if self.show.journal {
+            let log = client
+                .current::<comp::OverworldQuestLog>()
+                .unwrap_or_default();
+            let player_pos = client
+                .current::<comp::Pos>()
+                .map(|pos| pos.0)
+                .unwrap_or_default();
+            for event in Journal::new(
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                &log,
+                player_pos,
+            )
+            .set(self.ids.journal, ui_widgets)
+            {
+                match event {
+                    journal::Event::Close => {
+                        self.show.journal(false);
+                        self.show.want_grab = true;
+                        self.force_ungrab = false;
+                    },
+                    journal::Event::Track(id) => {
+                        events.push(Event::SendCommand(
+                            "story".to_string(),
+                            vec!["track".to_string(), id],
+                        ));
+                    },
+                }
+            }
+        }
         // Map
         if self.show.map {
             let mut persisted_state = self.persisted_state.borrow_mut();
@@ -5453,32 +5516,61 @@ impl Hud {
             }
         }
 
-        // Compass guide: nearest delve or nest to the spawn, in all modes.
+        // Compass guide and HUD tracker: the tracked quest step first, then the
+        // nearest delve or nest as a fallback.
         {
             let saved_spawn = client
                 .current::<comp::WorldSpawnPoint>()
                 .and_then(|spawn| spawn.0);
-            let origin = saved_spawn
-                .map(|spawn| spawn.xy())
-                .or_else(|| {
-                    client
-                        .current::<comp::Pos>()
-                        .map(|pos| pos.0.xy())
-                });
-            if let Some(origin) = origin
-                && let Some((name, dist, direction)) =
-                    common::overworld_guide::guide_marker_line(client.markers(), origin)
-            {
-                let text = i18n
-                    .get_msg_ctx(
-                        "hud-compass-guide",
+            let player_pos = client
+                .current::<comp::Pos>()
+                .map(|pos| pos.0);
+            let log = client.current::<comp::OverworldQuestLog>();
+            let tracked = log.as_ref().and_then(|log| log.tracked_view()).filter(|view| {
+                view.hud_tracker || view.map_marker
+            });
+            let quest_line = tracked.and_then(|view| {
+                let target = view.target_pos?;
+                let player = player_pos?;
+                let target = vek::Vec3::new(target[0], target[1], target[2]);
+                let (dist, direction) =
+                    common::quests::step_distance_direction(player, target);
+                Some(
+                    i18n.get_msg_ctx(
+                        "hud-compass-quest",
                         &i18n::fluent_args! {
-                            "name" => name,
-                            "distance" => format!("{:.0}", dist),
+                            "name" => view.name.clone(),
+                            "step" => view.step_text.clone(),
+                            "distance" => format!("{dist:.0}"),
                             "direction" => direction,
                         },
                     )
-                    .to_string();
+                    .to_string(),
+                )
+            });
+            let guide_line = if quest_line.is_none() {
+                let origin = saved_spawn
+                    .map(|spawn| spawn.xy())
+                    .or_else(|| player_pos.map(|pos| pos.xy()));
+                origin.and_then(|origin| {
+                    common::overworld_guide::guide_marker_line(client.markers(), origin).map(
+                        |(name, dist, direction)| {
+                            i18n.get_msg_ctx(
+                                "hud-compass-guide",
+                                &i18n::fluent_args! {
+                                    "name" => name,
+                                    "distance" => format!("{dist:.0}"),
+                                    "direction" => direction,
+                                },
+                            )
+                            .to_string()
+                        },
+                    )
+                })
+            } else {
+                None
+            };
+            if let Some(text) = quest_line.or(guide_line) {
                 Text::new(&text)
                     .color(TEXT_COLOR)
                     .top_left_with_margins_on(ui_widgets.window, 18.0, 150.0)
@@ -6630,6 +6722,10 @@ impl Hud {
                         self.show.toggle_diary();
                         true
                     },
+                    GameInput::Journal if state => {
+                        self.show.toggle_journal();
+                        true
+                    },
                     GameInput::Mods if state => {
                         self.show.toggle_mods();
                         if self.show.mods {
@@ -7242,6 +7338,37 @@ impl Hud {
         }
     }
 }
+/// Keep one extra map marker on the tracked overworld quest step.
+fn refresh_quest_marker(extra_markers: &mut Vec<map::ExtraMarker>, client: &Client) {
+    let placeholder = common::map::Marker::at(vek::Vec2::zero())
+        .with_id("overworld_quest_tracked");
+    let log = client.current::<comp::OverworldQuestLog>();
+    let tracked = log
+        .as_ref()
+        .and_then(|log| log.tracked_view())
+        .filter(|view| view.map_marker && view.target_pos.is_some());
+    extra_markers.retain(|em| !em.marker.is_same(&placeholder));
+    if let Some(view) = tracked
+        && let Some(pos) = view.target_pos
+    {
+        let wpos = vek::Vec2::new(pos[0], pos[1]);
+        let marker = common::map::Marker::at(wpos)
+            .with_id("overworld_quest_tracked")
+            .with_kind(common::map::MarkerKind::BossStory)
+            .with_label(common::comp::Content::Plain(view.name.clone()))
+            .with_desc(common::comp::Content::Plain(format!(
+                "{}: {}",
+                view.name, view.step_text
+            )))
+            .with_quest_flag(true)
+            .with_always_show();
+        extra_markers.push(map::ExtraMarker {
+            recv_pos: wpos,
+            marker,
+        });
+    }
+}
+
 // Get item qualities of equipped items and assign a tooltip title/frame color
 pub fn get_quality_col(quality: Quality) -> Color {
     match quality {

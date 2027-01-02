@@ -117,6 +117,7 @@ pub use self::{
 pub use crate::world_mode::{
     ActiveWorldMode, CanFly, DeathNotice, SurvivalNeeds, TraderNear, WorldSpawnPoint,
 };
+pub use crate::quests::OverworldQuestLog;
 pub use crate::character_creation::CharacterCreation;
 pub use crate::class_path::ClassPath;
 pub use crate::cosmetic::Outfit;

@@ -2067,6 +2067,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             Write<'a, PlayerEditGuard>,
             ReadExpect<'a, TimeOfDay>,
             WriteExpect<'a, KingdomManager>,
+            WriteExpect<'a, crate::quest::QuestRuntime>,
         ),
         TerrainStoreData<'a>,
         (
@@ -2100,6 +2101,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 mut edit_guard,
                 time_of_day,
                 mut kingdoms,
+                mut quest_runtime,
             ),
             mut terrain_persistence,
             (
@@ -2456,6 +2458,12 @@ impl ServerEvent for PlaceBlockIntentEvent {
             };
             edit_guard.clear_cell(ev.pos);
             block_change.set(ev.pos, new_block);
+            if let Some(player) = player {
+                quest_runtime.record_build(
+                    player.uuid(),
+                    ev.pos.map(|e| e as f32 + 0.5),
+                );
+            }
             if !creative {
                 let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
                     inventory.take_amount(

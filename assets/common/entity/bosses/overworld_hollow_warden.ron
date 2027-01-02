@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Hollow Warden, chapter 1 overworld boss. It has its own entity config,
+// model reference (gigas_fire) and drop table, and respawns on a timer.
+(
+    name: Automatic,
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_hollow_warden"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

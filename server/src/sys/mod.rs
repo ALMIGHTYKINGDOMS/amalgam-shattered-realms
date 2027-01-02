@@ -36,6 +36,7 @@ pub mod terrain_sync;
 pub mod waypoint;
 pub mod world_mode;
 pub mod overworld;
+pub mod quest;
 pub mod wiring;
 pub mod villagers;
 
@@ -86,6 +87,7 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<play::Sys>(dispatch_builder, &[]);
     dispatch::<world_mode::Sys>(dispatch_builder, &[]);
     dispatch::<overworld::Sys>(dispatch_builder, &[]);
+    dispatch::<quest::Sys>(dispatch_builder, &[]);
     dispatch::<server_info::Sys>(dispatch_builder, &[]);
 }
 
