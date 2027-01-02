@@ -118,6 +118,7 @@ pub struct VillagerStore {
     next_household_id: u32,
     caravans: Vec<Caravan>,
     next_caravan_id: u32,
+    live_caravans: HashMap<u32, Entity>,
     last_day: u64,
     dirty: bool,
     last_save: Instant,
@@ -168,6 +169,7 @@ impl VillagerStore {
             next_household_id: parsed.next_household_id,
             caravans: parsed.caravans,
             next_caravan_id: parsed.next_caravan_id,
+            live_caravans: HashMap::new(),
             last_day: 0,
             dirty: false,
             last_save: Instant::now(),
@@ -462,8 +464,85 @@ impl VillagerStore {
 
     /// Once per in-game day: wages, work goods, shop restock from own
     /// storehouse, and villagers buying food from each other. Coins and goods
-    /// are only moved between purses, never created.
-    pub fn daily_tick(&mut self, day: u64) {
+    /// are only moved between purses, never created. Caravans arrive by day.
+    pub fn daily_tick(&mut self, day: u64) { self.tick_day(day, true); }
+
+    /// Live-server tick: caravans stay out so a real NPC can walk the route
+    /// and complete the delivery when the player sees it arrive.
+    fn daily_tick_live(&mut self, day: u64) { self.tick_day(day, false); }
+
+    fn arrive_due_caravans(&mut self, day32: u32) {
+        let due: Vec<Caravan> = self
+            .caravans
+            .iter()
+            .filter(|caravan| caravan.arrive_day <= day32)
+            .cloned()
+            .collect();
+        for caravan in due {
+            self.arrive_caravan_now(caravan.id);
+        }
+    }
+
+    /// Deliver one caravan: move coins to the seller, goods to the buyer, and
+    /// remove it from the active list. Returns None when the buyer cannot pay.
+    pub(crate) fn arrive_caravan_now(&mut self, caravan_id: u32) -> Option<Caravan> {
+        let caravan = self
+            .caravans
+            .iter()
+            .find(|caravan| caravan.id == caravan_id)?
+            .clone();
+        let arrived = if let Some(mut to) = self.households.remove(&caravan.to_household) {
+            let ok = self
+                .households
+                .get_mut(&caravan.from_household)
+                .is_some_and(|from| arrive_caravan(&caravan, from, &mut to));
+            self.households.insert(caravan.to_household, to);
+            ok
+        } else {
+            false
+        };
+        if arrived {
+            self.caravans.retain(|c| c.id != caravan.id);
+            self.dirty = true;
+            Some(caravan)
+        } else {
+            None
+        }
+    }
+
+    /// Remove live entities for dead villagers and emit a delete callback.
+    fn remove_dead_villagers<F: FnMut(Entity)>(&mut self, entities: &Entities, mut on_delete: F) {
+        let gone: Vec<Entity> = self
+            .live
+            .keys()
+            .copied()
+            .filter(|entity| {
+                if !entities.is_alive(*entity) {
+                    return true;
+                }
+                let Some(live) = self.live.get(entity) else {
+                    return true;
+                };
+                self.rosters
+                    .get(&live.place_id)
+                    .and_then(|roster| roster.iter().find(|v| v.id == live.villager_id))
+                    .is_some_and(|villager| !villager.alive)
+            })
+            .collect();
+        for entity in gone {
+            let alive_entity = entities.is_alive(entity);
+            self.live.remove(&entity);
+            for spawned in self.spawned.values_mut() {
+                spawned.retain(|item| item.entity != entity);
+            }
+            if alive_entity {
+                on_delete(entity);
+            }
+            self.dirty = true;
+        }
+    }
+
+    fn tick_day(&mut self, day: u64, auto_arrive: bool) {
         if self.last_day == day || day == 0 {
             return;
         }
@@ -473,27 +552,8 @@ impl VillagerStore {
         let events = life.life_events.clone();
 
         // Caravan arrivals first, before any household spends coins.
-        let due: Vec<Caravan> = self
-            .caravans
-            .iter()
-            .filter(|caravan| caravan.arrive_day <= day32)
-            .cloned()
-            .collect();
-        for caravan in due {
-            let arrived = if let Some(mut to) = self.households.remove(&caravan.to_household) {
-                let ok = self
-                    .households
-                    .get_mut(&caravan.from_household)
-                    .is_some_and(|from| arrive_caravan(&caravan, from, &mut to));
-                self.households.insert(caravan.to_household, to);
-                ok
-            } else {
-                false
-            };
-            if arrived {
-                self.caravans.retain(|c| c.id != caravan.id);
-                self.dirty = true;
-            }
+        if auto_arrive {
+            self.arrive_due_caravans(day32);
         }
 
         // Wages, ageing and work production.
@@ -1493,12 +1553,15 @@ impl<'a> System<'a> for Sys {
     ) {
         store.ensure_world(&world);
         let day = (time.0 / 86_400.0) as u64;
-        store.daily_tick(day);
-
         let players = (&positions, &clients)
             .join()
             .map(|(pos, _)| pos.0)
             .collect::<Vec<_>>();
+        if players.is_empty() {
+            store.daily_tick(day);
+        } else {
+            store.daily_tick_live(day);
+        }
 
         // Spawn villagers at places with a player near, and remove them when
         // every player has gone far away. Save their last position on removal.
@@ -1609,19 +1672,104 @@ impl<'a> System<'a> for Sys {
             }
         }
 
-        // Remove live records for entities that died or were deleted elsewhere.
-        let gone = store
-            .live
-            .keys()
-            .copied()
-            .filter(|entity| !entities.is_alive(*entity))
-            .collect::<Vec<_>>();
-        for entity in gone {
-            store.live.remove(&entity);
-            for spawned in store.spawned.values_mut() {
-                spawned.retain(|item| item.entity != entity);
+        // Real caravan NPCs walk between their two towns on the routine path.
+        let caravans_now = store.caravans.clone();
+        let mut caravan_delete = Vec::new();
+        let old_caravan_ids: Vec<u32> = store.live_caravans.keys().copied().collect();
+        for caravan_id in old_caravan_ids {
+            if !caravans_now.iter().any(|caravan| caravan.id == caravan_id)
+                && let Some(entity) = store.live_caravans.remove(&caravan_id)
+            {
+                caravan_delete.push(entity);
             }
         }
+        for caravan in &caravans_now {
+            let from_info = store
+                .infos
+                .iter()
+                .find(|info| info.id == caravan.from_place)
+                .cloned();
+            let to_info = store
+                .infos
+                .iter()
+                .find(|info| info.id == caravan.to_place)
+                .cloned();
+            let (Some(from_info), Some(to_info)) = (from_info, to_info) else {
+                continue;
+            };
+            let route = caravan_route(&from_info, &to_info);
+            if !store.live_caravans.contains_key(&caravan.id) {
+                let template = store
+                    .rosters
+                    .get(&caravan.from_place)
+                    .and_then(|roster| roster.iter().find(|v| v.alive))
+                    .cloned();
+                if let Some(mut villager) = template {
+                    villager.id = format!("caravan-{}", caravan.id);
+                    villager.name = format!("Caravan {}", caravan.id);
+                    villager.job = VillagerJob::Merchant;
+                    villager.home = route[0];
+                    villager.work = *route.last().unwrap_or(&route[0]);
+                    villager.last_pos = Some(route[0]);
+                    villager.alive = true;
+                    let placed = spawn_place(
+                        &from_info,
+                        &[villager],
+                        12.0,
+                        &entities,
+                        &lazy,
+                        &mut id_maps,
+                        &time,
+                        &store.households,
+                    );
+                    if let Some((_, entity)) = placed.into_iter().next() {
+                        store.live_caravans.insert(caravan.id, entity);
+                    }
+                }
+            }
+            let Some(entity) = store.live_caravans.get(&caravan.id).copied() else {
+                continue;
+            };
+            if !entities.is_alive(entity) {
+                store.live_caravans.remove(&caravan.id);
+                continue;
+            }
+            if healths.get(entity).is_some_and(|health| health.is_dead) {
+                continue;
+            }
+            let Some(pos) = positions.get(entity).map(|pos| pos.0) else {
+                continue;
+            };
+            let dest = *route.last().unwrap_or(&route[0]);
+            if (dest.xy() - pos.xy()).magnitude_squared() <= 16.0 {
+                store.arrive_caravan_now(caravan.id);
+                store.live_caravans.remove(&caravan.id);
+                caravan_delete.push(entity);
+                continue;
+            }
+            let target = next_caravan_target(pos, &route);
+            if let Some(agent) = agents.get_mut(entity)
+                && agent.target.is_none()
+            {
+                let already_going = matches!(
+                    agent.rtsim_controller.activity,
+                    Some(NpcActivity::Goto(existing, _)) if existing.distance_squared(target) < 1.0
+                );
+                if !already_going {
+                    agent.rtsim_controller.activity = Some(NpcActivity::Goto(target, 0.5));
+                }
+            }
+        }
+        for entity in caravan_delete {
+            if entities.is_alive(entity) {
+                delete_emitter.emit(DeleteEvent(entity));
+            }
+        }
+
+        // Remove live records for entities that died or were deleted elsewhere.
+        store.remove_dead_villagers(&entities, |entity| {
+            delete_emitter.emit(DeleteEvent(entity));
+        });
 
         // Guard targets, schedule movement and work loops.
         let hour = hour_from_time_of_day(time_of_day.0);
@@ -1774,6 +1922,56 @@ fn activity_target(
     }
 }
 
+fn place_center_pos(info: &PlaceInfo) -> Vec3<f32> {
+    Vec3::new(
+        info.center.x as f32,
+        info.center.y as f32,
+        info.base_z as f32 + 1.0,
+    )
+}
+
+/// Routine path for a caravan: from the source town square, a road bend,
+/// then the destination town square.
+fn caravan_route(from: &PlaceInfo, to: &PlaceInfo) -> Vec<Vec3<f32>> {
+    let start = place_center_pos(from);
+    let end = place_center_pos(to);
+    let delta = end - start;
+    let bend = Vec3::new(-delta.y, delta.x, 0.0) * 0.05;
+    let mid = start + delta * 0.5 + bend;
+    vec![start, mid, end]
+}
+
+fn next_caravan_target(pos: Vec3<f32>, route: &[Vec3<f32>]) -> Vec3<f32> {
+    if route.len() < 2 {
+        return route.last().copied().unwrap_or(pos);
+    }
+    // Pick the end of the nearest route segment so the NPC keeps going
+    // forward past each waypoint instead of turning back to the last one.
+    let mut best_index = 1;
+    let mut best_dist = f32::MAX;
+    for index in 0..route.len() - 1 {
+        let a = route[index].xy();
+        let b = route[index + 1].xy();
+        let p = pos.xy();
+        let ab_x = b.x - a.x;
+        let ab_y = b.y - a.y;
+        let len_sq = ab_x * ab_x + ab_y * ab_y;
+        let t = if len_sq > 0.0 {
+            (((p.x - a.x) * ab_x + (p.y - a.y) * ab_y) / len_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let cx = a.x + ab_x * t;
+        let cy = a.y + ab_y * t;
+        let dist = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy);
+        if dist <= best_dist {
+            best_dist = dist;
+            best_index = index + 1;
+        }
+    }
+    route[best_index]
+}
+
 fn spawn_place(
     info: &PlaceInfo,
     roster: &[Villager],
@@ -1844,6 +2042,8 @@ fn spawn_place(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use common::uid::Uid;
+    use specs::WorldExt;
 
     #[test]
     fn household_trade_uses_shop_counter_and_storehouse() {
@@ -2289,5 +2489,264 @@ mod tests {
                 .len()
                 > 0
         );
+    }
+
+    fn test_ecs() -> specs::World {
+        let mut ecs = specs::World::new();
+        ecs.register::<Uid>();
+        ecs.register::<Pos>();
+        ecs.register::<comp::Vel>();
+        ecs.register::<comp::Ori>();
+        ecs.register::<comp::Mass>();
+        ecs.register::<comp::Density>();
+        ecs.register::<comp::Collider>();
+        ecs.register::<Scale>();
+        ecs.register::<Controller>();
+        ecs.register::<Body>();
+        ecs.register::<Energy>();
+        ecs.register::<Stats>();
+        ecs.register::<comp::ActiveAbilities>();
+        ecs.register::<SkillSet>();
+        ecs.register::<Health>();
+        ecs.register::<Poise>();
+        ecs.register::<Alignment>();
+        ecs.register::<CharacterState>();
+        ecs.register::<CharacterActivity>();
+        ecs.register::<Inventory>();
+        ecs.register::<comp::Buffs>();
+        ecs.register::<comp::Combo>();
+        ecs.register::<comp::Auras>();
+        ecs.register::<comp::EnteredAuras>();
+        ecs.register::<comp::Stance>();
+        ecs.register::<comp::projectile::ProjectileHitEntities>();
+        ecs.register::<Agent>();
+        ecs.register::<comp::body::parts::Heads>();
+        ecs.insert(Time(0.0));
+        ecs
+    }
+
+    #[test]
+    fn birth_spawns_real_npc_near_home_and_death_removes_it() {
+        let place = test_place("birth-village", PlaceKind::Village, 400, 400);
+        let mut store = test_store_infos(vec![place.clone()]);
+        let mut child = None;
+        for day in 1..=90 {
+            store.daily_tick(day);
+            if let Some(found) = store
+                .rosters
+                .get("birth-village")
+                .unwrap()
+                .iter()
+                .find(|v| v.alive && v.id.contains("#b") && v.household.is_some())
+                .cloned()
+            {
+                child = Some(found);
+                break;
+            }
+        }
+        let child = child.expect("a live birth must happen in the 90-day run");
+        let home = store
+            .households
+            .get(&child.household.unwrap())
+            .unwrap()
+            .home_pos;
+        let mut ecs = test_ecs();
+        let mut id_maps = IdMaps::new();
+        let spawn_entity = {
+            let entities = ecs.system_data::<Entities>();
+            let lazy = ecs.read_resource::<LazyUpdate>();
+            let time = ecs.read_resource::<Time>();
+            let placed = spawn_place(
+                &place,
+                std::slice::from_ref(&child),
+                23.0,
+                &entities,
+                &lazy,
+                &mut id_maps,
+                &time,
+                &store.households,
+            );
+            assert_eq!(placed.len(), 1, "birth must spawn one real NPC");
+            placed[0].1
+        };
+        ecs.maintain();
+        let pos = ecs
+            .read_storage::<Pos>()
+            .get(spawn_entity)
+            .expect("spawned newborn must have a real Pos component")
+            .0;
+        let flat_home_dist = (pos.xy() - home.xy()).magnitude();
+        assert!(
+            flat_home_dist <= 4.0,
+            "newborn NPC must spawn near home, got {flat_home_dist} from {home:?}"
+        );
+        assert!(ecs.is_alive(spawn_entity));
+
+        // The same villager dies in the roster, and the live entity is removed.
+        store
+            .rosters
+            .get_mut("birth-village")
+            .unwrap()
+            .iter_mut()
+            .find(|v| v.id == child.id)
+            .unwrap()
+            .alive = false;
+        store.live.insert(
+            spawn_entity,
+            LiveVillager {
+                place_id: "birth-village".to_string(),
+                villager_id: child.id.clone(),
+                villager: child.clone(),
+            },
+        );
+        let mut deleted = Vec::new();
+        {
+            let entities = ecs.entities();
+            store.remove_dead_villagers(&entities, |entity| {
+                let _ = entities.delete(entity);
+                deleted.push(entity);
+            });
+        }
+        ecs.maintain();
+        assert_eq!(deleted, vec![spawn_entity], "death must remove the live NPC");
+        assert!(!ecs.is_alive(spawn_entity));
+        assert!(!store.is_villager(spawn_entity));
+    }
+
+    #[test]
+    fn caravan_is_a_real_moving_npc_along_the_town_route() {
+        let smith_town = test_place("moving-caravan-smith", PlaceKind::Village, 1000, 1000);
+        let farm_town = test_place("moving-caravan-farm", PlaceKind::Village, 1080, 1000);
+        let mut store = test_store_infos(vec![smith_town.clone(), farm_town.clone()]);
+        let tool = "common.items.weapons.sword.iron_sword";
+        for v in store.rosters.get_mut("moving-caravan-farm").unwrap() {
+            if v.job == VillagerJob::Blacksmith {
+                v.job = VillagerJob::Farmer;
+            }
+        }
+        let smith = store
+            .rosters
+            .get("moving-caravan-smith")
+            .unwrap()
+            .iter()
+            .find(|v| v.job == VillagerJob::Blacksmith)
+            .unwrap()
+            .clone();
+        let smith_hh = smith.household.unwrap();
+        store
+            .households
+            .get_mut(&smith_hh)
+            .unwrap()
+            .storehouse
+            .insert(tool.to_string(), 3);
+        let buyer = store
+            .rosters
+            .get("moving-caravan-farm")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive)
+            .unwrap()
+            .clone();
+        let buyer_hh = buyer.household.unwrap();
+        {
+            let hh = store.households.get_mut(&buyer_hh).unwrap();
+            hh.coins = 500;
+            hh.storehouse.remove(tool);
+            hh.shop_stock.remove(tool);
+        }
+        let before_buyer = store.households.get(&buyer_hh).unwrap().storehouse.get(tool).copied().unwrap_or(0);
+        let before_coins = store.total_coins();
+        store.daily_tick(7);
+        let caravan = store.caravans.first().cloned().expect("caravan leaves on day 7");
+        let from_info = store.info(&caravan.from_place).unwrap().clone();
+        let to_info = store.info(&caravan.to_place).unwrap().clone();
+        let route = caravan_route(&from_info, &to_info);
+        assert_eq!(route.len(), 3);
+        assert!(route[1].xy() != route[0].xy() && route[1].xy() != route[2].xy());
+
+        let mut ecs = test_ecs();
+        let mut id_maps = IdMaps::new();
+        let mut villager = smith.clone();
+        villager.id = format!("caravan-{}", caravan.id);
+        villager.name = format!("Caravan {}", caravan.id);
+        villager.job = VillagerJob::Merchant;
+        villager.home = route[0];
+        villager.work = route[2];
+        villager.last_pos = Some(route[0]);
+        villager.alive = true;
+        let entity = {
+            let entities = ecs.system_data::<Entities>();
+            let lazy = ecs.read_resource::<LazyUpdate>();
+            let time = ecs.read_resource::<Time>();
+            let placed = spawn_place(
+                &from_info,
+                &[villager],
+                12.0,
+                &entities,
+                &lazy,
+                &mut id_maps,
+                &time,
+                &store.households,
+            );
+            assert_eq!(placed.len(), 1, "caravan must be a real NPC");
+            placed[0].1
+        };
+        ecs.maintain();
+        let mut pos = ecs.read_storage::<Pos>().get(entity).unwrap().0;
+        assert!((pos.xy() - route[0].xy()).magnitude() < 2.0);
+        let start_pos = pos;
+        // Walk the NPC along the same route waypoints the server system uses.
+        let mut saw_mid = false;
+        let mut min_mid = f32::MAX;
+        for _ in 0..200 {
+            let target = next_caravan_target(pos, &route);
+            min_mid = min_mid.min((route[1].xy() - pos.xy()).magnitude());
+            if (route[2].xy() - pos.xy()).magnitude_squared() <= 16.0 {
+                break;
+            }
+            if (route[1].xy() - pos.xy()).magnitude_squared() <= 9.0 {
+                saw_mid = true;
+            }
+            let delta = target - pos;
+            let flat = delta.xy().magnitude();
+            let step = flat.min(4.0);
+            pos += if flat > 0.0 {
+                Vec3::new(delta.x / flat * step, delta.y / flat * step, 0.0)
+            } else {
+                Vec3::zero()
+            };
+            ecs.write_storage::<Pos>()
+                .get_mut(entity)
+                .unwrap()
+                .0 = pos;
+        }
+        let end_pos = ecs.read_storage::<Pos>().get(entity).unwrap().0;
+        assert!(
+            saw_mid,
+            "caravan must pass the road midpoint on its routine path: start={start_pos:?} end={end_pos:?} route={route:?} min_mid={min_mid}"
+        );
+        assert!((end_pos.xy() - start_pos.xy()).magnitude() > 60.0, "NPC must move between towns");
+        assert!(
+            (end_pos.xy() - route[2].xy()).magnitude_squared() <= 16.0,
+            "caravan NPC must reach the far town"
+        );
+        assert!(ecs.is_alive(entity), "caravan is alive when it arrives");
+        // Arrival at the destination moves goods and coins, then removes the NPC.
+        let arrived = store.arrive_caravan_now(caravan.id).expect("arrival pays out");
+        assert_eq!(arrived.id, caravan.id);
+        assert!(store.caravans.is_empty());
+        let buyer_after = {
+            let hh = store.households.get(&buyer_hh).unwrap();
+            hh.storehouse.get(tool).copied().unwrap_or(0)
+                + hh.shop_stock.get(tool).copied().unwrap_or(0)
+        };
+        assert_eq!(buyer_after, before_buyer + 1, "goods reach the buyer on NPC arrival");
+        assert_eq!(store.total_coins(), before_coins, "caravan arrival conserves coins");
+        {
+            let entities = ecs.entities();
+            let _ = entities.delete(entity);
+        }
+        ecs.maintain();
+        assert!(!ecs.is_alive(entity), "caravan NPC is removed after it arrives");
     }
 }

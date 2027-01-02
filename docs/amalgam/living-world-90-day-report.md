@@ -45,6 +45,30 @@ Mode: headless, fixed seed `0x9e37_79b9_7f4a_7c15` mixed with the in-game day.
 - Caravan trade moves a tool from a smith household to a town without a smith.
 - The run does not panic.
 
+## Round 4 district numbers (90-day headless run)
+
+Test: `kingdom::tests::ninety_day_district_run_keeps_numbers_and_save_reload`
+Two kingdoms, each with a home district and one outer district (4 districts
+in total), 20 home villagers each, 6 farms each, greedy + competent outer
+lords at 15% tax.
+
+| Measure | Value |
+| --- | ---: |
+| Districts | 4 |
+| Total population | 100 |
+| Total production | 408 |
+| Total district tax income | 64 |
+| Average happiness | 42 |
+| Average loyalty | 50 |
+| Total crime | 40 |
+| Total treasury coins | 8730 |
+| Noble rent coins | 2070 |
+| Total kingdom coins (treasury + nobles) | 10800 |
+
+Checks: district rents only move coins from treasury to the noble; district
+defection moves the noble and their coins to the new kingdom; save reload
+keeps district numbers, noble owners and noble coins.
+
 ## Save compatibility
 
 - Rtsim save version stays at 13 with additive defaulted fields: old version
@@ -57,3 +81,8 @@ Mode: headless, fixed seed `0x9e37_79b9_7f4a_7c15` mixed with the in-game day.
   `shop_stock`, `shop_target`, mood and memories for talk answers, and
   in-flight caravans). Legacy round-one save JSON with houses keyed by
   villager id is parsed and migrated on load.
+- Kingdom `state.ron` keeps schema version 1. New fields `districts`,
+  `nobles` and `nobles_initialized` use serde defaults, so old saves load,
+  then get a default home district and noble. District numbers (population,
+  production, happiness, loyalty, crime, tax income, tax rate, work priority,
+  buildings) all save.

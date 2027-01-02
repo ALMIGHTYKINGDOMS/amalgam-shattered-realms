@@ -638,6 +638,105 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 }
+                KingdomAction::AppointNoble { district_id, noble, rank, name } => {
+                    let alias = if name.trim().is_empty() {
+                        player.alias.clone()
+                    } else {
+                        name
+                    };
+                    match kingdoms.appoint_noble(uuid, district_id, noble, &alias, rank) {
+                        Ok(noble) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Appointed {} as {} of district {}.",
+                                    noble.name,
+                                    noble.rank.key(),
+                                    district_id
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::PromoteNoble(noble_id) => {
+                    match kingdoms.promote_noble(uuid, noble_id) {
+                        Ok(rank) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!("Noble promoted to {}.", rank.key())),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::DemoteNoble(noble_id) => {
+                    match kingdoms.demote_noble(uuid, noble_id) {
+                        Ok(rank) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!("Noble demoted to {}.", rank.key())),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::StripNoble(noble_id) => {
+                    match kingdoms.strip_noble(uuid, noble_id) {
+                        Ok(noble) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!("Stripped {} of land and title.", noble.name)),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::GrantNobleTitle(noble_id, title) => {
+                    match kingdoms.grant_noble_title(uuid, noble_id, &title) {
+                        Ok(title) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!("Granted title: {title}.")),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::SetDistrictTax { district_id, rate } => {
+                    match kingdoms.set_district_tax(uuid, district_id, rate) {
+                        Ok(rate) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "District {district_id} tax set to {rate}%."
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::SetDistrictPriority { district_id, priority } => {
+                    match kingdoms.set_district_priority(uuid, district_id, priority) {
+                        Ok(priority) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "District {district_id} priority set to {}.",
+                                    priority.key()
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
                 KingdomAction::RallyArmy => {
                     let Some(war) = kingdoms
                         .kingdom_of(uuid)
