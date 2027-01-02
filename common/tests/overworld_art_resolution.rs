@@ -33,6 +33,8 @@ fn every_mob_id_resolves_to_a_new_model() {
             "voxygen.voxel.ocean_life."
         } else if entry.model.starts_with("assets/voxygen/voxel/npc/navy/") {
             "voxygen.voxel.npc.navy."
+        } else if entry.model.starts_with("assets/voxygen/voxel/realm_delve_bosses/") {
+            "voxygen.voxel.realm_delve_bosses."
         } else {
             panic!("{}: unexpected model folder {}", entry.id, entry.model)
         };
