@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 1),
+    ])),
+]

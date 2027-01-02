@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.food.fish.ice_cod_cooked"), 1, 1),
+    ])),
+]

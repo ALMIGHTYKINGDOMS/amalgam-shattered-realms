@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.stonefam_marble_wall"), 1, 1),
+    ])),
+]

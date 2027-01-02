@@ -44,9 +44,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.dirt_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.dirt_bottom_v0_albedo",
-                side: "voxygen.texture.overworld.dirt_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.dirt_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.dirt_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.dirt_unique_side_v0_albedo",
             ),
         ),
         (
@@ -66,9 +66,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.coarse_dirt_v0_albedo",
-                bottom: "voxygen.texture.overworld.coarse_dirt_v0_albedo",
-                side: "voxygen.texture.overworld.coarse_dirt_v0_albedo",
+                top: "voxygen.texture.overworld_library.coarse_dirt_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.coarse_dirt_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.coarse_dirt_unique_side_v0_albedo",
             ),
         ),
         (
@@ -88,9 +88,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.mud_v0_albedo",
-                bottom: "voxygen.texture.overworld.mud_v0_albedo",
-                side: "voxygen.texture.overworld.mud_v0_albedo",
+                top: "voxygen.texture.overworld_library.mud_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.mud_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.mud_unique_side_v0_albedo",
             ),
         ),
         (
@@ -110,9 +110,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.clay_v0_albedo",
-                bottom: "voxygen.texture.overworld.clay_v0_albedo",
-                side: "voxygen.texture.overworld.clay_v0_albedo",
+                top: "voxygen.texture.overworld_library.clay_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.clay_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.clay_unique_side_v0_albedo",
             ),
         ),
         (
@@ -132,9 +132,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.sand_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.sand_top_v0_albedo",
-                side: "voxygen.texture.overworld.sand_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.sand_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.sand_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.sand_unique_side_v0_albedo",
             ),
         ),
         (
@@ -154,9 +154,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.sand_desert_v0_albedo",
-                bottom: "voxygen.texture.overworld.sand_desert_v0_albedo",
-                side: "voxygen.texture.overworld.sand_desert_v0_albedo",
+                top: "voxygen.texture.overworld_library.sand_desert_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.sand_desert_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.sand_desert_unique_side_v0_albedo",
             ),
         ),
         (
@@ -176,9 +176,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.gravel_v0_albedo",
-                bottom: "voxygen.texture.overworld.gravel_v0_albedo",
-                side: "voxygen.texture.overworld.gravel_v0_albedo",
+                top: "voxygen.texture.overworld_library.gravel_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.gravel_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.gravel_unique_side_v0_albedo",
             ),
         ),
         (
@@ -198,9 +198,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.water_edge_v0_albedo",
-                bottom: "voxygen.texture.overworld.water_edge_v0_albedo",
-                side: "voxygen.texture.overworld.water_edge_v0_albedo",
+                top: "voxygen.texture.overworld_library.water_edge_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.water_edge_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.water_edge_unique_side_v0_albedo",
             ),
         ),
         (
@@ -220,9 +220,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.moss_v0_albedo",
-                bottom: "voxygen.texture.overworld.moss_v0_albedo",
-                side: "voxygen.texture.overworld.moss_v0_albedo",
+                top: "voxygen.texture.overworld_library.moss_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.moss_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.moss_unique_side_v0_albedo",
             ),
         ),
         (
@@ -242,9 +242,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.path_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.dirt_bottom_v0_albedo",
-                side: "voxygen.texture.overworld.path_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.path_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.path_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.path_unique_side_v0_albedo",
             ),
         ),
         (
@@ -264,9 +264,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.farmland_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.dirt_bottom_v0_albedo",
-                side: "voxygen.texture.overworld.farmland_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.farmland_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.farmland_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.farmland_unique_side_v0_albedo",
             ),
         ),
         (
@@ -286,9 +286,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.crop_soil_v0_albedo",
-                bottom: "voxygen.texture.overworld.crop_soil_v0_albedo",
-                side: "voxygen.texture.overworld.crop_soil_v0_albedo",
+                top: "voxygen.texture.overworld_library.crop_soil_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.crop_soil_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.crop_soil_unique_side_v0_albedo",
             ),
         ),
         (
@@ -330,9 +330,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.snow_packed_v0_albedo",
-                bottom: "voxygen.texture.overworld.snow_packed_v0_albedo",
-                side: "voxygen.texture.overworld.snow_packed_v0_albedo",
+                top: "voxygen.texture.overworld_library.snow_packed_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.snow_packed_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.snow_packed_unique_side_v0_albedo",
             ),
         ),
         (
@@ -352,9 +352,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ice_v0_albedo",
-                bottom: "voxygen.texture.overworld.ice_v0_albedo",
-                side: "voxygen.texture.overworld.ice_v0_albedo",
+                top: "voxygen.texture.overworld_library.ice_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ice_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ice_unique_side_v0_albedo",
             ),
         ),
         (
@@ -396,9 +396,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.stone_dark_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.stone_dark_side_v0_albedo",
-                side: "voxygen.texture.overworld.stone_dark_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.stone_dark_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.stone_dark_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.stone_dark_unique_side_v0_albedo",
             ),
         ),
         (
@@ -418,9 +418,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.stone_cold_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.stone_cold_side_v0_albedo",
-                side: "voxygen.texture.overworld.stone_cold_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.stone_cold_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.stone_cold_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.stone_cold_unique_side_v0_albedo",
             ),
         ),
         (
@@ -440,9 +440,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.stone_warm_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.stone_warm_side_v0_albedo",
-                side: "voxygen.texture.overworld.stone_warm_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.stone_warm_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.stone_warm_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.stone_warm_unique_side_v0_albedo",
             ),
         ),
         (
@@ -462,9 +462,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.stone_deep_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.stone_deep_side_v0_albedo",
-                side: "voxygen.texture.overworld.stone_deep_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.stone_deep_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.stone_deep_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.stone_deep_unique_side_v0_albedo",
             ),
         ),
         (
@@ -484,9 +484,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.weak_rock_v0_albedo",
-                bottom: "voxygen.texture.overworld.weak_rock_v0_albedo",
-                side: "voxygen.texture.overworld.weak_rock_v0_albedo",
+                top: "voxygen.texture.overworld_library.weak_rock_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.weak_rock_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.weak_rock_unique_side_v0_albedo",
             ),
         ),
         (
@@ -506,9 +506,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.glowing_rock_v0_albedo",
-                bottom: "voxygen.texture.overworld.glowing_rock_v0_albedo",
-                side: "voxygen.texture.overworld.glowing_rock_v0_albedo",
+                top: "voxygen.texture.overworld_library.glowing_rock_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.glowing_rock_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.glowing_rock_unique_side_v0_albedo",
             ),
         ),
         (
@@ -528,9 +528,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.granite_v0_albedo",
-                bottom: "voxygen.texture.overworld.granite_v0_albedo",
-                side: "voxygen.texture.overworld.granite_v0_albedo",
+                top: "voxygen.texture.overworld_library.granite_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.granite_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.granite_unique_side_v0_albedo",
             ),
         ),
         (
@@ -550,9 +550,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.obsidian_v0_albedo",
-                bottom: "voxygen.texture.overworld.obsidian_v0_albedo",
-                side: "voxygen.texture.overworld.obsidian_v0_albedo",
+                top: "voxygen.texture.overworld_library.obsidian_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.obsidian_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.obsidian_unique_side_v0_albedo",
             ),
         ),
         (
@@ -572,9 +572,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.cobble_v0_albedo",
-                bottom: "voxygen.texture.overworld.cobble_v0_albedo",
-                side: "voxygen.texture.overworld.cobble_v0_albedo",
+                top: "voxygen.texture.overworld_library.cobble_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.cobble_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.cobble_unique_side_v0_albedo",
             ),
         ),
         (
@@ -594,9 +594,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.stone_mossy_v0_albedo",
-                bottom: "voxygen.texture.overworld.stone_mossy_v0_albedo",
-                side: "voxygen.texture.overworld.stone_mossy_v0_albedo",
+                top: "voxygen.texture.overworld_library.stone_mossy_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.stone_mossy_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.stone_mossy_unique_side_v0_albedo",
             ),
         ),
         (
@@ -660,9 +660,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.plaster_v0_albedo",
-                bottom: "voxygen.texture.overworld.plaster_v0_albedo",
-                side: "voxygen.texture.overworld.plaster_v0_albedo",
+                top: "voxygen.texture.overworld_library.plaster_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.plaster_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.plaster_unique_side_v0_albedo",
             ),
         ),
         (
@@ -682,9 +682,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.roof_tiles_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.roof_tiles_top_v0_albedo",
-                side: "voxygen.texture.overworld.roof_tiles_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.roof_tiles_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.roof_tiles_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.roof_tiles_unique_side_v0_albedo",
             ),
         ),
         (
@@ -704,9 +704,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.thatch_top_v0_albedo",
-                bottom: "voxygen.texture.overworld.thatch_side_v0_albedo",
-                side: "voxygen.texture.overworld.thatch_side_v0_albedo",
+                top: "voxygen.texture.overworld_library.thatch_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.thatch_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.thatch_unique_side_v0_albedo",
             ),
         ),
         (
@@ -726,9 +726,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.straw_v0_albedo",
-                bottom: "voxygen.texture.overworld.straw_v0_albedo",
-                side: "voxygen.texture.overworld.straw_v0_albedo",
+                top: "voxygen.texture.overworld_library.straw_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.straw_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.straw_unique_side_v0_albedo",
             ),
         ),
         (
@@ -748,9 +748,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.hay_v0_albedo",
-                bottom: "voxygen.texture.overworld.hay_v0_albedo",
-                side: "voxygen.texture.overworld.hay_v0_albedo",
+                top: "voxygen.texture.overworld_library.hay_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.hay_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.hay_unique_side_v0_albedo",
             ),
         ),
         (
@@ -770,9 +770,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.wattle_v0_albedo",
-                bottom: "voxygen.texture.overworld.wattle_v0_albedo",
-                side: "voxygen.texture.overworld.wattle_v0_albedo",
+                top: "voxygen.texture.overworld_library.wattle_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.wattle_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.wattle_unique_side_v0_albedo",
             ),
         ),
         (
@@ -792,9 +792,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_oak_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_oak_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_oak_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_oak_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_oak_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_oak_unique_side_v0_albedo",
             ),
         ),
         (
@@ -814,9 +814,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_pine_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_pine_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_pine_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_pine_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_pine_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_pine_unique_side_v0_albedo",
             ),
         ),
         (
@@ -836,9 +836,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_birch_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_birch_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_birch_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_birch_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_birch_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_birch_unique_side_v0_albedo",
             ),
         ),
         (
@@ -858,9 +858,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_palm_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_palm_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_palm_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_palm_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_palm_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_palm_unique_side_v0_albedo",
             ),
         ),
         (
@@ -880,9 +880,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_acacia_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_acacia_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_acacia_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_acacia_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_acacia_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_acacia_unique_side_v0_albedo",
             ),
         ),
         (
@@ -902,9 +902,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_redwood_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_redwood_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_redwood_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_redwood_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_redwood_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_redwood_unique_side_v0_albedo",
             ),
         ),
         (
@@ -924,9 +924,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_frostpine_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_frostpine_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_frostpine_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_frostpine_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_frostpine_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_frostpine_unique_side_v0_albedo",
             ),
         ),
         (
@@ -946,9 +946,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.log_dead_end_v0_albedo",
-                bottom: "voxygen.texture.overworld.log_dead_end_v0_albedo",
-                side: "voxygen.texture.overworld.log_dead_v0_albedo",
+                top: "voxygen.texture.overworld_library.log_dead_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.log_dead_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.log_dead_unique_side_v0_albedo",
             ),
         ),
         (
@@ -968,9 +968,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.planks_oak_v0_albedo",
-                bottom: "voxygen.texture.overworld.planks_oak_v0_albedo",
-                side: "voxygen.texture.overworld.planks_oak_v0_albedo",
+                top: "voxygen.texture.overworld_library.planks_oak_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.planks_oak_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.planks_oak_unique_side_v0_albedo",
             ),
         ),
         (
@@ -990,9 +990,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.planks_dark_v0_albedo",
-                bottom: "voxygen.texture.overworld.planks_dark_v0_albedo",
-                side: "voxygen.texture.overworld.planks_dark_v0_albedo",
+                top: "voxygen.texture.overworld_library.planks_dark_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.planks_dark_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.planks_dark_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1012,9 +1012,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.planks_light_v0_albedo",
-                bottom: "voxygen.texture.overworld.planks_light_v0_albedo",
-                side: "voxygen.texture.overworld.planks_light_v0_albedo",
+                top: "voxygen.texture.overworld_library.planks_light_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.planks_light_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.planks_light_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1034,9 +1034,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_oak_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_oak_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_oak_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_oak_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_oak_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_oak_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1056,9 +1056,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_pine_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_pine_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_pine_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_pine_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_pine_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_pine_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1078,9 +1078,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_palm_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_palm_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_palm_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_palm_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_palm_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_palm_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1100,9 +1100,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_cherry_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_cherry_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_cherry_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_cherry_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_cherry_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_cherry_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1122,9 +1122,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_autumn_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_autumn_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_autumn_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_autumn_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_autumn_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_autumn_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1144,9 +1144,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_frostpine_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_frostpine_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_frostpine_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_frostpine_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_frostpine_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_frostpine_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1166,9 +1166,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.leaves_mangrove_v0_albedo",
-                bottom: "voxygen.texture.overworld.leaves_mangrove_v0_albedo",
-                side: "voxygen.texture.overworld.leaves_mangrove_v0_albedo",
+                top: "voxygen.texture.overworld_library.leaves_mangrove_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.leaves_mangrove_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.leaves_mangrove_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1188,9 +1188,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.glowing_mushroom_v0_albedo",
-                bottom: "voxygen.texture.overworld.glowing_mushroom_v0_albedo",
-                side: "voxygen.texture.overworld.glowing_mushroom_v0_albedo",
+                top: "voxygen.texture.overworld_library.glowing_mushroom_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.glowing_mushroom_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.glowing_mushroom_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1210,9 +1210,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_coal_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_coal_v0_albedo",
-                side: "voxygen.texture.overworld.ore_coal_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_coal_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_coal_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_coal_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1232,9 +1232,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_copper_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_copper_v0_albedo",
-                side: "voxygen.texture.overworld.ore_copper_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_copper_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_copper_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_copper_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1254,9 +1254,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_iron_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_iron_v0_albedo",
-                side: "voxygen.texture.overworld.ore_iron_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_iron_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_iron_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_iron_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1276,9 +1276,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_tin_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_tin_v0_albedo",
-                side: "voxygen.texture.overworld.ore_tin_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_tin_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_tin_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_tin_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1298,9 +1298,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_silver_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_silver_v0_albedo",
-                side: "voxygen.texture.overworld.ore_silver_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_silver_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_silver_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_silver_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1320,9 +1320,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_gold_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_gold_v0_albedo",
-                side: "voxygen.texture.overworld.ore_gold_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_gold_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_gold_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_gold_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1342,9 +1342,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_cobalt_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_cobalt_v0_albedo",
-                side: "voxygen.texture.overworld.ore_cobalt_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_cobalt_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_cobalt_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_cobalt_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1364,9 +1364,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_velorite_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_velorite_v0_albedo",
-                side: "voxygen.texture.overworld.ore_velorite_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_velorite_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_velorite_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_velorite_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1386,9 +1386,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_lodestone_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_lodestone_v0_albedo",
-                side: "voxygen.texture.overworld.ore_lodestone_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_lodestone_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_lodestone_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_lodestone_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1408,9 +1408,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.ore_bloodstone_v0_albedo",
-                bottom: "voxygen.texture.overworld.ore_bloodstone_v0_albedo",
-                side: "voxygen.texture.overworld.ore_bloodstone_v0_albedo",
+                top: "voxygen.texture.overworld_library.ore_bloodstone_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.ore_bloodstone_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.ore_bloodstone_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1430,9 +1430,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.gem_amethyst_v0_albedo",
-                bottom: "voxygen.texture.overworld.gem_amethyst_v0_albedo",
-                side: "voxygen.texture.overworld.gem_amethyst_v0_albedo",
+                top: "voxygen.texture.overworld_library.gem_amethyst_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.gem_amethyst_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.gem_amethyst_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1452,9 +1452,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.gem_ruby_v0_albedo",
-                bottom: "voxygen.texture.overworld.gem_ruby_v0_albedo",
-                side: "voxygen.texture.overworld.gem_ruby_v0_albedo",
+                top: "voxygen.texture.overworld_library.gem_ruby_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.gem_ruby_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.gem_ruby_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1474,9 +1474,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.metal_iron_v0_albedo",
-                bottom: "voxygen.texture.overworld.metal_iron_v0_albedo",
-                side: "voxygen.texture.overworld.metal_iron_v0_albedo",
+                top: "voxygen.texture.overworld_library.metal_iron_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.metal_iron_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.metal_iron_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1496,9 +1496,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.metal_gold_v0_albedo",
-                bottom: "voxygen.texture.overworld.metal_gold_v0_albedo",
-                side: "voxygen.texture.overworld.metal_gold_v0_albedo",
+                top: "voxygen.texture.overworld_library.metal_gold_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.metal_gold_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.metal_gold_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1518,9 +1518,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.metal_copper_v0_albedo",
-                bottom: "voxygen.texture.overworld.metal_copper_v0_albedo",
-                side: "voxygen.texture.overworld.metal_copper_v0_albedo",
+                top: "voxygen.texture.overworld_library.metal_copper_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.metal_copper_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.metal_copper_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1540,9 +1540,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.metal_steel_v0_albedo",
-                bottom: "voxygen.texture.overworld.metal_steel_v0_albedo",
-                side: "voxygen.texture.overworld.metal_steel_v0_albedo",
+                top: "voxygen.texture.overworld_library.metal_steel_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.metal_steel_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.metal_steel_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1562,9 +1562,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.glass_v0_albedo",
-                bottom: "voxygen.texture.overworld.glass_v0_albedo",
-                side: "voxygen.texture.overworld.glass_v0_albedo",
+                top: "voxygen.texture.overworld_library.glass_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.glass_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.glass_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1584,9 +1584,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.wool_white_v0_albedo",
-                bottom: "voxygen.texture.overworld.wool_white_v0_albedo",
-                side: "voxygen.texture.overworld.wool_white_v0_albedo",
+                top: "voxygen.texture.overworld_library.wool_white_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.wool_white_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.wool_white_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1606,9 +1606,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.wool_red_v0_albedo",
-                bottom: "voxygen.texture.overworld.wool_red_v0_albedo",
-                side: "voxygen.texture.overworld.wool_red_v0_albedo",
+                top: "voxygen.texture.overworld_library.wool_red_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.wool_red_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.wool_red_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1628,9 +1628,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.wool_blue_v0_albedo",
-                bottom: "voxygen.texture.overworld.wool_blue_v0_albedo",
-                side: "voxygen.texture.overworld.wool_blue_v0_albedo",
+                top: "voxygen.texture.overworld_library.wool_blue_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.wool_blue_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.wool_blue_unique_side_v0_albedo",
             ),
         ),
         (
@@ -1650,9 +1650,9 @@
             found_in: "Existing overworld terrain block.",
             block_kind: "Misc",
             textures: (
-                top: "voxygen.texture.overworld.cloth_v0_albedo",
-                bottom: "voxygen.texture.overworld.cloth_v0_albedo",
-                side: "voxygen.texture.overworld.cloth_v0_albedo",
+                top: "voxygen.texture.overworld_library.cloth_unique_top_v0_albedo",
+                bottom: "voxygen.texture.overworld_library.cloth_unique_bottom_v0_albedo",
+                side: "voxygen.texture.overworld_library.cloth_unique_side_v0_albedo",
             ),
         ),
         (

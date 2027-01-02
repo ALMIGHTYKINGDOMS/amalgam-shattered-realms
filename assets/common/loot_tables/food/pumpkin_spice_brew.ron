@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.food.pumpkin_spice_brew"), 1, 1),
+    ])),
+]

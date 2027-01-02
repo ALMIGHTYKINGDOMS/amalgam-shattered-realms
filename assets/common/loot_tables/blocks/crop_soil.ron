@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.blocks.farm_plot"), 1, 1),
+    ])),
+]

@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.food.fish.mirror_bream"), 1, 2),
+    ])),
+]

@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.lily_pad_flower"), 1, 1),
+    ])),
+]

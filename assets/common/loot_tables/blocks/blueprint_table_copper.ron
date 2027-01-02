@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.blueprint_table_copper"), 1, 1),
+    ])),
+]

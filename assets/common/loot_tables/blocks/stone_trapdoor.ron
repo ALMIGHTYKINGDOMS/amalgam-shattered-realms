@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.stone_trapdoor"), 1, 1),
+    ])),
+]

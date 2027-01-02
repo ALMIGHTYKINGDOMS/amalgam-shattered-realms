@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.charge_crystal_ore_rich"), 1, 1),
+    ])),
+]

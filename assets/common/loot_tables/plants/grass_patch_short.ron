@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.grass_patch_short"), 1, 1),
+    ])),
+]

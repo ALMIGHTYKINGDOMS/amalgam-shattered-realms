@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_library.signal_lamp_red"), 1, 1),
+    ])),
+]
