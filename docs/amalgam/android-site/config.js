@@ -21,7 +21,7 @@ window.AMALGAM_CONFIG = {
     {
       id: "amalgam-game", name: "Base", price: 19.99, currency: "USD",
       tagline: "The full game.",
-      includes: ["The full Amalgam game", "Singleplayer on Android (0.1.1 build s7)", "All base races, classes and skills", "All free updates to the base game"],
+      includes: ["The full Amalgam game", "Singleplayer on Android (0.1.1 build s8)", "All base races, classes and skills", "All free updates to the base game"],
     },
     {
       id: "amalgam-explorer", name: "Explorer", price: 29.99, currency: "USD",
