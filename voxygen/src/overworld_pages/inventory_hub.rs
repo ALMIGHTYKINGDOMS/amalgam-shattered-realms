@@ -253,9 +253,9 @@ mod tests {
 
     fn sample_data() -> HubData {
         let recipes = vec![
-            entry("iron_sword", "common.items.weapons.sword.iron", Some(CraftingStation::Anvil)),
+            entry("iron_sword", "common.items.weapons.sword.iron", Some(CraftingStation::SmithingAnvil)),
             entry("health_potion", "common.items.consumable.potion.health", None),
-            entry("stone_block", "common.items.blocks.stone", Some(CraftingStation::CraftingBench)),
+            entry("stone_block", "common.items.blocks.stone", Some(CraftingStation::CraftingTable)),
         ];
         HubData {
             items: vec![HubRow { text: "Travel bread".into(), detail: "x4 food".into() }],
@@ -315,12 +315,15 @@ mod tests {
         for tab in HubTab::ALL {
             assert!(!tab.source().is_empty());
             let rows = rows_for(tab, &data, "");
-            assert_eq!(rows.len(), 1, "tab {:?}", tab);
-            assert!(!rows[0].text.is_empty());
+            let expected = if tab == HubTab::Recipes { 3 } else { 1 };
+            assert_eq!(rows.len(), expected, "tab {:?}", tab);
+            assert!(rows.iter().all(|r| !r.text.is_empty()));
         }
         let counts = data.counts();
         assert_eq!(counts.len(), 8);
-        assert!(counts.iter().all(|c| *c == 1));
+        for (i, count) in counts.iter().enumerate() {
+            assert_eq!(*count, if i == 7 { 3 } else { 1 }, "count {i}");
+        }
     }
 
     #[test]

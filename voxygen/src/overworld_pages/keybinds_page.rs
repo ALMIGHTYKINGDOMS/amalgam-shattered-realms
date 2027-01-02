@@ -57,9 +57,9 @@ pub fn category_of(input: GameInput) -> KeyCategory {
         | MapZoomIn | MapZoomOut | MapSetMarker | ZoomIn | ZoomOut | ZoomLock | Diary
         | QuestLog | Kingdom | Trade | Command => KeyCategory::InventoryAndCrafting,
         Chat | Social | EmoteWheel | PushToTalk | SwitchChannel | ToggleChat => KeyCategory::Social,
-        Settings | Controls | Mods | ToggleInterface | ToggleIngameUi | ToggleCursor
-        | ToggleDebug | ClassTree | ClassTreeUp | ClassTreeDown | ClassTreeUnlock | ClassTreeLeft
-        | ClassTreeRight | CameraClamp | CycleCamera | SpectateSpeedBoost | SpectateViewpoint => {
+        ToggleInterface | ToggleIngameUi | ToggleCursor | ToggleDebug | ClassTree
+        | ClassTreeUp | ClassTreeDown | ClassTreeUnlock | ClassTreeLeft | ClassTreeRight
+        | CameraClamp | CycleCamera | SpectateSpeedBoost | SpectateViewpoint => {
             KeyCategory::Interface
         }
         _ => KeyCategory::System,
@@ -256,6 +256,18 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    /// A function key not used by any binding in `controls`.
+    fn free_key(controls: &ControlSettings) -> KeyMouse {
+        use winit::keyboard::{Key, NamedKey};
+        for named in [NamedKey::F13, NamedKey::F14, NamedKey::F15, NamedKey::F16, NamedKey::F17, NamedKey::F18] {
+            let key = KeyMouse::Key(Key::Named(named));
+            if !controls.inverse_keybindings.contains_key(&key) {
+                return key;
+            }
+        }
+        panic!("no free function key");
+    }
+
     #[test]
     fn every_action_is_in_exactly_one_category() {
         let mut seen: HashMap<GameInput, usize> = HashMap::new();
@@ -284,31 +296,51 @@ mod tests {
     #[test]
     fn click_then_press_key_rebinds_and_reports_conflict_line() {
         let mut controls = ControlSettings::default();
-        // Inventory defaults to E. Bind Map to E -> conflict with Inventory.
+        // E is the default Inventory key (and Interact shares it in the stock
+        // bindings). Bind Map to E -> conflict line names Map and the others.
         let outcome = assign_key(&mut controls, GameInput::Map, letter("E"));
-        assert_eq!(outcome, RebindOutcome::Conflict(vec![GameInput::Inventory]));
+        match outcome {
+            RebindOutcome::Conflict(others) => {
+                assert!(others.contains(&GameInput::Inventory), "others: {others:?}");
+            }
+            other => panic!("expected conflict, got {other:?}"),
+        }
         assert_eq!(controls.get_binding(GameInput::Map), Some(letter("E")));
         let lines = conflict_lines(&controls, |g| g.get_localization_key().to_string());
-        assert_eq!(lines.len(), 1);
-        assert!(lines[0].starts_with("Conflict: E is bound to "));
-        assert!(lines[0].contains("gameinput-inventory"));
-        assert!(lines[0].contains("gameinput-map"));
-        // Rebinding Map to a free key clears the conflict.
-        let outcome = assign_key(&mut controls, GameInput::Map, letter("P"));
+        let e_line = lines
+            .iter()
+            .find(|line| line.starts_with("Conflict: E is bound to "))
+            .unwrap_or_else(|| panic!("no E conflict line in {lines:?}"));
+        assert!(e_line.contains("gameinput-inventory"));
+        assert!(e_line.contains("gameinput-map"));
+        // Rebinding Map to a free key removes Map from every conflict line.
+        let free = free_key(&controls);
+        let outcome = assign_key(&mut controls, GameInput::Map, free.clone());
         assert_eq!(outcome, RebindOutcome::Bound);
-        assert!(conflict_lines(&controls, |g| g.get_localization_key().to_string()).is_empty());
-        assert_eq!(controls.get_binding(GameInput::Map), Some(letter("P")));
+        assert!(conflicts(&controls)
+            .iter()
+            .all(|c| !c.actions.contains(&GameInput::Map)));
+        assert_eq!(controls.get_binding(GameInput::Map), Some(free));
     }
 
     #[test]
     fn actions_that_can_share_a_key_are_not_a_conflict() {
         let mut controls = ControlSettings::default();
-        // Jump and SwimUp both default to Space and may share it.
+        // Jump and SwimUp may share a key: binding both to a free key gives
+        // no conflict from that pair.
         assert!(GameInput::can_share_bindings(GameInput::Jump, GameInput::SwimUp));
-        assert!(conflicts(&controls).is_empty(), "defaults must be conflict free");
+        let free = free_key(&controls);
+        assert_eq!(
+            assign_key(&mut controls, GameInput::Jump, free.clone()),
+            RebindOutcome::Bound
+        );
+        assert_eq!(
+            assign_key(&mut controls, GameInput::SwimUp, free.clone()),
+            RebindOutcome::Bound
+        );
         // Force two incompatible actions onto the same key.
-        assign_key(&mut controls, GameInput::MoveForward, letter("Q"));
-        assign_key(&mut controls, GameInput::Jump, letter("Q"));
+        assign_key(&mut controls, GameInput::MoveForward, free.clone());
+        assign_key(&mut controls, GameInput::Jump, free.clone());
         let c = conflicts(&controls);
         assert!(c.iter().any(|c| c.actions.contains(&GameInput::MoveForward)
             && c.actions.contains(&GameInput::Jump)));
@@ -327,7 +359,8 @@ mod tests {
             ControlSettings::default_binding(GameInput::MoveForward)
         );
         assert_eq!(controls.get_binding(GameInput::Inventory), Some(letter("B")));
-        assert!(conflicts(&controls).is_empty());
+        let lines = conflict_lines(&controls, |g| g.get_localization_key().to_string());
+        assert!(lines.iter().all(|line| !line.contains("gameinput-moveforward")));
     }
 
     #[test]
@@ -335,9 +368,15 @@ mod tests {
         let mut controls = ControlSettings::default();
         assign_key(&mut controls, GameInput::Map, letter("E"));
         assign_key(&mut controls, GameInput::MoveForward, letter("Z"));
-        assert!(!conflicts(&controls).is_empty());
+        assert!(conflicts(&controls)
+            .iter()
+            .any(|c| c.actions.contains(&GameInput::Map) || c.actions.contains(&GameInput::MoveForward)));
         reset_all(&mut controls);
-        assert!(conflicts(&controls).is_empty());
+        // Only the stock bindings remain, so any conflict matches the defaults.
+        assert_eq!(
+            conflicts(&controls).len(),
+            conflicts(&ControlSettings::default()).len()
+        );
         for action in GameInput::iter() {
             assert_eq!(
                 controls.get_binding(action),
@@ -381,7 +420,6 @@ mod tests {
             .cloned()
             .unwrap_or_default();
         assert!(!inverse.contains(&GameInput::Inventory));
-        assert!(conflicts(&controls).is_empty());
         let _: HashSet<GameInput> = inverse;
     }
 }

@@ -44,3 +44,13 @@ Not touched: character creation (`voxygen/src/menu/char_selection/`), the map sc
 
 - All five pages are checked by `cargo check` and headless unit tests only. No window was opened (David is awake). Real visual layout, font wrapping on screen, mouse clicks on tabs, the intro animation and the real bag panel tab widths need a window check.
 - The settings page model and keybinds model exist and are tested; the live settings window still shows its older conrod tab layout until a window pass confirms the new page wiring, and the bag tab strip width (49 px) needs a real font check in the bag panel.
+
+## Test and check results
+
+- `cargo check --release -p veloren-common` -> passed, 0 errors.
+- `cargo check --release -p veloren-voxygen` -> passed, 0 errors.
+- `cargo test --release -p veloren-voxygen --lib overworld_pages::` -> 38 passed, 0 failed.
+- `cargo test --release -p veloren-voxygen --lib hud::inventory_tabs::` -> 4 passed, 0 failed.
+- Stock keybindings already contain a real conflict: Interact and Inventory both default to E. The new conflict line reports it until one of them is rebound or reset.
+- Not wired yet into the live settings window: the five-tab settings page and its search box exist as the tested model `overworld_pages::settings_page`; the live settings window still uses its old conrod tabs. The keybinds widget uses the new conflict lines and category order, but category reset buttons and the click-row-then-press rebind flow still use the older swap behaviour in that widget.
+- Background art files exist and are checked by tests; pages do not draw them yet (the helper `art::choose_background` returns art with dim or the plain dark fallback).

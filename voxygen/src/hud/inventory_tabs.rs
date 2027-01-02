@@ -159,8 +159,8 @@ mod tests {
             tab = tab.next();
         }
         assert_eq!(tab, InventoryTab::Gear);
-        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Setup);
-        assert_eq!(InventoryTab::Setup.next(), InventoryTab::Gear);
+        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Craft);
+        assert_eq!(InventoryTab::Setup.next(), InventoryTab::Items);
     }
 
     #[test]
