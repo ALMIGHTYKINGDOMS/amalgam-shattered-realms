@@ -1,10 +1,13 @@
 //! Overworld story server system.
 //!
-//! - spawns the data-defined town givers and the chapter 1 boss,
+//! - spawns the data-defined town givers and every chapter boss,
 //! - accepts available quests when the player walks up to a giver,
-//! - checks every real step kind (talk, fetch, kill, reach, build, deliver),
-//! - grants coins, items and XP, sends a clear chat line on every change,
-//! - resets the boss after its data-defined timer,
+//! - checks every real step kind (talk, fetch, kill, reach, build, deliver,
+//!   wield kill),
+//! - grants coins, items and XP, sends a clear chat line on every change and
+//!   announces level ups,
+//! - resets a boss after its own reset timer when it is killed,
+//! - resets the three daily quests on each new in-game day,
 //! - syncs a compact quest log to the client for the journal, map and compass.
 
 use common::{
@@ -18,8 +21,10 @@ use common::{
     generation::{EntityConfig, EntityInfo},
     quests::{
         self, OverworldStory, QuestListEntry, QuestPlayerState, QuestView, StepAction,
-        StepObservation, count_items, kill_matches, place_position, step_is_complete,
+        StepObservation, chapter_progress_list, count_items, kill_matches, place_position,
+        step_is_complete, wield_kill_matches,
     },
+    resources::TimeOfDay,
     terrain::TerrainChunkSize,
     vol::RectVolSize,
 };
@@ -45,6 +50,8 @@ use crate::{
 };
 
 const TALK_RANGE: f32 = 5.0;
+/// One in-game day in game-time seconds (matches the rest of the server).
+const DAY_SECONDS: f64 = 86_400.0;
 
 #[derive(SystemData)]
 pub struct QuestData<'a> {
@@ -52,6 +59,7 @@ pub struct QuestData<'a> {
     spawn_point: ReadExpect<'a, SpawnPoint>,
     ability_map: ReadExpect<'a, AbilityMap>,
     msm: ReadExpect<'a, MaterialStatManifest>,
+    time_of_day: ReadExpect<'a, TimeOfDay>,
     players: ReadStorage<'a, Player>,
     positions: ReadStorage<'a, Pos>,
     alignments: ReadStorage<'a, Alignment>,
@@ -81,8 +89,8 @@ impl<'a> System<'a> for Sys {
         let spawn_pos = data.spawn_point.0;
         let mut rng = rand::rng();
 
-        // Resolve the real world places once: town givers near spawn and the
-        // nearest overworld dungeon site for the boss.
+        // Resolve the real world places once: town givers near spawn and one
+        // real overworld dungeon site for each chapter boss place.
         if !data.runtime.world_ready {
             let giver_points = data
                 .runtime
@@ -96,14 +104,22 @@ impl<'a> System<'a> for Sys {
                     )
                 })
                 .collect::<HashMap<_, _>>();
-            let boss_point = resolve_boss_lair(
-                spawn_pos,
-                #[cfg(feature = "worldgen")]
-                &data.world,
-                #[cfg(feature = "worldgen")]
-                &data.index,
-            );
-            data.runtime.mark_world_ready(giver_points, boss_point);
+            let bosses = data.runtime.story.bosses.clone();
+            let place_points = bosses
+                .iter()
+                .map(|boss| {
+                    let place = resolve_boss_place(
+                        spawn_pos,
+                        boss.site_rank,
+                        #[cfg(feature = "worldgen")]
+                        &data.world,
+                        #[cfg(feature = "worldgen")]
+                        &data.index,
+                    );
+                    (boss.place.clone(), place)
+                })
+                .collect::<HashMap<_, _>>();
+            data.runtime.mark_world_ready(giver_points, place_points);
         }
 
         // Spawn the real town givers once.
@@ -123,32 +139,39 @@ impl<'a> System<'a> for Sys {
             data.runtime.mark_givers_spawned();
         }
 
-        // Spawn the boss once and after each reset timer.
-        if !data.runtime.boss_spawned {
-            let expired = data
-                .runtime
-                .boss_dead_until
-                .is_none_or(|dead_until| Instant::now() >= dead_until);
-            if expired && let Some(pos) = data.runtime.boss_point {
-                let boss_config = data.runtime.story.boss.entity_config.clone();
-                let boss_name = data.runtime.story.boss.name.clone();
-                spawn_npc(&data.create_npc_bus, &mut rng, &boss_config, pos, &boss_name);
-                data.runtime.boss_spawned = true;
-                data.runtime.boss_dead_until = None;
+        // Spawn every chapter boss at its own place, and again after its own
+        // reset timer runs out.
+        let boss_count = data.runtime.story.bosses.len().min(data.runtime.bosses.len());
+        for index in 0..boss_count {
+            if data.runtime.boss_can_spawn(index) {
+                let boss = data.runtime.story.bosses[index].clone();
+                if let Some(pos) = data.runtime.place_points.get(&boss.place).copied() {
+                    spawn_npc(
+                        &data.create_npc_bus,
+                        &mut rng,
+                        &boss.entity_config,
+                        pos,
+                        &boss.name,
+                    );
+                    data.runtime.mark_boss_spawned(index);
+                }
             }
         }
 
-        // Take event hook records for this tick.
+        // Take event hook records for this tick and start boss reset timers.
         let kills = std::mem::take(&mut data.runtime.kills);
         let builds = std::mem::take(&mut data.runtime.builds);
-        if kills.iter().any(|kill| kill.boss) {
-            data.runtime.reset_boss_timer();
+        for kill in &kills {
+            if let Some(boss_id) = &kill.boss_id {
+                data.runtime.reset_boss_timer(boss_id);
+            }
         }
 
         let story = data.runtime.story.clone();
         let giver_points = data.runtime.giver_points.clone();
-        let boss_point = data.runtime.boss_point.unwrap_or(spawn_pos);
+        let place_points = data.runtime.place_points.clone();
         let now_ms = QuestRuntime::now_ms();
+        let day = (data.time_of_day.0 / DAY_SECONDS).floor().max(0.0) as u64;
 
         // Hostile positions for the "kill wild" journal marker.
         let hostiles = (&data.positions, &data.alignments)
@@ -181,6 +204,20 @@ impl<'a> System<'a> for Sys {
                 .cloned()
                 .unwrap_or_default();
 
+            // New in-game day: daily quests reset and today's set is named.
+            if state.begin_day(&story, day) {
+                changed = true;
+                let names = story
+                    .daily_set(day)
+                    .iter()
+                    .map(|quest| quest.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                chats.push(format!(
+                    "A new day begins (day {day}). Daily quests reset: {names}."
+                ));
+            }
+
             // Check the current step of every active quest.
             for quest in &story.quests {
                 if quest.outline {
@@ -196,6 +233,33 @@ impl<'a> System<'a> for Sys {
                     giver_points
                         .get(giver)
                         .is_some_and(|giver_pos| pos.0.distance(*giver_pos) <= TALK_RANGE)
+                };
+                let boss_pos = |target: &str| {
+                    story
+                        .bosses
+                        .iter()
+                        .find(|boss| {
+                            target == "boss"
+                                || target.eq_ignore_ascii_case(&boss.id)
+                                || target.eq_ignore_ascii_case(&boss.name)
+                        })
+                        .and_then(|boss| place_points.get(&boss.place).copied())
+                };
+                let kill_counts = |target: &str| {
+                    player_kills
+                        .iter()
+                        .filter(|kill| {
+                            kill_matches(
+                                target,
+                                &kill.victim,
+                                kill.wild_or_enemy,
+                                kill.boss_id.is_some(),
+                            ) || kill
+                                .boss_id
+                                .as_deref()
+                                .is_some_and(|id| target.eq_ignore_ascii_case(id))
+                        })
+                        .count() as u32
                 };
                 let mut progress = active.progress;
                 let complete;
@@ -235,15 +299,35 @@ impl<'a> System<'a> for Sys {
                         }
                     },
                     StepAction::Kill { target, count } => {
+                        let add = kill_counts(target);
+                        progress = (active.progress + add).min(*count);
+                        complete = step_is_complete(
+                            step,
+                            &StepObservation {
+                                progress,
+                                ..Default::default()
+                            },
+                        );
+                    },
+                    StepAction::WieldKill { weapon, target, count } => {
                         let add = player_kills
                             .iter()
                             .filter(|kill| {
-                                kill_matches(
+                                wield_kill_matches(
+                                    weapon,
+                                    kill.weapon.as_deref(),
                                     target,
                                     &kill.victim,
                                     kill.wild_or_enemy,
-                                    kill.boss,
-                                )
+                                    kill.boss_id.is_some(),
+                                ) || (boss_pos(target).is_some()
+                                    && kill_matches(
+                                        target,
+                                        &kill.victim,
+                                        kill.wild_or_enemy,
+                                        kill.boss_id.is_some(),
+                                    )
+                                    && quests::weapon_matches(weapon, kill.weapon.as_deref()))
                             })
                             .count() as u32;
                         progress = (active.progress + add).min(*count);
@@ -256,14 +340,14 @@ impl<'a> System<'a> for Sys {
                         );
                     },
                     StepAction::Reach { place, radius } => {
-                        complete = place_position(place, spawn_pos, boss_point)
+                        complete = place_position(place, spawn_pos, &place_points)
                             .is_some_and(|target| pos.0.distance(target) <= *radius);
                     },
                     StepAction::Build { place, radius, count } => {
                         let add = player_builds
                             .iter()
                             .filter(|build| {
-                                place_position(place, spawn_pos, boss_point)
+                                place_position(place, spawn_pos, &place_points)
                                     .is_some_and(|target| build.pos.distance(target) <= *radius)
                             })
                             .count() as u32;
@@ -290,6 +374,7 @@ impl<'a> System<'a> for Sys {
                 if quest.is_final_step(active.step) {
                     // Give the reward before changing the quest, so a full
                     // inventory does not lose the reward or the delivery item.
+                    let old_level = state.level(&story);
                     match quests::grant_rewards(
                         &mut inventory,
                         &quest.rewards,
@@ -320,6 +405,12 @@ impl<'a> System<'a> for Sys {
                                 quest.name,
                                 summary.line()
                             ));
+                            let new_level = state.level(&story);
+                            if new_level > old_level {
+                                chats.push(format!(
+                                    "Level up! You are now level {new_level}."
+                                ));
+                            }
                             changed = true;
                         },
                         Err(error) => {
@@ -404,8 +495,8 @@ impl<'a> System<'a> for Sys {
                 &state,
                 &inventory,
                 &giver_points,
+                &place_points,
                 spawn_pos,
-                boss_point,
                 pos.0,
                 &hostiles,
             );
@@ -427,18 +518,25 @@ impl<'a> System<'a> for Sys {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_log(
     story: &OverworldStory,
     state: &QuestPlayerState,
     inventory: &Inventory,
     giver_points: &HashMap<String, Vec3<f32>>,
+    place_points: &HashMap<String, Vec3<f32>>,
     spawn_pos: Vec3<f32>,
-    boss_point: Vec3<f32>,
     player_pos: Vec3<f32>,
     hostiles: &[Vec3<f32>],
 ) -> OverworldQuestLog {
+    let level = state.level(story);
     let mut log = OverworldQuestLog {
         tracked: state.tracked.clone(),
+        level,
+        xp: state.xp,
+        next_level_xp: story.next_level_xp(level),
+        daily_day: state.daily_day,
+        chapters: chapter_progress_list(story, state),
         ..Default::default()
     };
     for quest in &story.quests {
@@ -448,6 +546,27 @@ fn build_log(
             }
             let Some(step) = quest.step(active.step) else {
                 continue;
+            };
+            let boss_target = |target: &str| {
+                story
+                    .bosses
+                    .iter()
+                    .find(|boss| {
+                        target == "boss"
+                            || target.eq_ignore_ascii_case(&boss.id)
+                            || target.eq_ignore_ascii_case(&boss.name)
+                    })
+                    .and_then(|boss| place_points.get(&boss.place).copied())
+            };
+            let nearest_hostile = || {
+                hostiles
+                    .iter()
+                    .min_by(|a, b| {
+                        a.distance_squared(player_pos)
+                            .total_cmp(&b.distance_squared(player_pos))
+                    })
+                    .copied()
+                    .or(Some(spawn_pos))
             };
             let (progress, count, target_pos) = match &step.action {
                 StepAction::Talk { giver } => (0, 1, giver_points.get(giver).copied()),
@@ -462,30 +581,20 @@ fn build_log(
                     giver_points.get(giver).copied(),
                 ),
                 StepAction::Kill { target, count } => {
-                    let target_pos = if target == "boss"
-                        || target.eq_ignore_ascii_case(&story.boss.id)
-                        || target.eq_ignore_ascii_case(&story.boss.name)
-                    {
-                        Some(boss_point)
-                    } else {
-                        hostiles
-                            .iter()
-                            .min_by(|a, b| {
-                                a.distance_squared(player_pos)
-                                    .total_cmp(&b.distance_squared(player_pos))
-                            })
-                            .copied()
-                            .or(Some(spawn_pos))
-                    };
+                    let target_pos = boss_target(target).or_else(nearest_hostile);
+                    (active.progress.min(*count), *count, target_pos)
+                },
+                StepAction::WieldKill { target, count, .. } => {
+                    let target_pos = boss_target(target).or_else(nearest_hostile);
                     (active.progress.min(*count), *count, target_pos)
                 },
                 StepAction::Reach { place, .. } => {
-                    (0, 1, place_position(place, spawn_pos, boss_point))
+                    (0, 1, place_position(place, spawn_pos, place_points))
                 },
                 StepAction::Build { place, count, .. } => (
                     active.progress.min(*count),
                     *count,
-                    place_position(place, spawn_pos, boss_point),
+                    place_position(place, spawn_pos, place_points),
                 ),
             };
             log.active.push(QuestView {
@@ -493,7 +602,11 @@ fn build_log(
                 name: quest.name.clone(),
                 summary: quest.summary.clone(),
                 chapter: quest.chapter,
-                chapter_name: story.chapter_name(quest.chapter),
+                chapter_name: if quest.daily {
+                    "Daily quest".to_owned()
+                } else {
+                    story.chapter_name(quest.chapter)
+                },
                 giver_name: story.giver_name(&quest.giver),
                 step_text: step.text.clone(),
                 progress,
@@ -503,6 +616,8 @@ fn build_log(
                 hud_tracker: quest.show.hud_tracker,
                 map_marker: quest.show.map_marker,
                 repeatable: quest.repeatable,
+                daily: quest.daily,
+                level_req: quest.level_req,
             });
         }
     }
@@ -527,8 +642,12 @@ fn build_log(
     log
 }
 
-fn resolve_boss_lair(
+/// Resolve one boss place to a real overworld dungeon site: the `site_rank`th
+/// nearest dungeon site to the first town (1 = nearest). Falls back to a point
+/// away from town when the world has no dungeon sites.
+fn resolve_boss_place(
     spawn_pos: Vec3<f32>,
+    site_rank: usize,
     #[cfg(feature = "worldgen")] world: &Arc<World>,
     #[cfg(feature = "worldgen")] index: &IndexOwned,
 ) -> Vec3<f32> {
@@ -538,25 +657,24 @@ fn resolve_boss_lair(
             TerrainChunkSize::RECT_SIZE,
             |e: f32, size: u32| (e as u32).div_euclid(size) as i32,
         );
-        let site = world
+        let mut sites = world
             .civs()
             .sites()
             .filter(|site| site.is_dungeon())
-            .min_by_key(|site| site.center.distance_squared(spawn_chunk));
-        if let Some(site) = site {
+            .collect::<Vec<_>>();
+        sites.sort_by_key(|site| site.center.distance_squared(spawn_chunk));
+        if let Some(site) = sites
+            .get(site_rank.saturating_sub(1))
+            .or_else(|| sites.last())
+        {
             return world.find_accessible_pos(
                 index.as_index_ref(),
                 TerrainChunkSize::center_wpos(site.center),
                 false,
             );
         }
-        spawn_pos + Vec3::new(120.0, 120.0, 0.0)
     }
-    #[cfg(not(feature = "worldgen"))]
-    {
-        let _ = index;
-        spawn_pos + Vec3::new(120.0, 120.0, 0.0)
-    }
+    spawn_pos + Vec3::new(140.0 * site_rank.max(1) as f32, 140.0 * site_rank.max(1) as f32, 0.0)
 }
 
 fn spawn_npc(

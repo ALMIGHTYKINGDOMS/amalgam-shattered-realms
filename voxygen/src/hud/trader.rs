@@ -12,11 +12,10 @@ widget_ids! {
         bg,
         border,
         title,
-        prices,
+        info,
         sell_btn,
-        buy_tool_btn,
-        buy_food_btn,
         repair_btn,
+        buy_btns[],
         close_btn,
     }
 }
@@ -26,16 +25,23 @@ pub struct TraderPage<'a> {
     imgs: &'a Imgs,
     fonts: &'a Fonts,
     i18n: &'a Localization,
+    player_level: u32,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
 
 impl<'a> TraderPage<'a> {
-    pub fn new(imgs: &'a Imgs, fonts: &'a Fonts, i18n: &'a Localization) -> Self {
+    pub fn new(
+        imgs: &'a Imgs,
+        fonts: &'a Fonts,
+        i18n: &'a Localization,
+        player_level: u32,
+    ) -> Self {
         Self {
             imgs,
             fonts,
             i18n,
+            player_level,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -67,54 +73,73 @@ impl Widget for TraderPage<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([460.0, 330.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        let dim = ui.window_dim();
+        let panel_w = (dim[0] * 0.96).min(680.0).max(360.0);
+        let panel_h = 336.0;
+        Rectangle::fill_with([panel_w, panel_h], Color::Rgba(0.07, 0.06, 0.09, 0.96))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
-        Rectangle::outline([460.0, 330.0])
+        Rectangle::outline([panel_w, panel_h])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
 
+        let shop_len = common::trader::SHOP.len().max(1);
+        if state.ids.buy_btns.len() < shop_len {
+            state.update(|state| {
+                state
+                    .ids
+                    .buy_btns
+                    .resize(shop_len, &mut ui.widget_id_generator());
+            });
+        }
+
         let title = self.i18n.get_msg("hud-trader-title").to_string();
         Text::new(&title)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(22))
+            .font_size(self.fonts.cyri.scale(20))
             .color(UI_HIGHLIGHT_0)
-            .top_left_with_margins_on(state.ids.bg, 12.0, 16.0)
+            .top_left_with_margins_on(state.ids.bg, 8.0, 14.0)
             .set(state.ids.title, ui);
 
-        let prices = format!(
-            "Sell junk for coins: Twigs 1, Stones 1, Rock 1, Animal hide 3, Leather strips 4\n\
-             Buy {} for {} coins. Buy {} for {} coins.\n\
-             Repair a worn tool for {} coins.\n\
-             Coins: {}",
-            common::trader::TOOL_NAME,
-            common::trader::TOOL_PRICE,
-            common::trader::FOOD_NAME,
-            common::trader::FOOD_PRICE,
-            common::trader::REPAIR_PRICE,
+        let sell_list = common::trader::JUNK
+            .iter()
+            .map(|(_, name, price)| format!("{name} {price}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let info = format!(
+            "{} {}  |  {}\n{}: {}",
+            self.i18n.get_msg("hud-trader-level"),
+            self.player_level,
             self.i18n.get_msg("hud-trader-coins_note"),
+            self.i18n.get_msg("hud-trader-sell_list"),
+            sell_list,
         );
-        Text::new(&prices)
+        Text::new(&info)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(13))
+            .font_size(self.fonts.cyri.scale(10))
             .color(TEXT_COLOR)
-            .top_left_with_margins_on(state.ids.bg, 46.0, 16.0)
-            .set(state.ids.prices, ui);
+            .top_left_with_margins_on(state.ids.bg, 36.0, 14.0)
+            .w((panel_w - 28.0) as f64)
+            .wrap_by_word()
+            .set(state.ids.info, ui);
 
+        let half_w = (panel_w - 44.0) / 2.0;
         let mut control = |ui: &mut conrod_core::UiCell<'_>,
                            id: widget::Id,
-                           key: &str,
+                           label: &str,
+                           x: f64,
                            y: f64,
+                           w: f64,
                            cmd: &str,
                            args: &[&str]| {
             if Button::image(self.imgs.pixel)
-                .w_h(420.0, 26.0)
-                .top_left_with_margins_on(state.ids.bg, y, 18.0)
-                .label(self.i18n.get_msg(key).as_ref())
+                .w_h(w, 24.0)
+                .top_left_with_margins_on(state.ids.bg, y, x)
+                .label(label)
                 .image_color(UI_HIGHLIGHT_0)
                 .label_color(TEXT_COLOR)
-                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_size(self.fonts.cyri.scale(12))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .set(id, ui)
                 .was_clicked()
@@ -126,39 +151,74 @@ impl Widget for TraderPage<'_> {
             }
         };
 
-        control(ui, state.ids.sell_btn, "hud-trader-sell", 122.0, "trader", &["sell"]);
         control(
             ui,
-            state.ids.buy_tool_btn,
-            "hud-trader-buy_tool",
-            154.0,
+            state.ids.sell_btn,
+            self.i18n.get_msg("hud-trader-sell").as_ref(),
+            14.0,
+            92.0,
+            half_w as f64,
             "trader",
-            &["buy", "tool"],
-        );
-        control(
-            ui,
-            state.ids.buy_food_btn,
-            "hud-trader-buy_food",
-            186.0,
-            "trader",
-            &["buy", "food"],
+            &["sell"],
         );
         control(
             ui,
             state.ids.repair_btn,
-            "hud-trader-repair",
-            218.0,
+            self.i18n.get_msg("hud-trader-repair").as_ref(),
+            14.0 + half_w as f64 + 12.0,
+            92.0,
+            half_w as f64,
             "trader",
             &["repair"],
         );
 
+        let buy_label = self.i18n.get_msg("hud-trader-buy");
+        let coins_label = self.i18n.get_msg("hud-trader-coins");
+        let locked_label = self.i18n.get_msg("hud-trader-locked");
+        let level_label = self.i18n.get_msg("hud-trader-level");
+        let col_w = half_w as f64;
+        for (index, entry) in common::trader::SHOP.iter().enumerate() {
+            let col = index % 2;
+            let row = index / 2;
+            let x = 14.0 + col as f64 * (col_w + 12.0);
+            let y = 126.0 + row as f64 * 27.0;
+            let locked = entry.level_req > self.player_level;
+            let label = if locked {
+                format!(
+                    "{}: {} - {} {}",
+                    locked_label, entry.name, level_label, entry.level_req
+                )
+            } else {
+                format!(
+                    "{} {} ({} {})",
+                    buy_label, entry.name, entry.price, coins_label
+                )
+            };
+            if Button::image(self.imgs.pixel)
+                .w_h(col_w, 24.0)
+                .top_left_with_margins_on(state.ids.bg, y, x)
+                .label(&label)
+                .image_color(if locked { UI_MAIN } else { UI_HIGHLIGHT_0 })
+                .label_color(TEXT_COLOR)
+                .label_font_size(self.fonts.cyri.scale(11))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .set(state.ids.buy_btns[index], ui)
+                .was_clicked()
+            {
+                events.push(Event::Command(
+                    "trader".to_string(),
+                    vec!["buy".to_string(), entry.key.to_string()],
+                ));
+            }
+        }
+
         if Button::image(self.imgs.pixel)
-            .w_h(100.0, 26.0)
-            .top_left_with_margins_on(state.ids.bg, 290.0, 18.0)
+            .w_h(100.0, 24.0)
+            .top_left_with_margins_on(state.ids.bg, panel_h - 30.0, 14.0)
             .label(self.i18n.get_msg("common-close").as_ref())
             .image_color(UI_HIGHLIGHT_0)
             .label_color(TEXT_COLOR)
-            .label_font_size(self.fonts.cyri.scale(13))
+            .label_font_size(self.fonts.cyri.scale(12))
             .label_font_id(self.fonts.cyri.conrod_id)
             .set(state.ids.close_btn, ui)
             .was_clicked()

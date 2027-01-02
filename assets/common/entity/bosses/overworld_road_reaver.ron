@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Road Reaver, chapter 2 overworld boss. Own entity config, model
+// reference (haniwa_general) and drop table. Fought at the Old Road Camp.
+(
+    name: Automatic,
+    body: RandomWith("haniwa_general"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_road_reaver"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

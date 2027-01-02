@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Tide Ravager, chapter 5 overworld boss. Own entity config, model
+// reference (tursus) and drop table. Fought at the Coast Cave.
+(
+    name: Automatic,
+    body: RandomWith("tursus"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_tide_ravager"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

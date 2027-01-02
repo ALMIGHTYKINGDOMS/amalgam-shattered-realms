@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Tower Warden, chapter 6 overworld boss. Own entity config, model
+// reference (cultist_warlock) and drop table. Fought at the Broken Watchtower.
+(
+    name: Automatic,
+    body: RandomWith("cultist_warlock"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_tower_warden"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

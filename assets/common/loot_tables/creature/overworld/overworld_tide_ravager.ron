@@ -1,0 +1,9 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 110, 180),
+        MultiDrop(Item("common.items.food.meat.fish_cooked"), 2, 4),
+        Item("common.items.crafting_ing.leather.leather_strips"),
+        MultiDrop(Item("common.items.crafting_ing.cotton_boll"), 2, 4),
+        Item("common.items.consumable.potion_minor"),
+    ])),
+]

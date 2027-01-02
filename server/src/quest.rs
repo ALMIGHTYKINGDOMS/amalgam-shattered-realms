@@ -2,7 +2,8 @@
 //!
 //! Quest definitions come from `common::quests` (loaded from
 //! `assets/common/quests/overworld.ron`). This module keeps per-player
-//! progress, records kills/builds from event hooks and handles `/story`.
+//! progress, records kills/builds from event hooks, tracks one timer per
+//! chapter boss and handles `/story`.
 
 use common::{
     comp::{ChatType, Content, Player},
@@ -26,13 +27,24 @@ pub struct KillRecord {
     pub player: String,
     pub victim: String,
     pub wild_or_enemy: bool,
-    pub boss: bool,
+    /// Boss id when the victim is one of the story bosses.
+    pub boss_id: Option<String>,
+    /// Active mainhand item id of the attacker at the killing blow.
+    pub weapon: Option<String>,
 }
 
 #[derive(Clone, Debug)]
 pub struct BuildRecord {
     pub player: String,
     pub pos: Vec3<f32>,
+}
+
+/// Spawn and reset state of one chapter boss.
+#[derive(Clone, Debug)]
+pub struct BossState {
+    pub id: String,
+    pub spawned: bool,
+    pub dead_until: Option<Instant>,
 }
 
 pub struct QuestRuntime {
@@ -43,9 +55,10 @@ pub struct QuestRuntime {
     pub world_ready: bool,
     givers_spawned: bool,
     pub giver_points: HashMap<String, Vec3<f32>>,
-    pub boss_point: Option<Vec3<f32>>,
-    pub boss_spawned: bool,
-    pub boss_dead_until: Option<Instant>,
+    /// Real world position for every boss place id.
+    pub place_points: HashMap<String, Vec3<f32>>,
+    /// One timer per boss, in story order.
+    pub bosses: Vec<BossState>,
     pub kills: Vec<KillRecord>,
     pub builds: Vec<BuildRecord>,
 }
@@ -57,17 +70,26 @@ impl QuestRuntime {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
+        let story = quests::load_story();
+        let bosses = story
+            .bosses
+            .iter()
+            .map(|boss| BossState {
+                id: boss.id.clone(),
+                spawned: false,
+                dead_until: None,
+            })
+            .collect();
         Self {
-            story: quests::load_story(),
+            story,
             save,
             path,
             dirty: false,
             world_ready: false,
             givers_spawned: false,
             giver_points: HashMap::new(),
-            boss_point: None,
-            boss_spawned: false,
-            boss_dead_until: None,
+            place_points: HashMap::new(),
+            bosses,
             kills: Vec::new(),
             builds: Vec::new(),
         }
@@ -80,11 +102,14 @@ impl QuestRuntime {
             .unwrap_or(0)
     }
 
-    pub fn is_boss_name(&self, name: &str) -> bool {
+    /// Boss id whose data name matches `name`, if any.
+    pub fn boss_id_for_name(&self, name: &str) -> Option<String> {
+        let name = name.trim();
         self.story
-            .boss
-            .name
-            .eq_ignore_ascii_case(name.trim())
+            .bosses
+            .iter()
+            .find(|boss| boss.name.eq_ignore_ascii_case(name))
+            .map(|boss| boss.id.clone())
     }
 
     pub fn record_kill(
@@ -92,13 +117,15 @@ impl QuestRuntime {
         player_uuid: common::uuid::Uuid,
         victim: String,
         wild_or_enemy: bool,
-        boss: bool,
+        boss_id: Option<String>,
+        weapon: Option<String>,
     ) {
         self.kills.push(KillRecord {
             player: player_uuid.to_string(),
             victim,
             wild_or_enemy,
-            boss,
+            boss_id,
+            weapon,
         });
     }
 
@@ -132,27 +159,61 @@ impl QuestRuntime {
     pub fn mark_world_ready(
         &mut self,
         giver_points: HashMap<String, Vec3<f32>>,
-        boss_point: Vec3<f32>,
+        place_points: HashMap<String, Vec3<f32>>,
     ) {
         self.giver_points = giver_points;
-        self.boss_point = Some(boss_point);
+        self.place_points = place_points;
         self.world_ready = true;
     }
 
     pub fn mark_givers_spawned(&mut self) { self.givers_spawned = true; }
 
-    pub fn reset_boss_timer(&mut self) {
-        self.boss_spawned = false;
-        self.boss_dead_until = Some(
-            Instant::now() + Duration::from_secs(self.story.boss.reset_secs),
-        );
+    /// True when this boss can spawn now (never spawned or reset timer done).
+    pub fn boss_can_spawn(&self, index: usize) -> bool {
+        self.bosses.get(index).is_some_and(|boss| {
+            !boss.spawned
+                && boss
+                    .dead_until
+                    .is_none_or(|dead_until| Instant::now() >= dead_until)
+        })
+    }
+
+    pub fn mark_boss_spawned(&mut self, index: usize) {
+        if let Some(boss) = self.bosses.get_mut(index) {
+            boss.spawned = true;
+            boss.dead_until = None;
+        }
+    }
+
+    /// Start this boss's own reset timer after it dies.
+    pub fn reset_boss_timer(&mut self, boss_id: &str) {
+        let reset_secs = self
+            .story
+            .bosses
+            .iter()
+            .find(|boss| boss.id == boss_id)
+            .map(|boss| boss.reset_secs);
+        let Some(reset_secs) = reset_secs else {
+            return;
+        };
+        if let Some(boss) = self.bosses.iter_mut().find(|boss| boss.id == boss_id) {
+            boss.spawned = false;
+            boss.dead_until = Some(Instant::now() + Duration::from_secs(reset_secs));
+        }
+    }
+
+    /// Player level from saved quest XP.
+    pub fn level_of(&self, key: &str) -> u32 {
+        self.save
+            .players
+            .get(key)
+            .map(|state| state.level(&self.story))
+            .unwrap_or(1)
     }
 }
 
 fn controller_usage() -> Content {
-    Content::Plain(
-        "Usage: /story <status|track <quest_id>|abandon <quest_id>>".to_string(),
-    )
+    Content::Plain("Usage: /story <status|track <quest_id>|abandon <quest_id>>".to_string())
 }
 
 pub fn handle_story_command(
@@ -191,7 +252,24 @@ pub fn handle_story_command(
                     .get(&key)
                     .cloned()
                     .unwrap_or_default();
-                let mut lines = vec!["Overworld story:".to_string()];
+                let level = state.level(&runtime.story);
+                let next = runtime
+                    .story
+                    .next_level_xp(level)
+                    .map(|xp| format!(" / {xp}"))
+                    .unwrap_or_default();
+                let daily = runtime
+                    .story
+                    .daily_set(state.daily_day)
+                    .iter()
+                    .map(|quest| quest.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let mut lines = vec![format!(
+                    "Overworld story: level {level} (XP {}{next}).",
+                    state.xp
+                )];
+                lines.push(format!("Daily quests (day {}): {daily}.", state.daily_day));
                 if state.active.is_empty() {
                     lines.push(
                         "No active quests. Walk near a town giver to accept the next one."

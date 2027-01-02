@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Quarry Colossus, chapter 4 overworld boss. Own entity config, model
+// reference (gigas_frost) and drop table. Fought at the Old Quarry.
+(
+    name: Automatic,
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_quarry_colossus"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

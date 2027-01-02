@@ -951,17 +951,31 @@ fn handle_trader(
         [] => "prices".to_string(),
         ["prices"] => "prices".to_string(),
         ["sell"] => "sell".to_string(),
-        ["buy", "tool"] | ["buy_tool"] => "buy_tool".to_string(),
-        ["buy", "food"] | ["buy_food"] => "buy_food".to_string(),
+        ["buy", key] => format!("buy:{key}"),
+        ["buy_tool"] => "buy:tool".to_string(),
+        ["buy_food"] => "buy:food".to_string(),
         ["repair"] => "repair".to_string(),
         _ => {
             return Err(Content::Plain(
-                "Usage: /trader <prices|sell|buy tool|buy food|repair>".to_string(),
+                "Usage: /trader <prices|sell|buy <item_key>|repair>".to_string(),
             ));
         },
     };
 
     let pos = position(server, target, "target")?.0;
+    // Player level from the overworld story XP ladder (gates one shop item).
+    let player_level = {
+        let ecs = server.state.ecs();
+        let key = ecs
+            .read_storage::<comp::Player>()
+            .get(target)
+            .map(|player| player.uuid().to_string());
+        key.map(|key| {
+            ecs.read_resource::<crate::quest::QuestRuntime>()
+                .level_of(&key)
+        })
+        .unwrap_or(1)
+    };
     let trader_pos = server.state.ecs().read_resource::<crate::SpawnPoint>().0;
     if pos.distance(trader_pos) > trader::RANGE + 12.0 {
         return Err(Content::Plain(
@@ -1022,12 +1036,20 @@ fn handle_trader(
             }
             format!("Sold {sold} junk for {gained} coins.")
         },
-        "buy_tool" | "buy_food" => {
-            let (item_id, name, price) = if action == "buy_tool" {
-                (trader::TOOL_ITEM, trader::TOOL_NAME, trader::TOOL_PRICE)
-            } else {
-                (trader::FOOD_ITEM, trader::FOOD_NAME, trader::FOOD_PRICE)
+        other if other.starts_with("buy:") => {
+            let key = &other[4..];
+            let Some(entry) = trader::shop_item(key) else {
+                return Err(Content::Plain(format!(
+                    "Unknown shop item '{key}'. Use /trader prices to see the list."
+                )));
             };
+            if entry.level_req > player_level {
+                return Err(Content::Plain(trader::level_locked_line(
+                    entry.level_req,
+                    entry.name,
+                )));
+            }
+            let (item_id, name, price) = (entry.item, entry.name, entry.price);
             if !trader_take_coins(&mut inventory, price, &ability_map, &msm) {
                 return Err(Content::Plain(trader::cannot_afford_line(price, coins)));
             }

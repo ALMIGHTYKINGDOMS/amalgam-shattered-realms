@@ -5434,7 +5434,11 @@ impl Hud {
         }
         self.trader_was_near = trader_near;
         if self.show.trader_page && trader_near {
-            for event in TraderPage::new(&self.imgs, &self.fonts, i18n)
+            let player_level = client
+                .current::<comp::OverworldQuestLog>()
+                .map(|log| log.level)
+                .unwrap_or(1);
+            for event in TraderPage::new(&self.imgs, &self.fonts, i18n, player_level)
                 .set(self.ids.trader_page, ui_widgets)
             {
                 match event {

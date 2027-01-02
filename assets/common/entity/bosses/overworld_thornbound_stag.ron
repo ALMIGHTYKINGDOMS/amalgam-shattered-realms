@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+// The Thornbound Stag, chapter 3 overworld boss. Own entity config, model
+// reference (grolgar) and drop table. Fought at the Whispering Grove.
+(
+    name: Automatic,
+    body: RandomWith("grolgar"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.overworld.overworld_thornbound_stag"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

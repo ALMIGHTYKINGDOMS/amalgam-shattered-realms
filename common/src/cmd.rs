@@ -1403,7 +1403,7 @@ impl ServerChatCommand {
             ServerChatCommand::Trader => cmd(
                 vec![Any("action", Optional)],
                 Content::Plain(
-                    "Trade with the starter trader: prices, sell, buy_tool, buy_food, repair"
+                    "Trade with the starter trader: prices, sell, buy <item_key>, repair"
                         .to_string(),
                 ),
                 None,

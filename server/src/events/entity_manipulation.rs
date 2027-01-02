@@ -809,30 +809,44 @@ impl ServerEvent for DestroyEvent {
                 if !health.is_dead {
                     health.is_dead = true;
 
-                    // Record hostile kills for the overworld story quests.
+                    // Record hostile kills for the overworld story quests,
+                    // including the boss id and the weapon that landed the blow.
                     if data.players.get(ev.entity).is_none()
                         && let Some(stats) = data.stats.get(ev.entity)
-                        && let Some(player) = ev
+                    {
+                        let attacker = ev
                             .cause
                             .by
                             .as_ref()
-                            .and_then(|by| data.id_maps.uid_entity(by.uid()))
-                            .and_then(|attacker| data.players.get(attacker))
-                    {
-                        let victim_name = stats.name.as_plain().unwrap_or("").to_string();
-                        let boss = data.quest.is_boss_name(&victim_name);
-                        let wild_or_enemy = data
-                            .alignments
-                            .get(ev.entity)
-                            .is_some_and(|alignment| {
-                                matches!(alignment, comp::Alignment::Wild | comp::Alignment::Enemy)
-                            });
-                        data.quest.record_kill(
-                            player.uuid(),
-                            victim_name,
-                            wild_or_enemy,
-                            boss,
-                        );
+                            .and_then(|by| data.id_maps.uid_entity(by.uid()));
+                        if let Some(attacker) = attacker
+                            && let Some(player) = data.players.get(attacker)
+                        {
+                            let victim_name = stats.name.as_plain().unwrap_or("").to_string();
+                            let boss_id = data.quest.boss_id_for_name(&victim_name);
+                            let wild_or_enemy = data
+                                .alignments
+                                .get(ev.entity)
+                                .is_some_and(|alignment| {
+                                    matches!(alignment, comp::Alignment::Wild | comp::Alignment::Enemy)
+                                });
+                            let weapon = data
+                                .inventories
+                                .get(attacker)
+                                .and_then(|inventory| {
+                                    inventory.equipped(comp::inventory::slot::EquipSlot::ActiveMainhand)
+                                })
+                                .and_then(|item| {
+                                    item.item_definition_id().itemdef_id().map(str::to_owned)
+                                });
+                            data.quest.record_kill(
+                                player.uuid(),
+                                victim_name,
+                                wild_or_enemy,
+                                boss_id,
+                                weapon,
+                            );
+                        }
                     }
 
                     // A player death in a Hardcore world ends the world on disk.

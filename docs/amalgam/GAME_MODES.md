@@ -423,3 +423,66 @@ From town NPCs; three are repeatable with a 300 s cooldown, two are one-time:
 - Real NPC giver spawn positions/names, auto-accept range, boss model/loot drops in a live world and the boss reset timer were not played in a live game.
 - Step checking was verified with unit tests on observations and with the event hooks compiled, not by playing every step end to end (walking to givers, mining logs, placing blocks, killing wild creatures and the boss).
 - The map marker rendering on the full map and minimap and the compass quest line were not viewed in a live client.
+
+## 11. Round 4 overworld story depth and survival loop (same branch)
+
+### 11.1 Chapters 2 to 6 (real quests and bosses)
+
+- `assets/common/quests/overworld.ron` now holds 6 real chapters, 5 side quests, 12 daily quests and 6 outlines (chapters 7 to 12).
+- Quest counts: ch1 8, ch2 7, ch3 7, ch4 6, ch5 7, ch6 6. Chapters 7 to 12 stay outline only and show the locked reason "Outline only: this chapter is not playable yet."
+- New step kind `WieldKill { weapon, target, count }`: the killing blow must come from the active mainhand item named in the step. Used by `ch2_road_bandits` (2 wild with the starter sword) and `ch6_warden_arms` (3 wild with the starter sword). The starter sword is the reward of `ch2_bram_blade`.
+
+| Ch | Boss | Where fought (place id) | Model | Entity file | Loot table | Reset |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | The Hollow Warden `hollow_warden` | Hollow Lair `hollow_lair` | `gigas_fire` | `assets/common/entity/bosses/overworld_hollow_warden.ron` | `assets/common/loot_tables/creature/overworld/overworld_hollow_warden.ron` | 300 s |
+| 2 | The Road Reaver `road_reaver` | Old Road Camp `old_road_camp` | `haniwa_general` | `assets/common/entity/bosses/overworld_road_reaver.ron` | `assets/common/loot_tables/creature/overworld/overworld_road_reaver.ron` | 360 s |
+| 3 | The Thornbound Stag `thornbound_stag` | Whispering Grove `whispering_grove` | `grolgar` | `assets/common/entity/bosses/overworld_thornbound_stag.ron` | `assets/common/loot_tables/creature/overworld/overworld_thornbound_stag.ron` | 420 s |
+| 4 | The Quarry Colossus `quarry_colossus` | Old Quarry `old_quarry` | `gigas_frost` | `assets/common/entity/bosses/overworld_quarry_colossus.ron` | `assets/common/loot_tables/creature/overworld/overworld_quarry_colossus.ron` | 480 s |
+| 5 | The Tide Ravager `tide_ravager` | Coast Cave `coast_cave` | `tursus` | `assets/common/entity/bosses/overworld_tide_ravager.ron` | `assets/common/loot_tables/creature/overworld/overworld_tide_ravager.ron` | 540 s |
+| 6 | The Tower Warden `tower_warden` | Broken Watchtower `broken_watchtower` | `cultist_warlock` | `assets/common/entity/bosses/overworld_tower_warden.ron` | `assets/common/loot_tables/creature/overworld/overworld_tower_warden.ron` | 600 s |
+
+- Places resolve on the server to real overworld dungeon sites: site rank N is the Nth nearest dungeon site to the first town (1 = nearest). A fallback point away from town is used when the world has no dungeon sites. Each boss has its own `BossState` timer (`dead_until`) in `QuestRuntime`.
+
+### 11.2 Chapter gate
+
+- Chapter N (2..6) opens only when every real quest of chapter N-1 is done. Locked chapters show a plain-words reason in the journal, e.g. "Finish Chapter 1: Ash on the Road first." Chapters 7 to 12 show "Outline only: this chapter is not playable yet." `available_quests` never offers quests of a locked chapter.
+
+### 11.3 XP and levels
+
+- Ladder (total quest XP): L1 0, L2 100, L3 250, L4 450, L5 700, L6 1000, L7 1350, L8 1750, L9 2200, L10 2700 (max level 10).
+- XP per chapter: ch1 300, ch2 410, ch3 485, ch4 475, ch5 580, ch6 570. Total 2820 XP reaches level 10 at the end of chapter 6. After chapter 1 the player has 300 XP = level 3.
+- Level gates on quests: ch2_old_road 3, ch2_iron_for_bram 4, ch2_reaver_fall 4, ch3_forest_track 5, ch3_stag_beacon 5, ch3_stag_fall 6, ch4_quarry_road 6, ch4_quarry_iron 7, ch4_colossus_fall 7, ch5_coast_road 8, ch5_ravager_prep 8, ch5_ravager_fall 8, ch6_watchtower_road 8, ch6_warden_arms 9, ch6_warden_fall 9.
+- One level-gated shop item: cooked meat (`common.items.food.meat.beast_small_cooked`, key `meat`, 8 coins, needs level 3).
+- The journal header shows `Level N | XP x / next | Day D`. Chat shows `Level up! You are now level N.` on level up. `/story status` shows level and XP.
+
+### 11.4 Survival loop tie in
+
+- Trader shop (`common::trader::SHOP`, 12 items): steel pickaxe 18, cooked fish 4, apple 3, hardwood log 3, twigs 2, stones 2, cotton boll 3, leather strips 6, iron ore 5, iron ingot 10, minor potion 12, cooked meat 8 (level 3).
+- Trader buys (`common::trader::JUNK`, 14 items): twigs 1, stones 1, rock 1, animal hide 3, leather strips 4, hardwood log 2, apple 1, cotton boll 2, cooked fish 3, cooked meat 4, iron ore 3, iron ingot 6, minor potion 5, crown of ash 15.
+- `/trader buy <key>` buys any shop item and checks the level gate; `/trader sell` sells all junk; `/trader prices` lists the shop and the buy list.
+- Starting kit per class is unchanged: class weapon from character creation, minor potion, cheese and recipe groups.
+- What a player has after chapter 1 (simulated with quest drops, trader only, starting float of 12 coins from selling gathered twigs and stones): 261 coins, 6 cooked fish, 1 stone pickaxe, 2 leather strips, 1 cooked meat, 4 apples, level 3 (300 XP). Quest coin rewards total 270; the player spends 21 coins at the trader (3 hardwood logs 9, 2 apples 6, 3 stones 6).
+
+### 11.5 Daily set and side quests
+
+- Daily pool (12 ids): daily_twigs_bundle, daily_apple_basket, daily_fish_order, daily_stone_cart, daily_log_pile, daily_cotton_sacks, daily_road_patrol, daily_gate_watch, daily_town_repairs, daily_herb_pick, daily_ore_sample, daily_fish_errand.
+- Reset rule: 3 of 12 active per in-game day. `day = floor(TimeOfDay / 86400)`. Set index = `(day % 4) * 3 .. +3`, so days 0 to 3 cover all 12 quests and day 4 repeats day 0. On a new day `begin_day` clears daily quests from active, completed, failed and cooldowns, and chat announces the new day's set.
+- Three repeatable side quests stay: side_twigs_for_fire, side_fish_supper, side_stone_for_walls (300 s cooldown each). Two one-time side quests stay: side_herbs_for_wounds, side_watch_the_road.
+
+### 11.6 Journal polish
+
+- The journal has two tabs: Quests and Chapters. Chapters shows 12 collapsed rows (title + status/reason, Open button). Open shows the chapter summary and its quest lines with a Back button. Quests shows active rows paged with Prev/Next and a short done/failed summary.
+- Layout math lives in `common::journal_layout` and is shared with the widget. Layout test `twelve_chapter_list_fits_at_1280x720_and_720x1600` checks the 12 chapter list fits with no cut text at both sizes; `opened_eight_quest_chapter_fits_at_both_sizes` and `active_rows_and_pages_are_bounded` cover the detail view and paging.
+
+### 11.7 Round 4 tests and checks
+
+- `common/src/quests.rs`: data format, chapters 2 to 6 real and chained, bosses entity/model/loot/timer files, chapter gate, XP ladder and chapter XP, level gate reachability, step checking (including WieldKill), kill/place resolve, reward giving, progress accept/finish/fail, daily pool and reset, trader buys and sells every quest item, chapter 1 simulation.
+- `common/src/journal_layout.rs`: 12 chapter layout at 1280x720 and 720x1600, opened chapter detail layout, active rows and page bounds.
+- `common/src/trader.rs`: junk prices, cannot-afford line, shop keys/items unique and priced.
+- Commands: `cargo check --release -j 1 -p veloren-common`, `-p veloren-server`, `-p veloren-voxygen`; `cargo test --release -j 1 -p veloren-common --lib quests`, `--lib journal_layout`, `--lib trader`, `--lib verify_cmd_list_sorted`, `--test engine_i18n_keys`.
+
+### 11.8 Round 4 not verified without a window
+
+- Journal tabs, chapter open/back clicks, paging buttons, trader grid buttons and the level line were compiled and layout-tested only; no window was opened.
+- Real boss spawn positions, boss models and drops in a live world, boss reset timers and the daily reset across an in-game day change were not played in a live game.
+- The WieldKill hook reads the killer's active mainhand item in the destroy event; it was unit-tested with weapon ids, not in a live fight.
