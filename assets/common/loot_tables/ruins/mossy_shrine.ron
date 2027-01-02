@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.fields_and_seasons"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.herbalist_recipe"), 1, 1),
+        MultiDrop(Item("common.items.mineral.gem.emerald"), 1, 1),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.food.apple"), 2, 3),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.mineral.ingot.copper"), 1, 2),
+    ])),
+]

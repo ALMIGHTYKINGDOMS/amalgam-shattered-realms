@@ -2,4 +2,28 @@
     (1.0, All([
         MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
     ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.ruin_survey"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.fishermans_almanac"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.starfall_cache"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.ruin_warning"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.old_road"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_cherry"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.harbour_tide"), 1, 1),
+    ])),
 ]

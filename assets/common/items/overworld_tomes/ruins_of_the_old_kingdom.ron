@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ruins of the Old Kingdom",
+    legacy_description: "The small ruins scattered across the hills are the bones of an older kingdom. Its masons cut stone from local...",
+    kind: Ingredient(
+        descriptor: "Ruins of the Old Kingdom",
+    ),
+    quality: High,
+    tags: [],
+)

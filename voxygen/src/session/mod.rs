@@ -2714,6 +2714,13 @@ impl PlayState for SessionState {
                     HudEvent::SurvivalAction(action) => {
                         self.client.borrow_mut().survival_action(action);
                     },
+                    HudEvent::PlaceBlockFromInventory { pos, slot } => {
+                        let request_id = self.next_edit_request_id;
+                        self.next_edit_request_id = self.next_edit_request_id.wrapping_add(1);
+                        self.client
+                            .borrow_mut()
+                            .place_block_from_inventory(pos, slot, request_id);
+                    },
                     HudEvent::VoiceState { channel, talking } => {
                         if talking {
                             if !global_state.settings.voice.voice_active() {

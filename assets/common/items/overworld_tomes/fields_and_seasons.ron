@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Fields and Seasons",
+    legacy_description: "Good soil is darker than poor soil and holds together in the hand. Turn the earth after the last frost and...",
+    kind: Ingredient(
+        descriptor: "Fields and Seasons",
+    ),
+    quality: High,
+    tags: [],
+)

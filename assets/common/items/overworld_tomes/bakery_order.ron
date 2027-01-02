@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Bakery Order",
+    legacy_description: "Three sacks of flour and one basket of apples are needed before noon. The east oven is cracked along the back...",
+    kind: Ingredient(
+        descriptor: "Bakery Order",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Herbalist's Recipe",
+    legacy_description: "Steep the green leaves in hot water for a short while, then add a spoon of honey. Drink it warm for a sore...",
+    kind: Ingredient(
+        descriptor: "Herbalist's Recipe",
+    ),
+    quality: Common,
+    tags: [],
+)

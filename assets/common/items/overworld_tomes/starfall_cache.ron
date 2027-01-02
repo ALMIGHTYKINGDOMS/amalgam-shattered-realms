@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Starfall Cache",
+    legacy_description: "The cache under the fallen star is reached by the old watchpost stair. Take the clue book and a bright...",
+    kind: Ingredient(
+        descriptor: "Starfall Cache",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -10,6 +10,7 @@ mod comm;
 mod mods_panel;
 mod sky_panel;
 mod build_page;
+mod book_reader;
 mod class_choice;
 mod class_icon_map;
 mod class_skills;
@@ -856,6 +857,11 @@ pub enum Event {
         action: common::player_storage::StorageAction,
     },
     SurvivalAction(common::survival::SurvivalAction),
+    /// Place a block from an inventory slot at `pos` (furniture build page).
+    PlaceBlockFromInventory {
+        pos: Vec3<i32>,
+        slot: InvSlotId,
+    },
     VoiceState {
         channel: CommChannel,
         talking: bool,
@@ -5056,6 +5062,87 @@ impl Hud {
                         events.push(Event::KingdomAction(
                             common::kingdom::KingdomAction::CancelBuildSite(id),
                         ));
+                    },
+                    build_page::Event::PrevFurniture => self.build_model.prev_furniture(),
+                    build_page::Event::NextFurniture => self.build_model.next_furniture(),
+                    build_page::Event::PlaceFurniture { item_id } => {
+                        let Some(piece) =
+                            common::overworld_round6_furniture::piece_by_item_id(&item_id)
+                        else {
+                            self.build_model.message = Some("Unknown furniture piece.".to_string());
+                            continue;
+                        };
+                        let slot = client
+                            .inventories()
+                            .get(info.viewpoint_entity)
+                            .and_then(|inventory| {
+                                inventory.slots_with_id().find_map(|(slot, inv_slot)| {
+                                    inv_slot
+                                        .as_ref()
+                                        .filter(|item| {
+                                            item.item_definition_id().itemdef_id()
+                                                == Some(item_id.as_str())
+                                        })
+                                        .map(|_| slot)
+                                })
+                            });
+                        let Some(slot) = slot else {
+                            self.build_model.message = Some(format!(
+                                "Craft {} and keep it in your bag first.",
+                                piece.name
+                            ));
+                            continue;
+                        };
+                        let ecs = client.state().ecs();
+                        let player_pos = ecs
+                            .read_storage::<comp::Pos>()
+                            .get(info.viewpoint_entity)
+                            .map(|p| p.0);
+                        let look_dir = debug_info
+                            .as_ref()
+                            .map(|d| d.look_dir.to_vec())
+                            .or_else(|| {
+                                ecs.read_storage::<comp::Ori>()
+                                    .get(info.viewpoint_entity)
+                                    .map(|o| o.look_dir().to_vec())
+                            });
+                        let target = player_pos.zip(look_dir).and_then(|(pos, dir)| {
+                            let mut dx = dir.x;
+                            let mut dy = dir.y;
+                            let len = (dx * dx + dy * dy).sqrt();
+                            if len < 0.01 {
+                                dx = 0.0;
+                                dy = 1.0;
+                            } else {
+                                dx /= len;
+                                dy /= len;
+                            }
+                            let tx = (pos.x + dx * 3.0).floor() as i32;
+                            let ty = (pos.y + dy * 3.0).floor() as i32;
+                            let start_z = pos.z.floor() as i32 + 3;
+                            let state = client.state();
+                            for z in ((start_z - 12)..=start_z).rev() {
+                                if let Some(block) = state.get_block(Vec3::new(tx, ty, z)) {
+                                    if block.is_filled() && !block.is_liquid() {
+                                        let air = Vec3::new(tx, ty, z + 1);
+                                        return state
+                                            .get_block(air)
+                                            .is_none_or(|b| b.is_air() || b.is_liquid())
+                                            .then_some(air);
+                                    }
+                                }
+                            }
+                            None
+                        });
+                        let Some(pos) = target else {
+                            self.build_model.message =
+                                Some("Aim at a clear spot on the ground.".to_string());
+                            continue;
+                        };
+                        events.push(Event::PlaceBlockFromInventory { pos, slot });
+                        self.build_model.message = Some(format!("Placing {}...", piece.name));
+                        self.show.build = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
                     },
                     build_page::Event::Close => {
                         if self.build_model.placing {

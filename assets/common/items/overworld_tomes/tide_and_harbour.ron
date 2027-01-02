@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tide and Harbour",
+    legacy_description: "The sea keeps its own calendar. A harbour wakes with the ebb and sleeps with the flood, and every dock board...",
+    kind: Ingredient(
+        descriptor: "Tide and Harbour",
+    ),
+    quality: High,
+    tags: [],
+)

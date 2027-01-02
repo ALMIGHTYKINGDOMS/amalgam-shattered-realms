@@ -13,6 +13,7 @@ use common::building_plan::{
     OrderError, PlacementError, Stock, blueprint_for, blueprint_footprint, cost_check, place_order,
     role_of_block, validate_placement,
 };
+use common::overworld_round6_furniture::{FurniturePiece, furniture_pieces};
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
     widget::{self, Button, Image, Rectangle, Text},
@@ -64,6 +65,11 @@ widget_ids! {
         ghost_title,
         ghost_text,
         ghost_cells[],
+        furniture_title,
+        furniture_prev,
+        furniture_label,
+        furniture_next,
+        furniture_place,
         back_btn,
     }
 }
@@ -139,6 +145,7 @@ pub struct GhostPreview {
 #[derive(Clone, Debug)]
 pub struct BuildPageModel {
     pub kind_idx: usize,
+    pub furniture_idx: usize,
     pub level: u8,
     pub rotation: u8,
     pub assignee: AssigneeChoice,
@@ -166,6 +173,7 @@ impl BuildPageModel {
     pub fn new() -> Self {
         Self {
             kind_idx: 0,
+            furniture_idx: 0,
             level: 1,
             rotation: 0,
             assignee: AssigneeChoice::Kingdom,
@@ -202,6 +210,54 @@ impl BuildPageModel {
     pub fn next_kind(&mut self) {
         self.kind_idx = (self.kind_idx + 1) % BuildKind::ALL.len();
         self.message = None;
+    }
+
+    /// Selected furniture piece (one of the 103 overworld furniture items).
+    pub fn furniture_piece(&self) -> &'static FurniturePiece {
+        let pieces = furniture_pieces();
+        &pieces[self.furniture_idx % pieces.len().max(1)]
+    }
+
+    pub fn next_furniture(&mut self) {
+        let n = furniture_pieces().len().max(1);
+        self.furniture_idx = (self.furniture_idx + 1) % n;
+        self.message = None;
+    }
+
+    pub fn prev_furniture(&mut self) {
+        let n = furniture_pieces().len().max(1);
+        self.furniture_idx = (self.furniture_idx + n - 1) % n;
+        self.message = None;
+    }
+
+    pub fn select_furniture_index(&mut self, idx: usize) -> bool {
+        if idx < furniture_pieces().len() {
+            self.furniture_idx = idx;
+            self.message = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn select_furniture_by_item_id(&mut self, item_id: &str) -> bool {
+        if let Some(idx) = furniture_pieces()
+            .iter()
+            .position(|piece| piece.item_id == item_id)
+        {
+            self.furniture_idx = idx;
+            self.message = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Event emitted when the player confirms furniture placement.
+    pub fn furniture_place_event(&self) -> Event {
+        Event::PlaceFurniture {
+            item_id: self.furniture_piece().item_id.to_string(),
+        }
     }
 
     pub fn prev_kind(&mut self) {
@@ -491,7 +547,7 @@ pub fn compute_layout(win_w: f64, win_h: f64) -> BuildLayout {
             w: inner_w,
             h: 330.0,
         };
-        let selector = Rect { x: panel.x + pad, y: preview.bottom() + 8.0, w: inner_w, h: 140.0 };
+        let selector = Rect { x: panel.x + pad, y: preview.bottom() + 8.0, w: inner_w, h: 236.0 };
         let materials = Rect { x: panel.x + pad, y: selector.bottom() + 8.0, w: inner_w, h: 200.0 };
         let controls = Rect { x: panel.x + pad, y: materials.bottom() + 8.0, w: inner_w, h: 174.0 };
         let back = Rect { x: panel.right() - pad - 120.0, y: panel.bottom() - 48.0, w: 120.0, h: 36.0 };
@@ -609,6 +665,7 @@ fn short_item(item: &str) -> String {
         .replace('_', " ")
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     NextKind,
     PrevKind,
@@ -619,6 +676,9 @@ pub enum Event {
     PlaceOrder,
     ConfirmPlace,
     Cancel(u64),
+    PrevFurniture,
+    NextFurniture,
+    PlaceFurniture { item_id: String },
     Close,
 }
 
@@ -826,6 +886,89 @@ impl Widget for BuildPage<'_> {
             .was_clicked()
         {
             events.push(Event::NextLevel);
+        }
+
+        // ---- Furniture picker (all 103 furniture pieces) ----
+        let pieces = furniture_pieces();
+        if !pieces.is_empty() {
+            let piece = self.model.furniture_piece();
+            let furniture_title_y = if layout.portrait {
+                142.0
+            } else {
+                (layout.selector.h - 106.0).max(136.0)
+            };
+            Text::new(&format!(
+                "Furniture {}/{} - {} ({})",
+                self.model.furniture_idx % pieces.len() + 1,
+                pieces.len(),
+                piece.name,
+                piece.function.label()
+            ))
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(UI_MAIN)
+            .top_left_with_margins_on(state.ids.selector_bg, furniture_title_y, 10.0)
+            .set(state.ids.furniture_title, ui);
+            if Button::image(self.imgs.button)
+                .w_h(38.0, 30.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label("<")
+                .label_font_size(self.fonts.cyri.scale(15))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .top_left_with_margins_on(state.ids.selector_bg, furniture_title_y + 24.0, 10.0)
+                .set(state.ids.furniture_prev, ui)
+                .was_clicked()
+            {
+                events.push(Event::PrevFurniture);
+            }
+            if Button::image(self.imgs.button)
+                .w_h((layout.selector.w - 96.0).max(60.0), 30.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label(piece.name)
+                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .top_left_with_margins_on(
+                    state.ids.selector_bg,
+                    furniture_title_y + 24.0,
+                    54.0,
+                )
+                .set(state.ids.furniture_label, ui)
+                .was_clicked()
+            {
+                events.push(Event::NextFurniture);
+            }
+            if Button::image(self.imgs.button)
+                .w_h(38.0, 30.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label(">")
+                .label_font_size(self.fonts.cyri.scale(15))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .top_right_with_margins_on(
+                    state.ids.selector_bg,
+                    furniture_title_y + 24.0,
+                    10.0,
+                )
+                .set(state.ids.furniture_next, ui)
+                .was_clicked()
+            {
+                events.push(Event::NextFurniture);
+            }
+            if Button::image(self.imgs.button)
+                .w_h((layout.selector.w - 20.0).max(120.0), 28.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label("Place furniture")
+                .label_font_size(self.fonts.cyri.scale(13))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .top_left_with_margins_on(state.ids.selector_bg, furniture_title_y + 62.0, 10.0)
+                .set(state.ids.furniture_place, ui)
+                .was_clicked()
+            {
+                events.push(self.model.furniture_place_event());
+            }
         }
 
         // ---- Blueprint preview ----
@@ -1300,6 +1443,56 @@ mod tests {
                 assert!(roles.contains("wall"), "{kind:?} level {level} has no wall");
                 assert!(roles.contains("roof"), "{kind:?} level {level} has no roof");
             }
+        }
+    }
+
+    #[test]
+    fn furniture_picker_covers_all_103_pieces_and_emits_place_event() {
+        use common::overworld_round6_furniture::FurnitureFunction;
+        let pieces = furniture_pieces();
+        assert_eq!(pieces.len(), 103);
+        let mut model = BuildPageModel::new();
+        let mut seen = HashSet::new();
+        for _ in 0..pieces.len() {
+            let piece = model.furniture_piece();
+            assert!(seen.insert(piece.item_id), "duplicate pick {} ", piece.item_id);
+            model.next_furniture();
+        }
+        assert_eq!(seen.len(), 103);
+        assert_eq!(model.furniture_idx, 0, "cycling wraps back to the start");
+        model.prev_furniture();
+        assert_eq!(model.furniture_idx, 102);
+        assert!(model.select_furniture_by_item_id("common.items.overworld_library.lantern_iron"));
+        assert_eq!(model.furniture_piece().function, FurnitureFunction::Light);
+        assert_eq!(
+            model.furniture_place_event(),
+            Event::PlaceFurniture {
+                item_id: "common.items.overworld_library.lantern_iron".to_string(),
+            }
+        );
+        assert!(!model.select_furniture_by_item_id("common.items.none.missing"));
+        assert!(model.select_furniture_index(11));
+        assert_eq!(model.furniture_piece().id, pieces[11].id);
+        assert!(!model.select_furniture_index(103));
+    }
+
+    #[test]
+    fn furniture_picker_fits_selector_panel_at_both_sizes() {
+        for (w, h) in [(1280.0, 720.0), (720.0, 1600.0)] {
+            let layout = compute_layout(w, h);
+            let title_y = if layout.portrait {
+                layout.selector.y + 142.0
+            } else {
+                layout.selector.y + (layout.selector.h - 106.0).max(136.0)
+            };
+            let place_bottom = title_y + 62.0 + 28.0;
+            assert!(
+                place_bottom <= layout.selector.bottom(),
+                "furniture controls spill out of selector at {w}x{h}: {place_bottom} > {}",
+                layout.selector.bottom()
+            );
+            // The furniture picker leaves the order list usable on phones too.
+            assert!(layout.orders.h >= 80.0, "orders too small at {w}x{h}");
         }
     }
 

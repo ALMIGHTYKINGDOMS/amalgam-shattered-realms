@@ -5,7 +5,7 @@ use common::{
     consts::MAX_INTERACT_RANGE,
     event::StorageRequestEvent,
     player_storage::{
-        self, StorageAction, StorageStore, StorageTier,
+        self, PlacedStorage, StorageAction, StorageStore, StorageTier,
     },
     terrain::TerrainGrid,
     vol::ReadVol,
@@ -44,6 +44,22 @@ fn save_store(store: &StorageStore) {
     }
 }
 
+/// Create the storage record for a placed storage block the first time a
+/// player opens it. Returns true when a new record was created.
+fn ensure_store_entry(
+    store: &mut StorageStore,
+    pos: Vec3<i32>,
+    tier: StorageTier,
+    owner: common::uuid::Uuid,
+    owner_name: String,
+) -> bool {
+    if store.get(pos).is_some_and(|storage| storage.tier == tier) {
+        return false;
+    }
+    store.place(pos, tier, owner, owner_name);
+    true
+}
+
 impl ServerEvent for StorageRequestEvent {
     type SystemData<'a> = (
         ReadExpect<'a, TerrainGrid>,
@@ -76,6 +92,7 @@ impl ServerEvent for StorageRequestEvent {
                 continue;
             };
             let uuid = player.uuid();
+            let owner_name = player.alias.clone();
             let client = clients.get(ev.entity);
             let pos = ev.pos;
 
@@ -127,7 +144,13 @@ impl ServerEvent for StorageRequestEvent {
                 let info = store
                     .get(pos)
                     .filter(|storage| storage.tier == tier)
-                    .map(|storage| storage.info(pos, uuid));
+                    .map(|storage| storage.info(pos, uuid))
+                    .or_else(|| {
+                        // Storage furniture (and the base crates) has no record
+                        // until it is first opened. Show the tier and owner that
+                        // opening it will create.
+                        Some(PlacedStorage::new(tier, uuid, owner_name.clone()).info(pos, uuid))
+                    });
                 if let Some(client) = client {
                     client.send_fallible(ServerGeneral::StorageLook(info));
                 }
@@ -144,6 +167,9 @@ impl ServerEvent for StorageRequestEvent {
                 continue;
             }
 
+            if ensure_store_entry(&mut store, pos, tier, uuid, owner_name.clone()) {
+                save_store(&store);
+            }
             let Some((can_open, is_owner)) = store
                 .get(pos)
                 .filter(|storage| storage.tier == tier)
@@ -308,4 +334,63 @@ fn storage_sort_bag(inventory: &mut comp::Inventory) {
 
 fn storage_sort_storage(slots: &mut [Option<comp::Item>]) {
     player_storage::sort_storage_slots(slots);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::overworld_blocks;
+
+    #[test]
+    fn furniture_storage_entry_is_created_on_first_open_and_accepts_deposits() {
+        let block = overworld_blocks::block_placement_for_item(
+            "common.items.overworld_library.crate_oak",
+        )
+        .expect("crate block");
+        let tier = StorageTier::from_block(block).expect("crate storage tier");
+        assert_eq!(tier, StorageTier::SmallCrate);
+        let path = std::env::temp_dir().join(format!(
+            "veloren-storage-event-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        let owner = common::uuid::Uuid::from_u128(0x7777);
+        let pos = Vec3::new(11, 22, 33);
+        let mut store = StorageStore::load_from(path.clone());
+        assert!(ensure_store_entry(
+            &mut store,
+            pos,
+            tier,
+            owner,
+            "Owner".to_string()
+        ));
+        // A second open reuses the same record and keeps its contents.
+        assert!(!ensure_store_entry(
+            &mut store,
+            pos,
+            tier,
+            owner,
+            "Owner".to_string()
+        ));
+        let storage = store.get_mut(pos).expect("placed storage");
+        let item = comp::Item::new_from_asset_expect("common.items.log.wood");
+        let moved = player_storage::insert_item_into_slots(item, &mut storage.slots)
+            .expect("crate accepts item");
+        assert_eq!(moved, 1);
+        let item = storage.slots.iter_mut().flatten().next().cloned();
+        assert_eq!(
+            item.as_ref()
+                .and_then(|item| item.item_definition_id().itemdef_id()),
+            Some("common.items.log.wood")
+        );
+        store.save().expect("save storage");
+        let reloaded = StorageStore::load_from(path.clone());
+        let storage = reloaded.get(pos).expect("storage persisted");
+        assert_eq!(storage.tier, tier);
+        assert_eq!(storage.used_slots(), 1);
+        let _ = std::fs::remove_file(path);
+    }
 }

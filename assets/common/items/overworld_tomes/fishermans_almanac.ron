@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Fisherman's Almanac",
+    legacy_description: "Fish rise early in calm weather and shelter under banks when the wind is strong. Use small bait for the river...",
+    kind: Ingredient(
+        descriptor: "Fisherman's Almanac",
+    ),
+    quality: Common,
+    tags: [],
+)

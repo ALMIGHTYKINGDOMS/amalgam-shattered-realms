@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.bakery_order"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.millers_receipt"), 1, 1),
+        MultiDrop(Item("common.items.food.cheese"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.food.carrot"), 2, 3),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 8, 16),
+    ])),
+]

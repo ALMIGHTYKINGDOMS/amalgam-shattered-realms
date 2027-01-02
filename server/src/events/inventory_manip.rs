@@ -763,6 +763,72 @@ impl ServerEvent for InventoryManipEvent {
                                     st.animal_produce_ready = data.program_time.0 + 3.0;
                                 }
                                 Some(InventoryUpdateEvent::Used)
+                            } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
+                                && let Some(item_id) = inventory.get(slot).and_then(|i| {
+                                    i.item_definition_id().itemdef_id().map(str::to_owned)
+                                })
+                                && common::overworld_round6_pets::is_round5_taming_item(&item_id)
+                                && (&data.alignments, &data.agents, data.pets.mask())
+                                    .join()
+                                    .filter(|(alignment, _, _)| {
+                                        alignment == &&comp::Alignment::Owned(*uid)
+                                    })
+                                    .count()
+                                    < crate::overworld_pets::MAX_OWNED_PETS
+                                && let Some((target, pet_id)) = {
+                                    let candidates = (
+                                        &data.entities,
+                                        &data.positions,
+                                        &data.alignments,
+                                        &data.stats,
+                                    )
+                                        .join()
+                                        .map(|(entity, position, alignment, stats)| {
+                                            crate::overworld_pets::TameCandidate {
+                                                entity,
+                                                pos: position.0,
+                                                alignment: *alignment,
+                                                overworld_art: stats.overworld_art.clone(),
+                                            }
+                                        })
+                                        .collect::<Vec<_>>();
+                                    crate::overworld_pets::pick_tame_target(
+                                        pos,
+                                        &item_id,
+                                        &candidates,
+                                    )
+                                }
+                            {
+                                // Round 5 pets are tamed by using their exact
+                                // food item on the wild pet. One item is eaten.
+                                let consumed = crate::overworld_pets::consume_taming_item(
+                                    &mut *inventory,
+                                    slot,
+                                    &item_id,
+                                    &data.ability_map,
+                                    &data.msm,
+                                );
+                                if consumed {
+                                    emitters.emit(TamePetEvent {
+                                        owner_entity: entity,
+                                        pet_entity: target,
+                                    });
+                                    let sound_pos = data
+                                        .positions
+                                        .get(target)
+                                        .map(|p| p.0)
+                                        .unwrap_or(pos);
+                                    if let Some(file) =
+                                        common::overworld_round6_pets::tame_sound_asset(pet_id)
+                                    {
+                                        emitters.emit(Outcome::OverworldSfx {
+                                            pos: sound_pos,
+                                            file,
+                                            volume: 1.0,
+                                        });
+                                    }
+                                }
+                                Some(InventoryUpdateEvent::Used)
                             } else if let Some(item) =
                                 inventory.take(slot, &data.ability_map, &data.msm)
                             {

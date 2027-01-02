@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Guard Roster",
+    legacy_description: "Night watch is doubled at the south gate while the harvest carts arrive. Lanterns must be checked at dusk and...",
+    kind: Ingredient(
+        descriptor: "Guard Roster",
+    ),
+    quality: Common,
+    tags: [],
+)

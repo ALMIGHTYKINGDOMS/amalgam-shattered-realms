@@ -90,7 +90,9 @@ impl StorageTier {
     }
 
     pub fn from_block(block: Block) -> Option<Self> {
-        block.get_sprite().and_then(Self::from_sprite_kind)
+        block.get_sprite().and_then(Self::from_sprite_kind).or_else(|| {
+            crate::overworld_round6_furniture::storage_tier_for_block(block)
+        })
     }
 
     /// Crates are open to nearby players. Lockers and vaults are private to
@@ -559,6 +561,77 @@ mod tests {
         let mut shared_locker = locker;
         shared_locker.shared = true;
         assert!(shared_locker.can_open(other));
+    }
+
+    #[test]
+    fn furniture_storage_blocks_map_to_tiers() {
+        use crate::{
+            overworld_blocks,
+            overworld_round6_furniture::{FurnitureFunction, furniture_pieces},
+        };
+        let mut storage_count = 0;
+        for piece in furniture_pieces() {
+            let block = overworld_blocks::block_placement_for_item(piece.item_id)
+                .expect("furniture item places a block");
+            match piece.function {
+                FurnitureFunction::Storage => {
+                    storage_count += 1;
+                    let tier = StorageTier::from_block(block).unwrap_or_else(|| {
+                        panic!("storage furniture {} has no tier", piece.id)
+                    });
+                    assert_eq!(Some(tier), piece.storage_tier(), "{}", piece.id);
+                    assert!(tier.capacity() >= 24);
+                },
+                _ => assert_eq!(
+                    StorageTier::from_block(block),
+                    None,
+                    "non-storage furniture {} must not open storage",
+                    piece.id
+                ),
+            }
+        }
+        assert_eq!(storage_count, 24);
+    }
+
+    #[test]
+    fn furniture_storage_deposits_and_withdraws_items() {
+        use crate::overworld_round6_furniture::storage_tier_for_item;
+        let owner = Uuid::from_u128(0x5555);
+        let item_id = "common.items.overworld_library.wardrobe_oak";
+        let tier = storage_tier_for_item(item_id).expect("wardrobe is storage");
+        assert_eq!(tier, StorageTier::Locker);
+        let path = temp_store_path("furniture");
+        let mut store = StorageStore::load_from(path.clone());
+        let pos = Vec3::new(3, 4, 5);
+        store.place(pos, tier, owner, "Owner".to_string());
+
+        let mut inventory = Inventory::with_empty();
+        inventory
+            .push(test_item("common.items.log.wood", 6))
+            .expect("space");
+        let moved = deposit_all(&mut inventory, store.get_mut(pos).expect("storage"));
+        assert_eq!(moved, 6);
+        assert!(inventory.slots().flatten().next().is_none());
+        assert_eq!(
+            store.get(pos).expect("storage").used_slots(),
+            1,
+            "deposit filled one slot"
+        );
+
+        let taken = take_all(&mut inventory, store.get_mut(pos).expect("storage"));
+        assert_eq!(taken, 6);
+        assert_eq!(
+            inventory
+                .slots()
+                .flatten()
+                .filter(|item| item.item_definition_id().itemdef_id()
+                    == Some("common.items.log.wood"))
+                .map(Item::amount)
+                .sum::<u32>(),
+            6
+        );
+        assert_eq!(store.get(pos).expect("storage").used_slots(), 0);
+        let _ = fs::remove_file(path);
     }
 
     #[test]

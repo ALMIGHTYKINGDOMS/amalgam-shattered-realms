@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "River Crossing",
+    legacy_description: "The river is shallow at the gravel bar two hundred paces upstream of the old bridge. Cross there with a pole...",
+    kind: Ingredient(
+        descriptor: "River Crossing",
+    ),
+    quality: Common,
+    tags: [],
+)

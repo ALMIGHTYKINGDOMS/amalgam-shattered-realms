@@ -2,4 +2,28 @@
     (1.0, All([
         MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
     ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.roads_of_the_reach"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.hearth_and_home"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.ruins_of_the_old_kingdom"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.tide_and_harbour"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.fields_and_seasons"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_oak"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.beasts_of_meadow_and_wood"), 1, 1),
+    ])),
 ]

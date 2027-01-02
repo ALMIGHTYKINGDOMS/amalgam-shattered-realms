@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ruin Survey",
+    legacy_description: "The small ruins on the eastern ridge share the same stone and mortar. Each has one doorway facing west and a...",
+    kind: Ingredient(
+        descriptor: "Ruin Survey",
+    ),
+    quality: Common,
+    tags: [],
+)

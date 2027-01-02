@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Miller's Receipt",
+    legacy_description: "Received from the village council two new millstones and six iron wedges. The axle was greased with one pot...",
+    kind: Ingredient(
+        descriptor: "Miller's Receipt",
+    ),
+    quality: Common,
+    tags: [],
+)

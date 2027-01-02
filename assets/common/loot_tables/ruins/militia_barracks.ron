@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.guard_roster"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.old_road"), 1, 1),
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.lockpick.lockpick_iron"), 1, 1),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 2, 3),
+    ])),
+]

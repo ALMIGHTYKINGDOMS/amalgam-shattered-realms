@@ -57,7 +57,13 @@ pub fn is_tameable(body: &Body) -> bool {
 }
 
 /// Tameable check that also allows a griffin, which uses the large bird body.
+/// Round 5 overworld pets are excluded here because each one is tamed with its
+/// own food item (see `overworld_round6_pets::can_tame_with_item`), not with
+/// the generic collar.
 pub fn is_tameable_art(body: &Body, overworld_art: Option<&str>) -> bool {
+    if crate::overworld_round6_pets::is_round5_pet_art(overworld_art) {
+        return false;
+    }
     (overworld_art == Some("griffin") && matches!(body, Body::BirdLarge(_))) || is_tameable(body)
 }
 

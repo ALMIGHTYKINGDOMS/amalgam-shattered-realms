@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.starfall_cache"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.carpenters_tally"), 1, 1),
+        MultiDrop(Item("common.items.mineral.gem.topaz"), 1, 1),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.firework_red"), 1, 1),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 2),
+    ])),
+]

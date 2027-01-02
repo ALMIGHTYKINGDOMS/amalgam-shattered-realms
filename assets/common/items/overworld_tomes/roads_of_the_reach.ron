@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "The Roads of the Reach",
+    legacy_description: "Every road in the overworld was first a footpath worn by shepherds and peddlers. The old surveyors followed...",
+    kind: Ingredient(
+        descriptor: "The Roads of the Reach",
+    ),
+    quality: High,
+    tags: [],
+)

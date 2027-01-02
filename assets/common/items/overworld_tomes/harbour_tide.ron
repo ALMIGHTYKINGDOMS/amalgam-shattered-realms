@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Harbour Tide Table",
+    legacy_description: "High water comes at dawn and again at dusk during the calm season. Move the small boats before the evening...",
+    kind: Ingredient(
+        descriptor: "Harbour Tide Table",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -253,6 +253,13 @@ pub enum Outcome {
         pos: Vec3<f32>,
         sound: String,
     },
+    /// Direct overworld sound: pet tame/follow calls and villager or guard
+    /// voice lines. The client plays the OGG file at `pos` with `volume`.
+    OverworldSfx {
+        pos: Vec3<f32>,
+        file: String,
+        volume: f32,
+    },
 }
 
 /// Survival sound events sent to frontends.
@@ -345,7 +352,8 @@ impl Outcome {
             | Outcome::RealmSpecialWindup { pos, .. }
             | Outcome::RealmSpecialHit { pos, .. }
             | Outcome::SurvivalSfx { pos, .. }
-            | Outcome::OceanBossSfx { pos, .. } => Some(*pos),
+            | Outcome::OceanBossSfx { pos, .. }
+            | Outcome::OverworldSfx { pos, .. } => Some(*pos),
             Outcome::BreakBlock { pos, .. }
             | Outcome::DamagedBlock { pos, .. }
             | Outcome::SpriteUnlocked { pos }

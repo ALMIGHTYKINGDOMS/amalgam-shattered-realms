@@ -169,6 +169,7 @@ impl ParticleMgr {
         let mut rng = rand::rng();
 
         match outcome {
+            Outcome::OverworldSfx { .. } => {}
             Outcome::OceanBossSfx { .. } => {}
             Outcome::Lightning { pos } => {
                 self.add_particles(scene_data.particles_chance, 800, || {

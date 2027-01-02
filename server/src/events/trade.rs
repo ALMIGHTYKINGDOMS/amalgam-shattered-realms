@@ -112,6 +112,8 @@ pub(super) fn handle_process_trade_action(
                 if entry.get().should_commit() {
                     let result = commit_trade(server.state.ecs(), entry.get());
                     entry.remove();
+                    let completed = matches!(&result, TradeResult::Completed);
+                    let mut voice_trader = None;
                     for party in parties.iter() {
                         if let Some(e) = server.state.ecs().entity_from_uid(*party) {
                             server.notify_client(e, ServerGeneral::FinishedTrade(result.clone()));
@@ -120,8 +122,32 @@ pub(super) fn handle_process_trade_action(
                                 e,
                                 AgentEvent::FinishedTrade(result.clone()),
                             );
+                            if completed && voice_trader.is_none() {
+                                voice_trader = server
+                                    .state
+                                    .ecs()
+                                    .read_resource::<crate::sys::villagers::VillagerStore>()
+                                    .live_identity(e)
+                                    .map(|(place_id, villager_id, is_guard)| {
+                                        (e, place_id, villager_id, is_guard)
+                                    });
+                            }
                         }
                         trades.entity_trades.remove_entry(party);
+                    }
+                    drop(trades);
+                    if let Some((entity, place_id, villager_id, is_guard)) = voice_trader {
+                        crate::overworld_voice::on_trade(
+                            server,
+                            entity,
+                            &place_id,
+                            &villager_id,
+                            if is_guard {
+                                common::overworld_round6_voice::VoiceRole::Guard
+                            } else {
+                                common::overworld_round6_voice::VoiceRole::Villager
+                            },
+                        );
                     }
                 } else {
                     let mut entities: [Option<specs::Entity>; 2] = [None, None];

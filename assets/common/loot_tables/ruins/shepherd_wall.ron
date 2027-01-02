@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.shepherds_count"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.beasts_of_meadow_and_wood"), 1, 1),
+        MultiDrop(Item("common.items.food.egg"), 2, 4),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 2),
+    ])),
+]

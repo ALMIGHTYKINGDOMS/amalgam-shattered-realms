@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Hearth and Home",
+    legacy_description: "A house in the overworld is built from what the land gives nearby. Oak frames rise from valley timber, cobble...",
+    kind: Ingredient(
+        descriptor: "Hearth and Home",
+    ),
+    quality: High,
+    tags: [],
+)

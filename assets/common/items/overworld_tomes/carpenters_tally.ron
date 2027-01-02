@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Carpenter's Tally",
+    legacy_description: "Oak beams for the hall roof: twelve long, six short. Pine boards for the loft floor: forty widths. Four brass...",
+    kind: Ingredient(
+        descriptor: "Carpenter's Tally",
+    ),
+    quality: Common,
+    tags: [],
+)

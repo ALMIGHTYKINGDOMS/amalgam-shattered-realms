@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Festival Plan",
+    legacy_description: "Hang the coloured banners from the hall eaves to the market square. Set tables in a long line down the street...",
+    kind: Ingredient(
+        descriptor: "Festival Plan",
+    ),
+    quality: Common,
+    tags: [],
+)

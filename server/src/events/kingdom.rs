@@ -21,6 +21,8 @@ use common::{
         KingdomAction, UnitKind, UnitTypeConfig, primary_ability_hit_damage, unit_armor_reduction,
         unit_damage_modifier_for_hit,
     },
+    outcome::Outcome,
+    overworld_round6_voice::{VoiceEvent, VoiceRole},
     resources::{Time, TimeOfDay},
     terrain::TerrainGrid,
     vol::ReadVol,
@@ -279,6 +281,7 @@ impl ServerEvent for KingdomActionEvent {
         WriteExpect<'a, BuildSiteManager>,
         ReadExpect<'a, TerrainGrid>,
         WriteExpect<'a, BlockChange>,
+        (ReadExpect<'a, EventBus<Outcome>>, ReadExpect<'a, Time>),
     );
 
     fn handle(
@@ -298,6 +301,7 @@ impl ServerEvent for KingdomActionEvent {
             mut build_sites,
             terrain,
             mut block_change,
+            (outcomes, time),
         ): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
@@ -626,6 +630,27 @@ impl ServerEvent for KingdomActionEvent {
                                 ),
                             );
                             broadcast_kingdom_views(&kingdoms, &players, &clients);
+                            let speaker_pos = positions
+                                .get(event.entity)
+                                .map(|pos| pos.0)
+                                .unwrap_or_else(Vec3::zero);
+                            let town_id = crate::overworld_voice::place_key(speaker_pos);
+                            let listeners = (&positions, &clients)
+                                .join()
+                                .map(|(pos, _)| pos.0)
+                                .collect::<Vec<_>>();
+                            if let Some(cue) = crate::overworld_voice::trigger_voice(
+                                VoiceEvent::Festival,
+                                VoiceRole::Villager,
+                                &town_id,
+                                &format!("festival_{}_{}", event.entity.id(), day),
+                                speaker_pos,
+                                &listeners,
+                                time.0,
+                            ) {
+                                let mut outcome_emitter = outcomes.emitter();
+                                crate::overworld_voice::emit_cue(&mut outcome_emitter, &cue);
+                            }
                         }
                         Err(error) => send_info(client, claim_error_message(error)),
                     }

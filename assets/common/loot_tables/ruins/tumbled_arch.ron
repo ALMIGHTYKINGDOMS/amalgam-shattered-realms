@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.bridge_engineers"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.ruin_survey"), 1, 1),
+        MultiDrop(Item("common.items.mineral.stone.granite"), 2, 4),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.lockpick.lockpick_copper"), 1, 1),
+    ])),
+]

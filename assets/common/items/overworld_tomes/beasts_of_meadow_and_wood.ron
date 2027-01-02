@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Beasts of Meadow and Wood",
+    legacy_description: "Most wild creatures want distance more than they want a fight. Give a herd a wide berth and it will move on...",
+    kind: Ingredient(
+        descriptor: "Beasts of Meadow and Wood",
+    ),
+    quality: High,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ruin Warning",
+    legacy_description: "Floor stones in the eastern ruins are loose and some store rooms have collapsed. Keep to the west doorway and...",
+    kind: Ingredient(
+        descriptor: "Ruin Warning",
+    ),
+    quality: Common,
+    tags: [],
+)

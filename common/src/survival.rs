@@ -399,6 +399,8 @@ pub enum SurvivalAction {
     Water { pos: Vec3<i32> },
     Harvest { pos: Vec3<i32> },
     Cook { pos: Vec3<i32>, recipe_key: String },
+    /// Rest at a furniture bed: restores half of maximum health.
+    Rest { pos: Vec3<i32> },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

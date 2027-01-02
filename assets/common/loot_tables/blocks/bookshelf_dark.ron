@@ -2,4 +2,28 @@
     (1.0, All([
         MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
     ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.bakery_order"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.guard_roster"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.millers_receipt"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.travellers_directions"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.herbalist_recipe"), 1, 1),
+    ])),
+    (0.35, All([
+        MultiDrop(Item("common.items.overworld_library.bookshelf_dark"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.bridge_engineers"), 1, 1),
+    ])),
 ]

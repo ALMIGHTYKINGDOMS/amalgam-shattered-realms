@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Clinic Ledger",
+    legacy_description: "Three patients treated for fever and sent home with willow tea. One broken wrist set and wrapped. Two minor...",
+    kind: Ingredient(
+        descriptor: "Clinic Ledger",
+    ),
+    quality: Common,
+    tags: [],
+)

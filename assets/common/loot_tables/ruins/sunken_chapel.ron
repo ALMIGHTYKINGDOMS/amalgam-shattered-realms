@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.hearth_and_home"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.clinic_ledger"), 1, 1),
+        MultiDrop(Item("common.items.mineral.ingot.bronze"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 2, 3),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 12, 22),
+    ])),
+]

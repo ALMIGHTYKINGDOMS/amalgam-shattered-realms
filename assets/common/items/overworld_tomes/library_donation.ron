@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Library Donation",
+    legacy_description: "This shelf was given by the families of Green Road in memory of the old surveyors. Please return every volume...",
+    kind: Ingredient(
+        descriptor: "Library Donation",
+    ),
+    quality: Common,
+    tags: [],
+)

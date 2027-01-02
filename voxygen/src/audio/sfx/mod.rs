@@ -855,6 +855,9 @@ impl SfxMgr {
             return;
         }
         match outcome {
+            Outcome::OverworldSfx { pos, file, volume } => {
+                audio.emit_ogg_sfx(file, *pos, *volume, SfxTag::Utterance);
+            }
             Outcome::OceanBossSfx { pos, sound } => {
                 let event = match sound.rsplit('.').next().unwrap_or("") {
                     "kraken_roar" => Some(SfxEvent::OceanBossKrakenRoar),

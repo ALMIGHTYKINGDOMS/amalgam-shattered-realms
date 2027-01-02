@@ -522,6 +522,41 @@ pub(crate) fn window_block() -> Block { Block::air(SpriteKind::Window1) }
 
 pub(crate) fn chest_loot() -> Option<&'static str> { Some("common.loot_tables.sprite.chest") }
 fn ruin_loot() -> Option<&'static str> { Some("common.loot_tables.spot.jungle_ruin") }
+
+/// Loot tables for the 12 Round 5 small ruins, in ruin def order (layouts
+/// 3..=14). Layouts 0..=2 are the original small ruins and keep `ruin_loot()`.
+pub const ROUND5_RUIN_LOOT_TABLES: [&str; common::overworld_round5::ROUND5_RUIN_COUNT] = [
+    "common.loot_tables.ruins.broken_watchpost",
+    "common.loot_tables.ruins.sunken_chapel",
+    "common.loot_tables.ruins.mossy_shrine",
+    "common.loot_tables.ruins.tumbled_arch",
+    "common.loot_tables.ruins.old_mill",
+    "common.loot_tables.ruins.militia_barracks",
+    "common.loot_tables.ruins.well_court",
+    "common.loot_tables.ruins.signal_tower",
+    "common.loot_tables.ruins.hermit_hut",
+    "common.loot_tables.ruins.bridge_abutment",
+    "common.loot_tables.ruins.shepherd_wall",
+    "common.loot_tables.ruins.fallen_gate",
+];
+
+/// Round 5 ruin definition for a RuinSmall layout (3..=14), if it is one of
+/// the 12 new ruins.
+pub fn round5_ruin_for_layout(
+    layout: u8,
+) -> Option<&'static common::overworld_round5::RuinDef> {
+    layout
+        .checked_sub(3)
+        .and_then(|index| common::overworld_round5::ruins().get(index as usize))
+}
+
+/// Chest loot table for a small ruin layout. The 12 Round 5 layouts each get
+/// their own table; the 3 original layouts and larger ruins keep `ruin_loot()`.
+pub fn small_ruin_loot(layout: u8) -> Option<&'static str> {
+    round5_ruin_for_layout(layout)
+        .and_then(|_| ROUND5_RUIN_LOOT_TABLES.get(layout as usize - 3).copied())
+        .or_else(ruin_loot)
+}
 fn bandit_loot() -> Option<&'static str> { Some("common.loot_tables.spot.pirate_hideout") }
 fn food_loot() -> Option<&'static str> { Some("common.loot_tables.food.prepared") }
 fn horde_loot() -> Option<&'static str> { Some("common.loot_tables.dungeon.haniwa.chest") }
@@ -756,7 +791,11 @@ pub fn plan_overworld_places(
                 // For docks, keep the pier direction clear of another place.
                 let base_z = base_z_for(land, center);
                 let name = place_name(seed, kind, index, &mut used_names);
-                let layout = (index % 3) as u8;
+                let layout = if kind == PlaceKind::RuinSmall {
+                    index as u8
+                } else {
+                    (index % 3) as u8
+                };
                 let place_key = format!("{}-{}", kind.id(), name.to_lowercase());
                 let realm = RealmStyle::from_seed(seed ^ id_seed(&name));
                 let theme = BuildingTheme::for_realm(realm);
@@ -1577,12 +1616,17 @@ impl<'a, 'b> Builder<'a, 'b> {
         }
         // Lighting and loot.
         self.set(Vec3::new(x0 + 1, y1 - 1, self.base_z), "lantern_iron");
-        self.chest(Vec3::new(x0 + 1, y0 + 1, self.base_z), ruin_loot());
+        let main_loot = if place.kind == PlaceKind::RuinSmall {
+            small_ruin_loot(place.layout)
+        } else {
+            ruin_loot()
+        };
+        self.chest(Vec3::new(x0 + 1, y0 + 1, self.base_z), main_loot);
         // A hidden clue chest leads to a secret boss arena.
         let clue_table = SECRET_BOSSES[(place.layout as usize) % SECRET_BOSSES.len()].clue_loot_table;
         self.chest(Vec3::new(x1 - 1, y0 + 1, self.base_z), Some(clue_table));
         if size >= 2 {
-            self.chest(Vec3::new(x1 - 1, y1 - 1, self.base_z), ruin_loot());
+            self.chest(Vec3::new(x1 - 1, y1 - 1, self.base_z), main_loot);
         }
         if size >= 3 {
             // A separate side chamber wall and a second doorway.

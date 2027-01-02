@@ -29,6 +29,8 @@ pub mod mob_runtime;
 pub mod navy;
 pub mod persistence;
 mod pet;
+pub mod overworld_pets;
+pub mod overworld_voice;
 pub mod mythic_beasts;
 pub mod hunt;
 pub mod presence;

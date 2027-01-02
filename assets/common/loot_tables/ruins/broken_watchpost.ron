@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.ruins_of_the_old_kingdom"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.ruin_warning"), 1, 1),
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 10, 20),
+    ])),
+]

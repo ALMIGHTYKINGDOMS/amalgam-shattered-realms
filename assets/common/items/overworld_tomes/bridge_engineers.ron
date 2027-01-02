@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Bridge Engineer's Notes",
+    legacy_description: "The old footings still carry weight if the joints stay dry. Replace the missing stones with matching cut...",
+    kind: Ingredient(
+        descriptor: "Bridge Engineer's Notes",
+    ),
+    quality: Common,
+    tags: [],
+)

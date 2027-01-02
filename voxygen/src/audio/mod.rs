@@ -766,6 +766,70 @@ impl AudioFrontend {
         }
     }
 
+    /// Play a positional OGG sfx file directly by asset path. Used by overworld
+    /// pet calls and villager/guard voice lines that are not in sfx.ron.
+    pub fn emit_ogg_sfx(
+        &mut self,
+        sfx_file: &str,
+        emitter_pos: Vec3<f32>,
+        volume: f32,
+        tag: SfxTag,
+    ) -> Option<SfxHandle> {
+        let is_mob = matches!(tag, SfxTag::Utterance);
+        let distance_limit = self.sound_carry_distance;
+        if self.sfx_enabled()
+            && (!is_mob || self.mob_enabled())
+            && let distance_sq = Vec3::distance_squared(self.get_listener_pos(), emitter_pos)
+            && let Some(inner) = self.inner.as_mut()
+            && let Some((channel_idx, channel)) = inner.channels.get_valid_sfx_channel(tag, distance_sq)
+        {
+            let listener_id = inner.listener.handle.id();
+            let sound = load_ogg(sfx_file, false);
+            channel.set_pos(emitter_pos);
+            let ratio = calculate_player_attenuation_within(
+                inner.player_pos,
+                emitter_pos,
+                distance_limit,
+            );
+            let source_volume = volume.clamp(0.0, 4.0);
+            let source = sound.volume(to_decibels(source_volume * 5.0 * ratio));
+            let sfx_track_builder = SpatialTrackBuilder::new()
+                .distances((1.0, distance_limit))
+                .attenuation_function(Some(kira::Easing::OutPowf(0.66)));
+            let track = if is_mob {
+                inner.tracks.mob.add_spatial_sub_track(
+                    listener_id,
+                    emitter_pos,
+                    sfx_track_builder,
+                )
+            } else {
+                inner.tracks.sfx.add_spatial_sub_track(
+                    listener_id,
+                    emitter_pos,
+                    sfx_track_builder,
+                )
+            };
+            if let Ok(track) = track {
+                Some(SfxHandle {
+                    channel_idx,
+                    play_id: channel.play(
+                        source,
+                        source_volume,
+                        track,
+                        tag,
+                        distance_sq,
+                        distance_limit,
+                    ),
+                })
+            } else {
+                debug!("Could not add SpacialTrack to play sfx");
+                None
+            }
+        } else {
+            None
+        }
+    }
+
     /// Plays a sfx non-spatially at the given volume (default 1.0); doesn't
     /// need a position
     pub fn emit_ui_sfx(

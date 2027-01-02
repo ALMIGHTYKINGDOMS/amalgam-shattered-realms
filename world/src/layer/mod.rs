@@ -1,3 +1,4 @@
+pub mod overworld_pets;
 pub mod boss;
 pub mod buildings;
 pub mod cave;

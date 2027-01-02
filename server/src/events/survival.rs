@@ -10,6 +10,7 @@ use common::{
     consts::MAX_INTERACT_RANGE,
     crops_food,
     event::{EventBus, SurvivalRequestEvent},
+    overworld_round6_furniture,
     realm_blocks,
     outcome::{Outcome, SurvivalSfxKind},
     survival::{
@@ -51,6 +52,26 @@ fn in_reach(
     let eye = player_pos.0 + Vec3::unit_z() * body.map_or(1.6, |b| b.eye_height(scale));
     let center = pos.map(|e| e as f32 + 0.5);
     eye.distance(center) <= MAX_INTERACT_RANGE + 2.0
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RestError {
+    TooFar,
+    NotBed,
+}
+
+/// Apply a rest request against the looked-at block. Shared by the event
+/// handler and its unit test so the server check is the tested code path.
+fn rest_near_bed(
+    block: Option<Block>,
+    near: bool,
+    health: &mut comp::Health,
+) -> Result<f32, RestError> {
+    if !near {
+        return Err(RestError::TooFar);
+    }
+    let block = block.ok_or(RestError::NotBed)?;
+    overworld_round6_furniture::bed_rest_heal(block, health).ok_or(RestError::NotBed)
 }
 
 fn send_snapshot(client: Option<&Client>, store: &SurvivalStore, now: f64) {
@@ -146,6 +167,7 @@ impl ServerEvent for SurvivalRequestEvent {
         ReadStorage<'a, comp::Scale>,
         ReadStorage<'a, Player>,
         ReadStorage<'a, Client>,
+        WriteStorage<'a, comp::Health>,
         WriteStorage<'a, comp::Inventory>,
         WriteStorage<'a, comp::InventoryUpdateBuffer>,
         ReadExpect<'a, AbilityMap>,
@@ -164,6 +186,7 @@ impl ServerEvent for SurvivalRequestEvent {
             scales,
             players,
             clients,
+            mut healths,
             mut inventories,
             mut inventory_update_buffers,
             ability_map,
@@ -188,6 +211,40 @@ impl ServerEvent for SurvivalRequestEvent {
             let scale = scales.get(ev.entity);
 
             match ev.action {
+                SurvivalAction::Rest { pos } => {
+                    let block = terrain.get(pos).ok().copied();
+                    let near = in_reach(pos, player_pos, body, scale);
+                    let Some(mut health) = healths.get_mut(ev.entity) else {
+                        continue;
+                    };
+                    match rest_near_bed(block, near, &mut health) {
+                        Ok(healed) => {
+                            if healed > 0.0 {
+                                send_info(
+                                    client,
+                                    Content::Plain(format!(
+                                        "You rest in the bed and recover {healed:.0} health."
+                                    )),
+                                );
+                            } else {
+                                send_info(
+                                    client,
+                                    Content::Plain(
+                                        "You rest in the bed. Your health is already full."
+                                            .to_string(),
+                                    ),
+                                );
+                            }
+                        },
+                        Err(RestError::TooFar) => {
+                            send_info(client, Content::Plain("Move closer to the bed.".to_string()));
+                        },
+                        Err(RestError::NotBed) => send_info(
+                            client,
+                            Content::Plain("That block is not a bed.".to_string()),
+                        ),
+                    }
+                },
                 SurvivalAction::PlantSeed { pos, slot } => {
                     if !in_reach(pos, player_pos, body, scale) {
                         send_info(client, Content::localized("hud-survival-garden-too-far"));
@@ -500,5 +557,49 @@ impl ServerEvent for SurvivalRequestEvent {
                 },
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::overworld_blocks;
+
+    #[test]
+    fn rest_action_heals_near_furniture_bed_only() {
+        let bed = overworld_blocks::block_placement_for_item(
+            "common.items.overworld_library.bed_red",
+        )
+        .expect("bed block");
+        let mut health = comp::Health::new(comp::Body::default());
+        let max = health.maximum();
+        health.set_fraction(0.25);
+        assert_eq!(
+            rest_near_bed(Some(bed), false, &mut health),
+            Err(RestError::TooFar)
+        );
+        assert!((health.fraction() - 0.25).abs() < 0.01);
+        let healed = rest_near_bed(Some(bed), true, &mut health).expect("bed rest heals");
+        assert!(healed > 0.0);
+        assert!((health.current() - (max * 0.75).min(max)).abs() < 1.0);
+
+        let chair = overworld_blocks::block_placement_for_item(
+            "common.items.overworld_library.chair_oak",
+        )
+        .expect("chair block");
+        let before = health.current();
+        assert_eq!(
+            rest_near_bed(Some(chair), true, &mut health),
+            Err(RestError::NotBed)
+        );
+        assert_eq!(health.current(), before);
+
+        // Cots are beds too.
+        let cot = overworld_blocks::block_placement_for_item(
+            "common.items.overworld_library.cot_oak",
+        )
+        .expect("cot block");
+        health.set_fraction(0.5);
+        assert!(rest_near_bed(Some(cot), true, &mut health).is_ok());
     }
 }

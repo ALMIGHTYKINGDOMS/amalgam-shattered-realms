@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "The Old Road",
+    legacy_description: "The old road ran from the sea cliffs to the high meadow, marked by a stone every day of walking. Shepherds...",
+    kind: Ingredient(
+        descriptor: "The Old Road",
+    ),
+    quality: Common,
+    tags: [],
+)

@@ -17,6 +17,8 @@ use common::{
         inventory::item::MaterialStatManifest,
     },
     event::{DeleteEvent, EventBus},
+    outcome::Outcome,
+    overworld_round6_voice::{VoiceEvent, VoiceRole, rare_idle_roll},
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     trade::{SiteId, SitePrices},
@@ -69,6 +71,15 @@ struct LiveVillager {
     last_wage_day: Option<u64>,
 }
 
+#[derive(Clone, Debug)]
+struct VoiceRequest {
+    event: VoiceEvent,
+    role: VoiceRole,
+    town_id: String,
+    speaker_key: String,
+    pos: Vec3<f32>,
+}
+
 /// Survives on the server ECS and is saved under the server data dir.
 pub struct VillagerStore {
     path: PathBuf,
@@ -79,6 +90,8 @@ pub struct VillagerStore {
     live: HashMap<Entity, LiveVillager>,
     saved_pool: HashMap<String, Villager>,
     economy: RealmEconomy,
+    voice_prev_health: HashMap<Entity, f32>,
+    voice_targets: HashMap<Entity, Entity>,
     dirty: bool,
     last_save: Instant,
 }
@@ -108,6 +121,8 @@ impl VillagerStore {
             live: HashMap::new(),
             saved_pool: saved,
             economy: RealmEconomy::new(),
+            voice_prev_health: HashMap::new(),
+            voice_targets: HashMap::new(),
             dirty: false,
             last_save: Instant::now(),
         }
@@ -171,6 +186,8 @@ impl VillagerStore {
         self.rosters.clear();
         self.spawned.clear();
         self.live.clear();
+        self.voice_prev_health.clear();
+        self.voice_targets.clear();
         for info in self.infos.clone() {
             let roster = plan_residents(&info)
                 .into_iter()
@@ -212,6 +229,17 @@ impl VillagerStore {
 
     pub fn villager_for_entity(&self, entity: Entity) -> Option<&Villager> {
         self.live.get(&entity).map(|live| &live.villager)
+    }
+
+    /// Live place, villager id and guard flag for a spawned villager entity.
+    /// Used by trade voice hooks and tests.
+    pub fn live_identity(&self, entity: Entity) -> Option<(String, String, bool)> {
+        let live = self.live.get(&entity)?;
+        Some((
+            live.place_id.clone(),
+            live.villager_id.clone(),
+            live.villager.job == VillagerJob::Guard,
+        ))
     }
 
     /// Shared Hearthwake realm economy: worker wages and tavern meal buys.
@@ -426,6 +454,7 @@ impl<'a> System<'a> for Sys {
         ReadExpect<'a, Arc<world::World>>,
         WriteExpect<'a, IdMaps>,
         Read<'a, EventBus<DeleteEvent>>,
+        Read<'a, EventBus<Outcome>>,
         ReadStorage<'a, Pos>,
         ReadStorage<'a, Client>,
         ReadStorage<'a, Alignment>,
@@ -448,6 +477,7 @@ impl<'a> System<'a> for Sys {
             world,
             mut id_maps,
             delete_events,
+            outcomes,
             positions,
             clients,
             alignments,
@@ -462,6 +492,7 @@ impl<'a> System<'a> for Sys {
             .join()
             .map(|(pos, _)| pos.0)
             .collect::<Vec<_>>();
+        let mut voice_requests: Vec<VoiceRequest> = Vec::new();
 
         // Spawn villagers at places with a player near, and remove them when
         // every player has gone far away. Save their last position on removal.
@@ -539,6 +570,8 @@ impl<'a> System<'a> for Sys {
             .collect::<Vec<_>>();
         for entity in gone {
             store.live.remove(&entity);
+            store.voice_prev_health.remove(&entity);
+            store.voice_targets.remove(&entity);
             for spawned in store.spawned.values_mut() {
                 spawned.retain(|item| item.entity != entity);
             }
@@ -547,6 +580,11 @@ impl<'a> System<'a> for Sys {
         // Guard targets, schedule movement and work loops.
         let hour = hour_from_time_of_day(time_of_day.0);
         let live_entities = store.live.keys().copied().collect::<Vec<_>>();
+        let idle_candidate = if live_entities.is_empty() {
+            None
+        } else {
+            Some(live_entities[(time.0 * 4.0).rem_euclid(live_entities.len() as f64) as usize])
+        };
         for entity in live_entities {
             let Some(live) = store.live.get(&entity).cloned() else {
                 continue;
@@ -559,6 +597,80 @@ impl<'a> System<'a> for Sys {
                 continue;
             }
             let villager = &live.villager;
+            let role = if villager.job == VillagerJob::Guard {
+                VoiceRole::Guard
+            } else {
+                VoiceRole::Villager
+            };
+
+            // Voice triggers: greeting, warning on hurt villagers, crime seen
+            // on health loss, and a rare idle line from one live speaker.
+            let current_health = healths
+                .get(entity)
+                .map(|health| health.current())
+                .unwrap_or(0.0);
+            if let Some(prev_health) = store.voice_prev_health.insert(entity, current_health)
+                && current_health + 0.5 < prev_health
+            {
+                let nearest_guard = store
+                    .live
+                    .iter()
+                    .filter(|(_, other)| other.villager.job == VillagerJob::Guard)
+                    .filter_map(|(guard_entity, guard)| {
+                        positions
+                            .get(*guard_entity)
+                            .map(|guard_pos| (guard, guard_pos.0))
+                    })
+                    .filter(|(_, guard_pos)| guard_pos.distance(pos) <= 64.0)
+                    .min_by(|a, b| {
+                        a.1.distance(pos)
+                            .partial_cmp(&b.1.distance(pos))
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                    });
+                let (speaker_key, speaker_pos) = nearest_guard
+                    .map(|(guard, guard_pos)| (guard.villager_id.clone(), guard_pos))
+                    .unwrap_or_else(|| (format!("{}_guard", live.villager_id), pos));
+                voice_requests.push(VoiceRequest {
+                    event: VoiceEvent::CrimeSeen,
+                    role: VoiceRole::Guard,
+                    town_id: live.place_id.clone(),
+                    speaker_key,
+                    pos: speaker_pos,
+                });
+            }
+            let max_health = healths
+                .get(entity)
+                .map(|health| health.maximum())
+                .unwrap_or(1.0);
+            if current_health > 0.0 && current_health < max_health * 0.4 {
+                voice_requests.push(VoiceRequest {
+                    event: VoiceEvent::Warning,
+                    role,
+                    town_id: live.place_id.clone(),
+                    speaker_key: live.villager_id.clone(),
+                    pos,
+                });
+            }
+            if players.iter().any(|player| player.distance(pos) <= 12.0) {
+                voice_requests.push(VoiceRequest {
+                    event: VoiceEvent::Greeting,
+                    role,
+                    town_id: live.place_id.clone(),
+                    speaker_key: live.villager_id.clone(),
+                    pos,
+                });
+            }
+            if idle_candidate == Some(entity)
+                && rare_idle_roll((entity.id() as u64) ^ time.0.to_bits())
+            {
+                voice_requests.push(VoiceRequest {
+                    event: VoiceEvent::RareIdle,
+                    role,
+                    town_id: live.place_id.clone(),
+                    speaker_key: live.villager_id.clone(),
+                    pos,
+                });
+            }
 
             // Hearthwake workers pay one daily wage into the realm economy.
             let day = (time.0 / 86_400.0).floor() as u64;
@@ -609,6 +721,46 @@ impl<'a> System<'a> for Sys {
                 }
             }
 
+            // Guard target tracking: warning while engaging a hostile target,
+            // arrest once that target is dead or gone (subdued).
+            let current_target = agents
+                .get(entity)
+                .and_then(|agent| agent.target)
+                .map(|target| target.target)
+                .filter(|target| {
+                    healths
+                        .get(*target)
+                        .is_some_and(|health| !health.is_dead)
+                });
+            if let Some(prev_target) = store.voice_targets.get(&entity).copied() {
+                let subdued = !entities.is_alive(prev_target)
+                    || healths
+                        .get(prev_target)
+                        .is_none_or(|health| health.is_dead);
+                if subdued {
+                    voice_requests.push(VoiceRequest {
+                        event: VoiceEvent::Arrest,
+                        role: VoiceRole::Guard,
+                        town_id: live.place_id.clone(),
+                        speaker_key: live.villager_id.clone(),
+                        pos,
+                    });
+                    store.voice_targets.remove(&entity);
+                } else if current_target != Some(prev_target) {
+                    store.voice_targets.remove(&entity);
+                }
+            }
+            if let Some(target) = current_target {
+                store.voice_targets.insert(entity, target);
+                voice_requests.push(VoiceRequest {
+                    event: VoiceEvent::Warning,
+                    role,
+                    town_id: live.place_id.clone(),
+                    speaker_key: live.villager_id.clone(),
+                    pos,
+                });
+            }
+
             let Some(agent) = agents.get_mut(entity) else {
                 continue;
             };
@@ -640,6 +792,31 @@ impl<'a> System<'a> for Sys {
                 }
             } else if matches!(agent.rtsim_controller.activity, Some(NpcActivity::Goto(..))) {
                 agent.rtsim_controller.activity = None;
+            }
+        }
+
+        if !players.is_empty() && !voice_requests.is_empty() {
+            // Urgent events get the town's voice before greetings and idle.
+            voice_requests.sort_by_key(|request| match request.event {
+                VoiceEvent::CrimeSeen | VoiceEvent::Arrest => 0,
+                VoiceEvent::Warning => 1,
+                VoiceEvent::Greeting => 2,
+                VoiceEvent::Trade | VoiceEvent::Festival => 3,
+                VoiceEvent::RareIdle => 4,
+            });
+            let mut outcome_emitter = outcomes.emitter();
+            for request in voice_requests {
+                if let Some(cue) = crate::overworld_voice::trigger_voice(
+                    request.event,
+                    request.role,
+                    &request.town_id,
+                    &request.speaker_key,
+                    request.pos,
+                    &players,
+                    time.0,
+                ) {
+                    crate::overworld_voice::emit_cue(&mut outcome_emitter, &cue);
+                }
             }
         }
 

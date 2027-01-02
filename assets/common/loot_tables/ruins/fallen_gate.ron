@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.harbour_tide"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.fishermans_almanac"), 1, 1),
+        MultiDrop(Item("common.items.mineral.ingot.steel"), 1, 1),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.mineral.ingot.iron"), 2, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 15, 25),
+    ])),
+]

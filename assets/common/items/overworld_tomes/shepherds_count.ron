@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Shepherd's Count",
+    legacy_description: "Sixty ewes, twelve lambs and one old ram. Two lambs are small and should stay near the hut at night. The...",
+    kind: Ingredient(
+        descriptor: "Shepherd's Count",
+    ),
+    quality: Common,
+    tags: [],
+)

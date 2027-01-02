@@ -1,0 +1,13 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.overworld_tomes.festival_plan"), 1, 1),
+        MultiDrop(Item("common.items.overworld_tomes.river_crossing"), 1, 1),
+        MultiDrop(Item("common.items.mineral.ingot.tin"), 1, 2),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.food.egg"), 2, 3),
+    ])),
+    (1.0, All([
+        MultiDrop(Item("common.items.utility.coins"), 5, 10),
+    ])),
+]
