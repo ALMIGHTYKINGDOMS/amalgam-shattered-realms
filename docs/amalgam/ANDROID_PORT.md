@@ -595,8 +595,8 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 - `versionCode 6` (versionName 0.1.1).
 
 **Release and site:**
-- Release: `amalgam-android-v0.1.1-s6` (title `Amalgam Android 0.1.1 (touch inventory, on-screen keyboard, phone settings)`), asset `app-release.apk` 547,642,438 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s6/app-release.apk`.
-- Site: `download.html` and `config.js` point at s6, size 522 MiB (547,642,438 bytes), sha256 `706f92a2...3aee`.
+- Release: `amalgam-android-v0.1.1-s6` (title `Amalgam Android 0.1.1 (touch inventory, on-screen keyboard, phone settings)`), asset `app-release.apk` 547,642,438 bytes, target `android-port` (HTTP 206 for a range request). URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s6/app-release.apk`.
+- Site: production direct-upload deployment `3bca58c4-a101-41b2-862e-33afb1ff64c4` on project `amalgam-shattered-realms`; live `/download` shows build s6, 522 MiB (547,642,438 bytes) and sha256 `706f92a2...3aee`; all 16 site files match the source. `site.css` was uploaded again with a new content hash (an added comment) after the old hash returned HTTP 500. Release uploaded through filebin (`amalgam-s6-2027-01-02`) and a temporary Actions workflow, removed afterwards.
 
 **Build (s6):**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (no errors).
