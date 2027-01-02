@@ -1,0 +1,121 @@
+name: Linux server release
+
+# Builds the Amalgam server for Linux (x86_64) and uploads a zip with the
+# binary, a start script, a README and the server assets as a GitHub release
+# asset.
+#
+# How to trigger:
+#   * Push a tag that starts with "v" (for example `git push origin v0.1.1`).
+#     The tag is used as the release name.
+#   * Or run this workflow by hand (Actions -> "Linux server release" -> Run
+#     workflow) and type the release tag, for example `v0.1.1`.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload the zip to (for example v0.1.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  linux-server:
+    name: Build and package Linux server
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Install Linux build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev mold
+
+      - name: Install the Rust toolchain from rust-toolchain
+        run: rustup show
+
+      - name: Build veloren-server-cli
+        run: cargo build --release -p veloren-server-cli --bin amalgam-server
+
+      - name: Package binary, start script, README and assets
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          DIR="amalgam-server-linux-x86_64"
+          rm -rf staging
+          mkdir -p "staging/$DIR/assets"
+          cp target/release/amalgam-server "staging/$DIR/amalgam-server"
+          cp -r assets/common assets/world assets/server assets/credits.ron "staging/$DIR/assets/"
+
+          cat > "staging/$DIR/start-server.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # Start the Amalgam server. All arguments are passed to amalgam-server.
+          set -euo pipefail
+          cd "$(dirname "$0")"
+          # Keep settings, saves and logs in a userdata folder next to the server.
+          export AMALGAM_USERDATA="${AMALGAM_USERDATA:-$PWD/userdata}"
+          export VELOREN_ASSETS="${VELOREN_ASSETS:-$PWD/assets}"
+          exec ./amalgam-server "$@"
+          EOF
+          chmod +x "staging/$DIR/start-server.sh"
+
+          cat > "staging/$DIR/README.txt" <<EOF
+          Amalgam: The Shattered Realms - Linux server ($TAG)
+
+          Build: veloren-server-cli, x86_64-unknown-linux-gnu, release profile.
+
+          START
+            ./start-server.sh --no-auth
+            ./start-server.sh            (uses the auth server in the settings)
+          Options: --no-auth, -n / --non-interactive, -t / --tui, -s / --sql-log-mode,
+                   -h / --help, -V / --version.
+
+          PORTS (defaults in userdata/server/settings.template.ron)
+            Game (TCP): 14004   - gameserver_protocols: IPv6 and IPv4 0.0.0.0:14004
+            Query:      14006   - query_address: 0.0.0.0:14006 (optional)
+            Web UI/API: 14005   - web_address: 127.0.0.1:14005 (localhost only)
+          Open the game port in the hosting firewall. Change ports in
+          userdata/server/settings.ron.
+
+          ENV VARS
+            AMALGAM_USERDATA  Data folder. Default in start-server.sh: ./userdata.
+                              Settings, saves and logs are in \$AMALGAM_USERDATA/server.
+            VELOREN_ASSETS    Asset folder. Default in start-server.sh: ./assets.
+            RUST_LOG          Log level, for example RUST_LOG=info.
+
+          SETTINGS AND SAVES
+            First start creates:
+              userdata/server/settings.template.ron
+              userdata/server/editable_settings.template.ron
+            Copy a template to settings.ron or editable_settings.ron and edit it
+            (server name, ports, auth_server_address, world_seed, max players).
+            World saves: userdata/server/saves (SQLite database).
+            The default auth_server_address is http://localhost:8081. Set your
+            own auth server in settings.ron for a public server.
+
+          NOTES
+            This server build was made for PingCore Linux hosting. The binary
+            needs a glibc-based x86_64 Linux system (Ubuntu 24.04 or newer).
+          EOF
+
+          (cd staging && zip -r "../amalgam-server-linux-x86_64-${TAG}.zip" "$DIR")
+
+      - name: Upload the zip as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: amalgam-server-linux-x86_64-*.zip
+          fail_on_unmatched_files: true
+          body: |
+            Amalgam: The Shattered Realms - Linux server build.
+
+            Download `amalgam-server-linux-x86_64-*.zip`, unpack it and run
+            `./start-server.sh --no-auth`. See README.txt inside the zip for
+            ports, environment variables and save folder.

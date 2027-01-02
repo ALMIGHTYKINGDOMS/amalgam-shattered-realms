@@ -7,14 +7,16 @@ pub use common::event::{
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
     DialogueEvent, DownedEvent, EnergyChangeEvent, EntityAttackedHookEvent, EventBus,
-    ExitIngameEvent, ExplosionEvent, FishingActionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
+    ExitIngameEvent, ExplosionEvent, FinishOutfitEvent, FishingActionEvent, GroupManipEvent,
+    HealthChangeEvent, HelpDownedEvent,
     InitializeCharacterEvent, InitializeSpectatorEvent, InitiateInviteEvent, InventoryManipEvent,
     InviteResponseEvent, KillEvent, KingdomActionEvent, KnockbackEvent, LandOnGroundEvent,
     MakeAdminEvent,
     MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PlaceBlockIntentEvent,
     PoiseChangeEvent, PossessEvent, ProcessTradeActionEvent, RegrowHeadEvent,
     RemoveLightEmitterEvent, RequestSiteInfoEvent,
-    RespawnEvent, SetBattleModeEvent, SetLanternEvent, SetPetStayEvent, ShockwaveEvent, ShootEvent,
+    RespawnEvent, SetBattleModeEvent, SetCosmeticEvent, SetLanternEvent, SetPetStayEvent,
+    ShockwaveEvent, ShootEvent,
     SoundEvent, StartInteractionEvent, StartTeleportingEvent, StorageRequestEvent,
     SurvivalRequestEvent, SmithingActionEvent,
     SummonBeamPillarsEvent, TamePetEvent,
@@ -117,6 +119,8 @@ macro_rules! server_events {
             ArcingEvent
             CreatePoolEvent
             KingdomActionEvent
+            SetCosmeticEvent
+            FinishOutfitEvent
         }
 
         #[cfg(feature = "plugins")]
@@ -175,4 +179,94 @@ pub(super) fn check_event_handlers(ecs: &mut specs::World) {
         };
     }
     server_events!(check_events);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::{
+        comp,
+        resources::GameMode,
+        terrain::{MapSizeLg, TerrainChunk},
+    };
+    use common_state::State;
+    use specs::{Builder, DispatcherBuilder, WorldExt};
+    use std::sync::Arc;
+
+    /// Builds the same server-side ECS world that a singleplayer world uses
+    /// (`State::server`), registers every server event bus and runs the
+    /// character-creation / cosmetic event systems that read the new buses.
+    #[test]
+    fn singleplayer_server_world_registers_event_busses_and_runs_cosmetic_systems() {
+        let pools = State::pools(GameMode::Server);
+        let mut state = State::server(
+            pools,
+            MapSizeLg::new(vek::Vec2 { x: 8, y: 8 }).unwrap(),
+            Arc::new(TerrainChunk::water(0)),
+            |_| {},
+            #[cfg(feature = "plugins")]
+            common_state::plugin::PluginMgr::default(),
+        );
+        // Server-only components that the real Server::new registers as well.
+        state.ecs_mut().register::<crate::client::Client>();
+        let registry = prometheus::Registry::new();
+        state
+            .ecs_mut()
+            .insert(crate::metrics::ServerEventMetrics::new(&registry).unwrap());
+        register_event_busses(state.ecs_mut());
+
+        macro_rules! assert_bus {
+            ($($event:ty)*) => {
+                $(
+                    assert!(
+                        state.ecs_mut().get_mut::<EventBus<$event>>().is_some(),
+                        "missing event bus {}",
+                        std::any::type_name::<$event>()
+                    );
+                )*
+            };
+        }
+        server_events!(assert_bus);
+
+        // Character-creation component storages must all exist in the server world.
+        let _ = state.ecs().read_storage::<comp::ClassPath>();
+        let _ = state.ecs().read_storage::<comp::Race>();
+        let _ = state.ecs().read_storage::<comp::Outfit>();
+        let _ = state.ecs().read_storage::<comp::CharacterCreation>();
+        let _ = state.ecs().read_storage::<comp::TechEra>();
+
+        // Run only the cosmetic event systems (these read the two buses that
+        // were missing and caused the "Authenticating..." crash).
+        let mut builder = DispatcherBuilder::new();
+        super::super::cosmetic::register_event_systems(&mut builder);
+        let mut dispatcher = builder.build();
+
+        let entity = state
+            .ecs_mut()
+            .create_entity()
+            .with(comp::Outfit::default())
+            .build();
+        state
+            .ecs_mut()
+            .write_resource::<EventBus<FinishOutfitEvent>>()
+            .emit_now(FinishOutfitEvent { entity });
+        state
+            .ecs_mut()
+            .write_resource::<EventBus<SetCosmeticEvent>>()
+            .emit_now(SetCosmeticEvent {
+                entity,
+                slot: 0,
+                cosmetic_id: None,
+            });
+        dispatcher.dispatch(state.ecs());
+
+        assert!(
+            state
+                .ecs()
+                .read_storage::<comp::Outfit>()
+                .get(entity)
+                .unwrap()
+                .prompted
+        );
+    }
 }

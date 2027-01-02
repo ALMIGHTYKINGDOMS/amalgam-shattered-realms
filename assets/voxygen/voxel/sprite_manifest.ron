@@ -3068,6 +3068,17 @@ Anvil: [(
     ],
     wind_sway: 0.0,
 )],
+// Seamforge
+Seamforge: [(
+    variations: [
+        (
+            model: "voxygen.voxel.sprite.crafting_station.seamforge",
+            offset: (-6.0, -6.0, 0.0),
+            lod_axes: (0.0, 0.0, 0.0),
+        ),
+    ],
+    wind_sway: 0.0,
+)],
 // Cauldron
 Cauldron: [(
     variations: [

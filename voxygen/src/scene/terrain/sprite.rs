@@ -151,6 +151,9 @@ impl FileAsset for SpriteSpec {
 }
 
 impl SpriteSpec {
+    /// True when the manifest has an entry for this sprite kind.
+    pub fn contains_kind(&self, kind: SpriteKind) -> bool { self.0.contains_key(&kind) }
+
     pub fn map_to_data(
         &self,
         mut map_variation: impl FnMut(&SpriteModelConfig) -> [SpriteModelData; super::SPRITE_LOD_LEVELS],
@@ -228,10 +231,34 @@ impl FilteredSpriteData {
     }
 }
 
+/// Load the real sprite manifest and report every sprite kind with no entry.
+/// This is the same check the client does at startup; `--selfcheck` calls it.
+pub fn check_sprite_manifest() -> Result<(), String> {
+    use common::assets::AssetExt;
+    let spec = SpriteSpec::load_expect("voxygen.voxel.sprite_manifest").read();
+    let missing = SpriteKind::all()
+        .iter()
+        .copied()
+        .filter(|kind| !spec.contains_kind(*kind))
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Missing entries in the sprite manifest for these sprites: {missing:?}"
+        ))
+    }
+}
+
 #[cfg(test)]
 mod test {
-    use super::SpriteSpec;
+    use super::{SpriteSpec, check_sprite_manifest};
     use common::assets::AssetExt;
+
+    #[test]
+    fn every_sprite_kind_has_a_manifest_entry() {
+        check_sprite_manifest().expect("sprite manifest has a missing sprite kind");
+    }
 
     #[test]
     fn test_sprite_spec_valid() {

@@ -151,6 +151,22 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
         }
     }
 
+    // Sprite manifest: every SpriteKind must have an entry (the client loads
+    // this at terrain startup and crashes on a missing entry).
+    match std::panic::catch_unwind(|| crate::scene::terrain::check_sprite_manifest()) {
+        Ok(Ok(())) => pass(
+            &mut out,
+            "sprite manifest",
+            "all sprite kinds have entries".to_string(),
+        ),
+        Ok(Err(e)) => fail(&mut out, "sprite manifest", e),
+        Err(_) => fail(
+            &mut out,
+            "sprite manifest",
+            "manifest load panicked (missing or invalid sprite manifest)".to_string(),
+        ),
+    }
+
     // Every locale bundle loads exactly as the client loads it.
     let mut i18n_ok = true;
     let mut i18n_detail = String::new();

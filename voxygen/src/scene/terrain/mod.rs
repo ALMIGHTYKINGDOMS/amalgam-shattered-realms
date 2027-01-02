@@ -1,4 +1,5 @@
 mod sprite;
+pub use self::sprite::check_sprite_manifest;
 mod watcher;
 
 pub use self::watcher::{BlocksOfInterest, FireplaceType, Interaction};
