@@ -786,13 +786,40 @@ The headless proxy has no window, renderer, terrain meshes, GPU textures or worl
 
 **Not done or not verified on a phone:** the whole Android bridge on real hardware with a real pad (InputManager add/remove callbacks, key and axis codes per pad model, JNI callbacks while the game runs), touch hide and return, the Controller tab picture lighting from pad events, remap and settings save/reload from the Controller tab, pad vibrator rumble and phone vibrator fallback, the 80 ms guard on the phone, and the no-pad s11 behaviour. No screenshots were taken and no emulator was used.
 
+
+### 9.16 s13: touch inventory, phone keyboard, touch settings, pad connect picture, merged branches
+
+- **Merge**: `android-port` (`24e2233`, which merges `android-port` `8ca5e01` into `e9bf134`) was merged with `amalgam-rebrand` at `0e50534` (overworld pages) in the clean worktree `.merge-test`. The merge commit is `3651955` on branch `s13-merge`, with follow-up `178f46e` (recipe search lowercases the query; Settings default key is `<` because Mods uses F10). The 9 conflict files and fixes:
+  - `hud/bag.rs`, `hud/inventory_tabs.rs`, `hud/settings_window/mod.rs`, `hud/map.rs`: kept `0e50534` (eight exact tabs, recipe browser, five-tab settings page, page art, map page art).
+  - `lib.rs`: kept both `overworld_pages` and `overworld_sprites`.
+  - `hud/mod.rs`: kept the Android `touch_open_keybinds` branch on `HubAction::OpenKeybinds`; PC uses `SettingsTab::Controls`. Added `Show::recipe_pins`, `Hud::bag_motion` and `Hud::settings_motion`, `BagManager`/`SettingsWindow` motion args, removed the old map `hearthwake_stage` arg, and handled `BagEvent::CraftRecipe` and `BagEvent::TogglePinRecipe`. Module list merged (`recipe_browser`, `motion`, `ui_icons`, `toast`).
+  - `hud/esc_menu.rs`: Settings opens `SettingsTab::Game` (old `Touch`/`Interface` variants no longer exist).
+  - `menu/main/ui/mod.rs`: kept Android `world_bg` for world select and added `page_bg_quests` for Home on desktop and Android.
+  - `run.rs`: kept the `App` handler and `st_begin` timers, and added `IntroState` on top of `MainMenuState`.
+  - Removed `QuestLog` from the PC keybinds category match because this tree has no `GameInput::QuestLog`. The overworld-pages quest log panel UI is not wired (known gap).
+- **Touch inventory (s13)** (`touch_bag.rs`, `maintain_phone_bag` in `hud/mod.rs`, `touch.rs`): the phone bag fills the screen with eight big tabs (Items, Craft, Gear, Recipes, Skills, Map, Mods, Setup). Drag stacks between slots to move, swap or merge; long press about 0.6 s and release to pick up half; tap a slot to place; select and tap DROP to drop a stack or half; drag on empty space to scroll; tap the search box on Craft and Recipes to open the Android keyboard and filter. Geometry and hit tests cover 720x1600 and 1600x720. **Limit:** on Android the s13 phone bag's Setup tab is a list and does not open settings or keybinds. Touch settings open from the pause menu Settings button; touch keybinds open from Settings, Controls, then Open on Touch keybinds.
+- **Phone keyboard (s13)** (`android_keyboard.rs`, `AmalgamActivity.java`, `menu/char_selection/ui.rs`, chat box): the character name field and the chat box open the Android system keyboard, take typing, show the text in the field, and close on Done or Back without shifting the screen. Search boxes in the bag and settings use the same path. Conflict with a keyboard that is open does not send or pause.
+- **Touch settings (s13)** (`phone_settings_touch.rs`, `maintain_phone_settings`, `phone_pages.rs`): five tabs (Game, Graphics, Audio, Controls, Phone) work by finger: drag to scroll, tap to toggle or step, drag sliders, search with the phone keyboard. Rows are at least 48 dp at 720x1600 and no row is cut off.
+- **Pad picture (s13)** (`android_pad.rs`): connect and disconnect events update the pad name (`PAD: <NAME> - HOLD BTN`, cut to fit, or `NO PAD CONNECTED: PAIR ONE IN BLUETOOTH`), and real button and axis events light the matching button on the pad picture. A connect event lights the pressed button in the new test.
+- **Tests (s13, final merged tree)**: desktop `veloren-voxygen` lib suite 205 passed, 0 failed. `s13_tests` 21 passed (touch_bag 10, phone_settings_touch 4, android_keyboard 5, android_pad 2). Existing suites: touch_inventory 14, inventory_tabs 4, phone_pages 16, hud_layout 7, s11_tests 15, s12_tests 10, cache_cap_tests 1, soundcache 3, toast 2. The merged recipe browser, keybinds page, settings control and motion tests also pass.
+- **Build (s13)**:
+  - Android check `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: exit 0.
+  - Native release `cargo ndk -t arm64-v8a -P 26 -o voxygen/android/app/src/main/jniLibs build --profile android-release -p amalgam-android`: exit 0 in 3m 41s. `libamalgam.so` 75,852,056 bytes, ELF64 AArch64, stripped, exports `nativeKeyboardText`, `nativeKeyboardDone`, `nativeKeyboardCancel`, `nativePadKey`, `nativePadAxis`, `nativePadDeviceAdded`, `nativePadDeviceRemoved`.
+  - Gradle `assembleRelease`: BUILD SUCCESSFUL in 2m 56s (48 tasks). APK `app-release.apk` 547,904,122 bytes (523 MiB), sha256 `46f1bbf62c2c9485fa31fdd97b329b92f469906d5a0e97d298f45fd649e2cc18`.
+  - `aapt2 dump badging`: package `com.amalgam.shatteredrealms`, versionCode 13, versionName `0.1.1`, minSdk 26, targetSdk 36, activity `com.amalgam.shatteredrealms.AmalgamActivity`.
+  - `zipalign -c -P 16 -v 4 app-release.apk`: Verification successful. `apksigner verify --verbose`: Verifies, APK Signature Scheme v2 true.
+- **Release and site (s13)**:
+  - Release: `amalgam-android-v0.1.1-s13` (title `Amalgam Android 0.1.1 (Touch inventory, phone keyboard, touch settings, pad picture)`), asset `app-release.apk` 547,904,122 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s13/app-release.apk`.
+  - Site: production direct-upload deployment `0aff125e-d940-49cc-b476-ffadf2c7f0f9` on project `amalgam-shattered-realms`; live `/download` shows build s13, 523 MiB (547,904,122 bytes) and sha256 `46f1bbf6...2cc18`; all 16 site files match the source and `config.js` says build s13. Release uploaded through filebin (`amalgam-s13-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
+- **Branches**: `s13-merge` and `android-port` are pushed to `origin`. `amalgam-rebrand` was not moved this round (another chat owns it and the diverged remote); fast-forward it to the tip of `s13-merge`. `android-port` `8ca5e01` and `0e50534` are both ancestors of the merge commit `3651955`.
+- **Not done or needs the phone (s13)**: the s13 items on real hardware (touch bag drag, split, drop and search; name and chat keyboard; touch settings rows at 720x1600 and 1600x720; pad connect event and lit button on a real pad), plus the earlier s6 to s12 phone checks. The phone bag Setup tab does not open settings or keybinds yet. The overworld-pages quest log panel UI is not wired. No phone, emulator or screenshot was used.
 ---
 
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s12) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s13) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

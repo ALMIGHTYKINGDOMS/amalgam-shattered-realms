@@ -5,7 +5,7 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s13 APK from the site (About 522 MiB, use Wi-Fi).
+1. Download the s13 APK from the site (About 523 MiB, 547,904,122 bytes, use Wi-Fi).
 2. Install it over the old build. It has versionCode 13 and versionName 0.1.1.
 3. Start the game. The early loading screen shows a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
@@ -104,8 +104,9 @@ The game is locked to **landscape** on purpose (Android manifest setting
    continues.
 
 ## 7. Touch keybinds page (s9)
-1. Open the inventory (BAG), go to **Setup**, tap **Keybinds**. The new touch
-   keybinds page must open, not the keyboard list.
+1. Open the pause menu, tap **Settings**, open **Controls** and tap **Open** on
+   **Touch keybinds**. The new touch keybinds page must open. (In s13 the bag
+   Setup tab is a list and has no Keybinds button.)
 2. The page shows a phone-shaped diagram with ten controls: move stick, jump,
    attack, use, block, inventory, map, quests, chat, pause. A list of the ten
    controls is on the right; tapping a row selects that control.
@@ -135,7 +136,7 @@ The game is locked to **landscape** on purpose (Android manifest setting
 1. Start a world. In the bottom-right button grid find three new buttons:
    **BLOCK** (next to SNEAK), **MAP** (right column, bottom row) and **QUEST**
    (top row, left of TXT).
-2. Open the keybinds page (Setup, then Keybinds). The diagram now has ten
+2. Open the keybinds page (pause menu, Settings, Controls, Touch keybinds). The diagram now has ten
    controls. Move Block, Map and Quests, Save, Back, and start the world
    again: all three live buttons must be at the saved places and sizes.
 3. Hold **SNEAK** and move: you sneak. Hold **BLOCK**: you raise your block
@@ -154,7 +155,7 @@ The game is locked to **landscape** on purpose (Android manifest setting
 4. Turn on rumble in the pad if it has it and check a hit or action rumbles
    the pad. If it does not, write the pad model.
 5. Disconnect the pad: the touch controls come back and the line goes away.
-6. Open Setup, Keybinds, tap the **CONTROLLER** label at the top right (tap
+6. Open the keybinds page (pause menu, Settings, Controls, Touch keybinds), tap the **CONTROLLER** label at the top right (tap
    again for **TOUCH TAB**). On the Controller tab tap rows 1 to 9 to cycle the
    pad button for Jump, Attack, Use, Block, Inventory, Map, Quests, Chat and
    Pause. Tap row 10 to raise the stick dead zone, row 11 for the look dead
@@ -202,14 +203,14 @@ The game is locked to **landscape** on purpose (Android manifest setting
 4. Take damage from an enemy: the longest and strongest rumble (about 0.13 s).
 5. Hit fast several times in a row: the pad must not buzz non-stop (a short
    gap of 80 ms between rumbles).
-6. If the HUD still shows the touch controls and Setup, Keybinds, CONTROLLER
+6. If the HUD still shows the touch controls and the Controller tab
    says **NO PAD CONNECTED**, this build has no pad input backend on Android
    yet (the gilrs library has no Android gamepad backend; this was s11 and is
    fixed in s12, see section 19). Rumble then stays off with no error and no
    crash. Write the pad model in your note.
 
 ## 15. Pad visual on the Controller tab (s11)
-1. Open Setup, Keybinds and tap the **CONTROLLER** label at the top right.
+1. Open the keybinds page (pause menu, Settings, Controls, Touch keybinds) and tap the **CONTROLLER** label at the top right.
    The left side now shows a pad picture with all 16 buttons (A, B, X, Y, LB,
    RB, LT, RT, LS, RS, the dpad arrows, START and BACK). The right side has
    two columns of seven rows: 9 button remaps, stick dead zone, look dead
@@ -257,7 +258,7 @@ The game is locked to **landscape** on purpose (Android manifest setting
    sits inside it, also with the stick size slider at 1.8 or HUD scale 130 %.
 3. Close the world. In `files/userdata/amalgam/` a new file
    `touch_keybinds_<world name>.txt` now exists with the default layout.
-4. Open Setup, Keybinds, move **Block**, tap **SAVE**, and start the world
+4. Open the keybinds page (pause menu, Settings, Controls, Touch keybinds), move **Block**, tap **SAVE**, and start the world
    again: Block stays at the saved place and the file is not reset.
 5. Tap **RESET** on the keybinds page: the new s11 defaults come back.
 6. Settings, Phone now shows three timing rows: **Start-up time**, **World
@@ -269,7 +270,7 @@ The game is locked to **landscape** on purpose (Android manifest setting
 1. Start the s12 build with no pad connected. The touch controls are shown and
    work as in s11. No permission dialog appears.
 2. Connect a clip-on pad by Bluetooth (or USB). Wait two seconds. The line
-   above the pad picture on Setup, Keybinds, CONTROLLER changes to **PAD
+   above the pad picture on the Controller tab changes to **PAD
    CONNECTED: HOLD A BUTTON TO LIGHT IT**. The newest game log and
    `startup.log` show a line like `pad connected: <pad name> (Xbox)`.
 3. Go back to the world: the touch controls hide (thumb stick, buttons and
@@ -303,7 +304,7 @@ The game is locked to **landscape** on purpose (Android manifest setting
    wrong thing, write the pad model and which button in your note.
 
 ## 21. Pad picture, remaps and settings on the phone (s12)
-1. Open Setup, Keybinds and tap **CONTROLLER**. With the pad connected hold
+1. Open the keybinds page (pause menu, Settings, Controls, Touch keybinds) and tap **CONTROLLER**. With the pad connected hold
    each of the 16 buttons in turn: A, B, X, Y, LB, RB, LT, RT, LS, RS, the four
    dpad directions, START and BACK. Each one lights gold on the pad picture
    while held and goes dark when released.
@@ -422,8 +423,9 @@ on the menus (the touch bag geometry is checked at 720x1600 and 1600x720).
    new tab opens. Tap the red **X**: the page closes and the game continues.
 
 ## 26. Pad picture and pad name on a connect event (s13)
-1. Start the build with the pad off and no pad connected. Open Setup,
-   Keybinds and the **CONTROLLER** tab: the line above the pad picture says
+1. Start the build with the pad off and no pad connected. Open the keybinds
+   page (pause menu, Settings, Controls, Touch keybinds) and the **CONTROLLER**
+   tab: the line above the pad picture says
    **NO PAD CONNECTED: PAIR ONE IN BLUETOOTH** and the picture is dark.
 2. Turn the pad on (or plug it in) and wait two seconds. The line changes to
    **PAD: <PAD NAME> - HOLD BTN** (for example `PAD: XBOX WIRELESS
