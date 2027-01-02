@@ -643,6 +643,7 @@ impl SessionState {
 
 impl PlayState for SessionState {
     fn enter(&mut self, global_state: &mut GlobalState, _: Direction) {
+        crate::startup_log::step("world: session entered");
         // Trap the cursor.
         global_state.window.grab_cursor(true);
 

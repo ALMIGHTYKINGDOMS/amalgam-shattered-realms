@@ -289,12 +289,15 @@ impl Window {
 
         #[expect(deprecated)]
         let window = Arc::new(event_loop.create_window(attributes).unwrap());
+        crate::startup_log::step("window: created");
 
+        crate::startup_log::step("gpu: adapter selection");
         let renderer = Renderer::new(
             Arc::clone(&window),
             settings.graphics.render_mode.clone(),
             runtime,
         )?;
+        crate::startup_log::step("gpu: renderer ready");
 
         let keypress_map = HashMap::new();
 

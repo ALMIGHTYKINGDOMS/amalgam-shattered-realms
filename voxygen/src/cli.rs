@@ -38,6 +38,10 @@ pub struct Args {
     #[clap(short, long, default_value_t = VoxygenClientType::default())]
     pub client_type: VoxygenClientType,
 
+    /// Run headless startup checks, write a report to the logs folder and exit.
+    #[clap(long)]
+    pub selfcheck: bool,
+
     #[clap(subcommand)]
     pub command: Option<Commands>,
 }

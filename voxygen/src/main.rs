@@ -25,6 +25,7 @@ use veloren_voxygen::{
     cli, panic_handler,
     profile::Profile,
     run,
+    selfcheck, startup_log,
     scene::terrain::SpriteRenderContext,
     settings::{AudioOutput, Settings, get_fps},
     window::Window,
@@ -85,6 +86,11 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| config_base.join("logs"));
 
+    // Init the startup step log first, so a crash at any later step shows
+    // the last step that ran.
+    startup_log::init(&logs_dir);
+    startup_log::step("logs: ready");
+
     // Init logging and hold the guards.
     let now = Utc::now();
     let log_filename = format!("{}_amalgam.log", now.format("%Y-%m-%d"));
@@ -118,11 +124,20 @@ fn main() {
         .unwrap_or(config_base);
     info!("Using config dir at: {}", config_dir.display());
 
+    // Set the panic hook before settings load so early crashes are reported.
+    panic_handler::set_panic_hook(log_filename.clone(), logs_dir.clone());
+
+    startup_log::step("settings: load");
     // Load the settings
     let mut settings = Settings::load(&config_dir);
     settings.display_warnings();
+    startup_log::step("settings: loaded");
 
-    panic_handler::set_panic_hook(log_filename, logs_dir);
+    // Headless self-check: no window, no audio stream, write a report and exit.
+    if args.selfcheck {
+        let code = selfcheck::run(&logs_dir, &config_dir);
+        std::process::exit(code);
+    }
 
     // Setup tokio runtime
     use common::consts::MIN_RECOMMENDED_TOKIO_THREADS;
@@ -147,6 +162,8 @@ fn main() {
             .unwrap(),
     );
 
+    startup_log::step("runtime: ready");
+
     // Initialise watcher for animation hot-reloading
     #[cfg(feature = "hot-anim")]
     {
@@ -160,6 +177,7 @@ fn main() {
     }
 
     // Setup audio
+    startup_log::step("audio: init");
     let mut audio = match settings.audio.output {
         AudioOutput::Off => AudioFrontend::no_audio(),
         AudioOutput::Automatic => AudioFrontend::new(
@@ -182,9 +200,12 @@ fn main() {
     audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
     audio.set_music_spacing(settings.audio.music_spacing);
 
+    startup_log::step("audio: ready");
+
     // Load the profile.
     let profile = Profile::load(&config_dir);
 
+    startup_log::step("i18n: load");
     let mut i18n =
         LocalizationHandle::load(&settings.language.selected_language).unwrap_or_else(|error| {
             let selected_language = &settings.language.selected_language;
@@ -197,9 +218,17 @@ fn main() {
             LocalizationHandle::load_expect(&settings.language.selected_language)
         });
     i18n.set_english_fallback(settings.language.use_english_fallback);
+    startup_log::step("i18n: ready");
+
+    startup_log::step("assets: check");
+    match common::assets::find_root() {
+        Some(root) => startup_log::step(&format!("assets: root {}", root.display())),
+        None => startup_log::step("assets: root not found"),
+    }
 
     // Create window
     use veloren_voxygen::{error::Error, render::RenderError};
+    startup_log::step("window: create");
     let (mut window, event_loop) = match Window::new(&settings, &tokio_runtime) {
         Ok(ok) => ok,
         // Custom panic message when a graphics backend could not be found
@@ -224,6 +253,7 @@ fn main() {
         Err(error) => panic!("Failed to create window!: {:?}", error),
     };
 
+    startup_log::step("window: ready");
     let clipboard = veloren_voxygen::ui::ice::Clipboard::connect(window.window());
 
     let lazy_init = SpriteRenderContext::new(window.renderer_mut());
@@ -264,5 +294,6 @@ fn main() {
         frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
     };
 
+    startup_log::step("startup: complete, entering main menu");
     run::run(global_state, event_loop).unwrap();
 }

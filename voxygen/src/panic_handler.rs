@@ -73,6 +73,33 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
         );
 
         let backtrace = backtrace::Backtrace::new();
+        // Full crash details: environment, startup steps and the end of the
+        // main log, so the report shows what ran right before the crash.
+        let mut details = format!("PanicHookInfo: {}\nBacktrace:\n{:?}", panic_info, backtrace);
+        details.push_str(&format!(
+            "\n\n--- environment ---\nproduct: {}\nversion: {}\nengine: {}\ncommit: {:x}\ncommit timestamp: {}\nos: {} {}\narch: {}\ngpu: {}\nlogs dir: {}\nmain log: {}\n",
+            common::brand::PRODUCT_NAME,
+            *common::util::DISPLAY_VERSION,
+            common::brand::engine_version_line(),
+            *common::util::GIT_HASH,
+            *common::util::GIT_TIMESTAMP,
+            std::env::consts::OS,
+            std::env::consts::FAMILY,
+            std::env::consts::ARCH,
+            crate::startup_log::gpu(),
+            logs_dir.display(),
+            logs_dir.join(&log_filename).display(),
+        ));
+        details.push_str("\n--- last startup steps ---\n");
+        details.push_str(&crate::startup_log::tail(60));
+        if !details.ends_with('\n') {
+            details.push('\n');
+        }
+        details.push_str("\n--- last main log lines ---\n");
+        details.push_str(&crate::startup_log::tail_from(
+            &logs_dir.join(&log_filename),
+            60,
+        ));
         // Write a crash log file so the player can send it and the error
         // screen can name it. A failed write never stops the dialog.
         let report = common::engine::crash::CrashReport::new(
@@ -86,10 +113,7 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
                 .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
                 .unwrap_or_default(),
         )
-        .with_details(format!(
-            "PanicHookInfo: {}\nBacktrace:\n{:?}",
-            panic_info, backtrace
-        ));
+        .with_details(details);
         let (crash_screen, crash_log) = common::engine::crash::record_crash(&logs_dir, &report);
         if let Some(path) = &crash_log {
             dialog_message.push_str(&format!("\n\nCrash log file: {}", path.display()));

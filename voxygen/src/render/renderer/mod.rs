@@ -278,6 +278,14 @@ impl Renderer {
         };
 
         let info = adapter.get_info();
+        crate::startup_log::step(&format!(
+            "gpu: selected {} ({:?}, {:?})",
+            info.name, info.backend, info.device_type
+        ));
+        crate::startup_log::set_gpu(format!(
+            "{} ({:?}, {:?})",
+            info.name, info.backend, info.device_type
+        ));
         let supported_limits = adapter.limits();
         info!(
             ?info.name,

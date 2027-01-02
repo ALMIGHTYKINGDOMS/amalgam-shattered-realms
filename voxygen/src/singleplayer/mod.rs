@@ -136,6 +136,7 @@ impl SingleplayerState {
 
             let builder = thread::Builder::new().name("singleplayer-server-thread".into());
             let runtime = Arc::clone(runtime);
+            crate::startup_log::step("world: start singleplayer world");
             let thread = builder
                 .spawn(move || {
                     trace!("starting singleplayer server thread");
@@ -154,6 +155,9 @@ impl SingleplayerState {
                         Err(err) => (None, Err(err)),
                     };
 
+                    if server.is_some() {
+                        crate::startup_log::step("world: singleplayer server ready");
+                    }
                     match (result_sender.send(init_result), server) {
                         (Err(e), _) => warn!(
                             ?e,
