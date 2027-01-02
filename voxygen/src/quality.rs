@@ -44,21 +44,37 @@ impl QualityLevel {
 /// - Medium: everything else.
 pub fn pick_quality(ram_mb: u32, cores: u32, gpu: &str) -> QualityLevel {
     let gpu_l = gpu.to_ascii_lowercase();
+    // Old or weak GPUs always get Low. Match specific Mali parts so newer
+    // mid-range parts such as Mali-G57 are not caught by a broad prefix.
     let old_gpu = [
         "adreno 5",
         "adreno 6",
         "mali-4",
         "mali-t",
-        "mali-g5",
-        "mali-g3",
+        "mali-3",
+        "mali-g31",
+        "mali-g51",
         "powervr",
         "sgx",
     ]
     .iter()
     .any(|p| gpu_l.contains(p));
+    // High tier needs a recent flagship-class GPU as well as 8 GB and 8 cores;
+    // a mid-range GPU such as Mali-G57 stays on Medium.
+    let high_gpu = [
+        "adreno 7",
+        "adreno 8",
+        "adreno 9",
+        "xclipse",
+        "immortalis",
+        "mali-g7",
+        "mali-g620",
+    ]
+    .iter()
+    .any(|p| gpu_l.contains(p));
     if ram_mb <= 4096 || cores <= 4 || old_gpu {
         QualityLevel::Low
-    } else if ram_mb >= 8192 && cores >= 8 {
+    } else if ram_mb >= 8192 && cores >= 8 && high_gpu {
         QualityLevel::High
     } else {
         QualityLevel::Medium
