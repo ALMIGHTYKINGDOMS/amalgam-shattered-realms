@@ -622,7 +622,7 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 **Release and site:**
 - Release: `amalgam-android-v0.1.1-s7` (title `Amalgam Android 0.1.1 (world select by touch, rotation, login fit, readable loading, heat throttle)`), asset `app-release.apk` 547,662,262 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s7/app-release.apk`.
-- Site: `download.html` and `config.js` point at s7, size 522 MiB (547,662,262 bytes), sha256 `25001f9e...0ffd`; production deployment recorded below after upload.
+- Site: production direct-upload deployment `cca210e2-d76c-434b-a3ef-6f117f54c28a` on project `amalgam-shattered-realms`; live `/download` shows build s7, 522 MiB (547,662,262 bytes) and sha256 `25001f9e...0ffd`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s7-2027-01-02`) and a temporary Actions workflow, removed afterwards.
 
 **Build (s7):**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
