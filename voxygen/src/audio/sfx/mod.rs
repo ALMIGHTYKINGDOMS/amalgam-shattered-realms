@@ -709,6 +709,9 @@ pub struct SfxMgr {
     pub triggers: AssetHandle<SfxTriggers>,
     event_mapper: SfxEventMapper,
     last_fishing_result: Option<FishingResultView>,
+    /// Most used sounds are decoded once at world start so their first play is
+    /// a cache hit and does not stall the frame.
+    prewarmed: bool,
 }
 
 impl Default for SfxMgr {
@@ -717,6 +720,7 @@ impl Default for SfxMgr {
             triggers: Self::load_sfx_items(),
             event_mapper: SfxEventMapper::new(),
             last_fishing_result: None,
+            prewarmed: false,
         }
     }
 }
@@ -732,6 +736,11 @@ impl SfxMgr {
         client: &Client,
         figure_mgr: &FigureMgr,
     ) {
+        if !self.prewarmed {
+            self.prewarmed = true;
+            let triggers = self.triggers.read();
+            crate::audio::soundcache::prewarm_hot_sounds(&triggers);
+        }
         // Checks if the SFX volume is set to zero or audio is disabled
         // This prevents us from running all the following code unnecessarily
         if !audio.sfx_enabled() && !audio.subtitles_enabled {

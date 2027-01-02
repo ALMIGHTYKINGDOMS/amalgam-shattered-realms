@@ -176,16 +176,15 @@ pub fn rss_bytes() -> Option<u64> {
 
 fn mib(bytes: u64) -> f64 { bytes as f64 / (1024.0 * 1024.0) }
 
-/// Build the one-line memory report for the given stage.
-pub fn report_line(stage: &str) -> String {
-    let rss = rss_bytes().unwrap_or(0);
+/// Named tracked allocators with their current bytes.
+pub fn allocator_snapshot() -> Vec<(String, u64)> {
     let (lang_count, lang_bytes) = i18n::language_memory_stats();
     let sound = crate::audio::soundcache::cache_stats();
     crate::audio::soundcache::sample_music_stream_memory_now();
     let stream = crate::audio::soundcache::music_stream_stats();
     let mesh = mesh_stats();
     let tex = texture_stats();
-    let mut parts: Vec<(String, u64)> = vec![
+    vec![
         (
             format!("terrain chunks ({} chunks)", TERRAIN_CHUNKS.load(Ordering::Relaxed)),
             TERRAIN_CHUNK_BYTES.load(Ordering::Relaxed),
@@ -260,7 +259,13 @@ pub fn report_line(stage: &str) -> String {
             ),
             stream.peak_delta_bytes,
         ),
-    ];
+    ]
+}
+
+/// Build the one-line memory report for the given stage.
+pub fn report_line(stage: &str) -> String {
+    let rss = rss_bytes().unwrap_or(0);
+    let mut parts = allocator_snapshot();
     parts.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
     let largest = parts
         .iter()

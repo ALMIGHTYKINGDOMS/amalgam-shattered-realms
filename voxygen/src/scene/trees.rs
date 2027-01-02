@@ -39,45 +39,45 @@ pub struct Trees {
 }
 
 impl Trees {
-    pub fn new(renderer: &mut Renderer) -> Self {
-        let textures = if overworld_trees::catalog().is_some() {
-            match crate::texture_pack::build_tree_atlases() {
-                Ok((leaf_img, bark_img)) => {
-                    let leaf = renderer.create_texture(
-                        &image::DynamicImage::ImageRgba8(leaf_img),
-                        Some(crate::render::FilterMode::Linear),
-                        Some(crate::render::AddressMode::ClampToEdge),
-                    );
-                    let bark = renderer.create_texture(
-                        &image::DynamicImage::ImageRgba8(bark_img),
-                        Some(crate::render::FilterMode::Linear),
-                        Some(crate::render::AddressMode::ClampToEdge),
-                    );
-                    match (leaf, bark) {
-                        (Ok(leaf), Ok(bark)) => Some(renderer.bind_tree_textures(&leaf, &bark)),
-                        (Err(err), _) | (_, Err(err)) => {
-                            warn!("Could not create tree card textures: {err:?}");
-                            None
-                        }
-                    }
-                }
-                Err(err) => {
-                    warn!("Could not build tree card atlases, using block trees: {err}");
-                    None
-                }
-            }
-        } else {
-            None
-        };
-
+    pub fn new(_renderer: &mut Renderer) -> Self {
+        // Tree card atlases are deferred until the first world needs them; the
+        // main menu scene never decodes them.
         Self {
-            textures,
+            textures: None,
             model: None,
             spots: HashMap::new(),
             scanned: HashSet::new(),
             last_focus: Vec3::zero(),
             dirty: true,
             was_enabled: false,
+        }
+    }
+
+    fn build_textures(renderer: &mut Renderer) -> Option<crate::render::pipelines::tree::TreeTexturesBindGroup> {
+        match crate::texture_pack::build_tree_atlases() {
+            Ok((leaf_img, bark_img)) => {
+                let leaf = renderer.create_texture(
+                    &image::DynamicImage::ImageRgba8(leaf_img),
+                    Some(crate::render::FilterMode::Linear),
+                    Some(crate::render::AddressMode::ClampToEdge),
+                );
+                let bark = renderer.create_texture(
+                    &image::DynamicImage::ImageRgba8(bark_img),
+                    Some(crate::render::FilterMode::Linear),
+                    Some(crate::render::AddressMode::ClampToEdge),
+                );
+                match (leaf, bark) {
+                    (Ok(leaf), Ok(bark)) => Some(renderer.bind_tree_textures(&leaf, &bark)),
+                    (Err(err), _) | (_, Err(err)) => {
+                        warn!("Could not create tree card textures: {err:?}");
+                        None
+                    }
+                }
+            }
+            Err(err) => {
+                warn!("Could not build tree card atlases, using block trees: {err}");
+                None
+            }
         }
     }
 
@@ -88,6 +88,9 @@ impl Trees {
         focus_pos: Vec3<f32>,
         enabled: bool,
     ) {
+        if enabled && self.textures.is_none() && overworld_trees::catalog().is_some() {
+            self.textures = Self::build_textures(renderer);
+        }
         let active = enabled
             && self.textures.is_some()
             && overworld_trees::catalog().is_some();

@@ -37,8 +37,20 @@ pub struct Plants {
 }
 
 impl Plants {
-    pub fn new(renderer: &mut Renderer) -> Self {
-        let textures = match crate::texture_pack::build_plant_atlas() {
+    pub fn new(_renderer: &mut Renderer) -> Self {
+        // Plant card atlases are deferred until the first world needs them.
+        Self {
+            textures: None,
+            model: None,
+            spots: HashMap::new(),
+            scanned: HashSet::new(),
+            last_focus: Vec3::zero(),
+            dirty: true,
+        }
+    }
+
+    fn build_textures(renderer: &mut Renderer) -> Option<crate::render::pipelines::tree::TreeTexturesBindGroup> {
+        match crate::texture_pack::build_plant_atlas() {
             Ok(img) => {
                 let tex = renderer.create_texture(
                     &image::DynamicImage::ImageRgba8(img),
@@ -57,15 +69,6 @@ impl Plants {
                 warn!("Could not build plant atlas, using voxel plant sprites: {err}");
                 None
             },
-        };
-
-        Self {
-            textures,
-            model: None,
-            spots: HashMap::new(),
-            scanned: HashSet::new(),
-            last_focus: Vec3::zero(),
-            dirty: true,
         }
     }
 
@@ -75,6 +78,9 @@ impl Plants {
         terrain: &TerrainGrid,
         focus_pos: Vec3<f32>,
     ) {
+        if self.textures.is_none() {
+            self.textures = Self::build_textures(renderer);
+        }
         if self.textures.is_none() {
             self.model = None;
             return;

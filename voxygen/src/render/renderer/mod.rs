@@ -913,72 +913,134 @@ impl Renderer {
         st_end("graphics: upload noise texture", t_noise);
 
         #[cfg(target_os = "android")]
-        let pbr_images = {
+        let pbr_textures = {
             crate::android::loading_progress(35);
             let t = st_begin("block texture atlas build");
             early_draw(&mut early, "BUILDING BLOCK TEXTURES", None);
-            let (tx, rx) = std::sync::mpsc::channel();
-            let worker = std::thread::Builder::new()
-                .name("atlas-build".into())
-                .spawn(move || {
-                    let _ = tx.send(crate::texture_pack::build_terrain_atlas());
-                });
-            let result = match worker {
-                Ok(handle) => loop {
-                    match rx.try_recv() {
-                        Ok(result) => {
-                            let _ = handle.join();
-                            break result;
+            let quality = crate::render::texture_compress::active_quality();
+            let precompiled = crate::texture_pack::load_precompressed_terrain_atlas(quality)
+                .map_err(RenderError::CustomError)?;
+            let textures: Result<[Texture; 3], String> = if let Some(precompiled) = precompiled {
+                // Phone base pack: upload the precompressed ETC2 mip chains
+                // directly; no PNG/JPG decode and no CPU ETC2 encode at start-up.
+                let mut maps = Vec::with_capacity(3);
+                for map in &precompiled.maps {
+                    let tex = Texture::new_etc2_mips(
+                        &device,
+                        &queue,
+                        map.width,
+                        map.height,
+                        &map.levels,
+                        Some(FilterMode::Linear),
+                        Some(AddressMode::ClampToEdge),
+                    )
+                    .map_err(|err| {
+                        RenderError::CustomError(format!(
+                            "precompressed terrain texture upload failed: {err:?}"
+                        ))
+                    })?;
+                    maps.push(tex);
+                }
+                let mut iter = maps.into_iter();
+                Ok([
+                    iter.next()
+                        .ok_or_else(|| RenderError::CustomError("missing albedo atlas".into()))?,
+                    iter.next()
+                        .ok_or_else(|| RenderError::CustomError("missing normal atlas".into()))?,
+                    iter.next()
+                        .ok_or_else(|| RenderError::CustomError("missing roughness atlas".into()))?,
+                ])
+            } else {
+                // Fallback when the pack has no precompressed atlas (or the
+                // source assets are newer): build from source with all cores,
+                // generate mips, and encode ETC2 through the normal path.
+                let (tx, rx) = std::sync::mpsc::channel();
+                let worker = std::thread::Builder::new()
+                    .name("atlas-build".into())
+                    .spawn(move || {
+                        let _ = tx.send(crate::texture_pack::build_terrain_atlas());
+                    });
+                let result = match worker {
+                    Ok(handle) => loop {
+                        match rx.try_recv() {
+                            Ok(result) => {
+                                let _ = handle.join();
+                                break result;
+                            }
+                            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                                early_draw(&mut early, "BUILDING BLOCK TEXTURES", None);
+                                std::thread::sleep(std::time::Duration::from_millis(40));
+                            }
+                            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                                let _ = handle.join();
+                                break Err(
+                                    "block texture atlas worker stopped without a result".to_owned()
+                                );
+                            }
                         }
-                        Err(std::sync::mpsc::TryRecvError::Empty) => {
-                            early_draw(&mut early, "BUILDING BLOCK TEXTURES", None);
-                            std::thread::sleep(std::time::Duration::from_millis(40));
-                        }
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            let _ = handle.join();
-                            break Err(
-                                "block texture atlas worker stopped without a result".to_owned()
-                            );
-                        }
+                    },
+                    Err(err) => Err(format!(
+                        "could not start block texture atlas worker: {err}"
+                    )),
+                };
+                result.and_then(|atlas| {
+                    let mut maps = Vec::with_capacity(3);
+                    for image in atlas.images {
+                        let tex = Texture::new(
+                            &device,
+                            &queue,
+                            &image::DynamicImage::ImageRgba8(image),
+                            Some(FilterMode::Linear),
+                            Some(AddressMode::ClampToEdge),
+                        )
+                        .map_err(|err| format!("terrain texture upload failed: {err:?}"))?;
+                        maps.push(tex);
                     }
-                },
-                Err(err) => Err(format!("could not start block texture atlas worker: {err}")),
+                    let mut iter = maps.into_iter();
+                    Ok([
+                        iter.next().ok_or("missing albedo atlas")?,
+                        iter.next().ok_or("missing normal atlas")?,
+                        iter.next().ok_or("missing roughness atlas")?,
+                    ])
+                })
             };
             st_end("block texture atlas build", t);
-            #[cfg(target_os = "android")]
-            {
-                crate::android::loading_progress(55);
-                early_draw(&mut early, "BLOCK TEXTURES READY", Some(0.55));
-            }
-            result.map_err(RenderError::CustomError)?.images
+            crate::android::loading_progress(55);
+            early_draw(&mut early, "BLOCK TEXTURES READY", Some(0.55));
+            textures.map_err(RenderError::CustomError)?
         };
         #[cfg(not(target_os = "android"))]
-        let pbr_images = crate::texture_pack::build_terrain_atlas()
-            .map_err(RenderError::CustomError)?
-            .images;
-        let pbr_textures = [
-            Texture::new(
-                &device,
-                &queue,
-                &image::DynamicImage::ImageRgba8(pbr_images[0].clone()),
-                Some(FilterMode::Linear),
-                Some(AddressMode::ClampToEdge),
-            )?,
-            Texture::new(
-                &device,
-                &queue,
-                &image::DynamicImage::ImageRgba8(pbr_images[1].clone()),
-                Some(FilterMode::Linear),
-                Some(AddressMode::ClampToEdge),
-            )?,
-            Texture::new(
-                &device,
-                &queue,
-                &image::DynamicImage::ImageRgba8(pbr_images[2].clone()),
-                Some(FilterMode::Linear),
-                Some(AddressMode::ClampToEdge),
-            )?,
-        ];
+        let pbr_textures = {
+            // Desktop stays lossless: source decode plus a CPU mip chain.
+            let atlas = crate::texture_pack::build_terrain_atlas()
+                .map_err(RenderError::CustomError)?;
+            [
+                Texture::new_rgba8_with_mips(
+                    &device,
+                    &queue,
+                    &atlas.images[0],
+                    &atlas.mip_tails[0],
+                    Some(FilterMode::Linear),
+                    Some(AddressMode::ClampToEdge),
+                )?,
+                Texture::new_rgba8_with_mips(
+                    &device,
+                    &queue,
+                    &atlas.images[1],
+                    &atlas.mip_tails[1],
+                    Some(FilterMode::Linear),
+                    Some(AddressMode::ClampToEdge),
+                )?,
+                Texture::new_rgba8_with_mips(
+                    &device,
+                    &queue,
+                    &atlas.images[2],
+                    &atlas.mip_tails[2],
+                    Some(FilterMode::Linear),
+                    Some(AddressMode::ClampToEdge),
+                )?,
+            ]
+        };
         let pbr_bind_group = layouts.global.bind_pbr_terrain(&device, &pbr_textures);
         #[cfg(target_os = "android")]
         {

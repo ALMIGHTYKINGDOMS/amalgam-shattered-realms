@@ -23,6 +23,8 @@ pub mod audio;
 pub mod device_report;
 pub mod memory_report;
 pub mod startup_profile;
+#[cfg(feature = "singleplayer")]
+pub mod soak;
 pub mod hud_layout;
 pub mod quality;
 pub mod cli;

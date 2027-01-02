@@ -705,6 +705,33 @@ The run-log `MEMORY REPORT` has a `gpu textures (... quality ..., X MiB saved vs
 
 **Still needs the phone:** the real menu/world-load/10-minute RSS numbers, real ETC2 texture upload and visual check (artifacts/quality at Full/Half/Low; GPU driver accepts `Etc2Rgba8UnormSrgb`), real GPU mesh/texture byte counts, real start-up step times, the first-play sound click/load latency and music streaming stability, and an actual release APK build of the combined script (not run here; no APK built or published in this round).
 
+### 9.11 Round 6: headless soak, smaller phone base pack, deferred atlases
+
+**A. Headless 10-minute soak (`voxygen/src/soak.rs`, feature `singleplayer`)**
+- New test `soak::tests::headless_ten_minute_soak` starts a real singleplayer server on a temporary save (base pack or installed optional packs), ticks the server and a simulated client terrain stream for 10 simulated minutes, plays sounds through the on-demand cache and prints the normal `MEMORY REPORT` line for every minute.
+- Soak crash fixed: `comp::TechEra`, `comp::ClassPath`, `comp::Race`, `comp::Outfit` and `comp::CharacterCreation` were missing from the shared ECS registration in `common/state/src/state.rs`. Server systems (`tech_era::Sys`, `boss::Sys`, `class_path::Sys`, `persistence::Sys`) write or read them, so shred panicked on the first dispatch (`fetch_mut` in `shred/src/world/mod.rs:469`). All five are registered now.
+- Server system order: `terrain::Sys` is added before `boss::Sys` (its dependency), and `server/src/sys/mod.rs` has a test that builds the full dispatcher list.
+- Status: the panic cause is fixed in code; the soak test still needs a release build run on a machine with the voxygen test target (not run in this worktree; disk was full).
+
+**B. Phone base pack (`scripts/android/asset_packs.py`, `asset_packs.json`)**
+- The 8,352 overworld library terrain PNGs (18.91 MB) are replaced in the phone base pack by 9 precompiled ETC2 terrain atlas files (20.86 MB) in `voxygen/texture/overworld_library/precompiled/`.
+- Only the base UI fonts stay in the base pack; other fonts and licenses move to `extra_languages`.
+- Base pack uses deflate level 9: 126.81 MB raw / 24,420 files (was 167.42 MB / 32,789 files before ETC2 and font rules; the optional `high_resolution_textures` pack shrinks as its library PNGs are no longer needed).
+- `scripts/android/test_round6_pack.py` checks the pack (ETC2 entries, font split, size limits).
+
+**C. Start-up and memory work**
+- Plant card atlas is built on the first world use (`voxygen/src/scene/plants.rs`), not at start-up; tree card atlases and terrain texture decode use the same deferred path and the improved thread cap in `texture_pack.rs`.
+- Hot sounds are decoded once at world start so the first play is a cache hit (`voxygen/src/audio/sfx/mod.rs`, `soundcache.rs`).
+- `memory_report.rs` exposes `allocator_snapshot()` so the soak can print per-minute growth per allocator; GPU texture compression uses the ETC2 path from Round 5; renderer changes add the ETC2 device feature request and texture upload path.
+
+**Checks run (Round 6):**
+- `python -m unittest scripts/android/test_round6_pack.py`: 6 passed.
+- `python scripts/android/test_build_test_apk.py`: 4 passed.
+- `python -m unittest scripts/android/test_asset_packs_manifest.py`: 4 passed.
+- `cargo` checks and the headless soak were not run in this worktree (no build target and low disk). Run `cargo test --release -p veloren-voxygen --features singleplayer --lib soak::tests::headless_ten_minute_soak -- --ignored --nocapture` when a build machine is free.
+
+**Still needs a build/run:** headless soak pass with base pack and with optional packs, real phone RSS numbers from the Round 6 APK, and `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android` again after the Round 6 voxygen changes.
+
 ---
 
 ## 7. What is next

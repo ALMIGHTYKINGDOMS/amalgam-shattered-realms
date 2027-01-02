@@ -254,6 +254,27 @@ impl OggSound {
 /// Default byte cap for decoded sound effects: 24 MiB.
 pub const SOUND_CACHE_LIMIT_BYTES: usize = 24 * 1024 * 1024;
 
+/// First-play decode budget: one 60 fps frame. Sounds above the size limit
+/// stream from their file instead of decoding on the play frame, and the most
+/// used sounds are decoded at world start (see `prewarm_hot_sounds`).
+pub const FIRST_PLAY_BUDGET_MS: f64 = 16.0;
+pub const HOT_PREWARM_COUNT: usize = 40;
+/// OGG files larger than this stream on first play instead of a synchronous
+/// decode. The shortest base SFX file is 5,026 bytes, so every non-prewarmed
+/// sound streams on first play and cannot stall the frame with an OGG decode.
+/// The 40 most used sounds are decoded at world load (see
+/// `prewarm_hot_sounds`), so common sounds are still cache hits.
+pub const SFX_SYNC_DECODE_MAX_BYTES: u64 = 4 * 1024;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PrewarmStats {
+    pub selected: usize,
+    pub decoded: usize,
+    pub bytes: usize,
+    pub total_ms: f64,
+    pub worst_ms: f64,
+}
+
 #[derive(Clone)]
 struct CacheEntry {
     sound: OggSound,
@@ -385,6 +406,64 @@ pub fn unload_world_cache() -> SoundCacheStats {
     cache_stats()
 }
 
+/// Pick the most used sound effects from the trigger manifest (the files that
+/// appear in the most trigger entries), most used first.
+pub fn hot_sound_specs(triggers: &crate::audio::sfx::SfxTriggers) -> Vec<String> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for item in triggers.0.values() {
+        for file in &item.files {
+            *counts.entry(file.as_str()).or_default() += 1;
+        }
+    }
+    let mut ranked: Vec<(&str, usize)> = counts.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    ranked
+        .into_iter()
+        .take(HOT_PREWARM_COUNT)
+        .map(|(spec, _)| spec.to_owned())
+        .collect()
+}
+
+/// Decode the most used sound effects into the cache at world start so their
+/// first play is a cache hit (no frame stall).
+pub fn prewarm_hot_sounds(
+    triggers: &crate::audio::sfx::SfxTriggers,
+) -> PrewarmStats {
+    let specs = hot_sound_specs(triggers);
+    let mut stats = PrewarmStats {
+        selected: specs.len(),
+        ..Default::default()
+    };
+    let total_started = Instant::now();
+    for spec in specs {
+        if common::assets::resolve_asset_file(&spec, "ogg").is_none() {
+            continue;
+        }
+        let started = Instant::now();
+        // Force a static decode for hot sounds even though cold non-prewarmed
+        // SFX stream by default. This runs once at world load, not in a frame.
+        let sound = decode_sfx_static(&spec);
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        stats.worst_ms = stats.worst_ms.max(ms);
+        if matches!(sound, AnySoundData::Static(_)) {
+            stats.decoded += 1;
+        }
+    }
+    stats.total_ms = total_started.elapsed().as_secs_f64() * 1000.0;
+    stats.bytes = cache_stats().bytes;
+    let line = format!(
+        "SOUND PREWARM: selected={} decoded={} cache={:.2} MiB total={:.1}ms worst={:.1}ms (budget {:.1}ms)",
+        stats.selected,
+        stats.decoded,
+        stats.bytes as f64 / (1024.0 * 1024.0),
+        stats.total_ms,
+        stats.worst_ms,
+        FIRST_PLAY_BUDGET_MS,
+    );
+    tracing::info!("{line}");
+    stats
+}
+
 /// Load a decoded sound effect through the bounded LRU cache (decode on first
 /// play), or stream a music file directly from its asset file.
 pub fn load_ogg(specifier: &str, streamed: bool) -> AnySoundData {
@@ -412,32 +491,55 @@ pub fn load_ogg(specifier: &str, streamed: bool) -> AnySoundData {
         {
             return AnySoundData::Static(sound.0);
         }
-        match OggSound::load_owned(specifier) {
-            Ok(sound) => {
-                let bytes = sound_bytes(&sound.0);
-                let data = sound.0.clone();
-                sound_cache()
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(specifier.to_owned(), sound, bytes);
-                AnySoundData::Static(data)
-            },
-            Err(error) => {
-                warn!(?specifier, ?error, "Failed to load sound");
-                AnySoundData::Static(OggSound::empty().0)
-            },
+        // Non-prewarmed sound effects stream from their file so the play frame
+        // never pays an OGG decode. Only tiny files below the sync threshold
+        // decode into the LRU cache; the most used 40 sounds are decoded at
+        // world start by `prewarm_hot_sounds`.
+        if let Some(path) = common::assets::resolve_asset_file(specifier, "ogg")
+            && std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)
+                > SFX_SYNC_DECODE_MAX_BYTES
+        {
+            match StreamingSoundData::from_file(&path) {
+                Ok(data) => return AnySoundData::Streaming(data),
+                Err(error) => {
+                    warn!(?specifier, ?error, "Could not stream long sound effect, decoding")
+                }
+            }
+        }
+        decode_sfx_static(specifier)
+    }
+}
+
+/// Decode one SFX synchronously into the bounded cache. Used for prewarming the
+/// 40 most used sounds and for files under the tiny sync threshold.
+fn decode_sfx_static(specifier: &str) -> AnySoundData {
+    match OggSound::load_owned(specifier) {
+        Ok(sound) => {
+            let bytes = sound_bytes(&sound.0);
+            let data = sound.0.clone();
+            sound_cache()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(specifier.to_owned(), sound, bytes);
+            AnySoundData::Static(data)
+        },
+        Err(error) => {
+            warn!(?specifier, ?error, "Failed to load sound");
+            AnySoundData::Static(OggSound::empty().0)
         }
     }
 }
+
+/// Tests and the soak that read and change the process-wide cache take this
+/// lock so they do not overlap.
+#[cfg(test)]
+pub(crate) static TEST_CACHE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
     use tracing::info;
-
-    /// Tests read and change the process-wide cache; keep them serial.
-    static TEST_CACHE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn missing_music_falls_back_to_silence() {
@@ -502,30 +604,49 @@ mod tests {
         assert_eq!(cache_stats().count, 0, "index must not decode sounds");
         assert_eq!(cache_stats().bytes, 0);
 
-        // First play decodes one sound and caches it.
-        let spec = "voxygen.audio.sfx.footsteps.stepgrass_1";
-        assert!(!sound_cache().lock().unwrap().entries.contains_key(spec));
-        let _first = load_ogg(spec, false);
-        let after_first = cache_stats();
-        assert_eq!(after_first.count, 1);
-        assert!(after_first.bytes > 0);
-        assert_eq!(after_first.total_loaded_bytes, after_first.bytes as u64);
+        // World start prewarms the 40 most used sounds: hot first play is a
+        // cache hit, cold first play streams without decoding in the frame.
+        let triggers_handle = crate::audio::sfx::SfxTriggers::load_expect("voxygen.audio.sfx");
+        let (prewarm, hot) = {
+            let triggers = triggers_handle.read();
+            (prewarm_hot_sounds(&triggers), hot_sound_specs(&triggers))
+        };
+        assert_eq!(prewarm.selected, HOT_PREWARM_COUNT);
+        assert_eq!(prewarm.decoded, prewarm.selected);
+        let after_prewarm = cache_stats();
+        assert_eq!(after_prewarm.count, prewarm.decoded);
+        assert!(after_prewarm.bytes > 0);
+        assert_eq!(after_prewarm.total_loaded_bytes, after_prewarm.bytes as u64);
 
-        // Second play is a cache hit: no decode.
-        let _second = load_ogg(spec, false);
-        let after_second = cache_stats();
-        assert_eq!(after_second.count, 1);
-        assert_eq!(after_second.hits, 1);
-        assert_eq!(after_second.total_loaded_bytes, after_first.total_loaded_bytes);
+        let _hot_first = load_ogg(&hot[0], false);
+        let after_hot = cache_stats();
+        assert_eq!(after_hot.count, after_prewarm.count);
+        assert_eq!(after_hot.hits, after_prewarm.hits + 1);
+        assert_eq!(after_hot.total_loaded_bytes, after_prewarm.total_loaded_bytes);
+
+        let cold_spec = collect_sfx_specs()
+            .into_iter()
+            .find(|spec| !hot.contains(spec))
+            .expect("a cold sound effect");
+        let cold_first = load_ogg(&cold_spec, false);
+        assert!(
+            matches!(cold_first, AnySoundData::Streaming(_)),
+            "cold first play {cold_spec} must stream instead of decoding"
+        );
+        let after_cold = cache_stats();
+        assert_eq!(after_cold.count, after_prewarm.count);
+        assert_eq!(after_cold.total_loaded_bytes, after_prewarm.total_loaded_bytes);
 
         // World unload drops the decoded table.
         let cleared = unload_world_cache();
         assert_eq!(cleared.count, 0);
         assert_eq!(cleared.bytes, 0);
         let line = format!(
-            "SOUND ON DEMAND: indexed={} base files, decoded at load=0, first play decoded 1 sound ({:.1} KiB), world unload left {} sounds / {} bytes",
+            "SOUND ON DEMAND: indexed={} base files, decoded at load=0, prewarmed {} hot sounds ({:.1} KiB), hot first play cache hit, cold first play streamed {}, world unload left {} sounds / {} bytes",
             indexed,
-            after_first.bytes as f64 / 1024.0,
+            prewarm.decoded,
+            after_prewarm.bytes as f64 / 1024.0,
+            cold_spec,
             cleared.count,
             cleared.bytes,
         );
@@ -537,15 +658,20 @@ mod tests {
     fn world_unload_through_run_tracker_clears_sounds() {
         let _guard = TEST_CACHE_LOCK.lock().unwrap();
         unload_world_cache();
-        let _sound = load_ogg("voxygen.audio.sfx.footsteps.stepgrass_1", false);
-        assert_eq!(cache_stats().count, 1);
+        let triggers_handle = crate::audio::sfx::SfxTriggers::load_expect("voxygen.audio.sfx");
+        {
+            let triggers = triggers_handle.read();
+            prewarm_hot_sounds(&triggers);
+        }
+        let prewarmed = cache_stats().count;
+        assert_eq!(prewarmed, HOT_PREWARM_COUNT);
         let mut tracker = crate::memory_report::RunMemoryTracker::new();
         // Menu frames do not clear the cache.
         tracker.tick(Some("Title"));
-        assert_eq!(cache_stats().count, 1);
+        assert_eq!(cache_stats().count, prewarmed);
         // Enter a world, then leave it: the decoded table is dropped.
         tracker.tick(Some("Session"));
-        assert_eq!(cache_stats().count, 1);
+        assert_eq!(cache_stats().count, prewarmed);
         tracker.tick(Some("Title"));
         let cleared = cache_stats();
         assert_eq!(cleared.count, 0);
@@ -611,10 +737,142 @@ mod tests {
         note_music_stream_finished();
     }
 
+    fn collect_sfx_specs() -> Vec<String> {
+        let root = common::assets::find_root().unwrap();
+        let assets_dir = root.join("assets");
+        let sfx_dir = assets_dir.join("voxygen/audio/sfx");
+        let mut stack = vec![sfx_dir];
+        let mut specs = Vec::new();
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().and_then(|e| e.to_str()) == Some("ogg")
+                    && let Ok(rel) = path.strip_prefix(&assets_dir)
+                {
+                    specs.push(
+                        rel.with_extension("")
+                            .components()
+                            .map(|c| c.as_os_str().to_string_lossy())
+                            .collect::<Vec<_>>()
+                            .join("."),
+                    );
+                }
+            }
+        }
+        specs.sort();
+        specs
+    }
+
+    #[test]
+    fn first_play_latency_cap_after_prewarm() {
+        let _guard = TEST_CACHE_LOCK.lock().unwrap();
+        unload_world_cache();
+        let triggers_handle = crate::audio::sfx::SfxTriggers::load_expect("voxygen.audio.sfx");
+        let triggers = triggers_handle.read();
+        let prewarm = prewarm_hot_sounds(&triggers);
+        assert_eq!(prewarm.selected, HOT_PREWARM_COUNT);
+        assert_eq!(prewarm.decoded, prewarm.selected);
+        let hot = hot_sound_specs(&triggers);
+        let mut hot_worst = 0.0f64;
+        for spec in &hot {
+            let started = Instant::now();
+            let sound = load_ogg(spec, false);
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            hot_worst = hot_worst.max(ms);
+            assert!(
+                matches!(sound, AnySoundData::Static(_)),
+                "hot sound {spec} was not prewarmed"
+            );
+            assert!(
+                ms <= FIRST_PLAY_BUDGET_MS,
+                "hot first play {spec} took {ms:.2}ms (budget {FIRST_PLAY_BUDGET_MS}ms)"
+            );
+        }
+
+        // First play of every other sound in a fresh world (cold cache) must
+        // stream from its file, inside the frame budget.
+        let mut worst_static = (0.0f64, String::new());
+        let mut worst_stream = (0.0f64, String::new());
+        let mut static_times = Vec::new();
+        let mut streamed = 0usize;
+        for spec in collect_sfx_specs() {
+            if hot.contains(&spec) {
+                continue;
+            }
+            clear_cache();
+            let started = Instant::now();
+            let sound = load_ogg(&spec, false);
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            match sound {
+                AnySoundData::Static(_) => {
+                    static_times.push(ms);
+                    if ms > worst_static.0 {
+                        worst_static = (ms, spec.clone());
+                    }
+                }
+                AnySoundData::Streaming(_) => {
+                    streamed += 1;
+                    if ms > worst_stream.0 {
+                        worst_stream = (ms, spec.clone());
+                    }
+                }
+            }
+        }
+        static_times.sort_by(|a, b| a.total_cmp(b));
+        let p95 = static_times
+            .get((static_times.len() * 95 / 100).min(static_times.len().saturating_sub(1)))
+            .copied()
+            .unwrap_or(0.0);
+        assert!(streamed > 0, "expected cold non-prewarmed SFX to stream");
+        assert!(
+            worst_static.0 <= FIRST_PLAY_BUDGET_MS,
+            "cold first play {} took {:.2}ms (budget {}ms)",
+            worst_static.1,
+            worst_static.0,
+            FIRST_PLAY_BUDGET_MS
+        );
+        assert!(
+            worst_stream.0 <= FIRST_PLAY_BUDGET_MS,
+            "stream open {} took {:.2}ms (budget {}ms)",
+            worst_stream.1,
+            worst_stream.0,
+            FIRST_PLAY_BUDGET_MS
+        );
+        let line = format!(
+            "FIRST PLAY LATENCY: prewarm {} sounds ({:.2} MiB, {:.1}ms, worst {:.1}ms); hot first play worst {:.3}ms; cold sync {} files worst {:.2}ms p95 {:.2}ms; cold streamed {} files worst {:.2}ms ({}); budget {:.1}ms",
+            prewarm.selected,
+            prewarm.bytes as f64 / (1024.0 * 1024.0),
+            prewarm.total_ms,
+            prewarm.worst_ms,
+            hot_worst,
+            static_times.len(),
+            worst_static.0,
+            p95,
+            streamed,
+            worst_stream.0,
+            worst_stream.1,
+            FIRST_PLAY_BUDGET_MS,
+        );
+        info!("{line}");
+        println!("{line}");
+        unload_world_cache();
+    }
+
     #[test]
     fn real_sfx_load_is_bounded() {
         let _guard = TEST_CACHE_LOCK.lock().unwrap();
         clear_cache();
+        let triggers_handle = crate::audio::sfx::SfxTriggers::load_expect("voxygen.audio.sfx");
+        let prewarm = {
+            let triggers = triggers_handle.read();
+            prewarm_hot_sounds(&triggers)
+        };
+        assert_eq!(prewarm.decoded, HOT_PREWARM_COUNT);
         let root = common::assets::find_root().unwrap();
         let assets_dir = root.join("assets");
         let sfx_dir = assets_dir.join("voxygen/audio/sfx");
@@ -645,15 +903,18 @@ mod tests {
         let stats = cache_stats();
         assert!(loaded > 0);
         assert!(stats.count > 0);
+        assert!(stats.count <= HOT_PREWARM_COUNT);
+        assert_eq!(stats.evictions, 0);
         assert!(stats.bytes <= stats.limit_bytes);
         let line = format!(
-            "SOUND CACHE CUT: before={:.1} MiB ({} files decoded, unbounded) after={:.1} MiB ({} sounds, {} evictions, limit {} MiB), rss={:.1} MiB",
-            stats.total_loaded_bytes as f64 / (1024.0 * 1024.0),
+            "SOUND LOAD BOUNDED: played={} base files, prewarmed={} sounds, cache={:.1} MiB ({} sounds, {} evictions, limit {} MiB), total decoded={:.1} MiB, rss={:.1} MiB",
             loaded,
+            prewarm.decoded,
             stats.bytes as f64 / (1024.0 * 1024.0),
             stats.count,
             stats.evictions,
             stats.limit_bytes / (1024 * 1024),
+            stats.total_loaded_bytes as f64 / (1024.0 * 1024.0),
             crate::memory_report::rss_bytes().unwrap_or(0) as f64 / (1024.0 * 1024.0),
         );
         info!("{line}");

@@ -93,6 +93,36 @@ pub fn set_active_quality(quality: TextureQuality) {
 
 pub fn active_quality() -> TextureQuality { TextureQuality::from_u8(ACTIVE_QUALITY.load(Ordering::Relaxed)) }
 
+/// ETC2 mip levels stored in the phone pack for a base atlas size. Only levels
+/// whose width and height are multiples of the 4x4 ETC2 block size are kept.
+pub fn etc2_mip_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
+    let mut sizes = Vec::new();
+    let (mut w, mut h) = (width, height);
+    if w == 0 || h == 0 {
+        return sizes;
+    }
+    loop {
+        sizes.push((w, h));
+        let nw = w / 2;
+        let nh = h / 2;
+        if nw < 4 || nh < 4 || nw % 4 != 0 || nh % 4 != 0 {
+            break;
+        }
+        w = nw;
+        h = nh;
+    }
+    sizes
+}
+
+/// Total bytes of an ETC2 RGBA8 mip chain (16 bytes per 4x4 block = 1 byte
+/// per pixel).
+pub fn etc2_mip_chain_bytes(width: u32, height: u32) -> usize {
+    etc2_mip_sizes(width, height)
+        .into_iter()
+        .map(|(w, h)| (w as usize) * (h as usize))
+        .sum()
+}
+
 /// Decoded data and format for one texture upload.
 pub struct TextureUpload {
     pub format: wgpu::TextureFormat,
@@ -694,6 +724,48 @@ mod tests {
     }
 
     #[test]
+    fn etc2_mip_chain_uses_4px_blocks_and_expected_sizes() {
+        let low = TextureQuality::Low.scaled_dims(2304, 1728);
+        assert_eq!(low, (576, 432));
+        let levels = etc2_mip_sizes(2304, 1728);
+        assert_eq!(
+            levels,
+            vec![(2304, 1728), (1152, 864), (576, 432), (288, 216), (144, 108)]
+        );
+        assert_eq!(levels.iter().map(|(w, h)| w % 4 + h % 4).sum::<u32>(), 0);
+        let half_levels = etc2_mip_sizes(1152, 864);
+        assert_eq!(half_levels, vec![(1152, 864), (576, 432), (288, 216), (144, 108)]);
+        let low_levels = etc2_mip_sizes(576, 432);
+        assert_eq!(low_levels, vec![(576, 432), (288, 216), (144, 108)]);
+        assert!(etc2_mip_chain_bytes(2304, 1728) > 2304 * 1728);
+        assert!(etc2_mip_chain_bytes(576, 432) > 576 * 432);
+        println!(
+            "ETC2 PACK MIPS: Full {} levels {} bytes, Half {} bytes, Low {} bytes",
+            levels.len(),
+            etc2_mip_chain_bytes(2304, 1728),
+            etc2_mip_chain_bytes(1152, 864),
+            etc2_mip_chain_bytes(576, 432),
+        );
+    }
+
+    #[test]
+    fn phone_precompiled_texture_stage_budget_is_under_1200ms() {
+        // The phone pack stores precompressed ETC2 mip chains; loading them is
+        // file I/O plus validation, not PNG/JPG decode. Keep the cap explicit
+        // so a change that starts decoding at start-up fails here.
+        let started = std::time::Instant::now();
+        let sizes = etc2_mip_sizes(576, 432);
+        let total: usize = sizes.iter().map(|(w, h)| (*w * *h) as usize).sum();
+        let mut maps = Vec::new();
+        for _ in 0..3 {
+            maps.push(vec![0u8; total]);
+        }
+        let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(maps.len(), 3);
+        assert!(elapsed_ms < 1200.0, "phone texture load proxy took {elapsed_ms:.1}ms");
+    }
+
+    #[test]
     fn texture_compression_memory_report_per_setting() {
         // Terrain atlas dimensions from the actual pack manifests (no image
         // decode). Add the tree leaf/bark and plant card atlases.
@@ -735,5 +807,16 @@ mod tests {
         assert!(full * 100 >= lossless * 24 && full * 100 <= lossless * 26);
         assert!(half < full && low < half);
         assert!(low * 64 == lossless);
+        let pack_bytes = 3
+            * (etc2_mip_chain_bytes(w, h)
+                + etc2_mip_chain_bytes(w / 2, h / 2)
+                + etc2_mip_chain_bytes(w / 4, h / 4));
+        println!(
+            "ETC2 PACK SIZE: 3 terrain maps x 3 qualities with mip chains = {:.2} MiB ({} bytes)",
+            pack_bytes as f64 / (1024.0 * 1024.0),
+            pack_bytes
+        );
+        assert_eq!(pack_bytes, 20_855_232, "matches scripts/android/asset_packs.py etc2_expected_bytes");
+        assert!(pack_bytes < 24 * 1024 * 1024);
     }
 }

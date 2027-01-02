@@ -213,6 +213,211 @@ impl Texture {
         }
     }
 
+    /// Upload a lossless RGBA8 texture with a prebuilt CPU mip chain (used by
+    /// the terrain atlas on desktop). `mip_tails` are levels 1..N in order.
+    pub fn new_rgba8_with_mips(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        base: &image::RgbaImage,
+        mip_tails: &[image::RgbaImage],
+        filter_method: Option<wgpu::FilterMode>,
+        address_mode: Option<wgpu::AddressMode>,
+    ) -> Result<Self, RenderError> {
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let size = Extent3d {
+            width: base.width(),
+            height: base.height(),
+            depth_or_array_layers: 1,
+        };
+        let mip_level_count = 1 + mip_tails.len() as u32;
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("rgba8 with mips"),
+            size,
+            mip_level_count,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let mut uploaded = 0u64;
+        for (level, img) in std::iter::once(base).chain(mip_tails.iter()).enumerate() {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &tex,
+                    mip_level: level as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                img.as_raw(),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(img.width() * 4),
+                    rows_per_image: Some(img.height()),
+                },
+                Extent3d {
+                    width: img.width(),
+                    height: img.height(),
+                    depth_or_array_layers: 1,
+                },
+            );
+            uploaded += u64::from(img.width()) * u64::from(img.height()) * 4;
+        }
+        let filter = filter_method.unwrap_or(wgpu::FilterMode::Linear);
+        let sampler_info = wgpu::SamplerDescriptor {
+            label: Some("rgba8 mip sampler"),
+            address_mode_u: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_v: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_w: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            mag_filter: filter,
+            min_filter: filter,
+            mipmap_filter: if mip_level_count > 1 {
+                wgpu::FilterMode::Linear
+            } else {
+                wgpu::FilterMode::Nearest
+            },
+            ..Default::default()
+        };
+        let view = tex.create_view(&wgpu::TextureViewDescriptor {
+            label: Some("rgba8 mip view"),
+            format: Some(format),
+            dimension: Some(wgpu::TextureViewDimension::D2),
+            usage: None,
+            aspect: wgpu::TextureAspect::All,
+            base_mip_level: 0,
+            mip_level_count: None,
+            base_array_layer: 0,
+            array_layer_count: None,
+        });
+        let lossless = u64::from(base.width()) * u64::from(base.height()) * 4;
+        crate::memory_report::texture_uploaded(uploaded, lossless);
+        Ok(Self {
+            tex,
+            view,
+            sampler: device.create_sampler(&sampler_info),
+            size,
+            format,
+        })
+    }
+
+    /// Upload a precompressed ETC2 RGBA8 texture and its mip chain straight
+    /// from the phone pack (no CPU decode or encode at start-up).
+    pub fn new_etc2_mips(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        width: u32,
+        height: u32,
+        levels: &[Vec<u8>],
+        filter_method: Option<wgpu::FilterMode>,
+        address_mode: Option<wgpu::AddressMode>,
+    ) -> Result<Self, RenderError> {
+        let format = wgpu::TextureFormat::Etc2Rgba8UnormSrgb;
+        if levels.is_empty() {
+            return Err(RenderError::CustomError(
+                "precompressed ETC2 texture has no mip levels".into(),
+            ));
+        }
+        let sizes = crate::render::texture_compress::etc2_mip_sizes(width, height);
+        if sizes.len() != levels.len() {
+            return Err(RenderError::CustomError(format!(
+                "precompressed ETC2 texture has {} levels but {}x{} needs {}",
+                levels.len(),
+                width,
+                height,
+                sizes.len()
+            )));
+        }
+        for ((lw, lh), data) in sizes.iter().zip(levels.iter()) {
+            let expected = (*lw as usize) * (*lh as usize);
+            if data.len() != expected {
+                return Err(RenderError::CustomError(format!(
+                    "precompressed ETC2 level {lw}x{lh} has {} bytes, expected {expected}",
+                    data.len()
+                )));
+            }
+        }
+        let size = Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("etc2 with mips"),
+            size,
+            mip_level_count: levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let (block_w, block_h) = format.block_dimensions();
+        let block_size = format.block_copy_size(None).unwrap_or(16);
+        let mut uploaded = 0u64;
+        for (level, ((lw, lh), data)) in sizes.iter().zip(levels.iter()).enumerate() {
+            if *lw % block_w != 0 || *lh % block_h != 0 {
+                return Err(RenderError::CustomError(format!(
+                    "precompressed ETC2 level {lw}x{lh} is not a multiple of {block_w}x{block_h}"
+                )));
+            }
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &tex,
+                    mip_level: level as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(lw / block_w * block_size),
+                    rows_per_image: Some(lh / block_h),
+                },
+                Extent3d {
+                    width: *lw,
+                    height: *lh,
+                    depth_or_array_layers: 1,
+                },
+            );
+            uploaded += u64::from(*lw) * u64::from(*lh);
+        }
+        let filter = filter_method.unwrap_or(wgpu::FilterMode::Linear);
+        let sampler_info = wgpu::SamplerDescriptor {
+            label: Some("etc2 mip sampler"),
+            address_mode_u: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_v: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_w: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            mag_filter: filter,
+            min_filter: filter,
+            mipmap_filter: if levels.len() > 1 {
+                wgpu::FilterMode::Linear
+            } else {
+                wgpu::FilterMode::Nearest
+            },
+            ..Default::default()
+        };
+        let view = tex.create_view(&wgpu::TextureViewDescriptor {
+            label: Some("etc2 mip view"),
+            format: Some(format),
+            dimension: Some(wgpu::TextureViewDimension::D2),
+            usage: None,
+            aspect: wgpu::TextureAspect::All,
+            base_mip_level: 0,
+            mip_level_count: None,
+            base_array_layer: 0,
+            array_layer_count: None,
+        });
+        let lossless = u64::from(width) * u64::from(height) * 4;
+        crate::memory_report::texture_uploaded(uploaded, lossless);
+        Ok(Self {
+            tex,
+            view,
+            sampler: device.create_sampler(&sampler_info),
+            size,
+            format,
+        })
+    }
+
     pub fn new_dynamic(
         device: &wgpu::Device,
         queue: &wgpu::Queue,

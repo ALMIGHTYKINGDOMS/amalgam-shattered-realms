@@ -12,11 +12,51 @@
 
 use common::assets::{self, AssetExt, Ron};
 use serde::{Deserialize, Serialize};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 use tracing::warn;
 
 pub const PBR_PACK_MANIFEST: &str = "voxygen.texture.pbr.manifest";
 pub const OVERWORLD_PACK_MANIFEST: &str = "voxygen.texture.overworld.manifest";
 pub const OVERWORLD_LIBRARY_PACK_MANIFEST: &str = "voxygen.texture.overworld_library.manifest";
+pub const PRECOMPILED_ETC2_DIR: &str = "voxygen/texture/overworld_library/precompiled";
+
+/// Number of source image decodes done by each atlas builder (tests use this
+/// to prove that start-up skips atlases the first world does not need).
+static TERRAIN_DECODED: AtomicU64 = AtomicU64::new(0);
+static TREE_DECODED: AtomicU64 = AtomicU64::new(0);
+static PLANT_DECODED: AtomicU64 = AtomicU64::new(0);
+static PBR_DECODED: AtomicU64 = AtomicU64::new(0);
+
+/// Tests that build atlases and check the decode counters take this lock so
+/// they do not see each other's loads.
+pub(crate) static ATLAS_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AtlasDecodeCounts {
+    pub terrain: u64,
+    pub tree: u64,
+    pub plant: u64,
+    pub pbr: u64,
+}
+
+pub fn reset_atlas_decode_counters() {
+    TERRAIN_DECODED.store(0, Ordering::Relaxed);
+    TREE_DECODED.store(0, Ordering::Relaxed);
+    PLANT_DECODED.store(0, Ordering::Relaxed);
+    PBR_DECODED.store(0, Ordering::Relaxed);
+}
+
+pub fn atlas_decode_counts() -> AtlasDecodeCounts {
+    AtlasDecodeCounts {
+        terrain: TERRAIN_DECODED.load(Ordering::Relaxed),
+        tree: TREE_DECODED.load(Ordering::Relaxed),
+        plant: PLANT_DECODED.load(Ordering::Relaxed),
+        pbr: PBR_DECODED.load(Ordering::Relaxed),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SurfaceFamily {
@@ -123,6 +163,7 @@ pub fn build_pbr_atlas_images(
     let mut normal = image::RgbaImage::new(width, height);
     let mut roughness = image::RgbaImage::new(width, height);
 
+    PBR_DECODED.fetch_add((PBR_ATLAS_FAMILIES.len() * 3) as u64, Ordering::Relaxed);
     for (i, family) in PBR_ATLAS_FAMILIES.iter().enumerate() {
         let material = pack
             .materials
@@ -381,24 +422,19 @@ pub fn build_overworld_atlas_images(
     // Start-up only: decode the PNG tiles with up to twice the steady-state
     // thread cap (bounded by the real core count) so the slowest start-up
     // stage finishes sooner. The short-lived pool is dropped right after.
-    let threads = match crate::quality::current_thread_cap() {
-        Some(cap) => {
-            let cores = std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(1);
-            Some((cap * 2).min(cores.max(1)))
-        }
-        None => None,
-    };
-    let tiles = match threads {
-        Some(n) => rayon::ThreadPoolBuilder::new()
-            .num_threads(n)
-            .build()
-            .map(|pool| pool.install(build_tiles))
-            .unwrap_or_else(|_| build_tiles()),
-        None => build_tiles(),
+    // Start-up only: use every core that is free at start-up for the PNG/JPG
+    // decode, independent of the steady-state phone thread cap. The
+    // short-lived pool is dropped right after the atlas is built.
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .max(1);
+    let tiles = match rayon::ThreadPoolBuilder::new().num_threads(cores).build() {
+        Ok(pool) => pool.install(build_tiles),
+        Err(_) => build_tiles(),
     };
     let tiles = tiles?;
+    TERRAIN_DECODED.fetch_add((pack.layers.len() * 3) as u64, Ordering::Relaxed);
 
     let mut albedo = image::RgbaImage::new(width, height);
     let mut normal = image::RgbaImage::new(width, height);
@@ -427,9 +463,9 @@ pub fn build_overworld_atlas_images(
 // ---------------------------------------------------------------------------
 
 /// Leaf layer ids in atlas slot order. Tree card vertices store the slot.
-pub const TREE_LEAF_LAYERS: [&str; 4] = ["leaves_oak", "leaves_pine", "leaves_cherry", "leaves_palm"];
+pub const TREE_LEAF_LAYERS: [&str; 4] = ["leaves_oak_v0", "leaves_pine_v0", "leaves_cherry_v0", "leaves_palm_v0"];
 /// Bark layer ids in atlas slot order, after the leaf slots.
-pub const TREE_BARK_LAYERS: [&str; 4] = ["log_oak", "log_pine", "log_birch", "log_palm"];
+pub const TREE_BARK_LAYERS: [&str; 4] = ["log_oak_v0", "log_pine_v0", "log_birch_v0", "log_palm_v0"];
 pub const TREE_ATLAS_COLUMNS: u32 = 2;
 pub const TREE_ATLAS_ROWS: u32 = 2;
 pub const TREE_ATLAS_TILE: u32 = 256;
@@ -440,6 +476,7 @@ fn build_layer_atlas(
 ) -> Result<image::RgbaImage, String> {
     let tile = TREE_ATLAS_TILE;
     let mut atlas = image::RgbaImage::new(TREE_ATLAS_COLUMNS * tile, TREE_ATLAS_ROWS * tile);
+    TREE_DECODED.fetch_add((layer_ids.len() * 2) as u64, Ordering::Relaxed);
     for (i, id) in layer_ids.iter().enumerate() {
         let layer = pack
             .layers
@@ -487,6 +524,7 @@ pub fn build_plant_atlas() -> Result<image::RgbaImage, String> {
         "voxygen.texture.overworld.plants.reed",
         "voxygen.texture.overworld.plants.crop",
     ];
+    PLANT_DECODED.fetch_add(ids.len() as u64, Ordering::Relaxed);
     let mut atlas = image::RgbaImage::new(cols * tile, rows * tile);
     for (i, id) in ids.iter().enumerate() {
         let img = assets::Image::load_owned(id)
@@ -512,7 +550,81 @@ pub fn build_plant_atlas() -> Result<image::RgbaImage, String> {
 /// Terrain atlas images plus whether the old fallback pack was used.
 pub struct TerrainAtlas {
     pub images: [image::RgbaImage; 3],
+    /// Mip levels after level 0 for each map (albedo, normal, roughness).
+    pub mip_tails: [Vec<image::RgbaImage>; 3],
     pub legacy: bool,
+}
+
+/// Box-filter a 2D RGBA8 image down to half size (rounded up, clamped).
+fn downsample_half(src: &image::RgbaImage) -> image::RgbaImage {
+    let (sw, sh) = (src.width(), src.height());
+    let dw = (sw / 2).max(1);
+    let dh = (sh / 2).max(1);
+    let mut dst = image::RgbaImage::new(dw, dh);
+    let src_raw = src.as_raw();
+    let sw_usize = sw as usize;
+    for y in 0..dh {
+        let y0 = (y * 2).min(sh - 1);
+        let y1 = (y * 2 + 1).min(sh - 1);
+        for x in 0..dw {
+            let x0 = (x * 2).min(sw - 1);
+            let x1 = (x * 2 + 1).min(sw - 1);
+            let mut sum = [0u32; 4];
+            for py in [y0, y1] {
+                for px in [x0, x1] {
+                    let o = ((py as usize) * sw_usize + px as usize) * 4;
+                    for c in 0..4 {
+                        sum[c] += u32::from(src_raw[o + c]);
+                    }
+                }
+            }
+            let o = ((y as usize) * dw as usize + x as usize) * 4;
+            for c in 0..4 {
+                dst.as_mut()[o + c] = ((sum[c] + 2) / 4) as u8;
+            }
+        }
+    }
+    dst
+}
+
+/// Build the full mip tail for one atlas map. Mips are made during the atlas
+/// build step so uploads do not stall on a second full-size pass.
+fn build_mip_tail(base: &image::RgbaImage) -> Vec<image::RgbaImage> {
+    let mut tail = Vec::new();
+    let mut current = base.clone();
+    while current.width() > 1 || current.height() > 1 {
+        current = downsample_half(&current);
+        tail.push(current.clone());
+        if tail.len() > 16 {
+            break;
+        }
+    }
+    tail
+}
+
+fn build_mip_tails(
+    images: &[image::RgbaImage; 3],
+) -> [Vec<image::RgbaImage>; 3] {
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .max(1);
+    let tails = match rayon::ThreadPoolBuilder::new().num_threads(cores).build() {
+        Ok(pool) => pool.install(|| {
+            use rayon::prelude::*;
+            images
+                .par_iter()
+                .map(build_mip_tail)
+                .collect::<Vec<_>>()
+        }),
+        Err(_) => images.iter().map(build_mip_tail).collect::<Vec<_>>(),
+    };
+    let mut iter = tails.into_iter();
+    [
+        iter.next().unwrap_or_default(),
+        iter.next().unwrap_or_default(),
+        iter.next().unwrap_or_default(),
+    ]
 }
 
 /// Load the primary overworld texture pack and build its atlases. The full
@@ -534,10 +646,14 @@ pub fn build_terrain_atlas() -> Result<TerrainAtlas, String> {
         }
     };
     match overworld {
-        Ok(images) => Ok(TerrainAtlas {
-            images,
-            legacy: false,
-        }),
+        Ok(images) => {
+            let mip_tails = build_mip_tails(&images);
+            Ok(TerrainAtlas {
+                images,
+                mip_tails,
+                legacy: false,
+            })
+        }
         Err(err) => {
             warn!(
                 "Overworld texture pack unavailable ({err}); falling back to the old PBR pack"
@@ -554,10 +670,140 @@ fn build_pbr_fallback_atlas() -> Result<TerrainAtlas, String> {
     let pack = PbrTexturePack::load()?;
     pack.validate()?;
     let (images, _) = build_pbr_atlas_images(&pack)?;
+    let mip_tails = build_mip_tails(&images);
     Ok(TerrainAtlas {
         images,
+        mip_tails,
         legacy: true,
     })
+}
+
+/// One map of a precompressed ETC2 terrain atlas from the phone pack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrecompressedTerrainMap {
+    pub width: u32,
+    pub height: u32,
+    /// ETC2 RGBA8 data for each mip level (level 0 first).
+    pub levels: Vec<Vec<u8>>,
+}
+
+/// Precompressed ETC2 terrain atlas (albedo, normal, roughness) for the phone
+/// build, loaded straight from files in the base pack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrecompressedTerrainAtlas {
+    pub maps: [PrecompressedTerrainMap; 3],
+}
+
+pub fn precompiled_terrain_file_name(
+    quality: crate::render::texture_compress::TextureQuality,
+    map: &str,
+) -> String {
+    format!("terrain_{}_{}.etc2", quality.label().to_ascii_lowercase(), map)
+}
+
+fn library_atlas_dims() -> Result<(u32, u32), String> {
+    let pack = OverworldTexturePack::load_library()?;
+    let slot = pack.atlas_tile_size + 2 * pack.padding;
+    Ok((pack.columns * slot, pack.rows * slot))
+}
+
+/// Split one precompressed ETC2 atlas map file into its mip levels. The file
+/// holds the whole mip chain concatenated, level 0 first.
+pub fn parse_precompiled_terrain_map(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<PrecompressedTerrainMap, String> {
+    let sizes = crate::render::texture_compress::etc2_mip_sizes(width, height);
+    let expected: usize = sizes.iter().map(|(w, h)| (*w * *h) as usize).sum();
+    if bytes.len() != expected {
+        return Err(format!(
+            "precompiled ETC2 atlas {width}x{height} has {} bytes, expected {expected}",
+            bytes.len()
+        ));
+    }
+    let mut levels = Vec::with_capacity(sizes.len());
+    let mut offset = 0usize;
+    for (w, h) in sizes {
+        let len = (w * h) as usize;
+        levels.push(bytes[offset..offset + len].to_vec());
+        offset += len;
+    }
+    Ok(PrecompressedTerrainMap {
+        width,
+        height,
+        levels,
+    })
+}
+
+/// Load precompressed ETC2 terrain maps from a directory that holds the assets
+/// root (`voxygen/texture/overworld_library/precompiled/...`). Returns
+/// `Ok(None)` when the precompiled files are not present, so callers can fall
+/// back to the source atlas builder.
+pub fn load_precompressed_terrain_atlas_from_dir(
+    assets_dir: &std::path::Path,
+    quality: crate::render::texture_compress::TextureQuality,
+) -> Result<Option<PrecompressedTerrainAtlas>, String> {
+    let dir = assets_dir.join(PRECOMPILED_ETC2_DIR);
+    let mut paths = Vec::new();
+    for map in ["albedo", "normal", "roughness"] {
+        let path = dir.join(precompiled_terrain_file_name(quality, map));
+        if !path.is_file() {
+            return Ok(None);
+        }
+        paths.push(path);
+    }
+    let (width, height) = library_atlas_dims()?;
+    let (width, height) = quality.scaled_dims(width, height);
+    let mut maps = Vec::with_capacity(3);
+    for path in paths {
+        let bytes = std::fs::read(&path)
+            .map_err(|err| format!("Could not read precompiled atlas {}: {err}", path.display()))?;
+        maps.push(parse_precompiled_terrain_map(&bytes, width, height)?);
+    }
+    let mut iter = maps.into_iter();
+    Ok(Some(PrecompressedTerrainAtlas {
+        maps: [
+            iter.next().unwrap(),
+            iter.next().unwrap(),
+            iter.next().unwrap(),
+        ],
+    }))
+}
+
+/// Resolve the precompiled ETC2 terrain atlas through the normal asset search
+/// (installed pack overrides, `VELOREN_ASSETS_OVERRIDE`, then `ASSETS_PATH`).
+/// Returns `Ok(None)` when the pack has no precompiled files.
+pub fn load_precompressed_terrain_atlas(
+    quality: crate::render::texture_compress::TextureQuality,
+) -> Result<Option<PrecompressedTerrainAtlas>, String> {
+    let mut paths = Vec::new();
+    for map in ["albedo", "normal", "roughness"] {
+        let spec = format!(
+            "voxygen.texture.overworld_library.precompiled.{}",
+            precompiled_terrain_file_name(quality, map).trim_end_matches(".etc2")
+        );
+        let Some(path) = assets::resolve_asset_file(&spec, "etc2") else {
+            return Ok(None);
+        };
+        paths.push(path);
+    }
+    let (width, height) = library_atlas_dims()?;
+    let (width, height) = quality.scaled_dims(width, height);
+    let mut maps = Vec::with_capacity(3);
+    for path in paths {
+        let bytes = std::fs::read(&path)
+            .map_err(|err| format!("Could not read precompiled atlas {}: {err}", path.display()))?;
+        maps.push(parse_precompiled_terrain_map(&bytes, width, height)?);
+    }
+    let mut iter = maps.into_iter();
+    Ok(Some(PrecompressedTerrainAtlas {
+        maps: [
+            iter.next().unwrap(),
+            iter.next().unwrap(),
+            iter.next().unwrap(),
+        ],
+    }))
 }
 
 #[cfg(test)]
@@ -587,11 +833,14 @@ mod tests {
 
     #[test]
     fn missing_high_resolution_textures_fall_back_to_base_pbr_pack() {
+        let _guard = ATLAS_TEST_LOCK.lock().unwrap();
         let atlas = build_pbr_fallback_atlas().expect("base PBR fallback should build");
         assert!(atlas.legacy);
         assert_eq!(atlas.images[0].dimensions(), (256, 128));
         assert_eq!(atlas.images[1].dimensions(), (256, 128));
         assert_eq!(atlas.images[2].dimensions(), (256, 128));
+        assert!(!atlas.mip_tails[0].is_empty());
+        assert_eq!(atlas.mip_tails[0][0].dimensions(), (128, 64));
     }
 
     #[test]
@@ -604,5 +853,93 @@ mod tests {
         assert_eq!(pack.layers.len(), 3052);
         assert_eq!(pack.block_types.len(), 1030);
         pack.validate().expect("library pack should validate");
+    }
+
+    #[test]
+    fn terrain_atlas_skips_unneeded_atlases_until_asked() {
+        let _guard = ATLAS_TEST_LOCK.lock().unwrap();
+        reset_atlas_decode_counters();
+        let terrain = build_terrain_atlas().expect("terrain atlas should build");
+        let terrain_counts = atlas_decode_counts();
+        assert!(terrain_counts.terrain > 0, "terrain sources must be decoded");
+        assert_eq!(terrain_counts.tree, 0, "tree card atlas must stay deferred");
+        assert_eq!(terrain_counts.plant, 0, "plant card atlas must stay deferred");
+        assert_eq!(terrain_counts.pbr, 0, "PBR fallback atlas must stay deferred");
+        assert!(terrain.mip_tails[0].len() > 1, "mips must be built with the atlas");
+        assert_eq!(terrain.mip_tails[0][0].dimensions(), (1152, 864));
+        assert_eq!(terrain.mip_tails[1][0].dimensions(), (1152, 864));
+        assert_eq!(terrain.mip_tails[2][0].dimensions(), (1152, 864));
+
+        // Asking for a card atlas decodes only that atlas.
+        let _ = build_plant_atlas().expect("plant atlas should build");
+        let after_plant = atlas_decode_counts();
+        assert!(after_plant.plant > 0);
+        assert_eq!(after_plant.tree, 0);
+        assert_eq!(after_plant.pbr, 0);
+        let _ = build_tree_atlases().expect("tree atlases should build");
+        let after_tree = atlas_decode_counts();
+        assert!(after_tree.tree > 0);
+        assert_eq!(after_tree.pbr, 0);
+        println!(
+            "ATLAS DEFERRAL: terrain decoded={} tree={} plant={} pbr={} (atlas mips={} levels)",
+            after_tree.terrain,
+            after_tree.tree,
+            after_tree.plant,
+            after_tree.pbr,
+            terrain.mip_tails[0].len(),
+        );
+    }
+
+    #[test]
+    fn precompiled_etc2_atlas_loads_mips_without_source_images() {
+        let (base_w, base_h) = library_atlas_dims().unwrap();
+        let quality = crate::render::texture_compress::TextureQuality::Low;
+        let (width, height) = quality.scaled_dims(base_w, base_h);
+        let sizes = crate::render::texture_compress::etc2_mip_sizes(width, height);
+        let total: usize = sizes.iter().map(|(w, h)| (*w * *h) as usize).sum();
+        let dir = std::env::temp_dir().join(format!(
+            "amalgam-precompiled-test-{}",
+            std::process::id()
+        ));
+        let pre_dir = dir.join(PRECOMPILED_ETC2_DIR);
+        std::fs::create_dir_all(&pre_dir).unwrap();
+        for map in ["albedo", "normal", "roughness"] {
+            let bytes = vec![0x5au8; total];
+            std::fs::write(
+                pre_dir.join(precompiled_terrain_file_name(quality, map)),
+                bytes,
+            )
+            .unwrap();
+        }
+        let loaded = load_precompressed_terrain_atlas_from_dir(&dir, quality)
+            .expect("precompiled load should not error")
+            .expect("precompiled files should load");
+        for map in &loaded.maps {
+            assert_eq!((map.width, map.height), (width, height));
+            assert_eq!(map.levels.len(), sizes.len());
+            for ((w, h), level) in sizes.iter().zip(map.levels.iter()) {
+                assert_eq!(level.len(), (*w * *h) as usize);
+            }
+            assert!(map.levels[0].iter().all(|&b| b == 0x5a));
+        }
+        assert!(load_precompressed_terrain_atlas_from_dir(&dir, crate::render::texture_compress::TextureQuality::Half)
+            .unwrap()
+            .is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+        println!(
+            "PRECOMPILED ETC2: Low {width}x{height} {} levels, total {:.2} MiB per map",
+            sizes.len(),
+            total as f64 / (1024.0 * 1024.0)
+        );
+    }
+
+    #[test]
+    fn mip_box_filter_halves_dimensions() {
+        let img = image::RgbaImage::from_pixel(4, 4, image::Rgba([10, 20, 30, 40]));
+        let tail = build_mip_tail(&img);
+        assert_eq!(tail.len(), 2);
+        assert_eq!(tail[0].dimensions(), (2, 2));
+        assert_eq!(tail[1].dimensions(), (1, 1));
+        assert_eq!(tail[1].get_pixel(0, 0).0, [10, 20, 30, 40]);
     }
 }

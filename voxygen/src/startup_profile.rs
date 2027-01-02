@@ -67,16 +67,28 @@ pub fn run_headless() -> StartupProfile {
         ms: ms(t),
     });
 
-    // Textures: the terrain atlas built on start-up. Use the Low phone preset
-    // (2 steady-state threads); the atlas build itself uses up to twice that
-    // many threads (see texture_pack.rs) for this start-up step only.
+    // Textures: use the Low phone preset (2 steady-state threads). Start-up
+    // uses all free cores for the source atlas build, and the phone pack's
+    // precompressed ETC2 mip chains are used when present (no image decode).
     let cores = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1);
     crate::quality::set_thread_cap(crate::quality::QualityLevel::Low, cores);
+    let lens_override = std::env::var_os("VELOREN_ASSETS_OVERRIDE").is_some();
     let t = Instant::now();
-    let terrain = crate::texture_pack::build_terrain_atlas();
-    drop(terrain);
+    let quality = crate::render::texture_compress::TextureQuality::Low;
+    match crate::texture_pack::load_precompressed_terrain_atlas(quality) {
+        Ok(Some(preloaded)) => {
+            // Phone base pack path: mip chains come ready-made from the pack.
+            drop(preloaded);
+            info!("start-up textures: precompiled ETC2 Low atlas loaded (override={lens_override})");
+        }
+        _ => {
+            let terrain = crate::texture_pack::build_terrain_atlas();
+            drop(terrain);
+            info!("start-up textures: source atlas built with all cores + mips (override={lens_override})");
+        }
+    }
     stages.push(Stage {
         name: "textures",
         ms: ms(t),
@@ -116,12 +128,11 @@ pub fn run_headless() -> StartupProfile {
         ms: ms(t),
     });
 
-    // World: world spot manifests plus the tree and plant card atlases built
-    // when a world scene is created.
+    // World: only the spot manifest is read at start-up. Tree and plant card
+    // atlases are deferred until the world scene needs them, and the PBR
+    // fallback atlas is only decoded if the overworld pack is missing.
     let t = Instant::now();
     let _ = &*common::spot::RON_SPOT_PROPERTIES;
-    let _trees = crate::texture_pack::build_tree_atlases();
-    let _plants = crate::texture_pack::build_plant_atlas();
     stages.push(Stage {
         name: "world",
         ms: ms(t),
@@ -143,16 +154,68 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(unsafe_code)]
     fn phone_path_startup_profile_prints_total() {
-        let profile = run_headless();
-        let line = profile.report_line();
+        let _guard = crate::texture_pack::ATLAS_TEST_LOCK.lock().unwrap();
+
+        // Source fallback path: all cores decode the terrain atlas and build
+        // mips while decoding; tree/plant card atlases stay deferred.
+        crate::texture_pack::reset_atlas_decode_counters();
+        let source = run_headless();
+        let source_line = source.report_line();
+        info!("STARTUP SOURCE FALLBACK: {source_line}");
+        println!("STARTUP SOURCE FALLBACK: {source_line}");
+        assert!(source.total_ms() > 0.0);
+        assert_eq!(source.stages.len(), 6);
+        let source_counts = crate::texture_pack::atlas_decode_counts();
+        assert_eq!(source_counts.tree, 0, "tree atlas decoded during start-up");
+        assert_eq!(source_counts.plant, 0, "plant atlas decoded during start-up");
+
+        // Phone base-pack path: precompressed ETC2 Low mips load from files
+        // (no decode) and the texture stage must stay under 1.2 s.
+        let quality = crate::render::texture_compress::TextureQuality::Low;
+        let (w, h) = quality.scaled_dims(2304, 1728);
+        let total = crate::render::texture_compress::etc2_mip_chain_bytes(w, h);
+        let dir = std::env::temp_dir().join(format!(
+            "amalgam-startup-precompiled-test-{}",
+            std::process::id()
+        ));
+        let pre_dir = dir.join(crate::texture_pack::PRECOMPILED_ETC2_DIR);
+        std::fs::create_dir_all(&pre_dir).unwrap();
+        for map in ["albedo", "normal", "roughness"] {
+            std::fs::write(
+                pre_dir.join(crate::texture_pack::precompiled_terrain_file_name(quality, map)),
+                vec![0u8; total],
+            )
+            .unwrap();
+        }
+        let previous = std::env::var_os("VELOREN_ASSETS_OVERRIDE");
+        // SAFETY: this test holds ATLAS_TEST_LOCK and restores the variable.
+        unsafe { std::env::set_var("VELOREN_ASSETS_OVERRIDE", &dir) };
+        crate::texture_pack::reset_atlas_decode_counters();
+        let phone = run_headless();
+        let line = phone.report_line();
         info!("{line}");
         println!("{line}");
-        assert!(profile.total_ms() > 0.0);
-        assert_eq!(profile.stages.len(), 6);
-        for stage in &profile.stages {
-            assert!(stage.ms >= 0.0);
+        if let Some(previous) = previous {
+            // SAFETY: see above.
+            unsafe { std::env::set_var("VELOREN_ASSETS_OVERRIDE", previous) };
+        } else {
+            // SAFETY: see above.
+            unsafe { std::env::remove_var("VELOREN_ASSETS_OVERRIDE") };
         }
-        assert!(profile.slowest().is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(phone.total_ms() > 0.0);
+        assert!(phone.slowest().is_some());
+        let textures = phone.stage_ms("textures").unwrap();
+        assert!(
+            textures < 1200.0,
+            "phone-path texture stage {textures:.1}ms is not under the 1200ms target: {line}"
+        );
+        let counts = crate::texture_pack::atlas_decode_counts();
+        assert_eq!(counts.terrain, 0, "precompiled path must not decode terrain PNGs");
+        assert_eq!(counts.tree, 0, "tree atlas decoded during start-up");
+        assert_eq!(counts.plant, 0, "plant atlas decoded during start-up");
     }
 }
