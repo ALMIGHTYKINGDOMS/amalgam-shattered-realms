@@ -371,3 +371,55 @@ pub extern "Rust" fn android_main(app: AndroidApp) {
         boot_log(&files_dir, "voxygen Android entry panicked");
     }
 }
+
+/// JNI pad bridge (s12): the Activity's InputManager listener and joystick
+/// event handlers call these. They only push raw events into a queue; the
+/// window drains it once a frame on the app thread and maps the events in
+/// `veloren_voxygen::android_pad`.
+mod pad_jni {
+    use jni::JNIEnv;
+    use jni::objects::{JClass, JString};
+    use jni::sys::{jboolean, jfloat, jint};
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_amalgam_shatteredrealms_AmalgamActivity_nativePadDeviceAdded(
+        mut env: JNIEnv,
+        _class: JClass,
+        name: JString,
+        has_vibrator: jboolean,
+    ) {
+        let name: String = env
+            .get_string(&name)
+            .map(|s| s.into())
+            .unwrap_or_else(|_| "Gamepad".to_owned());
+        veloren_voxygen::android_pad::on_device_added(&name, has_vibrator != 0);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_amalgam_shatteredrealms_AmalgamActivity_nativePadDeviceRemoved(
+        _env: JNIEnv,
+        _class: JClass,
+    ) {
+        veloren_voxygen::android_pad::on_device_removed();
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_amalgam_shatteredrealms_AmalgamActivity_nativePadKey(
+        _env: JNIEnv,
+        _class: JClass,
+        keycode: jint,
+        pressed: jboolean,
+    ) {
+        veloren_voxygen::android_pad::on_key(keycode, pressed != 0);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_amalgam_shatteredrealms_AmalgamActivity_nativePadAxis(
+        _env: JNIEnv,
+        _class: JClass,
+        axis: jint,
+        value: jfloat,
+    ) {
+        veloren_voxygen::android_pad::on_axis(axis, value);
+    }
+}

@@ -762,11 +762,33 @@ The headless proxy has no window, renderer, terrain meshes, GPU textures or worl
 
 ---
 
+### 9.15 s12: Android gamepad input bridge, Android rumble, pad visual and settings
+
+**What changed:**
+- **Android gamepad input** (`voxygen/android/app/src/main/java/com/amalgam/shatteredrealms/AmalgamActivity.java`, `voxygen/android/glue/src/lib.rs`, `voxygen/android/glue/Cargo.toml`, `voxygen/src/android_pad.rs`, `window.rs`, `pad.rs`, `lib.rs`): the app now uses `AmalgamActivity extends NativeActivity` (manifest `.AmalgamActivity`, Java code on, `classes.dex` in the APK). The Activity registers an `InputManager.InputDeviceListener` (device added, removed and changed), scans pads already connected at start, and forwards joystick key and motion events to Rust over JNI (`nativePadDeviceAdded`, `nativePadDeviceRemoved`, `nativePadKey`, `nativePadAxis`). Rust queues the raw events; the window drains the queue once a frame on the app thread (`Window::fetch_events`). `android_pad.rs` maps Android key codes and axes into the same `PadInput` values the desktop gilrs path produces: A, B, X, Y, LB, RB, LT and RT (key and analog trigger axis with a 0.5 threshold), LS, RS, the four dpad directions (hat axes and key codes combined), Start, Back (Select key and the Android Back key), left stick X/Y, right stick Z/RZ with an RX/RY fallback, and gas/brake as triggers. Y axes are flipped from Android's down-positive values to the pad's up-positive values. On disconnect every held button gets a release event and all four stick axes go to zero. `Window::apply_pad_input` feeds the events through the existing pad layer: the same `ControllerSettings`, `map_controller_input`, game and menu input, remap modes (including the keybind editor), pressed mask and stick dead zone, curve, sensitivity and invert look. On Android `Window` takes the connected state from the bridge, which hides the touch controls while a pad is connected and shows them again on disconnect. The desktop gilrs path is unchanged.
+- **Android rumble** (`pad.rs`, `window.rs`, `android.rs`, `AmalgamActivity.java`, `AndroidManifest.xml`): `Window::trigger_rumble` now has an Android branch with the same 80 ms guard (`pad::rumble_ready`) and request merging from s11. `pad::android_amplitude` turns the Hit/Block/Damage strong magnitude into a 1..255 vibrator amplitude. `android_pad::vibrate` calls `AmalgamActivity.padRumble(ms, amplitude)` over JNI: it uses the connected pad's `InputDevice.getVibrator()` when the pad reports a vibrator, else falls back to the phone vibrator with `VibrationEffect.createOneShot`. With no pad it does nothing, exactly like s11. The manifest adds the normal install-time `android.permission.VIBRATE` permission (granted at install, never asked on screen). `Window::fetch_events` now consumes the HUD rumble request (`take_rumble_request`) once per frame, so the s11 Hit/Block/Damage requests actually reach the pad.
+- **Pad visual and settings** (`window.rs`, `android_pad.rs`, `phone_pages.rs`): the pressed-button mask from Android events goes to `TouchInput::set_pad_state` every frame, so the Controller tab pad picture lights the buttons held on the phone. Pad settings save and load through the same `PadSettings` / `controller_pad.txt` file (`phone_pages::pad_settings_path`), and the window reloads and applies them every 30 frames as on desktop: remaps, both dead zones, move and look sensitivity and invert look all apply to Android pad input.
+- **Safe defaults**: with no pad the Activity sends no connection event, touch controls and touch input are unchanged from s11, and rumble does nothing. No runtime permission is asked. `dispatchKeyEvent` and `dispatchGenericMotionEvent` pass non-pad events to `super` untouched.
+- **Phone test doc**: `docs/amalgam/ANDROID_PHONE_TESTS.md` section 0 updated to s12, sections 19 to 22 added (pad connect and touch hiding, sticks and buttons, pad picture/remaps/settings, rumble), and section 14 step 6 marked as fixed in s12.
+- `versionCode 12` (versionName 0.1.1). Manifest changes: activity `.AmalgamActivity`, `android:hasCode` removed, `VIBRATE` permission. Gradle: versionCode 12. Glue crate: `jni = "0.21"`.
+
+**Build (s12):**
+- Desktop tests: `s12_tests` 10 passed (Android key code to pad button for all 16 buttons, dpad hat axes and keys, both sticks with dead zone and curve plus RX/RY fallback, trigger axes and buttons, trigger key plus axis combine, disconnect releases held buttons and zeroes sticks and shows touch controls again, pad settings save and reload on the phone path applied to controller settings, rumble guard and amplitude), `s11_tests` 15, `hud_layout` 7, `touch_inventory` 14, `inventory_tabs` 4, `phone_pages` 16, `s10_tests` 5, `memory_report::tests` 5, `scene::terrain::memory_tests` 1, `ui::graphic::cache_cap_tests` 1, `soundcache` 3, `veloren-client-i18n` 4. All passed.
+- `cargo check -p veloren-voxygen --lib --tests`: passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (exit 0).
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 5m 00s; `libamalgam.so` 74,934,408 bytes copied to `app/src/main/jniLibs/arm64-v8a/`; all four JNI symbols are exported (`nativePadAxis`, `nativePadDeviceAdded`, `nativePadDeviceRemoved`, `nativePadKey`).
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 1m 13s.
+- APK: 547,369,198 bytes (522 MiB), sha256 `fd6413de4753e6a30d67317f403b6c111ae6ecde446cafb164b026877ab7efb4`; `zipalign -c -P 16 4` exit 0; `apksigner verify` exit 0; aapt2: versionCode 12, versionName 0.1.1, native-code arm64-v8a, launchable activity `com.amalgam.shatteredrealms.AmalgamActivity`, `VIBRATE` permission; `classes.dex` and `lib/arm64-v8a/libamalgam.so` are in the APK.
+
+**Not done or not verified on a phone:** the whole Android bridge on real hardware with a real pad (InputManager add/remove callbacks, key and axis codes per pad model, JNI callbacks while the game runs), touch hide and return, the Controller tab picture lighting from pad events, remap and settings save/reload from the Controller tab, pad vibrator rumble and phone vibrator fallback, the 80 ms guard on the phone, and the no-pad s11 behaviour. No screenshots were taken and no emulator was used.
+
+---
+
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s11) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s12) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

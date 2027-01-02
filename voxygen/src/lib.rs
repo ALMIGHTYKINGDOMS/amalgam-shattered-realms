@@ -14,6 +14,7 @@ pub mod ui;
 pub mod app;
 #[cfg(target_os = "android")]
 pub mod android;
+pub mod android_pad;
 #[cfg(target_os = "android")]
 pub mod touch;
 #[cfg(target_os = "android")]

@@ -5,7 +5,151 @@
 //! window applies the results to the live pad; the touch overlay draws the pad
 //! picture and lights the buttons that are pressed.
 
+use crate::{
+    game_input::GameInput,
+    phone_pages::{PadAction, PadSettings},
+    settings::controller::{AnalogButton, Axis, Button, ControllerSettings},
+};
+use gilrs::{Axis as GilAxis, Button as GilButton};
 use std::sync::atomic::{AtomicU32, Ordering};
+
+/// One pad event in the shared form used by both the desktop gilrs path and
+/// the Android InputManager bridge (s12). The window maps it into game or menu
+/// input exactly the same way for both.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PadInput {
+    Button { button: GilButton, code: u32, pressed: bool },
+    ButtonChanged { button: GilButton, value: f32, code: u32 },
+    AxisChanged { axis: GilAxis, value: f32, code: u32 },
+}
+
+/// Pad button name used by the Controller tab (`PAD_BUTTON_OPTIONS`).
+pub fn gil_button_name(button: GilButton) -> Option<&'static str> {
+    Some(match button {
+        GilButton::South => "A",
+        GilButton::East => "B",
+        GilButton::West => "X",
+        GilButton::North => "Y",
+        GilButton::LeftTrigger => "LB",
+        GilButton::RightTrigger => "RB",
+        GilButton::LeftTrigger2 => "LT",
+        GilButton::RightTrigger2 => "RT",
+        GilButton::LeftThumb => "LS",
+        GilButton::RightThumb => "RS",
+        GilButton::DPadUp => "DpadUp",
+        GilButton::DPadDown => "DpadDown",
+        GilButton::DPadLeft => "DpadLeft",
+        GilButton::DPadRight => "DpadRight",
+        GilButton::Start => "Start",
+        GilButton::Select => "Back",
+        _ => return None,
+    })
+}
+
+/// Inverse of `gil_button_name`: Controller tab name to gilrs button.
+pub fn gil_button_from_name(name: &str) -> Option<GilButton> {
+    Some(match name {
+        "A" => GilButton::South,
+        "B" => GilButton::East,
+        "X" => GilButton::West,
+        "Y" => GilButton::North,
+        "LB" => GilButton::LeftTrigger,
+        "RB" => GilButton::RightTrigger,
+        "LT" => GilButton::LeftTrigger2,
+        "RT" => GilButton::RightTrigger2,
+        "LS" => GilButton::LeftThumb,
+        "RS" => GilButton::RightThumb,
+        "DpadUp" => GilButton::DPadUp,
+        "DpadDown" => GilButton::DPadDown,
+        "DpadLeft" => GilButton::DPadLeft,
+        "DpadRight" => GilButton::DPadRight,
+        "Start" => GilButton::Start,
+        "Back" => GilButton::Select,
+        _ => return None,
+    })
+}
+
+/// Bit for a gilrs button in the Controller tab pressed mask (0 if the button
+/// is not shown on the picture).
+pub fn gil_button_bit(button: GilButton) -> u32 {
+    gil_button_name(button).and_then(pad_button_bit).unwrap_or(0)
+}
+
+/// Map a pad button to the controller settings button. Known buttons use the
+/// simple form; unknown ones keep their raw event code (desktop only).
+pub fn button_from_pad(button: GilButton, code: u32) -> Button {
+    if button == GilButton::Unknown {
+        Button::EventCode(code)
+    } else {
+        Button::Simple(button)
+    }
+}
+
+pub fn analog_button_from_pad(button: GilButton, code: u32) -> AnalogButton {
+    if button == GilButton::Unknown {
+        AnalogButton::EventCode(code)
+    } else {
+        AnalogButton::Simple(button)
+    }
+}
+
+pub fn axis_from_pad(axis: GilAxis, code: u32) -> Axis {
+    if axis == GilAxis::Unknown {
+        Axis::EventCode(code)
+    } else {
+        Axis::Simple(axis)
+    }
+}
+
+/// Apply the Controller tab pad settings (remaps, dead zones on both sticks,
+/// look inversion) to the live controller settings. Used on the phone and in
+/// the headless s12 test that checks a save/reload round trip.
+pub fn apply_pad_to_controller(controller: &mut ControllerSettings, pad: &PadSettings) {
+    let axis = |a: GilAxis| Axis::Simple(a);
+    controller.axis_deadzones.insert(axis(GilAxis::LeftStickX), pad.deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::LeftStickY), pad.deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::RightStickX), pad.look_deadzone);
+    controller.axis_deadzones.insert(axis(GilAxis::RightStickY), pad.look_deadzone);
+    controller.inverted_axes.retain(|a| {
+        !matches!(
+            a,
+            Axis::Simple(GilAxis::RightStickX) | Axis::Simple(GilAxis::RightStickY)
+        )
+    });
+    if pad.invert_look {
+        controller.inverted_axes.push(axis(GilAxis::RightStickX));
+        controller.inverted_axes.push(axis(GilAxis::RightStickY));
+    }
+    let map = |c: &mut ControllerSettings, action: PadAction, input: GameInput| {
+        if let Some(b) = gil_button_from_name(pad.button_for(action)) {
+            c.modify_button_binding(input, Button::Simple(b));
+        }
+    };
+    map(controller, PadAction::Jump, GameInput::Jump);
+    map(controller, PadAction::Attack, GameInput::Primary);
+    map(controller, PadAction::Use, GameInput::Interact);
+    map(controller, PadAction::Block, GameInput::Block);
+    map(controller, PadAction::Inventory, GameInput::Inventory);
+    map(controller, PadAction::Map, GameInput::Map);
+    map(controller, PadAction::Quests, GameInput::Diary);
+    map(controller, PadAction::Chat, GameInput::Chat);
+    map(controller, PadAction::Pause, GameInput::Escape);
+}
+
+/// Turn a gilrs motor magnitude (0..65535) into an Android vibrator amplitude
+/// (1..255). Never zero so a requested pulse always has a real strength.
+pub fn android_amplitude(strong: u16) -> u8 {
+    (((strong as u32 * 255 + 32_767) / 65_535).clamp(1, 255)) as u8
+}
+
+/// True when enough time has passed since the last rumble (None = never).
+pub fn rumble_ready(since_last_secs: Option<f32>) -> bool {
+    since_last_secs.is_none_or(|s| s >= RUMBLE_MIN_GAP_SECS)
+}
+
+/// Touch controls are hidden exactly while a pad is connected, and come back
+/// when it disconnects.
+pub fn touch_controls_visible(pad_connected: bool) -> bool { !pad_connected }
 
 /// Bit for a button name, in the same order as `phone_pages::PAD_BUTTON_OPTIONS`.
 /// Bit `i` of the pressed mask is set while that button is held.
@@ -340,5 +484,99 @@ mod s11_tests {
         }
         assert_eq!(pad_visual_label("DpadLeft"), "DL");
         assert_eq!(pad_visual_label("Start"), "ST");
+    }
+}
+
+#[cfg(test)]
+mod s12_tests {
+    use super::*;
+
+    #[test]
+    fn android_rumble_guard_and_amplitude() {
+        // Same 80 ms guard on the phone path as on the desktop path.
+        assert!(rumble_ready(None));
+        assert!(!rumble_ready(Some(0.0)));
+        assert!(!rumble_ready(Some(RUMBLE_MIN_GAP_SECS - 0.001)));
+        assert!(rumble_ready(Some(RUMBLE_MIN_GAP_SECS)));
+        assert!(rumble_ready(Some(1.0)));
+        // Hit, block and damage amplitudes grow and stay inside 1..=255.
+        let a = [RumbleKind::Hit, RumbleKind::Block, RumbleKind::Damage]
+            .map(|k| android_amplitude(k.plan().0));
+        assert!(a[0] >= 1 && a[0] < a[1] && a[1] < a[2] && a[2] <= 255);
+        assert_eq!(android_amplitude(0), 1);
+        assert_eq!(android_amplitude(u16::MAX), 255);
+    }
+
+    #[test]
+    fn pad_settings_survive_save_and_reload_on_phone_path() {
+        let dir = std::env::temp_dir().join(format!("amalgam_s12_pad_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // The Controller tab edits PadSettings and saves it to the same file the
+        // phone window reloads every 30 frames.
+        let mut pad = PadSettings::default();
+        pad.cycle_button(PadAction::Jump, true); // A -> B (free button)
+        pad.cycle_button(PadAction::Block, true); // LB -> RB (free button)
+        pad.deadzone = 0.30;
+        pad.look_deadzone = 0.22;
+        pad.move_sensitivity = 1.6;
+        pad.look_sensitivity = 0.8;
+        pad.invert_look = true;
+        pad.save(&dir).unwrap();
+        let path = crate::phone_pages::pad_settings_path(&dir);
+        assert!(path.exists());
+        assert_eq!(path.file_name().unwrap(), "controller_pad.txt");
+
+        // Reload from disk exactly like the phone Controller tab and Window do.
+        let reloaded = PadSettings::load(&dir);
+        assert_eq!(reloaded.buttons, pad.buttons);
+        assert_eq!(reloaded.invert_look, true);
+        assert!((reloaded.deadzone - 0.30).abs() < 1e-3);
+        assert!((reloaded.look_deadzone - 0.22).abs() < 1e-3);
+        assert!((reloaded.move_sensitivity - 1.6).abs() < 1e-3);
+        assert!((reloaded.look_sensitivity - 0.8).abs() < 1e-3);
+
+        // Apply it to the live controller settings like the phone does.
+        let mut controller = ControllerSettings::default();
+        apply_pad_to_controller(&mut controller, &reloaded);
+        let dz = |a: GilAxis| *controller.axis_deadzones.get(&Axis::Simple(a)).unwrap();
+        assert!((dz(GilAxis::LeftStickX) - 0.30).abs() < 1e-3);
+        assert!((dz(GilAxis::LeftStickY) - 0.30).abs() < 1e-3);
+        assert!((dz(GilAxis::RightStickX) - 0.22).abs() < 1e-3);
+        assert!((dz(GilAxis::RightStickY) - 0.22).abs() < 1e-3);
+        assert!(controller
+            .inverted_axes
+            .contains(&Axis::Simple(GilAxis::RightStickX)));
+        assert!(controller
+            .inverted_axes
+            .contains(&Axis::Simple(GilAxis::RightStickY)));
+        // Remap A -> B for Jump took effect, and A no longer jumps.
+        let b = Button::Simple(gil_button_from_name(reloaded.button_for(PadAction::Jump)).unwrap());
+        assert_eq!(b, Button::Simple(GilButton::East));
+        assert!(controller
+            .get_associated_game_button_inputs(&b)
+            .is_some_and(|set| set.contains(&GameInput::Jump)));
+        assert!(!controller
+            .get_associated_game_button_inputs(&Button::Simple(GilButton::South))
+            .is_some_and(|set| set.contains(&GameInput::Jump)));
+        // Remap LB -> RB for Block took effect, and LB no longer blocks.
+        assert!(controller
+            .get_associated_game_button_inputs(&Button::Simple(GilButton::RightTrigger))
+            .is_some_and(|set| set.contains(&GameInput::Block)));
+        assert!(!controller
+            .get_associated_game_button_inputs(&Button::Simple(GilButton::LeftTrigger))
+            .is_some_and(|set| set.contains(&GameInput::Block)));
+
+        // A second save/load keeps the same values (the file is stable).
+        reloaded.save(&dir).unwrap();
+        let again = PadSettings::load(&dir);
+        assert_eq!(again.buttons, pad.buttons);
+        assert_eq!(again.invert_look, true);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn touch_controls_are_hidden_only_while_a_pad_is_connected() {
+        assert!(touch_controls_visible(false));
+        assert!(!touch_controls_visible(true));
     }
 }

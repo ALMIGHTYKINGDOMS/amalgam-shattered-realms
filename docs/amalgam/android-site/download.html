@@ -53,16 +53,16 @@
 
     <!-- Unlocked after a paid record -->
     <article id="unlocked" class="card download-card hidden" style="margin-bottom:24px">
-      <span class="chip"><i></i>Android 0.1.1 · build s11</span>
+      <span class="chip"><i></i>Android 0.1.1 · build s12</span>
       <h2 id="unlockedTitle">You own Amalgam</h2>
       <p class="tagline">Your account has a paid purchase. Download the APK below.</p>
-      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s11/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
+      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s12/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
       <dl class="facts">
-        <dt>Version</dt><dd>0.1.1 (build s11)</dd>
-        <dt>Size</dt><dd>522 MiB (547,328,814 bytes)</dd>
+        <dt>Version</dt><dd>0.1.1 (build s12)</dd>
+        <dt>Size</dt><dd>522 MiB (547,369,198 bytes)</dd>
         <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
         <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
-        <dt>File check</dt><dd>sha256<span class="hash">d48449a02804c8ed97df29c14e67fde23058d17c02fd1a4a9c8b0547886c48af</span></dd>
+        <dt>File check</dt><dd>sha256<span class="hash">fd6413de4753e6a30d67317f403b6c111ae6ecde446cafb164b026877ab7efb4</span></dd>
       </dl>
       <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
     </article>
@@ -81,6 +81,9 @@
   <article class="card" style="margin-top:32px">
     <h2 class="changes-title">What changed in this build</h2>
     <ul class="changes">
+      <li><strong>Android pad input (s12).</strong> A small Java activity registers for gamepad and joystick devices and passes joystick key and motion events to the engine. Both sticks, the dpad, A/B/X/Y, shoulders and triggers, Start and Back work on the phone, with the s11 dead zones, curves, sensitivity, remaps and touch hide unchanged.</li>
+      <li><strong>Android rumble (s12).</strong> Hit, block and damage give a short rumble on a pad that has a vibrator, else a short phone vibrator pulse, with the same 80 ms guard. With no pad the game stays quiet and touch controls work exactly as in s11.</li>
+      <li><strong>Pad picture and settings on the phone (s12).</strong> The Controller tab pad picture lights the pressed buttons on the phone, and remaps, dead zones, move and look sensitivity and invert look save and reload from controller_pad.txt.</li>
       <li><strong>Rumble and pad polish (s11).</strong> Pads that report rumble capability get a short rumble on hit, on block and on taking damage, using the public gilrs force feedback API behind a capability check. Dead zones now apply to both sticks with a response curve, and the Controller tab has separate move and look sensitivity plus a pad picture that lights every pressed button.</li>
       <li><strong>Phone memory and Low memory (s11).</strong> The world data and sound and texture caches are smaller and bounded for phones. A new Low memory toggle, on by default on phones with 4 GB of RAM or less, halves the texture cache and the view distance.</li>
       <li><strong>Phone speed numbers (s11).</strong> Settings, Phone now shows start-up time to the first frame, world load time and chunk streaming, and the log records the same timings.</li>

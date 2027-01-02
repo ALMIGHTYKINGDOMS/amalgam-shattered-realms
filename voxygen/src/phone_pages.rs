@@ -754,12 +754,18 @@ impl PadSettings {
         p
     }
     pub fn load(dir: &std::path::Path) -> Self {
-        std::fs::read_to_string(dir.join("controller_pad.txt")).map(|t| Self::decode(&t)).unwrap_or_default()
+        std::fs::read_to_string(pad_settings_path(dir)).map(|t| Self::decode(&t)).unwrap_or_default()
     }
     pub fn save(&self, dir: &std::path::Path) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
-        std::fs::write(dir.join("controller_pad.txt"), self.encode())
+        std::fs::write(pad_settings_path(dir), self.encode())
     }
+}
+
+/// File for the Controller tab pad settings (remaps, dead zones, sensitivity,
+/// invert look), shared by the touch Controller tab and the window reload.
+pub fn pad_settings_path(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.join("controller_pad.txt")
 }
 
 /// Next pad sensitivity when a Controller tab row is tapped: steps up in 0.1

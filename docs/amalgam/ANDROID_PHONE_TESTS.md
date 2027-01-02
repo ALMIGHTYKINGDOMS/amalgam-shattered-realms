@@ -5,8 +5,8 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s11 APK from the site (About 522 MiB, use Wi-Fi).
-2. Install it over the old build. It has versionCode 11 and versionName 0.1.1.
+1. Download the s12 APK from the site (About 522 MiB, use Wi-Fi).
+2. Install it over the old build. It has versionCode 12 and versionName 0.1.1.
 3. Start the game. The early loading screen shows a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
    to read at arm's length.
@@ -193,8 +193,9 @@ The game is locked to **landscape** on purpose (Android manifest setting
    gap of 80 ms between rumbles).
 6. If the HUD still shows the touch controls and Setup, Keybinds, CONTROLLER
    says **NO PAD CONNECTED**, this build has no pad input backend on Android
-   yet (the gilrs library has no Android gamepad backend). Rumble then stays
-   off with no error and no crash. Write the pad model in your note.
+   yet (the gilrs library has no Android gamepad backend; this was s11 and is
+   fixed in s12, see section 19). Rumble then stays off with no error and no
+   crash. Write the pad model in your note.
 
 ## 15. Pad visual on the Controller tab (s11)
 1. Open Setup, Keybinds and tap the **CONTROLLER** label at the top right.
@@ -252,3 +253,78 @@ The game is locked to **landscape** on purpose (Android manifest setting
    load time** and **Chunk streaming**. They show real times in seconds
    after the first frame, after the world loads, and when the chunks finish
    streaming.
+
+## 19. Pad connect and touch hiding (s12)
+1. Start the s12 build with no pad connected. The touch controls are shown and
+   work as in s11. No permission dialog appears.
+2. Connect a clip-on pad by Bluetooth (or USB). Wait two seconds. The line
+   above the pad picture on Setup, Keybinds, CONTROLLER changes to **PAD
+   CONNECTED: HOLD A BUTTON TO LIGHT IT**. The newest game log and
+   `startup.log` show a line like `pad connected: <pad name> (Xbox)`.
+3. Go back to the world: the touch controls hide (thumb stick, buttons and
+   bars). Tap where the thumb stick was: nothing happens and the camera does
+   not jump.
+4. Turn the pad off or disconnect it. The touch controls come back at once.
+   No button stays held and the character stops moving even if the stick was
+   held when the pad went away. The log shows `pad disconnected: touch
+   controls back`.
+5. With no pad, the phone behaves exactly like s11: same touch controls, same
+   menu, no rumble and no new permission prompt.
+
+## 20. Sticks and buttons on the pad (s12)
+1. Connect the pad and start a world. Push the **left stick** forward, back,
+   left and right: the character walks in the stick direction, a full push is
+   full speed and a tiny push inside the dead zone does nothing. If up and
+   down are swapped, write the pad model in your note.
+2. Push the **right stick**: the camera turns that way (up looks up, down
+   looks down). A tiny push inside the look dead zone does nothing.
+3. Press the **dpad**: up opens the Map, down opens Quests and left opens the
+   Chat (the s11 pad defaults). In menus the dpad moves the highlight.
+4. Check the face and shoulder buttons with the default pad mapping:
+   **A** jumps, **X** attacks, **Y** uses, **LB** blocks, **Back** opens the
+   inventory, **Start** opens the pause menu, **B** goes back in menus. Click
+   the sticks (**LS**, **RS**) and press **RB**, **LT** and **RT**: each works
+   and lights on the picture (see section 21).
+5. Hold **LT** or **RT** past halfway: it counts as pressed and lights on the
+   picture; let go and it goes dark.
+6. Press a button twice fast, then hold it down: one action each time, no
+   double jumps and no stuck button after release. If any button does the
+   wrong thing, write the pad model and which button in your note.
+
+## 21. Pad picture, remaps and settings on the phone (s12)
+1. Open Setup, Keybinds and tap **CONTROLLER**. With the pad connected hold
+   each of the 16 buttons in turn: A, B, X, Y, LB, RB, LT, RT, LS, RS, the four
+   dpad directions, START and BACK. Each one lights gold on the pad picture
+   while held and goes dark when released.
+2. Tap the **JUMP** row until it shows **B**. Tap **SAVE** and go back to the
+   world. Press **B**: the character jumps. Press **A**: nothing happens.
+3. Close the game fully and start it again (pad still connected or reconnect
+   it). Open the Controller tab: JUMP still shows B and the picture still
+   lights the pressed buttons. The file `files/userdata/amalgam/controller_pad.txt`
+   holds the remap.
+4. On the Controller tab change **STICK DEAD ZONE**, **LOOK DEAD ZONE**, **MOVE
+   SENSITIVITY**, **LOOK SENSITIVITY** and turn **INVERT LOOK** on. Tap
+   **SAVE**, then **BACK**. Walk and look: the changes apply at once (with
+   invert look on, stick up looks down).
+5. Close the game fully and start again: the Controller tab still shows the
+   same dead zones, sensitivities and invert look.
+6. Tap **RESET** on the Controller tab, then **SAVE**: the default pad mapping,
+   dead zones 15 % / 10 %, sensitivity 1.0 and invert look off come back.
+
+## 22. Rumble on the phone (s12)
+1. Connect a pad with rumble motors (Xbox or PlayStation pad) and start a
+   world.
+2. Land a hit on a creature: the pad gives a short, gentle rumble (about
+   0.07 s).
+3. Raise block and let an enemy hit the shield: a longer, firmer rumble (about
+   0.09 s).
+4. Take damage from an enemy: the longest and strongest rumble (about 0.13 s).
+5. Hit fast several times in a row: the pad must not buzz non-stop (80 ms gap
+   between rumbles).
+6. With a pad that has **no** vibrator motor, the phone itself gives one short
+   vibration pulse for the same hits. With a pad that has a vibrator, the pad
+   vibrates and the phone body should not.
+7. Disconnect the pad: hit, block and damage give no vibration (same as s11).
+   No permission dialog appears at any point (VIBRATE is granted at install).
+8. If a rumble is missing, write the pad model and whether the pad or the
+   phone vibrated in your note.

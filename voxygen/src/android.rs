@@ -261,6 +261,24 @@ pub fn share_text(text: &str) {
     });
 }
 
+/// Ask the Activity for a short pad rumble: it uses the pad vibrator when the
+/// pad has one, else the phone vibrator. Returns true when a pulse started.
+pub fn pad_rumble(ms: i64, amplitude: i32) -> bool {
+    use jni::objects::JValue;
+    with_activity(|env, activity| {
+        env.call_method(
+            &activity,
+            "padRumble",
+            "(JI)Z",
+            &[JValue::Long(ms), JValue::Int(amplitude)],
+        )
+        .ok()?
+        .z()
+        .ok()
+    })
+    .unwrap_or(false)
+}
+
 fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, jni::objects::JObject) -> Option<R>) -> Option<R> {
     use jni::sys::{jobject, JavaVM as RawJavaVM};
     let ctx = ndk_context::android_context();

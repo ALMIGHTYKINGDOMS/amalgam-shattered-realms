@@ -138,6 +138,7 @@ name = "amalgam-android"
 version = "0.18.0"
 dependencies = [
  "flate2",
+ "jni 0.21.1",
  "ndk",
  "veloren-common",
  "veloren-common-base",
