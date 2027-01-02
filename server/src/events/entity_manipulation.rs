@@ -221,6 +221,7 @@ pub struct HealthChangeEventData<'a> {
     agents: WriteStorage<'a, Agent>,
     healths: WriteStorage<'a, Health>,
     heads: WriteStorage<'a, Heads>,
+    alignments: ReadStorage<'a, Alignment>,
     settings: Read<'a, Settings>,
     players: ReadStorage<'a, Player>,
     time_of_day: Read<'a, common::resources::TimeOfDay>,
@@ -251,6 +252,27 @@ impl ServerEvent for HealthChangeEvent {
                     if is_night {
                         // Day and night danger: night hits are harder.
                         change.amount *= mode.night_damage_multiplier();
+                    }
+                    // Difficulty damage rules: Peaceful blocks hostile damage,
+                    // Hard raises it. Hardcore always counts as Hard.
+                    let difficulty = data.settings.gameplay.effective_difficulty();
+                    let attacker_entity = change
+                        .by
+                        .and_then(|by| data.id_maps.uid_entity(by.uid()));
+                    let hostile = attacker_entity.is_some_and(|attacker| {
+                        attacker != ev.entity
+                            && data.alignments.get(attacker).is_some_and(|alignment| {
+                                matches!(alignment, Alignment::Enemy | Alignment::Wild)
+                            })
+                    });
+                    if hostile {
+                        match difficulty {
+                            common::world_mode::Difficulty::Peaceful => continue,
+                            common::world_mode::Difficulty::Normal => {}
+                            common::world_mode::Difficulty::Hard => {
+                                change.amount *= difficulty.hostile_damage_multiplier();
+                            }
+                        }
                     }
                 }
             }
@@ -759,6 +781,7 @@ pub struct DestroyEventData<'a> {
     gameplay_metrics: ReadExpect<'a, GameplayMetrics>,
     settings: Read<'a, Settings>,
     data_dir: ReadExpect<'a, crate::data_dir::DataDir>,
+    death_notices: WriteStorage<'a, comp::DeathNotice>,
 }
 
 /// Handle an entity dying. If it is a player, it will send a message to all
@@ -1229,6 +1252,59 @@ impl ServerEvent for DestroyEvent {
                 .lend_join()
                 .get(ev.entity, &data.entities)
             {
+                // Plain-language death line for the death screen and chat.
+                let killer_name = ev
+                    .cause
+                    .by
+                    .and_then(|by| data.id_maps.uid_entity(by.uid()))
+                    .and_then(|killer| {
+                        if data.players.contains(killer) {
+                            data.players.get(killer).map(|player| player.alias.clone())
+                        } else {
+                            data.stats
+                                .get(killer)
+                                .and_then(|stats| stats.name.as_plain().map(str::to_owned))
+                        }
+                    });
+                let attack_kind = match ev.cause.cause {
+                    Some(DamageSource::Attack(AttackSource::Melee)) => Some("melee"),
+                    Some(DamageSource::Attack(AttackSource::Projectile)) => Some("projectile"),
+                    Some(DamageSource::Attack(AttackSource::Beam)) => Some("beam"),
+                    Some(DamageSource::Attack(AttackSource::GroundShockwave))
+                    | Some(DamageSource::Attack(AttackSource::AirShockwave))
+                    | Some(DamageSource::Attack(AttackSource::UndodgeableShockwave)) => {
+                        Some("shockwave")
+                    },
+                    Some(DamageSource::Attack(AttackSource::Explosion)) => Some("explosion"),
+                    Some(DamageSource::Attack(AttackSource::Arc)) => Some("arc"),
+                    Some(DamageSource::Attack(AttackSource::Pool)) => Some("pool"),
+                    _ => None,
+                };
+                let source_tag = match ev.cause.cause {
+                    Some(DamageSource::Falling) => "falling",
+                    Some(DamageSource::Buff(_)) => "buff",
+                    Some(DamageSource::Attack(_)) => "attack",
+                    _ => "other",
+                };
+                let buff_name = match ev.cause.cause {
+                    Some(DamageSource::Buff(buff_kind)) => Some(format!("{buff_kind:?}")),
+                    _ => None,
+                };
+                let cause = common::overworld_guide::DeathCause::from_parts(
+                    source_tag,
+                    attack_kind,
+                    buff_name.as_deref(),
+                );
+                let line = common::overworld_guide::death_line(killer_name.as_deref(), &cause);
+                let _ = data
+                    .death_notices
+                    .insert(ev.entity, comp::DeathNotice(line.clone()));
+                if let Some(client) = data.clients.get(ev.entity) {
+                    client.send_fallible(ServerGeneral::server_msg(
+                        comp::ChatType::CommandInfo,
+                        comp::Content::Plain(line.clone()),
+                    ));
+                }
                 let kill_source = match (ev.cause.cause, ev.cause.by.map(|x| x.uid())) {
                     (Some(DamageSource::Attack(AttackSource::Melee)), Some(by)) => {
                         get_attacker_name(KillType::Melee, by)
@@ -1741,6 +1817,7 @@ impl ServerEvent for RespawnEvent {
         ReadStorage<'a, Hardcore>,
         ReadStorage<'a, comp::Waypoint>,
         Read<'a, Settings>,
+        ReadExpect<'a, crate::data_dir::DataDir>,
     );
 
     fn handle(
@@ -1757,18 +1834,24 @@ impl ServerEvent for RespawnEvent {
             hardcore,
             waypoints,
             settings,
+            data_dir,
         ): Self::SystemData<'_>,
     ) {
+        let saved_spawn = common::world_mode::load_world_spawn(&data_dir.path)
+            .pos
+            .map(|pos| Vec3::new(pos[0], pos[1], pos[2]));
         for RespawnEvent(entity) in events {
             // Hardcore characters and Hardcore worlds cannot respawn.
             if !hardcore.contains(entity)
                 && settings.gameplay.mode.allows_respawn()
                 && clients.contains(entity)
             {
-                let respawn_point = waypoints
-                    .get(entity)
-                    .map(|wp| wp.get_pos())
-                    .unwrap_or(spawn_point.0);
+                let respawn_point = saved_spawn.unwrap_or_else(|| {
+                    waypoints
+                        .get(entity)
+                        .map(|wp| wp.get_pos())
+                        .unwrap_or(spawn_point.0)
+                });
 
                 healths.get_mut(entity).map(|mut health| health.revive());
                 combos.get_mut(entity).map(|mut combo| combo.reset());

@@ -181,3 +181,24 @@ hud-creative-clone = Clone
 hud-creative-delete = Delete
 hud-needs = Hunger { $hunger } / Thirst { $thirst }
 hud-survival-goals = Early goals: gather wood, craft tools, eat and drink, build a shelter, set a waypoint.
+
+## Round 2 overworld features
+main-singleplayer-difficulty = Difficulty
+main-singleplayer-difficulty_hint = Peaceful has no hostile spawns. Hard raises damage and spawn rate.
+main-singleplayer-difficulty_hardcore = Hardcore ignores the difficulty setting and always plays at Hard.
+main-singleplayer-difficulty_peaceful = Peaceful
+main-singleplayer-difficulty_normal = Normal
+main-singleplayer-difficulty_hard = Hard
+hud-starter-guide = Starter goal { $step }/{ $total }: { $goal }
+hud-starter-goal-wood = Get wood (pick up or chop a log)
+hud-starter-goal-tool = Make a tool (craft or hold a tool)
+hud-starter-goal-town = Find a town
+hud-compass-guide = Nearest delve/nest: { $name }, { $distance } m { $direction }
+hud-map-spawn-distance = Spawn: { $distance } m { $direction}
+hud-map-delve-guide = Nearest delve/nest: { $name}, { $distance } m { $direction }
+hud-trader-title = Starter Trader
+hud-trader-sell = Sell junk for coins
+hud-trader-buy_tool = Buy steel pickaxe (18 coins)
+hud-trader-buy_food = Buy cooked fish (4 coins)
+hud-trader-repair = Repair worn tool (6 coins)
+hud-trader-coins_note = shown in chat after each trade

@@ -297,6 +297,9 @@ fn do_command(
         ServerChatCommand::Whitelist => handle_whitelist,
         ServerChatCommand::World => handle_world,
         ServerChatCommand::WorldMode => handle_world_mode,
+        ServerChatCommand::Difficulty => handle_difficulty,
+        ServerChatCommand::SetSpawn => handle_set_spawn,
+        ServerChatCommand::Trader => handle_trader,
         ServerChatCommand::SurvivalGoals => handle_survival_goals,
         ServerChatCommand::MakeVolume => handle_make_volume,
         ServerChatCommand::Location => handle_location,
@@ -724,6 +727,62 @@ fn handle_world_mode(
     Ok(())
 }
 
+fn handle_difficulty(
+    server: &mut Server,
+    client: EcsEntity,
+    _target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    use common::world_mode::{Difficulty, WorldMode};
+    let mode = server.settings().gameplay.mode;
+    if let Some(name) = args.first() {
+        let difficulty = Difficulty::from_key(name).ok_or_else(|| {
+            Content::Plain("Difficulty must be peaceful, normal or hard.".to_string())
+        })?;
+        let data_dir = server.data_dir();
+        let state = crate::world_mode::switch_difficulty(&data_dir.path, difficulty)
+            .ok_or_else(|| Content::Plain("This world cannot change difficulty.".to_string()))?;
+        server.settings_mut().gameplay.difficulty = state.difficulty;
+        let effective = common::world_mode::effective_difficulty(mode, state.difficulty);
+        let suffix = if mode.is_hardcore() {
+            " Hardcore always plays at Hard."
+        } else {
+            ""
+        };
+        server.notify_client(
+            client,
+            ServerGeneral::server_msg(
+                ChatType::CommandInfo,
+                Content::Plain(format!(
+                    "Difficulty is now {}.{suffix}",
+                    effective.label()
+                )),
+            ),
+        );
+    } else {
+        let effective = server.settings().gameplay.effective_difficulty();
+        let suffix = if mode.is_hardcore() {
+            " (Hardcore always uses Hard)"
+        } else {
+            ""
+        };
+        server.notify_client(
+            client,
+            ServerGeneral::server_msg(
+                ChatType::CommandInfo,
+                Content::Plain(format!(
+                    "Difficulty: {}.{} Use /difficulty <peaceful|normal|hard>.{suffix}",
+                    effective.label(),
+                    effective.description(),
+                )),
+            ),
+        );
+        let _ = WorldMode::ALL;
+    }
+    Ok(())
+}
+
 fn handle_survival_goals(
     server: &mut Server,
     client: EcsEntity,
@@ -736,10 +795,295 @@ fn handle_survival_goals(
         ServerGeneral::server_msg(
             ChatType::CommandInfo,
             Content::Plain(
-                "Early goals: gather wood, craft tools, eat and drink, build a shelter, set a waypoint."
+                "Starter goals: get wood, make a tool, find a town. Then sell junk and buy food from the starter trader."
                     .to_string(),
             ),
         ),
+    );
+    Ok(())
+}
+
+fn handle_set_spawn(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let pos = position(server, target, "target")?.0;
+    let near_bed = {
+        let terrain = server
+            .state
+            .ecs()
+            .read_resource::<common::terrain::TerrainGrid>();
+        let base = pos.map(|e| e.floor() as i32);
+        let mut found = false;
+        'search: for dx in -5..=5 {
+            for dy in -5..=5 {
+                for dz in -3..=3 {
+                    let block_pos = base + Vec3::new(dx, dy, dz);
+                    if let Ok(block) = terrain.get(block_pos)
+                        && let Some(sprite) = block.get_sprite()
+                        && matches!(
+                            sprite,
+                            SpriteKind::Bedroll
+                                | SpriteKind::BedrollSnow
+                                | SpriteKind::BedrollPirate
+                                |                             SpriteKind::BedWoodWoodlandHead
+                                | SpriteKind::BedWoodWoodlandMiddle
+                                | SpriteKind::BedWoodWoodlandTail
+                                | SpriteKind::BedCliffHead
+                                | SpriteKind::BedCliffMiddle
+                                | SpriteKind::BedCliffTail
+                                | SpriteKind::BedCoastalHead
+                                | SpriteKind::BedCoastalMiddle
+                                | SpriteKind::BedCoastalTail
+                        )
+                    {
+                        found = true;
+                        break 'search;
+                    }
+                }
+            }
+        }
+        found
+    };
+    let has_waystone = server
+        .state
+        .ecs()
+        .read_storage::<Inventory>()
+        .get(target)
+        .is_some_and(|inv| {
+            inv.slots_with_id().any(|(_, slot)| {
+                slot.as_ref().is_some_and(|item| {
+                    item.item_definition_id().itemdef_id()
+                        == Some(common::sky_caves::WAYSTONE_ITEM)
+                })
+            })
+        });
+    if !near_bed && !has_waystone {
+        return Err(Content::Plain(
+            "You must stand near a bed or carry a waystone to set your spawn.".to_string(),
+        ));
+    }
+    let data_dir = server.data_dir();
+    common::world_mode::save_world_spawn(&data_dir.path, common::world_mode::WorldSpawn {
+        pos: Some([pos.x, pos.y, pos.z]),
+    })
+    .map_err(|error| Content::Plain(format!("Could not save spawn point: {error}")))?;
+    server
+        .state
+        .ecs()
+        .write_storage::<comp::WorldSpawnPoint>()
+        .insert(target, comp::WorldSpawnPoint(Some(pos)))
+        .ok();
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(
+                "Spawn point set. You will return here when you die.".to_string(),
+            ),
+        ),
+    );
+    Ok(())
+}
+
+fn trader_inventory_coins(inventory: &Inventory) -> u32 {
+    inventory
+        .slots_with_id()
+        .filter_map(|(_, slot)| slot.as_ref())
+        .filter(|item| {
+            item.item_definition_id().itemdef_id() == Some(common::trader::COIN_ITEM)
+        })
+        .map(|item| item.amount())
+        .sum()
+}
+
+fn trader_take_coins(
+    inventory: &mut Inventory,
+    amount: u32,
+    ability_map: &AbilityMap,
+    msm: &MaterialStatManifest,
+) -> bool {
+    if trader_inventory_coins(inventory) < amount {
+        return false;
+    }
+    let mut left = amount;
+    let slots = inventory
+        .slots_with_id()
+        .filter_map(|(slot, item)| {
+            item.as_ref()
+                .filter(|item| {
+                    item.item_definition_id().itemdef_id() == Some(common::trader::COIN_ITEM)
+                })
+                .map(|item| (slot, item.amount()))
+        })
+        .collect::<Vec<_>>();
+    for (slot, have) in slots {
+        if left == 0 {
+            break;
+        }
+        let take = have.min(left);
+        if let Some(nz) = std::num::NonZeroU32::new(take) {
+            inventory.take_amount(slot, nz, ability_map, msm);
+            left -= take;
+        }
+    }
+    left == 0
+}
+
+fn handle_trader(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    use common::trader;
+    let action = args
+        .iter()
+        .map(|arg| arg.to_ascii_lowercase())
+        .collect::<Vec<_>>();
+    let action = match action.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] => "prices".to_string(),
+        ["prices"] => "prices".to_string(),
+        ["sell"] => "sell".to_string(),
+        ["buy", "tool"] | ["buy_tool"] => "buy_tool".to_string(),
+        ["buy", "food"] | ["buy_food"] => "buy_food".to_string(),
+        ["repair"] => "repair".to_string(),
+        _ => {
+            return Err(Content::Plain(
+                "Usage: /trader <prices|sell|buy tool|buy food|repair>".to_string(),
+            ));
+        },
+    };
+
+    let pos = position(server, target, "target")?.0;
+    let trader_pos = server.state.ecs().read_resource::<crate::SpawnPoint>().0;
+    if pos.distance(trader_pos) > trader::RANGE + 12.0 {
+        return Err(Content::Plain(
+            "The starter trader is in the first town. Walk closer and try again.".to_string(),
+        ));
+    }
+
+    if action == "prices" {
+        for line in trader::price_lines() {
+            server.notify_client(
+                client,
+                ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(line)),
+            );
+        }
+        return Ok(());
+    }
+
+    let message = {
+    let ecs = server.state.ecs();
+    let ability_map = (*ecs.read_resource::<AbilityMap>()).clone();
+    let msm = (*ecs.read_resource::<MaterialStatManifest>()).clone();
+    let mut inventories = ecs.write_storage::<Inventory>();
+    let Some(mut inventory) = inventories.get_mut(target) else {
+        return Err(Content::Plain("You have no inventory.".to_string()));
+    };
+    let coins = trader_inventory_coins(&inventory);
+
+    let message = match action.as_str() {
+        "sell" => {
+            let mut sold = 0u32;
+            let mut gained = 0u32;
+            let junk_slots = inventory
+                .slots_with_id()
+                .filter_map(|(slot, slot_item)| {
+                    let item = slot_item.as_ref()?;
+                    let id = item.item_definition_id().itemdef_id()?.to_owned();
+                    trader::junk_price(&id).map(|price| (slot, price, item.amount()))
+                })
+                .collect::<Vec<_>>();
+            for (slot, price, amount) in junk_slots {
+                if let Some(nz) = std::num::NonZeroU32::new(amount) {
+                    inventory.take_amount(slot, nz, &ability_map, &msm);
+                    sold += amount;
+                    gained += price * amount;
+                }
+            }
+            if sold == 0 {
+                return Err(Content::Plain(
+                    "You have no junk the trader wants (twigs, stones, rock, hide, leather strips)."
+                        .to_string(),
+                ));
+            }
+            let mut coin_item = Item::new_from_asset(trader::COIN_ITEM)
+                .map_err(|_| Content::Plain("Coin item is missing.".to_string()))?;
+            let _ = coin_item.set_amount(gained);
+            if inventory.push(coin_item).is_err() {
+                return Err(Content::Plain("Your inventory is full.".to_string()));
+            }
+            format!("Sold {sold} junk for {gained} coins.")
+        },
+        "buy_tool" | "buy_food" => {
+            let (item_id, name, price) = if action == "buy_tool" {
+                (trader::TOOL_ITEM, trader::TOOL_NAME, trader::TOOL_PRICE)
+            } else {
+                (trader::FOOD_ITEM, trader::FOOD_NAME, trader::FOOD_PRICE)
+            };
+            if !trader_take_coins(&mut inventory, price, &ability_map, &msm) {
+                return Err(Content::Plain(trader::cannot_afford_line(price, coins)));
+            }
+            let mut item = Item::new_from_asset(item_id)
+                .map_err(|_| Content::Plain(format!("The trader is out of {name}.")))?;
+            let _ = item.set_amount(1);
+            if inventory.push(item).is_err() {
+                // Return the coins if the item does not fit.
+                let mut refund = Item::new_from_asset(trader::COIN_ITEM)
+                    .map_err(|_| Content::Plain("Coin item is missing.".to_string()))?;
+                let _ = refund.set_amount(price);
+                let _ = inventory.push(refund);
+                return Err(Content::Plain("Your inventory is full.".to_string()));
+            }
+            format!("Bought {name} for {price} coins.")
+        },
+        "repair" => {
+            let worn = inventory
+                .slots_with_id()
+                .find_map(|(slot, slot_item)| {
+                    let item = slot_item.as_ref()?;
+                    (item.has_durability() && item.durability_lost().unwrap_or(0) > 0)
+                        .then_some((slot, item.durability_lost().unwrap_or(0)))
+                });
+            let Some((slot, lost)) = worn else {
+                return Err(Content::Plain(
+                    "You have no worn tool or gear to repair.".to_string(),
+                ));
+            };
+            if !trader_take_coins(&mut inventory, trader::REPAIR_PRICE, &ability_map, &msm) {
+                return Err(Content::Plain(trader::cannot_afford_line(
+                    trader::REPAIR_PRICE,
+                    coins,
+                )));
+            }
+            inventory.repair_item_at_slot(Slot::Inventory(slot), &ability_map, &msm);
+            format!(
+                "Repaired your worn item ({lost} durability lost) for {} coins.",
+                trader::REPAIR_PRICE
+            )
+        },
+        _ => "prices".to_string(),
+    };
+    message
+    };
+
+    {
+        let mut inventory_update_buffers = server
+        .state
+        .ecs_mut()
+        .write_storage::<comp::InventoryUpdateBuffer>();
+        if let Some(buf) = inventory_update_buffers.get_mut(target) {
+            buf.push(comp::InventoryUpdateEvent::Given);
+        }
+    }
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(ChatType::CommandInfo, Content::Plain(message)),
     );
     Ok(())
 }

@@ -13,8 +13,11 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use specs::{Component, DerefFlaggedStorage, NullStorage, VecStorage};
+use vek::Vec3;
 
 pub const MODE_STATE_FILENAME: &str = "world_mode.json";
+pub const SPAWN_FILENAME: &str = "world_spawn.json";
+pub const TRADER_RANGE: f32 = 40.0;
 
 /// Seconds of play at full bar before hunger reaches zero (40 minutes).
 pub const HUNGER_DRAIN_PER_SEC: f32 = 100.0 / (40.0 * 60.0);
@@ -150,12 +153,87 @@ impl std::fmt::Display for WorldMode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(self.label()) }
 }
 
+/// Per-world difficulty, separate from the world mode. Hardcore ignores this
+/// setting and always plays at Hard.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Difficulty {
+    Peaceful,
+    #[default]
+    Normal,
+    Hard,
+}
+
+impl Difficulty {
+    pub const ALL: [Difficulty; 3] = [Difficulty::Peaceful, Difficulty::Normal, Difficulty::Hard];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Difficulty::Peaceful => "peaceful",
+            Difficulty::Normal => "normal",
+            Difficulty::Hard => "hard",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key.trim().to_ascii_lowercase().as_str() {
+            "peaceful" => Some(Difficulty::Peaceful),
+            "normal" => Some(Difficulty::Normal),
+            "hard" => Some(Difficulty::Hard),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Difficulty::Peaceful => "Peaceful",
+            Difficulty::Normal => "Normal",
+            Difficulty::Hard => "Hard",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Difficulty::Peaceful => "No hostile spawns and no damage from hostile creatures.",
+            Difficulty::Normal => "The standard world. Hostile creatures spawn as usual.",
+            Difficulty::Hard => "Hostile creatures are more common and deal 50% more damage.",
+        }
+    }
+
+    /// True when hostile creatures may spawn. Peaceful blocks them.
+    pub fn allows_hostile_spawns(self) -> bool { !matches!(self, Difficulty::Peaceful) }
+
+    /// Multiplier for damage from hostile creatures to players.
+    pub fn hostile_damage_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Peaceful => 0.0,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 1.5,
+        }
+    }
+
+    /// Multiplier for hostile spawn rate. Peaceful blocks spawns entirely.
+    pub fn hostile_spawn_multiplier(self) -> f32 {
+        match self {
+            Difficulty::Peaceful => 0.0,
+            Difficulty::Normal => 1.0,
+            Difficulty::Hard => 1.5,
+        }
+    }
+}
+
+impl std::fmt::Display for Difficulty {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(self.label()) }
+}
+
 /// Live state of one world, saved next to `meta.ron`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorldModeState {
     pub mode: WorldMode,
     /// True after a death in a Hardcore world. Dead worlds are read-only.
     pub dead: bool,
+    /// Difficulty setting. Hardcore ignores it and always plays at Hard.
+    #[serde(default)]
+    pub difficulty: Difficulty,
 }
 
 impl Default for WorldModeState {
@@ -163,14 +241,51 @@ impl Default for WorldModeState {
         Self {
             mode: WorldMode::Survival,
             dead: false,
+            difficulty: Difficulty::Normal,
         }
     }
 }
 
 impl WorldModeState {
-    pub fn new(mode: WorldMode) -> Self { Self { mode, dead: false } }
+    pub fn new(mode: WorldMode) -> Self {
+        Self {
+            mode,
+            dead: false,
+            difficulty: Difficulty::Normal,
+        }
+    }
 
     pub fn is_locked(&self) -> bool { self.mode.is_hardcore() && self.dead }
+
+    /// Difficulty that actually applies: Hardcore always uses Hard.
+    pub fn effective_difficulty(&self) -> Difficulty {
+        if self.mode.is_hardcore() {
+            Difficulty::Hard
+        } else {
+            self.difficulty
+        }
+    }
+}
+
+/// Effective difficulty for a mode and saved difficulty setting.
+pub fn effective_difficulty(mode: WorldMode, setting: Difficulty) -> Difficulty {
+    if mode.is_hardcore() {
+        Difficulty::Hard
+    } else {
+        setting
+    }
+}
+
+/// Change the saved difficulty on disk. Hardcore ignores the setting but the
+/// value can still be stored for a later mode switch; a dead world is locked.
+pub fn set_world_difficulty(world_dir: &Path, difficulty: Difficulty) -> Option<WorldModeState> {
+    let mut state = load_mode_state(world_dir).unwrap_or_default();
+    if state.is_locked() {
+        return None;
+    }
+    state.difficulty = difficulty;
+    save_mode_state(world_dir, &state).ok()?;
+    Some(state)
 }
 
 pub fn mode_state_path(world_dir: &Path) -> PathBuf { world_dir.join(MODE_STATE_FILENAME) }
@@ -230,8 +345,34 @@ pub fn switch_world_mode(world_dir: &Path, new_mode: WorldMode) -> Option<WorldM
         return None;
     }
     state.mode = new_mode;
+    // Leaving Hardcore keeps the valid stored difficulty (Hard does not lock it).
     save_mode_state(world_dir, &state).ok()?;
     Some(state)
+}
+
+/// Saved player spawn point for a world. One per world.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorldSpawn {
+    pub pos: Option<[f32; 3]>,
+}
+
+pub fn spawn_path(world_dir: &Path) -> PathBuf { world_dir.join(SPAWN_FILENAME) }
+
+pub fn load_world_spawn(world_dir: &Path) -> WorldSpawn {
+    fs::read_to_string(spawn_path(world_dir))
+        .ok()
+        .and_then(|text| serde_json::from_str::<WorldSpawn>(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_world_spawn(world_dir: &Path, spawn: WorldSpawn) -> io::Result<()> {
+    fs::create_dir_all(world_dir)?;
+    let path = spawn_path(world_dir);
+    let tmp = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(&spawn)
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    fs::write(&tmp, text)?;
+    fs::rename(tmp, path)
 }
 
 /// Runtime component synced to the client so the HUD can show mode controls.
@@ -309,6 +450,30 @@ impl Component for CanFly {
     type Storage = DerefFlaggedStorage<Self, NullStorage<Self>>;
 }
 
+/// Player's saved spawn point, synced to the client for the map and deaths.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorldSpawnPoint(pub Option<Vec3<f32>>);
+
+impl Component for WorldSpawnPoint {
+    type Storage = DerefFlaggedStorage<Self, VecStorage<Self>>;
+}
+
+/// True when the player stands near the starter trader in the first town.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraderNear(pub bool);
+
+impl Component for TraderNear {
+    type Storage = DerefFlaggedStorage<Self, VecStorage<Self>>;
+}
+
+/// Plain-language death line, shown on the death screen and in chat.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeathNotice(pub String);
+
+impl Component for DeathNotice {
+    type Storage = DerefFlaggedStorage<Self, VecStorage<Self>>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,6 +533,36 @@ mod tests {
         assert_eq!(reloaded.mode, WorldMode::Survival);
         assert!(!reloaded.dead);
         assert_eq!(switch_world_mode(&dir, WorldMode::Creative).unwrap().mode, WorldMode::Creative);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn difficulty_keys_and_hardcore_override() {
+        for difficulty in Difficulty::ALL {
+            assert_eq!(Difficulty::from_key(difficulty.key()), Some(difficulty));
+        }
+        assert_eq!(Difficulty::from_key("nope"), None);
+        assert_eq!(effective_difficulty(WorldMode::Hardcore, Difficulty::Peaceful), Difficulty::Hard);
+        assert_eq!(effective_difficulty(WorldMode::Survival, Difficulty::Peaceful), Difficulty::Peaceful);
+        assert_eq!(Difficulty::Peaceful.hostile_spawn_multiplier(), 0.0);
+        assert!(Difficulty::Hard.hostile_damage_multiplier() > Difficulty::Normal.hostile_damage_multiplier());
+        let dir = temp_dir("difficulty");
+        load_or_init_mode_state(&dir, WorldMode::Survival);
+        let state = set_world_difficulty(&dir, Difficulty::Hard).unwrap();
+        assert_eq!(state.difficulty, Difficulty::Hard);
+        assert_eq!(load_mode_state(&dir).unwrap().difficulty, Difficulty::Hard);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn world_spawn_is_saved_and_loaded() {
+        let dir = temp_dir("spawn");
+        assert_eq!(load_world_spawn(&dir).pos, None);
+        save_world_spawn(&dir, WorldSpawn {
+            pos: Some([1.0, 2.0, 3.0]),
+        })
+        .unwrap();
+        assert_eq!(load_world_spawn(&dir).pos, Some([1.0, 2.0, 3.0]));
         let _ = fs::remove_dir_all(dir);
     }
 

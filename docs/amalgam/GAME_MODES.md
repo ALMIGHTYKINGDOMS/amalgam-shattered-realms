@@ -259,13 +259,76 @@ Each gap is grounded in the real 0.1.1 code; sizes are rough effort (small: days
 
 ---
 
-## 7. Test coverage added by this branch
+## 7. Round 2 overworld features (same branch)
+
+These six features are overworld-only and work with the same mode model. Shared rules live in `common/src/overworld_guide.rs`, `common/src/trader.rs` and `common/src/world_mode.rs`.
+
+### 7.1 Survival starter guide (HUD)
+
+- Three goals shown one at a time, in order: **Get wood** (pick up or chop a log; item id matches log/wood/twigs/branch/stick), **Make a tool** (hold a real `ItemKind::Tool`), **Find a town** (`client.current_site()` is a Settlement).
+- The HUD checks every 0.25 s, ticks the current goal when done and advances to the next; after all three the guide is gone.
+- It is never shown in Creative (`ActiveWorldMode` check) and does not advance while Creative.
+
+### 7.2 Death line
+
+- `common::overworld_guide::death_line` formats the killer name and damage type in plain words, for example `Killed by a wolf (melee)` or `Fell from a height`; unknown causes fall back to `Died`.
+- `server/src/events/entity_manipulation.rs` (`DestroyEvent`) builds the line from the real `DamageSource` and attacker stats/alias, stores it in the synced `DeathNotice` component on the player and sends the same line to the player in chat.
+- `voxygen/src/hud/skillbar.rs` shows the line on the death screen (fallback `Died`).
+- Unit test: `common::overworld_guide::tests::death_line_names_killer_and_type`.
+
+### 7.3 Difficulty setting (Peaceful, Normal, Hard)
+
+- `Difficulty` lives in `common/src/world_mode.rs`; `WorldModeState.difficulty` is saved in `world_mode.json` and `meta.ron` V3. World list shows `[Mode | Difficulty]`.
+- **Peaceful:** hostile spawns (Enemy and Wild) are removed in `handle_create_npc`; damage from Enemy/Wild attackers is dropped for players in `HealthChangeEvent`.
+- **Normal:** unchanged.
+- **Hard:** hostile damage to players x1.5; extra wolf spawns near players at about 0.06 per second per player (`server/src/sys/overworld.rs`).
+- **Hardcore ignores the setting:** `effective_difficulty` always returns Hard for Hardcore.
+- Changed in the world-select mode settings panel (three buttons, saved through `set_world_difficulty`) or with `/difficulty <peaceful|normal|hard>` (Admin role; singleplayer player is admin).
+
+### 7.4 Early coins and the starter trader
+
+- Constants and prices: `common/src/trader.rs`. The starter trader is spawned once at the first-town `SpawnPoint` in `server/src/sys/overworld.rs` using the real `common.entity.village.merchant` config. `TraderNear` is synced within 40 blocks.
+- Trade commands/buttons use real `common.items.utility.coins`:
+  - **Sell junk:** twigs 1, stones 1, rock 1, animal hide 3, leather strips 4 coins each.
+  - **Buy tool:** steel pickaxe for 18 coins.
+  - **Buy food:** cooked fish for 4 coins.
+  - **Repair:** full repair of one worn item with durability for 6 coins (`Inventory::repair_item_at_slot`).
+- The HUD trade page (`voxygen/src/hud/trader.rs`) opens when the player is near the trader and shows the prices and buttons; each button sends `/trader ...`. If the player cannot pay, no coins are taken and chat shows a clear line from `cannot_afford_line`, e.g. `You need 18 coins for that, but you have 3.`
+- Works with `/trader <prices|sell|buy tool|buy food|repair>` and checks the player is within range of the first town.
+
+### 7.5 Spawn point (bed or waystone)
+
+- One saved spawn per world in `world_spawn.json` (`WorldSpawn { pos: Option<[f32;3]> }`), synced as `WorldSpawnPoint`.
+- `/set_spawn` succeeds when the player stands within 5 blocks of a bed sprite (bedrolls, woodland beds, cliff beds, coastal beds) or carries the waystone item `common.items.utility.waystone`. Otherwise it returns: `You must stand near a bed or carry a waystone to set your spawn.`
+- On death `RespawnEvent` prefers the saved world spawn, then the player's waypoint, then the first-town spawn. `/respawn` still uses the waypoint.
+- The map shows `Spawn: N m direction`.
+
+### 7.6 First dungeon marker (map and compass)
+
+- `nearest_delve_or_nest` and `guide_marker_line` in `common/src/overworld_guide.rs` pick the nearest delve/nest marker (Delve, Cave, Gnarling, Adlet, Haniwa, ChapelSite, Terracotta, DwarvenMine, Cultist, Sahagin, VampireCastle, Myrmidon) to the saved spawn (or the player position if no spawn is set).
+- The map shows `Nearest delve/nest: <name>, N m <direction>`; the HUD compass line (`hud-compass-guide`, top-left of the HUD) shows the same name, distance and direction in all three modes.
+
+### 7.7 Round 2 commands and tests
+
+- New commands: `/difficulty [peaceful|normal|hard]`, `/set_spawn`, `/trader [prices|sell|buy tool|buy food|repair]`.
+- Tests: `death_line_names_killer_and_type`, `starter_goals_are_three_and_ordered`, `nearest_delve_is_found_and_direction_named` in `veloren-common`; `difficulty_keys_and_hardcore_override`, `world_spawn_is_saved_and_loaded` in `world_mode` tests; `junk_prices_are_sane`, `cannot_afford_line_is_clear` in `common::trader`; command list sorted test still covers the new keywords.
+
+### 7.8 Round 2 not verified without a window
+
+- HUD layout of the starter guide, compass line, death line and trader page was compiled only; positions may need tuning after a visual check.
+- The starter trader spawn, auto-opening trade page, real wolf spawns on Hard and Peaceful spawn removal were not played in a live game.
+- Bed proximity detection and waystone item carry were not tested in a played world.
+- Map text layout for spawn distance and delve guide was not viewed.
+
+---
+
+## 8. Test coverage added by this branch
 
 - `common::world_mode::tests`: mode key round trip; Hardcore death saved and still locked after reload (and second death is a no-op, dead world cannot switch mode); Survival is not marked dead after a death and can switch to Creative; needs decay/rest/heal numbers including Hardcore and Creative multipliers. (4 tests in `veloren-common`.)
 - `server::world_mode::tests`: Hardcore world record+reload lock; Survival not dead; needs store round trip. (3 tests in `veloren-server`.)
 - Existing `common::cmd` sorted-command tests cover the new command keywords and argument specs.
 
-## 8. Not verified without a live client
+## 9. Not verified without a live client
 
 - In-game look and layout of the new world-select mode panel, Hardcore confirmation overlay, Creative palette, pause-menu buttons and hunger/thirst text were checked only by compilation, not visually.
 - Creative flight input mapping on a real keyboard (whether the default SwimUp/SwimDown keys are comfortable alongside Jump) was not played.

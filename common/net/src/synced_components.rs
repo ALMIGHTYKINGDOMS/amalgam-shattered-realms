@@ -25,6 +25,9 @@ macro_rules! synced_components {
             active_world_mode: ActiveWorldMode,
             survival_needs: SurvivalNeeds,
             can_fly: CanFly,
+            world_spawn_point: WorldSpawnPoint,
+            trader_near: TraderNear,
+            death_notice: DeathNotice,
             stats: Stats,
             buffs: Buffs,
             auras: Auras,
@@ -148,6 +151,18 @@ impl NetSync for SurvivalNeeds {
 
 impl NetSync for CanFly {
     const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
+}
+
+impl NetSync for WorldSpawnPoint {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for TraderNear {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for DeathNotice {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
 }
 
 impl NetSync for Outfit {

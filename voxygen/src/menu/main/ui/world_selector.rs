@@ -1,5 +1,5 @@
 use common::resources::MapKind;
-use common::world_mode::WorldMode;
+use common::world_mode::{Difficulty, WorldMode};
 use i18n::Localization;
 use iced::{
     Align, Button, Column, Container, Length, Row, Scrollable, Slider, Space, Text, TextInput,
@@ -65,6 +65,9 @@ pub struct Screen {
     mode_survival: button::State,
     mode_creative: button::State,
     mode_hardcore: button::State,
+    diff_peaceful: button::State,
+    diff_normal: button::State,
+    diff_hard: button::State,
 
     pub confirmation: Option<Confirmation>,
 }
@@ -109,10 +112,21 @@ impl Screen {
                     WorldMode::Creative => "main-singleplayer-mode_creative",
                     WorldMode::Hardcore => "main-singleplayer-mode_hardcore",
                 };
+                let effective_difficulty = if world.mode.is_hardcore() {
+                    Difficulty::Hard
+                } else {
+                    world.difficulty
+                };
+                let difficulty_key = match effective_difficulty {
+                    Difficulty::Peaceful => "main-singleplayer-difficulty_peaceful",
+                    Difficulty::Normal => "main-singleplayer-difficulty_normal",
+                    Difficulty::Hard => "main-singleplayer-difficulty_hard",
+                };
                 let mut label = format!(
-                    "{}  [{}]",
+                    "{}  [{} | {}]",
                     world.name,
-                    i18n.get_msg(mode_key)
+                    i18n.get_msg(mode_key),
+                    i18n.get_msg(difficulty_key),
                 );
                 if world.dead {
                     label.push_str("  [");
@@ -326,6 +340,61 @@ impl Screen {
                         "main-singleplayer-mode_hardcore",
                         world.mode == WorldMode::Hardcore,
                         hardcore_msg
+                    ),
+                ])
+                .spacing(4)
+                .width(Length::Units(280))
+                .into(),
+            );
+
+            // Difficulty setting (Hardcore ignores it and always plays at Hard).
+            let effective_difficulty = if world.mode.is_hardcore() {
+                Difficulty::Hard
+            } else {
+                world.difficulty
+            };
+            gen_content.push(
+                Text::new(i18n.get_msg("main-singleplayer-difficulty"))
+                    .size(SLIDER_TEXT_SIZE)
+                    .horizontal_alignment(iced::HorizontalAlignment::Center)
+                    .into(),
+            );
+            gen_content.push(
+                Text::new(i18n.get_msg(if world.mode.is_hardcore() {
+                    "main-singleplayer-difficulty_hardcore"
+                } else {
+                    "main-singleplayer-difficulty_hint"
+                }))
+                .size(fonts.cyri.scale(13))
+                .horizontal_alignment(iced::HorizontalAlignment::Center)
+                .into(),
+            );
+            let diff_locked = world.dead;
+            let diff_peaceful_msg = (!diff_locked && world.difficulty != Difficulty::Peaceful)
+                .then(|| message(WorldChange::Difficulty(Difficulty::Peaceful)));
+            let diff_normal_msg = (!diff_locked && world.difficulty != Difficulty::Normal)
+                .then(|| message(WorldChange::Difficulty(Difficulty::Normal)));
+            let diff_hard_msg = (!diff_locked && world.difficulty != Difficulty::Hard)
+                .then(|| message(WorldChange::Difficulty(Difficulty::Hard)));
+            gen_content.push(
+                Row::with_children(vec![
+                    mode_button!(
+                        &mut self.diff_peaceful,
+                        "main-singleplayer-difficulty_peaceful",
+                        effective_difficulty == Difficulty::Peaceful,
+                        diff_peaceful_msg
+                    ),
+                    mode_button!(
+                        &mut self.diff_normal,
+                        "main-singleplayer-difficulty_normal",
+                        effective_difficulty == Difficulty::Normal,
+                        diff_normal_msg
+                    ),
+                    mode_button!(
+                        &mut self.diff_hard,
+                        "main-singleplayer-difficulty_hard",
+                        effective_difficulty == Difficulty::Hard,
+                        diff_hard_msg
                     ),
                 ])
                 .spacing(4)

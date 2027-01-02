@@ -16,6 +16,7 @@ mod class_tree;
 mod crafting;
 mod diary;
 mod creative;
+mod trader;
 mod esc_menu;
 mod group;
 mod hotbar;
@@ -68,6 +69,7 @@ use class_tree::ClassTree;
 use crafting::Crafting;
 use diary::{Diary, SelectedSkillTree};
 use creative::CreativePalette;
+use trader::TraderPage;
 use esc_menu::EscMenu;
 use group::Group;
 use img_ids::Imgs;
@@ -369,6 +371,9 @@ widget_ids! {
         buffs,
         esc_menu,
         creative_palette,
+        trader_page,
+        compass_text,
+        guide_text,
         needs_text,
         pause_overlay,
         social_window,
@@ -1054,6 +1059,7 @@ pub struct Show {
     group_menu: bool,
     esc_menu: bool,
     creative_palette: bool,
+    trader_page: bool,
     open_windows: Windows,
     map: bool,
     ingame: bool,
@@ -1108,6 +1114,7 @@ impl Show {
             group_menu: false,
             esc_menu: false,
             creative_palette: false,
+            trader_page: false,
             open_windows: Windows::None,
             map: false,
             ingame: true,
@@ -1609,6 +1616,9 @@ pub struct Hud {
     clear_chat: bool,
     current_dialogue: Option<(EcsEntity, Instant, rtsim::Dialogue<true>)>,
     extra_markers: Vec<map::ExtraMarker>,
+    starter_goal: usize,
+    starter_tick: f32,
+    trader_was_near: bool,
     class_tree_selected: usize,
     class_choice_selected: usize,
     race_choice_selected: usize,
@@ -1763,6 +1773,9 @@ impl Hud {
             clear_chat: false,
             current_dialogue: None,
             extra_markers: Vec::new(),
+            starter_goal: 0,
+            starter_tick: 0.0,
+            trader_was_near: false,
             class_tree_selected: 0,
             class_choice_selected: 0,
             race_choice_selected: 0,
@@ -5343,6 +5356,135 @@ impl Hud {
                 }
             } else {
                 self.show.creative_palette = false;
+            }
+        }
+
+        // Starter trader page and the "near trader" flag.
+        let trader_near = client
+            .current::<comp::TraderNear>()
+            .is_some_and(|near| near.0);
+        if trader_near && !self.trader_was_near {
+            self.show.trader_page = true;
+        }
+        if !trader_near {
+            self.show.trader_page = false;
+        }
+        self.trader_was_near = trader_near;
+        if self.show.trader_page && trader_near {
+            for event in TraderPage::new(&self.imgs, &self.fonts, i18n)
+                .set(self.ids.trader_page, ui_widgets)
+            {
+                match event {
+                    trader::Event::Command(name, args) => {
+                        events.push(Event::SendCommand(name, args));
+                    },
+                    trader::Event::Close => {
+                        self.show.trader_page = false;
+                    },
+                }
+            }
+        }
+
+        // Survival starter guide: three goals one at a time. Never shown in Creative.
+        if let Some(mode) = active_mode
+            && !mode.is_creative()
+        {
+            self.starter_tick -= dt.as_secs_f32();
+            if self.starter_tick <= 0.0 {
+                self.starter_tick = 0.25;
+                if self.starter_goal < 3 {
+                    let complete = match self.starter_goal {
+                        0 => client
+                            .current::<comp::Inventory>()
+                            .is_some_and(|inv| {
+                                inv.slots().any(|slot| {
+                                    slot.as_ref().is_some_and(|item| {
+                                        item.item_definition_id()
+                                            .itemdef_id()
+                                            .is_some_and(common::overworld_guide::is_wood_item)
+                                    })
+                                })
+                            }),
+                        1 => client
+                            .current::<comp::Inventory>()
+                            .is_some_and(|inv| {
+                                inv.slots().any(|slot| {
+                                    slot.as_ref().is_some_and(|item| {
+                                        matches!(
+                                            item.kind().as_ref(),
+                                            comp::inventory::item::ItemKind::Tool(_)
+                                        )
+                                    })
+                                })
+                            }),
+                        2 => matches!(
+                            client.current_site(),
+                            common::terrain::site::SiteKindMeta::Settlement(_)
+                        ),
+                        _ => false,
+                    };
+                    if complete {
+                        self.starter_goal += 1;
+                    }
+                }
+            }
+            if self.starter_goal < 3 {
+                let goal_key = match self.starter_goal {
+                    0 => "hud-starter-goal-wood",
+                    1 => "hud-starter-goal-tool",
+                    _ => "hud-starter-goal-town",
+                };
+                let text = i18n
+                    .get_msg_ctx(
+                        "hud-starter-guide",
+                        &i18n::fluent_args! {
+                            "step" => self.starter_goal + 1,
+                            "total" => 3,
+                            "goal" => i18n.get_msg(goal_key),
+                        },
+                    )
+                    .to_string();
+                Text::new(&text)
+                    .color(TEXT_COLOR)
+                    .bottom_left_with_margins_on(ui_widgets.window, 160.0, 20.0)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(16))
+                    .set(self.ids.guide_text, ui_widgets);
+            }
+        }
+
+        // Compass guide: nearest delve or nest to the spawn, in all modes.
+        {
+            let saved_spawn = client
+                .current::<comp::WorldSpawnPoint>()
+                .and_then(|spawn| spawn.0);
+            let origin = saved_spawn
+                .map(|spawn| spawn.xy())
+                .or_else(|| {
+                    client
+                        .current::<comp::Pos>()
+                        .map(|pos| pos.0.xy())
+                });
+            if let Some(origin) = origin
+                && let Some((name, dist, direction)) =
+                    common::overworld_guide::guide_marker_line(client.markers(), origin)
+            {
+                let text = i18n
+                    .get_msg_ctx(
+                        "hud-compass-guide",
+                        &i18n::fluent_args! {
+                            "name" => name,
+                            "distance" => format!("{:.0}", dist),
+                            "direction" => direction,
+                        },
+                    )
+                    .to_string();
+                Text::new(&text)
+                    .color(TEXT_COLOR)
+                    .top_left_with_margins_on(ui_widgets.window, 18.0, 150.0)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(15))
+                    .set(self.ids.compass_text, ui_widgets);
             }
         }
 

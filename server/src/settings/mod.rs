@@ -115,6 +115,9 @@ pub struct GameplaySettings {
     /// network servers default to Survival.
     #[serde(default)]
     pub mode: common::world_mode::WorldMode,
+    /// Per-world difficulty setting. Hardcore ignores it and uses Hard.
+    #[serde(default)]
+    pub difficulty: common::world_mode::Difficulty,
 }
 
 impl Default for GameplaySettings {
@@ -125,7 +128,15 @@ impl Default for GameplaySettings {
             player_edit_policy: PlayerEditPolicy::default(),
             player_edit_limits: PlayerEditLimits::default(),
             mode: common::world_mode::WorldMode::default(),
+            difficulty: common::world_mode::Difficulty::default(),
         }
+    }
+}
+
+impl GameplaySettings {
+    /// Difficulty that actually applies for the active mode.
+    pub fn effective_difficulty(&self) -> common::world_mode::Difficulty {
+        common::world_mode::effective_difficulty(self.mode, self.difficulty)
     }
 }
 
@@ -374,6 +385,7 @@ impl Settings {
         // The world's saved mode is the source of truth for singleplayer.
         if let Some(state) = common::world_mode::load_mode_state(path) {
             settings.gameplay.mode = state.mode;
+            settings.gameplay.difficulty = state.difficulty;
         }
         settings
     }

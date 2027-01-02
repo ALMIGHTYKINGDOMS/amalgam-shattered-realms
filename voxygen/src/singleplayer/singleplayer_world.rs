@@ -7,7 +7,9 @@ use std::{
 use common::{
     assets::ASSETS_PATH,
     consts::DAY_LENGTH_DEFAULT,
-    world_mode::{WorldMode, WorldModeState, load_or_init_mode_state, save_mode_state},
+    world_mode::{
+        Difficulty, WorldMode, WorldModeState, load_or_init_mode_state, save_mode_state,
+    },
 };
 use serde::{Deserialize, Serialize};
 use server::{DEFAULT_WORLD_MAP, DEFAULT_WORLD_SEED, FileOpts, GenOpts};
@@ -23,6 +25,7 @@ pub struct SingleplayerWorld {
     pub map_path: PathBuf,
     pub mode: WorldMode,
     pub dead: bool,
+    pub difficulty: Difficulty,
 }
 
 impl SingleplayerWorld {
@@ -52,6 +55,7 @@ fn load_map(path: &Path) -> Option<SingleplayerWorld> {
     let state = load_or_init_mode_state(path, world.mode);
     world.mode = state.mode;
     world.dead = state.dead;
+    world.difficulty = state.difficulty;
     Some(world)
 }
 
@@ -64,6 +68,7 @@ fn write_world_meta(world: &SingleplayerWorld) {
     let _ = save_mode_state(path, &WorldModeState {
         mode: world.mode,
         dead: world.dead,
+        difficulty: world.difficulty,
     });
 
     match fs::File::create(path.join("meta.ron")) {
@@ -132,6 +137,7 @@ fn migrate_old_singleplayer(from: &Path, to: &Path) {
             map_path,
             mode: WorldMode::Survival,
             dead: false,
+            difficulty: Difficulty::Normal,
         });
     }
 }
@@ -255,6 +261,7 @@ impl SingleplayerWorlds {
             path,
             mode: WorldMode::Survival,
             dead: false,
+            difficulty: Difficulty::Normal,
         };
 
         write_world_meta(&new_world);
@@ -309,6 +316,7 @@ mod version {
                 map_path,
                 mode: WorldMode::Survival,
                 dead: false,
+                difficulty: Difficulty::Normal,
             }
         }
     }
@@ -350,6 +358,7 @@ mod version {
                 map_path,
                 mode: WorldMode::Survival,
                 dead: false,
+                difficulty: Difficulty::Normal,
             }
         }
     }
@@ -366,6 +375,8 @@ mod version {
         mode: WorldMode,
         #[serde(default)]
         dead: bool,
+        #[serde(default)]
+        difficulty: Difficulty,
     }
 
     impl V3 {
@@ -378,6 +389,7 @@ mod version {
                 day_length: world.day_length,
                 mode: world.mode,
                 dead: world.dead,
+                difficulty: world.difficulty,
             }
         }
     }
@@ -397,6 +409,7 @@ mod version {
                 map_path,
                 mode: self.mode,
                 dead: self.dead,
+                difficulty: self.difficulty,
             }
         }
     }

@@ -395,6 +395,7 @@ pub enum ServerChatCommand {
     DeleteLocation,
     DeleteStructure,
     DestroyTethers,
+    Difficulty,
     Dig,
     DisconnectAllPlayers,
     Dismount,
@@ -468,6 +469,7 @@ pub enum ServerChatCommand {
     ServerPhysics,
     SetBodyType,
     SetMotd,
+    SetSpawn,
     SetWaypoint,
     Ship,
     Site,
@@ -485,6 +487,7 @@ pub enum ServerChatCommand {
     TimeScale,
     Tp,
     Trade,
+    Trader,
     Trophy,
     Unban,
     UnbanIp,
@@ -705,6 +708,17 @@ impl ServerChatCommand {
             ServerChatCommand::DebugWays => cmd(
                 vec![Integer("x", 15000, Required), Integer("y", 15000, Required)],
                 Content::localized("command-debug_ways-desc"),
+                Some(Admin),
+            ),
+            ServerChatCommand::Difficulty => cmd(
+                vec![Enum(
+                    "difficulty",
+                    vec!["peaceful".to_string(), "normal".to_string(), "hard".to_string()],
+                    Optional,
+                )],
+                Content::Plain(
+                    "Show or change this world's difficulty (peaceful, normal, hard).".to_string(),
+                ),
                 Some(Admin),
             ),
             ServerChatCommand::DisconnectAllPlayers => cmd(
@@ -1151,6 +1165,13 @@ impl ServerChatCommand {
             ServerChatCommand::Version => {
                 cmd(vec![], Content::localized("command-version-desc"), None)
             },
+            ServerChatCommand::SetSpawn => cmd(
+                vec![],
+                Content::Plain(
+                    "Set your world spawn at a bed or while carrying a waystone".to_string(),
+                ),
+                None,
+            ),
             ServerChatCommand::SetWaypoint => cmd(
                 vec![],
                 Content::localized("command-set-waypoint-desc"),
@@ -1378,6 +1399,14 @@ impl ServerChatCommand {
                 Content::localized("command-trade-desc"),
                 None,
             ),
+            ServerChatCommand::Trader => cmd(
+                vec![Any("action", Optional)],
+                Content::Plain(
+                    "Trade with the starter trader: prices, sell, buy_tool, buy_food, repair"
+                        .to_string(),
+                ),
+                None,
+            ),
         }
     }
 
@@ -1519,6 +1548,9 @@ impl ServerChatCommand {
             ServerChatCommand::DestroyTethers => "destroy_tethers",
             ServerChatCommand::Mount => "mount",
             ServerChatCommand::Dismount => "dismount",
+            ServerChatCommand::Difficulty => "difficulty",
+            ServerChatCommand::SetSpawn => "set_spawn",
+            ServerChatCommand::Trader => "trader",
         }
     }
 

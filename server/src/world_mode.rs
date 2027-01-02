@@ -34,6 +34,14 @@ pub fn switch_mode(data_dir: &Path, mode: WorldMode) -> Option<WorldModeState> {
     world_mode::switch_world_mode(data_dir, mode)
 }
 
+/// Change the saved difficulty on disk and return the new state when accepted.
+pub fn switch_difficulty(
+    data_dir: &Path,
+    difficulty: common::world_mode::Difficulty,
+) -> Option<WorldModeState> {
+    world_mode::set_world_difficulty(data_dir, difficulty)
+}
+
 /// Hunger/thirst saved per player UUID, stored as JSON in the world folder.
 /// This avoids a database migration for a value the server alone owns.
 pub struct NeedsStore {

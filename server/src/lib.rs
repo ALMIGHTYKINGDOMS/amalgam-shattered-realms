@@ -389,6 +389,7 @@ impl Server {
             path: data_dir.to_owned(),
         });
         state.ecs_mut().insert(world_mode::NeedsStore::for_path(data_dir));
+        state.ecs_mut().insert(sys::overworld::StarterTraderState::default());
 
         state.ecs_mut().insert(Vec::<ChunkRequest>::new());
         state

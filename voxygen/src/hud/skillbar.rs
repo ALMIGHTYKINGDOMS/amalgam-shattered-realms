@@ -56,6 +56,8 @@ widget_ids! {
         death_message_2_bg,
         death_message_3,
         death_message_3_bg,
+        death_line_bg,
+        death_line_txt,
         // Skillbar
         panel_bg,
         frame,
@@ -472,6 +474,12 @@ impl<'a> Skillbar<'a> {
     fn show_death_message(&self, state: &State, ui: &mut UiCell) {
         let localized_strings = self.localized_strings;
         let hardcore = self.client.current::<Hardcore>().is_some();
+        let death_line = self
+            .client
+            .current::<common::comp::DeathNotice>()
+            .map(|notice| notice.0)
+            .filter(|line| !line.is_empty())
+            .unwrap_or_else(|| "Died".to_owned());
 
         if let Some(key) = self
             .global_state
@@ -508,8 +516,20 @@ impl<'a> Skillbar<'a> {
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
                 .set(state.ids.death_message_2_bg, ui);
-            Text::new(&penalty_msg)
+            Text::new(&death_line)
                 .mid_bottom_with_margin_on(state.ids.death_message_2_bg, -50.0)
+                .font_size(self.fonts.cyri.scale(24))
+                .font_id(self.fonts.cyri.conrod_id)
+                .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
+                .set(state.ids.death_line_bg, ui);
+            Text::new(&death_line)
+                .bottom_left_with_margins_on(state.ids.death_line_bg, 2.0, 2.0)
+                .font_size(self.fonts.cyri.scale(24))
+                .font_id(self.fonts.cyri.conrod_id)
+                .color(TEXT_COLOR)
+                .set(state.ids.death_line_txt, ui);
+            Text::new(&penalty_msg)
+                .mid_bottom_with_margin_on(state.ids.death_line_bg, -40.0)
                 .font_size(self.fonts.cyri.scale(30))
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))

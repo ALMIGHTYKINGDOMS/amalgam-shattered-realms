@@ -22,6 +22,8 @@ pub mod fishing;
 pub mod smithing;
 pub mod survival;
 pub mod world_mode;
+pub mod overworld_guide;
+pub mod trader;
 pub mod consts;
 pub mod resources;
 pub mod shared_server_config;

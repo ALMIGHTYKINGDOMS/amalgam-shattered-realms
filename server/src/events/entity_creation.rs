@@ -306,6 +306,15 @@ pub fn handle_create_npc(server: &mut Server, ev: CreateNpcEvent) -> EcsEntity {
 
     let new_entity = entity.build();
 
+    // Peaceful difficulty blocks hostile spawns. The entity is removed again so
+    // callers still receive a valid entity handle.
+    if matches!(alignment, Alignment::Enemy | Alignment::Wild)
+        && !server.settings().gameplay.effective_difficulty().allows_hostile_spawns()
+    {
+        let _ = server.state_mut().delete_entity_recorded(new_entity);
+        return new_entity;
+    }
+
     if let Some(rtsim_actor) = rtsim_actor {
         server
             .state()

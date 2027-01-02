@@ -129,6 +129,7 @@ pub enum WorldChange {
     ErosionQuality(f32),
     DefaultGenOps,
     Mode(common::world_mode::WorldMode),
+    Difficulty(common::world_mode::Difficulty),
 }
 
 #[cfg(feature = "singleplayer")]
@@ -163,6 +164,7 @@ impl WorldChange {
                         &common::world_mode::WorldModeState {
                             mode,
                             dead: false,
+                            difficulty: world.difficulty,
                         },
                     );
                 } else if let Some(state) =
@@ -170,8 +172,24 @@ impl WorldChange {
                 {
                     world.mode = state.mode;
                     world.dead = state.dead;
+                    world.difficulty = state.difficulty;
                 }
             },
+            WorldChange::Difficulty(difficulty) => {
+                if world.dead {
+                    return;
+                }
+                if let Some(state) =
+                    common::world_mode::set_world_difficulty(&world.path, difficulty)
+                {
+                    world.difficulty = state.difficulty;
+                    if world.mode.is_hardcore() {
+                        world.difficulty = difficulty;
+                    }
+                } else {
+                    world.difficulty = difficulty;
+                }
+            }
         }
     }
 }

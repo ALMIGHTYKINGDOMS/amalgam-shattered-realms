@@ -291,6 +291,9 @@ impl State {
         ecs.register::<comp::ActiveWorldMode>();
         ecs.register::<comp::SurvivalNeeds>();
         ecs.register::<comp::CanFly>();
+        ecs.register::<comp::WorldSpawnPoint>();
+        ecs.register::<comp::TraderNear>();
+        ecs.register::<comp::DeathNotice>();
         ecs.register::<comp::body::parts::Heads>();
         ecs.register::<comp::Player>();
         ecs.register::<comp::Stats>();

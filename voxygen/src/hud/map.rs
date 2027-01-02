@@ -54,6 +54,8 @@ widget_ids! {
         selected_title,
         selected_desc,
         player_info,
+        spawn_txt,
+        delve_txt,
         mmap_site_icons[],
         mmap_poi_icons[],
         mmap_poi_title_bgs[],
@@ -490,6 +492,56 @@ impl Widget for Map<'_> {
         .font_size(self.fonts.cyri.scale(12))
         .color(TEXT_COLOR)
         .set(state.ids.player_info, ui);
+
+        // Saved spawn point distance and nearest delve/nest guide.
+        let saved_spawn = self
+            .client
+            .current::<comp::WorldSpawnPoint>()
+            .and_then(|spawn| spawn.0);
+        if let Some(spawn) = saved_spawn {
+            let dist = spawn.xy().distance(player_pos.xy());
+            let direction = common::overworld_guide::compass_direction(spawn.xy(), player_pos.xy());
+            let text = self
+                .localized_strings
+                .get_msg_ctx(
+                    "hud-map-spawn-distance",
+                    &i18n::fluent_args! {
+                        "distance" => format!("{dist:.0}"),
+                        "direction" => direction,
+                    },
+                )
+                .to_string();
+            Text::new(&text)
+                .bottom_left_with_margins_on(state.ids.qlog_align, 4.0, 34.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_COLOR)
+                .set(state.ids.spawn_txt, ui);
+        }
+        let guide_origin = saved_spawn
+            .map(|spawn| spawn.xy())
+            .unwrap_or(player_pos.xy());
+        if let Some((name, dist, direction)) =
+            common::overworld_guide::guide_marker_line(self.client.markers(), guide_origin)
+        {
+            let text = self
+                .localized_strings
+                .get_msg_ctx(
+                    "hud-map-delve-guide",
+                    &i18n::fluent_args! {
+                        "name" => name,
+                        "distance" => format!("{dist:.0}"),
+                        "direction" => direction,
+                    },
+                )
+                .to_string();
+            Text::new(&text)
+                .bottom_left_with_margins_on(state.ids.qlog_align, 4.0, 50.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_COLOR)
+                .set(state.ids.delve_txt, ui);
+        }
 
         let map_size = Vec2::new(760.0, 760.0);
 
