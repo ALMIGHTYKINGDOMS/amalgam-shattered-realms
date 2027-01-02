@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-const VERSIONS: &[&str] = &["0.1.0", "0.1.1", "0.1.2"];
+const VERSIONS: &[&str] = &["0.1.0", "0.1.1", "0.1.2", "0.1.3"];
 
 fn notes_path(version: &str) -> PathBuf {
     let name = if version == "0.1.0" {
