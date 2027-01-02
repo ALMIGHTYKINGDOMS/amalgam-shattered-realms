@@ -664,6 +664,86 @@ mod tests {
     }
 
     #[test]
+    // Load every locale the same way the client does (all its .ftl files in one
+    // Fluent bundle) and fail on any duplicate message id or broken syntax.
+    fn no_duplicate_message_ids_in_any_locale() {
+        use std::{
+            fs,
+            path::{Path, PathBuf},
+        };
+
+        fn collect_ftl(dir: &Path, out: &mut Vec<PathBuf>) {
+            let mut entries: Vec<_> = fs::read_dir(dir)
+                .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
+                .filter_map(Result::ok)
+                .collect();
+            entries.sort_by_key(|e| e.path());
+            for entry in entries {
+                let path = entry.path();
+                if path.is_dir() {
+                    collect_ftl(&path, out);
+                } else if path.extension().is_some_and(|e| e == "ftl") {
+                    out.push(path);
+                }
+            }
+        }
+
+        let root = assets::find_root().expect("asset root");
+        let i18n_dir = root.join("assets/voxygen/i18n");
+        let mut locale_dirs: Vec<_> = fs::read_dir(&i18n_dir)
+            .unwrap_or_else(|e| panic!("read {}: {e}", i18n_dir.display()))
+            .filter_map(Result::ok)
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.path())
+            .collect();
+        locale_dirs.sort();
+        assert!(!locale_dirs.is_empty(), "no locale folders in {}", i18n_dir.display());
+
+        let mut failures = Vec::new();
+        for locale_dir in locale_dirs {
+            let locale = locale_dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let mut files = Vec::new();
+            collect_ftl(&locale_dir, &mut files);
+            let lang_id: LanguageIdentifier = locale.parse().unwrap_or_else(|e| {
+                failures.push(format!("{locale}: bad language id: {e}"));
+                "en".parse().unwrap()
+            });
+            let mut bundle = FluentBundle::new_concurrent(vec![lang_id]);
+            for file in files {
+                let rel = file
+                    .strip_prefix(&locale_dir)
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|_| file.display().to_string());
+                let src = match fs::read_to_string(&file) {
+                    Ok(src) => src,
+                    Err(e) => {
+                        failures.push(format!("{locale}/{rel}: read error: {e}"));
+                        continue;
+                    },
+                };
+                let resource = match FluentResource::try_new(src) {
+                    Ok(resource) => resource,
+                    Err((_ast, errs)) => {
+                        failures.push(format!("{locale}/{rel}: parse error: {errs:?}"));
+                        continue;
+                    },
+                };
+                if let Err(e) = bundle.add_resource(resource) {
+                    failures.push(format!("{locale}/{rel}: duplicate id: {e:?}"));
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "Fluent message errors in locales:\n{}",
+            failures.join("\n")
+        );
+    }
+
+    #[test]
     fn test_strict_all_localizations() {
         use analysis::{Language, ReferenceLanguage};
 
