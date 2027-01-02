@@ -672,12 +672,15 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 - `versionCode 9` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
 
 **Release and site:**
-- Pending until the s9 build is published.
+- Release: `amalgam-android-v0.1.1-s9` (title `Amalgam Android 0.1.1 (touch keybinds editor, page backgrounds, big settings rows, tab strip)`), asset `app-release.apk` 547,285,510 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s9/app-release.apk`.
+- Site: production direct-upload deployment `b66b317c-d5e4-4d23-b336-6c836e982426` on project `amalgam-shattered-realms`; live `/download` shows build s9, 522 MiB (547,285,510 bytes) and sha256 `859b2966...0dac`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s9-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
 
 **Build (s9):**
 - Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `inventory_tabs` 4 passed, `phone_pages` 9 passed (32 total).
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
-- Release build, Gradle and APK checks recorded after the build.
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 9m 54s; `libamalgam.so` 74,850,424 bytes copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 1m 6s.
+- APK: 547,285,510 bytes, sha256 `859b296647391abc66d6a1ac4808791de858b6ce0d58ec48579afadbb7960dac`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 9, versionName 0.1.1, native-code arm64-v8a.
 
 **Not verified on a phone:** all touch behaviour on the keybinds editor (drag, resize, save, reset, live layout), settings row taps and one-finger scrolling, background images and dimming at 720p, two-row inventory tabs, and portrait 720x1600. No screenshots were taken. Note: Block maps to the SNEAK HUD button, and the Map and Quests spots are shown and saved on the editor diagram but have no live HUD button yet.
 
