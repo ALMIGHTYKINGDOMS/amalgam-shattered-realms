@@ -6,6 +6,7 @@
 
 pub mod asset_budget;
 pub mod audio;
+pub mod budget;
 pub mod content_check;
 pub mod crash;
 pub mod frame_stats;
@@ -14,6 +15,7 @@ pub mod i18n;
 pub mod input;
 pub mod lazy_assets;
 pub mod lighting;
+pub mod memory;
 pub mod net;
 pub mod occlusion;
 pub mod panic_guard;
@@ -23,5 +25,6 @@ pub mod save_io;
 pub mod save_version;
 pub mod settings_validate;
 pub mod streaming;
+pub mod tick_pacing;
 pub mod ui_scale;
 pub mod world_blend;

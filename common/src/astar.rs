@@ -197,22 +197,33 @@ impl<S: Clone + Eq + Hash, H: BuildHasher + Clone> Astar<S, H> {
                         if neighbor == came_from {
                             continue;
                         }
-                        let neighbor_cost = self
-                            .visited_nodes
-                            .get(&neighbor)
-                            .map_or(f32::MAX, |n| n.cost);
-
                         // compute cost to traverse to each neighbor
                         let cost = node_cost + transition_cost;
 
-                        if cost < neighbor_cost {
-                            let previously_visited = self
-                                .visited_nodes
-                                .insert(neighbor.clone(), NodeEntry {
+                        // One hash lookup instead of a get followed by an
+                        // insert: read the old cost, and only write when the
+                        // new cost is better. The result is the same.
+                        let previously_visited = match self.visited_nodes.entry(neighbor.clone()) {
+                            hashbrown::hash_map::Entry::Occupied(mut entry) => {
+                                if cost < entry.get().cost {
+                                    entry.insert(NodeEntry {
+                                        came_from: node.clone(),
+                                        cost,
+                                    });
+                                    true
+                                } else {
+                                    continue;
+                                }
+                            },
+                            hashbrown::hash_map::Entry::Vacant(entry) => {
+                                entry.insert(NodeEntry {
                                     came_from: node.clone(),
                                     cost,
-                                })
-                                .is_some();
+                                });
+                                false
+                            },
+                        };
+                        {
                             let h = heuristic(&neighbor);
                             // note that `cost` field does not include the heuristic
                             // priority queue does include heuristic

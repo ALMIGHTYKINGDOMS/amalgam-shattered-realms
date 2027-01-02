@@ -50,7 +50,9 @@ const SMOOTH_WEIGHT: f64 = 0.05;
 /// applied each tick to keep the two aligned.
 const NUDGE_RATE: f64 = 0.05;
 /// The maximum dt that the game should ever run at.
-const MAX_GAME_DT: f64 = 1.0 / 5.0;
+const MAX_GAME_DT: f64 = crate::engine::tick_pacing::HARD_MAX_GAME_DT;
+/// Catch-up cap as a multiple of the target tick step.
+const CATCHUP_MULTIPLIER: f64 = crate::engine::tick_pacing::DEFAULT_CATCHUP_MULTIPLIER;
 
 impl Clock {
     pub fn new(target_dt: Duration) -> Self {
@@ -155,6 +157,12 @@ impl Clock {
         self.last_tick = this_tick;
         self.last_work = Instant::now();
 
+        // After a stall, drop the lost time instead of replaying it. This keeps
+        // the next ticks at a normal step so one slow frame does not snowball.
+        if crate::engine::tick_pacing::is_stall(tick_time) {
+            self.game_time = self.game_time.max(self.real_time);
+        }
+
         // Progress real and game time
         self.real_time += Duration::from_secs_f64(self.last_real_dt);
         self.game_time += Duration::from_secs_f64(self.last_game_dt);
@@ -171,9 +179,14 @@ impl Clock {
         // Instead, we gradually nudge the game time back toward real time over
         // several ticks.
         self.last_real_dt = tick_time;
-        self.last_game_dt = (self.average_dt
-            + (self.real_time.as_secs_f64() - self.game_time.as_secs_f64()) * NUDGE_RATE)
-            .min(MAX_GAME_DT);
+        self.last_game_dt = crate::engine::tick_pacing::next_game_dt(
+            self.target_dt.as_secs_f64(),
+            self.average_dt,
+            self.real_time.as_secs_f64() - self.game_time.as_secs_f64(),
+            NUDGE_RATE,
+            CATCHUP_MULTIPLIER,
+        )
+        .min(MAX_GAME_DT);
 
         self.tick += 1;
     }
