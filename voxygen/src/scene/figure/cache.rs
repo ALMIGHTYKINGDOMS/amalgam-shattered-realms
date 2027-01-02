@@ -851,7 +851,7 @@ where
 
                 slow_jobs.spawn("FIGURE_MESHING", move || {
                     // First, load all the base vertex data.
-                    let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
+                    let meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
 
                     // Then, set up meshing context.
                     let mut greedy = FigureModel::make_greedy();

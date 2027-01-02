@@ -40,20 +40,20 @@ common-items-boss_drops-exp_flask = Flask of Velorite Dust
 common-items-boss_drops-xp_potion = Potion of Skill
     .desc = It doesn't seem to be doing anything...
 
-common-items-boss_drops-realm_shard_ember = Ember Realm Shard
-    .desc = A warm shard torn from the Ashen Warden. Turn it in at Ashen Gate.
-
-common-items-boss_drops-realm_shard_cinder = Cinder Realm Shard
-    .desc = A glowing shard torn from the Cinder Colossus. Turn it in at Cinder Gate.
-
-common-items-boss_drops-realm_shard_crown = Crown Realm Shard
-    .desc = A cold crown shard won from The Shattered King. Turn it in at Crown Gate.
-
 common-items-crafting_ing-rock = Rock
     .desc = Made up of a bunch of different minerals, looks like it would hurt to get hit with.
 
 common-items-crafting_ing-animal_misc-bone = Thick Bone
     .desc = A thick bone, it seems sturdy enough to craft with.
+
+common-items-crafting_ing-animal_misc-colossus_heart = Colossus Heart
+    .desc = A knot of living bark and green light from the Mossbound Colossus.
+
+common-items-crafting_ing-animal_misc-rime_core = Rime Core
+    .desc = A still-cold core cut from the Rimewarden.
+
+common-items-crafting_ing-animal_misc-tyrant_ember = Tyrant Ember
+    .desc = A hot ember that never cools, torn from the Magma Tyrant.
 
 common-items-crafting_ing-animal_misc-ember = Ember
     .desc = A flicking ember left by a fiery creature.
@@ -245,67 +245,95 @@ common-items-blocks-snow = Snow Block
 common-items-blocks-ice = Ice Block
     .desc = A solid block of clear blue ice.
 
-common-items-blocks-kingdom_banner = Kingdom Banner
-    .desc = A banner that founds a kingdom and claims the land around it.
-
-common-items-blocks-farm_plot = Farm Plot
-    .desc = A tilled plot of land. Villagers work farms to yield daily goods.
-
 common-items-blocks-seamforge = Seamforge
     .desc = A portable forge station for fusing Seamcraft traits.
+
+common-items-boss_drops-kiln_wraith_ember = Kiln-Wraith Ember
+    .desc = A cold-smoking ember left by the Kiln-Wraith of the Hearthwake wilds.
+
+common-items-boss_drops-forge_heart_core = Forge-Heart Core
+    .desc = The burning core of the Forge-Heart Warden. It holds the heat of the tier 50 delve forge.
+
+common-items-blocks-small_crate = Small Crate
+    .desc = A small wooden storage crate for kingdom goods.
+
+common-items-blocks-locker = Locker
+    .desc = A bronze-banded storage locker for kingdom goods.
+
+common-items-blocks-vault = Vault
+    .desc = An iron vault for the largest kingdom stockpiles.
 
 common-items-blocks-stone = Stone Block
     .desc = A solid block cut from durable stone.
 
 common-items-blocks-wood = Wood Planks
-    .desc = A sturdy building block cut from seasoned wood.
+    .desc = Sturdy wooden planks for building.
 
-common-items-blocks-town_hall = Town Hall
-    .desc = The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.
+# Generated item names for existing item assets.
+common-items-armor-mail-lodestone-chest = Chest
+common-items-armor-mail-lodestone-foot = Foot
+common-items-armor-mail-lodestone-hand = Hand
+common-items-armor-mail-lodestone-head = Head
+common-items-armor-mail-lodestone-pants = Pants
+common-items-armor-mail-velorite-chest = Chest
+common-items-armor-mail-velorite-foot = Foot
+common-items-armor-mail-velorite-hand = Hand
+common-items-armor-mail-velorite-head = Head
+common-items-armor-mail-velorite-pants = Pants
+common-items-mineral-ingot-lodestone = Lodestone
+common-items-mineral-ingot-velorite = Velorite
+common-items-recipes-fishing = Fishing
+common-items-recipes-overworld_crafting = Overworld Crafting
+common-items-recipes-armor-lodestone = Lodestone
+common-items-recipes-armor-velorite = Velorite
+common-items-weapons-arrow-cobalt_arrow = Cobalt Arrow
+common-items-weapons-arrow-iron_arrow = Iron Arrow
+common-items-weapons-arrow-steel_arrow = Steel Arrow
+common-items-weapons-bow-bloodstone_bow = Bloodstone Bow
+common-items-weapons-bow-cobalt_bow = Cobalt Bow
+common-items-weapons-bow-iron_bow = Iron Bow
+common-items-weapons-bow-lodestone_bow = Lodestone Bow
+common-items-weapons-bow-steel_bow = Steel Bow
+common-items-weapons-bow-velorite_bow = Velorite Bow
+common-items-weapons-staff-bloodstone_staff_amethyst = Bloodstone Staff Amethyst
+common-items-weapons-staff-bloodstone_staff_emerald = Bloodstone Staff Emerald
+common-items-weapons-staff-bloodstone_staff_ruby = Bloodstone Staff Ruby
+common-items-weapons-staff-bloodstone_staff_sapphire = Bloodstone Staff Sapphire
+common-items-weapons-staff-bloodstone_staff_topaz = Bloodstone Staff Topaz
+common-items-weapons-staff-cobalt_staff_amethyst = Cobalt Staff Amethyst
+common-items-weapons-staff-cobalt_staff_emerald = Cobalt Staff Emerald
+common-items-weapons-staff-cobalt_staff_ruby = Cobalt Staff Ruby
+common-items-weapons-staff-cobalt_staff_sapphire = Cobalt Staff Sapphire
+common-items-weapons-staff-cobalt_staff_topaz = Cobalt Staff Topaz
+common-items-weapons-staff-iron_staff_amethyst = Iron Staff Amethyst
+common-items-weapons-staff-iron_staff_emerald = Iron Staff Emerald
+common-items-weapons-staff-iron_staff_ruby = Iron Staff Ruby
+common-items-weapons-staff-iron_staff_sapphire = Iron Staff Sapphire
+common-items-weapons-staff-iron_staff_topaz = Iron Staff Topaz
+common-items-weapons-staff-lodestone_staff_amethyst = Lodestone Staff Amethyst
+common-items-weapons-staff-lodestone_staff_emerald = Lodestone Staff Emerald
+common-items-weapons-staff-lodestone_staff_ruby = Lodestone Staff Ruby
+common-items-weapons-staff-lodestone_staff_sapphire = Lodestone Staff Sapphire
+common-items-weapons-staff-lodestone_staff_topaz = Lodestone Staff Topaz
+common-items-weapons-staff-steel_staff_amethyst = Steel Staff Amethyst
+common-items-weapons-staff-steel_staff_emerald = Steel Staff Emerald
+common-items-weapons-staff-steel_staff_ruby = Steel Staff Ruby
+common-items-weapons-staff-steel_staff_sapphire = Steel Staff Sapphire
+common-items-weapons-staff-steel_staff_topaz = Steel Staff Topaz
+common-items-weapons-staff-velorite_staff_amethyst = Velorite Staff Amethyst
+common-items-weapons-staff-velorite_staff_emerald = Velorite Staff Emerald
+common-items-weapons-staff-velorite_staff_ruby = Velorite Staff Ruby
+common-items-weapons-staff-velorite_staff_sapphire = Velorite Staff Sapphire
+common-items-weapons-staff-velorite_staff_topaz = Velorite Staff Topaz
+common-items-weapons-sword-bloodstone_sword = Bloodstone Sword
+common-items-weapons-sword-cobalt_sword = Cobalt Sword
+common-items-weapons-sword-iron_sword = Iron Sword
+common-items-weapons-sword-lodestone_sword = Lodestone Sword
+common-items-weapons-sword-steel_sword = Steel Sword
+common-items-weapons-sword-velorite_sword = Velorite Sword
 
-common-items-blocks-barracks = Barracks
-    .desc = A town building where kingdom units are recruited from the treasury.
-
-common-items-blocks-storehouse_upgrade = Storehouse Upgrade
-    .desc = A town building that marks a claim's upgraded storehouse.
-
-common-items-blocks-mine = Mine
-    .desc = A mine building. A villager assigned here digs ore each day.
-
-common-items-blocks-sawmill = Sawmill
-    .desc = A sawmill building. A villager assigned here cuts wood each day.
-
-common-items-blocks-quarry = Quarry
-    .desc = A quarry building. A villager assigned here cuts stone each day.
-
-common-items-blocks-tavern = Tavern
-    .desc = A tavern building. A tavern raises kingdom happiness.
-
-common-items-blocks-wall_segment = Wall Segment
-    .desc = A defensive wall segment inside a claim. It blocks movement and can be broken in a siege.
-
-common-items-blocks-gate = Gate
-    .desc = A defensive gate inside a claim. It blocks movement and can be broken in a siege.
-
-kingdom-unit-militia = Militia
-kingdom-unit-archer = Archer
-kingdom-unit-knight = Knight
-
-common-items-boss_drops-realm_shard_dawn = Dawn Realm Shard
-    .desc = A golden shard won from the Golden Warden. Turn it in at Dawn Gate.
-
-common-items-boss_drops-realm_shard_tide = Tide Realm Shard
-    .desc = A cold salt shard won from the Meridian Leviathan. Turn it in at Tide Gate.
-
-common-items-boss_drops-realm_shard_storm = Storm Realm Shard
-    .desc = A charged shard won from the Stormcrown Tyrant. Turn it in at Stormreturn Gate.
-
-common-items-boss_drops-realm_shard_frost = Frost Realm Shard
-    .desc = An icy shard won from the Frost Matriarch. Turn it in at Frost Gate.
-
-common-items-boss_drops-realm_shard_inferno = Inferno Realm Shard
-    .desc = A burning shard won from the Emberheart Titan. Turn it in at Inferno Return Gate.
-common-items-boss_drops-realm_shard_starfall = Starfall Realm Shard
-    .desc = A violet shard won from the Starfall Archon. Turn it in at Starfall Gate.
-common-items-boss_drops-realm_shard_unmade = Unmade Realm Shard
-    .desc = A dark shard won from The Unmade. Hold all ten story shards to open The Final Gate.
+sprite-navy-pirate_king_coat = Pirate King's Coat
+sprite-navy-pirate_king_hat = Pirate King's Hat
+sprite-navy-pirate_king_cutlass = Pirate King's Cutlass
+sprite-navy-treasure_chart = Pirate Treasure Chart
+sprite-navy-ghost_bane = Ghostbane Flask

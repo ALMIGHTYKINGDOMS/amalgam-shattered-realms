@@ -1,0 +1,54 @@
+// Presentation and behaviour definitions for the three night-sea creatures.
+// Each creature has its own model, texture, animation set, 3D sounds, cycle
+// and loot table. The ghost ship ignores normal cannon fire.
+[
+    (
+        id: "mermaid",
+        model: "npc.navy.mermaid",
+        model_file: "assets/voxygen/voxel/npc/navy/mermaid.vox",
+        texture: "npc.navy.mermaid.diffuse",
+        texture_file: "assets/voxygen/texture/navy/mermaid.png",
+        animation_file: "assets/common/navy/animations/mermaid.ron"
+        animation_set: "navy.mermaid",
+        animations: ["idle", "move", "attack", "hit", "death"],
+        sounds: ["voxygen.audio.sfx.navy.mermaid_song", "voxygen.audio.sfx.navy.water_lapping"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/mermaid_song.ogg", "assets/voxygen/audio/sfx/navy/water_lapping.ogg"]
+        icon_file: "assets/voxygen/element/items/navy/mermaid.png",
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.mermaid",
+        cannon_immune: false,
+    ),
+    (
+        id: "sea_serpent",
+        model: "npc.navy.sea_serpent",
+        model_file: "assets/voxygen/voxel/npc/navy/sea_serpent.vox",
+        texture: "npc.navy.sea_serpent.diffuse",
+        texture_file: "assets/voxygen/texture/navy/sea_serpent.png",
+        animation_file: "assets/common/navy/animations/sea_serpent.ron"
+        animation_set: "navy.sea_serpent",
+        animations: ["idle", "move", "attack", "hit", "death"],
+        sounds: ["voxygen.audio.sfx.navy.serpent_roar", "voxygen.audio.sfx.navy.hull_hit"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/serpent_roar.ogg", "assets/voxygen/audio/sfx/navy/hull_hit.ogg"]
+        icon_file: "assets/voxygen/element/items/navy/sea_serpent.png",
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.sea_serpent",
+        cannon_immune: false,
+    ),
+    (
+        id: "ghost_ship",
+        model: "npc.navy.ghost_ship",
+        model_file: "assets/voxygen/voxel/npc/navy/ghost_ship.vox",
+        texture: "npc.navy.ghost_ship.diffuse",
+        texture_file: "assets/voxygen/texture/navy/ghost_ship.png",
+        animation_file: "assets/common/navy/animations/ghost_ship.ron"
+        animation_set: "navy.ghost_ship",
+        animations: ["idle", "move", "attack", "hit", "death"],
+        sounds: ["voxygen.audio.sfx.navy.ghost_ship_bell", "voxygen.audio.sfx.navy.creak_wood"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg", "assets/voxygen/audio/sfx/navy/creak_wood.ogg"]
+        icon_file: "assets/voxygen/element/items/navy/ghost_ship.png",
+        cycle: ["lurk", "approach", "strike", "retreat"],
+        drop_table: "common.loot_tables.navy.ghost_ship",
+        cannon_immune: true,
+        counter_item: "common.items.navy.ghost_bane",
+    ),
+]

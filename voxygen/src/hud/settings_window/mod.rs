@@ -1,19 +1,20 @@
 mod accessibility;
+#[cfg(target_os = "android")]
+mod about;
 mod chat;
 mod controls;
 mod gameplay;
-mod keybinds;
 mod interface;
 mod language;
 mod networking;
 mod sound;
+#[cfg(target_os = "android")]
+mod touch;
 mod video;
 
 use crate::{
     GlobalState,
-    hud::{
-        Show, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs, motion, ui_icons::{self, ICON_SIZE},
-    },
+    hud::{Show, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs},
     session::settings_change::SettingsChange,
     ui::fonts::Fonts,
 };
@@ -37,24 +38,24 @@ widget_ids! {
         settings_content_align,
 
         tabs[],
-        tab_icons[],
         interface,
         gameplay,
         controls,
-        keybinds,
         video,
         sound,
         language,
         chat,
         networking,
         accessibility,
+        touch,
+        about,
     }
 }
 
 const RESET_BUTTONS_HEIGHT: f64 = 34.0;
 const RESET_BUTTONS_WIDTH: f64 = 155.0;
 
-#[derive(Clone, Copy, Debug, EnumIter, PartialEq, Eq)]
+#[derive(Debug, EnumIter, PartialEq, Eq)]
 pub enum SettingsTab {
     Interface,
     Chat,
@@ -66,6 +67,10 @@ pub enum SettingsTab {
     Lang,
     Networking,
     Accessibility,
+    #[cfg(target_os = "android")]
+    Touch,
+    #[cfg(target_os = "android")]
+    About,
 }
 impl SettingsTab {
     fn name_key(&self) -> &str {
@@ -80,6 +85,10 @@ impl SettingsTab {
             SettingsTab::Lang => "common-languages",
             SettingsTab::Networking => "common-networking",
             SettingsTab::Accessibility => "common-accessibility",
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => "Phone",
+            #[cfg(target_os = "android")]
+            SettingsTab::About => "About",
         }
     }
 
@@ -95,6 +104,10 @@ impl SettingsTab {
             SettingsTab::Lang => "common-language_settings",
             SettingsTab::Networking => "common-networking_settings",
             SettingsTab::Accessibility => "common-accessibility_settings",
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => "Phone",
+            #[cfg(target_os = "android")]
+            SettingsTab::About => "About",
         }
     }
 }
@@ -108,8 +121,6 @@ pub struct SettingsWindow<'a> {
     localized_strings: &'a Localization,
     server_view_distance_limit: Option<u32>,
     fps: f32,
-    panel_alpha: f32,
-    panel_offset_y: f64,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -123,8 +134,6 @@ impl<'a> SettingsWindow<'a> {
         localized_strings: &'a Localization,
         server_view_distance_limit: Option<u32>,
         fps: f32,
-        panel_alpha: f32,
-        panel_offset_y: f64,
     ) -> Self {
         Self {
             global_state,
@@ -134,8 +143,6 @@ impl<'a> SettingsWindow<'a> {
             localized_strings,
             server_view_distance_limit,
             fps,
-            panel_alpha,
-            panel_offset_y,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -181,17 +188,16 @@ impl Widget for SettingsWindow<'_> {
         let tab_font_scale = 18;
 
         // Frame
-        let alpha = self.panel_alpha.clamp(0.0, 1.0);
         Image::new(self.imgs.settings_bg)
             .w_h(1052.0, 886.0)
-            .mid_top_with_margin_on(ui.window, 5.0 - self.panel_offset_y)
-            .color(Some(motion::with_alpha(UI_MAIN, alpha)))
+            .mid_top_with_margin_on(ui.window, 5.0)
+            .color(Some(UI_MAIN))
             .set(state.ids.settings_bg, ui);
 
         Image::new(self.imgs.settings_frame)
             .w_h(1052.0, 886.0)
             .middle_of(state.ids.settings_bg)
-            .color(Some(motion::with_alpha(UI_HIGHLIGHT_0, alpha)))
+            .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Content Alignment
@@ -207,10 +213,7 @@ impl Widget for SettingsWindow<'_> {
             .set(state.ids.tabs_align, ui);
 
         // Icon
-        Image::new(ui_icons::settings_tab_icon(
-            self.imgs,
-            self.show.settings_tab,
-        ))
+        Image::new(self.imgs.settings)
             .w_h(29.0 * 1.5, 25.0 * 1.5)
             .top_left_with_margins_on(state.ids.frame, 2.0, 1.0)
             .set(state.ids.icon, ui);
@@ -239,20 +242,54 @@ impl Widget for SettingsWindow<'_> {
             events.push(Event::ResetBindingMode); // stop input mapping if window closed
         }
 
-        // Tabs
-        if state.ids.tabs.len() < SettingsTab::iter().len() {
-            let len = SettingsTab::iter().len();
+        // Tabs. On the phone show the five touch tabs: Game, Graphics, Audio,
+        // Controls, Phone.
+        let tabs: Vec<SettingsTab> = {
+            #[cfg(target_os = "android")]
+            {
+                SettingsTab::iter()
+                    .filter(|t| {
+                        matches!(
+                            t,
+                            SettingsTab::Gameplay
+                                | SettingsTab::Video
+                                | SettingsTab::Sound
+                                | SettingsTab::Controls
+                                | SettingsTab::Touch
+                        )
+                    })
+                    .collect()
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                SettingsTab::iter().collect()
+            }
+        };
+        if state.ids.tabs.len() < tabs.len() {
             state.update(|s| {
                 s.ids
                     .tabs
-                    .resize(len, &mut ui.widget_id_generator());
-                s.ids
-                    .tab_icons
-                    .resize(len, &mut ui.widget_id_generator());
+                    .resize(tabs.len(), &mut ui.widget_id_generator())
             });
         }
-        for (i, settings_tab) in SettingsTab::iter().enumerate() {
-            let tab_name = self.localized_strings.get_msg(settings_tab.name_key());
+        for (i, settings_tab) in tabs.into_iter().enumerate() {
+            let tab_name: String = {
+                #[cfg(target_os = "android")]
+                {
+                    match settings_tab {
+                        SettingsTab::Gameplay => "Game".to_owned(),
+                        SettingsTab::Video => "Graphics".to_owned(),
+                        SettingsTab::Sound => "Audio".to_owned(),
+                        SettingsTab::Controls => "Controls".to_owned(),
+                        SettingsTab::Touch => "Phone".to_owned(),
+                        _ => self.localized_strings.get_msg(settings_tab.name_key()).to_string(),
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.localized_strings.get_msg(settings_tab.name_key()).to_string()
+                }
+            };
             let mut button = Button::image(if self.show.settings_tab == settings_tab {
                 self.imgs.selection
             } else {
@@ -265,8 +302,7 @@ impl Widget for SettingsWindow<'_> {
             .label(&tab_name)
             .label_font_size(self.fonts.cyri.scale(tab_font_scale))
             .label_font_id(self.fonts.cyri.conrod_id)
-            .label_color(TEXT_COLOR)
-            .label_x(conrod_core::position::Relative::Scalar(12.0));
+            .label_color(TEXT_COLOR);
 
             button = if i == 0 {
                 button.mid_top_with_margin_on(state.ids.tabs_align, 28.0)
@@ -278,10 +314,6 @@ impl Widget for SettingsWindow<'_> {
                 events.push(Event::ChangeTab(settings_tab));
                 events.push(Event::ResetBindingMode); // stop input mapping if tab changed
             }
-            Image::new(ui_icons::settings_tab_icon(self.imgs, settings_tab))
-                .w_h(ICON_SIZE, ICON_SIZE)
-                .top_left_with_margins_on(state.ids.tabs[i], 14.0, 10.0)
-                .set(state.ids.tab_icons[i], ui);
         }
 
         // Content Area
@@ -326,20 +358,11 @@ impl Widget for SettingsWindow<'_> {
                     events.push(Event::SettingsChange(change.into()));
                 }
             },
-            SettingsTab::Controls => {
+            SettingsTab::Controls | SettingsTab::Keybinds => {
                 for change in controls::Controls::new(global_state, imgs, fonts, localized_strings)
                     .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
                     .wh_of(state.ids.settings_content_align)
                     .set(state.ids.controls, ui)
-                {
-                    events.push(Event::SettingsChange(change.into()));
-                }
-            },
-            SettingsTab::Keybinds => {
-                for change in keybinds::Keybinds::new(global_state, imgs, fonts, localized_strings)
-                    .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
-                    .wh_of(state.ids.settings_content_align)
-                    .set(state.ids.keybinds, ui)
                 {
                     events.push(Event::SettingsChange(change.into()));
                 }
@@ -402,6 +425,24 @@ impl Widget for SettingsWindow<'_> {
                 {
                     events.push(Event::SettingsChange(change.into()));
                 }
+            },
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => {
+                for change in touch::Touch::new(global_state, imgs, fonts, localized_strings)
+                    .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
+                    .wh_of(state.ids.settings_content_align)
+                    .set(state.ids.touch, ui)
+                {
+                    events.push(Event::SettingsChange(change));
+                }
+            },
+            #[cfg(target_os = "android")]
+            SettingsTab::About => {
+                for _ in about::About::new(global_state, imgs, fonts, localized_strings)
+                    .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
+                    .wh_of(state.ids.settings_content_align)
+                    .set(state.ids.about, ui)
+                {}
             },
         }
 

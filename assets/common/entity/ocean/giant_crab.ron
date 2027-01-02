@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("soldier_crab"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean.giant_crab"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 2.0,
+    meta: [],
+)

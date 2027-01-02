@@ -4,19 +4,16 @@ use std::time::{Duration, Instant};
 
 use common::{
     comp::{
-        self, ChatType, Content, Player,
-        inventory::{
-            item::{AbilityMap, MaterialStatManifest},
-            slot::InvSlotId,
-        },
+        self, ChatType, Content,
+        inventory::item::{AbilityMap, MaterialStatManifest},
     },
     event::{EventBus, FishingActionEvent, SmithingActionEvent},
     fishing::{
-        self, FISHING_CAST_RANGE, FISHING_COOLDOWN_SECS, FISHING_RESULT_SECS, FishingAction,
+        self, FISHING_CAST_RANGE, FISHING_COOLDOWN_SECS, FishingAction,
         FishingPhase, FishingResultView, FishingSession, FishingView, ReelOutcome,
     },
     smithing::{
-        self, BladeQuality, GOOD_QUENCH_SECS, HEAT_TIME_SECS, SMITHING_RANGE, SMITHING_RESULT_SECS,
+        self, GOOD_QUENCH_SECS, HEAT_TIME_SECS, SMITHING_RANGE, SMITHING_RESULT_SECS,
         SmithingAction, SmithingPhase, SmithingView,
     },
     terrain::{SpriteKind, TerrainGrid},
@@ -30,7 +27,7 @@ use vek::Vec3;
 use crate::{
     client::Client,
     sys::play::{
-        PlayStore, SmithingRuntime, FishingRuntime, fishing_view_for, reel_session, send_view,
+        PlayStore, SmithingRuntime, FishingRuntime, reel_session, send_view,
         send_smithing_view,
     },
 };

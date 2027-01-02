@@ -1,0 +1,24 @@
+[
+    (1.0, All([
+        Lottery([
+            (0.75, MultiDrop(Item("common.items.ocean.drops.guardian_core"), 1, 2)),
+            (0.25, Nothing),
+        ]),
+        Lottery([
+            (0.8, MultiDrop(Item("common.items.ocean.drops.brine_crystal"), 1, 2)),
+            (0.2, Nothing),
+        ]),
+        Lottery([
+            (0.9, MultiDrop(Item("common.items.ocean.drops.clam_pearl"), 1, 2)),
+            (0.1, Nothing),
+        ]),
+        Lottery([
+            (0.5, MultiDrop(Item("common.items.ocean.tools.diving_bell"), 1, 2)),
+            (0.5, Nothing),
+        ]),
+        Lottery([
+            (0.35, MultiDrop(Item("common.items.ocean.boats.fishing_boat"), 1, 2)),
+            (0.65, Nothing),
+        ]),
+    ])),
+]

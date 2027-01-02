@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a class="on" href="download.html" aria-current="page">Download</a>
+      <a href="servers.html">Servers</a>
+      <a href="store.html">Store</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Panel</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="page-head">
+    <p class="eyebrow">Get Amalgam</p>
+    <h1>Download for Android</h1>
+    <p class="lead">The game is sold once per Amalgam account. Pick an edition, sign in, buy the game, then download the APK. The APK download unlocks after the purchase is marked paid.</p>
+  </div>
+
+  <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+
+  <!-- Signed out -->
+  <div id="signedOut">
+    <div class="editions" id="editionsOut"></div>
+    <p class="meta" style="margin-top:16px">An Amalgam account is needed to buy the game. <a href="account.html#signup">Create an account</a> or <a href="account.html#signin">sign in</a>, then come back here.</p>
+  </div>
+
+  <!-- Signed in -->
+  <div id="signedIn" class="hidden">
+    <p class="meta" id="whoLine"></p>
+
+    <!-- Unlocked after a paid record -->
+    <article id="unlocked" class="card download-card hidden" style="margin-bottom:24px">
+      <span class="chip"><i></i>Android 0.1.1 · build s13</span>
+      <h2 id="unlockedTitle">You own Amalgam</h2>
+      <p class="tagline">Your account has a paid purchase. Download the APK below.</p>
+      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s13/app-release.apk" rel="noopener">Download APK (NEW_MIB MiB)</a>
+      <dl class="facts">
+        <dt>Version</dt><dd>0.1.1 (build s13)</dd>
+        <dt>Size</dt><dd>NEW_MIB MiB (NEW_BYTES bytes)</dd>
+        <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
+        <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
+        <dt>File check</dt><dd>sha256<span class="hash">NEW_SHA</span></dd>
+      </dl>
+      <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
+    </article>
+
+    <div class="lock" id="lockRow">
+      <p id="lockText">The APK download stays locked until your purchase is marked paid.</p>
+      <button id="btnCheck" class="btn ghost small" type="button">Check purchase status</button>
+    </div>
+
+    <div id="receipt" class="receipt hidden" aria-live="polite"></div>
+
+    <h2 class="section-title" style="font-size:var(--t-xl);margin-top:32px">Editions</h2>
+    <div class="editions" id="editionsIn"></div>
+  </div>
+
+  <article class="card" style="margin-top:32px">
+    <h2 class="changes-title">What changed in this build</h2>
+    <ul class="changes">
+      <li><strong>Touch inventory (s13).</strong> The bag fills the phone screen with eight big tabs (Items, Craft, Gear, Recipes, Skills, Map, Mods, Setup). Drag stacks between slots to move, swap or merge, long press to split a stack, select and tap DROP to drop, scroll with the gold scroll bar, and search Craft and Recipes with the Android keyboard.</li>
+      <li><strong>Phone keyboard for name and chat (s13).</strong> The character name field and the chat box open the Android system keyboard, show the typed text in the field, and close on Done or Back without shifting the screen.</li>
+      <li><strong>Touch settings by finger (s13).</strong> All five settings tabs work by touch: drag to scroll, tap to toggle, drag sliders and search with the phone keyboard. Rows are at least 48 dp at 720x1600 and no row is cut off.</li>
+      <li><strong>Pad name and live pad picture (s13).</strong> The Controller tab shows the connected pad name and lights the pressed buttons on a real connect event, with a new test that a connect event lights the right button.</li>
+      <li><strong>Merged branch (s13).</strong> android-port is merged into amalgam-rebrand in a clean worktree; the s13 build is made from amalgam-rebrand.</li>
+      <li><strong>Android pad input (s12).</strong> A small Java activity registers for gamepad and joystick devices and passes joystick key and motion events to the engine. Both sticks, the dpad, A/B/X/Y, shoulders and triggers, Start and Back work on the phone, with the s11 dead zones, curves, sensitivity, remaps and touch hide unchanged.</li>
+      <li><strong>Android rumble (s12).</strong> Hit, block and damage give a short rumble on a pad that has a vibrator, else a short phone vibrator pulse, with the same 80 ms guard. With no pad the game stays quiet and touch controls work exactly as in s11.</li>
+      <li><strong>Pad picture and settings on the phone (s12).</strong> The Controller tab pad picture lights the pressed buttons on the phone, and remaps, dead zones, move and look sensitivity and invert look save and reload from controller_pad.txt.</li>
+      <li><strong>Rumble and pad polish (s11).</strong> Pads that report rumble capability get a short rumble on hit, on block and on taking damage, using the public gilrs force feedback API behind a capability check. Dead zones now apply to both sticks with a response curve, and the Controller tab has separate move and look sensitivity plus a pad picture that lights every pressed button.</li>
+      <li><strong>Phone memory and Low memory (s11).</strong> The world data and sound and texture caches are smaller and bounded for phones. A new Low memory toggle, on by default on phones with 4 GB of RAM or less, halves the texture cache and the view distance.</li>
+      <li><strong>Phone speed numbers (s11).</strong> Settings, Phone now shows start-up time to the first frame, world load time and chunk streaming, and the log records the same timings.</li>
+      <li><strong>Touch layout pass (s11).</strong> Block, Map and Quests now sit clear of the thumb stick area on a 6 inch screen, and the default layout is saved on a fresh install.</li>
+      <li><strong>Block, Map and Quests buttons (s10).</strong> Block now has its own touch button, separate from sneak. Map and Quests open the map and the quest diary from real HUD buttons. All three can be moved and resized on the keybinds page and the saved layout is used on world load.</li>
+      <li><strong>Controller on the phone (s10).</strong> A connected USB or Bluetooth pad hides the touch stick and buttons and shows a small CONTROLLER CONNECTED line. Xbox, PlayStation and generic pads use both sticks, triggers, dpad, face and shoulder buttons. The keybinds page has a Controller tab for pad button remapping, stick and look dead zones and look inversion.</li>
+      <li><strong>Frame cap 60 / 90 / 120 (s10).</strong> Graphics now offers 60, 90 and 120 fps caps. First start picks one from the phone tier, then clamps it to the screen refresh rate, so a 60 Hz screen never gets 120. Battery saver still drops to 30.</li>
+      <li><strong>HUD scale 80 to 130 percent (s10).</strong> One row in Settings, Phone scales the whole touch HUD from 80 to 130 percent and is saved per world.</li>
+      <li><strong>Touch keybinds page (s9).</strong> Setup, then Keybinds opens a new touch keybinds page. It shows a phone-shaped diagram with the ten controls, drag to move, drag the corner to resize, Reset, Save per world, and Back. The saved layout is used by the live touch buttons when the world loads. The PC keyboard list stays on PC.</li>
+      <li><strong>Page backgrounds (s9).</strong> The main menu, Singleplayer list, character creation, Settings, Keybinds, inventory and map now draw bg_1 to bg_7 from the PC art folder full screen, fitted without stretching and dimmed to 0.55, with the plain dark background when a file is missing.</li>
+      <li><strong>Big settings rows (s9).</strong> Settings on the phone uses a new page with five tabs: Game, Graphics, Audio, Controls and Phone. Every setting is a tall row with its value in words and one-tap left and right buttons; one finger drag scrolls the list. Heat guard and the start-up self-tests are listed.</li>
+      <li><strong>Inventory tabs (s9).</strong> The nine inventory tabs now draw in two rows on the phone so every tab stays inside 720 width.</li>
+      <li><strong>Phone settings tabs (s8).</strong> Settings now shows five touch tabs: Game, Graphics, Audio, Controls and Phone. Change render distance, frame cap (30 or 60), render scale, battery saver, heat guard, field of view, look sensitivity, volume, music, voice, language and subtitles by tap or slider. The Phone tab shows the heat guard state and the four start-up self-checks with Pass or FAIL. No keyboard needed.</li>
+      <li><strong>Inventory hub tabs (s8).</strong> The bag tabs now start with Items, Craft, Gear and Recipes and still keep Skills, Realm, Map, Mods and Setup. Opening Recipes opens the recipe search and the in-game keyboard. Big slots, tap to pick, long press to split and the DROP button stay.</li>
+      <li><strong>Keybinds and backgrounds (s8).</strong> Added the shared model for the touch keybinds layout (ten controls, drag move and resize, save per world, reset to default, preview) and page background art with uniform fit, dimming and dark fallback.</li>
+      <li><strong>Start-up hang fix.</strong> The block texture atlas was built one layer at a time and decoded every texture twice before the first frame. It now decodes each map once, on all CPU cores, in the background, while the loading screen stays visible and moving.</li>
+      <li><strong>Live loading screen.</strong> A small loading screen with a spinner, the current step name, a timer and a progress bar draws as soon as the graphics device exists. It never goes black. After 30 seconds it adds "STILL WORKING".</li>
+      <li><strong>Start-up log and heartbeat.</strong> Every start-up step is logged with begin, end and time taken. A heartbeat writes the running step every second, and the log keeps only the last 200 lines. The last line of <em>files/userdata/amalgam/startup.log</em> says where start-up stopped.</li>
+      <li><strong>Faster graphics fallback.</strong> OpenGL ES is tried first. Vulkan is tried only if that fails, with a 20 second limit per attempt. Big world shader compilation waits 3 seconds so the first screen appears before it starts.</li>
+      <li><strong>Phone HUD.</strong> Health, stamina and XP bars, a compass strip, a minimap panel and a crosshair sit inside the safe area. New SNEAK and DROP buttons join the thumb controls; long press to break and tap to place still work.</li>
+      <li><strong>Quality tiers.</strong> Low, Medium and High chosen from the phone's RAM, cores and GPU on first start. Change the tier in Settings, then Phone. Low lowers view distance, shadows, water, effects and the frame cap. A small tier and FPS readout sits in the corner and can be turned off there too.</li>
+      <li><strong>Startup checks.</strong> The loading screen lists Settings, Graphics, Assets and Save folder as OK or FAILED and does not enter the world if one fails.</li>
+      <li><strong>Startup crash fix.</strong> The game now tries OpenGL ES first, then Vulkan, and falls back to the lowest graphics settings if both fail, instead of closing at once on some phones.</li>
+      <li><strong>Crash log and share screen.</strong> If the last run closed without a clean exit, the next launch shows a red "LAST RUN CRASHED" screen. Tap it to send the log (phone model, Android version, ABI, GPU and RAM at the top).</li>
+      <li><strong>Bag and hotbar by touch.</strong> Tap SLOT to pick a hotbar slot. Tap BAG to open the bag grid: tap an item, then tap a cell to move it. Hold on a stack and lift to split it.</li>
+      <li><strong>On-screen keyboard.</strong> Tap TXT to type in chat and name fields.</li>
+      <li><strong>Touch settings.</strong> Open Settings and the Touch tab to change button size, stick size, look speed and the left-handed layout.</li>
+      <li><strong>Resume screen.</strong> A short "Loading world" screen shows when you go back to a saved game, and the game picks your saved character for you.</li>
+      <li><strong>Bigger menus.</strong> Text and menus are larger on a phone screen. ATK, JMP, USE, SLOT, MENU and BAG are labelled on screen.</li>
+    </ul>
+    <p class="note">How to start: install the APK, open Amalgam, tap through the menus and start a singleplayer world. Use the left stick to move and drag the right side to look. Pause and resume to check your world and character come back.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  var C = window.AMALGAM_CONFIG, A = window.AmalgamAuth;
+  var msg = document.getElementById("msg");
+  function say(text, cls) { msg.textContent = text || ""; msg.className = "note " + (cls || "") + (text ? "" : " hidden"); }
+  function money(n, sym) { return (sym || "$") + Number(n).toFixed(2); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function listIn(ul, items) { (items || []).forEach(function (t) { ul.appendChild(el("li", "", t)); }); }
+
+  function editionCard(e, signedIn, buttonLabel) {
+    var card = el("article", "card edition" + (e.owned ? " owned" : ""));
+    card.appendChild(el("h3", "", e.name + " edition"));
+    card.appendChild(el("p", "tagline", e.tagline || ""));
+    var row = el("div", "price-row");
+    row.appendChild(el("span", "price-now", money(e.total != null ? e.total : e.price, e.currencySymbol)));
+    if (e.discountAmount > 0) row.appendChild(el("span", "price-was", money(e.basePrice != null ? e.basePrice : e.price, e.currencySymbol)));
+    card.appendChild(row);
+    if (e.discountAmount > 0) card.appendChild(el("p", "discount-line", "Collector's " + e.discountPercent + "% off: -" + money(e.discountAmount, e.currencySymbol)));
+    var ul = el("ul", "inc"); listIn(ul, e.includes); card.appendChild(ul);
+    if (!signedIn) {
+      var a = el("a", "btn", "Create account to buy");
+      a.href = "account.html#signup";
+      card.appendChild(a);
+    } else if (e.owned) {
+      card.appendChild(el("span", "owned-tag", "Owned"));
+    } else {
+      var b = el("button", "btn", buttonLabel || ("Buy " + e.name + " - " + money(e.total, e.currencySymbol)));
+      b.type = "button";
+      b.addEventListener("click", function () { buyEdition(e.id, b); });
+      card.appendChild(b);
+    }
+    return card;
+  }
+
+  function paintSignedOut() {
+    document.getElementById("signedOut").classList.remove("hidden");
+    document.getElementById("signedIn").classList.add("hidden");
+    var box = document.getElementById("editionsOut");
+    box.innerHTML = "";
+    (C.products || []).forEach(function (p) {
+      box.appendChild(editionCard({
+        id: p.id, name: p.name, tagline: p.tagline, includes: p.includes,
+        price: p.price, total: p.price, basePrice: p.price, discountAmount: 0, discountPercent: 0,
+        currencySymbol: currencySymbol(p.currency), owned: false
+      }, false));
+    });
+  }
+  function currencySymbol(code) { var s = "$"; (C.currencies || []).forEach(function (c) { if (c.code === code) s = c.symbol; }); return s; }
+
+  function paintReceipt(d) {
+    var p = d.purchase, box = document.getElementById("receipt");
+    if (!p) return;
+    box.innerHTML = "";
+    box.classList.remove("hidden");
+    var sym = p.currencySymbol || "$";
+    function line(label, value, cls) { var r = el("div", "rline " + (cls || "")); r.appendChild(el("span", "", label)); var v = el("strong", "", value); r.appendChild(v); box.appendChild(r); }
+    box.appendChild(el("p", "eyebrow", "Cart: " + p.productName));
+    line("Subtotal", money(p.subtotal, sym));
+    if (p.discountPercent > 0) line("Collector's discount (" + p.discountPercent + "%)", "-" + money(p.discountAmount, sym), "save");
+    line("Total", money(p.price, sym), "total");
+    line("Creator share (" + p.creatorPercent + "%)", money(p.creatorAmount, sym));
+    line("Site owner share (" + p.ownerPercent + "%)", money(p.ownerAmount, sym));
+    if (d.payment) {
+      var note = el("p", "note", "Purchase saved as " + p.status + ". " + d.payment.reason + " No money was taken." + (p.status === "paid" ? "" : " The download stays locked until it is marked paid."));
+      box.appendChild(note);
+    }
+  }
+
+  var lastSessionEmail = "";
+  function paintSignedIn(d) {
+    document.getElementById("signedOut").classList.add("hidden");
+    document.getElementById("signedIn").classList.remove("hidden");
+    document.getElementById("whoLine").textContent = "Signed in as " + lastSessionEmail + ".";
+    var cat = d.catalog, ent = d.entitlement;
+    var disc = cat ? cat.discountPercent : 0;
+    if (ent && ent.collector) {
+      var b = document.getElementById("receipt");
+      b.innerHTML = "<p class='eyebrow'>Collector's perk</p><p class='meta' style='margin:0'>You get " + disc + "% off every edition and every store listing. The discount is applied by the server when you buy.</p>";
+      b.classList.remove("hidden");
+    }
+    var unlocked = !!(ent && ent.paid);
+    document.getElementById("unlocked").classList.toggle("hidden", !unlocked);
+    document.getElementById("lockRow").classList.toggle("hidden", unlocked);
+    if (unlocked) {
+      var names = (ent.ownedProductIds || []).map(function (id) { var p = (C.products || []).find(function (x) { return x.id === id; }); return p ? p.name : id; });
+      document.getElementById("unlockedTitle").textContent = "You own Amalgam (" + names.join(", ") + ")";
+      document.getElementById("lockText").textContent = "Download unlocked.";
+    } else {
+      var pending = (d.purchases || []).find(function (p) { return p.status === "pending"; });
+      document.getElementById("lockText").textContent = pending
+        ? "Last order saved as pending (" + money(pending.price, pending.currencySymbol) + "). The download unlocks when the purchase is marked paid."
+        : "The APK download stays locked until your purchase is marked paid.";
+    }
+    var box = document.getElementById("editionsIn");
+    box.innerHTML = "";
+    var editions = (cat && cat.editions) ? cat.editions : [];
+    editions.forEach(function (e) {
+      var cfg = (C.products || []).find(function (x) { return x.id === e.id; }) || {};
+      e.tagline = cfg.tagline || "";
+      e.includes = cfg.includes || [];
+      e.currencySymbol = "$";
+      box.appendChild(editionCard(e, true));
+    });
+  }
+
+  async function load() {
+    var sess = null;
+    try { sess = await A.session(); } catch (_) { sess = null; }
+    if (!sess) { paintSignedOut(); return; }
+    lastSessionEmail = sess.email || "";
+    try {
+      var d = await A.api("/api/purchases");
+      paintSignedIn(d);
+    } catch (e) {
+      if (/session ended|Sign in/.test(e.message)) { A.clear(); paintSignedOut(); return; }
+      say("Could not read your purchases. Try again in a moment.", "err");
+    }
+  }
+
+  async function buyEdition(productId, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; var old = btn.textContent; btn.innerHTML = '<span class="spinner"></span> Saving purchase...';
+    try {
+      var d = await A.api("/api/purchases", { method: "POST", body: { productId: productId } });
+      paintSignedIn(d);
+      paintReceipt(d);
+      if (d.payment && d.payment.available && d.payment.url) { location.href = d.payment.url; return; }
+    } catch (e) { say(e.message, "err"); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+
+  document.getElementById("btnCheck").addEventListener("click", async function () {
+    await load();
+    if (!document.getElementById("unlocked").classList.contains("hidden")) say("Your purchase is marked paid. The download is open.", "ok");
+    else say("No paid purchase is on record for this account yet.", "");
+  });
+  load();
+})();
+</script>
+</body>
+</html>

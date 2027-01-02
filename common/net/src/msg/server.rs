@@ -227,6 +227,8 @@ pub enum ServerGeneral {
     KingdomUpdate(Option<KingdomView>),
     /// The current quest log, tracker and reward pop-up of the receiver.
     QuestUpdate(Box<common::quest::QuestView>),
+    /// Current chapter step of the Hearthwake Reach story for the receiver.
+    HearthwakeStory(common::hearthwake_story::StoryStage),
     // Ingame related AND terrain stream
     TerrainChunkUpdate {
         key: Vec2<i32>,
@@ -461,6 +463,7 @@ impl ServerMsg {
                         | ServerGeneral::MapMarker(_)
                         | ServerGeneral::KingdomUpdate(_)
                         | ServerGeneral::QuestUpdate(_)
+                        | ServerGeneral::HearthwakeStory(_)
                         | ServerGeneral::WeatherUpdate(_)
                         | ServerGeneral::LocalWindUpdate(_)
                         | ServerGeneral::SpectatePosition(_)

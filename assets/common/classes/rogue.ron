@@ -3,6 +3,12 @@ ClassPathDef(
     name: "Rogue",
     description: "Shadow fighter. Fast strikes, mobility and life stealing.",
     icon: "class.rogue",
+    category: Base,
+    resource: "Shadow",
+    cost: "Open fights expose you; light armour is fragile.",
+    evolution: "Learns blade flurry and phantom rush at the top of the tree.",
+    fantasy: "Fast shadow striker who steals life and slips away.",
+    blessing: "",
     skills: [
         SkillDef(
             id: "shadow_strike",

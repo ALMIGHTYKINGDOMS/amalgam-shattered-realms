@@ -7,7 +7,7 @@ use common::{
     smithing::{BladeQuality, SmithingPhase, SmithingView},
 };
 use conrod_core::{
-    Colorable, Positionable, Sizeable, Widget, WidgetCommon,
+    Colorable, Positionable, Widget, WidgetCommon,
     widget::{self, Rectangle, Text},
     widget_ids,
 };

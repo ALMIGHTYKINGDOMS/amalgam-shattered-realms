@@ -99,6 +99,24 @@ pub enum WorldGenerateStage {
     SpotGeneration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OceanCitySite {
+    pub city_id: &'static str,
+    pub kind: SiteKind,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+    pub depth_below_sea: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FishingVillageSite {
+    pub village_index: usize,
+    pub village_id: &'static str,
+    pub name: String,
+    pub chunk: Vec2<i32>,
+    pub wpos: Vec2<i32>,
+}
+
 pub struct World {
     sim: sim::WorldSim,
     civs: civ::Civs,
@@ -167,9 +185,7 @@ impl World {
             let site_centers: Vec<Vec2<i32>> = civs
                 .sites
                 .values()
-                .map(|site| {
-                    site.center * TerrainChunkSize::RECT_SIZE.map(|e| e as i32)
-                })
+                .map(|site| site.center * TerrainChunkSize::RECT_SIZE.map(|e| e as i32))
                 .collect();
             let overworld_features = std::sync::Arc::new(
                 layer::overworld::plan_overworld_features(
@@ -226,6 +242,63 @@ impl World {
 
     pub fn dungeons(&self) -> &layer::dungeons::DungeonPlan { &self.dungeons }
 
+    /// Sunken ocean cities placed on this world. Each entry has the site
+    /// center in world blocks, the chunk depth and the city id.
+    pub fn ocean_cities(&self) -> Vec<OceanCitySite> {
+        self.civs
+            .sites()
+            .filter_map(|site| {
+                let city_id = match site.kind {
+                    SiteKind::SunkenCity => "sunken_city",
+                    SiteKind::AbyssalCity => "abyssal_city",
+                    _ => return None,
+                };
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let depth_below_sea = self
+                    .sim
+                    .get(site.center)
+                    .map(|chunk| CONFIG.sea_level - chunk.alt);
+                Some(OceanCitySite {
+                    city_id,
+                    kind: site.kind,
+                    chunk: site.center,
+                    wpos,
+                    depth_below_sea,
+                })
+            })
+            .collect()
+    }
+
+    /// Coastal fishing villages placed on this world.
+    pub fn fishing_villages(&self) -> Vec<FishingVillageSite> {
+        self.civs
+            .sites()
+            .filter(|site| site.kind == SiteKind::FishingVillage)
+            .map(|site| {
+                let wpos = site
+                    .center
+                    .map2(TerrainChunkSize::RECT_SIZE, |e, sz: u32| {
+                        e * sz as i32 + sz as i32 / 2
+                    });
+                let village_index = common::ocean_villages::village_index_for(site.center);
+                let def = common::ocean_villages::villages()
+                    .get(village_index)
+                    .expect("fishing village row");
+                FishingVillageSite {
+                    village_index,
+                    village_id: def.id.as_str(),
+                    name: def.name.clone(),
+                    chunk: site.center,
+                    wpos,
+                }
+            })
+            .collect()
+    }
+
     pub fn tick(&self, _dt: Duration) {
         // TODO
     }
@@ -278,7 +351,11 @@ impl World {
                             .with_desc(common::bosses::boss_desc_content(boss))
                             .with_quest_flag(true)
                     }))
-                    .chain(common::bosses::REALM_PORTALS.iter().map(|portal| {
+                    .chain(
+                        common::bosses::REALM_PORTALS
+                            .iter()
+                            .filter(|portal| portal.realm != common::bosses::REALM_HEARTHWAKE)
+                            .map(|portal| {
                         Marker::at(Vec2::new(portal.frame_pos[0] as f32, portal.frame_pos[1] as f32))
                             .with_kind(MarkerKind::Unknown)
                             .with_label(Content::Plain(format!(
@@ -286,7 +363,8 @@ impl World {
                                 portal.name
                             )))
                             .with_quest_flag(true)
-                    }))
+                    }),
+                    )
                     .chain(
                         common::bosses::REALMS
                             .iter()
@@ -327,9 +405,10 @@ impl World {
                     .chain(
                         common::delves::DELVES
                             .iter()
+                            .filter(|delve| delve.realm != common::bosses::REALM_HEARTHWAKE)
                             .map(|delve| common::delves::delve_marker(delve, false)),
                     )
-                    .chain(common::realm_hearthwake::world::hearthwake_map_markers())
+                    .chain(common::realm_hearthwake::world::hearthwake_map_layer().markers())
                     .chain(self.overworld_features.markers())
                     .chain(self.overworld_places.markers())
                     .chain(self.dungeons.markers())
@@ -630,6 +709,8 @@ impl World {
         if index.features.spots {
             layer::apply_spots_to(&mut canvas, &mut dynamic_rng);
         }
+        // Deep trenches: volcanic chimneys and glowing vents on the sea floor.
+        layer::ocean_trench::apply_ocean_trench_to(&mut canvas, chunk_wpos2d, sim_chunk, chunk_pos);
         // layer::apply_coral_to(&mut canvas);
 
         // Apply site generation
@@ -659,7 +740,6 @@ impl World {
             time.as_ref(),
             &self.overworld_features,
         );
-        layer::overworld_library::apply_overworld_block_library_to(&mut canvas, chunk_wpos2d);
         layer::overworld_places::apply_overworld_places_to(
             &mut canvas,
             chunk_wpos2d,
@@ -671,6 +751,7 @@ impl World {
             &mut dynamic_rng,
             time.as_ref(),
         );
+        layer::realm_portals::apply_realm_portals_to(&mut canvas, chunk_wpos2d);
         layer::delve::apply_delves_to(
             &mut canvas,
             chunk_wpos2d,
@@ -687,6 +768,16 @@ impl World {
         // Final Hearthwake cleanup after every other layer has drawn, so
         // delves, dungeons and overworld places cannot leave foreign blocks.
         layer::hearthwake::apply_hearthwake_cleanup_to(&mut canvas, chunk_wpos2d);
+        // Sky islands, themed caves, mines, lakes and shafts draw last so the
+        // Hearthwake entity cleanup does not drop their mobs. The layer skips
+        // the Hearthwake footprint, so it never leaves foreign blocks there.
+        layer::sky_caves::apply_sky_caves_to(
+            &mut canvas,
+            chunk_wpos2d,
+            TerrainChunkSize::RECT_SIZE.map(|e| e as i32),
+            &mut dynamic_rng,
+            time.as_ref(),
+        );
 
         let mut rtsim_resource_blocks = std::mem::take(&mut canvas.rtsim_resource_blocks);
         let mut supplement = ChunkSupplement {
@@ -734,6 +825,13 @@ impl World {
         // Apply layer supplement. Hearthwake Reach spawns only its own realm
         // mobs and bosses, so overworld wildlife and site NPCs are skipped there.
         if !in_hearthwake_realm {
+            layer::ocean_life::apply_ocean_life_supplement(
+                &mut dynamic_rng,
+                chunk_wpos2d,
+                sim_chunk,
+                &self.sim,
+                &mut supplement,
+            );
             layer::wildlife::apply_wildlife_supplement(
                 &mut dynamic_rng,
                 chunk_wpos2d,

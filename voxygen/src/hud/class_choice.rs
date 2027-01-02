@@ -3,7 +3,7 @@ use crate::ui::fonts::Fonts;
 use common::class_path::all_path_defs;
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
-    widget::{self, Button, Rectangle, Text},
+    widget::{self, Button, Image, Rectangle, Text},
     widget_ids,
 };
 
@@ -70,26 +70,33 @@ impl Widget for ClassChoice<'_> {
         }
         let selected = self.selected.min(defs.len() - 1);
 
-        Rectangle::fill_with([760.0, 470.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        Image::new(self.imgs.panel_class)
+            .w_h(780.0, 580.0)
             .middle_of(ui.window)
+            .color(None)
             .set(state.ids.bg, ui);
 
         Text::new("Choose your class")
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(26))
+            .font_size(self.fonts.cyri.scale(22))
             .color(TEXT_COLOR)
-            .top_left_with_margins_on(state.ids.bg, 20.0, 15.0)
+            .top_left_with_margins_on(state.ids.bg, 24.0, 18.0)
             .set(state.ids.title, ui);
 
         for (i, def) in defs.iter().enumerate() {
-            let y = 62.0 + i as f64 * 90.0;
+            let y = 52.0 + i as f64 * 33.0;
             let is_selected = i == selected;
+            let category = match def.category {
+                common::class_path::ClassCategory::Base => "Base",
+                common::class_path::ClassCategory::Sin => "Sin",
+                common::class_path::ClassCategory::God => "God",
+            };
             Rectangle::fill_with(
-                [720.0, 82.0],
+                [740.0, 29.0],
                 if is_selected {
-                    Color::Rgba(0.24, 0.21, 0.34, 1.0)
+                    Color::Rgba(0.27, 0.21, 0.12, 0.96)
                 } else {
-                    Color::Rgba(0.12, 0.11, 0.16, 1.0)
+                    Color::Rgba(0.13, 0.10, 0.07, 0.90)
                 },
             )
             .top_left_with_margins_on(state.ids.bg, 20.0, y)
@@ -100,26 +107,26 @@ impl Widget for ClassChoice<'_> {
                 .map(|s| s.icon.as_str())
                 .unwrap_or("");
             if Button::image(class_icon_map::icon_for(self.imgs, icon))
-                .w_h(56.0, 56.0)
-                .top_left_with_margins_on(state.ids.bg, 30.0, y + 13.0)
+                .w_h(24.0, 24.0)
+                .top_left_with_margins_on(state.ids.bg, 28.0, y + 2.0)
                 .set(state.ids.row_icons[i], ui)
                 .was_clicked()
             {
                 events.push(Event::Select(i));
             }
 
-            let line = format!("{}  -  {}", def.name, def.description);
+            let line = format!("{} [{}] - {}", def.name, category, def.description);
             Text::new(&line)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(17))
+                .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_COLOR)
-                .top_left_with_margins_on(state.ids.bg, 100.0, y + 16.0)
-                .w(500.0)
+                .top_left_with_margins_on(state.ids.bg, 60.0, y + 6.0)
+                .w(540.0)
                 .set(state.ids.row_texts[i], ui);
 
             if Button::image(self.imgs.pixel)
-                .w_h(110.0, 30.0)
-                .top_left_with_margins_on(state.ids.bg, 620.0, y + 26.0)
+                .w_h(100.0, 24.0)
+                .top_left_with_margins_on(state.ids.bg, 640.0, y + 3.0)
                 .label("Choose")
                 .image_color(UI_HIGHLIGHT_0)
                 .label_color(TEXT_COLOR)

@@ -357,13 +357,49 @@ impl ServerEvent for HealthChangeEvent {
 }
 
 impl ServerEvent for KillEvent {
-    type SystemData<'a> = WriteStorage<'a, comp::Health>;
+    type SystemData<'a> = (
+        WriteStorage<'a, comp::Health>,
+        ReadStorage<'a, Uid>,
+        ReadStorage<'a, Player>,
+        ReadStorage<'a, Client>,
+        Read<'a, common::resources::TimeOfDay>,
+        Entities<'a>,
+        WriteExpect<'a, crate::kingdom::KingdomManager>,
+    );
 
-    fn handle(events: impl ExactSizeIterator<Item = Self>, mut healths: Self::SystemData<'_>) {
+    fn handle(
+        events: impl ExactSizeIterator<Item = Self>,
+        (mut healths, uids, players, clients, time_of_day, entities, mut kingdoms): Self::SystemData<'_>,
+    ) {
+        let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
+        let mut contract_changed = false;
         for ev in events {
             if let Some(mut health) = healths.get_mut(ev.entity) {
+                let victim_uid = uids.get(ev.entity).copied();
+                let victim_is_kingdom = victim_uid
+                    .is_some_and(|uid| kingdoms.is_kingdom_entity(uid));
+                if players.get(ev.entity).is_none()
+                    && !victim_is_kingdom
+                    && let Some(attacker_uid) = health.last_change.damage_by().map(|c| c.uid())
+                    && let Some((_, _, attacker)) = (&entities, &uids, &players)
+                        .join()
+                        .find(|(_, uid, _)| **uid == attacker_uid)
+                    && kingdoms
+                        .record_contract_action(
+                            attacker.uuid(),
+                            common::kingdom::ContractKind::KillMob,
+                            day,
+                        )
+                        .is_some()
+                {
+                    contract_changed = true;
+                }
                 health.kill();
             }
+        }
+        if contract_changed {
+            crate::kingdom::send_war_notices(&mut kingdoms, &players, &clients);
+            crate::kingdom::broadcast_kingdom_views(&kingdoms, &players, &clients);
         }
     }
 }
@@ -827,6 +863,7 @@ impl ServerEvent for DestroyEvent {
                         pos: pos.0,
                         kind: common::comp::UtteranceKind::Death,
                         body: stats.original_body,
+                        art: stats.overworld_art.clone(),
                     });
                 }
             }
@@ -3521,10 +3558,12 @@ impl ServerEvent for StartTeleportingEvent {
         Read<'a, Time>,
         WriteStorage<'a, comp::Teleporting>,
         ReadStorage<'a, Pos>,
+        ReadStorage<'a, Uid>,
         ReadStorage<'a, comp::Object>,
         WriteStorage<'a, Inventory>,
         ReadStorage<'a, Client>,
         WriteExpect<'a, crate::sys::boss::RealmPortalState>,
+        WriteExpect<'a, crate::sys::realm_portals::PlayerPortalState>,
         Read<'a, EventBus<ChatEvent>>,
         Read<'a, EventBus<Outcome>>,
     );
@@ -3535,10 +3574,12 @@ impl ServerEvent for StartTeleportingEvent {
             time,
             mut teleportings,
             positions,
+            uids,
             objects,
             mut inventories,
             clients,
             mut portal_state,
+            mut player_portals,
             chat_events,
             outcome_bus,
         ): Self::SystemData<'_>,
@@ -3547,50 +3588,165 @@ impl ServerEvent for StartTeleportingEvent {
             PortalTurnIn, portal_at_pos, portal_closed_message, portal_open_message,
             turn_in_shard,
         };
+        use crate::sys::realm_portals::use_frame;
         use common::comp::{ChatType, Content};
+        use common::realm_portals::{PortalUseOutcome, realm_display_name};
         let mut chat_emitter = chat_events.emitter();
         for ev in events {
             let portal_pos = positions.get(ev.portal).map(|pos| pos.0);
-            if let Some(portal) = portal_pos.and_then(portal_at_pos)
-                && !portal_state.is_open(portal.id)
-            {
-                let result = inventories.get_mut(ev.entity).map_or(
-                    PortalTurnIn::MissingShard,
-                    |mut inventory| turn_in_shard(portal, &mut inventory, &mut portal_state),
-                );
-                let portal_outcome_pos = portal_pos.unwrap_or_default();
-                match result {
-                    PortalTurnIn::Opened => {
-                        chat_emitter.emit(ChatEvent {
-                            msg: ChatType::Meta.into_msg(Content::Plain(
-                                portal_open_message(portal),
-                            )),
-                            from_client: false,
-                        });
-                        outcome_bus.emit_now(Outcome::BossEvent {
-                            pos: portal_outcome_pos,
-                            kind: BossEventKind::PortalOpened {
-                                portal: portal.name.to_owned(),
-                                realm: portal.opens_realm.to_owned(),
+            let mut built_portal = false;
+            if let Some(portal_pos) = portal_pos {
+                if let Some((frame, exit, open)) = player_portals.frame_at_entry(portal_pos) {
+                    built_portal = true;
+                    if !open {
+                        let uid = uids.get(ev.entity).copied();
+                        let result = inventories.get_mut(ev.entity).map_or(
+                            PortalUseOutcome::MissingShard {
+                                realm: frame.realm.clone(),
+                                shard: String::new(),
+                                message: common::realm_portals::missing_shard_message(
+                                    &frame.realm,
+                                    "realm shard",
+                                ),
                             },
-                        });
-                    },
-                    PortalTurnIn::AlreadyOpen => {},
-                    PortalTurnIn::MissingShard => {
-                        outcome_bus.emit_now(Outcome::BossEvent {
-                            pos: portal_outcome_pos,
-                            kind: BossEventKind::PortalSealed {
-                                portal: portal.name.to_owned(),
+                            |mut inventory| match uid {
+                                Some(uid) => player_portals.begin_frame_ritual(
+                                    uid,
+                                    &frame,
+                                    exit,
+                                    &mut inventory,
+                                    time.0,
+                                ),
+                                None => use_frame(
+                                    &frame,
+                                    exit,
+                                    &mut inventory,
+                                    &mut player_portals,
+                                ),
                             },
-                        });
-                        if let Some(client) = clients.get(ev.entity) {
-                            client.send_fallible(ServerGeneral::server_msg(
-                                ChatType::CommandError,
-                                Content::Plain(portal_closed_message(portal)),
-                            ));
+                        );
+                        match result {
+                            PortalUseOutcome::Incomplete => continue,
+                            PortalUseOutcome::RitualStarted { message, .. } => {
+                                chat_emitter.emit(ChatEvent {
+                                    msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                                    from_client: false,
+                                });
+                                continue;
+                            }
+                            PortalUseOutcome::Opened { record, message } => {
+                                chat_emitter.emit(ChatEvent {
+                                    msg: ChatType::Meta.into_msg(Content::Plain(message)),
+                                    from_client: false,
+                                });
+                                outcome_bus.emit_now(Outcome::BossEvent {
+                                    pos: portal_pos,
+                                    kind: BossEventKind::PortalOpened {
+                                        portal: realm_display_name(&record.realm).to_owned(),
+                                        realm: realm_display_name(&record.realm).to_owned(),
+                                    },
+                                });
+                            },
+                            PortalUseOutcome::Locked { realm, message }
+                            | PortalUseOutcome::MissingShard { realm, message, .. } => {
+                                outcome_bus.emit_now(Outcome::BossEvent {
+                                    pos: portal_pos,
+                                    kind: BossEventKind::PortalSealed {
+                                        portal: realm_display_name(&realm).to_owned(),
+                                    },
+                                });
+                                if let Some(client) = clients.get(ev.entity) {
+                                    client.send_fallible(ServerGeneral::server_msg(
+                                        ChatType::CommandError,
+                                        Content::Plain(message),
+                                    ));
+                                }
+                                continue;
+                            },
                         }
-                        continue;
-                    },
+                    }
+                } else if player_portals.record_at_exit(portal_pos).is_some() {
+                    built_portal = true;
+                }
+            }
+            if !built_portal && let Some(portal) = portal_pos.and_then(portal_at_pos) {
+                let portal_outcome_pos = portal_pos.unwrap_or_default();
+                // Fixed gates to unfinished realms always show the coming soon
+                // message and never teleport, even if an old save opened them.
+                if !common::realm_portals::portal_opens_playable_realm(portal) {
+                    outcome_bus.emit_now(Outcome::BossEvent {
+                        pos: portal_outcome_pos,
+                        kind: BossEventKind::PortalSealed {
+                            portal: portal.name.to_owned(),
+                        },
+                    });
+                    if let Some(client) = clients.get(ev.entity) {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandError,
+                            Content::Plain(common::realm_portals::locked_message_for_name(
+                                portal.opens_realm,
+                            )),
+                        ));
+                    }
+                    continue;
+                }
+                if !portal_state.is_open(portal.id) {
+                    let result = inventories.get_mut(ev.entity).map_or(
+                        PortalTurnIn::MissingShard,
+                        |mut inventory| turn_in_shard(portal, &mut inventory, &mut portal_state),
+                    );
+                    match result {
+                        PortalTurnIn::Opened => {
+                            chat_emitter.emit(ChatEvent {
+                                msg: ChatType::Meta.into_msg(Content::Plain(
+                                    portal_open_message(portal),
+                                )),
+                                from_client: false,
+                            });
+                            outcome_bus.emit_now(Outcome::BossEvent {
+                                pos: portal_outcome_pos,
+                                kind: BossEventKind::PortalOpened {
+                                    portal: portal.name.to_owned(),
+                                    realm: portal.opens_realm.to_owned(),
+                                },
+                            });
+                        },
+                        PortalTurnIn::AlreadyOpen => {},
+                        PortalTurnIn::Locked => {
+                            outcome_bus.emit_now(Outcome::BossEvent {
+                                pos: portal_outcome_pos,
+                                kind: BossEventKind::PortalSealed {
+                                    portal: portal.name.to_owned(),
+                                },
+                            });
+                            if let Some(client) = clients.get(ev.entity) {
+                                client.send_fallible(ServerGeneral::server_msg(
+                                    ChatType::CommandError,
+                                    Content::Plain(
+                                        common::realm_portals::locked_message_for_name(
+                                            portal.opens_realm,
+                                        ),
+                                    ),
+                                ));
+                            }
+                            continue;
+                        },
+                        PortalTurnIn::MissingShard => {
+                            outcome_bus.emit_now(Outcome::BossEvent {
+                                pos: portal_outcome_pos,
+                                kind: BossEventKind::PortalSealed {
+                                    portal: portal.name.to_owned(),
+                                },
+                            });
+                            if let Some(client) = clients.get(ev.entity) {
+                                client.send_fallible(ServerGeneral::server_msg(
+                                    ChatType::CommandError,
+                                    Content::Plain(portal_closed_message(portal)),
+                                ));
+                            }
+                            continue;
+                        },
+                    }
                 }
             }
             if let Some(end_time) = (!teleportings.contains(ev.entity))
@@ -3628,14 +3784,22 @@ impl ServerEvent for RegrowHeadEvent {
         Read<'a, Time>,
         WriteStorage<'a, Heads>,
         ReadStorage<'a, Health>,
+        ReadStorage<'a, comp::Buffs>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (health_change_events, time, mut heads, healths): Self::SystemData<'_>,
+        (health_change_events, time, mut heads, healths, buffs): Self::SystemData<'_>,
     ) {
         let mut health_change_emitter = health_change_events.emitter();
         for ev in events {
+            // A burning wound seals the stump, so a burned hydra head never regrows.
+            let burned = buffs
+                .get(ev.entity)
+                .is_some_and(|buffs| buffs.contains(comp::BuffKind::Burning));
+            if burned {
+                continue;
+            }
             if let Some(mut heads) = heads.get_mut(ev.entity)
                 && heads.regrow_oldest()
                 && let Some(health) = healths.get(ev.entity)

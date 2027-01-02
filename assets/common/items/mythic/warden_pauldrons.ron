@@ -1,0 +1,17 @@
+ItemDef(
+    legacy_name: "Bridge Warden Pauldrons",
+    legacy_description: "Heavy iron ward stones bound into shoulder armour. River magic keeps them cool.",
+    kind: Armor((
+        kind: Shoulder,
+        stats: Direct((
+            protection: Some(Normal(7.0)),
+            poise_resilience: Some(Normal(5.5)),
+            energy_max: Some(1.0),
+            precision_power: Some(0.0),
+            stealth: Some(0.0),
+        )),
+    )),
+    seam_traits: [],
+    quality: Legendary,
+    tags: [],
+)

@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Store - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a href="download.html">Download</a>
+      <a href="servers.html">Servers</a>
+      <a class="on" href="store.html" aria-current="page">Store</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Panel</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="page-head">
+    <p class="eyebrow">Creator store</p>
+    <h1>Skins, mods and modpacks by creators</h1>
+    <p class="lead">Buy community skins, mods and modpacks, or apply as a creator and sell your own. Every listing is checked by an admin before it goes live. Creators get 50% of every sale; the site owner gets 50%. Collector's edition owners get 5% off every listing.</p>
+  </div>
+
+  <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+
+  <section aria-labelledby="live-title">
+    <h2 class="section-title" id="live-title" style="font-size:var(--t-xl)">Live listings</h2>
+    <div id="storeGrid" class="store-grid"><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>
+    <div id="receipt" class="receipt hidden" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="creator-title" style="margin-top:48px">
+    <h2 class="section-title" id="creator-title" style="font-size:var(--t-xl)">Sell on the store</h2>
+
+    <div id="creatorSignedOut" class="card hidden">
+      <p class="meta">You need an Amalgam account to apply as a creator. <a href="account.html#signup">Create an account</a> or <a href="account.html#signin">sign in</a>, then come back to this page.</p>
+    </div>
+
+    <div id="applyBox" class="card hidden">
+      <h3 class="h2">Apply for a creator account</h3>
+      <p class="meta">Tell us who you are and what you make. Your listings still need admin approval before they go live.</p>
+      <form id="applyForm" novalidate>
+        <div class="form-grid">
+          <div>
+            <label for="ap-name">Creator name</label>
+            <input id="ap-name" maxlength="60" placeholder="How buyers will see you" required autocomplete="off">
+          </div>
+          <div>
+            <label for="ap-makes">What do you make?</label>
+            <input id="ap-makes" maxlength="300" placeholder="Skins, mods or modpacks" required autocomplete="off">
+          </div>
+        </div>
+        <label class="checkline" for="ap-licence">
+          <input id="ap-licence" type="checkbox" required>
+          <span>I made this content, or have the right to sell it, and I accept the creator licence. I understand the split is 50% to me and 50% to the site owner.</span>
+        </label>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" type="submit">Apply as creator</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="creatorBox" class="hidden">
+      <div class="card">
+        <h3 class="h2">Your creator account</h3>
+        <p class="meta" id="creatorLine"></p>
+      </div>
+      <div class="card">
+        <h3 class="h2">Upload a listing</h3>
+        <p class="meta">Upload a skin, mod or modpack with a short description and a price. It goes to review first. Files up to 3 MB; pictures up to 1 MB.</p>
+        <form id="uploadForm" novalidate>
+          <div class="form-grid">
+            <div>
+              <label for="up-title">Title</label>
+              <input id="up-title" maxlength="80" placeholder="My skin pack" required autocomplete="off">
+            </div>
+            <div>
+              <label for="up-kind">Kind</label>
+              <select id="up-kind">
+                <option value="skin">Skin</option>
+                <option value="mod">Mod</option>
+                <option value="modpack">Modpack</option>
+              </select>
+            </div>
+            <div>
+              <label for="up-price">Price in USD</label>
+              <input id="up-price" type="number" min="0" max="9999" step="0.01" placeholder="4.99" required>
+            </div>
+            <div>
+              <label for="up-file">File (required)</label>
+              <input id="up-file" type="file" required>
+            </div>
+            <div class="full">
+              <label for="up-desc">Short description</label>
+              <textarea id="up-desc" maxlength="600" placeholder="What is in it and how to use it." required></textarea>
+            </div>
+            <div class="full">
+              <label for="up-image">Picture (optional, shown on the listing)</label>
+              <input id="up-image" type="file" accept="image/*">
+            </div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn" type="submit">Submit for review</button>
+          </div>
+        </form>
+        <p class="meta" id="splitPreview"></p>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h3 class="h2" style="margin:0">Your listings</h3>
+          <button id="btnReloadMine" class="btn ghost small" type="button">Refresh</button>
+        </div>
+        <div id="myListings"><p class="meta">No listings yet.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  var C = window.AMALGAM_CONFIG, A = window.AmalgamAuth;
+  var msg = document.getElementById("msg");
+  function say(text, cls) { msg.textContent = text || ""; msg.className = "note " + (cls || "") + (text ? "" : " hidden"); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function money(n) { return "$" + Number(n).toFixed(2); }
+  function splitCfg() { return C.store || { creatorPercent: 50, ownerPercent: 50, collectorDiscountPercent: 5 }; }
+  var KIND = { skin: "Skin", mod: "Mod", modpack: "Modpack" };
+  var LABEL = { draft: "Draft", in_review: "In review", live: "Live", rejected: "Rejected", removed: "Taken down" };
+
+  // File input -> base64 data URL
+  function readFile(input) {
+    return new Promise(function (resolve, reject) {
+      var f = input.files && input.files[0];
+      if (!f) { resolve(null); return; }
+      var r = new FileReader();
+      r.onload = function () { resolve({ name: f.name, type: f.type || "application/octet-stream", size: f.size, dataBase64: r.result }); };
+      r.onerror = function () { reject(new Error("Could not read the file.")); };
+      r.readAsDataURL(f);
+    });
+  }
+
+  var session = null, prefs = { listings: [], discountPercent: 0 };
+
+  function paintReceipt(d) {
+    var p = d.purchase, box = document.getElementById("receipt");
+    if (!p) return;
+    box.innerHTML = "";
+    box.classList.remove("hidden");
+    function line(label, value, cls) { var r = el("div", "rline " + (cls || "")); r.appendChild(el("span", "", label)); r.appendChild(el("strong", "", value)); box.appendChild(r); }
+    box.appendChild(el("p", "eyebrow", "Cart: " + p.productName));
+    line("Subtotal", money(p.subtotal));
+    if (p.discountPercent > 0) line("Collector's discount (" + p.discountPercent + "%)", "-" + money(p.discountAmount), "save");
+    line("Total", money(p.price), "total");
+    line("Creator share (" + p.creatorPercent + "%)", money(p.creatorAmount));
+    line("Site owner share (" + p.ownerPercent + "%)", money(p.ownerAmount));
+    if (d.payment) box.appendChild(el("p", "note", "Purchase saved as " + p.status + ". " + d.payment.reason + " No money was taken." + (p.status === "paid" ? "" : " It stays pending until payment is connected.")));
+  }
+
+  function buyerDiscount() {
+    if (session && prefs.collector) return splitCfg().collectorDiscountPercent;
+    return 0;
+  }
+
+  async function loadStore() {
+    var grid = document.getElementById("storeGrid");
+    try {
+      var r = await fetch(C.apiBase + "/api/store/listings");
+      var d = await r.json();
+      if (!r.ok) throw new Error("read");
+      grid.innerHTML = "";
+      if (!d.listings.length) {
+        var c = el("div", "card"); c.appendChild(el("p", "meta", "No live listings yet. Approved creator listings will show here.")); grid.appendChild(c);
+        return;
+      }
+      d.listings.forEach(function (l) { grid.appendChild(listingCard(l)); });
+    } catch (e) {
+      grid.innerHTML = "";
+      var c = el("div", "card"); c.appendChild(el("p", "meta", "Could not load the store. Try again in a moment.")); grid.appendChild(c);
+    }
+  }
+
+  function listingCard(l) {
+    var card = el("article", "card listing");
+    var thumb = el("div", "thumb");
+    if (l.hasImage) {
+      var img = document.createElement("img");
+      img.src = C.apiBase + "/api/store/listings/" + l.id + "/image";
+      img.alt = l.title; img.loading = "lazy"; img.decoding = "async";
+      thumb.appendChild(img);
+    } else {
+      thumb.appendChild(el("span", "", KIND[l.kind] || l.kind));
+    }
+    card.appendChild(thumb);
+    var body = el("div", "body");
+    body.appendChild(el("p", "by", (KIND[l.kind] || l.kind) + " · by " + l.creatorName));
+    body.appendChild(el("h3", "", l.title));
+    body.appendChild(el("p", "desc", l.description));
+    var row = el("div", "buy-row");
+    var disc = buyerDiscount();
+    var final = disc ? Math.round((Number(l.price) * (100 - disc)) / 100 * 100) / 100 : Number(l.price);
+    var p = el("span", "p");
+    p.innerHTML = money(final) + (disc ? " <small>was " + money(l.price) + " · Collector's " + disc + "% off</small>" : "");
+    row.appendChild(p);
+    var btn = el("button", "btn small", session ? "Buy" : "Sign in to buy");
+    btn.type = "button";
+    btn.addEventListener("click", function () {
+      if (!session) { say("Sign in or create an account first to buy from the store.", ""); location.href = "account.html#signin"; return; }
+      buyListing(l, btn);
+    });
+    row.appendChild(btn);
+    body.appendChild(row);
+    card.appendChild(body);
+    return card;
+  }
+
+  async function buyListing(l, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; var old = btn.textContent; btn.innerHTML = '<span class="spinner"></span> Saving...';
+    try {
+      var d = await A.api("/api/purchases", { method: "POST", body: { listingId: l.id } });
+      paintReceipt(d);
+      if (d.payment && d.payment.available && d.payment.url) { location.href = d.payment.url; return; }
+      if (d.catalog) prefs.collector = !!(d.entitlement && d.entitlement.collector);
+    } catch (e) { say(e.message, "err"); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+
+  async function showCreator(creator) {
+    document.getElementById("creatorSignedOut").classList.add("hidden");
+    if (!creator) {
+      document.getElementById("applyBox").classList.remove("hidden");
+      document.getElementById("creatorBox").classList.add("hidden");
+      return;
+    }
+    document.getElementById("applyBox").classList.add("hidden");
+    document.getElementById("creatorBox").classList.remove("hidden");
+    document.getElementById("creatorLine").textContent = creator.displayName + " · " + creator.makes + " · status: " + creator.status + ". Listings need admin approval before they go live.";
+    var s = splitCfg();
+    document.getElementById("splitPreview").textContent = "Split: creator " + s.creatorPercent + "%, site owner " + s.ownerPercent + "%. Collector's owners get " + s.collectorDiscountPercent + "% off. The server computes both on every purchase. Both lines show on the buyer's cart and receipt.";
+    await loadMyListings();
+  }
+
+  async function loadMyListings() {
+    var box = document.getElementById("myListings");
+    try {
+      var d = await A.api("/api/creator/listings");
+      box.innerHTML = "";
+      if (!d.listings.length) { box.appendChild(el("p", "meta", "No listings yet.")); return; }
+      d.listings.forEach(function (l) {
+        var row = el("div", "purchase-row");
+        var left = el("div");
+        left.appendChild(el("strong", "", l.title));
+        var note = (KIND[l.kind] || l.kind) + " · " + money(l.price) + (l.fileName ? " · " + l.fileName : "");
+        if (l.reviewNote) note += " · Note: " + l.reviewNote;
+        left.appendChild(el("div", "meta", note));
+        row.appendChild(left);
+        row.appendChild(el("span", "status " + l.status, LABEL[l.status] || l.status));
+        box.appendChild(row);
+      });
+    } catch (e) { box.textContent = "Could not load your listings."; }
+  }
+
+  document.getElementById("applyForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    try {
+      var d = await A.api("/api/creator/apply", { method: "POST", body: {
+        displayName: document.getElementById("ap-name").value.trim(),
+        makes: document.getElementById("ap-makes").value.trim(),
+        licenceAccepted: document.getElementById("ap-licence").checked,
+      }});
+      say("Creator account created for " + d.creator.displayName + ".", "ok");
+      await showCreator(d.creator);
+    } catch (e) { say(e.message, "err"); }
+  });
+
+  document.getElementById("uploadForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var btn = ev.target.querySelector("button[type=submit]");
+    if (btn.disabled) return;
+    btn.disabled = true; var old = btn.textContent; btn.innerHTML = '<span class="spinner"></span> Uploading...';
+    try {
+      var file = await readFile(document.getElementById("up-file"));
+      if (!file) throw new Error("Attach a file for the listing.");
+      if (file.size > 3 * 1024 * 1024) throw new Error("The file is too large. The limit is 3 MB.");
+      var image = await readFile(document.getElementById("up-image"));
+      if (image && image.size > 1024 * 1024) throw new Error("The picture is too large. The limit is 1 MB.");
+      var d = await A.api("/api/creator/listings", { method: "POST", body: {
+        title: document.getElementById("up-title").value.trim(),
+        kind: document.getElementById("up-kind").value,
+        description: document.getElementById("up-desc").value.trim(),
+        price: Number(document.getElementById("up-price").value),
+        file: file, image: image || undefined,
+      }});
+      say(d.note || "Listing saved for review.", "ok");
+      document.getElementById("uploadForm").reset();
+      await loadMyListings();
+    } catch (e) { say(e.message, "err"); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  });
+
+  document.getElementById("btnReloadMine").addEventListener("click", function () { loadMyListings(); });
+
+  (async function start() {
+    try { session = await A.session(); } catch (_) { session = null; }
+    if (!session) {
+      document.getElementById("creatorSignedOut").classList.remove("hidden");
+    } else {
+      try {
+        var pu = await A.api("/api/purchases");
+        prefs.collector = !!(pu.entitlement && pu.entitlement.collector);
+      } catch (_) {}
+    }
+    await loadStore();
+    if (session) {
+      try {
+        var cm = await A.api("/api/creator/me");
+        await showCreator(cm.creator);
+      } catch (e) { say("Could not load your creator account. Try again in a moment.", "err"); }
+    }
+  })();
+})();
+</script>
+</body>
+</html>

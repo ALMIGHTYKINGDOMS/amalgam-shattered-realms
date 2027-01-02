@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Grain Farm",
+    legacy_description: "A grain farm. It grows food for the town.",
+    kind: Block((
+        block: (kind: Earth, data: (170, 150, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

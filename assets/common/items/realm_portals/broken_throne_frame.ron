@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Broken Throne Portal Frame",
+    legacy_description: "A frame block for a Broken Throne realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (126, 164, 228)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

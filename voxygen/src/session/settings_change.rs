@@ -7,14 +7,13 @@ use crate::{
         AutoPressBehavior, BarNumbers, BuffPosition, ChatTab, CrosshairType, Intro, PressBehavior,
         ScaleChange, ShortcutNumbers, XpBar,
     },
-    render::{LightingMode, RenderMode},
+    render::RenderMode,
     settings::{
         AudioSettings, ChatSettings, ControlSettings, ControllerSettings, Fps, GameplaySettings,
         GraphicsSettings, HudPositionSettings, InterfaceSettings, LookMode, audio::AudioVolume,
     },
     window::{FullScreenSettings, MenuInput, Window},
 };
-use common::player_comm::MuteList;
 use common::comp::inventory::InventorySortOrder;
 use i18n::{LanguageMetadata, LocalizationHandle};
 use std::rc::Rc;
@@ -38,11 +37,12 @@ pub enum Audio {
     AdjustMusicSpacing(f32),
     ToggleCombatMusic(bool),
     SetNumSfxChannels(SfxChannelSettings),
+    ResetAudioSettings,
+    SetVoiceEnabled(bool),
     ToggleVoiceEnabled(bool),
     ToggleMasterVoice(bool),
     AdjustVoiceVolume(f32),
-    SetVoiceMuted(MuteList),
-    ResetAudioSettings,
+    SetVoiceMuted(common::player_comm::MuteList),
 }
 #[derive(Clone)]
 pub enum Chat {
@@ -205,6 +205,13 @@ pub enum Interface {
     SlotsUsePrefixes(bool),
     SlotsPrefixSwitchPoint(u32),
     ToggleCompactItemSlots(bool),
+    TouchButtonSize(f32),
+    TouchStickSize(f32),
+    TouchLeftHanded(bool),
+    TouchLookSensitivity(f32),
+    HudScale(f32),
+    HideHud(bool),
+    ShowReadout(bool),
 
     ResetInterfaceSettings,
 }
@@ -354,6 +361,22 @@ impl SettingsChange {
 
                         global_state.audio.set_ambience_volume(volume_checked);
                     },
+                    Audio::SetVoiceEnabled(enabled) => {
+                        settings.voice.voice_enabled = enabled;
+                        settings.voice.master_enabled = enabled;
+                    },
+                    Audio::ToggleVoiceEnabled(enabled) => {
+                        settings.voice.voice_enabled = enabled;
+                    },
+                    Audio::ToggleMasterVoice(enabled) => {
+                        settings.voice.master_enabled = enabled;
+                    },
+                    Audio::AdjustVoiceVolume(volume) => {
+                        settings.voice.master_volume = volume.clamp(0.0, 1.0);
+                    },
+                    Audio::SetVoiceMuted(muted) => {
+                        settings.voice.muted = muted;
+                    },
                     Audio::RainAmbience(rain_ambience_enabled) => {
                         settings.audio.rain_ambience_enabled = rain_ambience_enabled;
                     },
@@ -372,18 +395,6 @@ impl SettingsChange {
                         let num = SfxChannelSettings::to_usize(&level);
                         global_state.audio.set_num_sfx_channels(num);
                         settings.audio.num_sfx_channels = num;
-                    },
-                    Audio::ToggleVoiceEnabled(enabled) => {
-                        settings.voice.voice_enabled = enabled;
-                    },
-                    Audio::ToggleMasterVoice(enabled) => {
-                        settings.voice.master_enabled = enabled;
-                    },
-                    Audio::AdjustVoiceVolume(volume) => {
-                        settings.voice.master_volume = volume.clamp(0.0, 1.0);
-                    },
-                    Audio::SetVoiceMuted(muted) => {
-                        settings.voice.muted = muted;
                     },
                     Audio::ResetAudioSettings => {
                         let previous_sample_rate = settings.audio.sample_rate;
@@ -661,8 +672,8 @@ impl SettingsChange {
                     Graphics::ChangeLookMode(look_mode) => {
                         settings.graphics.look_mode = look_mode;
                         let lighting = match look_mode {
-                            LookMode::Classic => LightingMode::BlinnPhong,
-                            LookMode::Realistic => LightingMode::Ashikhmin,
+                            LookMode::Classic => crate::render::LightingMode::BlinnPhong,
+                            LookMode::Realistic => crate::render::LightingMode::Ashikhmin,
                         };
                         let new_render_mode = RenderMode {
                             lighting,
@@ -705,6 +716,9 @@ impl SettingsChange {
 
                 if change_preset {
                     let graphics = &settings.graphics;
+                    // Low memory: halve the texture cache and sound cache or
+                    // restore the normal limits.
+                    crate::quality::apply_low_memory_caches(graphics.low_memory);
                     // View distance
                     client_set_view_distance(settings, session_state);
                     // FOV
@@ -883,6 +897,27 @@ impl SettingsChange {
                     },
                     Interface::ToggleCompactItemSlots(toggle_compact_item_slots) => {
                         settings.interface.toggle_compact_item_slots = toggle_compact_item_slots;
+                    },
+                    Interface::TouchButtonSize(size) => {
+                        settings.interface.touch_button_size = size;
+                    },
+                    Interface::TouchStickSize(size) => {
+                        settings.interface.touch_stick_size = size;
+                    },
+                    Interface::TouchLeftHanded(left) => {
+                        settings.interface.touch_left_handed = left;
+                    },
+                    Interface::TouchLookSensitivity(sens) => {
+                        settings.interface.touch_look_sensitivity = sens;
+                    },
+                    Interface::HudScale(scale) => {
+                        settings.interface.hud_scale = scale;
+                    },
+                    Interface::HideHud(hide) => {
+                        settings.interface.hide_hud = hide;
+                    },
+                    Interface::ShowReadout(on) => {
+                        settings.interface.show_readout = on;
                     },
                     Interface::ResetInterfaceSettings => {
                         // Reset Interface Settings

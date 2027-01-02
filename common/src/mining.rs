@@ -386,13 +386,44 @@ pub fn profile_for_block(block: &Block) -> MiningProfile {
         }
         BlockKind::Sand | BlockKind::Snow | BlockKind::ArtSnow => MiningMaterial::Sand,
         BlockKind::Wood => MiningMaterial::Wood,
-        BlockKind::Ice => MiningMaterial::Glass,
+        BlockKind::Ice
+        | BlockKind::IceStone
+        | BlockKind::GlowingCrystal
+        | BlockKind::CrystalLight
+        | BlockKind::IceLight => MiningMaterial::Glass,
+        BlockKind::GlowingFungus
+        | BlockKind::MossLight
+        | BlockKind::FungalLight => MiningMaterial::Grass,
+        BlockKind::MineRail | BlockKind::Minecart => MiningMaterial::Metal,
         BlockKind::Rock
         | BlockKind::WeakRock
         | BlockKind::GlowingRock
         | BlockKind::GlowingWeakRock
         | BlockKind::RealmBlock
         | BlockKind::GlowingRealmBlock
+        | BlockKind::RuneStone
+        | BlockKind::SkyStone
+        | BlockKind::MossStone
+        | BlockKind::CrystalStone
+        | BlockKind::FungalStone
+        | BlockKind::LavaStone
+        | BlockKind::AbyssStone
+        | BlockKind::SkyOre
+        | BlockKind::MossOre
+        | BlockKind::CrystalOre
+        | BlockKind::FungalOre
+        | BlockKind::IceOre
+        | BlockKind::LavaOre
+        | BlockKind::AbyssOre
+        | BlockKind::LavaLight
+        | BlockKind::AbyssLight
+        | BlockKind::MineOre
+        | BlockKind::CrystalCluster
+        | BlockKind::MushroomShelf
+        | BlockKind::IceSpike
+        | BlockKind::LavaCrust
+        | BlockKind::HangingMoss
+        | BlockKind::AbyssPillar
         | BlockKind::Misc
         | BlockKind::Air
         | BlockKind::Water

@@ -82,11 +82,18 @@ pub struct MainMenuState {
     secure_service_rx: Option<mpsc::UnboundedReceiver<CredentialResponse>>,
     secure_service_tx: Option<mpsc::Sender<String>>,
     pending_credentials: Option<Credentials>,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
 }
 
 impl MainMenuState {
     /// Create a new `MainMenuState`.
     pub fn new(global_state: &mut GlobalState) -> Self {
+        #[cfg(target_os = "android")]
+        let touch_overlay = {
+            let visual = global_state.window.touch_visual();
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &visual)
+        };
         Self {
             main_menu_ui: MainMenuUi::new(global_state),
             init: InitState::None,
@@ -95,6 +102,8 @@ impl MainMenuState {
             secure_service_rx: None,
             secure_service_tx: None,
             pending_credentials: None,
+            #[cfg(target_os = "android")]
+            touch_overlay,
         }
     }
 }
@@ -106,15 +115,20 @@ impl PlayState for MainMenuState {
             global_state.audio.play_title_music();
         }
 
-        // Reset singleplayer server if it was running already
-        #[cfg(feature = "singleplayer")]
+        // Reset singleplayer server if it was running already, unless Android is
+        // resuming the saved world after a pause.
+        #[cfg(all(feature = "singleplayer", target_os = "android"))]
+        if !global_state.android_resume_pending {
+            global_state.singleplayer = SingleplayerState::None;
+        }
+        #[cfg(all(feature = "singleplayer", not(target_os = "android")))]
         {
             global_state.singleplayer = SingleplayerState::None;
         }
 
         // Updated localization in case the selected language was changed
         self.main_menu_ui
-            .update_language(global_state.i18n, &global_state.settings);
+            .update_language(global_state.i18n.clone(), &global_state.settings);
         // Set scale mode in case it was change
         self.main_menu_ui
             .set_scale_mode(global_state.settings.interface.ui_scale);
@@ -243,6 +257,12 @@ impl PlayState for MainMenuState {
         }
         // Handle window events.
         for event in events {
+            #[cfg(target_os = "android")]
+            if let Event::TouchState(visual) = event {
+                self.touch_overlay
+                    .update(global_state.window.renderer_mut(), &visual, &crate::touch::PhoneHud::default());
+                continue;
+            }
             // Pass all events to the ui first.
             if self.main_menu_ui.handle_event(event.clone()) {
                 continue;
@@ -467,6 +487,12 @@ impl PlayState for MainMenuState {
                     let server_info = client.server_info().clone();
                     let server_description = client.server_description().clone();
 
+                    #[cfg(target_os = "android")]
+                    if global_state.android_resume_pending {
+                        global_state.android_resume_pending = false;
+                        global_state.android_auto_character = true;
+                    }
+
                     let char_select = CharSelectionState::new(
                         global_state,
                         Rc::new(RefCell::new(*client)),
@@ -565,10 +591,16 @@ impl PlayState for MainMenuState {
                         .i18n
                         .set_english_fallback(global_state.settings.language.use_english_fallback);
                     self.main_menu_ui
-                        .update_language(global_state.i18n, &global_state.settings);
+                        .update_language(global_state.i18n.clone(), &global_state.settings);
                 },
                 #[cfg(feature = "singleplayer")]
                 MainMenuEvent::StartSingleplayer => {
+                    #[cfg(target_os = "android")]
+                    if let SingleplayerState::Init(ref init) = global_state.singleplayer
+                        && let Some(world) = init.current.map(|i| &init.worlds[i])
+                    {
+                        global_state.window.set_touch_world_key(&world.name);
+                    }
                     global_state.singleplayer.run(
                         &global_state.tokio_runtime,
                         &global_state.settings.language.selected_language,
@@ -693,6 +725,8 @@ impl PlayState for MainMenuState {
         let mut third_pass = drawer.third_pass();
         if let Some(mut ui_drawer) = third_pass.draw_ui() {
             self.main_menu_ui.render(&mut ui_drawer);
+            #[cfg(target_os = "android")]
+            self.touch_overlay.render(&mut ui_drawer);
         };
     }
 

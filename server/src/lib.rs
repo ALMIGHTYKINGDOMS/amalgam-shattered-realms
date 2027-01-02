@@ -13,6 +13,7 @@ pub mod chunk_generator;
 mod chunk_serialize;
 pub mod client;
 pub mod cmd;
+mod cmd_ocean;
 pub mod connection_handler;
 mod data_dir;
 pub mod error;
@@ -25,8 +26,10 @@ pub mod lod;
 pub mod login_provider;
 pub mod metrics;
 pub mod mob_runtime;
+pub mod navy;
 pub mod persistence;
 mod pet;
+pub mod mythic_beasts;
 pub mod presence;
 pub mod rtsim;
 pub mod settings;
@@ -381,9 +384,7 @@ impl Server {
             data_dir,
             common::kingdom::config().clone(),
         ));
-        state
-            .ecs_mut()
-            .insert(quest::QuestManager::new(data_dir));
+        state.ecs_mut().insert(navy::NavyManager::new());
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });
@@ -394,6 +395,7 @@ impl Server {
             .insert(EventBus::<chunk_serialize::ChunkSendEntry>::default());
         state.ecs_mut().insert(Locations::default());
         state.ecs_mut().insert(sys::boss::BossManager::default());
+        state.ecs_mut().insert(sys::sky_caves::SkyCaveState::default());
         state
             .ecs_mut()
             .insert(sys::machines::MachineRuntime::default());
@@ -402,10 +404,21 @@ impl Server {
             .insert(sys::realm_combat::RealmCombatRuntime::default());
         state
             .ecs_mut()
+            .insert(sys::mythic_beasts::MythicRuntime::default());
+        state
+            .ecs_mut()
             .insert(sys::boss::RealmPortalState::load_from(data_dir.join("realm_portals.json")));
         state
             .ecs_mut()
+            .insert(sys::realm_portals::PlayerPortalState::load_from(data_dir.join("player_realm_portals.json")));
+        state
+            .ecs_mut()
             .insert(sys::delves::DelveState::load_from(data_dir.join("delve_lockouts.json")));
+        state.ecs_mut().insert(
+            sys::hearthwake_story::HearthwakeStoryStore::load_from(
+                data_dir.join("hearthwake_story.json"),
+            ),
+        );
         state.ecs_mut().insert(
             common::player_storage::StorageStore::load_from(data_dir.join("player_storage.json")),
         );
@@ -413,6 +426,7 @@ impl Server {
             common::survival::SurvivalStore::load_from(data_dir.join("survival.json")),
         );
         state.ecs_mut().insert(sys::play::PlayStore::default());
+        state.ecs_mut().insert(sys::ocean::OceanState::load_from(data_dir.join("ocean_runtime.json")));
         state
             .ecs_mut()
             .insert(sys::villagers::VillagerStore::load_from(data_dir.join("villagers.json")));
@@ -1178,6 +1192,7 @@ impl Server {
                                         race,
                                         outfit,
                                         tech_era,
+                                        creation,
                                     } = character_data;
                                     let character_data = (
                                         body,
@@ -1193,6 +1208,7 @@ impl Server {
                                         race,
                                         outfit,
                                         tech_era,
+                                        creation,
                                     );
                                     // TODO: Does this need to be a server event? E.g. we could
                                     // just handle it here.

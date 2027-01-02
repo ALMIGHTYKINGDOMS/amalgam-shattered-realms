@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Ancient titan: very rare roaming world boss. It is only hostile inside its land.
+(
+    name: Translate("name-custom-mythic-ancient-titan"),
+    body: RandomWith("gigas_fire"),
+    alignment: Alignment(Enemy),
+    agent: (
+        aggro_range_multiplier: 1.0,
+        idle_wander_factor: 0.3,
+    ),
+    loot: LootTable("common.loot_tables.creature.overworld.ancient_titan"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+    scale: 2.6,
+)

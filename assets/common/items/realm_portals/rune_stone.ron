@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Rune Stone",
+    legacy_description: "A glowing stone mined in the overworld. Used to craft realm portal frame blocks.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

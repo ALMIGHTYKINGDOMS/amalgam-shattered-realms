@@ -3,6 +3,12 @@ ClassPathDef(
     name: "Warrior",
     description: "Front-line fighter. Strong melee damage, armour and staying power.",
     icon: "class.warrior",
+    category: Base,
+    resource: "Rage",
+    cost: "Heavy armour slows your footing and drains energy in long fights.",
+    evolution: "Learns earthshaker and blade storm, then titan charge at the top of the tree.",
+    fantasy: "Front-line fighter who turns blows aside and breaks enemies.",
+    blessing: "",
     skills: [
         SkillDef(
             id: "cleave",

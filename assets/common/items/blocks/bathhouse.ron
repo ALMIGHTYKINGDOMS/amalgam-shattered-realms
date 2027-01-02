@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Bathhouse",
+    legacy_description: "A bathhouse. It keeps the town clean and lowers crime.",
+    kind: Block((
+        block: (kind: Rock, data: (120, 170, 190)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

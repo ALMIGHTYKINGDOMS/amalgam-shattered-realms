@@ -236,6 +236,18 @@ pub const BOSS_SECOND_PHASES: &[BossSecondPhaseDef] = &[
         added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
         damage_multiplier: 1.3,
     },
+    BossSecondPhaseDef {
+        boss_id: "forge_heart_warden",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::VoidNova, BossAttack::StarfallRain],
+        damage_multiplier: 1.3,
+    },
+    BossSecondPhaseDef {
+        boss_id: "kiln_wraith",
+        health_fraction: 0.5,
+        added_attacks: &[BossAttack::StarfallRain],
+        damage_multiplier: 1.25,
+    },
 ];
 
 pub fn second_phase_for(boss_id: &str) -> Option<&'static BossSecondPhaseDef> {
@@ -619,6 +631,28 @@ pub const BOSS_ARENA_HAZARDS: &[BossArenaHazardDef] = &[
         offset: [5.0, 5.0],
         radius: 5.0,
     },
+    BossArenaHazardDef {
+        boss_id: "forge_heart_warden",
+        realm: "Hearthwake Reach",
+        kind: ArenaHazardKind::FireVent,
+        name: "Forge-Heart Fire Vent",
+        warning: "A forge vent erupts in the lair. It burns the warden too.",
+        damage_per_tick: 14.0,
+        tick_secs: 2.0,
+        offset: [3.0, 0.0],
+        radius: 4.0,
+    },
+    BossArenaHazardDef {
+        boss_id: "kiln_wraith",
+        realm: "Hearthwake Reach",
+        kind: ArenaHazardKind::FireVent,
+        name: "Kiln Ember Vent",
+        warning: "A kiln vent erupts in the hollow. It burns the wraith too.",
+        damage_per_tick: 13.0,
+        tick_secs: 2.0,
+        offset: [0.0, 4.0],
+        radius: 3.8,
+    },
 ];
 
 pub fn arena_hazard_for_boss(boss_id: &str) -> Option<&'static BossArenaHazardDef> {
@@ -715,6 +749,7 @@ pub struct RealmMobDropDef {
     pub drops: &'static [&'static str],
 }
 
+#[allow(dead_code)]
 const DROWNED_MERIDIAN_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "drowned_snapper",
@@ -808,6 +843,7 @@ const DROWNED_MERIDIAN_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const STORMFALL_CRAGS_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "crag_roc",
@@ -961,6 +997,7 @@ const STORMFALL_CRAGS_NODE: RealmNodeDef = RealmNodeDef {
     marker_pos: [552, 432],
 };
 
+#[allow(dead_code)]
 const FROSTMERE_EXPANSE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "frostfang_stalker",
@@ -1054,6 +1091,7 @@ const FROSTMERE_EXPANSE_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const EMBERWASTE_CALDERA_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "magma_hound",
@@ -1147,6 +1185,7 @@ const EMBERWASTE_CALDERA_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const STARFALL_STEPPE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "starfall_hound",
@@ -1240,6 +1279,7 @@ const STARFALL_STEPPE_MOBS: [RealmMobDef; 10] = [
     },
 ];
 
+#[allow(dead_code)]
 const UNMADE_MOBS: [RealmMobDef; 10] = [
     RealmMobDef {
         id: "hollow_hound",
@@ -2431,6 +2471,66 @@ pub const BOSSES: &[BossDef] = &[
         scale: 1.3,
     },
     BossDef {
+        id: "kraken",
+        name: "Kraken",
+        description: "A ship-breaker that wraps boats in its arms and hides behind black ink. Cut every tentacle to break free.",
+        kind: BossKind::StoryBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 50,
+        health: 12000.0,
+        damage: 74.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam, BossAttack::Ranged],
+        arena_place: "Kraken's Ink Deep",
+        arena_pos: [424, 352],
+        entity_config: "common.entity.ocean_bosses.kraken",
+        loot_table: "common.loot_tables.ocean_bosses.kraken",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Deft],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
+        id: "leviathan",
+        name: "Leviathan",
+        description: "A deep-sea serpent that dives through flooded caves and drowned cities and surfaces to strike with its tail.",
+        kind: BossKind::WorldBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 52,
+        health: 16000.0,
+        damage: 92.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::GroundSlam, BossAttack::Ranged],
+        arena_place: "Leviathan's Trench",
+        arena_pos: [360, 336],
+        entity_config: "common.entity.ocean_bosses.leviathan",
+        loot_table: "common.loot_tables.ocean_bosses.leviathan",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Duelist],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
+        id: "megalodon",
+        name: "Megalodon",
+        description: "A giant shark that circles reefs and shallow bays before it bites. Blood in the water calls more of its kind.",
+        kind: BossKind::MiniBoss,
+        realm: REALM_DROWNED_MERIDIAN,
+        level: 49,
+        health: 9000.0,
+        damage: 68.0,
+        attack_patterns: &[BossAttack::Melee, BossAttack::Ranged],
+        arena_place: "Megalodon's Reef",
+        arena_pos: [608, 304],
+        entity_config: "common.entity.ocean_bosses.megalodon",
+        loot_table: "common.loot_tables.ocean_bosses.megalodon",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Deft, SeamTrait::Duelist],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.0,
+    },
+    BossDef {
         id: "crag_stormroc",
         name: "Crag Stormroc",
         description: "A storm-fed roc that nests on the lightning-bitten crags of Stormfall.",
@@ -2874,6 +2974,54 @@ pub const BOSSES: &[BossDef] = &[
         seamed_kind: SeamKind::Overcharged,
         scale: 2.35,
     },
+    BossDef {
+        id: "kiln_wraith",
+        name: "Kiln-Wraith of the Wilds",
+        description: "A smoke-wreathed kiln spirit that haunts the wilds of Hearthwake Reach. It guards a unique ember drop.",
+        kind: BossKind::MiniBoss,
+        realm: REALM_HEARTHWAKE,
+        level: 16,
+        health: 1500.0,
+        damage: 30.0,
+        attack_patterns: &[
+            BossAttack::Melee,
+            BossAttack::GroundSlam,
+            BossAttack::Ranged,
+        ],
+        arena_place: "Kiln-Wraith Hollow",
+        arena_pos: [78, 112],
+        entity_config: "common.entity.bosses.kiln_wraith",
+        loot_table: "common.loot_tables.bosses.kiln_wraith",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Duelist],
+        seamed_kind: SeamKind::Stable,
+        scale: 1.45,
+    },
+    BossDef {
+        id: "forge_heart_warden",
+        name: "Forge-Heart Warden",
+        description: "The armoured keeper of the tier 50 delve forge. Its heart burns with old hearth fire.",
+        kind: BossKind::MiniBoss,
+        realm: REALM_HEARTHWAKE,
+        level: 22,
+        health: 4200.0,
+        damage: 48.0,
+        attack_patterns: &[
+            BossAttack::Melee,
+            BossAttack::GroundSlam,
+            BossAttack::Ranged,
+        ],
+        arena_place: "Forge-Heart Lair",
+        arena_pos: [176, 56],
+        entity_config: "common.entity.bosses.forge_heart_warden",
+        loot_table: "common.loot_tables.bosses.forge_heart_warden",
+        shard_item: None,
+        seamed_reward: "common.items.weapons.sword_1h.starter",
+        seamed_traits: [SeamTrait::Keen, SeamTrait::Deft],
+        seamed_kind: SeamKind::Overcharged,
+        scale: 1.6,
+    },
 ];
 
 /// Realm portal frame rows. The portal chain follows the story shards.
@@ -3283,10 +3431,10 @@ mod tests {
         let mini = BOSSES.iter().filter(|b| b.kind == BossKind::MiniBoss).count();
         let story = BOSSES.iter().filter(|b| b.kind == BossKind::StoryBoss).count();
         let world = BOSSES.iter().filter(|b| b.kind == BossKind::WorldBoss).count();
-        assert_eq!(BOSSES.len(), 44);
-        assert_eq!(mini, 33);
-        assert_eq!(story, 9);
-        assert_eq!(world, 2);
+        assert_eq!(BOSSES.len(), 49);
+        assert_eq!(mini, 36);
+        assert_eq!(story, 10);
+        assert_eq!(world, 3);
         for realm in ALL_REALMS {
             let realm_mini = BOSSES
                 .iter()
@@ -3456,13 +3604,21 @@ mod tests {
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::MiniBoss)
                 .count();
-            assert_eq!(mini, 3, "{name} mini-boss count");
             let story: Vec<_> = BOSSES
                 .iter()
                 .filter(|b| b.realm == name && b.kind == BossKind::StoryBoss)
                 .collect();
-            assert_eq!(story.len(), 1, "{name} story-boss count");
-            assert!(story[0].shard_item.is_some());
+            // Drowned Meridian also has the three ocean bosses from the
+            // ocean-deep branch: Megalodon as a mini-boss and Kraken as a
+            // second story boss beside Meridian Leviathan.
+            if name == REALM_DROWNED_MERIDIAN {
+                assert_eq!(mini, 4, "{name} mini-boss count");
+                assert_eq!(story.len(), 2, "{name} story-boss count");
+            } else {
+                assert_eq!(mini, 3, "{name} mini-boss count");
+                assert_eq!(story.len(), 1, "{name} story-boss count");
+            }
+            assert!(story.iter().any(|b| b.shard_item.is_some()));
             assert!(
                 REALM_PORTALS.iter().any(|p| p.opens_realm == name),
                 "{name} has no portal row"
@@ -3843,7 +3999,7 @@ mod tests {
 
     #[test]
     fn arena_hazards_tie_to_realm_and_hurt_both() {
-        assert_eq!(BOSS_ARENA_HAZARDS.len(), 10);
+        assert_eq!(BOSS_ARENA_HAZARDS.len(), 12);
         let mut kinds = HashSet::new();
         for def in BOSSES.iter().filter(|def| def.shard_item.is_some()) {
             let hazard = arena_hazard_for_boss(def.id)

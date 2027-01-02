@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Kelp Frond",
+    legacy_description: "A long, slick frond from a kelp forest.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

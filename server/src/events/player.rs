@@ -377,6 +377,12 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         .get(entity)
                         .cloned()
                         .unwrap_or_default();
+                    let creation = state
+                        .ecs()
+                        .read_storage::<comp::CharacterCreation>()
+                        .get(entity)
+                        .cloned()
+                        .unwrap_or_default();
                     // Store last battle mode change
                     if let Some(change) = player_info.last_battlemode_change {
                         let mode = player_info.battle_mode;
@@ -430,6 +436,7 @@ pub(super) fn persist_entity(state: &mut State, entity: EcsEntity) -> EcsEntity 
                         race,
                         outfit,
                         tech_era,
+                        creation,
                         terrain_world_id,
                         terrain_edit_cursor,
                     ));

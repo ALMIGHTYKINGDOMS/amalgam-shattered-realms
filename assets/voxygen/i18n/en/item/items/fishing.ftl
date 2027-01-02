@@ -89,3 +89,6 @@ fish-abyssal_eel = Abyssal Eel
 
 fish-abyssal_eel_cooked = Abyssal Eel Fillet
     .desc = Dark, rich meat for a master angler.
+
+fish-ice_cod_cooked = Cooked Ice Cod
+    .desc = Warm, flaky fillet from a polar catch.

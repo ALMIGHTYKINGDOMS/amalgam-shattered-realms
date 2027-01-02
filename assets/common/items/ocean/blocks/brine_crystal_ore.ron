@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Brine Crystal Ore",
+    legacy_description: "Glowing crystal ore formed in salt water.",
+    kind: Block((
+        block: (kind: Misc, data: (86, 196, 188)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

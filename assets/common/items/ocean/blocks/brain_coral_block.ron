@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Brain Coral",
+    legacy_description: "A rounded coral block with winding grooves.",
+    kind: Block((
+        block: (kind: Misc, data: (214, 92, 116)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

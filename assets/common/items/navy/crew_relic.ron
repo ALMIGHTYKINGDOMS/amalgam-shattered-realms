@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Crew Relic",
+    legacy_description: "The Pirate King's oath-iron. It hums with the loyalty of every crew he broke.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Legendary,
+    tags: [],
+)

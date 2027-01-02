@@ -56,6 +56,11 @@ pub fn is_tameable(body: &Body) -> bool {
     }
 }
 
+/// Tameable check that also allows a griffin, which uses the large bird body.
+pub fn is_tameable_art(body: &Body, overworld_art: Option<&str>) -> bool {
+    (overworld_art == Some("griffin") && matches!(body, Body::BirdLarge(_))) || is_tameable(body)
+}
+
 pub fn is_mountable(
     mount: &Body,
     mount_mass: &Mass,

@@ -20,8 +20,8 @@ use common::{
     consts::MAX_PICKUP_RANGE,
     event::{
         BuffEvent, ChangeBodyEvent, ChangeStanceEvent, CreateItemDropEvent, CreateObjectEvent,
-        DeleteEvent, EmitExt, HealthChangeEvent, InventoryManipEvent, PoiseChangeEvent,
-        TamePetEvent,
+        CreateShipEvent, DeleteEvent, EmitExt, HealthChangeEvent, InventoryManipEvent,
+        PoiseChangeEvent, QuestProgressEvent, TamePetEvent,
     },
     event_emitters, match_some,
     mounting::VolumePos,
@@ -37,7 +37,11 @@ use common::{
 use comp::LightEmitter;
 
 use crate::client::Client;
-use common::comp::{Alignment, CollectFailedReason, Group, InventoryUpdateEvent, pet::is_tameable};
+use common::comp::{
+    Alignment, CollectFailedReason, Group, InventoryUpdateEvent, SkillSet,
+    pet::is_tameable_art,
+};
+use crate::mythic_beasts::can_tame_with_collar;
 use common_net::msg::ServerGeneral;
 
 use super::{ServerEvent, entity_manipulation::emit_effect_events, event_dispatch};
@@ -86,7 +90,8 @@ event_emitters! {
         change_body: ChangeBodyEvent,
         outcome: Outcome,
         stance: ChangeStanceEvent,
-        quest_progress: common::event::QuestProgressEvent,
+        create_ship: CreateShipEvent,
+        quest_progress: QuestProgressEvent,
     }
 }
 #[derive(SystemData)]
@@ -123,6 +128,7 @@ pub struct InventoryManipData<'a> {
     alignments: ReadStorage<'a, comp::Alignment>,
     bodies: ReadStorage<'a, comp::Body>,
     players: ReadStorage<'a, comp::Player>,
+    skill_sets: ReadStorage<'a, SkillSet>,
     groups: ReadStorage<'a, comp::Group>,
     stats: WriteStorage<'a, comp::Stats>,
     clients: ReadStorage<'a, Client>,
@@ -625,9 +631,7 @@ impl ServerEvent for InventoryManipEvent {
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
-                                && inventory
-                                    .get(slot)
-                                    .is_some_and(|i| i.item_definition_id().itemdef_id() == Some("common.items.utility.farm_saddle"))
+                                && inventory.get(slot).is_some_and(|i| i.item_definition_id().itemdef_id() == Some("common.items.utility.farm_saddle"))
                                 && let Some(horse) = (
                                     &data.entities,
                                     &data.bodies,
@@ -809,6 +813,47 @@ impl ServerEvent for InventoryManipEvent {
                                         Some(InventoryUpdateEvent::Consumed((&item).into()))
                                     },
                                     ItemKind::Utility {
+                                        kind: item::Utility::Boat,
+                                        ..
+                                    } => {
+                                        let boat = item
+                                            .item_definition_id()
+                                            .itemdef_id()
+                                            .and_then(common::ocean::boat_by_item_id);
+                                        let placed = boat.and_then(|boat| {
+                                            let pos = data.positions.get(entity)?.0;
+                                            let below = pos.map(|e| e.floor() as i32);
+                                            let in_water = data
+                                                .terrain
+                                                .get(below)
+                                                .ok()
+                                                .is_some_and(|block| {
+                                                    block.kind() == common::terrain::BlockKind::Water
+                                                });
+                                            if !in_water {
+                                                return None;
+                                            }
+                                            common::ocean::place_boat(
+                                                boat.item_id.as_str(),
+                                                pos + Vec3::unit_z(),
+                                                4.0,
+                                            )
+                                        });
+                                        if let Some(placed) = placed {
+                                            emitters.emit(CreateShipEvent {
+                                                pos: comp::Pos(placed.pos),
+                                                ori: placed.ori,
+                                                ship: placed.ship,
+                                                rtsim_actor: None,
+                                                driver: None,
+                                            });
+                                            Some(InventoryUpdateEvent::Consumed((&item).into()))
+                                        } else {
+                                            let _ = inventory.insert_or_stack_at(slot, item);
+                                            Some(InventoryUpdateEvent::Used)
+                                        }
+                                    },
+                                    ItemKind::Utility {
                                         kind: item::Utility::Collar,
                                         ..
                                     } => {
@@ -830,21 +875,38 @@ impl ServerEvent for InventoryManipEvent {
                                                     &data.bodies,
                                                     &data.positions,
                                                     &data.alignments,
+                                                    &data.stats,
                                                 )
                                                     .join()
-                                                    .filter(|(_, _, wild_pos, _)| {
+                                                    .filter(|(_, _, wild_pos, _, _)| {
                                                         wild_pos.0.distance_squared(pos.0)
                                                             < 5.0f32.powi(2)
                                                     })
-                                                    .filter(|(_, body, _, alignment)| {
+                                                    .filter(|(_, body, _, alignment, stats)| {
                                                         alignment == &&Alignment::Wild
-                                                            && is_tameable(body)
+                                                            && is_tameable_art(
+                                                                body,
+                                                                stats.overworld_art.as_deref(),
+                                                            )
                                                     })
-                                                    .min_by_key(|(_, _, wild_pos, _)| {
+                                                    .filter(|(_, _, _, _, stats)| {
+                                                        let level = data
+                                                            .skill_sets
+                                                            .get(entity)
+                                                            .map(|skills| {
+                                                                crate::mob_runtime::player_level_from_skills(skills)
+                                                            })
+                                                            .unwrap_or(1);
+                                                        can_tame_with_collar(
+                                                            level,
+                                                            stats.overworld_art.as_deref(),
+                                                        )
+                                                    })
+                                                    .min_by_key(|(_, _, wild_pos, _, _)| {
                                                         (wild_pos.0.distance_squared(pos.0) * 100.0)
                                                             as i32
                                                     })
-                                                    .map(|(entity, _, _, _)| entity)
+                                                    .map(|(entity, _, _, _, _)| entity)
                                             } {
                                                 emitters.emit(TamePetEvent {
                                                     owner_entity: entity,

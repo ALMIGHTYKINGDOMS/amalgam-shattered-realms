@@ -65,6 +65,7 @@ pub struct State {
 
 pub enum Event {
     SelectSlot(usize),
+    #[allow(dead_code)]
     Select(usize),
     Choose(Option<String>),
     Finish,

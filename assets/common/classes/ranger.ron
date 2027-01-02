@@ -3,6 +3,12 @@ ClassPathDef(
     name: "Ranger",
     description: "Hunter and scout. Fast movement, keen aim and ranged damage.",
     icon: "class.ranger",
+    category: Base,
+    resource: "Focus",
+    cost: "Close ambushes break your aim, and traps cost energy to set.",
+    evolution: "Learns rain of arrows and storm chaser as the tree grows.",
+    fantasy: "Scout and hunter with bow, trap and fast movement.",
+    blessing: "",
     skills: [
         SkillDef(
             id: "piercing_shot",

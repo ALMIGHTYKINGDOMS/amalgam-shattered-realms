@@ -3,7 +3,8 @@
     output: "copper_lantern",
     output_count: 1,
     inputs: [
-        ( item: "common.items.mineral.ingot.copper", amount: 2 ),
+        (item: "common.items.crafting_ing.twigs", amount: 2),
+        (item: "common.items.crafting_ing.stones", amount: 1),
     ],
     craft_sprite: Some("CraftingBench"),
 )

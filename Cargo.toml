@@ -22,6 +22,7 @@ members = [
     "server-cli",
     "services/amalgam-auth",
     "voxygen",
+    "voxygen/android/glue",
     "voxygen/anim",
     "voxygen/credentialstore",
     "voxygen/egui",
@@ -137,6 +138,15 @@ debug = "line-tables-only"
 [profile.release-thinlto]
 inherits = 'release'
 lto = "thin"
+
+# Faster, smaller Android native library: no LTO, symbols stripped.
+[profile.android-release]
+inherits = 'release'
+lto = false
+strip = "symbols"
+# Unwind so the Android crash capture can catch a startup panic and fall back
+# to the other graphics backend instead of aborting the process.
+panic = "unwind"
 
 # used for cargo bench
 [profile.bench]

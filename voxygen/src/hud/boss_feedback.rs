@@ -3,9 +3,10 @@
 use super::Ids;
 use client::Client;
 use common::{
+    boss_fight::{boss_enrage_fraction, boss_phase_for_fraction},
     bosses::{
         BossKind, boss_for_content, boss_for_name, boss_name_content, realm_hazard_at,
-        realm_hazard_warning_content, second_phase_for,
+        realm_hazard_warning_content,
     },
     comp::{Content, Health, Pos, Stats},
     delves::{
@@ -283,13 +284,7 @@ pub(super) fn update(
             let dist2 = pos.0.distance_squared(player_pos);
             if dist2 <= BOSS_ENGAGE_RANGE * BOSS_ENGAGE_RANGE {
                 let fraction = health.fraction().clamp(0.0, 1.0);
-                let phase = if second_phase_for(def.id)
-                    .is_some_and(|phase| fraction <= phase.health_fraction)
-                {
-                    2
-                } else {
-                    1
-                };
+                let phase = boss_phase_for_fraction(def, fraction);
                 let has_shard = def.shard_item.is_some_and(|shard| {
                     local_inventory.is_some_and(|inventory| {
                         inventory.slots_with_id().any(|(_, slot)| {
@@ -307,7 +302,7 @@ pub(super) fn update(
                         level: def.level,
                         fraction,
                         phase,
-                        enraged: fraction < 0.5,
+                        enraged: fraction <= boss_enrage_fraction(def),
                         kind: def.kind,
                         scale: state
                             .scales

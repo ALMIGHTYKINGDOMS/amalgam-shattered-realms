@@ -17,6 +17,7 @@ SpawnEntry (
                 (16, (2, 6, "common.entity.wild.peaceful.crab")),
                 (4, (1, 1, "common.entity.wild.aggressive.crocodile")),
                 (1, (1, 1, "common.entity.wild.aggressive.hydra")),
+                (1, (1, 1, "common.entity.wild.aggressive.swamp_hydra")),
             ],
             spawn_mode: Land,
             day_period: [Night, Morning, Noon, Evening],

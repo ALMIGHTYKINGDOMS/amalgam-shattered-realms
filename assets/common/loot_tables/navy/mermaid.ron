@@ -1,0 +1,4 @@
+[
+    (0.5, Item("common.items.navy.mermaid_pearl")),
+    (0.4, MultiDrop(Item("common.items.food.cheese"), 1, 2)),
+]

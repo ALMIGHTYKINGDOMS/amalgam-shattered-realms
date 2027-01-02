@@ -381,6 +381,7 @@ impl VoxelMinimap {
 
 widget_ids! {
     struct Ids {
+        panel_bg,
         mmap_frame,
         mmap_frame_2,
         mmap_frame_bg,
@@ -506,6 +507,11 @@ impl Widget for MiniMap<'_> {
         let minimap_pos = self.global_state.settings.hud_position.minimap;
 
         if show_minimap {
+            Image::new(self.imgs.panel_stone)
+                .w_h(scaled_map_window_size.x + 12.0, scaled_map_window_size.y + 12.0)
+                .top_right_with_margins_on(ui.window, minimap_pos.y - 6.0, minimap_pos.x - 6.0)
+                .color(None)
+                .set(state.ids.panel_bg, ui);
             Image::new(self.imgs.mmap_frame)
                 .w_h(scaled_map_window_size.x, scaled_map_window_size.y)
                 .top_right_with_margins_on(ui.window, minimap_pos.y, minimap_pos.x)

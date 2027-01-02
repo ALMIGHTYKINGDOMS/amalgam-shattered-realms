@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "General Store",
+    legacy_description: "A general store. It sells common goods to villagers and caravans.",
+    kind: Block((
+        block: (kind: Wood, data: (170, 120, 80)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

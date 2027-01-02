@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Translate("name-custom-navy-shipwright"),
+    body: RandomWith("humanoid"),
+    alignment: Alignment(Npc),
+    loot: LootTable("common.loot_tables.navy.shipwright"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

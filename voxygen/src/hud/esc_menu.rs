@@ -112,6 +112,9 @@ impl Widget for EscMenu<'_> {
             .set(state.ids.menu_button_2, ui)
             .was_clicked()
         {
+            #[cfg(target_os = "android")]
+            return Some(Event::OpenSettings(SettingsTab::Touch));
+            #[cfg(not(target_os = "android"))]
             return Some(Event::OpenSettings(SettingsTab::Interface));
         };
         // Controls

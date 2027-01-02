@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+// An abyssal leviathan that attacks ships and crews in abyssal water.
+(
+    name: Translate("name-custom-navy-leviathan"),
+    body: RandomWith("gigas_frost"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.navy.leviathan"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

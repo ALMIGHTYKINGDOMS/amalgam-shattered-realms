@@ -110,6 +110,9 @@ pub enum SiteKind {
     SavannahTown,
     DesertCity,
     ChapelSite,
+    SunkenCity,
+    AbyssalCity,
+    FishingVillage,
     DwarvenMine,
     CoastalTown,
     Citadel,
@@ -123,6 +126,8 @@ pub enum SiteKind {
     JungleRuin,
     RockCircle,
     TrollCave,
+    DragonLair,
+    SecretArena,
     Camp,
     Cultist,
     Sahagin,
@@ -150,9 +155,13 @@ impl SiteKind {
             SiteKind::Myrmidon => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Myrmidon)),
             SiteKind::DwarvenMine => Some(SiteKindMeta::Dungeon(DungeonKindMeta::DwarvenMine)),
             SiteKind::ChapelSite => Some(SiteKindMeta::Dungeon(DungeonKindMeta::SeaChapel)),
+            SiteKind::SunkenCity => Some(SiteKindMeta::Dungeon(DungeonKindMeta::SunkenCity)),
+            SiteKind::AbyssalCity => Some(SiteKindMeta::Dungeon(DungeonKindMeta::AbyssalCity)),
             SiteKind::Cultist => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Cultist)),
             SiteKind::Sahagin => Some(SiteKindMeta::Dungeon(DungeonKindMeta::Sahagin)),
             SiteKind::VampireCastle => Some(SiteKindMeta::Dungeon(DungeonKindMeta::VampireCastle)),
+            SiteKind::DragonLair => Some(SiteKindMeta::DragonLair),
+            SiteKind::SecretArena => Some(SiteKindMeta::SecretArena),
 
             _ => None,
         }
@@ -165,6 +174,7 @@ impl SiteKind {
                 | SiteKind::CliffTown
                 | SiteKind::SavannahTown
                 | SiteKind::CoastalTown
+                | SiteKind::FishingVillage
                 | SiteKind::DesertCity
         )
     }
@@ -175,6 +185,7 @@ impl SiteKind {
             | SiteKind::CliffTown
             | SiteKind::SavannahTown
             | SiteKind::CoastalTown
+            | SiteKind::FishingVillage
             | SiteKind::DesertCity => Some(MarkerKind::Town),
             SiteKind::Citadel => Some(MarkerKind::Castle),
             SiteKind::Bridge(_, _) => Some(MarkerKind::Bridge),
@@ -182,6 +193,7 @@ impl SiteKind {
             SiteKind::Gnarling => Some(MarkerKind::Gnarling),
             SiteKind::DwarvenMine => Some(MarkerKind::DwarvenMine),
             SiteKind::ChapelSite => Some(MarkerKind::ChapelSite),
+            SiteKind::SunkenCity | SiteKind::AbyssalCity => None,
             SiteKind::Terracotta => Some(MarkerKind::Terracotta),
             SiteKind::GliderCourse => Some(MarkerKind::GliderCourse),
             SiteKind::Cultist => Some(MarkerKind::Cultist),
@@ -195,6 +207,8 @@ impl SiteKind {
             | SiteKind::JungleRuin
             | SiteKind::RockCircle
             | SiteKind::TrollCave
+            | SiteKind::DragonLair
+            | SiteKind::SecretArena
             | SiteKind::Camp => None,
         }
     }
@@ -2698,6 +2712,95 @@ impl Site {
         site
     }
 
+    pub fn generate_ocean_city(
+        land: &Land,
+        rng: &mut impl Rng,
+        origin: Vec2<i32>,
+        city_id: &'static str,
+    ) -> Self {
+        let mut rng = reseed(rng);
+        let def = common::ocean::city_by_id(city_id).expect("ocean city row");
+        let mut site = Site {
+            origin,
+            name: Some(def.name.clone()),
+            kind: Some(if city_id == "abyssal_city" {
+                SiteKind::AbyssalCity
+            } else {
+                SiteKind::SunkenCity
+            }),
+            ..Site::default()
+        };
+        let size = (def.size.0.max(def.size.1) / 2 / TILE_SIZE as i32 + 2).max(3);
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        let variant = ((origin.x.unsigned_abs() + origin.y.unsigned_abs())
+            % common::ocean::CITY_VARIANTS as u32) as u8;
+        let city = plot::SunkenCity::generate(
+            land,
+            &mut reseed(&mut rng),
+            &site,
+            aabr,
+            city_id,
+            variant,
+        );
+        let city_alt = city.alt;
+        let plot = site.create_plot(Plot {
+            kind: PlotKind::SunkenCity(city),
+            root_tile: aabr.center(),
+            tiles: aabr_tiles(aabr).collect(),
+        });
+        site.blit_aabr(aabr, Tile {
+            kind: TileKind::Building,
+            plot: Some(plot),
+            hard_alt: Some(city_alt),
+        });
+        site
+    }
+
+    pub fn generate_fishing_village(
+        land: &Land,
+        rng: &mut impl Rng,
+        origin: Vec2<i32>,
+    ) -> Self {
+        let mut rng = reseed(rng);
+        let index = common::ocean_villages::village_index_for(origin.map(|e| e / 32));
+        let def = common::ocean_villages::villages()
+            .get(index)
+            .expect("fishing village row");
+        let mut site = Site {
+            origin,
+            name: Some(def.name.clone()),
+            kind: Some(SiteKind::FishingVillage),
+            ..Site::default()
+        };
+        let size = 24i32;
+        let aabr = Aabr {
+            min: Vec2::new(-size, -16),
+            max: Vec2::new(size, 16),
+        };
+        let village = plot::FishingVillage::generate(
+            land,
+            &mut reseed(&mut rng),
+            &site,
+            aabr,
+            index,
+        );
+        let village_alt = village.alt;
+        let plot = site.create_plot(Plot {
+            kind: PlotKind::FishingVillage(village),
+            root_tile: aabr.center(),
+            tiles: aabr_tiles(aabr).collect(),
+        });
+        site.blit_aabr(aabr, Tile {
+            kind: TileKind::Building,
+            plot: Some(plot),
+            hard_alt: Some(village_alt),
+        });
+        site
+    }
+
     pub fn generate_pirate_hideout(land: &Land, rng: &mut impl Rng, origin: Vec2<i32>) -> Self {
         let mut rng = reseed(rng);
         let mut site = Site {
@@ -2820,6 +2923,68 @@ impl Site {
                 kind: TileKind::Building,
                 plot: Some(plot),
                 hard_alt: Some(troll_cave_alt),
+            });
+        }
+        site
+    }
+
+    pub fn generate_dragon_lair(land: &Land, rng: &mut impl Rng, origin: Vec2<i32>) -> Self {
+        let mut rng = reseed(rng);
+        let mut site = Site {
+            origin,
+            name: None,
+            kind: Some(SiteKind::DragonLair),
+            ..Site::default()
+        };
+        let size = 2.0 as i32;
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        {
+            let lair = plot::DragonLair::generate(land, &mut reseed(&mut rng), &site, aabr);
+            let lair_alt = lair.alt;
+            let plot = site.create_plot(Plot {
+                kind: PlotKind::DragonLair(lair),
+                root_tile: aabr.center(),
+                tiles: aabr_tiles(aabr).collect(),
+            });
+
+            site.blit_aabr(aabr, Tile {
+                kind: TileKind::Building,
+                plot: Some(plot),
+                hard_alt: Some(lair_alt),
+            });
+        }
+        site
+    }
+
+    pub fn generate_secret_arena(land: &Land, rng: &mut impl Rng, origin: Vec2<i32>) -> Self {
+        let mut rng = reseed(rng);
+        let mut site = Site {
+            origin,
+            name: None,
+            kind: Some(SiteKind::SecretArena),
+            ..Site::default()
+        };
+        let size = 3.0 as i32;
+        let aabr = Aabr {
+            min: Vec2::broadcast(-size),
+            max: Vec2::broadcast(size),
+        };
+        {
+            let arena = plot::SecretArena::generate(land, &mut reseed(&mut rng), &site, aabr);
+            let arena_alt = arena.alt;
+            let plot = site.create_plot(Plot {
+                kind: PlotKind::SecretArena(arena),
+                root_tile: aabr.center(),
+                tiles: aabr_tiles(aabr).collect(),
+            });
+
+            site.blit_aabr(aabr, Tile {
+                kind: TileKind::Building,
+                plot: Some(plot),
+                hard_alt: Some(arena_alt),
             });
         }
         site

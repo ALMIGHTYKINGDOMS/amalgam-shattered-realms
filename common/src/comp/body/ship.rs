@@ -72,9 +72,9 @@ impl Body {
         match self {
             Body::DefaultAirship => Some("airship_human.structure"),
             Body::AirBalloon => Some("air_balloon.structure"),
-            Body::SailBoat => Some("sail_boat.structure"),
-            Body::Galleon => Some("galleon.structure"),
-            Body::Skiff => Some("skiff.structure"),
+            Body::SailBoat => Some("navy.ship_trade_cog"),
+            Body::Galleon => Some("navy.ship_warship"),
+            Body::Skiff => Some("navy.ship_sloop"),
             Body::Submarine => Some("submarine.structure"),
             Body::Carriage => Some("carriage.structure"),
             Body::Cart => Some("cart.structure"),

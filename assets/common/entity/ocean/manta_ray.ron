@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.ocean.manta_ray"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 1.1,
+    meta: [],
+)

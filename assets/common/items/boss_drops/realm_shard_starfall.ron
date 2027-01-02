@@ -1,9 +1,9 @@
 ItemDef(
     legacy_name: "Starfall Realm Shard",
-    legacy_description: "A violet shard won from the Starfall Archon. Turn it in at Starfall Gate.",
+    legacy_description: "A realm shard from a story boss. Use it on a complete portal frame for its realm.",
     kind: Ingredient(
         descriptor: "",
     ),
     quality: Epic,
-    tags: [Utility],
+    tags: [],
 )

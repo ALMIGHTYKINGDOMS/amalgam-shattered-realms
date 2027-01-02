@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ember Koi",
+    legacy_description: "A legendary warm-water koi that glows like a coal.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

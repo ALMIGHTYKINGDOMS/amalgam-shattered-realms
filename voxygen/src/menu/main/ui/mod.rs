@@ -128,6 +128,7 @@ pub enum WorldChange {
     MapKind(common::resources::MapKind),
     ErosionQuality(f32),
     DefaultGenOps,
+    Mode(crate::singleplayer::WorldMode),
 }
 
 #[cfg(feature = "singleplayer")]
@@ -145,6 +146,7 @@ impl WorldChange {
             WorldChange::MapKind(kind) => gen_opts.map_kind = kind,
             WorldChange::ErosionQuality(q) => gen_opts.erosion_quality = q,
             WorldChange::DefaultGenOps => world.gen_opts = Some(Default::default()),
+            WorldChange::Mode(mode) => world.mode = mode,
         }
     }
 }
@@ -243,6 +245,7 @@ pub struct Controls {
     fonts: Fonts,
     imgs: Imgs,
     bg_img: widget::image::Handle,
+    world_bg: widget::image::Handle,
     i18n: LocalizationHandle,
     // Voxygen version
     version: String,
@@ -304,6 +307,7 @@ impl Controls {
         fonts: Fonts,
         imgs: Imgs,
         bg_img: widget::image::Handle,
+        world_bg: widget::image::Handle,
         i18n: LocalizationHandle,
         settings: &Settings,
         server: Option<String>,
@@ -352,6 +356,7 @@ impl Controls {
             fonts,
             imgs,
             bg_img,
+            world_bg,
             i18n,
             version,
             credits,
@@ -399,6 +404,11 @@ impl Controls {
 
         let bg_img = if matches!(&self.screen, Screen::Connecting { .. }) {
             self.bg_img
+        } else if cfg!(target_os = "android") {
+            match &self.screen {
+                Screen::WorldSelector { .. } => self.world_bg,
+                _ => self.bg_img,
+            }
         } else {
             self.imgs.bg
         };
@@ -768,14 +778,25 @@ impl MainMenuUi {
 
         let fonts = Fonts::load(i18n.fonts(), &mut ui).expect("Impossible to load fonts");
 
-        let bg_img_spec = rand_bg_image_spec();
+        let bg_img_spec = if cfg!(target_os = "android") {
+            "voxygen.background.bg_1"
+        } else {
+            rand_bg_image_spec()
+        };
 
         let bg_img = Image::load_expect(bg_img_spec).read().to_image();
+        let world_bg = if cfg!(target_os = "android") {
+            let b = Image::load_expect("voxygen.background.bg_2").read().to_image();
+            ui.add_graphic(Graphic::Image(b, None))
+        } else {
+            ui.add_graphic(Graphic::Image(bg_img.clone(), None))
+        };
         let controls = Controls::new(
             fonts,
             Imgs::load(&mut ui).expect("Failed to load images"),
             ui.add_graphic(Graphic::Image(bg_img, None)),
-            global_state.i18n,
+            world_bg,
+            global_state.i18n.clone(),
             &global_state.settings,
             global_state.args.server.clone(),
         );
@@ -800,7 +821,7 @@ impl MainMenuUi {
     }
 
     pub fn update_language(&mut self, i18n: LocalizationHandle, settings: &Settings) {
-        self.controls.i18n = i18n;
+        self.controls.i18n = i18n.clone();
         let i18n = &i18n.read();
         let font = load_font(&i18n.fonts().get("cyri").unwrap().asset_key);
         self.ui.clear_fonts(font);

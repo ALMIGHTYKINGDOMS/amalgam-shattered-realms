@@ -26,10 +26,17 @@ lazy_static::lazy_static! {
     /// all that important for our purposes.
     pub static ref GIT_HASH: u32 = u32::from_str_radix(VELOREN_GIT_VERSION.split('/').nth(1).expect("failed to retrieve git_hash!"), 16).expect("invalid git_hash!");
     pub static ref GIT_TIMESTAMP: i64 = i64::from_str(VELOREN_GIT_VERSION.split('/').nth(2).expect("failed to retrieve git_timestamp!")).expect("invalid git_timestamp!");
-    pub static ref DISPLAY_VERSION: String = if GIT_TAG.is_empty() {
-        make_display_version(*GIT_HASH, *GIT_TIMESTAMP)
-    } else {
-        append_date(*GIT_TAG, *GIT_TIMESTAMP)
+    pub static ref DISPLAY_VERSION: String = {
+        #[cfg(target_os = "android")]
+        {
+            crate::brand::ENGINE_VERSION.to_owned()
+        }
+        #[cfg(not(target_os = "android"))]
+        if GIT_TAG.is_empty() {
+            make_display_version(*GIT_HASH, *GIT_TIMESTAMP)
+        } else {
+            append_date(*GIT_TAG, *GIT_TIMESTAMP)
+        }
     };
 }
 

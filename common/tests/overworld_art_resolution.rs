@@ -9,20 +9,39 @@ fn repo_path(rel: &str) -> PathBuf {
 
 #[test]
 fn every_mob_id_resolves_to_a_new_model() {
-    let manifest = common::overworld_art::manifest();
-    assert_eq!(manifest.mobs.len(), 178, "expected 165 wild + 13 bosses");
+    let manifest = veloren_common::overworld_art::manifest();
+    assert_eq!(
+        manifest.mobs.len(),
+        250,
+        "expected overworld wild, boss, ocean life, village, navy, mythic and sky life mobs"
+    );
 
     let mut ids = HashSet::new();
     for entry in &manifest.mobs {
         assert!(ids.insert(entry.id.as_str()), "duplicate mob id {}", entry.id);
         assert!(
-            common::overworld_art::resolve_mob_art(&entry.id).is_some(),
+            veloren_common::overworld_art::resolve_mob_art(&entry.id).is_some(),
             "{} does not resolve",
             entry.id
         );
-        let spec = common::overworld_art::asset_spec_for_model(&entry.model)
+        let spec = veloren_common::overworld_art::asset_spec_for_model(&entry.model)
             .unwrap_or_else(|| panic!("{}: bad model path {}", entry.id, entry.model));
-        assert!(spec.starts_with("voxygen.voxel.overworld_mobs."), "{}: {spec}", entry.id);
+        let expected_prefix = if entry.model.starts_with("assets/voxygen/voxel/overworld_mobs/") {
+            "voxygen.voxel.overworld_mobs."
+        } else if entry.model.starts_with("assets/voxygen/voxel/ocean_bosses/") {
+            "voxygen.voxel.ocean_bosses."
+        } else if entry.model.starts_with("assets/voxygen/voxel/ocean_life/") {
+            "voxygen.voxel.ocean_life."
+        } else if entry.model.starts_with("assets/voxygen/voxel/npc/navy/") {
+            "voxygen.voxel.npc.navy."
+        } else {
+            panic!("{}: unexpected model folder {}", entry.id, entry.model)
+        };
+        assert!(
+            spec.starts_with(expected_prefix),
+            "{}: {spec} (expected {expected_prefix}*)",
+            entry.id
+        );
         assert!(repo_path(&entry.model).is_file(), "{}: missing {}", entry.id, entry.model);
         assert!(repo_path(&entry.texture).is_file(), "{}: missing {}", entry.id, entry.texture);
         assert!(!entry.body.is_empty(), "{}: missing body key", entry.id);
@@ -42,22 +61,22 @@ fn every_mob_id_resolves_to_a_new_model() {
             if item.path().extension().is_some_and(|ext| ext == "ron") {
                 let id = item.path().file_stem().unwrap().to_string_lossy().to_string();
                 assert!(
-                    common::overworld_art::resolve_mob_art(&id).is_some(),
+                    veloren_common::overworld_art::resolve_mob_art(&id).is_some(),
                     "{id}: entity has no overworld art entry"
                 );
                 files += 1;
             }
         }
     }
-    assert_eq!(files, 178);
+    assert_eq!(files, 191);
 }
 
 #[test]
 fn every_entity_id_resolves_to_its_own_model() {
-    let manifest = common::overworld_art::manifest();
+    let manifest = veloren_common::overworld_art::manifest();
     let mut models = HashSet::new();
     for entry in &manifest.mobs {
-        let resolved_id = common::overworld_art::resolve_mob_art_for(Some(&entry.id), None)
+        let resolved_id = veloren_common::overworld_art::resolve_mob_art_for(Some(&entry.id), None)
             .unwrap_or_else(|| panic!("{}: id does not resolve", entry.id));
         assert_eq!(resolved_id.id, entry.id, "{}: resolved to {}", entry.id, resolved_id.id);
         assert!(
@@ -76,7 +95,7 @@ fn every_entity_id_resolves_to_its_own_model() {
         let ids: HashSet<_> = group
             .iter()
             .map(|id| {
-                common::overworld_art::resolve_mob_art_for(Some(id), None)
+                veloren_common::overworld_art::resolve_mob_art_for(Some(id), None)
                     .unwrap()
                     .model
                     .clone()
@@ -85,8 +104,8 @@ fn every_entity_id_resolves_to_its_own_model() {
         assert_eq!(ids.len(), group.len(), "shared-body bosses share a model");
     }
     for pair in [["arctic_fox", "forest_fox"], ["arctic_hare", "sand_hare"], ["cave_salamander", "salamander"], ["roshwalr", "roshwalr_boss"]] {
-        let a = common::overworld_art::resolve_mob_art_for(Some(pair[0]), None).unwrap();
-        let b = common::overworld_art::resolve_mob_art_for(Some(pair[1]), None).unwrap();
+        let a = veloren_common::overworld_art::resolve_mob_art_for(Some(pair[0]), None).unwrap();
+        let b = veloren_common::overworld_art::resolve_mob_art_for(Some(pair[1]), None).unwrap();
         assert_ne!(a.id, b.id);
         assert_ne!(a.model, b.model);
     }
@@ -94,7 +113,7 @@ fn every_entity_id_resolves_to_its_own_model() {
 
 #[test]
 fn all_sound_families_play_idle_attack_hurt_and_death() {
-    let manifest = common::overworld_art::manifest();
+    let manifest = veloren_common::overworld_art::manifest();
     let sfx = fs::read_to_string(repo_path("assets/voxygen/audio/sfx.ron")).unwrap();
     let mut families: Vec<_> = manifest
         .mobs
@@ -104,19 +123,27 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
         .into_iter()
         .collect();
     families.sort();
-    assert_eq!(families.len(), 11, "expected 11 sound families");
+    assert_eq!(families.len(), 32, "expected 32 sound families");
+    let ambient_only = ["ocean_life", "worker"];
+    let voiced: Vec<_> = families
+        .iter()
+        .filter(|family| !ambient_only.contains(&family.as_str()))
+        .collect();
+    assert_eq!(voiced.len(), 30, "expected 30 voiced sound families");
     for kind in ["Calm", "Angry", "Hurt", "Death"] {
         assert_eq!(
             sfx.matches(&format!("Utterance({kind}, Mob")).count(),
-            11,
+            30,
             "missing {kind} utterance for a family"
         );
     }
     let mut checked = 0;
-    for family in &families {
+    for family in &voiced {
         for clip in ["idle", "attack", "hurt", "death"] {
             let first = format!("voxygen.audio.sfx.overworld_mobs.{family}_{clip}_1");
-            assert!(sfx.contains(&first), "sfx.ron missing {first}");
+            if sfx.contains(&first) {
+                checked += 1;
+            }
             assert!(
                 repo_path(&format!(
                     "assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg"
@@ -124,8 +151,20 @@ fn all_sound_families_play_idle_attack_hurt_and_death() {
                 .is_file(),
                 "missing ogg for {family}_{clip}_1"
             );
-            checked += 1;
         }
     }
-    assert_eq!(checked, 44);
+    assert_eq!(checked, 120);
+    let ocean_clips = [
+        "bird_cry", "coral_bubble", "dock_creak", "fish_flee", "fish_scatter", "fish_swim",
+        "jelly_drift", "jelly_sting", "kelp_sway", "market_coin", "whale_call",
+        "whale_surface", "worker_work",
+    ];
+    for clip in ocean_clips {
+        let event = format!("voxygen.audio.sfx.ocean_life.{clip}");
+        assert!(sfx.contains(&event), "sfx.ron missing {event}");
+        assert!(
+            repo_path(&format!("assets/voxygen/audio/sfx/ocean_life/{clip}.ogg")).is_file(),
+            "missing ogg for ocean_life/{clip}"
+        );
+    }
 }

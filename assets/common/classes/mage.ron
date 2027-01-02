@@ -3,6 +3,12 @@ ClassPathDef(
     name: "Mage",
     description: "Spell caster. Strong spell damage, energy and arcane power.",
     icon: "class.mage",
+    category: Base,
+    resource: "Mana",
+    cost: "Spells cost energy and leave you frail in melee.",
+    evolution: "Learns time warp and arcane overdrive as the tree grows.",
+    fantasy: "Ranged spell caster with fire, frost and arcane power.",
+    blessing: "",
     skills: [
         SkillDef(
             id: "firebolt",

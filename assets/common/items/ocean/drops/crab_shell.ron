@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Giant Crab Shell",
+    legacy_description: "A thick plate of chitin from a giant crab.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

@@ -18,5 +18,5 @@ egui = "0.33"
 egui_plot = "0.34"
 egui-winit = "0.33"
 lazy_static = { workspace = true }
-winit = "0.30"
+winit = { version = "0.30", features = ["android-native-activity"] }
 common-dynlib = {package = "veloren-common-dynlib", path = "../../common/dynlib", optional = true}

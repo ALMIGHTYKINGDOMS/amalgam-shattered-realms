@@ -159,6 +159,10 @@ impl VillagerStore {
             .enumerate()
             .map(|(i, place)| place.villager_info(seed, i))
             .collect();
+        let land = world::land::Land::from_sim(world.sim());
+        self.infos.extend(common::villagers::hearthwake_place_infos(|center| {
+            land.get_surface_alt_approx(center).floor() as i32 + 1
+        }));
         self.rosters.clear();
         self.spawned.clear();
         self.live.clear();
@@ -318,10 +322,10 @@ fn build_agent(villager: &Villager, body: &Body) -> Agent {
 fn build_inventory(villager: &Villager, body: &Body, time: &Time) -> Inventory {
     let mut rng = rand::rng();
     let loadout = LoadoutBuilder::empty()
-        .with_asset_expect(villager.job.loadout_asset(), &mut rng, None)
+        .with_asset_expect(villager.job.loadout_asset_for(villager.realm), &mut rng, None)
         .build();
     let mut inventory = Inventory::with_loadout(loadout, *body);
-    if !RealmStyle::keeps_uniform(villager.job) {
+    if villager.realm != RealmStyle::Hearthwake && !RealmStyle::keeps_uniform(villager.job) {
         let _ = inventory.replace_loadout_item(
             EquipSlot::Armor(comp::inventory::slot::ArmorSlot::Chest),
             Some(Item::new_from_asset_expect(villager.realm.shirt_asset())),

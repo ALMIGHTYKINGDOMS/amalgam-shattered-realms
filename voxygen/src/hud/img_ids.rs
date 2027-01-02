@@ -25,6 +25,14 @@ image_ids! {
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 
         <ImageGraphic>
+        // Phone page backgrounds (s9)
+        page_bg_1: "voxygen.background.bg_1",
+        page_bg_2: "voxygen.background.bg_2",
+        page_bg_3: "voxygen.background.bg_3",
+        page_bg_4: "voxygen.background.bg_4",
+        page_bg_5: "voxygen.background.bg_5",
+        page_bg_6: "voxygen.background.bg_6",
+        page_bg_7: "voxygen.background.bg_7",
 
         // Checkboxes and Radio buttons
         check: "voxygen.element.ui.generic.buttons.radio.inactive",
@@ -97,6 +105,30 @@ image_ids! {
         wpn_icon_border_mo: "voxygen.element.ui.generic.buttons.border_mo",
         wpn_icon_border_press: "voxygen.element.ui.generic.buttons.border_press",
         wpn_icon_border_pressed: "voxygen.element.ui.generic.buttons.border_pressed",
+
+        // Painted theme panels and frames (wood, stone, parchment, gold)
+        panel_wood: "voxygen.element.ui.generic.frames.panel_wood",
+        panel_wood_wide: "voxygen.element.ui.generic.frames.panel_wood_wide",
+        panel_quest: "voxygen.element.ui.generic.frames.panel_quest",
+        panel_class: "voxygen.element.ui.generic.frames.panel_class",
+        panel_stone: "voxygen.element.ui.generic.frames.panel_stone",
+        panel_parchment: "voxygen.element.ui.generic.frames.panel_parchment",
+        hud_plate: "voxygen.element.ui.generic.frames.hud_plate",
+        art_button: "voxygen.element.ui.generic.buttons.button",
+        art_button_hover: "voxygen.element.ui.generic.buttons.button_hover",
+        art_button_press: "voxygen.element.ui.generic.buttons.button_press",
+        portrait_human_m: "voxygen.element.ui.char_select.portraits.human_m",
+        portrait_human_f: "voxygen.element.ui.char_select.portraits.human_f",
+        portrait_orc_m: "voxygen.element.ui.char_select.portraits.orc_m",
+        portrait_orc_f: "voxygen.element.ui.char_select.portraits.orc_f",
+        portrait_dwarf_m: "voxygen.element.ui.char_select.portraits.dwarf_m",
+        portrait_dwarf_f: "voxygen.element.ui.char_select.portraits.dwarf_f",
+        portrait_draugr_m: "voxygen.element.ui.char_select.portraits.ud_m",
+        portrait_draugr_f: "voxygen.element.ui.char_select.portraits.ud_f",
+        portrait_elf_m: "voxygen.element.ui.char_select.portraits.elf_m",
+        portrait_elf_f: "voxygen.element.ui.char_select.portraits.elf_f",
+        portrait_danari_m: "voxygen.element.ui.char_select.portraits.danari_m",
+        portrait_danari_f: "voxygen.element.ui.char_select.portraits.danari_f",
 
         // Quest Window
         quest_bg: "voxygen.element.ui.quests.quest_bg",

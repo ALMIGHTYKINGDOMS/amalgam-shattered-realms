@@ -151,15 +151,37 @@ impl ServerEvent for SetLanternEvent {
 impl ServerEvent for NpcInteractEvent {
     type SystemData<'a> = (
         WriteStorage<'a, comp::Agent>,
+        WriteStorage<'a, comp::Alignment>,
+        ReadStorage<'a, comp::Stats>,
+        WriteStorage<'a, comp::Inventory>,
+        WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ReadExpect<'a, AbilityMap>,
+        ReadExpect<'a, MaterialStatManifest>,
         ReadStorage<'a, comp::Pos>,
         ReadStorage<'a, Uid>,
         ReadExpect<'a, crate::sys::villagers::VillagerStore>,
+        WriteExpect<'a, crate::sys::hearthwake_story::HearthwakeStoryStore>,
         Read<'a, EventBus<ChatEvent>>,
+        Write<'a, crate::sys::sky_caves::SkyCaveState>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (mut agents, positions, uids, villagers, chat_events): Self::SystemData<'_>,
+        (
+            mut agents,
+            mut alignments,
+            stats,
+            mut inventories,
+            mut inventory_update_buffers,
+            ability_map,
+            msm,
+            positions,
+            uids,
+            villagers,
+            mut story,
+            chat_events,
+            mut sky_state,
+        ): Self::SystemData<'_>,
     ) {
         for NpcInteractEvent(interactor, npc_entity) in events {
             let within_range = {
@@ -172,15 +194,432 @@ impl ServerEvent for NpcInteractEvent {
                     })
             };
 
+            // Bridge trolls ask a toll in dialogue. Payment lets the player
+            // cross in peace; refusal turns the troll hostile.
+            let troll_line = if within_range
+                && stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+                    == Some("bridge_troll")
+            {
+                let can_pay = inventories.get(interactor).is_some_and(|inv| {
+                    inv.slots_with_id()
+                        .filter_map(|(_, slot)| slot.as_ref())
+                        .filter(|item| {
+                            item.item_definition_id().itemdef_id()
+                                == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                        })
+                        .map(|item| item.amount())
+                        .sum::<u32>()
+                        >= common::mythic_beasts::TROLL_TOLL_AMOUNT
+                });
+                let mut paid = false;
+                if can_pay && let Some(mut inv) = inventories.get_mut(interactor) {
+                    let slots: Vec<_> = inv
+                        .slots_with_id()
+                        .filter(|(_, slot)| {
+                            slot.as_ref().is_some_and(|item| {
+                                item.item_definition_id().itemdef_id()
+                                    == Some(common::mythic_beasts::TROLL_TOLL_ITEM)
+                            })
+                        })
+                        .map(|(id, _)| id)
+                        .collect();
+                    let mut left = common::mythic_beasts::TROLL_TOLL_AMOUNT;
+                    for slot in slots {
+                        while left > 0 {
+                            let Some(item) = inv.take_amount(
+                                slot,
+                                NonZeroU32::new(1).expect("1 is non-zero"),
+                                &ability_map,
+                                &msm,
+                            ) else {
+                                break;
+                            };
+                            if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                            }
+                            left -= 1;
+                        }
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                    paid = left == 0;
+                }
+                if paid {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Wild;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.target = None;
+                    }
+                } else {
+                    if let Some(mut alignment) = alignments.get_mut(npc_entity) {
+                        *alignment = comp::Alignment::Enemy;
+                    }
+                    if let Some(agent) = agents.get_mut(npc_entity) {
+                        agent.awareness.set_maximally_aware();
+                    }
+                }
+                Some(common::mythic_beasts::troll_toll_dialogue(paid, can_pay).to_string())
+            } else {
+                None
+            };
+
             if within_range
                 && let Some(npc_uid) = uids.get(npc_entity).copied()
-                && let Some(line) = villagers.talk_line(npc_entity)
+                && let Some(default_line) = villagers.talk_line(npc_entity)
             {
+                let line = if let Some(line) = troll_line {
+                    line
+                } else if let Some(villager) = villagers.villager_for_entity(npc_entity)
+                    && villager.realm == common::villagers::RealmStyle::Hearthwake
+                    && let Some(interactor_uid) = uids.get(interactor).copied()
+                {
+                    // Hearthwake givers speak their chapter line, advance the
+                    // twelve-chapter chain and hand over the chapter reward.
+                    let result =
+                        story.talk(interactor_uid, villager.job, &villager.place_id);
+                    if let Some(reward) = result.reward
+                        && let Some(mut inventory) = inventories.get_mut(interactor)
+                    {
+                        for (item_id, amount) in reward.items {
+                            if let Ok(mut item) = comp::Item::new_from_asset(item_id) {
+                                let _ = item.set_amount(*amount);
+                                let frontend = item.frontend_item(&ability_map, &msm);
+                                if inventory.push(item).is_ok()
+                                    && let Some(buffer) =
+                                        inventory_update_buffers.get_mut(interactor)
+                                {
+                                    buffer.push(InventoryUpdateEvent::Collected(frontend));
+                                }
+                            }
+                        }
+                    }
+                    result.message
+                } else {
+                    default_line
+                };
                 let mut emitter = chat_events.emitter();
                 emitter.emit(ChatEvent {
                     msg: UnresolvedChatMsg::npc_say(npc_uid, Content::Plain(line)),
                     from_client: false,
                 });
+            }
+
+            // Foreman Harel takes hand-ins for the mine forge and pays rewards.
+            if within_range
+                && let Some(npc_uid) = uids.get(npc_entity).copied()
+                && stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+                    == Some("mine_foreman")
+            {
+                use common::{
+                    assets::AssetExt,
+                    comp::{InventoryUpdateEvent, Item, item::ItemDef},
+                };
+                use std::sync::Arc;
+                let mut emitter = chat_events.emitter();
+                let mut paid = false;
+                for job in &common::sky_caves::FOREMAN_HANDINS {
+                    let need = Arc::<ItemDef>::load_expect_cloned(job.gather_item);
+                    let have = inventories
+                        .get(interactor)
+                        .map(|inv| inv.item_count(&need))
+                        .unwrap_or(0);
+                    if have < u64::from(job.gather_count) {
+                        continue;
+                    }
+                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                        inv.remove_item_amount(&need, job.gather_count, &ability_map, &msm)
+                    });
+                    if let Some(removed) = removed {
+                        let mut buffer = inventory_update_buffers.get_mut(interactor);
+                        for item in removed {
+                            if let Some(buf) = buffer.as_deref_mut() {
+                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                            }
+                        }
+                        if let Ok(reward) = Item::new_from_asset(job.reward_item) {
+                            for _ in 0..job.reward_count {
+                                if let Some(mut inv) = inventories.get_mut(interactor)
+                                    && inv.push(reward.clone()).is_ok()
+                                {
+                                    if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                        buf.push(InventoryUpdateEvent::Collected(
+                                            reward.frontend_item(&ability_map, &msm),
+                                        ));
+                                    }
+                                }
+                            }
+                            emitter.emit(ChatEvent {
+                                msg: UnresolvedChatMsg::npc_say(
+                                    npc_uid,
+                                    Content::Plain(format!(
+                                        "Foreman Harel: {} done! Here are {} for your {}.",
+                                        job.title, job.reward_count, job.gather_count
+                                    )),
+                                ),
+                                from_client: false,
+                            });
+                            paid = true;
+                        }
+                    }
+                    break;
+                }
+                if !paid {
+                    let jobs = common::sky_caves::FOREMAN_HANDINS
+                        .iter()
+                        .map(|j| {
+                            format!(
+                                "{}: {} x{} -> {} x{}",
+                                j.title, j.gather_count, j.gather_item, j.reward_count, j.reward_item
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    emitter.emit(ChatEvent {
+                        msg: UnresolvedChatMsg::npc_say(
+                            npc_uid,
+                            Content::Plain(format!("Foreman Harel: Hand-in jobs: {jobs}")),
+                        ),
+                        from_client: false,
+                    });
+                }
+            }
+
+            // Windwright village: worker trade and the three-quest giver.
+            if within_range
+                && let Some(npc_uid) = uids.get(npc_entity).copied()
+                && let Some(art) = stats
+                    .get(npc_entity)
+                    .and_then(|stats| stats.overworld_art.as_deref())
+            {
+                use common::{
+                    assets::AssetExt,
+                    comp::{InventoryUpdateEvent, Item, item::ItemDef},
+                };
+                use std::sync::Arc;
+                if let Some(worker) = common::sky_caves::windwright_worker(art) {
+                    // The carpenter builds the merchant airship dock on Duskhollow.
+                    if worker.id == "windwright_carpenter"
+                        && !sky_state.docks_built.contains(common::sky_caves::AIRSHIP_DOCK_ISLAND)
+                    {
+                        let near_dock = positions.get(interactor).is_some_and(|p| {
+                            common::sky_caves::airship_dock_site().is_some_and(|site| {
+                                let dx = p.0.x - site[0] as f32;
+                                let dy = p.0.y - site[1] as f32;
+                                dx * dx + dy * dy <= 32.0 * 32.0
+                            })
+                        });
+                        if near_dock {
+                            let mut emitter = chat_events.emitter();
+                            let mut can_build = true;
+                            for (cost_item, cost_count) in common::sky_caves::AIRSHIP_DOCK_COST {
+                                let def = Arc::<ItemDef>::load_expect_cloned(cost_item);
+                                let have = inventories
+                                    .get(interactor)
+                                    .map(|inv| inv.item_count(&def))
+                                    .unwrap_or(0);
+                                if have < u64::from(cost_count) {
+                                    can_build = false;
+                                }
+                            }
+                            if can_build {
+                                for (cost_item, cost_count) in common::sky_caves::AIRSHIP_DOCK_COST {
+                                    let def = Arc::<ItemDef>::load_expect_cloned(cost_item);
+                                    let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                        inv.remove_item_amount(&def, cost_count, &ability_map, &msm)
+                                    });
+                                    if let Some(removed) = removed {
+                                        let mut buffer = inventory_update_buffers.get_mut(interactor);
+                                        for item in removed {
+                                            if let Some(buf) = buffer.as_deref_mut() {
+                                                buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                            }
+                                        }
+                                    }
+                                }
+                                sky_state
+                                    .docks_built
+                                    .insert(common::sky_caves::AIRSHIP_DOCK_ISLAND);
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(
+                                            "Corin Beamwright: The airship dock is built! Trade can start.".to_owned(),
+                                        ),
+                                    ),
+                                    from_client: false,
+                                });
+                            } else {
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(
+                                            "Corin Beamwright: To build the airship dock, bring 8 wood and 4 linen.".to_owned(),
+                                        ),
+                                    ),
+                                    from_client: false,
+                                });
+                            }
+                            continue;
+                        }
+                    }
+                    let wants = Arc::<ItemDef>::load_expect_cloned(worker.wants_item);
+                    let have = inventories
+                        .get(interactor)
+                        .map(|inv| inv.item_count(&wants))
+                        .unwrap_or(0);
+                    let mut emitter = chat_events.emitter();
+                    if have >= u64::from(worker.wants_count) {
+                        let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                            inv.remove_item_amount(&wants, worker.wants_count, &ability_map, &msm)
+                        });
+                        if let Some(removed) = removed {
+                            let mut buffer = inventory_update_buffers.get_mut(interactor);
+                            for item in removed {
+                                if let Some(buf) = buffer.as_deref_mut() {
+                                    buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                }
+                            }
+                            if let Ok(give) = Item::new_from_asset(worker.gives_item) {
+                                for _ in 0..worker.gives_count {
+                                    if let Some(mut inv) = inventories.get_mut(interactor)
+                                        && inv.push(give.clone()).is_ok()
+                                    {
+                                        if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                            buf.push(InventoryUpdateEvent::Collected(
+                                                give.frontend_item(&ability_map, &msm),
+                                            ));
+                                        }
+                                    }
+                                }
+                                emitter.emit(ChatEvent {
+                                    msg: UnresolvedChatMsg::npc_say(
+                                        npc_uid,
+                                        Content::Plain(format!(
+                                            "{} ({}): A fair trade. {} for your {}.",
+                                            worker.name, worker.role, worker.gives_count, worker.wants_count
+                                        )),
+                                    ),
+                                    from_client: false,
+                                });
+                            }
+                        }
+                    } else {
+                        emitter.emit(ChatEvent {
+                            msg: UnresolvedChatMsg::npc_say(
+                                npc_uid,
+                                Content::Plain(format!(
+                                    "{} ({}): Bring me {} x{} and I will give {} x{}. You have {}.",
+                                    worker.name, worker.role, worker.wants_item, worker.wants_count,
+                                    worker.gives_item, worker.gives_count, have
+                                )),
+                            ),
+                            from_client: false,
+                        });
+                    }
+                } else if art == common::sky_caves::WINDWRIGHT_QUEST_GIVER {
+                    let log = sky_state.quest_logs.entry(interactor).or_default();
+                    let mut emitter = chat_events.emitter();
+                    if let Some(quest) = log.current() {
+                        let objective = Arc::<ItemDef>::load_expect_cloned(quest.objective_item);
+                        let have = inventories
+                            .get(interactor)
+                            .map(|inv| inv.item_count(&objective))
+                            .unwrap_or(0);
+                        if log.can_turn_in(have as u32) {
+                            let removed = inventories.get_mut(interactor).and_then(|mut inv| {
+                                inv.remove_item_amount(
+                                    &objective,
+                                    quest.objective_count,
+                                    &ability_map,
+                                    &msm,
+                                )
+                            });
+                            if let Some(removed) = removed {
+                                let mut buffer = inventory_update_buffers.get_mut(interactor);
+                                for item in removed {
+                                    if let Some(buf) = buffer.as_deref_mut() {
+                                        buf.push(InventoryUpdateEvent::Consumed((&item).into()));
+                                    }
+                                }
+                                if let Some((reward_item, reward_count)) = log.turn_in(have as u32) {
+                                    if let Ok(reward) = Item::new_from_asset(reward_item) {
+                                        for _ in 0..reward_count {
+                                            if let Some(mut inv) = inventories.get_mut(interactor)
+                                                && inv.push(reward.clone()).is_ok()
+                                            {
+                                                if let Some(buf) = inventory_update_buffers.get_mut(interactor) {
+                                                    buf.push(InventoryUpdateEvent::Collected(
+                                                        reward.frontend_item(&ability_map, &msm),
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    let next_line = match log.current() {
+                                        Some(next) => format!(
+                                            " Next: {} ({} x{}).",
+                                            next.title, next.objective_count, next.objective_item
+                                        ),
+                                        None => " The village owes you thanks.".to_owned(),
+                                    };
+                                    emitter.emit(ChatEvent {
+                                        msg: UnresolvedChatMsg::npc_say(
+                                            npc_uid,
+                                            Content::Plain(format!(
+                                                "Elder Windrose: {} is done! Take {} x{}.{}",
+                                                quest.title, reward_count, reward_item, next_line
+                                            )),
+                                        ),
+                                        from_client: false,
+                                    });
+                                }
+                            }
+                        } else {
+                            emitter.emit(ChatEvent {
+                                msg: UnresolvedChatMsg::npc_say(
+                                    npc_uid,
+                                    Content::Plain(format!(
+                                        "Elder Windrose: {} ({}/{}). Bring me {} x{}. You have {}.",
+                                        quest.title, 0, quest.objective_count, quest.objective_item,
+                                        quest.objective_count, have
+                                    )),
+                                ),
+                                from_client: false,
+                            });
+                        }
+                    } else {
+                        emitter.emit(ChatEvent {
+                            msg: UnresolvedChatMsg::npc_say(
+                                npc_uid,
+                                Content::Plain(
+                                    "Elder Windrose: You have finished all three quests. The windwrights are grateful.".to_owned(),
+                                ),
+                            ),
+                            from_client: false,
+                        });
+                    }
+                    // Each talk also reads the next sky bestiary entry.
+                    let idx = sky_state.lore_index.entry(interactor).or_insert(0);
+                    let entry = &common::sky_caves::SKY_BESTIARY
+                        [*idx % common::sky_caves::SKY_BESTIARY.len()];
+                    *idx += 1;
+                    emitter.emit(ChatEvent {
+                        msg: UnresolvedChatMsg::npc_say(
+                            npc_uid,
+                            Content::Plain(format!(
+                                "Elder Windrose's lore: {} ({}): {}. {}. First find: {}",
+                                entry.name, entry.kind, entry.look, entry.behavior, entry.first_find
+                            )),
+                        ),
+                        from_client: false,
+                    });
+                }
             }
 
             if within_range
@@ -536,6 +975,20 @@ impl ServerEvent for MineBlockEvent {
                     Some(kingdom_config.barracks_item.as_str())
                 } else if block_before == kingdom_config.storehouse_upgrade_block {
                     Some(kingdom_config.storehouse_upgrade_item.as_str())
+                } else if block_before == kingdom_config.mine_block {
+                    Some(kingdom_config.mine_item.as_str())
+                } else if block_before == kingdom_config.sawmill_block {
+                    Some(kingdom_config.sawmill_item.as_str())
+                } else if block_before == kingdom_config.quarry_block {
+                    Some(kingdom_config.quarry_item.as_str())
+                } else if block_before == kingdom_config.tavern_block {
+                    Some(kingdom_config.tavern_item.as_str())
+                } else if block_before == kingdom_config.wall_segment_block {
+                    Some(kingdom_config.wall_segment_item.as_str())
+                } else if block_before == kingdom_config.gate_block {
+                    Some(kingdom_config.gate_item.as_str())
+                } else if let Some(kind) = common::kingdom::TownBuildingKind::from_block(block_before) {
+                    Some(kind.item_id())
                 } else {
                     rule.drop
                 };
@@ -653,7 +1106,15 @@ impl ServerEvent for MineBlockEvent {
                 } else if kingdoms.remove_building_at(ev.pos).is_some() {
                     kingdom_changed = true;
                 }
-                if kingdom_changed {
+                let mut contract_changed = false;
+                if let Some(uuid) = player_uuid
+                    && kingdoms
+                        .record_contract_action(uuid, common::kingdom::ContractKind::MineNode, day)
+                        .is_some()
+                {
+                    contract_changed = true;
+                }
+                if kingdom_changed || contract_changed {
                     send_war_notices(&mut kingdoms, &players, &clients);
                     broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
@@ -965,6 +1426,15 @@ impl ServerEvent for MineBlockEvent {
                     sound_event_emitter.emit(SoundEvent {
                         sound: Sound::new(SoundKind::Mine, ev.pos.as_(), 20.0, time.0),
                     });
+                    let mut contract_changed = false;
+                    if is_broken
+                        && let Some(uuid) = player_uuid
+                        && kingdoms
+                            .record_contract_action(uuid, common::kingdom::ContractKind::MineNode, day)
+                            .is_some()
+                    {
+                        contract_changed = true;
+                    }
                     if is_broken
                         && sieging
                         && let (Some(uuid), Some(alias)) = (player_uuid, alias)
@@ -972,6 +1442,9 @@ impl ServerEvent for MineBlockEvent {
                             .record_siege_block(uuid, alias, ev.pos, day)
                             .is_some()
                     {
+                        contract_changed = true;
+                    }
+                    if contract_changed {
                         send_war_notices(&mut kingdoms, &players, &clients);
                         broadcast_kingdom_views(&kingdoms, &players, &clients);
                     }
@@ -1117,11 +1590,25 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 == Some(kingdoms.config().barracks_item.as_str());
             let placing_storehouse_upgrade = placing_definition.as_deref()
                 == Some(kingdoms.config().storehouse_upgrade_item.as_str());
+            let placing_structure = [
+                kingdoms.config().mine_item.as_str(),
+                kingdoms.config().sawmill_item.as_str(),
+                kingdoms.config().quarry_item.as_str(),
+                kingdoms.config().tavern_item.as_str(),
+                kingdoms.config().wall_segment_item.as_str(),
+                kingdoms.config().gate_item.as_str(),
+            ]
+            .contains(&placing_definition.as_deref().unwrap_or(""));
+            let placing_town_building = placing_definition
+                .as_deref()
+                .and_then(common::kingdom::TownBuildingKind::from_item);
             let placing_claim_building = placing_banner
                 || placing_farm
                 || placing_town_hall
                 || placing_barracks
-                || placing_storehouse_upgrade;
+                || placing_storehouse_upgrade
+                || placing_structure
+                || placing_town_building.is_some();
             if let Err(reason) = terrain_editing::check_edit_permission(
                 settings.gameplay.player_edit_policy,
                 can_builds.get(ev.entity),
@@ -1189,7 +1676,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             if eye.distance(target_center) > MAX_INTERACT_RANGE {
                 reject!(TerrainEditRejectReason::OutOfReach);
             }
-            let (new_block, item_definition) = {
+            let (mut new_block, item_definition) = {
                 let Some(inventory) = inventories.get(ev.entity) else {
                     reject!(TerrainEditRejectReason::InsufficientItems);
                 };
@@ -1212,12 +1699,25 @@ impl ServerEvent for PlaceBlockIntentEvent {
             let is_barracks = item_definition == kingdom_config.barracks_item;
             let is_storehouse_upgrade =
                 item_definition == kingdom_config.storehouse_upgrade_item;
+            let is_structure = item_definition == kingdom_config.mine_item
+                || item_definition == kingdom_config.sawmill_item
+                || item_definition == kingdom_config.quarry_item
+                || item_definition == kingdom_config.tavern_item
+                || item_definition == kingdom_config.wall_segment_item
+                || item_definition == kingdom_config.gate_item;
+            let town_building_kind = common::kingdom::TownBuildingKind::from_item(&item_definition);
+            let is_town_building = town_building_kind.is_some();
+            if is_town_building {
+                new_block = common::kingdom::TownBuildingKind::scaffold_block();
+            }
             let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
             let mut founded_name = None;
             let mut farm_kingdom_name = None;
             let mut town_hall_info = None;
             let mut barracks_kingdom_name = None;
             let mut storehouse_kingdom_name = None;
+            let mut structure_kingdom_name = None;
+            let mut town_building_kingdom_name = None;
             if is_banner {
                 let Some(uuid) = player.map(|player| player.uuid()) else {
                     reject!(TerrainEditRejectReason::NoPermission);
@@ -1288,6 +1788,26 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 storehouse_kingdom_name = kingdoms
                     .kingdom_of(uuid)
                     .map(|kingdom| kingdom.name.clone());
+            } else if let Some(kind) = town_building_kind {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.place_build_plan(uuid, ev.pos, kind, day) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                town_building_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
+            } else if is_structure {
+                let Some(uuid) = player.map(|player| player.uuid()) else {
+                    reject!(TerrainEditRejectReason::NoPermission);
+                };
+                if let Err(error) = kingdoms.add_claim_structure(uuid, ev.pos, &item_definition) {
+                    reject!(claim_error_to_reject_reason(error));
+                }
+                structure_kingdom_name = kingdoms
+                    .kingdom_of(uuid)
+                    .map(|kingdom| kingdom.name.clone());
             }
             #[cfg(feature = "persistent_world")]
             let commit_result = if terrain_persistence.as_ref().is_some_and(|store| {
@@ -1330,7 +1850,10 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     if is_farm {
                         kingdoms.remove_farm_at(ev.pos);
                     }
-                    if is_town_hall || is_barracks || is_storehouse_upgrade {
+                    if is_town_building {
+                        kingdoms.remove_build_job_or_building_at(ev.pos);
+                    }
+                    if is_town_hall || is_barracks || is_storehouse_upgrade || is_structure {
                         kingdoms.remove_building_at(ev.pos);
                     }
                     reject!(reason);
@@ -1445,6 +1968,32 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     }
                     broadcast_kingdom_views(&kingdoms, &players, &clients);
                 }
+            } else if is_town_building {
+                if let Some(name) = town_building_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-build-plan-placed",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
+            } else if is_structure {
+                if let Some(name) = structure_kingdom_name {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            ChatType::CommandInfo,
+                            Content::localized_with_args(
+                                "command-kingdom-structure-built",
+                                [("kingdom", name)],
+                            ),
+                        ));
+                    }
+                    broadcast_kingdom_views(&kingdoms, &players, &clients);
+                }
             }
             if let Some(client) = client {
                 client.send_fallible(ServerGeneral::TerrainEditResult {
@@ -1461,11 +2010,12 @@ impl ServerEvent for SoundEvent {
         ReadExpect<'a, EventBus<Outcome>>,
         WriteStorage<'a, comp::Agent>,
         ReadStorage<'a, comp::Pos>,
+        ReadStorage<'a, comp::Stats>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (outcomes, mut agents, positions): Self::SystemData<'_>,
+        (outcomes, mut agents, positions, stats): Self::SystemData<'_>,
     ) {
         let mut outcome_emitter = outcomes.emitter();
         for SoundEvent { sound } in events {
@@ -1491,11 +2041,19 @@ impl ServerEvent for SoundEvent {
 
             // Attempt to turn this sound into an outcome to be received by frontends.
             if let Some(outcome) = match sound.kind {
-                SoundKind::Utterance(kind, body) => Some(Outcome::Utterance {
-                    kind,
-                    pos: sound.pos,
-                    body,
-                }),
+                SoundKind::Utterance(kind, body) => {
+                    let art = (&positions, &stats).join().find_map(|(pos, stats)| {
+                        (pos.0.distance_squared(sound.pos) < 1.0)
+                            .then(|| stats.overworld_art.clone())
+                            .flatten()
+                    });
+                    Some(Outcome::Utterance {
+                        kind,
+                        pos: sound.pos,
+                        body,
+                        art,
+                    })
+                },
                 _ => None,
             } {
                 outcome_emitter.emit(outcome);

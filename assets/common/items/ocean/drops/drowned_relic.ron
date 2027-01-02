@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Drowned Relic",
+    legacy_description: "A salt-crusted relic from a drowned priest.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

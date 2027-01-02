@@ -13,7 +13,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use common::{
-    bosses::{BOSSES, BossDef, BossKind, RealmDef, realm_def},
+    bosses::{BOSSES, BossDef, BossKind, REALM_HEARTHWAKE, RealmDef, realm_def},
     calendar::Calendar,
     comp::Content,
     delves::{
@@ -34,8 +34,9 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::Canvas;
 
-/// One dungeon per realm in this pass.
-pub const DUNGEON_COUNT: usize = 10;
+/// One dungeon per delve site: ten Hearthwake biome delves and one site
+/// for each of the other nine realms.
+pub const DUNGEON_COUNT: usize = 19;
 /// Rooms are 11 wide and 9 deep inside the walls.
 pub const ROOM_HALF_X: i32 = 5;
 pub const ROOM_HALF_Y: i32 = 4;
@@ -221,6 +222,25 @@ pub fn dungeon_palette(realm_name: &str) -> DungeonPalette {
     }
 }
 
+/// How a dungeon boss dies on the last floor: the body falls, its loot
+/// table drops, the big chest opens, and the realm key item drops where the
+/// boss stood.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DungeonBossDeathPlan {
+    pub dungeon_id: &'static str,
+    pub delve_id: &'static str,
+    pub realm: &'static str,
+    pub floor: usize,
+    pub total_floors: usize,
+    pub body_falls: bool,
+    pub key_item: &'static str,
+    pub key_drop_pos: Vec3<f32>,
+    pub loot_table: &'static str,
+    pub loot_drop_pos: Vec3<f32>,
+    pub big_chest_pos: Option<Vec3<i32>>,
+    pub big_chest_opens: bool,
+}
+
 /// One planned dungeon. The def is a copy of the realm's base row with its
 /// floor count chosen for this world generation.
 #[derive(Clone, Debug)]
@@ -239,6 +259,12 @@ impl DungeonInstance {
     pub fn total_floors(&self) -> usize { dungeon_floor_count(&self.def) }
 
     pub fn boss(&self) -> &'static BossDef {
+        if self.def.realm == REALM_HEARTHWAKE
+            && self.total_floors() == 50
+            && let Some(boss) = BOSSES.iter().find(|boss| boss.id == "forge_heart_warden")
+        {
+            return boss;
+        }
         realm_boss(self.def.realm)
     }
 
@@ -255,6 +281,38 @@ impl DungeonInstance {
         }
         let index = ((floor / DUNGEON_MINI_BOSS_EVERY).saturating_sub(1) + self.index) % rows.len();
         Some(rows[index])
+    }
+
+    /// Death plan for the boss of the bottom floor. Returns None for a floor
+    /// that is not a boss floor.
+    pub fn boss_death_plan(
+        &self,
+        floor: usize,
+        surface_z: i32,
+        death_pos: Vec3<f32>,
+    ) -> Option<DungeonBossDeathPlan> {
+        let layout = dungeon_floor_layout(self, floor, surface_z)?;
+        if !layout.is_boss_floor {
+            return None;
+        }
+        let boss_spawn = layout
+            .spawns
+            .iter()
+            .find(|spawn| spawn.kind == DungeonSpawnKind::Boss)?;
+        Some(DungeonBossDeathPlan {
+            dungeon_id: self.def.id,
+            delve_id: self.def.delve_id,
+            realm: self.def.realm,
+            floor,
+            total_floors: layout.total_floors,
+            body_falls: true,
+            key_item: common::delves::dungeon_boss_key_item(self.def.realm),
+            key_drop_pos: boss_spawn.pos,
+            loot_table: boss_spawn.loot_table.unwrap_or(self.boss().loot_table),
+            loot_drop_pos: death_pos,
+            big_chest_pos: layout.big_chest_pos,
+            big_chest_opens: layout.has_big_chest && layout.big_chest_pos.is_some(),
+        })
     }
 }
 
@@ -316,6 +374,45 @@ impl DungeonPlan {
             (instance.entrance_pos - wpos).map(i64::from).magnitude_squared()
                 <= i64::from(radius) * i64::from(radius)
         })
+    }
+
+    /// Find the dungeon death plan for a boss that died at `death_pos`. The
+    /// floor depth sets the surface height so the plan matches the built
+    /// final floor and its big chest.
+    pub fn boss_death_at(&self, death_pos: Vec3<f32>) -> Option<DungeonBossDeathPlan> {
+        let instance = self
+            .dungeons
+            .iter()
+            .filter(|instance| {
+                let dx = instance.origin.x as f32 - death_pos.x;
+                let dy = instance.origin.y as f32 - death_pos.y;
+                dx * dx + dy * dy <= 256.0 * 256.0
+            })
+            .min_by(|a, b| {
+                let da = (a.origin.x as f32 - death_pos.x).powi(2)
+                    + (a.origin.y as f32 - death_pos.y).powi(2);
+                let db = (b.origin.x as f32 - death_pos.x).powi(2)
+                    + (b.origin.y as f32 - death_pos.y).powi(2);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })?;
+        let floor = instance.total_floors();
+        let base_floor_z = death_pos.z.round() as i32 - 1;
+        let base_surface = base_floor_z + DUNGEON_FLOOR_HEIGHT * floor as i32;
+        let mut best: Option<DungeonBossDeathPlan> = None;
+        for dz in -2..=2 {
+            let Some(plan) = instance.boss_death_plan(floor, base_surface + dz, death_pos) else {
+                continue;
+            };
+            let error = (plan.key_drop_pos.z - death_pos.z).abs();
+            let best_error = best
+                .as_ref()
+                .map(|p| (p.key_drop_pos.z - death_pos.z).abs())
+                .unwrap_or(f32::INFINITY);
+            if error < best_error {
+                best = Some(plan);
+            }
+        }
+        best
     }
 }
 
@@ -399,18 +496,32 @@ pub fn floors_for_rank(rank: usize, total: usize) -> (DungeonSize, usize) {
     }
 }
 
-fn base_def_for(realm_name: &str, size: DungeonSize, floors: usize) -> DungeonDef {
-    let rows: Vec<&'static DungeonDef> = DUNGEONS
+fn base_def_for(
+    realm_name: &str,
+    delve_id: &'static str,
+    size: DungeonSize,
+    floors: usize,
+) -> DungeonDef {
+    // Each delve site hosts its own dungeon row, so ten Hearthwake biome
+    // sites keep ten distinct names, themes and loot focuses.
+    let site_rows: Vec<&'static DungeonDef> = DUNGEONS
         .iter()
-        .filter(|def| def.realm == realm_name && def.size == size)
+        .filter(|def| def.realm == realm_name && def.delve_id == delve_id)
         .collect();
-    let base = rows
+    let base = site_rows
         .iter()
         .min_by_key(|def| (def.floors as i32 - floors as i32).abs())
         .copied()
+        .or_else(|| {
+            DUNGEONS
+                .iter()
+                .filter(|def| def.realm == realm_name && def.size == size)
+                .min_by_key(|def| (def.floors as i32 - floors as i32).abs())
+        })
         .or_else(|| DUNGEONS.iter().find(|def| def.realm == realm_name))
         .expect("every realm has dungeon rows");
     let mut def = *base;
+    def.delve_id = delve_id;
     def.size = size;
     def.floors = floors;
     def
@@ -491,8 +602,18 @@ pub fn plan_dungeons(seed: u32, spawn_wpos: Vec2<i32>) -> DungeonPlan {
     let mut placed: Vec<(Vec2<i32>, Vec2<i32>)> = Vec::new();
     let mut dungeons = Vec::with_capacity(total);
     for (rank, (realm, delve, score)) in rows.into_iter().enumerate() {
-        let (size, floors) = floors_for_rank(rank, total);
-        let def = base_def_for(realm.name, size, floors);
+        let (mut size, mut floors) = floors_for_rank(rank, total);
+        // Hearthwake's ten biome delves use their own tiers: 3, 10, 20, 50
+        // and 200 floors, so every tier is present in every world.
+        if realm.name == REALM_HEARTHWAKE
+            && let Some(row) = DUNGEONS
+                .iter()
+                .find(|def| def.realm == realm.name && def.delve_id == delve.id)
+        {
+            size = row.size;
+            floors = row.floors;
+        }
+        let def = base_def_for(realm.name, delve.id, size, floors);
         let site = Vec2::new(delve.site_pos[0], delve.site_pos[1]);
         let origin = place_origin(site, &placed);
         placed.push(aabb(origin));
@@ -1273,6 +1394,83 @@ pub fn emit_floor_blocks(
         floor_z,
         palette,
     );
+
+    // Room dressing: carved corner pillars, wood ceiling beams and a
+    // purpose-marked floor inlay give every room the look of a built
+    // Hearthwake hall instead of a bare stone box. Every block is from the
+    // realm palette.
+    for room in &layout.rooms {
+        for cx in [room.min.x + 1, room.max.x - 1] {
+            for cy in [room.min.y + 1, room.max.y - 1] {
+                for z in floor_z + 1..=floor_z + ROOM_AIR_HEIGHT {
+                    emitter.set(Vec3::new(cx, cy, z), palette.accent);
+                }
+                emitter.set(Vec3::new(cx, cy, floor_z), palette.accent);
+            }
+        }
+        // Wooden ceiling beams span the short axis of each room.
+        for x in room.min.x + 2..=room.max.x - 2 {
+            if (x - room.min.x) % 3 == 0 {
+                emitter.set(Vec3::new(x, room.center.y, floor_z + ROOM_AIR_HEIGHT), palette.wood);
+            }
+        }
+        // A small floor inlay marks the centre of the room.
+        emitter.set(Vec3::new(room.center.x, room.center.y, floor_z), palette.accent);
+        emitter.set(Vec3::new(room.center.x - 1, room.center.y, floor_z), palette.accent);
+        emitter.set(Vec3::new(room.center.x + 1, room.center.y, floor_z), palette.accent);
+        // Purpose-specific wall niches: alcoves with accent shelves.
+        let shelf = match room.purpose {
+            RoomPurpose::Library => palette.wood,
+            RoomPurpose::Treasure | RoomPurpose::Shrine => palette.glow,
+            RoomPurpose::Crypt | RoomPurpose::Prison => palette.dark,
+            _ => palette.accent,
+        };
+        for dx in [-3, 3] {
+            emitter.set(Vec3::new(room.center.x + dx, room.max.y, floor_z + 3), shelf);
+        }
+        emitter.set(Vec3::new(room.center.x, room.min.y, floor_z + 3), shelf);
+    }
+
+    // The two new Hearthwake bosses get their own lair room at the end of
+    // their fight: the tier 50 delve ends in the Forge-Heart lair with an
+    // ember basin, forge anvils and glowing channels. Other Hearthwake boss
+    // rooms keep the warm hall hearth ring.
+    if layout.is_boss_floor
+        && instance.def.realm == REALM_HEARTHWAKE
+        && let Some(lair) = layout.rooms.last()
+    {
+        let cx = lair.center.x;
+        let cy = lair.center.y;
+        let forge = instance.boss().id == "forge_heart_warden";
+        for dx in -2..=2 {
+            for dy in -2..=2 {
+                let r2 = dx * dx + dy * dy;
+                let block = if r2 <= 2 {
+                    palette.glow
+                } else if r2 <= 5 {
+                    if forge { palette.accent } else { palette.wood }
+                } else {
+                    palette.floor
+                };
+                emitter.set(Vec3::new(cx + dx, cy + dy, floor_z), block);
+            }
+        }
+        for (dx, dy) in [(-4, -4), (4, -4), (-4, 4), (4, 4)] {
+            let x = cx + dx;
+            let y = cy + dy;
+            emitter.set(Vec3::new(x, y, floor_z), palette.accent);
+            emitter.set(Vec3::new(x, y, floor_z + 1), palette.dark);
+            emitter.set(Vec3::new(x, y, floor_z + 2), if forge { palette.glow } else { palette.wood });
+        }
+        // Glowing forge channels run to the cardinal walls in the forge lair.
+        if forge {
+            for step in 3..=6 {
+                for (dx, dy) in [(step, 0), (-step, 0), (0, step), (0, -step)] {
+                    emitter.set(Vec3::new(cx + dx, cy + dy, floor_z), palette.glow);
+                }
+            }
+        }
+    }
 
     // Lights in every room ceiling and one wall lantern per room, plus a
     // lantern by the stairwell.

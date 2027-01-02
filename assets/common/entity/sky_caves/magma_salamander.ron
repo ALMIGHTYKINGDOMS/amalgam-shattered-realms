@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("salamander"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.magma_salamander"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

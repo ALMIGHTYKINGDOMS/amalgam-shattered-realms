@@ -1,0 +1,39 @@
+// Pirate King boss, island base and guarded treasure hoard.
+(
+    boss: (
+        id: "pirate_king",
+        model: "npc.navy.pirate_king",
+        model_file: "assets/voxygen/voxel/npc/navy/pirate_king.vox",
+        texture: "npc.navy.pirate_king.diffuse",
+        texture_file: "assets/voxygen/texture/navy/pirate_king.png",
+        animation_file: "assets/common/navy/animations/pirate_king.ron"
+        animation_set: "navy.pirate_king"
+        animations: ["idle", "move", "attack", "hit", "death"]
+        icon_file: "assets/voxygen/element/items/navy/pirate_king.png",
+        sounds: ["voxygen.audio.sfx.navy.pirate_king_theme", "voxygen.audio.sfx.navy.crew_shout"],
+        sound_files: ["assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg", "assets/voxygen/audio/sfx/navy/crew_shout.ogg"],
+        phases: ["raid", "duel", "last_stand"],
+        flagship: "Galleon",
+        drops: [
+            "common.items.navy.pirate_king_coat",
+            "common.items.navy.pirate_king_hat",
+            "common.items.navy.pirate_king_cutlass",
+            "common.items.navy.treasure_chart",
+            "common.items.navy.crew_relic",
+        ],
+    ),
+    island: (
+        radius: 48,
+        guards: ["pirate_gunner", "pirate_boarder", "pirate_king"],
+        hoard: (
+            guards: ["pirate_king"],
+            needs_chart: true,
+            loot: [
+                "common.items.navy.pirate_king_coat",
+                "common.items.navy.pirate_king_hat",
+                "common.items.navy.pirate_king_cutlass",
+                "common.items.navy.crew_relic",
+            ],
+        ),
+    ),
+)

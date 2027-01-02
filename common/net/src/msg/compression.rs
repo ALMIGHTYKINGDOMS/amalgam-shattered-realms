@@ -711,6 +711,166 @@ impl<const AVERAGE_PALETTE: bool> VoxelImageDecoding for TriPngEncoding<AVERAGE_
                             g: 180,
                             b: 90,
                         },
+                        RuneStone => Rgb {
+                            r: 196,
+                            g: 224,
+                            b: 255,
+                        },
+                        SkyStone => Rgb {
+                            r: 200,
+                            g: 190,
+                            b: 160,
+                        },
+                        MossStone => Rgb {
+                            r: 90,
+                            g: 140,
+                            b: 90,
+                        },
+                        CrystalStone => Rgb {
+                            r: 150,
+                            g: 180,
+                            b: 220,
+                        },
+                        FungalStone => Rgb {
+                            r: 110,
+                            g: 130,
+                            b: 110,
+                        },
+                        IceStone => Rgb {
+                            r: 170,
+                            g: 210,
+                            b: 240,
+                        },
+                        LavaStone => Rgb {
+                            r: 90,
+                            g: 60,
+                            b: 55,
+                        },
+                        AbyssStone => Rgb {
+                            r: 40,
+                            g: 44,
+                            b: 70,
+                        },
+                        GlowingCrystal => Rgb {
+                            r: 160,
+                            g: 240,
+                            b: 255,
+                        },
+                        GlowingFungus => Rgb {
+                            r: 120,
+                            g: 255,
+                            b: 170,
+                        },
+                        SkyOre => Rgb {
+                            r: 230,
+                            g: 190,
+                            b: 90,
+                        },
+                        MossOre => Rgb {
+                            r: 70,
+                            g: 90,
+                            b: 70,
+                        },
+                        CrystalOre => Rgb {
+                            r: 190,
+                            g: 130,
+                            b: 230,
+                        },
+                        FungalOre => Rgb {
+                            r: 170,
+                            g: 120,
+                            b: 70,
+                        },
+                        IceOre => Rgb {
+                            r: 200,
+                            g: 240,
+                            b: 255,
+                        },
+                        LavaOre => Rgb {
+                            r: 220,
+                            g: 80,
+                            b: 50,
+                        },
+                        AbyssOre => Rgb {
+                            r: 70,
+                            g: 110,
+                            b: 170,
+                        },
+                        MineRail => Rgb {
+                            r: 140,
+                            g: 140,
+                            b: 148,
+                        },
+                        Minecart => Rgb {
+                            r: 150,
+                            g: 110,
+                            b: 70,
+                        },
+                        MossLight => Rgb {
+                            r: 168,
+                            g: 232,
+                            b: 132,
+                        },
+                        CrystalLight => Rgb {
+                            r: 188,
+                            g: 224,
+                            b: 255,
+                        },
+                        FungalLight => Rgb {
+                            r: 112,
+                            g: 240,
+                            b: 216,
+                        },
+                        IceLight => Rgb {
+                            r: 176,
+                            g: 224,
+                            b: 255,
+                        },
+                        LavaLight => Rgb {
+                            r: 255,
+                            g: 96,
+                            b: 24,
+                        },
+                        AbyssLight => Rgb {
+                            r: 120,
+                            g: 104,
+                            b: 224,
+                        },
+                        MineOre => Rgb {
+                            r: 184,
+                            g: 152,
+                            b: 96,
+                        },
+                        CrystalCluster => Rgb {
+                            r: 188,
+                            g: 224,
+                            b: 255,
+                        },
+                        MushroomShelf => Rgb {
+                            r: 112,
+                            g: 240,
+                            b: 216,
+                        },
+                        IceSpike => Rgb {
+                            r: 196,
+                            g: 232,
+                            b: 252,
+                        },
+                        LavaCrust => Rgb {
+                            r: 190,
+                            g: 78,
+                            b: 42,
+                        },
+                        HangingMoss => Rgb {
+                            r: 128,
+                            g: 168,
+                            b: 96,
+                        },
+                        AbyssPillar => Rgb {
+                            r: 64,
+                            g: 58,
+                            b: 104,
+                        },
                         Misc => Rgb {
                             r: 255,
                             g: 0,

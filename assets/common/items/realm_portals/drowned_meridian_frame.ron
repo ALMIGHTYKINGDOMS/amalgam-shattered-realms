@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Drowned Meridian Portal Frame",
+    legacy_description: "A frame block for a Drowned Meridian realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (80, 176, 216)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

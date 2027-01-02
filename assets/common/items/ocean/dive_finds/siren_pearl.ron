@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Siren Pearl",
+    legacy_description: "A deep pearl that hums with a tide-song. Found only in drowned shrines and coral chests.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

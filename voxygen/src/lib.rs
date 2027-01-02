@@ -11,7 +11,26 @@
 
 #[macro_use]
 pub mod ui;
+pub mod app;
+#[cfg(target_os = "android")]
+pub mod android;
+pub mod android_keyboard;
+pub mod android_pad;
+pub mod touch_bag;
+pub mod phone_settings_touch;
+#[cfg(target_os = "android")]
+pub mod touch;
+#[cfg(target_os = "android")]
+pub mod early_loading;
 pub mod audio;
+pub mod device_report;
+pub mod memory_report;
+pub mod pad;
+pub mod speed;
+pub mod hud_layout;
+pub mod quality;
+pub mod touch_inventory;
+pub mod phone_pages;
 pub mod cli;
 pub mod cmd;
 mod credits;
@@ -23,6 +42,7 @@ pub mod hud;
 pub mod key_state;
 pub mod menu;
 pub mod mesh;
+pub mod overworld_sprites;
 pub mod panic_handler;
 pub mod profile;
 pub mod render;
@@ -82,10 +102,16 @@ pub struct GlobalState {
     /// A channel that sends Discord activity updates to a background task
     #[cfg(feature = "discord")]
     pub discord: crate::discord::Discord,
-    /// Merged tables from enabled mods, loaded at start.
-    pub mod_tables: common::mods::ModTables,
     /// Rolling frame time statistics for the debug screen overlay.
     pub frame_stats: common::engine::frame_stats::FrameTimeStats,
+    /// Android: resume in singleplayer after suspend (kept until login starts).
+    #[cfg(target_os = "android")]
+    pub android_resume_pending: bool,
+    /// Android: select the saved character automatically once the list loads.
+    #[cfg(target_os = "android")]
+    pub android_auto_character: bool,
+    /// Device report shown on the Android About tab and written to a file.
+    pub device_report: crate::device_report::DeviceReport,
 }
 
 impl GlobalState {
@@ -165,4 +191,9 @@ pub trait PlayState {
 
     /// Determines whether egui will be rendered for this play state
     fn egui_enabled(&self) -> bool;
+
+    /// Called on Android before the render surface is released. Returns true
+    /// if the singleplayer world was running and should be resumed on resume.
+    #[cfg(target_os = "android")]
+    fn android_suspend(&mut self, _global_state: &mut GlobalState) -> bool { false }
 }

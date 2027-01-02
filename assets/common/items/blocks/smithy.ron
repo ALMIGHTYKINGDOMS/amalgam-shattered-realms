@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Smithy",
+    legacy_description: "A smithy. A villager works metal tools and gear here.",
+    kind: Block((
+        block: (kind: Rock, data: (130, 80, 60)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

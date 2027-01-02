@@ -1,0 +1,133 @@
+// Generated ocean life animation set for worker_coralreach_fisher. Do not edit by hand.
+(
+    family: "worker_coralreach_fisher",
+    archetype: "worker",
+    clips: [
+        (
+            clip: "idle",
+            duration: 2.4,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "root",
+                    offset: (0.0, 0.0, 0.428),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.6,
+                    bone: "arm_l",
+                    offset: (0.673, 0.865, 0.0),
+                    rotation: (7.344, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.2,
+                    bone: "arm_r",
+                    offset: (0.0, 1.224, -0.428),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.8,
+                    bone: "head",
+                    offset: (-0.673, 0.865, -0.0),
+                    rotation: (-7.344, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 2.4,
+                    bone: "root",
+                    offset: (-0.0, 0.0, 0.428),
+                    rotation: (-0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
+            clip: "work",
+            duration: 1.8,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "arm_l",
+                    offset: (0.566, 0.0, 0.231),
+                    rotation: (6.18, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.45,
+                    bone: "arm_r",
+                    offset: (0.364, 0.865, -0.36),
+                    rotation: (3.968, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.9,
+                    bone: "head",
+                    offset: (-0.566, 1.224, -0.231),
+                    rotation: (-6.18, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.35,
+                    bone: "root",
+                    offset: (-0.364, 0.865, 0.36),
+                    rotation: (-3.968, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.8,
+                    bone: "arm_l",
+                    offset: (0.566, 0.0, 0.231),
+                    rotation: (6.18, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
+            clip: "fish",
+            duration: 2.2,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "arm_r",
+                    offset: (0.612, 0.0, -0.178),
+                    rotation: (6.678, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.55,
+                    bone: "head",
+                    offset: (-0.28, 0.865, -0.39),
+                    rotation: (-3.056, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.1,
+                    bone: "root",
+                    offset: (-0.612, 1.224, 0.178),
+                    rotation: (-6.678, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.65,
+                    bone: "arm_l",
+                    offset: (0.28, 0.865, 0.39),
+                    rotation: (3.056, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 2.2,
+                    bone: "arm_r",
+                    offset: (0.612, 0.0, -0.178),
+                    rotation: (6.678, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+    ],
+)

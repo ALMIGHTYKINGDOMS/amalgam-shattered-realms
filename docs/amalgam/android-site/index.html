@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amalgam: The Shattered Realms</title>
+<meta name="description" content="Amalgam: The Shattered Realms is a voxel action-adventure RPG. See the game, the gallery, the Android download and official servers.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a class="on" href="./" aria-current="page">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a href="download.html">Download</a>
+      <a href="servers.html">Servers</a>
+      <a href="store.html">Store</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Panel</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="hero" aria-label="Amalgam">
+  <div class="hero-media" aria-hidden="true">
+    <img class="hero-art" src="assets/hero-art.jpg" width="1600" height="642" alt="" fetchpriority="high">
+    <div class="layer" id="frames"></div>
+    <video id="heroVideo" muted loop playsinline autoplay preload="metadata" poster="assets/hero-poster.jpg" aria-label="Amalgam gameplay clip"></video>
+    <div class="shade"></div>
+  </div>
+  <div class="hero-in">
+    <span class="chip"><i></i>Android build 0.1.1 · 522 MiB</span>
+    <h1 class="hero-title">Amalgam</h1>
+    <p class="hero-sub">The Shattered Realms</p>
+    <p class="hero-line">A voxel action-adventure RPG. Explore broken realms, clear dungeons and fight bosses.</p>
+    <div class="hero-actions">
+      <a class="btn big" href="download.html">Get the game <span class="arrow" aria-hidden="true">→</span></a>
+      <a class="btn big ghost" href="servers.html">See server plans <span class="arrow" aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <div class="hero-fade" aria-hidden="true"></div>
+</section>
+
+<section class="section" aria-labelledby="start-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Start here</p>
+      <h2 class="section-title" id="start-title">Pick your path</h2>
+    </div>
+    <div class="grid">
+      <a class="card teaser lift" href="game.html">
+        <h3 class="teaser-name">The game</h3>
+        <p class="teaser-tag">Broken worlds, dungeons, bosses, races and classes.</p>
+        <p class="meta">What Amalgam is, in short.</p>
+        <span class="teaser-link">Open the game page <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+      <a class="card teaser lift" href="gallery.html">
+        <h3 class="teaser-name">Gallery</h3>
+        <p class="teaser-tag">Real frames from the running build.</p>
+        <p class="meta">Two wide views of the realm.</p>
+        <span class="teaser-link">Open the gallery <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+      <a class="card teaser lift" href="download.html">
+        <h3 class="teaser-name">Download</h3>
+        <p class="teaser-tag">Android build 0.1.1, 522 MiB.</p>
+        <p class="meta">One Amalgam account buys the game and unlocks the download.</p>
+        <span class="teaser-link">Open the download page <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+      <a class="card teaser lift" href="servers.html">
+        <h3 class="teaser-name">Servers</h3>
+        <p class="teaser-tag">Host your own Amalgam world.</p>
+        <p class="meta">Three plans. No pay-to-win.</p>
+        <span class="teaser-link">Open the servers page <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  // Old home anchors now live on their own pages.
+  var legacy = { "#download": "download.html", "#plans": "servers.html", "#hero": "./" };
+  if (legacy[location.hash]) { location.replace(legacy[location.hash]); return; }
+
+  var C = window.AMALGAM_CONFIG, H = C.hero;
+  var box = document.getElementById("frames");
+  var video = document.getElementById("heroVideo");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var slow = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ""));
+  // Motion layer made from real game frames. The hero screenshot stays as the clean fallback.
+  var layer = document.createElement("div");
+  layer.className = "layer";
+  if (!slow && H.frames && H.frames.length > 1) {
+    H.frames.forEach(function (src, i) {
+      var img = document.createElement("img");
+      img.src = src; img.alt = ""; img.decoding = "async";
+      img.style.setProperty("--i", i); img.style.setProperty("--n", H.frames.length);
+      layer.appendChild(img);
+    });
+  }
+  box.appendChild(layer);
+  if (reduce || slow) { video.remove(); return; }
+  // Fade to the clip when assets/hero.mp4 exists. Otherwise the hero art stays.
+  var timer = setTimeout(function () { layer.classList.add("on"); }, 150);
+  video.addEventListener("canplay", function () { clearTimeout(timer); video.classList.add("on"); layer.classList.remove("on"); }, { once: true });
+  video.addEventListener("error", function () { video.remove(); }, { once: true });
+  video.src = H.video;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) video.pause(); else video.play().catch(function () {});
+  });
+})();
+</script>
+</body>
+</html>

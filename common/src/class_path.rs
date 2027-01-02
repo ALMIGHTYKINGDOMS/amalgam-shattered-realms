@@ -90,6 +90,15 @@ pub struct SkillDef {
     pub tier: u8,
 }
 
+/// Broad kind of class path.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClassCategory {
+    #[default]
+    Base,
+    Sin,
+    God,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClassPathDef {
     /// Path id, e.g. `warrior`. Must match the asset file name.
@@ -101,6 +110,24 @@ pub struct ClassPathDef {
     /// Path that must be chosen before this prestige path can be picked.
     #[serde(default)]
     pub prestige_of: Option<String>,
+    /// Base class, deadly sin or god-type class.
+    #[serde(default)]
+    pub category: ClassCategory,
+    /// Resource that powers this class, e.g. Rage or Hunger.
+    #[serde(default)]
+    pub resource: String,
+    /// Built-in cost of the class power.
+    #[serde(default)]
+    pub cost: String,
+    /// How the class evolves with level and use.
+    #[serde(default)]
+    pub evolution: String,
+    /// Short fantasy of the class.
+    #[serde(default)]
+    pub fantasy: String,
+    /// Blessing granted by a god class. Empty for other classes.
+    #[serde(default)]
+    pub blessing: String,
     pub skills: Vec<SkillDef>,
 }
 
@@ -121,6 +148,14 @@ impl ClassPathDef {
     pub fn passive_skills(&self) -> impl Iterator<Item = &SkillDef> {
         self.skills.iter().filter(|s| s.kind == SkillKind::Passive)
     }
+
+    /// Skills with no prerequisite start a branch of the tree.
+    pub fn branch_roots(&self) -> Vec<&SkillDef> {
+        self.skills.iter().filter(|s| s.prereq.is_none()).collect()
+    }
+
+    /// Number of branches in the skill tree.
+    pub fn branch_count(&self) -> usize { self.branch_roots().len() }
 
     /// Sum of all passive bonuses of this path. Passive `amount` is a modifier
     /// bonus: 0.05 means +5% (or +5% damage reduction for `Defence`).
@@ -340,6 +375,29 @@ impl ClassPathRegistry {
             }
             if path.first_active().is_none() {
                 return Err(format!("Path '{}' has no active skill", path.id));
+            }
+            if path.category == ClassCategory::Sin
+                && [
+                    path.resource.as_str(),
+                    path.cost.as_str(),
+                    path.evolution.as_str(),
+                    path.fantasy.as_str(),
+                ]
+                .iter()
+                .any(|value| value.trim().is_empty())
+            {
+                return Err(format!(
+                    "Sin class '{}' needs resource, cost, evolution and fantasy text",
+                    path.id
+                ));
+            }
+            if path.category == ClassCategory::God
+                && (path.blessing.trim().is_empty() || path.cost.trim().is_empty())
+            {
+                return Err(format!(
+                    "God class '{}' needs a blessing and cost text",
+                    path.id
+                ));
             }
         }
         Ok(())
@@ -701,6 +759,12 @@ mod tests {
             description: String::new(),
             icon: "icon".into(),
             prestige_of: None,
+            category: ClassCategory::Base,
+            resource: String::new(),
+            cost: String::new(),
+            evolution: String::new(),
+            fantasy: String::new(),
+            blessing: String::new(),
             skills: vec![SkillDef {
                 id: "strike".into(),
                 name: "Strike".into(),
@@ -741,6 +805,12 @@ mod tests {
             description: String::new(),
             icon: "icon".into(),
             prestige_of: None,
+            category: ClassCategory::Base,
+            resource: String::new(),
+            cost: String::new(),
+            evolution: String::new(),
+            fantasy: String::new(),
+            blessing: String::new(),
             skills: vec![
                 SkillDef {
                     id: "a".into(),

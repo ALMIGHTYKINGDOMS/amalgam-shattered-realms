@@ -237,9 +237,14 @@ where
 
         // If dragging and mouse is released check if there is a slot widget under the
         // mouse
-        if let ManagerState::Dragging(_, slot, content_img, drag_amount) = &self.state {
-            let content_img = *content_img;
-            let drag_amount = *drag_amount;
+        let dragging = match &self.state {
+            ManagerState::Dragging(_, slot, content_img, drag_amount) => {
+                Some((*slot, *content_img, *drag_amount))
+            },
+            _ => None,
+        };
+        if let Some((slot, content_img, drag_amount)) = dragging {
+            let mut split = false;
 
             let dragged_size = if let Some(dragged_size) = slot.drag_size() {
                 dragged_size
@@ -257,25 +262,28 @@ where
                 && ui.widget_input(id).clicks().right().next().is_some()
             {
                 if id == ui.window {
-                    let temp_slot = *slot;
-                    self.events.push(Event::SplitDropped(temp_slot));
+                    self.events.push(Event::SplitDropped(slot));
+                    split = true;
                 } else if let Some(idx) = slot_ids.iter().position(|slot_id| *slot_id == id) {
-                    let (from, to) = (*slot, slots[idx]);
+                    let (from, to) = (slot, slots[idx]);
                     if from != to {
                         self.events.push(Event::SplitDragged(from, to));
+                        split = true;
                     }
                 }
             }
 
-            if let mouse::ButtonPosition::Up = input.mouse.buttons.left() {
+            if !split
+                && let mouse::ButtonPosition::Up = input.mouse.buttons.left()
+            {
                 // Get widget under the mouse
                 if let Some(id) = input.widget_under_mouse {
                     // If over the window widget drop the contents
                     if id == ui.window {
-                        self.events.push(Event::Dropped(*slot));
+                        self.events.push(Event::Dropped(slot));
                     } else if let Some(idx) = slot_ids.iter().position(|slot_id| *slot_id == id) {
                         // If widget is a slot widget swap with it
-                        let (from, to) = (*slot, slots[idx]);
+                        let (from, to) = (slot, slots[idx]);
                         // Don't drag if it is the same slot
                         if from != to {
                             self.events.push(Event::Dragged(from, to));
@@ -283,6 +291,9 @@ where
                     }
                 }
                 // Mouse released stop dragging
+                self.state = ManagerState::Idle;
+            } else if split {
+                // Long press split is complete: end the drag as well.
                 self.state = ManagerState::Idle;
             }
 

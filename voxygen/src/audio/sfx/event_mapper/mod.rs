@@ -2,6 +2,7 @@ mod block;
 mod campfire;
 mod combat;
 mod movement;
+mod ocean;
 mod vehicle;
 
 use client::Client;
@@ -12,6 +13,7 @@ use block::BlockEventMapper;
 use campfire::CampfireEventMapper;
 use combat::CombatEventMapper;
 use movement::MovementEventMapper;
+use ocean::OceanEventMapper;
 use vehicle::VehicleEventMapper;
 
 use super::SfxTriggers;
@@ -46,6 +48,7 @@ impl SfxEventMapper {
                 Box::new(MovementEventMapper::new()),
                 Box::new(BlockEventMapper::new()),
                 Box::new(CampfireEventMapper::new()),
+                Box::new(OceanEventMapper::new()),
                 Box::new(VehicleEventMapper::new()),
             ],
         }

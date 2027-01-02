@@ -4,3 +4,4 @@
 - `overworld_closeup_preview.png`: a grass block, stone block, dirt, planks, stone bricks and a leaf cluster shown at one block distance so the normal-map bumps, stone cracks, brick moss, plank grain and turf detail are visible.
 - `assets/voxygen/texture/overworld/trees.ron`: tree model catalog: oak, pine, birch, palm and cherry, 3 sizes each (small, medium, large), full and low detail past 30 m.
 - `assets/voxygen/texture/overworld/plants/`: crossed plant textures (grass, flower, reed, crop).
+- `overworld_library_build.png`: a small build from the 1,003-block overworld library: plaster wall, stepped roof tiles, steam engine and boiler, rich zinc and charge crystal ore blocks, crop blocks and crossed plant models.

@@ -13,7 +13,8 @@ use common::{
     },
     event::{
         CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
-        CreateKingdomVillagerEvent, CreateNpcEvent, EventBus, KingdomActionEvent, NpcBuilder,
+        CreateKingdomVillagerEvent, CreateKingdomWarHostEvent, CreateNpcEvent, EventBus,
+        KingdomActionEvent, NpcBuilder,
     },
     generation::{EntityConfig, EntityInfo},
     kingdom::{
@@ -54,6 +55,9 @@ fn send_info(client: Option<&Client>, content: Content) {
 fn rare_gear_slot(inventory: &comp::Inventory) -> Option<(InvSlotId, String)> {
     inventory.slots_with_id().find_map(|(slot, item)| {
         let item = item.as_ref()?;
+        if item.kingdom_enchantment().is_some() {
+            return None;
+        }
         matches!(
             item.quality(),
             Quality::High | Quality::Epic | Quality::Legendary | Quality::Artifact
@@ -198,6 +202,7 @@ impl ServerEvent for KingdomActionEvent {
         WriteStorage<'a, comp::Inventory>,
         ReadExpect<'a, AbilityMap>,
         ReadExpect<'a, MaterialStatManifest>,
+        ReadExpect<'a, crate::navy::NavyManager>,
     );
 
     fn handle(
@@ -213,6 +218,7 @@ impl ServerEvent for KingdomActionEvent {
             mut inventories,
             ability_map,
             msm,
+            navy,
         ): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
@@ -225,9 +231,26 @@ impl ServerEvent for KingdomActionEvent {
             match event.action {
                 KingdomAction::Request => {
                     if let Some(client) = client {
-                        client.send_fallible(ServerGeneral::KingdomUpdate(
-                            kingdoms.view_for(uuid),
-                        ));
+                        let mut view = kingdoms.view_for(uuid);
+                        if let (Some(view), Some(kingdom)) =
+                            (view.as_mut(), kingdoms.kingdom_of(uuid))
+                        {
+                            view.fleet_size = navy.state.kingdom_fleet_size(kingdom.id);
+                        }
+                        client.send_fallible(ServerGeneral::KingdomUpdate(view));
+                    }
+                }
+                KingdomAction::RequestAt(pos) => {
+                    if let Some(client) = client {
+                        let mut view = kingdoms
+                            .view_at_for(uuid, pos)
+                            .or_else(|| kingdoms.view_for(uuid));
+                        if let (Some(view), Some(kingdom)) =
+                            (view.as_mut(), kingdoms.kingdom_of(uuid))
+                        {
+                            view.fleet_size = navy.state.kingdom_fleet_size(kingdom.id);
+                        }
+                        client.send_fallible(ServerGeneral::KingdomUpdate(view));
                     }
                 }
                 KingdomAction::RequestAt(pos) => {
@@ -709,6 +732,15 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 },
+                KingdomAction::RaiseWarHost(realm_arg) => {
+                    match kingdoms.raise_realm_war_host(uuid, &realm_arg, day) {
+                        Ok(_) => {
+                            send_war_notices(&mut kingdoms, &players, &clients);
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
             }
         }
     }
@@ -887,12 +919,57 @@ pub fn handle_create_kingdom_villager(server: &mut Server, ev: CreateKingdomVill
     }
 }
 
+/// Spawn a war host captain NPC and track it so the kingdom system can move
+/// it with the host and remove it when the host ends.
+pub fn handle_create_kingdom_war_host(server: &mut Server, ev: CreateKingdomWarHostEvent) {
+    let config = server
+        .state
+        .ecs()
+        .read_resource::<KingdomManager>()
+        .config()
+        .clone();
+    let Some(unit_config) = config.unit_config(UnitKind::Knight).cloned() else {
+        warn!("Could not spawn war host captain: knight unit config is missing");
+        return;
+    };
+    let Some(mut npc_builder) = npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
+    else {
+        warn!(
+            %unit_config.entity_config,
+            "Could not spawn war host captain because its entity config is unavailable"
+        );
+        return;
+    };
+    apply_unit_stats(&mut npc_builder, &unit_config);
+    let entity = handle_create_npc(
+        server,
+        CreateNpcEvent {
+            pos: ev.pos,
+            ori: ev.ori,
+            npc: npc_builder,
+        },
+    );
+    let uid = server
+        .state
+        .ecs()
+        .read_storage::<Uid>()
+        .get(entity)
+        .copied();
+    if let Some(uid) = uid {
+        server
+            .state
+            .ecs()
+            .write_resource::<KingdomManager>()
+            .register_war_host_entity(ev.host_id, uid);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use common::{
         comp::{Alignment, Body, Stats, object::Body as ObjectBody},
-        kingdom::{KingdomConfig, UNIT_BASE_HIT_DAMAGE},
+        kingdom::{KingdomConfig, UNIT_BASE_HIT_DAMAGE, UnitKind},
     };
 
     #[test]

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Brain Coral Piece",
+    legacy_description: "A piece of brain coral cut from the reef.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Common,
+    tags: [],
+)

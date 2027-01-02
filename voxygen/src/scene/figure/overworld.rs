@@ -7,22 +7,69 @@
 //! missing, `None` is returned and the renderer keeps the old model.
 
 use common::{
-    assets::{AssetExt, DotVox, Image},
+    assets::{AssetExt, DotVox, Image, Ron},
     comp::Body,
     figure::Segment,
     vol::{ReadVol, WriteVol},
 };
+use serde::Deserialize;
 use vek::*;
 
+/// Minimal shape of the navy animation files so the loader checks and stages
+/// them together with the navy VOX and texture files.
+#[derive(Clone, Debug, Deserialize)]
+#[allow(dead_code)]
+pub struct NavyAnimation {
+    family: String,
+    archetype: String,
+    clips: Vec<NavyAnimationClip>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[allow(dead_code)]
+pub struct NavyAnimationClip {
+    clip: String,
+    duration: f32,
+    looped: bool,
+}
+
+fn path_to_spec(path: &str, ext: &str) -> Option<String> {
+    Some(
+        path.strip_prefix("assets/")?
+            .strip_suffix(ext)?
+            .replace('/', "."),
+    )
+}
+
+/// Load a navy animation set by navy art id.
+pub fn navy_animation(id: &str) -> Option<NavyAnimation> {
+    let art = common::navy::NAVY_ART.iter().find(|art| art.id == id)?;
+    let spec = path_to_spec(art.animation_file, ".ron")?;
+    let handle = Ron::<NavyAnimation>::load(&spec).ok()?;
+    Some(handle.read().0.clone())
+}
+
 pub fn mob_segment(body: &Body, mob_id: Option<&str>) -> Option<Segment> {
-    let entry = common::overworld_art::resolve_mob_art_for(mob_id, Some(body))?;
-    let spec = common::overworld_art::asset_spec_for_model(&entry.model)?;
+    let (model_path, texture_path) = if let Some(entry) =
+        common::overworld_art::resolve_mob_art_for(mob_id, Some(body))
+    {
+        (entry.model.clone(), entry.texture.clone())
+    } else if let Some(art) = mob_id.and_then(|id| {
+        common::navy::NAVY_ART.iter().find(|art| art.id == id)
+    }) {
+        // Navy art entries keep their own VOX, PNG texture and animation set.
+        let _ = navy_animation(art.id);
+        (art.model_file.to_owned(), art.texture_file.to_owned())
+    } else {
+        return None;
+    };
+    let spec = common::overworld_art::asset_spec_for_model(&model_path)?;
     let vox = DotVox::load(&spec).ok()?;
     let mut segment = Segment::from_vox_model_index(&vox.read().0, 0, None);
     if segment.sz.x == 0 || segment.sz.y == 0 || segment.sz.z == 0 || segment.sz.z > 255 {
         return None;
     }
-    if let Some(tex_spec) = common::overworld_art::asset_spec_for_texture(&entry.texture)
+    if let Some(tex_spec) = common::overworld_art::asset_spec_for_texture(&texture_path)
         && let Ok(tex) = Image::load(&tex_spec)
     {
         let image = tex.read().to_image().to_rgba8();

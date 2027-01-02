@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sanctum Stone",
+    legacy_description: "A carved stone from the inner sanctum of a deep city.",
+    kind: Block((
+        block: (kind: Misc, data: (30, 54, 84)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

@@ -165,6 +165,10 @@ fn raw_fish_cook_at_the_cooking_pot() {
         let mut found = false;
         for (key, recipe) in rbm.iter() {
             if recipe.output.0.id() == cooked {
+                if key.starts_with("ocean_life_") {
+                    // Ocean cooking recipes turn boss drops into cooked fish.
+                    continue;
+                }
                 assert_eq!(
                     recipe.craft_sprite,
                     Some(SpriteKind::CookingPot),

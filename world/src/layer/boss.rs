@@ -848,11 +848,25 @@ fn build_arena(
         return;
     };
     let base_z = ground_z(&col);
-    emit_arena(boss.kind, boss.realm, center, base_z, &mut |pos, block| {
+    let palette = palette_for_realm(boss.realm);
+    let mut emit = |pos: Vec3<i32>, block: Block| {
         if in_chunk(pos.xy(), chunk_wpos2d, chunk_size) {
             canvas.set(pos, block);
         }
-    });
+    };
+    emit_arena(boss.kind, boss.realm, center, base_z, &mut emit);
+    if boss.id == "kiln_wraith" {
+        // The wilds boss gets its own kiln hollow: a ring of charred kiln
+        // pillars with glowing ember caps, off the east/west entry paths.
+        for (dx, dy) in [(-5, 5), (5, 5), (-7, -3), (7, -3), (-3, -7), (3, -7)] {
+            let x = center.x + dx;
+            let y = center.y + dy;
+            for z in 0..=3 {
+                emit(Vec3::new(x, y, base_z + z), Block::new(BlockKind::Rock, palette.dark));
+            }
+            emit(Vec3::new(x, y, base_z + 4), Block::new(BlockKind::GlowingRock, palette.glow));
+        }
+    }
     let ruin = center + ruin_offset(boss.kind, boss.realm);
     let tag = match boss.kind {
         BossKind::MiniBoss => 11,
@@ -974,6 +988,11 @@ pub fn apply_boss_landmarks_to(
     super::hearthwake::apply_hearthwake_places_to(canvas, chunk_wpos2d, rng, time);
 
     for boss in BOSSES {
+        // The Forge-Heart Warden lives at the end of the tier 50 Hearthwake
+        // delve, not in a wilds arena. Its lair room is built in dungeons.rs.
+        if boss.id == "forge_heart_warden" {
+            continue;
+        }
         let center = Vec2::new(boss.arena_pos[0], boss.arena_pos[1]);
         if overlaps_chunk(center, arena_overlap_radius(boss.kind), chunk_wpos2d, chunk_size) {
             build_arena(canvas, boss, chunk_wpos2d, chunk_size);

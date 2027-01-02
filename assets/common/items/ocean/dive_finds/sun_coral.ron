@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sun Coral",
+    legacy_description: "Living coral that keeps a golden glow even in the dark water of the abyss.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

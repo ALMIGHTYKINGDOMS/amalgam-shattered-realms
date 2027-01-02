@@ -535,12 +535,18 @@ impl Asset for RecipeBookManifest {
             .cloned()
             .into_inner();
         raw.extend(overworld_raw);
-        // Merge the overworld block library recipes (see common/src/overworld_blocks.rs).
-        let library_raw = cache
+        // Merge the overworld block library recipes (see overworld_blocks.rs).
+        let overworld_library_raw = cache
             .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.overworld_library_recipes")?
             .cloned()
             .into_inner();
-        raw.extend(library_raw);
+        raw.extend(overworld_library_raw);
+        // Merge player-built realm portal frame recipes.
+        let realm_portals_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.realm_portal_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(realm_portals_raw);
         // Merge the fishing cooking recipes (see common/src/fishing.rs).
         let fishing_raw = cache
             .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.fishing_recipes")?
@@ -553,6 +559,12 @@ impl Asset for RecipeBookManifest {
             .cloned()
             .into_inner();
         raw.extend(animal_raw);
+        // Merge ocean boat, diving bell and block recipes (see ocean.rs).
+        let ocean_raw = cache
+            .load_and_combine::<Ron<HashMap<String, RawRecipe>>>("common.ocean_crafting_recipes")?
+            .cloned()
+            .into_inner();
+        raw.extend(ocean_raw);
 
         let recipes = raw
             .iter()

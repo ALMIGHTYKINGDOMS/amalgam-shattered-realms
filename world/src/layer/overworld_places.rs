@@ -15,6 +15,7 @@ use std::{
 use common::{
     comp::Content,
     map::{Marker, MarkerKind},
+    mythic_beasts::SECRET_BOSSES,
     overworld_blocks,
     terrain::{Block, BlockKind, SpriteCfg, SpriteKind},
 };
@@ -1897,6 +1898,9 @@ impl<'a, 'b> Builder<'a, 'b> {
         // Lighting and loot.
         self.set(Vec3::new(x0 + 1, y1 - 1, self.base_z), "lantern_iron");
         self.chest(Vec3::new(x0 + 1, y0 + 1, self.base_z), ruin_loot());
+        // A hidden clue chest leads to a secret boss arena.
+        let clue_table = SECRET_BOSSES[(place.layout as usize) % SECRET_BOSSES.len()].clue_loot_table;
+        self.chest(Vec3::new(x1 - 1, y0 + 1, self.base_z), Some(clue_table));
         if size >= 2 {
             self.chest(Vec3::new(x1 - 1, y1 - 1, self.base_z), ruin_loot());
         }

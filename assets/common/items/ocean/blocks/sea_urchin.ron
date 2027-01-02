@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Sea Urchin",
+    legacy_description: "A spiny urchin clinging to the reef.",
+    kind: Block((
+        block: (kind: Misc, data: (86, 52, 108)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

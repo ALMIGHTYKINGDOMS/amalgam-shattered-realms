@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Hearthwake Reach Portal Frame",
+    legacy_description: "A frame block for a Hearthwake Reach realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (244, 172, 92)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

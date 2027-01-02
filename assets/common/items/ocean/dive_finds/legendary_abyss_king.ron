@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Abyss King",
+    legacy_description: "A legendary deep-sea fish with a crown of spines.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

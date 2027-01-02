@@ -16,8 +16,10 @@ mod desert_city_airship_dock;
 mod desert_city_arena;
 mod desert_city_multiplot;
 mod desert_city_temple;
+mod dragon_lair;
 mod dwarven_mine;
 mod farm_field;
+mod fishing_village;
 mod giant_tree;
 mod glider_finish;
 mod glider_platform;
@@ -33,11 +35,13 @@ mod plaza;
 mod road;
 mod rock_circle;
 mod sahagin;
+mod secret_arena;
 mod savannah_airship_dock;
 mod savannah_guard_hut;
 mod savannah_hut;
 mod savannah_workshop;
 mod sea_chapel;
+mod sunken_city;
 pub mod tavern;
 mod terracotta_house;
 mod terracotta_palace;
@@ -65,8 +69,10 @@ pub use self::{
     desert_city_arena::DesertCityArena,
     desert_city_multiplot::DesertCityMultiPlot,
     desert_city_temple::DesertCityTemple,
+    dragon_lair::DragonLair,
     dwarven_mine::DwarvenMine,
     farm_field::FarmField,
+    fishing_village::FishingVillage,
     giant_tree::GiantTree,
     glider_finish::GliderFinish,
     glider_platform::GliderPlatform,
@@ -82,11 +88,13 @@ pub use self::{
     road::{Road, RoadKind, RoadLights, RoadMaterial},
     rock_circle::RockCircle,
     sahagin::Sahagin,
+    secret_arena::{ArenaPart, SecretArena},
     savannah_airship_dock::SavannahAirshipDock,
     savannah_guard_hut::SavannahGuardHut,
     savannah_hut::SavannahHut,
     savannah_workshop::SavannahWorkshop,
     sea_chapel::SeaChapel,
+    sunken_city::SunkenCity,
     tavern::Tavern,
     terracotta_house::TerracottaHouse,
     terracotta_palace::TerracottaPalace,
@@ -157,9 +165,13 @@ pub enum PlotKind {
     Workshop(Workshop),
     DesertCityMultiPlot(DesertCityMultiPlot),
     DesertCityTemple(DesertCityTemple),
+    DragonLair(DragonLair),
+    SecretArena(SecretArena),
     DesertCityArena(DesertCityArena),
     DesertCityAirshipDock(DesertCityAirshipDock),
     SeaChapel(SeaChapel),
+    SunkenCity(SunkenCity),
+    FishingVillage(FishingVillage),
     JungleRuin(JungleRuin),
     Plaza(Plaza),
     Castle(Castle),
@@ -211,8 +223,12 @@ macro_rules! foreach_plot {
             PlotKind::DesertCityAirshipDock($x) => $y,
             PlotKind::DesertCityMultiPlot($x) => $y,
             PlotKind::DesertCityTemple($x) => $y,
+            PlotKind::DragonLair($x) => $y,
+            PlotKind::SecretArena($x) => $y,
             PlotKind::DesertCityArena($x) => $y,
             PlotKind::SeaChapel($x) => $y,
+            PlotKind::SunkenCity($x) => $y,
+            PlotKind::FishingVillage($x) => $y,
             PlotKind::JungleRuin($x) => $y,
             PlotKind::Plaza($x) => $y,
             PlotKind::Castle($x) => $y,

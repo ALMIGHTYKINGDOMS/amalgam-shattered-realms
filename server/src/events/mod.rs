@@ -24,8 +24,9 @@ use self::{
     entity_manipulation::{handle_delete, handle_start_interaction, handle_transform},
     interaction::handle_tame_pet,
     kingdom::{
-        handle_create_kingdom_caravan, handle_create_kingdom_unit, handle_create_kingdom_unit_spawn,
-        handle_create_kingdom_villager,
+        handle_create_kingdom_caravan, handle_create_kingdom_unit,
+        handle_create_kingdom_unit_spawn, handle_create_kingdom_villager,
+        handle_create_kingdom_war_host,
     },
     quest::handle_create_quest_giver,
     mounting::handle_mount,
@@ -228,10 +229,10 @@ impl Server {
         self.handle_serial_events(handle_process_trade_action);
         self.handle_serial_events(handle_set_battle_mode);
         self.handle_serial_events(handle_create_kingdom_unit);
+        self.handle_serial_events(handle_create_kingdom_caravan);
         self.handle_serial_events(handle_create_kingdom_villager);
         self.handle_serial_events(handle_create_kingdom_unit_spawn);
-        self.handle_serial_events(handle_create_kingdom_caravan);
-        self.handle_serial_events(handle_create_quest_giver);
+        self.handle_serial_events(handle_create_kingdom_war_host);
     }
 
     pub fn handle_events(&mut self) -> Vec<Event> {

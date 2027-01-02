@@ -158,6 +158,9 @@ pub enum Outcome {
         pos: Vec3<f32>,
         body: comp::Body,
         kind: UtteranceKind,
+        /// Overworld art id, when the speaker has one. Gives mythic beasts
+        /// their own voice even when they share a body with other mobs.
+        art: Option<String>,
     },
     Glider {
         pos: Vec3<f32>,
@@ -195,6 +198,10 @@ pub enum Outcome {
         pos: Vec3<f32>,
     },
     TeleportedByPortal {
+        pos: Vec3<f32>,
+    },
+    /// Low hum from an open player-built realm portal.
+    PortalHum {
         pos: Vec3<f32>,
     },
     FromTheAshes {
@@ -235,6 +242,11 @@ pub enum Outcome {
     SurvivalSfx {
         pos: Vec3<f32>,
         kind: SurvivalSfxKind,
+    },
+    /// Ocean boss roar, splash, wake, bite or death sound.
+    OceanBossSfx {
+        pos: Vec3<f32>,
+        sound: String,
     },
 }
 
@@ -315,6 +327,7 @@ impl Outcome {
             | Outcome::GroundDig { pos }
             | Outcome::PortalActivated { pos }
             | Outcome::TeleportedByPortal { pos}
+            | Outcome::PortalHum { pos }
             | Outcome::FromTheAshes { pos }
             | Outcome::ClayGolemDash { pos }
             | Outcome::Glider { pos, .. }
@@ -325,7 +338,8 @@ impl Outcome {
             | Outcome::HitFeedback { pos, .. }
             | Outcome::RealmSpecialWindup { pos, .. }
             | Outcome::RealmSpecialHit { pos, .. }
-            | Outcome::SurvivalSfx { pos, .. } => Some(*pos),
+            | Outcome::SurvivalSfx { pos, .. }
+            | Outcome::OceanBossSfx { pos, .. } => Some(*pos),
             Outcome::BreakBlock { pos, .. }
             | Outcome::DamagedBlock { pos, .. }
             | Outcome::SpriteUnlocked { pos }

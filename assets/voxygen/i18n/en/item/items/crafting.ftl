@@ -22,6 +22,18 @@ sprite-wood-item-wood = Wood Logs
 sprite-crafting_ing-abyssal_heart = Abyssal Heart
     .desc = Source of Dagons Power.
 
+sprite-navy-crew_relic = Crew Relic
+    .desc = The Pirate King's oath-iron. It hums with the loyalty of every crew he broke.
+
+sprite-navy-ghost_sails = Ghost Sails
+    .desc = Tattered sailcloth that still carries the cold of the fog.
+
+sprite-navy-mermaid_pearl = Mermaid Pearl
+    .desc = A pearl that sings softly when held near moving water.
+
+sprite-navy-serpent_fang = Sea Serpent Fang
+    .desc = A curved fang from a deep-water serpent. It never dries.
+
 sprite-crafting_ing-bowl = Bowl
     .desc = A simple bowl for preparing meals.
 
@@ -98,6 +110,9 @@ sprite-crafting_ing-hide-serpent_scale = Serpent Scale
     .desc = Razor sharp scales that cut those who dare touch it.
 
 sprite-crafting_ing-hide-dragon_scale = Dragon Scale
+sprite-crafting_ing-hide-drake_scale = Drake Scale
+sprite-crafting_ing-hide-wyrm_scale = Wyrm Scale
+sprite-crafting_ing-hide-elder_dragon_scale = Elder Dragon Scale
     .desc = Tough scale from a legendary beast, hot to the touch.
 
 sprite-crafting_ing-hide-troll_hide = Troll Hide
@@ -137,6 +152,20 @@ sprite-crafting_ing-animal_misc-lively_vine = Lively Vine
     .desc = I think it just moved...
 
 sprite-crafting_ing-animal_misc-phoenix_feather = Phoenix Feather
+sprite-crafting_ing-animal_misc-griffin_feather = Griffin Feather
+sprite-crafting_ing-animal_misc-griffin_talon = Griffin Talon
+sprite-crafting_ing-animal_misc-hydra_venom = Hydra Venom
+sprite-crafting_ing-animal_misc-hydra_heart = Hydra Heart
+sprite-crafting_ing-animal_misc-troll_heart = Troll Heart
+sprite-crafting_ing-animal_misc-phoenix_ash = Phoenix Ash
+sprite-crafting_ing-animal_misc-titan_core = Titan Core
+sprite-crafting_ing-animal_misc-bridge_warden = Bridge Warden
+sprite-mineral-ore-dragonfire = Dragonfire Ore
+sprite-crafting_ing-animal_misc-dragon_egg = Dragon Egg
+sprite-crafting_ing-animal_misc-clue_ashen_map = Ashen Map Fragment
+sprite-crafting_ing-animal_misc-clue_starfall_book = Book of Falling Stars
+sprite-crafting_ing-animal_misc-crown_of_ash = Crown of Ash
+sprite-crafting_ing-animal_misc-starfall_sigil = Starfall Sigil
     .desc = Said to have magical properties.
 
 sprite-crafting_ing-animal_misc-sharp_fang = Sharp Fang
@@ -219,6 +248,9 @@ object-v-coin = Coins
 
 object-collar = Collar
     .desc = Tames neutral wild animals within 5 blocks.
+
+object-waystone = Waystone
+    .desc = A humming stone linked to the sky island waystone pads. Use it to return to a pad.
 
 object-training_dummy = Training Dummy
     .desc = His name is William. Fire at will.
@@ -385,71 +417,62 @@ object-consumable-gelid_gel = Gelid Gel
 object-consumable-levin_dust = Levin Dust
     .desc = Tingling powder with a natural magnetic charge.
 
-// Amalgam missing item localization
-amalgam-armor-mail-lodestone-chest = Armor Mail Lodestone Chest
-amalgam-armor-mail-lodestone-foot = Armor Mail Lodestone Foot
-amalgam-armor-mail-lodestone-hand = Armor Mail Lodestone Hand
-amalgam-armor-mail-lodestone-head = Armor Mail Lodestone Head
-amalgam-armor-mail-lodestone-pants = Armor Mail Lodestone Pants
-amalgam-armor-mail-velorite-chest = Armor Mail Velorite Chest
-amalgam-armor-mail-velorite-foot = Armor Mail Velorite Foot
-amalgam-armor-mail-velorite-hand = Armor Mail Velorite Hand
-amalgam-armor-mail-velorite-head = Armor Mail Velorite Head
-amalgam-armor-mail-velorite-pants = Armor Mail Velorite Pants
-amalgam-blocks-gate = Blocks Gate
-amalgam-blocks-mine = Blocks Mine
-amalgam-blocks-quarry = Blocks Quarry
-amalgam-blocks-sawmill = Blocks Sawmill
-amalgam-blocks-tavern = Blocks Tavern
-amalgam-blocks-wall-segment = Blocks Wall Segment
-amalgam-mineral-ingot-lodestone = Mineral Ingot Lodestone
-amalgam-mineral-ingot-velorite = Mineral Ingot Velorite
-amalgam-recipes-fishing = Recipes Fishing
-amalgam-recipes-overworld-crafting = Recipes Overworld Crafting
-amalgam-recipes-armor-lodestone = Recipes Armor Lodestone
-amalgam-recipes-armor-velorite = Recipes Armor Velorite
-amalgam-weapons-arrow-cobalt-arrow = Weapons Arrow Cobalt Arrow
-amalgam-weapons-arrow-iron-arrow = Weapons Arrow Iron Arrow
-amalgam-weapons-arrow-steel-arrow = Weapons Arrow Steel Arrow
-amalgam-weapons-bow-bloodstone-bow = Weapons Bow Bloodstone Bow
-amalgam-weapons-bow-cobalt-bow = Weapons Bow Cobalt Bow
-amalgam-weapons-bow-iron-bow = Weapons Bow Iron Bow
-amalgam-weapons-bow-lodestone-bow = Weapons Bow Lodestone Bow
-amalgam-weapons-bow-steel-bow = Weapons Bow Steel Bow
-amalgam-weapons-bow-velorite-bow = Weapons Bow Velorite Bow
-amalgam-weapons-staff-bloodstone-staff-amethyst = Weapons Staff Bloodstone Staff Amethyst
-amalgam-weapons-staff-bloodstone-staff-emerald = Weapons Staff Bloodstone Staff Emerald
-amalgam-weapons-staff-bloodstone-staff-ruby = Weapons Staff Bloodstone Staff Ruby
-amalgam-weapons-staff-bloodstone-staff-sapphire = Weapons Staff Bloodstone Staff Sapphire
-amalgam-weapons-staff-bloodstone-staff-topaz = Weapons Staff Bloodstone Staff Topaz
-amalgam-weapons-staff-cobalt-staff-amethyst = Weapons Staff Cobalt Staff Amethyst
-amalgam-weapons-staff-cobalt-staff-emerald = Weapons Staff Cobalt Staff Emerald
-amalgam-weapons-staff-cobalt-staff-ruby = Weapons Staff Cobalt Staff Ruby
-amalgam-weapons-staff-cobalt-staff-sapphire = Weapons Staff Cobalt Staff Sapphire
-amalgam-weapons-staff-cobalt-staff-topaz = Weapons Staff Cobalt Staff Topaz
-amalgam-weapons-staff-iron-staff-amethyst = Weapons Staff Iron Staff Amethyst
-amalgam-weapons-staff-iron-staff-emerald = Weapons Staff Iron Staff Emerald
-amalgam-weapons-staff-iron-staff-ruby = Weapons Staff Iron Staff Ruby
-amalgam-weapons-staff-iron-staff-sapphire = Weapons Staff Iron Staff Sapphire
-amalgam-weapons-staff-iron-staff-topaz = Weapons Staff Iron Staff Topaz
-amalgam-weapons-staff-lodestone-staff-amethyst = Weapons Staff Lodestone Staff Amethyst
-amalgam-weapons-staff-lodestone-staff-emerald = Weapons Staff Lodestone Staff Emerald
-amalgam-weapons-staff-lodestone-staff-ruby = Weapons Staff Lodestone Staff Ruby
-amalgam-weapons-staff-lodestone-staff-sapphire = Weapons Staff Lodestone Staff Sapphire
-amalgam-weapons-staff-lodestone-staff-topaz = Weapons Staff Lodestone Staff Topaz
-amalgam-weapons-staff-steel-staff-amethyst = Weapons Staff Steel Staff Amethyst
-amalgam-weapons-staff-steel-staff-emerald = Weapons Staff Steel Staff Emerald
-amalgam-weapons-staff-steel-staff-ruby = Weapons Staff Steel Staff Ruby
-amalgam-weapons-staff-steel-staff-sapphire = Weapons Staff Steel Staff Sapphire
-amalgam-weapons-staff-steel-staff-topaz = Weapons Staff Steel Staff Topaz
-amalgam-weapons-staff-velorite-staff-amethyst = Weapons Staff Velorite Staff Amethyst
-amalgam-weapons-staff-velorite-staff-emerald = Weapons Staff Velorite Staff Emerald
-amalgam-weapons-staff-velorite-staff-ruby = Weapons Staff Velorite Staff Ruby
-amalgam-weapons-staff-velorite-staff-sapphire = Weapons Staff Velorite Staff Sapphire
-amalgam-weapons-staff-velorite-staff-topaz = Weapons Staff Velorite Staff Topaz
-amalgam-weapons-sword-bloodstone-sword = Weapons Sword Bloodstone Sword
-amalgam-weapons-sword-cobalt-sword = Weapons Sword Cobalt Sword
-amalgam-weapons-sword-iron-sword = Weapons Sword Iron Sword
-amalgam-weapons-sword-lodestone-sword = Weapons Sword Lodestone Sword
-amalgam-weapons-sword-steel-sword = Weapons Sword Steel Sword
-amalgam-weapons-sword-velorite-sword = Weapons Sword Velorite Sword
+mythic-crafting-ing-animal-misc-hydra-scale = Hydra Scale
+    .desc = A thick green-black scale from a swamp hydra. Cut heads cannot regrow from a burned scale wound.
+
+mythic-crafting-ing-animal-misc-phoenix-ember = Phoenix Ember
+    .desc = A live ember that fell from an ember phoenix. It stays warm for years.
+
+mythic-crafting-ing-animal-misc-titan-plate = Titan Plate
+    .desc = A slab of living stone armour broken from an ancient titan.
+
+mythic-mythic-griffin-greatsword = Griffin Greatsword
+    .desc = A two-handed blade fletched with griffin wing feathers. It cuts with the speed of a dive.
+
+mythic-mythic-hydra-spear = Hydrasbane Spear
+    .desc = A long spear tipped with hydra scale. The venom on the edge burns deep.
+
+mythic-mythic-phoenix-blade = Phoenix Ember Blade
+    .desc = A sword quenched in phoenix embers. It stays hot long after the strike.
+
+mythic-mythic-dragonfire-maul = Dragonfire Maul
+    .desc = A heavy maul forged from dragonfire ingots and titan plate.
+
+mythic-mythic-titan-breaker = Titanbreaker Maul
+    .desc = A world-shaking hammer built from a titan's own armour plate.
+
+mythic-mythic-starfall-staff = Starfall Staff
+    .desc = A staff crowned with the Starfall Herald's sigil. It calls cold starlight.
+
+mythic-mythic-griffin-chestguard = Griffin Chestguard
+    .desc = Light storm-grey feather armour. It turns claws and arrows aside.
+
+mythic-mythic-hydra-leggings = Hydra Scale Leggings
+    .desc = Overlapping hydra scales that shed poison and blade alike.
+
+mythic-mythic-dragonfire-cuirass = Dragonfire Cuirass
+    .desc = A cuirass of dragonfire ingot and elder dragon scale. It glows at the seams.
+
+mythic-mythic-titan-plate-chest = Titan Plate Chestplate
+    .desc = Living stone plate from an ancient titan. Very heavy, very hard to break.
+
+mythic-mythic-warden-pauldrons = Bridge Warden Pauldrons
+    .desc = Heavy iron ward stones bound into shoulder armour. River magic keeps them cool.
+
+mythic-mythic-ashen-crown = Crown of Ash
+    .desc = A crown reforged from the Ashen Colossus's broken crest. Embers drift from it.
+
+mythic-mythic-starfall-ring = Starfall Signet
+    .desc = A pale ring cut from the Starfall Sigil. It sharpens aim and stores starlight.
+
+mythic-mythic-phoenix-ration = Phoenix Ember Skewer
+    .desc = Roasted meat basted in phoenix ember. It heals and feeds for a long march.
+
+mythic-mythic-dragon-egg-feast = Dragon Egg Feast
+    .desc = A lair egg cooked with herbs. Royal food with a strong healing warmth.
+
+mythic-mythic-warden-charm = Bridge Warden Charm
+    .desc = A ward stone on a cord. It guards the wearer against river and rock.
+
+mythic-mythic-dragonfire-ingot = Dragonfire Ingot
+    .desc = A glowing ingot smelted from dragonfire ore and phoenix ember.

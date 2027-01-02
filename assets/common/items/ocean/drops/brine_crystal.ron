@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Brine Crystal",
+    legacy_description: "A glowing crystal that tastes of salt.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: High,
+    tags: [],
+)

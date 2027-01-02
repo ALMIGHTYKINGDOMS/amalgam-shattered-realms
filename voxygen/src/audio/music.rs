@@ -48,6 +48,7 @@ use client::Client;
 use common::{
     assets::{Asset, AssetCache, AssetExt, AssetHandle, BoxedError, Ron, SharedString},
     calendar::{Calendar, CalendarEvent},
+    hearthwake_audio::{HearthwakeAudioZone, hearthwake_audio_zone},
     terrain::{
         BiomeKind, SiteKindMeta,
         site::{DungeonKindMeta, SettlementKindMeta},
@@ -285,6 +286,14 @@ impl MusicMgr {
             activity_state = MusicActivity::Explore;
         }
 
+        // Hearthwake Reach has its own village, capital and boss tracks.
+        let hearthwake_zone = positions.get(player).map_or(HearthwakeAudioZone::None, |pos| {
+            hearthwake_audio_zone(
+                pos.0.xy().map(|e| e.floor() as i32),
+                !matches!(activity_state, MusicActivity::Explore),
+            )
+        });
+
         let mut music_state = match self.last_activity {
             MusicState::Activity(prev) => {
                 if prev != activity_state {
@@ -378,7 +387,7 @@ impl MusicMgr {
                     music_state
                 };
                 if let Ok(next_activity) =
-                    self.play_random_track(audio, state, client, &track_state, &mut rng)
+                    self.play_random_track(audio, state, client, &track_state, hearthwake_zone, &mut rng)
                 {
                     trace!(
                         "pre-play_random_track: {:?} {:?}",
@@ -416,7 +425,7 @@ impl MusicMgr {
                         music_state = MusicState::Activity(MusicActivity::Explore)
                     }
                     if let Ok(next_activity) =
-                        self.play_random_track(audio, state, client, &music_state, &mut rng)
+                        self.play_random_track(audio, state, client, &music_state, hearthwake_zone, &mut rng)
                     {
                         self.last_activity = next_activity;
                         self.gap_time = 0.0;
@@ -463,6 +472,7 @@ impl MusicMgr {
         state: &State,
         client: &Client,
         music_state: &MusicState,
+        hearthwake_zone: common::hearthwake_audio::HearthwakeAudioZone,
         rng: &mut ThreadRng,
     ) -> Result<MusicState, String> {
         let is_dark = state.get_day_period().is_dark();
@@ -476,26 +486,35 @@ impl MusicMgr {
         // an appropriate track for the current state, and hence the state
         // machine for the activity shouldn't be updated.
         // First, filter out tracks not matching the timing, site, biome, and current
-        // activity
-        let mut maybe_tracks = self
-            .soundtrack
-            .tracks
-            .iter()
-            .filter(|track| {
-                (match &track.timing {
-                    Some(period_of_day) => period_of_day == &current_period_of_day,
-                    None => true,
-                }) && match &track.weather {
-                    Some(weather) => weather == &current_weather.get_kind(),
-                    None => true,
-                }
-            })
-            .filter(|track| track.sites.iter().any(|s| s == &current_site))
-            .filter(|track| {
-                track.biomes.is_empty() || track.biomes.iter().any(|b| b.0 == current_biome)
-            })
-            .filter(|track| &track.music_state == music_state)
-            .collect::<Vec<&SoundtrackItem>>();
+        // activity. Inside Hearthwake Reach, pick the realm's own track for the
+        // village, capital or boss fight instead.
+        let hearthwake_title = hearthwake_zone.soundtrack_title();
+        let mut maybe_tracks = if let Some(title) = hearthwake_title {
+            self.soundtrack
+                .tracks
+                .iter()
+                .filter(|track| track.title.as_str() == title)
+                .collect::<Vec<&SoundtrackItem>>()
+        } else {
+            self.soundtrack
+                .tracks
+                .iter()
+                .filter(|track| {
+                    (match &track.timing {
+                        Some(period_of_day) => period_of_day == &current_period_of_day,
+                        None => true,
+                    }) && match &track.weather {
+                        Some(weather) => weather == &current_weather.get_kind(),
+                        None => true,
+                    }
+                })
+                .filter(|track| track.sites.iter().any(|s| s == &current_site))
+                .filter(|track| {
+                    track.biomes.is_empty() || track.biomes.iter().any(|b| b.0 == current_biome)
+                })
+                .filter(|track| &track.music_state == music_state)
+                .collect::<Vec<&SoundtrackItem>>()
+        };
         if maybe_tracks.is_empty() {
             // If tracklist is empty, it may be that the current site kind does not exist
             // yet. Use sensible defaults in that case.

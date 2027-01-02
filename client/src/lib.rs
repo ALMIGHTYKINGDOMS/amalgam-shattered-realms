@@ -136,6 +136,7 @@ pub enum Event {
     Gizmos(Vec<Gizmos>),
     KingdomUpdate(Option<common::kingdom::KingdomView>),
     QuestUpdate(Box<common::quest::QuestView>),
+    HearthwakeStory(common::hearthwake_story::StoryStage),
     VoiceState {
         from: Uid,
         from_name: String,
@@ -371,6 +372,7 @@ pub struct Client {
     survival_looked_pot: Option<Vec3<i32>>,
     fishing_view: common::fishing::FishingView,
     smithing_view: common::smithing::SmithingView,
+    hearthwake_story: common::hearthwake_story::StoryStage,
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1072,6 +1074,7 @@ impl Client {
             survival_looked_pot: None,
             fishing_view: common::fishing::FishingView::default(),
             smithing_view: common::smithing::SmithingView::default(),
+            hearthwake_story: common::hearthwake_story::StoryStage::default(),
         })
     }
 
@@ -1310,6 +1313,12 @@ impl Client {
         body: comp::Body,
         hardcore: bool,
         start_site: Option<SiteId>,
+        race: String,
+        origin: String,
+        class: String,
+        birth_sign: String,
+        patron_god: String,
+        flaw: Option<String>,
     ) {
         self.character_list.loading = true;
         self.send_msg(ClientGeneral::CreateCharacter {
@@ -1319,6 +1328,12 @@ impl Client {
             body,
             hardcore,
             start_site,
+            race,
+            origin,
+            class,
+            birth_sign,
+            patron_god,
+            flaw,
         });
     }
 
@@ -2393,6 +2408,8 @@ impl Client {
 
     pub fn survival_view(&self) -> &common::survival::SurvivalSnapshot { &self.survival_view }
 
+    pub fn hearthwake_story(&self) -> common::hearthwake_story::StoryStage { self.hearthwake_story }
+
     pub fn survival_looked_bed(&self) -> Option<Vec3<i32>> { self.survival_looked_bed }
 
     pub fn survival_looked_pot(&self) -> Option<Vec3<i32>> { self.survival_looked_pot }
@@ -3323,6 +3340,10 @@ impl Client {
             }
             ServerGeneral::QuestUpdate(view) => {
                 frontend_events.push(Event::QuestUpdate(view));
+            },
+            ServerGeneral::HearthwakeStory(stage) => {
+                self.hearthwake_story = stage;
+                frontend_events.push(Event::HearthwakeStory(stage));
             },
             ServerGeneral::WeatherUpdate(weather) => {
                 self.weather.weather_update(weather);

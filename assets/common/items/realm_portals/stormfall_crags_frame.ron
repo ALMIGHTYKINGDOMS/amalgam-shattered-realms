@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Stormfall Crags Portal Frame",
+    legacy_description: "A frame block for a Stormfall Crags realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (152, 144, 244)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

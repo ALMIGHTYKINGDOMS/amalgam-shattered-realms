@@ -1,8 +1,8 @@
 (
     name: "Copper Lantern",
     version: "1.0.0",
-    author: "Amalgam Sample",
-    description: "Adds a Copper Lantern block, its item and a crafting recipe. Copy this mod to make your own.",
+    author: "Veloren",
+    description: "Sample mod that adds a copper lantern block, item and recipe.",
     content: (
         blocks: ["content/block.ron"],
         items: ["content/item.ron"],

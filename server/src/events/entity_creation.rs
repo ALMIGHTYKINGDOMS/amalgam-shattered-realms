@@ -36,7 +36,7 @@ use common::{
 };
 use common_net::{msg::ServerGeneral, sync::WorldSyncExt};
 use specs::{Builder, Entity as EcsEntity, WorldExt};
-use std::{num::NonZeroU32, time::Duration};
+use std::time::Duration;
 use vek::{Rgb, Vec3};
 
 use super::group_manip::update_map_markers;
@@ -84,7 +84,7 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         hardcore,
         stats,
         skill_set,
-        mut inventory,
+        inventory,
         waypoint,
         pets,
         active_abilities,
@@ -93,7 +93,10 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         race,
         outfit,
         tech_era,
+        creation,
     ) = ev.components;
+    #[cfg(feature = "persistent_world")]
+    let mut inventory = inventory;
     #[cfg(feature = "persistent_world")]
     if let Err(error) = reconcile_terrain_inventory(
         server,
@@ -125,6 +128,7 @@ pub fn handle_loaded_character_data(server: &mut Server, ev: UpdateCharacterData
         race: race.clone(),
         outfit: outfit.clone(),
         tech_era: tech_era.clone(),
+        creation: creation.clone(),
     };
     let needs_race_pick = race.race.is_none();
     let needs_class_pick = !needs_race_pick && class_path.path.is_none();
@@ -204,7 +208,12 @@ fn reconcile_terrain_inventory(
                 return Err("Saved inventory no longer matches a durable world edit".into());
             }
             inventory
-                .take_amount(slot, NonZeroU32::new(amount).unwrap(), &ability_map, &msm)
+                .take_amount(
+                    slot,
+                    std::num::NonZeroU32::new(amount).unwrap(),
+                    &ability_map,
+                    &msm,
+                )
                 .ok_or_else(|| "Could not consume a durable world edit item".to_owned())?;
         } else if delta.amount > 0 {
             let mut item = comp::Item::new_from_asset(&delta.item_definition)

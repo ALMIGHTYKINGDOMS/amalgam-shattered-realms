@@ -1,7 +1,4 @@
 # Player storage blocks and quick sorting.
-common-items-blocks-small_crate = Small Crate
-common-items-blocks-locker = Locker
-common-items-blocks-vault = Vault
 hud-storage-title = Storage
 hud-storage-tier-small_crate = Small Crate
 hud-storage-tier-locker = Locker

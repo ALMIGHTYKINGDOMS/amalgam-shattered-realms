@@ -7,13 +7,13 @@
 //! checks that every ingredient can be gathered somewhere in the overworld.
 
 use crate::{
-    recipe::{Recipe, RecipeBookManifest, RecipeInput, complete_recipe_book},
+    recipe::{Recipe, RecipeBookManifest, RecipeInput},
     terrain::SpriteKind,
     tech_era::EraId,
 };
 use serde::Deserialize;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     sync::OnceLock,
 };
 
@@ -383,4 +383,5 @@ pub fn is_realm_item(item_id: &str) -> bool {
     item_id.starts_with("common.items.realm_blocks.")
         || item_id.starts_with("common.items.realm_crops.")
         || item_id.starts_with("common.items.realm.")
+        || item_id.starts_with("common.items.realm_portals.")
 }

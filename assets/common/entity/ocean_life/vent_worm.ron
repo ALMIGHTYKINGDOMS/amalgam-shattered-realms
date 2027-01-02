@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("clownfish"),
+    alignment: Alignment(Npc),
+    loot: LootTable("common.loot_tables.ocean_life.vent_worm"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 0.9,
+    meta: [],
+)

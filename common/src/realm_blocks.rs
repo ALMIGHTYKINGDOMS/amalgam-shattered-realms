@@ -250,6 +250,7 @@ fn color_key(rgb: (u8, u8, u8)) -> u32 {
 #[derive(Clone, Copy)]
 struct BlockRuntime {
     item_id: &'static str,
+    #[allow(dead_code)]
     realm_id: &'static str,
     glows: bool,
 }
@@ -289,6 +290,9 @@ fn block_runtime(block: Block) -> Option<BlockRuntime> {
 pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
     match block.kind() {
         BlockKind::RealmBlock | BlockKind::GlowingRealmBlock => {
+            if let Some(rule) = crate::realm_portals::mining_rule_for_block(block) {
+                return Some(rule);
+            }
             let runtime = block_runtime(block)?;
             let glowing = block.kind() == BlockKind::GlowingRealmBlock;
             if runtime.glows != glowing {
@@ -308,6 +312,9 @@ pub fn mining_rule_for_block(block: Block) -> Option<BlockMiningRule> {
 pub fn glow_for_block(block: Block) -> Option<u8> {
     if block.kind() != BlockKind::GlowingRealmBlock {
         return None;
+    }
+    if let Some(glow) = crate::realm_portals::glow_for_block(block) {
+        return Some(glow);
     }
     let runtime = block_runtime(block)?;
     runtime.glows.then_some(GLOW_LEVEL)

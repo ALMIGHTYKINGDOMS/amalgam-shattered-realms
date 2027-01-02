@@ -1,6 +1,7 @@
 (
     id: "draugr",
     name: "Draugr",
+    origin: "The Barrowmarch",
     description: "Undead and hard to kill. Draugr have strong defence, but move a little slower.",
     modifiers: (
         health: 0.05,

@@ -92,6 +92,7 @@ impl Sys {
         player_physics_setting: Option<&mut PlayerPhysicsSetting>,
         server_physics_forced: bool,
         maybe_admin: &Option<&Admin>,
+        #[cfg_attr(not(feature = "persistent_world"), allow(unused_variables))]
         player: Option<&Player>,
         time_for_vd_changes: Instant,
         msg: ClientGeneral,
@@ -266,7 +267,7 @@ impl Sys {
                             .filter(|aabb| aabb.contains_point(pos))
                             .is_some()
                         {
-                            let Some(old_block) = terrain.get(pos).ok().copied() else {
+                            let Some(_old_block) = terrain.get(pos).ok().copied() else {
                                 continue;
                             };
                             let mut guard = rare_writes.lock();
@@ -289,7 +290,7 @@ impl Sys {
                                                 blocks: vec![
                                                     crate::terrain_persistence::BlockMutation {
                                                         pos,
-                                                        before: old_block,
+                                                        before: _old_block,
                                                         after: new_block,
                                                     },
                                                 ],

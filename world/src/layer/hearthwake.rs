@@ -20,7 +20,7 @@ use common::{
             BuiltPortalFrameSite, CAVE_BIOMES, CaveBiomeDef, HEARTHWAKE_PLACES, HearthBiomeDef,
             HearthPlaceDef, HearthPlaceKind, HearthTerrainLayer, LAND_BIOMES, SKY_ISLANDS,
             SkyIslandDef, biome_mob_set, hearthwake_contains, hearthwake_named_block,
-            hearthwake_terrain_block, realm,
+            hearthwake_shape_height, hearthwake_terrain_block, realm,
         },
     },
     resources::{Secs, TimeOfDay},
@@ -100,57 +100,6 @@ fn set_in_chunk(
     }
 }
 
-fn shape_height(biome: &HearthBiomeDef, wpos: Vec2<i32>, center: Vec2<i32>) -> (i32, bool) {
-    let shape = biome.shape;
-    let max_h = shape.height();
-    if max_h <= 0 {
-        return (0, false);
-    }
-    let dist = (wpos - center).map(|e| e as f32).magnitude();
-    let hash = hash_u32(
-        (wpos.x as u32).wrapping_mul(73_856_093)
-            ^ (wpos.y as u32).wrapping_mul(19_349_663)
-            ^ id_seed(biome.id),
-    );
-    let noise = ((hash & 0xffff) as f32 / 65_535.0) * 2.0 - 1.0;
-    let fine = (((hash >> 16) & 0xff) as f32 / 255.0) * 2.0 - 1.0;
-    let raw = ((noise * 0.65 + fine * 0.35) * 0.5 + 0.5).clamp(0.0, 1.0);
-    let mut h = (raw * max_h as f32 * (0.45 + shape.roughness() * 0.55)).round() as i32;
-    let mut water = false;
-    match shape {
-        common::realm_hearthwake::world::HearthTerrainShape::RiverValley => {
-            let bend = ((dist / 18.0) * 2.2).sin() * 6.0;
-            let across = ((wpos.y - center.y) as f32 - bend).abs();
-            if across < 5.0 {
-                h = -1;
-                water = true;
-            } else {
-                h = h.min(2);
-            }
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::VolcanicRidge => {
-            let cone = (1.0 - dist / biome.radius.max(1) as f32).max(0.0);
-            h += (cone * 12.0).round() as i32;
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::SeaCliffs => {
-            if dist > biome.radius as f32 * 0.62 {
-                h += 5;
-            }
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::TerracedFarmland => {
-            h = (h / 2) * 2;
-        },
-        common::realm_hearthwake::world::HearthTerrainShape::Wetland => {
-            if raw < 0.32 {
-                h = -1;
-                water = true;
-            }
-        },
-        _ => {},
-    }
-    (h, water)
-}
-
 fn nearest_land_biome(wpos: Vec2<i32>) -> &'static HearthBiomeDef {
     LAND_BIOMES
         .iter()
@@ -180,7 +129,7 @@ fn paint_land_biome_columns(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>, chunk_
             };
             let base = ground_z(&col);
             let (h, water) = if (wpos - center).magnitude_squared() <= biome.radius * biome.radius {
-                shape_height(biome, wpos, center)
+                hearthwake_shape_height(biome, wpos)
             } else {
                 (0, false)
             };
@@ -335,7 +284,7 @@ fn spawn_land_biome_mobs(
                     continue;
                 };
                 let base = ground_z(&col);
-                let (h, water) = shape_height(&biome, pos2, center);
+                let (h, water) = hearthwake_shape_height(&biome, pos2);
                 if water {
                     continue;
                 }
@@ -1008,6 +957,427 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
         }
     }
 
+    fn banner(&mut self, x: i32, y: i32, z: i32) {
+        self.set_id(x, y, z, "hw_decor_hearth_banner");
+    }
+
+    fn tower(&mut self, cx: i32, cy: i32, h: i32) {
+        for y in 0..=2 {
+            for x in 0..=2 {
+                for z in 0..h {
+                    let id = if (x + y + z) % 5 == 0 {
+                        "hw_coast_stone_pillar_glowing"
+                    } else {
+                        "hw_coast_stone_block_smooth"
+                    };
+                    self.set_id(cx + x, cy + y, self.base_z + z, id);
+                }
+            }
+        }
+        self.set_id(cx + 1, cy + 1, self.base_z + h, "hw_copper_lantern_glowing");
+        self.set_id(cx + 1, cy + 1, self.base_z + h + 1, "hw_copper_block_glowing");
+    }
+
+    fn clear_volume(&mut self, x0: i32, x1: i32, y0: i32, y1: i32, h: i32) {
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                for z in 0..=h {
+                    self.clear(x, y, z);
+                }
+            }
+        }
+    }
+
+    fn solid_box(
+        &mut self,
+        x0: i32,
+        x1: i32,
+        y0: i32,
+        y1: i32,
+        z0: i32,
+        z1: i32,
+        wall: &str,
+    ) {
+        for z in z0..=z1 {
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    self.set_id(x, y, z, wall);
+                }
+            }
+        }
+    }
+
+    fn wall_ring(&mut self, r: i32, h: i32) {
+        let wall = "hw_coast_stone_block_smooth";
+        let cap = "hw_coast_stone_block_raw";
+        for x in -r..=r {
+            for y in -r..=r {
+                if x.abs() != r && y.abs() != r {
+                    continue;
+                }
+                // South gate opening: the road runs through the wall here.
+                if y == r && x.abs() <= 2 {
+                    continue;
+                }
+                for z in 0..h {
+                    self.set_id(x, y, self.base_z + z, wall);
+                }
+                if (x + y).rem_euclid(2) == 0 {
+                    self.set_id(x, y, self.base_z + h, cap);
+                }
+            }
+        }
+        // Corner towers and gate towers.
+        self.tower(-r - 1, -r - 1, 8);
+        self.tower(r - 1, -r - 1, 8);
+        self.tower(-r - 1, r - 1, 8);
+        self.tower(r - 1, r - 1, 8);
+        self.tower(-6, r - 1, 7);
+        self.tower(4, r - 1, 7);
+        // Gate arch.
+        for hz in 0..h + 2 {
+            self.set_id(-3, r, self.base_z + hz, wall);
+            self.set_id(3, r, self.base_z + hz, wall);
+        }
+        for x in -3..=3 {
+            self.set_id(x, r, self.base_z + h + 2, "hw_coast_stone_block_glowing");
+        }
+        self.set_id(0, r, self.base_z, "hw_decor_oak_gate_frame");
+        self.set_id(-4, r, self.base_z + 4, "hw_decor_hearth_banner");
+        self.set_id(4, r, self.base_z + 4, "hw_decor_hearth_banner");
+    }
+
+    fn great_hall(&mut self, cx: i32, cy: i32, w: i32, d: i32) {
+        let x0 = cx - w / 2;
+        let x1 = cx + w / 2;
+        let y0 = cy - d / 2;
+        let y1 = cy + d / 2;
+        self.floor_rect(x0, x1, y0, y1, "hw_coast_stone_tile_polished");
+        self.clear_volume(x0, x1, y0, y1, 24);
+        let wall = "hw_coast_stone_block_smooth";
+        let roof = "hw_brick_roof_carved";
+        for z in 0..6 {
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    if x != x0 && x != x1 && y != y0 && y != y1 {
+                        continue;
+                    }
+                    let door = y == y1 && x.abs() <= 2 && z < 4;
+                    if door {
+                        continue;
+                    }
+                    let window = z == 3 && (x - cx).abs() % 3 == 1 && y != y1;
+                    self.set_id(
+                        x,
+                        y,
+                        self.base_z + z,
+                        if window { "hw_sea_glass_block_raw" } else { wall },
+                    );
+                }
+            }
+        }
+        // Stepped roof and central ridge.
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let edge = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+                if edge == 0 {
+                    self.set_id(x, y, self.base_z + 6, roof);
+                }
+                if edge >= 1 && edge <= 3 {
+                    self.set_id(x, y, self.base_z + 7, roof);
+                }
+                if (x - cx).abs() <= 1 && y >= cy - 2 && y <= cy + 2 {
+                    self.set_id(x, y, self.base_z + 8, roof);
+                }
+            }
+        }
+        // Columns, hearth, ember basin and banners inside the hall.
+        for dx in [-5, 5] {
+            for dy in [-2, 1] {
+                for z in 0..5 {
+                    self.set_id(cx + dx, cy + dy, self.base_z + z, "hw_coast_stone_pillar_raw");
+                }
+                self.set_id(cx + dx, cy + dy, self.base_z + 5, "hw_copper_lantern_glowing");
+            }
+        }
+        self.set_id(cx, cy, self.base_z, "hw_decor_brick_hearth");
+        self.set_id(cx, cy, self.base_z + 1, "hw_copper_block_glowing");
+        self.set_id(cx, cy + 1, self.base_z, "hw_decor_hearth_ember_basin");
+        for z in 1..=5 {
+            self.set_id(cx - 2, cy - 1, self.base_z + z, "hw_decor_hearth_banner");
+            self.set_id(cx + 2, cy - 1, self.base_z + z, "hw_decor_hearth_banner");
+        }
+        // Raised dais and throne at the back of the great hall, facing the
+        // door, with a hearth in each side chamber.
+        self.solid_box(
+            cx - 2,
+            cx + 2,
+            cy - 4,
+            cy - 3,
+            self.base_z,
+            self.base_z,
+            "hw_basalt_block_polished",
+        );
+        self.set_id(cx, cy - 3, self.base_z + 1, "hw_oak_block_polished");
+        self.set_id(cx - 1, cy - 3, self.base_z + 1, "hw_oak_beam_raw");
+        self.set_id(cx + 1, cy - 3, self.base_z + 1, "hw_oak_beam_raw");
+        for z in 2..=4 {
+            self.set_id(cx, cy - 4, self.base_z + z, "hw_basalt_pillar_raw");
+        }
+        self.set_id(cx, cy - 4, self.base_z + 5, "hw_copper_block_glowing");
+        self.set_id(cx - 1, cy - 4, self.base_z + 3, "hw_decor_hearth_banner");
+        self.set_id(cx + 1, cy - 4, self.base_z + 3, "hw_decor_hearth_banner");
+        for side in [-1, 1] {
+            let rx = cx + side * 6;
+            for y in y0 + 1..=cy - 1 {
+                if y != cy - 1 {
+                    self.set_id(rx, y, self.base_z + 1, "hw_oak_beam_raw");
+                    self.set_id(rx, y, self.base_z + 2, "hw_oak_beam_raw");
+                }
+            }
+            self.set_id(rx, y0 + 1, self.base_z, "hw_decor_brick_hearth");
+            self.set_id(rx, y0 + 1, self.base_z + 1, "hw_copper_block_glowing");
+            self.set_id(rx, cy - 2, self.base_z, "hw_oak_block_smooth");
+            self.set_id(rx, cy - 3, self.base_z, "hw_oak_block_raw");
+            self.set_id(rx, cy - 3, self.base_z + 1, "hw_decor_salt_glass_jar");
+            self.set_id(rx - side, cy - 2, self.base_z + 1, "hw_copper_lantern_glowing");
+        }
+        // Front columns and doors of the great hall.
+        for x in [-4, 4] {
+            for z in 0..5 {
+                self.set_id(x, y1, self.base_z + z, "hw_coast_stone_pillar_raw");
+            }
+            self.set_id(x, y1, self.base_z + 5, "hw_copper_lantern_glowing");
+        }
+        for x in -2..=2 {
+            self.set_id(x, y1 + 1, self.base_z, "hw_coast_stone_tile_polished");
+            self.set_id(x, y1 + 2, self.base_z, "hw_coast_stone_tile_polished");
+        }
+        self.banner(-5, y0, self.base_z + 4);
+        self.banner(5, y0, self.base_z + 4);
+    }
+
+    fn market_stall(&mut self, cx: i32, cy: i32) {
+        for dx in [-1, 1] {
+            for dy in [-1, 1] {
+                for z in 0..3 {
+                    self.set_id(cx + dx, cy + dy, self.base_z + z, "hw_oak_beam_raw");
+                }
+            }
+        }
+        for dy in -2..=2 {
+            for dx in -2..=2 {
+                self.set_id(cx + dx, cy + dy, self.base_z + 3, "hw_thatch_roof_raw");
+            }
+        }
+        self.set_id(cx, cy, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx, cy, self.base_z + 1, "hw_clay_block_raw");
+        self.set_id(cx - 1, cy, self.base_z, "hw_decor_clay_planter");
+        self.set_id(cx + 1, cy, self.base_z, "hw_decor_sea_glass_counter");
+        // Real stall goods: crates, jars, salt racks, rope and hanging sign.
+        self.set_id(cx - 1, cy + 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx - 1, cy + 1, self.base_z + 1, "hw_decor_salt_glass_jar");
+        self.set_id(cx, cy + 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx, cy + 1, self.base_z + 1, "hw_decor_salt_rack");
+        self.set_id(cx + 1, cy + 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx + 1, cy + 1, self.base_z + 1, "hw_decor_clay_planter");
+        self.set_id(cx - 1, cy - 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx - 1, cy - 1, self.base_z + 1, "hw_decor_kelp_drying_rack");
+        self.set_id(cx + 1, cy - 1, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx + 1, cy - 1, self.base_z + 1, "hw_decor_salt_rack");
+        self.set_id(cx, cy - 1, self.base_z + 2, "hw_decor_hearth_banner");
+    }
+
+    fn smithy(&mut self, cx: i32, cy: i32) {
+        let x0 = cx - 3;
+        let x1 = cx + 3;
+        let y0 = cy - 2;
+        let y1 = cy + 2;
+        self.floor_rect(x0, x1, y0, y1, "hw_brick_tile_smooth");
+        self.clear_volume(x0, x1, y0, y1, 18);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let edge = x == x0 || x == x1 || y == y0 || y == y1;
+                if !edge {
+                    continue;
+                }
+                for z in 0..4 {
+                    let door = x == x1 && y == cy && z < 3;
+                    let window = z == 2 && y == y0 && x == cx;
+                    if !door {
+                        self.set_id(
+                            x,
+                            y,
+                            self.base_z + z,
+                            if window { "hw_copper_block_glowing" } else { "hw_brick_block_raw" },
+                        );
+                    }
+                }
+                self.set_id(x, y, self.base_z + 4, "hw_brick_roof_carved");
+            }
+        }
+        self.solid_box(cx - 1, cx + 1, cy - 1, cy + 1, 5, 5, "hw_brick_roof_carved");
+        // Working forge: chimney, brick hearth, glowing coals, ember basin,
+        // bellows and a proper anvil on an iron stand.
+        self.solid_box(cx - 1, cx, y0, y0 + 1, 4, 7, "hw_brick_block_raw");
+        self.set_id(cx, y0 + 1, self.base_z + 8, "hw_copper_lantern_glowing");
+        self.set_id(cx - 1, cy - 1, self.base_z, "hw_decor_brick_hearth");
+        self.set_id(cx - 1, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
+        self.set_id(cx - 1, cy - 2, self.base_z, "hw_decor_brick_hearth");
+        self.set_id(cx - 1, cy - 2, self.base_z + 1, "hw_copper_block_glowing");
+        self.set_id(cx, cy + 1, self.base_z, "hw_decor_hearth_ember_basin");
+        self.set_id(cx + 1, cy - 1, self.base_z, "hw_dock_iron_block_smooth");
+        self.set_id(cx + 1, cy - 1, self.base_z + 1, "hw_dock_iron_block_raw");
+        self.set_id(cx + 1, cy - 1, self.base_z + 2, "hw_dock_iron_pillar_raw");
+        // Bellows beside the forge and a quench barrel in the corner.
+        self.set_id(cx, cy - 2, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx, cy - 2, self.base_z + 1, "hw_clay_block_raw");
+        self.set_id(cx + 1, cy + 1, self.base_z, "hw_oak_block_smooth");
+        self.set_id(cx + 1, cy + 1, self.base_z + 1, "hw_oak_fence_raw");
+        self.set_id(cx + 1, cy + 1, self.base_z + 2, "hw_decor_hearth_ember_basin");
+        self.set_id(x1 + 1, cy + 1, self.base_z, "hw_copper_lantern_glowing");
+    }
+
+    fn temple(&mut self, cx: i32, cy: i32) {
+        let x0 = cx - 3;
+        let x1 = cx + 3;
+        let y0 = cy - 2;
+        let y1 = cy + 2;
+        self.floor_rect(x0, x1, y0, y1, "hw_coast_stone_tile_polished");
+        self.clear_volume(x0, x1, y0, y1, 20);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let edge = x == x0 || x == x1 || y == y0 || y == y1;
+                if !edge {
+                    continue;
+                }
+                for z in 0..5 {
+                    let door = y == y1 && x == cx && z < 4;
+                    let glass = z >= 2 && (x - cx).abs() == 2 && y != y1;
+                    if !door {
+                        self.set_id(
+                            x,
+                            y,
+                            self.base_z + z,
+                            if glass { "hw_sea_glass_block_raw" } else { "hw_coast_stone_block_smooth" },
+                        );
+                    }
+                }
+            }
+        }
+        // Arch and spire.
+        for x in x0..=x1 {
+            self.set_id(x, y0, self.base_z + 6, "hw_coast_stone_block_glowing");
+            self.set_id(x, y1, self.base_z + 5, "hw_copper_block_glowing");
+        }
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                self.set_id(x, y, self.base_z + 5, "hw_coast_stone_block_smooth");
+            }
+        }
+        self.solid_box(cx - 1, cx + 1, cy - 1, cy + 1, 6, 7, "hw_coast_stone_block_smooth");
+        self.solid_box(cx, cx, cy, cy, 8, 10, "hw_coast_stone_pillar_raw");
+        self.set_id(cx, cy, self.base_z + 11, "hw_copper_block_glowing");
+        // Altar dais, shrine, candles and wooden pews along the aisle.
+        self.solid_box(
+            cx - 2,
+            cx + 2,
+            cy - 2,
+            cy - 1,
+            self.base_z,
+            self.base_z,
+            "hw_basalt_block_polished",
+        );
+        self.set_id(cx, cy - 1, self.base_z, "hw_decor_fused_basalt_shrine");
+        self.set_id(cx, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
+        for dx in [-1, 1] {
+            self.set_id(cx + dx, cy - 1, self.base_z, "hw_decor_copper_brazier");
+            self.set_id(cx + dx, cy - 1, self.base_z + 1, "hw_copper_block_glowing");
+        }
+        for py in [cy + 1, cy + 2] {
+            for px in [cx - 2, cx + 2] {
+                self.set_id(px, py, self.base_z, "hw_oak_fence_raw");
+                self.set_id(px, py, self.base_z + 1, "hw_oak_block_smooth");
+            }
+        }
+        self.banner(x0, y1, self.base_z + 3);
+        self.banner(x1, y1, self.base_z + 3);
+    }
+
+    fn tavern(&mut self, cx: i32, cy: i32) {
+        let x0 = cx - 3;
+        let x1 = cx + 3;
+        let y0 = cy - 2;
+        let y1 = cy + 2;
+        self.floor_rect(x0, x1, y0, y1, "hw_oak_block_smooth");
+        self.clear_volume(x0, x1, y0, y1, 18);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let edge = x == x0 || x == x1 || y == y0 || y == y1;
+                if !edge {
+                    continue;
+                }
+                for z in 0..4 {
+                    let door = y == y1 && x == cx && z < 3;
+                    if !door {
+                        self.set_id(
+                            x,
+                            y,
+                            self.base_z + z,
+                            if (x + y + z) % 3 == 0 {
+                                "hw_brick_block_raw"
+                            } else {
+                                "hw_oak_block_raw"
+                            },
+                        );
+                    }
+                }
+                self.set_id(x, y, self.base_z + 4, "hw_oak_roof_carved");
+            }
+        }
+        for y in y0 + 1..=y1 - 1 {
+            for x in x0 + 1..=x1 - 1 {
+                self.set_id(x, y, self.base_z + 5, "hw_oak_roof_carved");
+            }
+        }
+        // Barrels, tables with stools, bar counter, hearth and ale sign.
+        for (bx, by) in [(x0 + 1, y0 + 1), (x0 + 1, y0 + 2), (x1 - 1, y1 - 1)] {
+            self.set_id(bx, by, self.base_z, "hw_oak_block_smooth");
+            self.set_id(bx, by, self.base_z + 1, "hw_oak_fence_raw");
+            self.set_id(bx, by, self.base_z + 2, "hw_oak_block_smooth");
+        }
+        self.set_id(x1 - 1, y0 + 1, self.base_z, "hw_decor_brick_hearth");
+        self.set_id(x1 - 1, y0 + 1, self.base_z + 1, "hw_copper_block_glowing");
+        // Bar counter along the back wall with kegs and jars.
+        for x in x0 + 1..=x1 - 1 {
+            if x != x1 - 1 {
+                self.set_id(x, y0 + 1, self.base_z, "hw_oak_block_raw");
+                self.set_id(x, y0 + 1, self.base_z + 1, "hw_clay_block_raw");
+            }
+        }
+        self.set_id(cx - 1, y0 + 1, self.base_z + 2, "hw_decor_salt_glass_jar");
+        self.set_id(cx + 1, y0 + 1, self.base_z + 2, "hw_decor_clay_planter");
+        // Two full tables with stools near the hearth.
+        for (tx, ty) in [(cx - 1, cy + 1), (cx + 1, cy - 1)] {
+            self.set_id(tx, ty, self.base_z, "hw_oak_block_raw");
+            self.set_id(tx, ty, self.base_z + 1, "hw_oak_block_smooth");
+            self.set_id(tx, ty, self.base_z + 2, "hw_decor_salt_glass_jar");
+            for (dx, dy) in [(-1, 0), (1, 0), (0, 1), (0, -1)] {
+                let sx = tx + dx;
+                let sy = ty + dy;
+                if sx > x0 && sx < x1 && sy > y0 && sy < y1 {
+                    self.set_id(sx, sy, self.base_z, "hw_oak_fence_raw");
+                }
+            }
+        }
+        self.set_id(cx, cy, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx - 1, cy, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx + 1, cy, self.base_z, "hw_oak_block_raw");
+        self.set_id(cx, y1 + 1, self.base_z + 3, "hw_decor_broken_span_lantern");
+        self.banner(x0, y1, self.base_z + 3);
+        self.banner(x1, y1, self.base_z + 3);
+    }
+
     fn build(&mut self, place: &HearthPlaceDef) {
         let r = place.radius;
         self.clear_pad(r);
@@ -1041,84 +1411,52 @@ impl<'a, 'b> PlaceBuilder<'a, 'b> {
                 self.lamp(6, 6);
             }
             HearthPlaceKind::Capital => {
-                self.floor_rect(-r, r, -2, 2, "hw_soil_tile_weathered");
-                self.floor_rect(-2, 2, -r, r, "hw_soil_tile_weathered");
-                self.floor_rect(-10, 10, -10, 10, "hw_coast_stone_tile_smooth");
-                // Palace in the north with broad doors and a tall throne hall.
-                self.house(0, -12, 14, 8, "hw_coast_stone_block_smooth", "hw_brick_roof_carved", "hw_coast_stone_tile_polished");
-                for x in [-4, 4] {
-                    self.house(x - 9, -7, 6, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
-                }
-                self.house(-12, 4, 7, 5, "hw_oak_block_raw", "hw_oak_roof_carved", "hw_oak_block_smooth");
-                self.house(12, 4, 7, 5, "hw_oak_block_raw", "hw_oak_roof_carved", "hw_oak_block_smooth");
-                self.house(-11, 12, 7, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
-                self.house(11, 12, 7, 5, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
-                self.house(0, 13, 10, 5, "hw_coast_stone_block_raw", "hw_oak_roof_carved", "hw_coast_stone_tile_smooth");
-                self.farm_plot(-15, -1, 4, 6);
-                self.farm_plot(15, -1, 4, 6);
-                self.well(0, 4);
-                for (x, y) in [(-8, -8), (8, -8), (-8, 8), (8, 8), (-4, 0), (4, 0)] {
+                // Paved city pad and wide streets, then walls, gate and the
+                // great hall, market, smithy, temple, tavern and wells.
+                self.floor_rect(-r + 1, r - 1, -r + 1, r - 1, "hw_coast_stone_tile_weathered");
+                self.floor_rect(-r + 2, r - 2, -2, 2, "hw_coast_stone_tile_polished");
+                self.floor_rect(-2, 2, -r + 2, r - 1, "hw_coast_stone_tile_polished");
+                self.floor_rect(-5, 5, -2, 4, "hw_decor_hearth_floor_tile");
+                self.floor_rect(-4, 4, 3, 4, "hw_decor_sea_glass_paving");
+                self.wall_ring(r - 1, 5);
+                self.great_hall(0, -11, 14, 8);
+                self.market_stall(-3, 2);
+                self.market_stall(3, 2);
+                self.smithy(-10, 5);
+                self.temple(10, 5);
+                self.tavern(-10, -3);
+                self.house(10, -3, 6, 4, "hw_brick_block_raw", "hw_brick_roof_raw", "hw_clay_tile_smooth");
+                self.well(-5, 12);
+                self.well(5, 12);
+                // Street lamps along the roads and gate approach.
+                for (x, y) in [
+                    (-4, -6), (4, -6), (-4, 6), (4, 6), (-13, 0), (13, 0), (-4, 14), (4, 14),
+                ] {
                     self.lamp(x, y);
+                }
+                self.set_id(-3, 15, self.base_z, "hw_decor_hearth_lamp_post");
+                self.set_id(3, 15, self.base_z, "hw_decor_hearth_lamp_post");
+                // Hearthwake banners on the walls and market posts.
+                for (x, y, z) in [
+                    (-16, -6, 4), (16, -6, 4), (-16, 8, 4), (16, 8, 4),
+                    (-5, 0, 3), (5, 0, 3), (-5, 4, 3), (5, 4, 3),
+                ] {
+                    self.banner(x, y, self.base_z + z);
                 }
             }
         }
     }
 }
 
-fn place_villager_offsets(kind: HearthPlaceKind) -> &'static [(i32, i32)] {
-    match kind {
-        HearthPlaceKind::Village => &[(-3, 0), (3, 0), (0, 3), (0, -3)],
-        HearthPlaceKind::Town => &[
-            (-5, -4), (5, -4), (-5, 4), (5, 4), (-3, 0), (3, 0), (0, 5), (0, -5),
-        ],
-        HearthPlaceKind::Capital => &[
-            (-6, -4), (6, -4), (-6, 4), (6, 4), (-3, 0), (3, 0), (0, 6), (0, -6),
-            (-10, 0), (10, 0), (-4, 8), (4, 8),
-        ],
-    }
-}
-
-fn spawn_hearthwake_villager(
-    canvas: &mut Canvas,
-    pos2: Vec2<i32>,
-    z: f32,
-    variant: usize,
-    chunk_wpos2d: Vec2<i32>,
-    chunk_size: Vec2<i32>,
-    rng: &mut impl Rng,
-    time: Option<&(TimeOfDay, Calendar)>,
-) {
-    if !in_chunk(pos2, chunk_wpos2d, chunk_size) {
-        return;
-    }
-    const VILLAGER_MOBS: [&str; 4] = [
-        "hearthwake_goblin_ruffian",
-        "hearthwake_goblin_thug",
-        "hearthwake_mugger",
-        "hearthwake_logger",
-    ];
-    let mob_id = VILLAGER_MOBS[variant % VILLAGER_MOBS.len()];
-    let Some(mob) = realm().mobs.iter().find(|mob| mob.id == mob_id) else {
-        return;
-    };
-    let pos = Vec3::new(pos2.x as f32 + 0.5, pos2.y as f32 + 0.5, z + 0.1);
-    let mut entity = EntityInfo::at(pos).with_asset_expect(mob.entity_config, rng, time);
-    entity.name = Some(Content::Plain("Hearthwake Villager".to_owned()));
-    entity.alignment = Alignment::Npc;
-    entity.overworld_art = Some(mob.id.to_owned());
-    entity.aggro_range_multiplier = 0.0;
-    entity.idle_wander_factor = 0.6;
-    entity.scale = mob.scale;
-    canvas.spawn(EntitySpawn::Entity(Box::new(entity)));
-}
-
-/// Build Hearthwake's village, town and capital with realm blocks and realm
-/// villager models. Called after overworld places and before boss landmarks.
+/// Build Hearthwake's village, town and capital with realm blocks. Called after
+/// overworld places and before boss landmarks. The server villager system spawns
+/// the people from `common::villagers::hearthwake_place_infos` with jobs and
+/// Hearthwake realm clothes when a player comes near.
 pub fn apply_hearthwake_places_to(
     canvas: &mut Canvas,
     chunk_wpos2d: Vec2<i32>,
-    rng: &mut impl Rng,
-    time: Option<&(TimeOfDay, Calendar)>,
+    _rng: &mut impl Rng,
+    _time: Option<&(TimeOfDay, Calendar)>,
 ) {
     let area = canvas.area();
     let chunk_size = Vec2::new(area.size().w as i32, area.size().h as i32);
@@ -1140,19 +1478,6 @@ pub fn apply_hearthwake_places_to(
             kind: place.kind,
         };
         builder.build(&place);
-        drop(builder);
-        for (index, (dx, dy)) in place_villager_offsets(place.kind).iter().enumerate() {
-            spawn_hearthwake_villager(
-                canvas,
-                center + Vec2::new(*dx, *dy),
-                base_z as f32,
-                index,
-                chunk_wpos2d,
-                chunk_size,
-                rng,
-                time,
-            );
-        }
     }
 }
 
@@ -1172,11 +1497,16 @@ fn entity_belongs_to_hearthwake(entity: &EntityInfo) -> bool {
 /// to the nearest land biome's realm block. This catches base terrain, trees,
 /// overworld feature blocks and boss arena boards on the realm palette. Also
 /// drops stray overworld creatures from the realm's entity spawn list.
+fn spawn_strays_into_hearthwake(entity: &EntityInfo) -> bool {
+    let wpos2d = entity.pos.xy().map(|e| e.floor() as i32);
+    hearthwake_contains(wpos2d) && !entity_belongs_to_hearthwake(entity)
+}
+
 pub fn apply_hearthwake_cleanup_to(canvas: &mut Canvas, chunk_wpos2d: Vec2<i32>) {
     canvas.entity_spawns.retain_mut(|spawn| match spawn {
-        EntitySpawn::Entity(entity) => entity_belongs_to_hearthwake(entity.as_ref()),
+        EntitySpawn::Entity(entity) => !spawn_strays_into_hearthwake(entity.as_ref()),
         EntitySpawn::Group(group) => {
-            group.retain(entity_belongs_to_hearthwake);
+            group.retain(|entity| !spawn_strays_into_hearthwake(entity));
             !group.is_empty()
         }
     });

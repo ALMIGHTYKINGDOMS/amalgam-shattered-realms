@@ -1,0 +1,13 @@
+// Original synthesized 3D audio for the navy systems.
+[
+    (event: "CreakWood", asset: "voxygen.audio.sfx.navy.creak_wood", file: "assets/voxygen/audio/sfx/navy/creak_wood.ogg"),
+    (event: "SailFlap", asset: "voxygen.audio.sfx.navy.sail_flap", file: "assets/voxygen/audio/sfx/navy/sail_flap.ogg"),
+    (event: "CannonFire", asset: "voxygen.audio.sfx.navy.cannon_fire", file: "assets/voxygen/audio/sfx/navy/cannon_fire.ogg"),
+    (event: "HullHit", asset: "voxygen.audio.sfx.navy.hull_hit", file: "assets/voxygen/audio/sfx/navy/hull_hit.ogg"),
+    (event: "WaterLapping", asset: "voxygen.audio.sfx.navy.water_lapping", file: "assets/voxygen/audio/sfx/navy/water_lapping.ogg"),
+    (event: "CrewShout", asset: "voxygen.audio.sfx.navy.crew_shout", file: "assets/voxygen/audio/sfx/navy/crew_shout.ogg"),
+    (event: "SeaSerpentRoar", asset: "voxygen.audio.sfx.navy.serpent_roar", file: "assets/voxygen/audio/sfx/navy/serpent_roar.ogg"),
+    (event: "MermaidSong", asset: "voxygen.audio.sfx.navy.mermaid_song", file: "assets/voxygen/audio/sfx/navy/mermaid_song.ogg"),
+    (event: "GhostShipBell", asset: "voxygen.audio.sfx.navy.ghost_ship_bell", file: "assets/voxygen/audio/sfx/navy/ghost_ship_bell.ogg"),
+    (event: "PirateKingTheme", asset: "voxygen.audio.sfx.navy.pirate_king_theme", file: "assets/voxygen/audio/sfx/navy/pirate_king_theme.ogg"),
+]

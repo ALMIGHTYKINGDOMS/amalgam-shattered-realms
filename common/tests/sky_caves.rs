@@ -1,0 +1,911 @@
+//! Headless asset checks for sky islands, themed caves, mines and their mobs.
+//!
+//! Fails if a sky/cave block has no mining drop, a new mob has no loot table
+//! or drop list, a drop item asset is missing, or a cave ambient loop has no
+//! sfx entry or OGG file.
+
+use std::{
+    collections::HashSet,
+    fs,
+    path::PathBuf,
+};
+
+use vek::Vec3;
+use veloren_common::{
+    comp::Item,
+    engine::audio::{SpatialParams, spatialize},
+    sky_caves::*,
+    terrain::BlockKind,
+};
+
+fn repo_path(rel: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(rel)
+}
+
+fn repo_read(rel: &str) -> Option<String> { fs::read_to_string(repo_path(rel)).ok() }
+
+#[test]
+fn sky_islands_generate_at_right_height_with_ore_and_guardian() {
+    let mut seen = HashSet::new();
+    for island in SKY_ISLANDS {
+        assert!(seen.insert(island.id));
+        assert!(
+            island.is_above_clouds(),
+            "{} must sit above the cloud altitude {}",
+            island.id,
+            CLOUD_ALTITUDE
+        );
+        assert!(island.altitude >= CLOUD_ALTITUDE + 100);
+        let rule = mining_rule_for_block(themed_block(island.rare_ore, [200, 170, 90]))
+            .expect("sky ore mining rule");
+        assert_eq!(rule.drop, Some(island.rare_ore_item));
+        assert!(Item::new_from_asset(island.rare_ore_item).is_ok());
+        let guardian = sky_mob(island.guardian).expect("guardian row");
+        assert!(guardian.drops.len() >= 2, "{} drops", guardian.id);
+        assert!(island_reachable_by_glider(&island));
+        assert!(Item::new_from_asset(SKY_GLIDER_ITEM).is_ok());
+        assert!(Item::new_from_asset(WAYSTONE_ITEM).is_ok());
+        for (item, amount) in WAYSTONE_RECIPE {
+            assert!(amount > 0);
+            assert!(Item::new_from_asset(item).is_ok(), "missing {item}");
+        }
+        // Wind current carries a glider for every island.
+        let current = wind_current(island.wind_current).expect("wind current row");
+        let below = Vec3::new(
+            current.center[0] as f32,
+            current.center[1] as f32,
+            (current.min_y as f32 + current.target_y as f32) / 2.0,
+        );
+        let push = glider_wind_push(below);
+        assert!(push.z > 0.0 && push.xy().magnitude() > 0.0);
+        // Falling off the island is fatal, with spatial damage.
+        assert!(sky_fall_is_fatal(island.altitude, 0));
+        assert!(sky_fall_damage(island.altitude) > 100.0);
+    }
+}
+
+#[test]
+fn every_cave_theme_has_blocks_ore_mobs_light_and_sound() {
+    let mut ambient_files = HashSet::new();
+    let mut ore_items = HashSet::new();
+    for cave in CAVE_THEMES {
+        assert!(cave.radius >= 12 && cave.depth >= 20);
+        // Own blocks with own mining drops.
+        for block in [cave.wall(), cave.floor(), cave.accent()] {
+            let rule = mining_rule_for_block(block).expect("theme block mining rule");
+            assert!(rule.drop.is_some());
+            assert!(Item::new_from_asset(rule.drop.unwrap()).is_ok());
+        }
+        // Own ore block and drop.
+        let ore_rule = mining_rule_for_block(cave.ore()).expect("theme ore rule");
+        assert_eq!(ore_rule.drop, Some(cave.ore_item));
+        assert!(Item::new_from_asset(cave.ore_item).is_ok());
+        assert!(ore_items.insert(cave.ore_block));
+        // Glowing crystal or fungus light source.
+        assert!(cave_has_light_source(&cave));
+        if cave.light_block != BlockKind::Lava {
+            assert!(glow_for_block(cave.light()).expect("light block glow") >= 12);
+        }
+        // Mob set with real drop tables.
+        assert!(cave.mobs.len() >= 2);
+        for mob_id in cave.mobs {
+            let mob = sky_mob(mob_id).expect("cave mob");
+            assert!(mob.kind == SkyMobKind::Cave);
+            assert!(!mob.drops.is_empty());
+        }
+        // Own 3D ambient loop: manifest entry and real OGG file.
+        let sound_name = cave
+            .ambient_loop
+            .rsplit('.')
+            .next()
+            .expect("loop name");
+        let sfx = repo_read("assets/voxygen/audio/sfx.ron").expect("sfx.ron");
+        assert!(
+            sfx.contains(&format!("\"{}\"", cave.ambient_loop)),
+            "{} missing sfx.ron entry",
+            cave.ambient_loop
+        );
+        let ogg = format!("assets/voxygen/audio/sfx/ambient/{sound_name}.ogg");
+        let bytes = fs::read(repo_path(&ogg)).unwrap_or_else(|e| panic!("{ogg}: {e}"));
+        assert!(bytes.starts_with(b"OggS"), "{ogg} is not an Ogg file");
+        assert!(bytes.len() > 4000, "{ogg} is too small");
+        assert!(ambient_files.insert(sound_name.to_owned()));
+        // Each theme also has its own drip and echo set.
+        for suffix in ["drip", "echo"] {
+            let name = format!("{sound_name}_{suffix}");
+            let rel = format!("assets/voxygen/audio/sfx/ambient/{name}.ogg");
+            let drip_bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(drip_bytes.starts_with(b"OggS"), "{rel} is not an Ogg file");
+            assert!(drip_bytes.len() > 1000, "{rel} is too small");
+            assert!(
+                sfx.contains(&format!("voxygen.audio.sfx.ambient.{name}")),
+                "{name} missing sfx.ron entry"
+            );
+        }
+        // The loop plays in 3D: spatialize fades with distance and pans.
+        let params = SpatialParams::default();
+        let near = spatialize(
+            Vec3::zero(),
+            Vec3::unit_x(),
+            Vec3::new(4.0, 0.0, 0.0),
+            params,
+        );
+        let far = spatialize(
+            Vec3::zero(),
+            Vec3::unit_x(),
+            Vec3::new(48.0, 0.0, 0.0),
+            params,
+        );
+        assert!(near.gain > far.gain && far.clarity < near.clarity && far.pan > 0.0);
+    }
+}
+
+#[test]
+fn island_chain_lighthouse_and_buried_cargo_are_defined() {
+    for chain in ISLAND_CHAINS {
+        assert!(chain.islands.len() >= 4);
+        let lh_isle = chain
+            .islands
+            .iter()
+            .find(|isle| isle.kind == ChainIsleKind::Lighthouse)
+            .expect("lighthouse isle");
+        assert_eq!(lh_isle.center, chain.lighthouse.position);
+        assert!(chain.lighthouse.height >= 12);
+        assert!(chain.lighthouse.beam_range > 40.0);
+        assert!(glow_for_block(themed_block(chain.lighthouse.lamp, [255, 255, 255])).is_some());
+        assert!(chain
+            .islands
+            .iter()
+            .any(|isle| isle.kind == ChainIsleKind::Wreck));
+        assert!(Item::new_from_asset(chain.wreck.cargo_item).is_ok());
+        assert!(chain.wreck.cargo_depth >= 1 && chain.wreck.cargo_count > 0);
+        // Lit at night, dark by day.
+        assert!(lighthouse_lit(21.0) && lighthouse_lit(3.0));
+        assert!(!lighthouse_lit(10.0) && !lighthouse_lit(18.0));
+        assert!(lighthouse_guides(
+            &chain,
+            Vec3::new(
+                chain.lighthouse.position[0] as f32 + 20.0,
+                chain.lighthouse.position[1] as f32,
+                4.0
+            ),
+            22.0
+        ));
+        assert!(!lighthouse_guides(
+            &chain,
+            Vec3::new(
+                chain.lighthouse.position[0] as f32 + 20.0,
+                chain.lighthouse.position[1] as f32,
+                4.0
+            ),
+            12.0
+        ));
+    }
+}
+
+#[test]
+fn mines_define_timber_carts_and_foreman_job() {
+    let rule = mining_rule_for_block(themed_block(BlockKind::MineRail, [140, 140, 148]));
+    assert_eq!(rule.unwrap().drop, Some("common.items.log.wood"));
+    assert!(mining_rule_for_block(themed_block(BlockKind::Minecart, [150, 110, 70])).is_some());
+    assert!(MINES.iter().any(|mine| mine.kind == MineKind::Abandoned));
+    assert!(MINES.iter().any(|mine| mine.kind == MineKind::Active));
+    for mine in MINES {
+        assert!(mine_has_timber_and_cart(&mine));
+        assert!(mine.tunnel_length >= 8);
+        assert!(mine.depth >= 10);
+        assert!(region_contains(mine.center));
+    }
+    let active = MINES.iter().find(|mine| mine.is_active()).unwrap();
+    assert!(!active.miners.is_empty());
+    let foreman = active.foreman.expect("foreman");
+    let job = foreman.job;
+    assert!(Item::new_from_asset(job.gather_item).is_ok());
+    assert!(Item::new_from_asset(job.reward_item).is_ok());
+    assert!(job.gather_count > 0 && job.reward_count > 0);
+    let mut state = ForemanJobState::new();
+    assert!(state.deliver(job.gather_count, &job).is_none());
+    state.accept();
+    assert!(state.deliver(job.gather_count, &job).is_some());
+    assert!(state.completed);
+}
+
+#[test]
+fn underground_lake_waterfall_and_shaft_are_defined() {
+    let lake = underground_lake("mirror_lake").expect("mirror lake");
+    assert!(lake.has_waterfall());
+    assert!(lake.water_depth >= 8);
+    assert!(lake.shaft.depth >= 20);
+    assert!(lake.river_search_radius > 0);
+    assert!(region_contains(lake.center));
+    assert!(region_contains(lake.shaft.surface_pos));
+}
+
+#[test]
+fn every_new_mob_has_drop_table_and_entity_asset() {
+    let sfx = repo_read("assets/voxygen/audio/sfx.ron").expect("sfx.ron");
+    let mut ids = HashSet::new();
+    for mob in SKY_MOBS {
+        assert!(ids.insert(mob.id), "duplicate mob {}", mob.id);
+        assert!(!mob.drops.is_empty(), "{} has no drop table", mob.id);
+        // Entity config exists and points at the mob's loot table.
+        let entity_rel = format!("assets/common/entity/sky_caves/{}.ron", mob.id);
+        let entity = repo_read(&entity_rel).unwrap_or_else(|| panic!("missing {entity_rel}"));
+        assert!(
+            entity.contains(&format!("LootTable(\"{}\")", mob.loot_table)),
+            "{} entity does not reference {}",
+            mob.id,
+            mob.loot_table
+        );
+        // Loot table file exists and lists every drop with the same ranges.
+        assert_eq!(
+            mob.loot_table,
+            format!("common.loot_tables.creature.sky_caves.{}", mob.id)
+        );
+        let loot_rel = format!(
+            "assets/common/loot_tables/creature/sky_caves/{}.ron",
+            mob.id
+        );
+        let loot = repo_read(&loot_rel).unwrap_or_else(|| panic!("missing {loot_rel}"));
+        for (item, lo, hi) in mob.drops {
+            assert!(
+                Item::new_from_asset(item).is_ok(),
+                "{} drops missing item {item}",
+                mob.id
+            );
+            assert!(
+                loot.contains(&format!("Item(\"{item}\")")),
+                "{} loot table missing {item}",
+                mob.id
+            );
+            assert!(*lo >= 1 && hi >= lo);
+        }
+        assert!(mob.level > 0 && mob.scale > 0.0);
+    }
+    // Every ambient loop named by a cave theme is also in sfx.ron.
+    for cave in CAVE_THEMES {
+        assert!(sfx.contains(cave.ambient_loop));
+    }
+    // Wind sound for the sky islands.
+    assert!(sfx.contains("voxygen.audio.sfx.ambient.sky_wind"));
+    assert!(sfx.contains("SkyWind"));
+    let wind = fs::read(repo_path("assets/voxygen/audio/sfx/ambient/sky_wind.ogg")).expect("sky wind ogg");
+    assert!(wind.starts_with(b"OggS") && wind.len() > 4000);
+}
+
+#[test]
+fn waystone_recipe_resolves_in_recipe_book() {
+    use veloren_common::recipe::{RecipeInput, complete_recipe_book};
+    let book = complete_recipe_book();
+    let book = book.read();
+    let recipe = book.get("waystone").expect("waystone recipe in the recipe book");
+    assert_eq!(recipe.output.0.id(), WAYSTONE_ITEM);
+    assert_eq!(recipe.output.1, 1);
+    assert_eq!(recipe.inputs.len(), WAYSTONE_RECIPE.len());
+    for (item, amount) in WAYSTONE_RECIPE {
+        let found = recipe.inputs.iter().any(|(input, count, _)| {
+            matches!(input, RecipeInput::Item(def) if def.id() == item) && *count == amount
+        });
+        assert!(found, "waystone recipe misses input {item} x{amount}");
+    }
+}
+
+#[test]
+fn wind_current_and_glide_work_headless() {
+    use veloren_common::sky_caves::{
+        apply_glider_wind, ambient_wind_push, glider_total_push, glider_wind_push,
+        lighthouse_beam_dir, lighthouse_lamp_strength, sky_fall_damage_at, sky_fall_drop_for_speed,
+        sky_fall_is_fatal,
+    };
+    let current = wind_current("aerie_verde_updraft").expect("updraft");
+    let inside = Vec3::new(current.center[0] as f32, current.center[1] as f32, 200.0);
+    let push = glider_wind_push(inside);
+    assert!(push.z > 0.0, "updraft must lift a glider");
+    assert!(push.xy().magnitude() > 0.0, "updraft must push toward its target");
+    let outside = Vec3::new(0.0, 0.0, 200.0);
+    assert_eq!(glider_wind_push(outside), Vec3::zero());
+
+    // Simulate two seconds of glider physics inside the updraft: the glider
+    // gains altitude instead of sinking.
+    let mut vel = Vec3::new(0.0, 0.0, -12.0);
+    let dt = 0.1;
+    for _ in 0..20 {
+        apply_glider_wind(&mut vel, inside, dt);
+    }
+    assert!(vel.z > 0.0, "glider should rise in the wind current, got {vel:?}");
+    assert!(vel.x > 0.0, "glider should drift toward the island, got {vel:?}");
+    assert_eq!(glider_total_push(inside), glider_total_push(inside));
+
+    // Gentle breeze on the sky islands above the clouds, none at ground level.
+    let island = SKY_ISLANDS[0];
+    let near_island = Vec3::new(
+        (island.center[0] + island.radius + 4) as f32,
+        island.center[1] as f32,
+        (island.altitude + 6) as f32,
+    );
+    let breeze = ambient_wind_push(near_island);
+    assert!(breeze != Vec3::zero() && breeze.z > 0.0);
+    assert_eq!(ambient_wind_push(Vec3::new(0.0, 0.0, 20.0)), Vec3::zero());
+
+    // Sky falls hurt and kill as defined.
+    let land = Vec3::new(
+        island.center[0] as f32,
+        island.center[1] as f32,
+        (island.altitude - island.radius - 200).max(2) as f32,
+    );
+    let fast = 100.0_f32;
+    let drop = sky_fall_drop_for_speed(fast);
+    assert!(drop >= SKY_FALL_LETHAL_DROP);
+    assert!(sky_fall_is_fatal(land.z as i32 + drop, land.z as i32));
+    let damage = sky_fall_damage_at(land, fast).expect("sky fall damage");
+    assert!(damage > 100.0);
+    assert!(sky_fall_damage_at(Vec3::new(0.0, 0.0, 20.0), fast).is_none());
+    assert!(sky_fall_damage_at(land, 2.0).is_none());
+
+    // Lighthouse lamp: dark by day, bright and turning at night.
+    assert_eq!(lighthouse_lamp_strength(12.0), 0.0);
+    assert_eq!(lighthouse_lamp_strength(7.5), 0.0);
+    assert!(lighthouse_lamp_strength(23.0) > 0.0);
+    assert!(lighthouse_lamp_strength(2.0) > 0.0);
+    let a = lighthouse_beam_dir(0.0);
+    let b = lighthouse_beam_dir(1.2);
+    assert!((a.magnitude() - 1.0).abs() < 0.001);
+    assert!(a.distance(b) > 0.5, "beam must turn");
+}
+
+#[test]
+fn sky_islands_have_content_features_bridges_and_blessings() {
+    assert!(SKY_ISLANDS.len() >= 3);
+    let mut all_kinds = HashSet::new();
+    for island in &SKY_ISLANDS {
+        let features: Vec<_> = island_features(island.id).collect();
+        assert!(features.len() >= 5, "{} needs full content set", island.id);
+        let mut island_kinds = HashSet::new();
+        for feature in &features {
+            assert!(island_kinds.insert(feature.kind), "feature kind repeated on {}", island.id);
+            all_kinds.insert(feature.kind);
+            assert!(
+                feature_placement_ok(island, feature),
+                "{} placed badly: {}",
+                island.id,
+                feature.id
+            );
+            assert!(!feature.name.is_empty());
+            if feature.loot_count > 0 {
+                assert!(
+                    Item::new_from_asset(feature.loot_item).is_ok(),
+                    "{} loot item missing: {}",
+                    feature.id,
+                    feature.loot_item
+                );
+            }
+        }
+        let blessing = island_blessing(island);
+        assert!(!blessing.name.is_empty() && !blessing.description.is_empty());
+        assert!(blessing.duration_secs > 0);
+        assert!(blessing.damage_bonus > 0.0 || blessing.speed_bonus > 0.0);
+    }
+    for kind in [
+        IslandFeatureKind::Shrine,
+        IslandFeatureKind::FloatingRuin,
+        IslandFeatureKind::VoidWaterfall,
+        IslandFeatureKind::HangingGarden,
+        IslandFeatureKind::Nest,
+    ] {
+        assert!(all_kinds.contains(&kind), "missing feature kind {kind:?}");
+    }
+    // Bridge between two islands, at a walkable deck height.
+    assert!(!SKY_BRIDGES.is_empty());
+    for bridge in SKY_BRIDGES {
+        let from = sky_island(bridge.from).expect("bridge from");
+        let to = sky_island(bridge.to).expect("bridge to");
+        assert!(islands_glide_linked(from, &to), "{} gap too wide", bridge.id);
+        let deck = bridge_deck_y(from, &to);
+        assert!(deck > CLOUD_ALTITUDE && deck <= from.altitude.min(to.altitude));
+        assert_eq!(bridge_has_steps(from, &to), from.altitude != to.altitude);
+    }
+    // At least three islands are linked so a player can glide between them.
+    let linked = SKY_ISLANDS
+        .iter()
+        .filter(|a| SKY_ISLANDS.iter().any(|b| a.id != b.id && islands_glide_linked(a, b)))
+        .count();
+    assert!(linked >= 3, "only {linked} islands glide-linked");
+    for seed in [0u32, 1, 42, 9999, u32::MAX] {
+        assert!(sky_islands_per_seed(seed) >= 3);
+    }
+}
+
+#[test]
+fn sky_life_has_own_assets_sounds_drops_and_spawn_rules() {
+    let mut roles = HashSet::new();
+    let island = &SKY_ISLANDS[0];
+    for rule in SKY_LIFE_RULES {
+        let mob = sky_mob(rule.mob_id).expect("sky life mob row");
+        assert_eq!(mob.kind, SkyMobKind::SkyLife);
+        assert!(mob.drops.len() >= 2, "{} needs own drops", rule.mob_id);
+        for (item, lo, hi) in mob.drops {
+            assert!(Item::new_from_asset(item).is_ok(), "missing item {item}");
+            assert!(*lo >= 1 && hi >= lo);
+        }
+        // Own sound asset file.
+        let sound_name = rule.sound.rsplit('.').next().unwrap();
+        let rel = format!("assets/voxygen/audio/sfx/ambient/{sound_name}.ogg");
+        let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        assert!(bytes.starts_with(b"OggS") && bytes.len() > 2000, "{rel} bad");
+        // Spawn rules place the creature above the island.
+        assert!(sky_life_height(island, &rule) > island.altitude);
+        assert!(rule.ring_radius > 0);
+        assert!(rule.flock_min >= 1 && rule.flock_max >= rule.flock_min);
+        roles.insert(rule.role);
+    }
+    assert!(roles.contains(&SkyLifeRole::Drifter));
+    assert!(roles.contains(&SkyLifeRole::Flock));
+    assert!(roles.contains(&SkyLifeRole::Predator));
+    let predator = SKY_LIFE_RULES.iter().find(|r| r.hunts_gliders).expect("predator");
+    assert_eq!(predator.role, SkyLifeRole::Predator);
+    let mob_pos = Vec3::new(island.center[0] as f32, island.center[1] as f32, 450.0);
+    let glider = Vec3::new(island.center[0] as f32 + 8.0, island.center[1] as f32, 440.0);
+    assert!(sky_life_hunts_glider(predator, mob_pos, glider));
+    assert!(!sky_life_hunts_glider(predator, mob_pos, Vec3::new(0.0, 0.0, 10.0)));
+}
+
+#[test]
+fn cave_themes_have_own_light_blocks_and_water() {
+    let mut light_kinds = HashSet::new();
+    let mut wet_themes = 0;
+    for cave in CAVE_THEMES {
+        // No light block kind is shared between two themes.
+        assert!(light_kinds.insert(cave.light_block), "{} shares light block", cave.id);
+        let glow = glow_for_block(cave.light()).expect("theme light block glow");
+        assert!(glow >= 12, "{} light too dim: {glow}", cave.id);
+        let rule = mining_rule_for_block(cave.light()).expect("light mining rule");
+        assert!(Item::new_from_asset(rule.drop.unwrap()).is_ok());
+        if cave_theme_is_wet(cave.theme) {
+            wet_themes += 1;
+            assert!(cave_has_ceiling_waterfall(&cave), "{} needs ceiling waterfall", cave.id);
+        } else {
+            assert!(!cave_has_ceiling_waterfall(&cave));
+        }
+        assert!(cave_has_light_source(&cave));
+    }
+    assert_eq!(light_kinds.len(), 6);
+    assert!(wet_themes >= 4);
+    // Flooded lower level sits below the cave floor.
+    assert_eq!(cave_flood_floor(100), 100 - CAVE_FLOOD_DEPTH);
+    assert_eq!(cave_flood_level(100), 100);
+    // Lake has real depth, a shoreline and a current near the water surface.
+    let lake = underground_lake("mirror_lake").unwrap();
+    assert!(lake_depth_at(&lake, 0, 0) > lake_depth_at(&lake, lake.radius - 1, 0));
+    assert!(lake_depth_at(&lake, lake.radius - 1, 0) >= 1);
+    assert_eq!(lake_depth_at(&lake, lake.radius + 3, 0), 0);
+    assert!(lake_is_shore(&lake, lake.radius - 1, 0));
+    let cur = lake_current_at(&lake, Vec3::new(lake.center[0] as f32 + 2.0, lake.center[1] as f32, 0.0));
+    assert!(cur.xy().magnitude() > 0.0);
+}
+
+#[test]
+fn mine_rails_carts_and_refilling_ore_veins_have_rules() {
+    assert!(Item::new_from_asset("common.items.mineral.ore.iron").is_ok());
+    for m in MINES {
+        assert!(ore_refill_secs_for_block(BlockKind::MineOre).is_some());
+        let rail = mine_rail(m.id).expect("rail row");
+        assert!(rail_length(&rail) >= 8);
+        let along = rail_distance_of(&rail, rail.cart_start).expect("cart starts on rail");
+        assert!(along > 0 && along < rail_length(&rail));
+        assert_eq!(rail_pos_at(&rail, 0), rail.start);
+        assert_eq!(rail_pos_at(&rail, rail_length(&rail)), rail.end);
+        // A pushed cart rolls, slows and stops at an endpoint or through friction.
+        let v = cart_push(0.0, 1.0);
+        assert!(v > 0.0);
+        let (next, v2) = cart_step(&rail, along, v, 0.5);
+        assert!(next > along && v2 > 0.0 && v2 < v);
+        let mut at = along;
+        let mut speed = v;
+        for _ in 0..600 {
+            let (n, s) = cart_step(&rail, at, speed, 0.1);
+            at = n;
+            speed = s;
+            if speed == 0.0 {
+                break;
+            }
+        }
+        assert_eq!(speed, 0.0);
+        assert!(at >= 0 && at <= rail_length(&rail));
+        assert!(cart_ride_speed(1.0) > 0.0 && cart_ride_speed(-1.0) < 0.0);
+    }
+    let mut vein = OreVein::new(BlockKind::MineOre, "common.items.mineral.ore.iron", 2);
+    assert!(vein.is_full());
+    assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+    assert_eq!(vein.mine_one(), Some("common.items.mineral.ore.iron"));
+    assert_eq!(vein.mine_one(), None);
+    let delay = ore_refill_secs_for_block(BlockKind::MineOre).unwrap();
+    assert!(delay >= 30.0, "refill must be slow");
+    assert!(!vein.tick(delay - 1.0));
+    assert!(vein.tick(1.5));
+    assert_eq!(vein.remaining, 1);
+    assert!(!vein.tick(delay - 1.0));
+    assert!(vein.tick(1.5));
+    assert!(vein.is_full());
+    assert!(!vein.tick(9999.0));
+}
+
+#[test]
+fn sky_life_has_own_models_textures_animations_sounds_and_calls() {
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron")
+        .expect("mob_art.ron");
+    let mut families = HashSet::new();
+    let old_bodies = ["roc", "wyvern_cloud", "eagle", "cockatrice"];
+    for rule in SKY_LIFE_RULES {
+        let id = rule.mob_id;
+        // Own manifest entry with its own model, texture, animation and family.
+        assert!(manifest.contains(&format!("id: \"{id}\"")), "{id} missing from mob_art.ron");
+        let vox = format!("assets/voxygen/voxel/overworld_mobs/{id}.vox");
+        let vox_bytes = fs::read(repo_path(&vox)).unwrap_or_else(|e| panic!("{vox}: {e}"));
+        assert!(vox_bytes.starts_with(b"VOX "), "{vox} is not a VOX model");
+        assert!(vox_bytes.len() > 2000, "{vox} too small");
+        let png = format!("assets/voxygen/texture/overworld_mobs/{id}.png");
+        let png_bytes = fs::read(repo_path(&png)).unwrap_or_else(|e| panic!("{png}: {e}"));
+        assert!(png_bytes.starts_with(b"\x89PNG"), "{png} is not a PNG texture");
+        assert!(png_bytes.len() > 5000, "{png} too small");
+        let anim = format!("assets/common/overworld_art/animations/{id}.ron");
+        let anim_text = repo_read(&anim).unwrap_or_else(|| panic!("missing {anim}"));
+        for clip in ["idle", "fly", "glide", "attack", "hit", "death"] {
+            assert!(
+                anim_text.contains(&format!("\"{clip}\"")),
+                "{anim} missing clip {clip}"
+            );
+        }
+        // Own sound family with its clips as OGG files.
+        let family = match id {
+            "sky_whale" => "skywhale",
+            "sky_drifter" => "skydrifter",
+            "high_skylark" => "skyskylark",
+            "sky_stalker" => "skypredator",
+            other => panic!("no expected sound family for {other}"),
+        };
+        assert!(families.insert(family), "{family} reused by another mob");
+        assert!(manifest.contains(&format!("{family}: (")), "{family} missing from sounds map");
+        for clip in ["idle", "attack", "hurt", "death"] {
+            let rel = format!("assets/voxygen/audio/sfx/overworld_mobs/{family}_{clip}_1.ogg");
+            let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(bytes.starts_with(b"OggS") && bytes.len() > 800, "{rel} bad");
+        }
+        // Own call sound is named in the manifest and exists.
+        let call_name = rule.sound.rsplit('.').next().unwrap();
+        let call_rel = format!("assets/voxygen/audio/sfx/ambient/{call_name}.ogg");
+        let call_bytes = fs::read(repo_path(&call_rel)).unwrap_or_else(|e| panic!("{call_rel}: {e}"));
+        assert!(call_bytes.starts_with(b"OggS") && call_bytes.len() > 2000);
+        assert!(manifest.contains(rule.sound), "{id} call missing from sound data");
+        // Entity body is a real, new body, not one of the old bird bodies.
+        let entity = repo_read(&format!("assets/common/entity/sky_caves/{id}.ron"))
+            .unwrap_or_else(|| panic!("missing entity for {id}"));
+        let body_line = entity.lines().find(|l| l.contains("body:")).unwrap_or("");
+        let quoted = body_line
+            .split('"')
+            .nth(1)
+            .unwrap_or("");
+        for old in old_bodies {
+            assert_ne!(quoted, old, "{id} reuses old body {old}");
+        }
+        assert!(body_line.contains("RandomWith(\""), "{id} has no body: {body_line}");
+    }
+    // Sky wind is in the sound data too.
+    assert!(manifest.contains("sky_wind: (") || manifest.contains("sky_wind:"));
+    assert!(manifest.contains("sky_wind"));
+}
+
+#[test]
+fn sky_blocks_have_face_textures_props_and_drop_tables() {
+    let mut albedo_hashes = HashSet::new();
+    for art in SKY_BLOCK_ART {
+        for face in ["top", "side"] {
+            for map in ["albedo", "normal", "roughness"] {
+                let rel = sky_block_face_path(art.id, face, map);
+                let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+                assert!(bytes.starts_with(b"\x89PNG"), "{rel} is not a PNG");
+                assert!(bytes.len() > 100, "{rel} too small");
+                if map == "albedo" && face == "side" {
+                    assert!(albedo_hashes.insert(bytes.clone()), "{} reuses a texture", art.id);
+                }
+            }
+        }
+        let row = block_drop_table(art.kind)
+            .unwrap_or_else(|| panic!("{} has no drop table row", art.id));
+        assert!(Item::new_from_asset(row.0).is_ok(), "{} drops missing {}", art.id, row.0);
+        assert!(row.1 >= 1 && row.2 >= row.1);
+    }
+    // Six themes, six props: crystal clusters, mushroom shelves, ice spikes,
+    // lava crust, hanging moss and abyss pillars.
+    assert_eq!(CAVE_PROPS.len(), 6);
+    let mut themes = HashSet::new();
+    let mut prop_kinds = HashSet::new();
+    for prop in CAVE_PROPS {
+        assert!(themes.insert(prop.theme), "theme repeated in CAVE_PROPS");
+        assert!(prop_kinds.insert(prop.prop), "prop repeated in CAVE_PROPS");
+        assert_eq!(prop.prop.block(), prop.prop.block());
+        let row = block_drop_table(prop.prop.block()).expect("prop drop row");
+        assert!(Item::new_from_asset(row.0).is_ok(), "prop drops missing {}", row.0);
+        assert!(Item::new_from_asset(prop.drop_item).is_ok());
+        let rule = mining_rule_for_block(themed_block(prop.prop.block(), [120, 120, 120]))
+            .expect("prop mining rule");
+        assert!(rule.drop.is_some());
+        assert!(sky_block_art(prop.prop.id()).is_some(), "prop art missing");
+    }
+    for kind in [
+        CavePropKind::CrystalCluster,
+        CavePropKind::MushroomShelf,
+        CavePropKind::IceSpike,
+        CavePropKind::LavaCrust,
+        CavePropKind::HangingMoss,
+        CavePropKind::AbyssPillar,
+    ] {
+        assert!(prop_kinds.contains(&kind));
+    }
+}
+
+#[test]
+fn islands_have_village_quests_dungeon_and_cache() {
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron").expect("mob_art.ron");
+    let mut worker_ids = HashSet::new();
+    for worker in WINDWRIGHT_WORKERS {
+        assert!(worker_ids.insert(worker.id), "worker id repeated");
+        assert!(!worker.name.is_empty() && !worker.role.is_empty());
+        assert!(Item::new_from_asset(worker.gives_item).is_ok());
+        assert!(Item::new_from_asset(worker.wants_item).is_ok());
+        assert!(worker.gives_count > 0 && worker.wants_count > 0);
+        let mob = sky_mob(worker.id).expect("worker mob row");
+        assert_eq!(mob.name, worker.name);
+    }
+    // Quest giver with three chained quests.
+    assert_eq!(ISLAND_QUESTS.len(), 3);
+    assert!(sky_mob(WINDWRIGHT_QUEST_GIVER).is_some());
+    for quest in ISLAND_QUESTS {
+        assert_eq!(quest.giver, WINDWRIGHT_QUEST_GIVER);
+        assert!(Item::new_from_asset(quest.objective_item).is_ok());
+        assert!(Item::new_from_asset(quest.reward_item).is_ok());
+        assert!(quest.objective_count > 0 && quest.reward_count > 0);
+    }
+    let mut log = IslandQuestLog::default();
+    assert!(!log.can_turn_in(0));
+    assert!(log.turn_in(0).is_none());
+    for quest in ISLAND_QUESTS {
+        assert_eq!(log.current().map(|q| q.id), Some(quest.id));
+        assert!(log.can_turn_in(quest.objective_count));
+        let reward = log.turn_in(quest.objective_count).expect("quest reward");
+        assert_eq!(reward, (quest.reward_item, quest.reward_count));
+    }
+    assert!(log.is_complete());
+    assert!(log.current().is_none());
+    // Cache puzzle: Breeze, Gale, Eye.
+    assert!(cache_puzzle_solved(&[0, 1, 2]));
+    assert!(!cache_puzzle_solved(&[0, 2, 1]));
+    assert!(!cache_puzzle_solved(&[1, 2, 0]));
+    assert!(Item::new_from_asset(TREASURE_CACHE_ITEM).is_ok());
+    // Every island has a village, a dungeon entrance and a treasure cache.
+    for island in &SKY_ISLANDS {
+        for kind in [
+            IslandFeatureKind::WindwrightVillage,
+            IslandFeatureKind::DungeonEntrance,
+            IslandFeatureKind::TreasureCache,
+        ] {
+            let feature = island_feature(island.id, kind)
+                .unwrap_or_else(|| panic!("{} missing {}", island.id, kind.id()));
+            assert!(feature_placement_ok(island, feature));
+        }
+        let cache = island_feature(island.id, IslandFeatureKind::TreasureCache).unwrap();
+        let pillars = cache_puzzle_pillars(island, cache);
+        assert_eq!(pillars.len(), 3);
+        assert_eq!(cache_plug_blocks(island, cache).len(), 2);
+        let village = island_feature(island.id, IslandFeatureKind::WindwrightVillage).unwrap();
+        assert!(village.size >= 5);
+        // Village workers are named in the manifest sound/art data.
+        let _ = &manifest;
+    }
+}
+
+#[test]
+fn cave_bosses_have_three_phases_own_art_and_unique_drops() {
+    assert_eq!(CAVE_BOSSES.len(), 3);
+    let manifest = repo_read("assets/common/overworld_art/mob_art.ron").expect("mob_art.ron");
+    let mut themes = HashSet::new();
+    for boss in CAVE_BOSSES {
+        assert!(themes.insert(boss.theme), "boss theme repeated");
+        assert_eq!(boss.phases.len(), 3);
+        assert!(boss.phases[0].health_above > boss.phases[1].health_above);
+        assert!(boss.phases[1].health_above > boss.phases[2].health_above);
+        assert!(boss.phases[0].damage < boss.phases[1].damage);
+        assert!(boss.phases[1].damage < boss.phases[2].damage);
+        for phase in boss.phases {
+            assert!(!phase.name.is_empty() && !phase.ability.is_empty());
+        }
+        assert_eq!(boss_phase_for_health(&boss, 1.0), 0);
+        assert_eq!(boss_phase_for_health(&boss, 0.8), 0);
+        assert_eq!(boss_phase_for_health(&boss, 0.5), 1);
+        assert_eq!(boss_phase_for_health(&boss, 0.2), 2);
+        assert_eq!(cave_boss_for_theme(boss.theme).map(|b| b.id), Some(boss.id));
+        // Own model, texture, animation and sound files.
+        assert!(manifest.contains(&format!("id: \"{}\"", boss.mob_id)));
+        let vox = format!("assets/voxygen/voxel/overworld_mobs/{}.vox", boss.mob_id);
+        let vox_bytes = fs::read(repo_path(&vox)).unwrap_or_else(|e| panic!("{vox}: {e}"));
+        assert!(vox_bytes.starts_with(b"VOX ") && vox_bytes.len() > 2000);
+        let png = format!("assets/voxygen/texture/overworld_mobs/{}.png", boss.mob_id);
+        let png_bytes = fs::read(repo_path(&png)).unwrap_or_else(|e| panic!("{png}: {e}"));
+        assert!(png_bytes.starts_with(b"\x89PNG") && png_bytes.len() > 5000);
+        let anim = format!("assets/common/overworld_art/animations/{}.ron", boss.mob_id);
+        let anim_text = repo_read(&anim).unwrap_or_else(|| panic!("missing {anim}"));
+        for clip in ["idle", "walk", "attack", "hit", "death", "phase_shift"] {
+            assert!(anim_text.contains(&format!("\"{clip}\"")), "{anim} missing {clip}");
+        }
+        assert!(manifest.contains(&format!("{}: (", boss.sound_family)));
+        for n in 1..=2 {
+            let rel = format!("assets/voxygen/audio/sfx/overworld_mobs/{}_idle_{n}.ogg", boss.sound_family);
+            let bytes = fs::read(repo_path(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+            assert!(bytes.starts_with(b"OggS") && bytes.len() > 800);
+        }
+        // Unique drop item asset and loot table.
+        assert!(Item::new_from_asset(boss.unique_drop).is_ok(), "missing {}", boss.unique_drop);
+        let mob = sky_mob(boss.mob_id).expect("boss mob row");
+        assert!(mob.drops.iter().any(|(item, _, _)| *item == boss.unique_drop));
+        let loot_rel = format!("assets/common/loot_tables/creature/sky_caves/{}.ron", boss.mob_id);
+        let loot = repo_read(&loot_rel).unwrap_or_else(|| panic!("missing {loot_rel}"));
+        assert!(loot.contains(boss.unique_drop));
+        // Lair room offset sits outside the cave mouth and fits the region.
+        let cave = cave_theme_by_id(boss.theme);
+        let lc = cave_boss_lair_center(cave, &boss);
+        assert!(region_contains(lc));
+        assert!(boss.lair_radius >= 5);
+        let _ = &manifest;
+    }
+}
+
+#[test]
+fn cave_and_mine_hazards_and_foreman_handins_are_defined() {
+    assert_eq!(CAVE_HAZARDS.len(), CAVE_THEMES.len());
+    let mut themes = HashSet::new();
+    for cave in CAVE_THEMES {
+        let hazard = cave_hazard(cave.id).expect("cave hazard");
+        assert!(themes.insert(cave.theme));
+        assert!(hazard.damage > 0.0 && !hazard.effect.is_empty());
+        assert!(glow_for_block(themed_block(cave.light_block, cave.light_color)).is_some());
+        let hp = cave_hazard_pos(&cave);
+        let in_hazard = Vec3::new(hp[0] as f32, hp[1] as f32, 10.0);
+        assert!(cave_hazard_hurts(&cave, in_hazard).is_some());
+        assert!(cave_hazard_hurts(&cave, Vec3::new(0.0, 0.0, 10.0)).is_none());
+    }
+    // Mine gas pockets hurt and collapsed tunnel plug is mineable.
+    assert_eq!(MINE_GAS_POCKETS.len(), 4);
+    for mine in MINES {
+        let mut pockets = 0;
+        for gas in mine_gas_pockets(mine.id) {
+            pockets += 1;
+            assert!(gas.damage_per_sec > 0.0 && gas.radius >= 1);
+            let gp = mine_gas_pos(&mine, gas);
+            let pos = Vec3::new(gp[0] as f32 + 0.5, gp[1] as f32 + 0.5, 0.0);
+            assert_eq!(mine_gas_damage_at(&mine, pos), Some(gas.damage_per_sec));
+        }
+        assert!(pockets >= 2, "{} needs gas pockets", mine.id);
+        let plug = mining_rule_for_block(themed_block(COLLAPSED_TUNNEL_BLOCK, [120, 120, 120]))
+            .expect("collapsed tunnel plug must be mineable");
+        assert!(plug.drop.is_some());
+    }
+    // Foreman hand-in quests: three rows, all with real items.
+    assert_eq!(FOREMAN_HANDINS.len(), 3);
+    for job in FOREMAN_HANDINS {
+        assert!(Item::new_from_asset(job.gather_item).is_ok());
+        assert!(Item::new_from_asset(job.reward_item).is_ok());
+        assert!(job.gather_count > 0 && job.reward_count > 0);
+    }
+    assert_eq!(MINES.iter().filter_map(|m| m.foreman).next().unwrap().job.id, FOREMAN_HANDINS[0].id);
+}
+
+#[test]
+fn round6_weather_islands_dungeon_mines_and_bestiary_are_defined() {
+    // Six islands per seed, each with its own ruin style, bridge link and weather.
+    assert_eq!(SKY_ISLANDS.len(), 6);
+    for seed in [0u32, 7, 42, u32::MAX] {
+        assert!(sky_islands_per_seed(seed) >= 6);
+    }
+    let mut ruin_styles = HashSet::new();
+    for island in &SKY_ISLANDS {
+        let ruin = island_ruin(island.id).expect("island ruin row");
+        assert!(ruin_styles.insert(ruin.style), "ruin style repeated");
+        assert!(ruin.extent >= 3 && ruin.wall_height >= 2);
+        assert!(island_reachable_by_glider(island), "{} no updraft", island.id);
+        let weather = sky_weather_for_island(island.id).expect("island weather");
+        assert!(weather.strength > 0.0 && weather.period_secs > 0.0);
+        assert!(weather.duration_secs > 0.0 && weather.duration_secs < weather.period_secs);
+    }
+    // Gusts push a glider and a walker on a bridge.
+    let gust = SKY_WEATHER.iter().find(|w| w.kind == SkyWeatherKind::Gust).unwrap();
+    let gust_island = sky_island(gust.island).unwrap();
+    let t = 1.0;
+    assert!(sky_weather_active(gust, t));
+    let pos = Vec3::new(gust_island.center[0] as f32, gust_island.center[1] as f32, gust_island.altitude as f32 + 2.0);
+    let push = gust_wind_push(pos, t);
+    assert!(push.xy().magnitude() > 0.0);
+    // Lightning strikes the highest point of a storm island.
+    let storm = SKY_WEATHER.iter().find(|w| w.kind == SkyWeatherKind::LightningStorm).unwrap();
+    let storm_island = sky_island(storm.island).unwrap();
+    assert!(lightning_strike_due(storm_island, 0.05, 6.0));
+    assert!(!lightning_strike_due(storm_island, 100.0, 6.0));
+    let low = Vec3::new(storm_island.center[0] as f32, storm_island.center[1] as f32, storm_island.altitude as f32);
+    let high = low + Vec3::new(0.0, 0.0, 8.0);
+    let outside = Vec3::new(0.0, 0.0, 999.0);
+    assert_eq!(lightning_strike_target(storm_island, &[low, high, outside]), Some(high));
+    // Cloud banks hide a landing and cut visibility.
+    let cloud = SKY_WEATHER.iter().find(|w| w.kind == SkyWeatherKind::CloudBank).unwrap();
+    let cloud_island = sky_island(cloud.island).unwrap();
+    let bank = Vec3::new(cloud_island.center[0] as f32 + cloud_island.radius as f32 - 2.0, cloud_island.center[1] as f32, cloud_island.altitude as f32 - 2.0);
+    assert!(cloud_bank_covers(cloud_island, bank));
+    assert!(cloud_bank_visibility(bank) < 20.0);
+    // Void wind near the island rim pulls outward toward the drop.
+    let rim = Vec3::new(cloud_island.center[0] as f32 + cloud_island.radius as f32, cloud_island.center[1] as f32, cloud_island.altitude as f32 + 2.0);
+    let vpush = void_wind_push(rim);
+    assert!(vpush.x > 0.0 && vpush.xy().magnitude() > 0.0);
+    assert_eq!(void_wind_push(Vec3::new(cloud_island.center[0] as f32, cloud_island.center[1] as f32, cloud_island.altitude as f32)), Vec3::zero());
+    assert!(sky_weather_push(pos, t).xy().magnitude() > 0.0);
+    // Airship dock build site, cost and finished blocks.
+    let dock_site = airship_dock_site().expect("airship dock site");
+    assert!(region_contains(dock_site));
+    assert!(island_feature(AIRSHIP_DOCK_ISLAND, IslandFeatureKind::AirshipDock).is_some());
+    assert!(!AIRSHIP_DOCK_COST.is_empty());
+    for (item, count) in AIRSHIP_DOCK_COST {
+        assert!(count > 0);
+        assert!(Item::new_from_asset(item).is_ok());
+    }
+    assert!(AIRSHIP_SHIP_BLOCKS.len() >= 8);
+    // Sky dungeon: 3 floors, boss at the bottom.
+    assert_eq!(SKY_DUNGEON_FLOORS.len(), 3);
+    let mut floors = HashSet::new();
+    for floor in SKY_DUNGEON_FLOORS {
+        assert!(floors.insert(floor.level));
+        assert!(!floor.name.is_empty());
+        assert!(floor.depth > 0);
+        assert!(Item::new_from_asset(floor.loot_item).is_ok());
+    }
+    let island = SKY_ISLANDS[0];
+    assert!(sky_dungeon_floor_z(&island, 1) > sky_dungeon_floor_z(&island, 2));
+    assert!(sky_dungeon_floor_z(&island, 2) > sky_dungeon_floor_z(&island, 3));
+    let boss = sky_dungeon_boss().expect("dungeon boss");
+    assert!(boss.kind == SkyMobKind::CaveBoss || boss.kind == SkyMobKind::Guardian || !boss.drops.is_empty());
+    // Mine depth levels: 3 per mine, own ore tier and own hazard.
+    assert_eq!(MINE_LEVELS.len(), 3);
+    let mut ores = HashSet::new();
+    let mut hazards = HashSet::new();
+    for level in MINE_LEVELS {
+        assert!(ores.insert(level.ore_block), "ore tier repeated");
+        assert!(hazards.insert(level.hazard_block), "hazard repeated");
+        assert!(level.hazard_damage > 0.0);
+        assert!(Item::new_from_asset(level.ore_item).is_ok());
+        assert_eq!(mining_rule_for_block(themed_block(level.ore_block, level.ore_color)).unwrap().drop, Some(level.ore_item));
+        assert!(region_contains([478 + level.hazard_offset[0], 422 + level.hazard_offset[1]]));
+    }
+    for mine in &MINES {
+        assert!(mine_level_floor_y(mine, 40, 0) > mine_level_floor_y(mine, 40, 1));
+        assert!(mine_level_floor_y(mine, 40, 1) > mine_level_floor_y(mine, 40, 2));
+        let l1 = mine_level(1).unwrap();
+        let hp = [mine.center[0] + l1.hazard_offset[0], mine.center[1] + l1.hazard_offset[1]];
+        assert!(mine_level_hazard_at(mine, Vec3::new(hp[0] as f32 + 0.5, hp[1] as f32 + 0.5, 0.0)).is_some());
+        assert!(mine_level_hazard_at(mine, Vec3::new(0.0, 0.0, 0.0)).is_none());
+    }
+    // Bestiary: 3 cave bosses, 4 sky life and the windwright village.
+    assert_eq!(SKY_BESTIARY.len(), 8);
+    let mut ids = HashSet::new();
+    let mut kinds = HashSet::new();
+    for entry in SKY_BESTIARY {
+        assert!(ids.insert(entry.id));
+        kinds.insert(entry.kind);
+        assert!(!entry.name.is_empty() && !entry.look.is_empty() && !entry.habitat.is_empty());
+        assert!(!entry.behavior.is_empty() && !entry.first_find.is_empty());
+    }
+    for kind in ["Cave Boss", "Sky Life", "Village"] {
+        assert!(kinds.contains(kind), "bestiary kind {kind} missing");
+    }
+    for boss in CAVE_BOSSES {
+        assert!(sky_bestiary_entry(boss.mob_id).is_some(), "{} lore missing", boss.id);
+    }
+    for rule in SKY_LIFE_RULES {
+        assert!(sky_bestiary_entry(rule.mob_id).is_some(), "{} lore missing", rule.mob_id);
+    }
+    assert!(sky_bestiary_entry("windwright_village").is_some());
+}

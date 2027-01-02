@@ -19,7 +19,7 @@ use common_base::span;
 use common_state::plugin::PluginMgr;
 use specs::WorldExt;
 use std::{cell::RefCell, rc::Rc};
-use tracing::error;
+use tracing::{error, info};
 use ui::CharSelectionUi;
 
 pub struct CharSelectionState {
@@ -27,6 +27,8 @@ pub struct CharSelectionState {
     client: Rc<RefCell<Client>>,
     persisted_state: Rc<RefCell<hud::PersistedHudState>>,
     scene: Scene,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
 }
 
 impl CharSelectionState {
@@ -44,12 +46,19 @@ impl CharSelectionState {
             sprite_render_context,
         );
         let char_selection_ui = CharSelectionUi::new(global_state, &client.borrow());
+        #[cfg(target_os = "android")]
+        let touch_overlay = {
+            let visual = global_state.window.touch_visual();
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &visual)
+        };
 
         Self {
             char_selection_ui,
             client,
             persisted_state,
             scene,
+            #[cfg(target_os = "android")]
+            touch_overlay,
         }
     }
 
@@ -87,7 +96,7 @@ impl PlayState for CharSelectionState {
         }
 
         // Updated localization in case the selected language was changed
-        self.char_selection_ui.update_language(global_state.i18n);
+        self.char_selection_ui.update_language(global_state.i18n.clone());
         // Set scale mode in case it was change
         self.char_selection_ui
             .set_scale_mode(global_state.settings.interface.ui_scale);
@@ -108,6 +117,12 @@ impl PlayState for CharSelectionState {
         if client_registered {
             // Handle window events
             for event in events {
+                #[cfg(target_os = "android")]
+                if let WinEvent::TouchState(visual) = event {
+                    self.touch_overlay
+                        .update(global_state.window.renderer_mut(), &visual, &crate::touch::PhoneHud::default());
+                    continue;
+                }
                 if self.char_selection_ui.handle_event(event.clone()) {
                     continue;
                 }
@@ -139,10 +154,27 @@ impl PlayState for CharSelectionState {
                         body,
                         hardcore,
                         start_site,
+                        race,
+                        origin,
+                        class,
+                        birth_sign,
+                        patron_god,
+                        flaw,
                     } => {
-                        self.client
-                            .borrow_mut()
-                            .create_character(alias, mainhand, offhand, body, hardcore, start_site);
+                        self.client.borrow_mut().create_character(
+                            alias,
+                            mainhand,
+                            offhand,
+                            body,
+                            hardcore,
+                            start_site,
+                            race,
+                            origin,
+                            class,
+                            birth_sign,
+                            patron_god,
+                            flaw,
+                        );
                     },
                     ui::Event::EditCharacter {
                         alias,
@@ -217,6 +249,45 @@ impl PlayState for CharSelectionState {
                             .profile
                             .save_to_file_warn(&global_state.config_dir);
                     },
+                }
+            }
+
+            // Android: after a resume, enter the saved character automatically.
+            #[cfg(target_os = "android")]
+            if global_state.android_auto_character {
+                let client = self.client.borrow();
+                if client.registered() && !client.character_list().loading {
+                    let server_name = client.server_info().name.clone();
+                    let chosen = global_state
+                        .profile
+                        .get_selected_character(&server_name)
+                        .filter(|id| {
+                            client
+                                .character_list()
+                                .characters
+                                .iter()
+                                .any(|c| c.character.id == Some(*id))
+                        })
+                        .or_else(|| {
+                            client
+                                .character_list()
+                                .characters
+                                .first()
+                                .and_then(|c| c.character.id)
+                        });
+                    drop(client);
+                    global_state.android_auto_character = false;
+                    if let Some(id) = chosen {
+                        info!(?id, "Auto-selecting saved character after resume");
+                        let graphics = &global_state.settings.graphics;
+                        self.client.borrow_mut().request_character(
+                            id,
+                            common::ViewDistances {
+                                terrain: graphics.terrain_view_distance,
+                                entity: graphics.entity_view_distance,
+                            },
+                        );
+                    }
                 }
             }
 
@@ -381,6 +452,8 @@ impl PlayState for CharSelectionState {
         // Draw the UI to the screen.
         if let Some(mut ui_drawer) = third_pass.draw_ui() {
             self.char_selection_ui.render(&mut ui_drawer);
+            #[cfg(target_os = "android")]
+            self.touch_overlay.render(&mut ui_drawer);
         };
     }
 

@@ -110,6 +110,120 @@
         threshold: 7.0,
         subtitle: "subtitle-lavapool",
     ),
+    CaveMoss: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss",
+        ],
+        threshold: 9.0,
+    ),
+    CaveCrystal: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal",
+        ],
+        threshold: 9.0,
+    ),
+    CaveFungal: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal",
+        ],
+        threshold: 9.0,
+    ),
+    CaveIce: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice",
+        ],
+        threshold: 9.0,
+    ),
+    CaveLava: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava",
+        ],
+        threshold: 9.0,
+    ),
+    CaveAbyss: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss",
+        ],
+        threshold: 9.0,
+    ),
+    CaveMossDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveMossEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_moss_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveCrystalDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveCrystalEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_crystal_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveFungalDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveFungalEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_fungal_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveIceDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveIceEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_ice_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveLavaDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveLavaEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_lava_echo",
+        ],
+        threshold: 6.0,
+    ),
+    CaveAbyssDrip: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss_drip",
+        ],
+        threshold: 4.0,
+    ),
+    CaveAbyssEcho: (
+        files: [
+            "voxygen.audio.sfx.ambient.cave_abyss_echo",
+        ],
+        threshold: 6.0,
+    ),
+    SkyWind: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_wind",
+        ],
+        threshold: 8.0,
+    ),
     SplashSmall: (
         files: [
             "voxygen.audio.sfx.footsteps.splash_small",
@@ -1915,6 +2029,13 @@
         threshold: 0.8,
         subtitle: "subtitle-portal-teleported",
     ),
+    PortalHum: (
+        files: [
+            "voxygen.audio.sfx.ambient.portal_1",
+        ],
+        threshold: 0.8,
+        subtitle: "subtitle-portal-activated",
+    ),
     FromTheAshes: (
         files: [
             "voxygen.audio.sfx.abilities.heal",
@@ -2649,6 +2770,536 @@
         threshold: 0.5,
     ),
     //
+    // Mythic beast voices (own 3D mono clips per beast family)
+    //
+    Utterance(Calm, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.dragon_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.dragon_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.dragon_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.dragon_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.dragon_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.dragon_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_wingbeat_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.wyrm_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobWyrm): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.wyrm_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_wingbeat_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobElderDragon): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.elder_dragon_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.troll_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.troll_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.troll_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.troll_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.troll_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobTroll): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.troll_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.griffin_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.griffin_wingbeat_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.griffin_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.griffin_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.griffin_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobGriffin): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.griffin_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hydra_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.hydra_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hydra_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.hydra_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.hydra_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobHydra): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hydra_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_wingbeat_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.phoenix_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobPhoenix): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.phoenix_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.titan_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.titan_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.titan_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.titan_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.titan_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobTitan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.titan_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobLeviathan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.leviathan_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.leviathan_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.leviathan_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobLeviathan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.leviathan_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.leviathan_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.leviathan_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.leviathan_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobLeviathan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.leviathan_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobLeviathan): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.leviathan_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobAshenColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobAshenColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobAshenColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobAshenColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.ashen_colossus_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobStarfallHerald): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_idle_2",
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_footfall_1",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobStarfallHerald): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_attack_2",
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_roar_1",
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_phase_change_1",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobStarfallHerald): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobStarfallHerald): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.starfall_herald_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skywhale_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skywhale_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyWhale): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skywhale_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyDrifter): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skydrifter_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkySkylark): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skyskylark_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.skypredator_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.skypredator_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobSkyPredator): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.skypredator_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobHearthwakeBoss): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.hearthwake_boss_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobMossboundColossus): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.mossboundcolossus_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobRimewarden): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.rimewardenboss_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Calm, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_idle_1",
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_idle_2",
+        ],
+        threshold: 2.0,
+    ),
+    Utterance(Angry, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_attack_1",
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_attack_2",
+        ],
+        threshold: 1.0,
+    ),
+    Utterance(Hurt, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_hurt_1",
+        ],
+        threshold: 0.5,
+    ),
+    Utterance(Death, MobMagmaTyrant): (
+        files: [
+            "voxygen.audio.sfx.overworld_mobs.magmatyrantboss_death_1",
+        ],
+        threshold: 0.5,
+    ),
+    //
     // Material mining impacts
     //
     MiningStone: (
@@ -2700,4 +3351,1065 @@
         ],
         threshold: 0.15,
     ),
+    // >>> OCEAN_DEEP_BOSSES
+    OceanBossKrakenRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossKrakenSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_splash",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossKrakenDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.kraken_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_wake",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossLeviathanDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.leviathan_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonRoar: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonSplash: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_bite",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanBossMegalodonDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_bosses.megalodon_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< OCEAN_DEEP_BOSSES
+    // >>> OCEAN_LIFE
+    OceanLifeFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFishFlee: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_flee",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFishScatter: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fish_scatter",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeJellyDrift: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.jelly_drift",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeJellySting: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.jelly_sting",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWhaleCall: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.whale_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWhaleSurface: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.whale_surface",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBirdCry: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bird_cry",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeKelpSway: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.kelp_sway",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeCoralBubble: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.coral_bubble",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeWorkerWork: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.worker_work",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMarketCoin: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.market_coin",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeDockCreak: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.dock_creak",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSilverHerringAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.silver_herring_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmeraldPerchAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.emerald_perch_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeClownReefFishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.clown_reef_fish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeParrotWrasseAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.parrot_wrasse_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternAnglerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_angler_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifePaleGulperAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.pale_gulper_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeIceCodAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ice_cod_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostCapelinAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_capelin_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGiantKelpDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.giant_kelp_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBullKelpDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.bull_kelp_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaGrassDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_grass_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBrainCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.brain_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTubeCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tube_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFanCoralDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.fan_coral_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaAnemoneDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_anemone_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBarrelSpongeDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.barrel_sponge_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeSeaUrchinDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.sea_urchin_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeStarfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.starfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeMoonJellyfishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.moon_jellyfish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeLanternJellyfishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.lantern_jellyfish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGreyWhaleAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.grey_whale_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeHumpbackSingerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.humpback_singer_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeGullAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.gull_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTernAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tern_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeVentWormDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.vent_worm_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeBlindFishAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.blind_fish_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssStalkerAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_stalker_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeEmberKoiAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.ember_koi_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFrySwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeFrostWhaleFryAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.frost_whale_fry_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeAbyssKingAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.abyss_king_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleSwim: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_swim",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleTurn: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_turn",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleDeath: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_death",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    OceanLifeTideOracleAttack: (
+        files: [
+            "voxygen.audio.sfx.ocean_life.tide_oracle_attack",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< OCEAN_LIFE
+    // >>> NAVY
+    NavyCreakWood: (
+        files: [
+            "voxygen.audio.sfx.navy.creak_wood",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavySailFlap: (
+        files: [
+            "voxygen.audio.sfx.navy.sail_flap",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyCannonFire: (
+        files: [
+            "voxygen.audio.sfx.navy.cannon_fire",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyHullHit: (
+        files: [
+            "voxygen.audio.sfx.navy.hull_hit",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyWaterLapping: (
+        files: [
+            "voxygen.audio.sfx.navy.water_lapping",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyCrewShout: (
+        files: [
+            "voxygen.audio.sfx.navy.crew_shout",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavySeaSerpentRoar: (
+        files: [
+            "voxygen.audio.sfx.navy.serpent_roar",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyMermaidSong: (
+        files: [
+            "voxygen.audio.sfx.navy.mermaid_song",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyGhostShipBell: (
+        files: [
+            "voxygen.audio.sfx.navy.ghost_ship_bell",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    NavyPirateKingTheme: (
+        files: [
+            "voxygen.audio.sfx.navy.pirate_king_theme",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< NAVY
+    // >>> SKY_LIFE
+    SkyLifeWhaleCall: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_whale_call",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifeDrifterHum: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_drifter_hum",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifeSkylarkFlock: (
+        files: [
+            "voxygen.audio.sfx.ambient.high_birds_flock",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    SkyLifePredatorCry: (
+        files: [
+            "voxygen.audio.sfx.ambient.sky_predator_cry",
+        ],
+        threshold: 0.0,
+        subtitle: None,
+    ),
+    // <<< SKY_LIFE
+    // >>> MYTHIC_THEMES
+    ThemeAshenColossus: (
+        files: ["voxygen.audio.sfx.overworld_mobs.theme_ashen_colossus"],
+        threshold: 1.0,
+    ),
+    ThemeStarfallHerald: (
+        files: ["voxygen.audio.sfx.overworld_mobs.theme_starfall_herald"],
+        threshold: 1.0,
+    ),
+    // <<< MYTHIC_THEMES
 }

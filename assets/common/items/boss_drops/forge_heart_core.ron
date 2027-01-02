@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Forge-Heart Core",
+    legacy_description: "The burning core of the Forge-Heart Warden. It holds the heat of the tier 50 delve forge.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

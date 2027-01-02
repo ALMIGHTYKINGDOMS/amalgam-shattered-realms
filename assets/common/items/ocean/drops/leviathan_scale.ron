@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Leviathan Scale",
+    legacy_description: "A palm-sized scale from the deep Leviathan.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Translate("hud-boss-kraken-name"),
+    body: RandomWith("sandshark"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.ocean_bosses.kraken"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 3.2,
+    meta: [],
+)

@@ -3,6 +3,7 @@
         MultiDrop(Item("common.items.food.meat.bird_raw"), 1, 4),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 1, 4),
         MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 0, 3),
+        MultiDrop(Item("common.items.food.egg"), 0, 2),
         Lottery([
             (0.18, Item("common.items.mineral.gem.ruby")),
             (0.82, Nothing),

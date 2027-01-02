@@ -1,0 +1,6 @@
+#![enable(implicit_some)]
+// Hearthwake Reach farmer: realm armour with a Hearthwake work item.
+(
+    inherit: Asset("common.loadout.hearthwake.basic"),
+    active_hands: InHands((Item("common.items.realm.tools.hearthwake_sickle"), None)),
+)

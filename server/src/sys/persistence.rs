@@ -3,14 +3,16 @@ use crate::{persistence::character_updater, sys::SysScheduler};
 use crate::terrain_persistence::TerrainPersistence;
 use common::{
     comp::{
-        ActiveAbilities, Alignment, Body, ClassPath, Inventory, MapMarker, Outfit, Presence,
-        PresenceKind, Race, SkillSet, Stats, TechEra, Waypoint,
+        ActiveAbilities, Alignment, Body, CharacterCreation, ClassPath, Inventory, MapMarker,
+        Outfit, Presence, PresenceKind, Race, SkillSet, Stats, TechEra, Waypoint,
         pet::{Pet, is_tameable},
     },
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use specs::{Join, LendJoin, ReadExpect, ReadStorage, Write, WriteExpect};
+#[cfg(feature = "persistent_world")]
+use specs::ReadExpect;
+use specs::{Join, LendJoin, ReadStorage, Write, WriteExpect};
 use tracing::error;
 
 #[derive(Default)]
@@ -38,6 +40,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Race>,
         ReadStorage<'a, Outfit>,
         ReadStorage<'a, TechEra>,
+        ReadStorage<'a, CharacterCreation>,
         TerrainPersistenceData<'a>,
         WriteExpect<'a, character_updater::CharacterUpdater>,
         Write<'a, SysScheduler<Self>>,
@@ -65,7 +68,8 @@ impl<'a> System<'a> for Sys {
             races,
             outfits,
             tech_eras,
-            terrain_persistence,
+            creations,
+            _terrain_persistence,
             mut updater,
             mut scheduler,
         ): Self::SystemData,
@@ -84,6 +88,7 @@ impl<'a> System<'a> for Sys {
                     &races,
                     &outfits,
                     &tech_eras,
+                    &creations,
                 )
                     .join()
                     .filter_map(
@@ -99,6 +104,7 @@ impl<'a> System<'a> for Sys {
                             race,
                             outfit,
                             tech_era,
+                            creation,
                         )| match presence.kind {
                             PresenceKind::LoadingCharacter(_char_id) => {
                                 error!(
@@ -111,8 +117,8 @@ impl<'a> System<'a> for Sys {
                             PresenceKind::Character(id) => {
                                 #[cfg(feature = "persistent_world")]
                                 let (world_id, edit_cursor) = (
-                                    terrain_persistence.world_id(),
-                                    terrain_persistence.latest_sequence(),
+                                    _terrain_persistence.world_id(),
+                                    _terrain_persistence.latest_sequence(),
                                 );
                                 #[cfg(not(feature = "persistent_world"))]
                                 let (world_id, edit_cursor) =
@@ -145,6 +151,7 @@ impl<'a> System<'a> for Sys {
                                     race.clone(),
                                     outfit.clone(),
                                     tech_era.clone(),
+                                    creation.clone(),
                                     world_id,
                                     edit_cursor,
                                 ))

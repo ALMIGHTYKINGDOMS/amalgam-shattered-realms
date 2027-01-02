@@ -154,7 +154,6 @@ fn hearthwake_realm_generates_own_blocks_mobs_and_bosses_for_three_seeds() {
 
         let mut seen_mobs: HashSet<String> = HashSet::new();
         let mut seen_bosses: HashSet<String> = HashSet::new();
-        let mut seen_villagers = 0usize;
 
         // Every chunk must place Hearthwake realm blocks and no foreign blocks.
         for (cp, (chunk, _)) in &chunks {
@@ -211,18 +210,16 @@ fn hearthwake_realm_generates_own_blocks_mobs_and_bosses_for_three_seeds() {
             );
         }
 
-        // Entity spawns must be only Hearthwake realm mobs, realm bosses, or
-        // Hearthwake villagers using realm models. Special portals are allowed.
+        // Entity spawns must be only Hearthwake realm mobs and realm bosses.
+        // The server villager system spawns the settlement people, so 
+        // placeholder villagers and any foreign entity are rejected. Special
+        // portals are allowed.
         for (cp, (_, spawns)) in &chunks {
             let mut inspect = |entity: &EntityInfo| {
                 if entity.special_entity.is_some() {
                     return;
                 }
                 if let Some(name) = entity.name.as_ref().and_then(plain_text) {
-                    if name == "Hearthwake Villager" {
-                        seen_villagers += 1;
-                        return;
-                    }
                     if hw_bosses
                         .iter()
                         .any(|boss| plain_text(&boss_name_content(boss)).is_some_and(|bn| bn == name))
@@ -305,10 +302,6 @@ fn hearthwake_realm_generates_own_blocks_mobs_and_bosses_for_three_seeds() {
                 boss.id
             );
         }
-        assert!(
-            seen_villagers > 0,
-            "seed {seed}: Hearthwake places spawned no realm villagers"
-        );
     }
 }
 

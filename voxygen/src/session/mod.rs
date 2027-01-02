@@ -5,7 +5,7 @@ mod target;
 use std::{cell::RefCell, collections::HashSet, rc::Rc, result::Result, time::Duration};
 
 use itertools::Itertools;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
 use mumble_link::SharedLink;
 use ordered_float::OrderedFloat;
 use specs::WorldExt;
@@ -124,7 +124,7 @@ pub struct SessionState {
     pub(crate) selected_entity: Option<(specs::Entity, std::time::Instant)>,
     pub(crate) viewpoint_entity: Option<specs::Entity>,
     interactables: interactable::Interactables,
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "android")))]
     mumble_link: SharedLink,
     hitboxes: HashMap<specs::Entity, DebugShapeId>,
     lines: PlayerDebugLines,
@@ -137,6 +137,10 @@ pub struct SessionState {
     seamforge_burst: Option<Vec3<f32>>,
     last_storage_look: Option<Vec3<i32>>,
     voice: crate::voice::VoiceManager,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
+    #[cfg(target_os = "android")]
+    touch_visual: crate::touch::TouchVisual,
 }
 
 /// Represents an active game session (i.e., the one being played).
@@ -162,7 +166,7 @@ impl SessionState {
         client
             .borrow_mut()
             .set_lod_distance(global_state.settings.graphics.lod_distance);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "android")))]
         let mut mumble_link = SharedLink::new("veloren", "veloren-voxygen");
         {
             let mut client = client.borrow_mut();
@@ -170,7 +174,7 @@ impl SessionState {
             client.request_lossy_terrain_compression(
                 global_state.settings.networking.lossy_terrain_compression,
             );
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "android")))]
             if let Some(uid) = client.uid() {
                 let identiy = if let Some(info) = client.player_list().get(&uid) {
                     format!("{}-{}", info.player_alias, uid)
@@ -182,6 +186,13 @@ impl SessionState {
             }
         }
         let hud = Hud::new(global_state, persisted_state, &client.borrow());
+        #[cfg(target_os = "android")]
+        global_state.window.set_touch_splash(false);
+        #[cfg(target_os = "android")]
+        let touch_visual = global_state.window.touch_visual();
+        #[cfg(target_os = "android")]
+        let touch_overlay =
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &touch_visual);
         let walk_forward_dir = scene.camera().forward_xy();
         let walk_right_dir = scene.camera().right_xy();
 
@@ -209,7 +220,7 @@ impl SessionState {
             selected_entity: None,
             viewpoint_entity: None,
             interactables: Default::default(),
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", target_os = "android")))]
             mumble_link,
             hitboxes: HashMap::new(),
             metadata,
@@ -220,6 +231,10 @@ impl SessionState {
             seamforge_burst: None,
             last_storage_look: None,
             voice: crate::voice::VoiceManager::new(),
+            #[cfg(target_os = "android")]
+            touch_overlay,
+            #[cfg(target_os = "android")]
+            touch_visual,
         }
     }
 
@@ -284,7 +299,7 @@ impl SessionState {
         self.scene.maintain_debug_vectors(&client, &mut self.lines);
         let pos = client.position().unwrap_or_default();
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "android")))]
         {
             // Update mumble positional audio
             let ori = client
@@ -351,6 +366,7 @@ impl SessionState {
 
                     self.hud.new_message(ChatType::Meta.into_plain_msg(msg));
                 },
+                client::Event::QuestUpdate(view) => self.hud.set_quest_state(view),
                 client::Event::TradeComplete { result, trade: _ } => {
                     self.hud.clear_cursor();
                     self.hud
@@ -482,7 +498,7 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
-                client::Event::QuestUpdate(view) => self.hud.set_quest_state(view),
+                client::Event::HearthwakeStory(stage) => self.hud.set_hearthwake_story(stage),
                 client::Event::VoiceState {
                     from,
                     from_name,
@@ -645,6 +661,26 @@ impl SessionState {
 }
 
 impl PlayState for SessionState {
+    #[cfg(target_os = "android")]
+    fn android_suspend(&mut self, global_state: &mut GlobalState) -> bool {
+        let was_singleplayer = global_state.singleplayer.is_running();
+        // Ask the server to leave the game so the character is persisted.
+        self.client.borrow_mut().logout();
+        global_state.audio.stop_all_music();
+        global_state.audio.stop_all_ambience();
+        global_state.audio.stop_all_sfx();
+        if was_singleplayer {
+            // The embedded server ticks on its own thread at 30 TPS. Give it time
+            // to handle the disconnect and save the character and world before the
+            // state (and server) are dropped.
+            let start = std::time::Instant::now();
+            while start.elapsed() < std::time::Duration::from_millis(1200) {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        was_singleplayer
+    }
+
     fn enter(&mut self, global_state: &mut GlobalState, _: Direction) {
         // Trap the cursor.
         global_state.window.grab_cursor(true);
@@ -810,6 +846,13 @@ impl PlayState for SessionState {
                     .and_then(common::player_storage::StorageTier::from_block)
                     .map(|_| pos)
             });
+            let looked_shipyard = terrain_target.and_then(|tt| {
+                let pos = tt.position_int();
+                let block = client.state().terrain().get(pos).ok().copied();
+                block
+                    .filter(|block| common::navy::is_shipyard_block(*block))
+                    .map(|_| pos)
+            });
             let looked_survival = terrain_target
                 .and_then(|tt| {
                     let pos = tt.position_int();
@@ -881,6 +924,7 @@ impl PlayState for SessionState {
 
             drop(client);
 
+            self.hud.set_shipyard_look(looked_shipyard);
             self.client
                 .borrow_mut()
                 .set_survival_looked(looked_survival.0, looked_survival.1);
@@ -1549,7 +1593,7 @@ impl PlayState for SessionState {
                                                         )
                                                     },
                                                     BlockInteraction::Kingdom => {
-                                                        self.hud.open_kingdom_panel();
+                                                        self.hud.open_kingdom_panel_at(volume_pos.pos);
                                                     },
                                                     BlockInteraction::Mine(_)
                                                     | BlockInteraction::Mount => {},
@@ -1794,6 +1838,21 @@ impl PlayState for SessionState {
                                 &self.client.borrow(),
                             );
                         },
+                    },
+                    #[cfg(target_os = "android")]
+                    Event::DropActiveItem => {
+                        self.client
+                            .borrow_mut()
+                            .drop_slot(Slot::Equip(EquipSlot::ActiveMainhand));
+                    },
+                    #[cfg(target_os = "android")]
+                    Event::TouchState(visual) => {
+                        self.touch_visual = visual;
+                        self.touch_overlay.update(
+                            global_state.window.renderer_mut(),
+                            &self.touch_visual,
+                            &crate::touch::PhoneHud::default(),
+                        );
                     },
 
                     // TODO: Localise
@@ -2163,6 +2222,46 @@ impl PlayState for SessionState {
                     audio_cpu_usage: global_state.audio.get_cpu_usage(),
                 }
             });
+
+            // Phone HUD: health, stamina, XP, compass, frame rate and tier.
+            #[cfg(target_os = "android")]
+            {
+                let client = self.client.borrow();
+                let entity = client.entity();
+                let ecs = client.state().ecs();
+                let healths = ecs.read_storage::<comp::Health>();
+                let energies = ecs.read_storage::<comp::Energy>();
+                let skill_sets = ecs.read_storage::<comp::SkillSet>();
+                let health = healths.get(entity).map(|h| h.fraction()).unwrap_or(0.0);
+                let energy = energies.get(entity).map(|e| e.fraction()).unwrap_or(0.0);
+                let xp = skill_sets
+                    .get(entity)
+                    .map(|s| {
+                        let kind = comp::SkillGroupKind::General;
+                        let cur = s.available_experience(kind) as f32;
+                        let max = s.skill_point_cost(kind).max(1) as f32;
+                        (cur / max).clamp(0.0, 1.0)
+                    })
+                    .unwrap_or(0.0);
+                let yaw = self.scene.camera().get_orientation().x;
+                let dt = global_state.clock.real_dt().as_secs_f32().max(0.001);
+                let fps = (1.0 / dt).round() as u32;
+                let hud = crate::touch::PhoneHud {
+                    in_world: true,
+                    health,
+                    energy,
+                    xp,
+                    yaw,
+                    fps,
+                    quality: global_state.settings.graphics.quality_level.label(),
+                    show_readout: global_state.settings.interface.show_readout,
+                };
+                self.touch_overlay.update(
+                    global_state.window.renderer_mut(),
+                    &self.touch_visual,
+                    &hud,
+                );
+            }
 
             let inverted_interactable_map = self.interactables.inverted_map();
 
@@ -2927,6 +3026,8 @@ impl PlayState for SessionState {
             // Draw the UI to the screen
             if let Some(mut ui_drawer) = third_pass.draw_ui() {
                 self.hud.render(&mut ui_drawer);
+                #[cfg(target_os = "android")]
+                self.touch_overlay.render(&mut ui_drawer);
             }; // Note: this semicolon is needed for the third_pass borrow to be
             // dropped before it's lifetime ends
         }

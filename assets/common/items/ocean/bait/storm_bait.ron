@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Storm Bait",
+    legacy_description: "Sharp-smelling bait that draws legendary fish in storms.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

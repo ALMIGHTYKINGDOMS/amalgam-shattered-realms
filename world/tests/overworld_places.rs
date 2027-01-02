@@ -1,6 +1,7 @@
 use std::{collections::HashMap, collections::HashSet};
 
 use common::{
+    map::{MarkerFlags, MarkerKind},
     overworld_blocks,
     terrain::{SpriteKind, TerrainChunk, TerrainChunkSize},
     vol::{ReadVol, RectVolSize},
@@ -10,7 +11,7 @@ use veloren_world::{
     IndexOwned, IndexRef, Land, World,
     layer::overworld_places::{
         BANDIT_CAMP_COUNT, BRIDGE_COUNT, CAPITAL_COUNT, CITY_COUNT, DOCK_COUNT,
-        DUNGEON_ENTRANCE_COUNT, FARMSTEAD_COUNT, PLACE_BLOCK_IDS, PlaceKind, PlacesPlan,
+        DUNGEON_ENTRANCE_COUNT, FARMSTEAD_COUNT, PLACE_BLOCK_IDS, Place, PlaceKind, PlacesPlan,
         RUIN_LARGE_COUNT, RUIN_MEDIUM_COUNT, RUIN_SMALL_COUNT, SHRINE_COUNT, TOWN_COUNT,
         VILLAGE_COUNT, WATCHTOWER_COUNT, is_place_library_block,
     },
@@ -119,6 +120,47 @@ fn place_counts_ok(plan: &PlacesPlan, seed: u32) {
             "seed {seed}: town name {} is not on the map",
             town.name
         );
+    }
+}
+
+#[test]
+fn place_markers_carry_name_kind_and_stay_visible() {
+    let place = |kind, center, radius, name: &str| Place {
+        kind,
+        center,
+        radius,
+        base_z: 40,
+        layout: 0,
+        facing: Vec2::zero(),
+        name: name.to_string(),
+    };
+    let plan = PlacesPlan {
+        seed: 7,
+        places: vec![
+            place(PlaceKind::Village, Vec2::new(0, 0), 32, "Ashford"),
+            place(PlaceKind::Town, Vec2::new(100, 0), 68, "Bramwick"),
+            place(PlaceKind::City, Vec2::new(0, 100), 96, "Caldgate"),
+            place(PlaceKind::Capital, Vec2::new(100, 100), 114, "Dunholm"),
+        ],
+    };
+    let markers = plan.markers();
+    let expected = [
+        ("Village of Ashford", "Kind: Village."),
+        ("Town of Bramwick", "Kind: Town."),
+        ("City of Caldgate", "Kind: City."),
+        ("Capital: Dunholm", "Kind: Capital."),
+    ];
+    assert_eq!(markers.len(), expected.len());
+    for (marker, (title, kind)) in markers.iter().zip(expected) {
+        assert!(
+            marker.flags.contains(MarkerFlags::ALWAYS_SHOW),
+            "place marker must always show on the map"
+        );
+        assert_eq!(marker.kind, MarkerKind::Town);
+        let label = format!("{:?}", marker.label);
+        let desc = format!("{:?}", marker.desc);
+        assert!(label.contains(title), "marker label {label} must contain {title}");
+        assert!(desc.contains(kind), "marker desc {desc} must contain {kind}");
     }
 }
 

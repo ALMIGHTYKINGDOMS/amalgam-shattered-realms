@@ -64,6 +64,16 @@ pub struct InterfaceSettings {
     pub toggle_compact_item_slots: bool,
     pub toggle_hotkey_hints: bool,
     pub pause_menu_overlay_opacity: f32,
+    // Touch controls (Android). Saved in settings.ron like all other settings.
+    pub touch_button_size: f32,
+    pub touch_stick_size: f32,
+    pub touch_left_handed: bool,
+    pub touch_look_sensitivity: f32,
+    // Phone HUD scale, hide toggle and corner readout (Android).
+    pub hud_scale: f32,
+    pub hide_hud: bool,
+    /// Show the small quality tier and frame rate readout in the HUD corner.
+    pub show_readout: bool,
 }
 
 impl Default for InterfaceSettings {
@@ -94,6 +104,11 @@ impl Default for InterfaceSettings {
             always_show_bars: false,
             enable_poise_bar: true,
             use_health_prefixes: true,
+            #[cfg(target_os = "android")]
+            // Height 900 keeps the 886 px settings window inside a 720 px landscape
+            // screen (scale 0.8) as well as in portrait (scale 0.56).
+            ui_scale: ScaleMode::RelativeToWindow([1280.0, 900.0].into()),
+            #[cfg(not(target_os = "android"))]
             ui_scale: ScaleMode::RelativeToWindow([1920.0, 1080.0].into()),
             map_zoom: 10.0,
             map_show_topo_map: true,
@@ -124,6 +139,13 @@ impl Default for InterfaceSettings {
             toggle_biome_change_popups: true,
             toggle_compact_item_slots: false,
             toggle_hotkey_hints: true,
+            touch_button_size: 1.0,
+            touch_stick_size: 1.0,
+            touch_left_handed: false,
+            touch_look_sensitivity: 1.0,
+            hud_scale: 1.0,
+            hide_hud: false,
+            show_readout: true,
         }
     }
 }
@@ -174,6 +196,38 @@ impl InterfaceSettings {
             0.0,
             5.0,
             d.sct_inc_dmg_accum_duration,
+            report,
+        );
+        self.touch_button_size = clamp_f32(
+            "interface.touch_button_size",
+            self.touch_button_size,
+            0.6,
+            1.8,
+            d.touch_button_size,
+            report,
+        );
+        self.touch_stick_size = clamp_f32(
+            "interface.touch_stick_size",
+            self.touch_stick_size,
+            0.6,
+            1.8,
+            d.touch_stick_size,
+            report,
+        );
+        self.touch_look_sensitivity = clamp_f32(
+            "interface.touch_look_sensitivity",
+            self.touch_look_sensitivity,
+            0.2,
+            3.0,
+            d.touch_look_sensitivity,
+            report,
+        );
+        self.hud_scale = clamp_f32(
+            "interface.hud_scale",
+            self.hud_scale,
+            0.6,
+            1.6,
+            d.hud_scale,
             report,
         );
         self.minimap_zoom = f64::from(clamp_f32(

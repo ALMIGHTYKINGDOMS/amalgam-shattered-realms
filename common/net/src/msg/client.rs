@@ -83,6 +83,13 @@ pub enum ClientGeneral {
         // Character will be deleted upon death if true
         hardcore: bool,
         start_site: Option<SiteId>,
+        // Character creation choices
+        race: String,
+        origin: String,
+        class: String,
+        birth_sign: String,
+        patron_god: String,
+        flaw: Option<String>,
     },
     DeleteCharacter(CharacterId),
     EditCharacter {

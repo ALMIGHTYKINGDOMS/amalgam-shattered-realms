@@ -13,8 +13,9 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use strum::{AsRefStr, EnumIter};
-use tracing::{error, warn};
+use tracing::{debug, error, warn};
 use vek::*;
+use winit::event_loop::ActiveEventLoop;
 use winit::monitor::VideoModeHandle;
 
 /// Represents a key that the game menus recognise after input mapping
@@ -118,11 +119,16 @@ pub enum Event {
     AnalogGameInput(AnalogGameInput),
     /// We tried to save a screenshot
     ScreenshotMessage(String),
+    /// Android on-screen touch controls changed state
+    #[cfg(target_os = "android")]
+    TouchState(crate::touch::TouchVisual),
+    /// Android: drop the item held in the active main hand.
+    #[cfg(target_os = "android")]
+    DropActiveItem,
 }
 
 pub type MouseButton = winit::event::MouseButton;
 pub type PressState = winit::event::ElementState;
-pub type EventLoop = winit::event_loop::EventLoop<()>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum KeyMouse {
@@ -217,6 +223,71 @@ pub enum LastInput {
     Controller,
 }
 
+/// Set or clear the pressed bit for a pad button on the Controller tab mask.
+fn set_pad_mask_button(mask: &mut u32, button: GilButton, pressed: bool) {
+    let bit = crate::pad::gil_button_bit(button);
+    if bit != 0 {
+        if pressed {
+            *mask |= bit;
+        } else {
+            *mask &= !bit;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_pad_buttons(
+    settings: &mut ControllerSettings,
+    remapping: &mut RemappingMode,
+    modifiers: &mut Vec<Button>,
+    events: &mut Vec<Event>,
+    button: &Button,
+    is_pressed: bool,
+    last_input: &mut LastInput,
+    last_input_menu: &mut bool,
+    mod1: bool,
+    mod2: bool,
+    menu_open: bool,
+) {
+    // update last input to be controller if button was pressed
+    *last_input = LastInput::Controller;
+
+    if settings.modifier_buttons.contains(button) {
+        if is_pressed {
+            modifiers.push(*button);
+        // There is a possibility of voxygen not having
+        // registered the initial press event (either because it
+        // hadn't started yet, or whatever else) hence the
+        // modifier has no position in the list, unwrapping
+        // here would cause a crash in those cases
+        } else if let Some(index) = modifiers.iter().position(|modifier| modifier == button) {
+            modifiers.remove(index);
+        }
+    }
+
+    if let Some(mapped_inputs) =
+        Window::map_controller_input(settings, remapping, modifiers, button, mod1, mod2, menu_open)
+    {
+        match mapped_inputs {
+            // Fetch actions to perform; if nothing was returned, then either no
+            // action was assigned to the input, or a remapping action was performed
+            MappedInput::Menu(menu_inputs) => {
+                *last_input_menu = true;
+                for menu_input in menu_inputs {
+                    events.push(Event::MenuInput(*menu_input, is_pressed));
+                }
+            },
+            MappedInput::Game(game_inputs) => {
+                *last_input_menu = false;
+                // Prioritize game layers over buttons
+                for game_input in game_inputs {
+                    events.push(Event::InputUpdate(*game_input, is_pressed));
+                }
+            },
+        }
+    }
+}
+
 pub struct Window {
     renderer: Renderer,
     window: Arc<winit::window::Window>,
@@ -237,6 +308,15 @@ pub struct Window {
     events: Vec<Event>,
     pub focused: bool,
     gilrs: Option<Gilrs>,
+    pad_connected: bool,
+    pad_pressed_mask: u32,
+    /// Name of the connected pad (Android), shown on the Controller tab.
+    pad_name: String,
+    pad_effect: Option<(crate::pad::RumbleKind, gilrs::ff::Effect)>,
+    last_rumble: Option<std::time::Instant>,
+    pad_settings: crate::phone_pages::PadSettings,
+    pad_reload_frames: u32,
+    pad_applied: bool,
     pub controller_modifiers: Vec<Button>,
     cursor_position: winit::dpi::PhysicalPosition<f64>,
     mouse_emulation_vec: Vec2<f32>,
@@ -254,15 +334,20 @@ pub struct Window {
     // saved to file, so initialized here
     pub gamelayer_mod1: bool,
     pub gamelayer_mod2: bool,
+    // On-screen touch controls (Android only)
+    #[cfg(target_os = "android")]
+    touch: crate::touch::TouchInput,
+    // Window safe-area insets from the Android activity (Android only)
+    #[cfg(target_os = "android")]
+    touch_insets: crate::hud_layout::Insets,
 }
 
 impl Window {
     pub fn new(
+        event_loop: &ActiveEventLoop,
         settings: &Settings,
         runtime: &tokio::runtime::Runtime,
-    ) -> Result<(Window, EventLoop), Error> {
-        let event_loop = EventLoop::new().unwrap();
-
+    ) -> Result<Window, Error> {
         let window = settings.graphics.window;
 
         #[allow(unused_mut)] //ensure no weird issues on different platforms
@@ -274,7 +359,7 @@ impl Window {
             ))
             .with_maximized(window.maximised);
 
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        #[cfg(target_os = "linux")]
         {
             use winit::platform::wayland::WindowAttributesExtWayland;
             attributes = attributes.with_name(common::brand::APP_ID, common::brand::WINDOW_CLASS);
@@ -287,7 +372,6 @@ impl Window {
             attributes, false,
         );
 
-        #[expect(deprecated)]
         let window = Arc::new(event_loop.create_window(attributes).unwrap());
 
         let renderer = Renderer::new(
@@ -334,7 +418,10 @@ impl Window {
         ) = channel::unbounded::<String>();
 
         let scale_factor = window.scale_factor();
+        #[cfg(target_os = "android")]
+        let touch_window_size = window.inner_size();
 
+        #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut this = Self {
             renderer,
             window,
@@ -353,6 +440,16 @@ impl Window {
             events: Vec::new(),
             focused: true,
             gilrs,
+            pad_connected: false,
+            pad_pressed_mask: 0,
+            pad_name: String::new(),
+            pad_effect: None,
+            last_rumble: None,
+            pad_settings: crate::phone_pages::PadSettings::load(
+                &common_base::userdata_dir().join("amalgam"),
+            ),
+            pad_reload_frames: 0,
+            pad_applied: false,
             controller_modifiers: Vec::new(),
             cursor_position: winit::dpi::PhysicalPosition::new(0.0, 0.0),
             mouse_emulation_vec: Vec2::zero(),
@@ -367,11 +464,21 @@ impl Window {
             toggle_fullscreen: false,
             gamelayer_mod1: true,
             gamelayer_mod2: false,
+            #[cfg(target_os = "android")]
+            touch: crate::touch::TouchInput::new(Vec2::new(
+                touch_window_size.width,
+                touch_window_size.height,
+            )),
+            #[cfg(target_os = "android")]
+            touch_insets: crate::android::system_insets(),
         };
 
+        // On Android the activity already owns the display mode; fullscreen requests
+        // are ignored there.
+        #[cfg(not(target_os = "android"))]
         this.set_fullscreen_mode(settings.graphics.fullscreen);
 
-        Ok((this, event_loop))
+        Ok(this)
     }
 
     pub fn renderer(&self) -> &Renderer { &self.renderer }
@@ -397,7 +504,82 @@ impl Window {
     pub fn fetch_events(&mut self, settings: &mut Settings) -> Vec<Event> {
         span!(_guard, "fetch_events", "Window::fetch_events");
 
+        #[cfg(target_os = "android")]
+        {
+            let physical = self.window.inner_size();
+            self.touch.set_layout_metrics(
+                Vec2::new(physical.width, physical.height),
+                self.touch_insets,
+                self.window.scale_factor() as f32,
+            );
+            self.touch.set_config(crate::touch::TouchConfig {
+                button_scale: settings.interface.touch_button_size,
+                stick_scale: settings.interface.touch_stick_size,
+                left_handed: settings.interface.touch_left_handed,
+                look_sensitivity: settings.interface.touch_look_sensitivity,
+                hud_scale: settings.interface.hud_scale,
+                hide_hud: settings.interface.hide_hud,
+            });
+        }
+
+        // Pad settings from the Controller tab. The file is small and only
+        // re-read every 30 frames; on Android the Controller tab edits it.
+        self.pad_reload_frames = self.pad_reload_frames.wrapping_add(1);
+        if self.pad_reload_frames >= 30 {
+            self.pad_reload_frames = 0;
+            let pad = crate::phone_pages::PadSettings::load(
+                &common_base::userdata_dir().join("amalgam"),
+            );
+            if pad != self.pad_settings {
+                self.pad_settings = pad;
+                crate::pad::apply_pad_to_controller(
+                    &mut settings.controller,
+                    &self.pad_settings,
+                );
+            }
+        }
         let controller = &mut settings.controller;
+        #[cfg(target_os = "android")]
+        if !self.pad_applied {
+            crate::pad::apply_pad_to_controller(controller, &self.pad_settings);
+            self.pad_applied = true;
+        }
+        // Connection tracking. Desktop uses gilrs; Android drains the raw
+        // events pushed by the Activity's InputManager bridge once a frame on
+        // the app thread.
+        #[cfg(target_os = "android")]
+        let android_inputs = {
+            let frame = crate::android_pad::drain_frame();
+            if let Some(conn) = frame.connection {
+                if conn.connected {
+                    crate::android::startup_log(&format!(
+                        "pad connected: {} ({}) vibrator={}",
+                        conn.name,
+                        crate::pad::pad_kind_from_name(&conn.name),
+                        conn.has_vibrator
+                    ));
+                    self.pad_name = conn.name.clone();
+                } else {
+                    crate::android::startup_log("pad disconnected: touch controls back");
+                    self.pad_name.clear();
+                }
+                self.set_pad_connected(conn.connected);
+                self.touch
+                    .set_pad_state(self.pad_connected, self.pad_pressed_mask, &self.pad_name);
+            }
+            frame.inputs
+        };
+        #[cfg(not(target_os = "android"))]
+        let pad_connected = self
+            .gilrs
+            .as_ref()
+            .map(|g| g.gamepads().any(|(_, pad)| pad.is_connected()))
+            .unwrap_or(false);
+        #[cfg(not(target_os = "android"))]
+        if pad_connected != self.pad_connected {
+            self.set_pad_connected(pad_connected);
+        }
+
         // Refresh ui size (used when changing playstates)
         if self.needs_refresh_resize {
             let scale_factor = self.window.scale_factor();
@@ -461,6 +643,7 @@ impl Window {
         }
 
         if let Some(gilrs) = &mut self.gilrs {
+            let mut pad_mask = self.pad_pressed_mask;
             while let Some(event) = gilrs.next_event() {
                 fn handle_buttons(
                     settings: &mut ControllerSettings,
@@ -519,6 +702,7 @@ impl Window {
                 match event.event {
                     EventType::ButtonPressed(button, code)
                     | EventType::ButtonRepeated(button, code) => {
+                        set_pad_mask_button(&mut pad_mask, button, true);
                         handle_buttons(
                             controller,
                             &mut self.remapping_mode,
@@ -534,6 +718,7 @@ impl Window {
                         );
                     },
                     EventType::ButtonReleased(button, code) => {
+                        set_pad_mask_button(&mut pad_mask, button, false);
                         handle_buttons(
                             controller,
                             &mut self.remapping_mode,
@@ -548,7 +733,12 @@ impl Window {
                             self.menu_open,
                         );
                     },
-                    EventType::ButtonChanged(button, _value, code) => {
+                    EventType::ButtonChanged(button, value, code) => {
+                        // Analog triggers report through ButtonChanged: light
+                        // them on the pad picture when held past halfway.
+                        if matches!(button, GilButton::LeftTrigger2 | GilButton::RightTrigger2) {
+                            set_pad_mask_button(&mut pad_mask, button, value > 0.5);
+                        }
                         if let Some(actions) = controller
                             .inverse_game_analog_button_map
                             .get(&AnalogButton::from((button, code)))
@@ -579,6 +769,20 @@ impl Window {
 
                         let value =
                             controller.apply_axis_deadzone(&Axis::from((axis, code)), value);
+                        // s11: curve plus separate move and look sensitivity on
+                        // both sticks (dead zone is already applied above).
+                        let move_value = crate::pad::shape_stick(
+                            value,
+                            0.0,
+                            crate::pad::MOVE_CURVE,
+                            self.pad_settings.move_sensitivity,
+                        );
+                        let look_value = crate::pad::shape_stick(
+                            value,
+                            0.0,
+                            crate::pad::LOOK_CURVE,
+                            self.pad_settings.look_sensitivity,
+                        );
 
                         // update last input to be controller if axis was moved
                         if value.abs() > 0.0001 {
@@ -594,18 +798,18 @@ impl Window {
                                     match *action {
                                         AxisGameAction::MovementX => {
                                             self.events.push(Event::AnalogGameInput(
-                                                AnalogGameInput::MovementX(value),
+                                                AnalogGameInput::MovementX(move_value),
                                             ));
                                         },
                                         AxisGameAction::MovementY => {
                                             self.events.push(Event::AnalogGameInput(
-                                                AnalogGameInput::MovementY(value),
+                                                AnalogGameInput::MovementY(move_value),
                                             ));
                                         },
                                         AxisGameAction::CameraX => {
                                             self.events.push(Event::AnalogGameInput(
                                                 AnalogGameInput::CameraX(
-                                                    value * controller.pan_sensitivity as f32
+                                                    look_value * controller.pan_sensitivity as f32
                                                         / 100.0,
                                                 ),
                                             ));
@@ -618,7 +822,7 @@ impl Window {
 
                                             self.events.push(Event::AnalogGameInput(
                                                 AnalogGameInput::CameraY(
-                                                    -value
+                                                    -look_value
                                                         * controller.pan_sensitivity as f32
                                                         * pan_invert_y
                                                         / 100.0,
@@ -662,6 +866,77 @@ impl Window {
                     _ => {},
                 }
             }
+            self.pad_pressed_mask = pad_mask;
+            crate::pad::set_pressed_mask(pad_mask);
+            #[cfg(target_os = "android")]
+            self.touch
+                .set_pad_state(self.pad_connected, pad_mask, &self.pad_name);
+        }
+
+        #[cfg(target_os = "android")]
+        {
+            // s12: feed the events from the Android pad bridge into the same
+            // pad layer the desktop gilrs path uses.
+            let mut pad_mask = self.pad_pressed_mask;
+            for input in android_inputs {
+                self.apply_pad_input(controller, input, &mut pad_mask);
+            }
+            self.pad_pressed_mask = pad_mask;
+            crate::pad::set_pressed_mask(pad_mask);
+            self.touch
+                .set_pad_state(self.pad_connected, pad_mask, &self.pad_name);
+        }
+
+        // s13: drain phone system keyboard edits once a frame and route them
+        // to the focused name, chat or search field.
+        #[cfg(target_os = "android")]
+        {
+            let kb = crate::android_keyboard::drain();
+            if let Some(target) = kb.target {
+                match target {
+                    crate::android_keyboard::KeyboardTarget::Search => {
+                        if crate::phone_settings_touch::is_open() {
+                            crate::phone_settings_touch::set_search_text(kb.text.clone());
+                            if kb.done {
+                                crate::phone_settings_touch::search_done();
+                            }
+                        } else {
+                            crate::touch_bag::set_search_text(kb.text.clone());
+                            if kb.done {
+                                crate::touch_bag::search_done();
+                            }
+                        }
+                    }
+                    crate::android_keyboard::KeyboardTarget::Name
+                    | crate::android_keyboard::KeyboardTarget::Chat => {
+                        for op in &kb.keys {
+                            match op {
+                                crate::android_keyboard::KeyOp::Char(c) => {
+                                    self.inject_synth_key(crate::touch::SynthKey::Char(*c));
+                                }
+                                crate::android_keyboard::KeyOp::Backspace => {
+                                    self.inject_synth_key(crate::touch::SynthKey::Backspace);
+                                }
+                                crate::android_keyboard::KeyOp::Enter => {
+                                    self.inject_synth_key(crate::touch::SynthKey::Enter);
+                                }
+                                crate::android_keyboard::KeyOp::Done => {},
+                            }
+                        }
+                        if kb.done {
+                            // Leave the field on Done so the next tap opens the
+                            // keyboard again, and the screen stays put.
+                            self.inject_synth_key(crate::touch::SynthKey::Close);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Play any rumble the HUD asked for this frame (same 80 ms guard on
+        // desktop and Android).
+        if let Some(kind) = crate::pad::take_rumble_request() {
+            self.trigger_rumble(kind);
         }
 
         let mut events = std::mem::take(&mut self.events);
@@ -758,6 +1033,18 @@ impl Window {
         match event {
             WindowEvent::CloseRequested => self.events.push(Event::Close),
             WindowEvent::Resized(_) => {
+                #[cfg(target_os = "android")]
+                {
+                    // Rotation or window change: read the new safe-area insets and
+                    // log the new size. The game state stays alive and the renderer
+                    // is resized in `fetch_events`, so a rotation keeps the world.
+                    self.touch_insets = crate::android::system_insets();
+                    let size = self.window.inner_size();
+                    crate::android::startup_log(&format!(
+                        "window resized {}x{} (rotation or screen change), state kept",
+                        size.width, size.height
+                    ));
+                }
                 self.resized = true;
             },
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
@@ -805,6 +1092,19 @@ impl Window {
                 if matches!(event.state, winit::event::ElementState::Pressed) && is_synthetic {
                     return;
                 }
+                // Phone: the system Back key closes the on-screen keyboard first
+                // and does not open or close any menu on the same press.
+                #[cfg(target_os = "android")]
+                if event.state == winit::event::ElementState::Pressed
+                    && matches!(
+                        event.logical_key,
+                        winit::keyboard::Key::Named(winit::keyboard::NamedKey::Escape)
+                    )
+                    && self.touch.close_keyboard()
+                {
+                    return;
+                }
+
                 // Ignore Alt-F4 so we don't try to do anything heavy like take a screenshot
                 // when the window is about to close
                 if matches!(event, winit::event::KeyEvent {
@@ -903,12 +1203,428 @@ impl Window {
                         * DIFFERENCE_FROM_DEVICE_EVENT_ON_X11
                 }))
             },
+            #[cfg(target_os = "android")]
+            WindowEvent::Touch(touch) => {
+                let size = self.window.inner_size();
+                let result = self.touch.handle_touch(
+                    touch,
+                    Vec2::new(size.width, size.height),
+                    self.cursor_grabbed,
+                    self.pan_sensitivity,
+                );
+                self.events.extend(result.events);
+                for action in result.synth_mouse {
+                    self.inject_synthetic_mouse(action);
+                }
+                for key in result.synth_keys {
+                    self.inject_synth_key(key);
+                }
+            },
             _ => {},
         }
     }
 
+    /// Android: turn touch-control visuals into a synthetic left mouse press/release
+    /// so menus and HUD widgets can be tapped.
+    #[cfg(target_os = "android")]
+    fn inject_synthetic_mouse(&mut self, action: crate::touch::SynthMouse) {
+        use winit::event::{DeviceId, ElementState, WindowEvent};
+        let event = match action {
+            crate::touch::SynthMouse::Move(pos) => WindowEvent::CursorMoved {
+                device_id: DeviceId::dummy(),
+                position: winit::dpi::PhysicalPosition::new(pos.x, pos.y),
+            },
+            crate::touch::SynthMouse::Press => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+            },
+            crate::touch::SynthMouse::Release => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Released,
+                button: MouseButton::Left,
+            },
+            crate::touch::SynthMouse::RightPress => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+            },
+            crate::touch::SynthMouse::RightRelease => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Released,
+                button: MouseButton::Right,
+            },
+        };
+        if let WindowEvent::CursorMoved { position, .. } = &event {
+            self.cursor_position = *position;
+        }
+        let scale_factor = self.window.scale_factor();
+        if let Some(ui_event) = ui::Event::try_from_window_event(&event, &self.window, self.modifiers)
+        {
+            self.events.push(Event::Ui(ui_event));
+        }
+        if let Some(ice_event) = ui::ice::window_event(&event, scale_factor, self.modifiers) {
+            self.events.push(Event::IcedUi(ice_event));
+        }
+        if let WindowEvent::MouseInput { state, button, .. } = event {
+            self.events.push(Event::MouseButton(button, state));
+        }
+    }
+
+    /// Android: feed on-screen keyboard taps into the conrod and iced UIs.
+    #[cfg(target_os = "android")]
+    fn inject_synth_key(&mut self, key: crate::touch::SynthKey) {
+        use conrod_core::event::Input as CInput;
+        use conrod_core::input::{Button as CButton, keyboard::Key as CKey};
+        use iced::keyboard;
+
+        let modifiers = keyboard::Modifiers::default();
+        let press_release_conrod = |key: CKey, events: &mut Vec<Event>| {
+            events.push(Event::Ui(ui::Event(CInput::Press(CButton::Keyboard(key)))));
+            events.push(Event::Ui(ui::Event(CInput::Release(CButton::Keyboard(key)))));
+        };
+        let press_release_iced = |code: keyboard::KeyCode, events: &mut Vec<Event>| {
+            events.push(Event::IcedUi(iced::Event::Keyboard(
+                keyboard::Event::KeyPressed {
+                    key_code: code,
+                    modifiers,
+                },
+            )));
+            events.push(Event::IcedUi(iced::Event::Keyboard(
+                keyboard::Event::KeyReleased {
+                    key_code: code,
+                    modifiers,
+                },
+            )));
+        };
+
+        match key {
+            crate::touch::SynthKey::Char(c) => {
+                self.events
+                    .push(Event::Ui(ui::Event(CInput::Text(c.to_string()))));
+                self.events.push(Event::IcedUi(iced::Event::Keyboard(
+                    keyboard::Event::CharacterReceived(c),
+                )));
+            },
+            crate::touch::SynthKey::Backspace => {
+                press_release_conrod(CKey::Backspace, &mut self.events);
+                press_release_iced(keyboard::KeyCode::Backspace, &mut self.events);
+            },
+            crate::touch::SynthKey::Enter => {
+                press_release_conrod(CKey::Return, &mut self.events);
+                press_release_iced(keyboard::KeyCode::Enter, &mut self.events);
+            },
+            crate::touch::SynthKey::Close => {
+                // Close the phone keyboard focus: Escape unfocuses the iced name
+                // field and the conrod chat box without changing the layout.
+                press_release_iced(keyboard::KeyCode::Escape, &mut self.events);
+                self.events
+                    .push(Event::Ui(ui::Event(CInput::Press(CButton::Keyboard(CKey::Escape)))));
+                self.events
+                    .push(Event::Ui(ui::Event(CInput::Release(CButton::Keyboard(CKey::Escape)))));
+            },
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_visual(&self) -> crate::touch::TouchVisual { self.touch.visual().clone() }
+
+    #[cfg(target_os = "android")]
+    pub fn set_touch_splash(&mut self, on: bool) { self.touch.set_splash(on); }
+
+    #[cfg(target_os = "android")]
+    pub fn set_crash_screen(&mut self, text: Option<String>) { self.touch.set_crash(text); }
+
+    #[cfg(target_os = "android")]
+    pub fn set_startup_checks(&mut self, checks: crate::touch::StartupChecks) {
+        self.touch.set_checks(checks);
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_checks(&self) -> crate::touch::StartupChecks { self.touch.visual().checks }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_open_keyboard(&mut self) { self.touch.open_keyboard(); }
+
+    #[cfg(target_os = "android")]
+    pub fn set_touch_world_key(&mut self, world: &str) { self.touch.set_world(world); }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_world_key(&self) -> String { self.touch.world_key() }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_open_keybinds(&mut self) { self.touch.open_keybinds(); }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_keybinds_open(&self) -> bool { self.touch.keybinds_open() }
+
+    /// Update the pad connection state and what depends on it: touch hide
+    /// state (Android), pressed mask, rumble effect and held modifiers.
+    fn set_pad_connected(&mut self, connected: bool) {
+        if connected == self.pad_connected {
+            return;
+        }
+        self.pad_connected = connected;
+        if !connected {
+            self.pad_pressed_mask = 0;
+            self.pad_name.clear();
+            self.pad_effect = None;
+            self.controller_modifiers.clear();
+        }
+        #[cfg(target_os = "android")]
+        self.touch
+            .set_pad_state(self.pad_connected, self.pad_pressed_mask, &self.pad_name);
+        #[cfg(not(target_os = "android"))]
+        crate::pad::set_pressed_mask(self.pad_pressed_mask);
+    }
+
+    /// Feed one pad input (desktop gilrs or the Android bridge) into the
+    /// shared pad layer: pressed mask, remapping, game/menu input and stick
+    /// shaping (dead zone, curve, sensitivity, invert look).
+    fn apply_pad_input(
+        &mut self,
+        controller: &mut ControllerSettings,
+        input: crate::pad::PadInput,
+        pad_mask: &mut u32,
+    ) {
+        use crate::pad::PadInput;
+        match input {
+            PadInput::Button {
+                button,
+                code,
+                pressed,
+            } => {
+                set_pad_mask_button(pad_mask, button, pressed);
+                let button = crate::pad::button_from_pad(button, code);
+                handle_pad_buttons(
+                    controller,
+                    &mut self.remapping_mode,
+                    &mut self.controller_modifiers,
+                    &mut self.events,
+                    &button,
+                    pressed,
+                    &mut self.last_input,
+                    &mut self.last_input_type_menu,
+                    self.gamelayer_mod1,
+                    self.gamelayer_mod2,
+                    self.menu_open,
+                );
+            }
+            PadInput::ButtonChanged {
+                button,
+                value,
+                code,
+            } => {
+                // Analog triggers report through ButtonChanged: light them on
+                // the pad picture when held past halfway.
+                if matches!(button, GilButton::LeftTrigger2 | GilButton::RightTrigger2) {
+                    set_pad_mask_button(pad_mask, button, value > 0.5);
+                }
+                let button = crate::pad::analog_button_from_pad(button, code);
+                if let Some(actions) = controller.inverse_game_analog_button_map.get(&button) {
+                    #[expect(clippy::never_loop)]
+                    for action in actions {
+                        match *action {}
+                    }
+                }
+                if let Some(actions) = controller.inverse_menu_analog_button_map.get(&button) {
+                    #[expect(clippy::never_loop)]
+                    for action in actions {
+                        match *action {}
+                    }
+                }
+            }
+            PadInput::AxisChanged { axis, value, code } => {
+                let axis = crate::pad::axis_from_pad(axis, code);
+                let value = if controller.inverted_axes.contains(&axis) {
+                    -value
+                } else {
+                    value
+                };
+                let value = controller.apply_axis_deadzone(&axis, value);
+                // s11: curve plus separate move and look sensitivity on both
+                // sticks (dead zone is already applied above).
+                let move_value = crate::pad::shape_stick(
+                    value,
+                    0.0,
+                    crate::pad::MOVE_CURVE,
+                    self.pad_settings.move_sensitivity,
+                );
+                let look_value = crate::pad::shape_stick(
+                    value,
+                    0.0,
+                    crate::pad::LOOK_CURVE,
+                    self.pad_settings.look_sensitivity,
+                );
+
+                // update last input to be controller if axis was moved
+                if value.abs() > 0.0001 {
+                    self.last_input = LastInput::Controller;
+                }
+
+                if self.cursor_grabbed {
+                    if let Some(actions) = controller.inverse_game_axis_map.get(&axis) {
+                        for action in actions {
+                            match *action {
+                                AxisGameAction::MovementX => {
+                                    self.events.push(Event::AnalogGameInput(
+                                        AnalogGameInput::MovementX(move_value),
+                                    ));
+                                }
+                                AxisGameAction::MovementY => {
+                                    self.events.push(Event::AnalogGameInput(
+                                        AnalogGameInput::MovementY(move_value),
+                                    ));
+                                }
+                                AxisGameAction::CameraX => {
+                                    self.events.push(Event::AnalogGameInput(
+                                        AnalogGameInput::CameraX(
+                                            look_value * controller.pan_sensitivity as f32 / 100.0,
+                                        ),
+                                    ));
+                                }
+                                AxisGameAction::CameraY => {
+                                    let pan_invert_y = match controller.pan_invert_y {
+                                        true => -1.0,
+                                        false => 1.0,
+                                    };
+                                    self.events.push(Event::AnalogGameInput(
+                                        AnalogGameInput::CameraY(
+                                            -look_value
+                                                * controller.pan_sensitivity as f32
+                                                * pan_invert_y
+                                                / 100.0,
+                                        ),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                } else if let Some(actions) = controller.inverse_menu_axis_map.get(&axis) {
+                    // TODO: possibly add sensitivity settings when this is used
+                    for action in actions {
+                        match *action {
+                            AxisMenuAction::MoveX => {
+                                self.events.push(Event::AnalogMenuInput(
+                                    AnalogMenuInput::MoveX(value),
+                                ));
+                            }
+                            AxisMenuAction::MoveY => {
+                                self.events.push(Event::AnalogMenuInput(
+                                    AnalogMenuInput::MoveY(value),
+                                ));
+                            }
+                            AxisMenuAction::ScrollX => {
+                                self.events.push(Event::AnalogMenuInput(
+                                    AnalogMenuInput::ScrollX(value),
+                                ));
+                            }
+                            AxisMenuAction::ScrollY => {
+                                self.events.push(Event::AnalogMenuInput(
+                                    AnalogMenuInput::ScrollY(value),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// True while a physical controller is connected.
+    pub fn controller_connected(&self) -> bool { self.pad_connected }
+
+    /// Play a short rumble for a hit, block or damage.
+    ///
+    /// Desktop: uses the public gilrs force feedback API on a pad that reports
+    /// `is_ff_supported()`. Android: the Activity uses the pad vibrator when
+    /// the pad reports one, else a short phone vibrator pulse. With no pad
+    /// connected it does nothing (same as s11). Both paths keep the same
+    /// 80 ms guard and ignore every error.
+    pub fn trigger_rumble(&mut self, kind: crate::pad::RumbleKind) {
+        let now = std::time::Instant::now();
+        let since_last = self
+            .last_rumble
+            .map(|last| now.duration_since(last).as_secs_f32());
+        if !crate::pad::rumble_ready(since_last) {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        {
+            if !self.pad_connected {
+                return;
+            }
+            let (strong, _weak, ms) = kind.plan();
+            let amplitude = crate::pad::android_amplitude(strong);
+            if crate::android_pad::vibrate(ms, amplitude) {
+                self.last_rumble = Some(now);
+            }
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+        let Some(gilrs) = self.gilrs.as_mut() else {
+            return;
+        };
+        let Some(pad_id) = gilrs
+            .gamepads()
+            .filter(|(_, pad)| pad.is_connected() && pad.is_ff_supported())
+            .map(|(id, _)| id)
+            .next()
+        else {
+            return;
+        };
+        let (strong, weak, ms) = kind.plan();
+        let scheduling = gilrs::ff::Replay {
+            play_for: gilrs::ff::Ticks::from_ms(ms),
+            ..Default::default()
+        };
+        let mut builder = gilrs::ff::EffectBuilder::new();
+        builder
+            .add_effect(gilrs::ff::BaseEffect {
+                kind: gilrs::ff::BaseEffectType::Strong { magnitude: strong },
+                scheduling,
+                envelope: Default::default(),
+            })
+            .add_effect(gilrs::ff::BaseEffect {
+                kind: gilrs::ff::BaseEffectType::Weak { magnitude: weak },
+                scheduling,
+                envelope: Default::default(),
+            })
+            .gamepads(&[pad_id]);
+        let mut effect = match builder.finish(gilrs) {
+            Ok(effect) => effect,
+            Err(err) => {
+                debug!("Rumble effect not created: {err:?}");
+                return;
+            },
+        };
+        match effect.play() {
+            Ok(()) => {
+                self.last_rumble = Some(now);
+                self.pad_effect = Some((kind, effect));
+            },
+            Err(err) => debug!("Rumble play failed: {err:?}"),
+        }
+        }
+    }
+
+    /// HUD scale for the current phone world (0.8..1.3). Android only.
+    #[cfg(target_os = "android")]
+    pub fn touch_hud_scale(&self) -> f32 { self.touch.hud_scale() }
+
+    /// Set and save the HUD scale for the current phone world. Android only.
+    #[cfg(target_os = "android")]
+    pub fn set_touch_hud_scale(&mut self, scale: f32) { self.touch.set_hud_scale(scale); }
+
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
+        #[cfg(target_os = "android")]
+        {
+            let _ = d;
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
         if d != Vec2::zero()
             && let Err(err) = self
                 .window
@@ -928,20 +1644,29 @@ impl Window {
     pub fn is_cursor_grabbed(&self) -> bool { self.cursor_grabbed }
 
     pub fn grab_cursor(&mut self, grab: bool) {
-        use winit::window::CursorGrabMode;
+        #[cfg(target_os = "android")]
+        {
+            // The activity owns the pointer; only track whether gameplay is active
+            // (which switches the touch controls on).
+            self.cursor_grabbed = grab;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            use winit::window::CursorGrabMode;
 
-        self.cursor_grabbed = grab;
-        self.window.set_cursor_visible(!grab);
-        let res = if grab {
-            self.window
-                .set_cursor_grab(CursorGrabMode::Locked)
-                .or_else(|_e| self.window.set_cursor_grab(CursorGrabMode::Confined))
-        } else {
-            self.window.set_cursor_grab(CursorGrabMode::None)
-        };
+            self.cursor_grabbed = grab;
+            self.window.set_cursor_visible(!grab);
+            let res = if grab {
+                self.window
+                    .set_cursor_grab(CursorGrabMode::Locked)
+                    .or_else(|_e| self.window.set_cursor_grab(CursorGrabMode::Confined))
+            } else {
+                self.window.set_cursor_grab(CursorGrabMode::None)
+            };
 
-        if let Err(e) = res {
-            error!(?e, ?grab, "Failed to toggle cursor grab");
+            if let Err(e) = res {
+                error!(?e, ?grab, "Failed to toggle cursor grab");
+            }
         }
     }
 

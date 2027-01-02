@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Diving Bell",
+    legacy_description: "A brass bell of air. It lets you dive deep and breathe far longer under water.",
+    kind: Utility(
+        kind: DivingBell,
+    ),
+    quality: High,
+    tags: [],
+)

@@ -6,6 +6,8 @@ pub enum SiteKindMeta {
     Cave,
     Settlement(SettlementKindMeta),
     Castle,
+    DragonLair,
+    SecretArena,
     #[default]
     Void,
 }
@@ -16,6 +18,8 @@ pub enum DungeonKindMeta {
     Adlet,
     Haniwa,
     SeaChapel,
+    SunkenCity,
+    AbyssalCity,
     Terracotta,
     Cultist,
     Sahagin,

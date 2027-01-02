@@ -711,7 +711,7 @@ impl StateExt for State {
         let PersistedComponents {
             body,
             hardcore,
-            stats,
+            mut stats,
             skill_set,
             inventory,
             waypoint,
@@ -722,6 +722,7 @@ impl StateExt for State {
             race,
             outfit,
             tech_era,
+            creation,
         } = components;
 
         if let Some(player_uid) = self.read_component_copied::<Uid>(entity) {
@@ -746,6 +747,28 @@ impl StateExt for State {
                 return Err(err);
             }
 
+            // Apply saved race, origin, birth sign, patron god, flaw and class
+            // passive modifiers so the player really spawns with these stats.
+            let passive_mods = common::character_creation::saved_passive_modifiers(
+                race.race_id(),
+                &class_path,
+                &creation,
+            );
+            common::character_creation::apply_passive_modifiers_to_stats(
+                &mut stats,
+                passive_mods,
+            );
+            let mut health = comp::Health::new(body);
+            if let Some(maximum) = health.needs_maximum_update(stats.max_health_modifiers) {
+                health.update_internal_integer_maximum(maximum);
+                health.set_fraction(1.0);
+            }
+            let mut energy = comp::Energy::new(body);
+            if let Some(maximum) = energy.needs_maximum_update(stats.max_energy_modifiers) {
+                energy.update_internal_integer_maximum(maximum);
+                energy.refresh();
+            }
+
             let name = stats.name.clone();
             // NOTE: hack, read docs on body::Gender for more
             let gender = stats.original_body.humanoid_gender();
@@ -758,14 +781,15 @@ impl StateExt for State {
             self.write_component_ignore_entity_dead(entity, body);
             self.write_component_ignore_entity_dead(entity, body.mass());
             self.write_component_ignore_entity_dead(entity, body.density());
-            self.write_component_ignore_entity_dead(entity, comp::Health::new(body));
-            self.write_component_ignore_entity_dead(entity, comp::Energy::new(body));
+            self.write_component_ignore_entity_dead(entity, health);
+            self.write_component_ignore_entity_dead(entity, energy);
             self.write_component_ignore_entity_dead(entity, Poise::new(body));
             self.write_component_ignore_entity_dead(entity, stats);
             self.write_component_ignore_entity_dead(entity, class_path);
             self.write_component_ignore_entity_dead(entity, race);
             self.write_component_ignore_entity_dead(entity, outfit);
             self.write_component_ignore_entity_dead(entity, tech_era);
+            self.write_component_ignore_entity_dead(entity, creation);
             self.write_component_ignore_entity_dead(entity, active_abilities);
             self.write_component_ignore_entity_dead(entity, skill_set);
             self.write_component_ignore_entity_dead(entity, inventory);

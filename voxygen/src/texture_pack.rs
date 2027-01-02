@@ -16,6 +16,7 @@ use tracing::warn;
 
 pub const PBR_PACK_MANIFEST: &str = "voxygen.texture.pbr.manifest";
 pub const OVERWORLD_PACK_MANIFEST: &str = "voxygen.texture.overworld.manifest";
+pub const OVERWORLD_LIBRARY_PACK_MANIFEST: &str = "voxygen.texture.overworld_library.manifest";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SurfaceFamily {
@@ -206,6 +207,13 @@ impl OverworldTexturePack {
         Ok(handle.read().0.clone())
     }
 
+    /// Load the 1,003-block overworld library manifest.
+    pub fn load_library() -> Result<Self, String> {
+        let handle = Ron::<OverworldTexturePack>::load(OVERWORLD_LIBRARY_PACK_MANIFEST)
+            .map_err(|err| format!("Could not load {OVERWORLD_LIBRARY_PACK_MANIFEST}: {err}"))?;
+        Ok(handle.read().0.clone())
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.tile_size == 0 || self.atlas_tile_size == 0 {
             return Err("Overworld pack tile sizes must be positive".into());
@@ -238,25 +246,30 @@ impl OverworldTexturePack {
             if !seen.insert(&layer.id) {
                 return Err(format!("Duplicate overworld layer id '{}'", layer.id));
             }
+            // Only check that the map ids are present here. Do NOT load or
+            // decode the images in validation: the overworld library has 268
+            // layers (804 images) and decoding all of them here doubled the
+            // start-up work on phones. The atlas builder loads each map once
+            // and reports any missing map by name.
             for (label, id) in [
                 ("albedo", &layer.albedo),
                 ("normal", &layer.normal),
                 ("roughness", &layer.roughness),
             ] {
-                assets::Image::load(id).map_err(|err| {
-                    format!(
-                        "Overworld layer '{}' {label} map '{}' is missing: {err}",
-                        layer.id, id
-                    )
-                })?;
+                if id.trim().is_empty() {
+                    return Err(format!(
+                        "Overworld layer '{}' {label} map id is empty",
+                        layer.id
+                    ));
+                }
             }
         }
         if self.block_types.is_empty() {
             return Err("Overworld pack has no block types".into());
         }
-        if self.block_types.len() > u8::MAX as usize {
+        if self.block_types.len() > u16::MAX as usize {
             return Err(format!(
-                "Overworld pack has {} block types but the type id is a u8 (max 255)",
+                "Overworld pack has {} block types but the type id is a u16 (max 65535)",
                 self.block_types.len()
             ));
         }
@@ -300,57 +313,86 @@ pub fn build_overworld_atlas_images(
     let slot = tile + pad * 2;
     let width = pack.columns * slot;
     let height = pack.rows * slot;
+    let slot_usize = slot as usize;
+
+    // Decode and pad one layer map into a slot-sized RGBA tile. The decoded
+    // source image is dropped straight away (load_owned does not keep it in
+    // the global asset cache), so peak memory stays low.
+    // kind: 0 = albedo (keep alpha), 1 = normal (alpha 255), 2 = roughness
+    // (copy red into RGB, alpha 255), matching the old atlas contents.
+    let load_tile = |asset_id: &str, kind: u8, label: &str, layer_id: &str| -> Result<Vec<u8>, String> {
+        let img = assets::Image::load_owned(asset_id)
+            .map_err(|err| format!("Could not load overworld {label} '{asset_id}': {err}"))?
+            .to_image();
+        if img.width() == 0 || img.height() == 0 {
+            return Err(format!("Overworld layer '{layer_id}' {label} is empty"));
+        }
+        let resized;
+        let src: &image::RgbaImage = if img.width() != tile || img.height() != tile {
+            // Triangle is several times faster than CatmullRom on phone CPUs;
+            // the atlas tile is a downscale so the difference is small.
+            resized = image::imageops::resize(
+                &img.to_rgba8(),
+                tile,
+                tile,
+                image::imageops::FilterType::Triangle,
+            );
+            &resized
+        } else {
+            // to_rgba8 allocates; bind it so it lives long enough.
+            resized = img.to_rgba8();
+            &resized
+        };
+        let raw = src.as_raw();
+        let tile_usize = tile as usize;
+        let mut padded = vec![0u8; slot_usize * slot_usize * 4];
+        for y in 0..slot_usize {
+            let sy = ((y as i32 - pad as i32).rem_euclid(tile as i32)) as usize;
+            for x in 0..slot_usize {
+                let sx = ((x as i32 - pad as i32).rem_euclid(tile as i32)) as usize;
+                let s = (sy * tile_usize + sx) * 4;
+                let d = (y * slot_usize + x) * 4;
+                let px = &raw[s..s + 4];
+                padded[d..d + 4].copy_from_slice(&match kind {
+                    0 => [px[0], px[1], px[2], px[3]],
+                    1 => [px[0], px[1], px[2], 255],
+                    _ => [px[0], px[0], px[0], 255],
+                });
+            }
+        }
+        Ok(padded)
+    };
+
+    // Build all layers in parallel on every available CPU core.
+    use rayon::prelude::*;
+    let tiles: Result<Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, String> = pack
+        .layers
+        .par_iter()
+        .map(|layer| {
+            let albedo = load_tile(&layer.albedo, 0, "albedo", &layer.id)?;
+            let normal = load_tile(&layer.normal, 1, "normal", &layer.id)?;
+            let roughness = load_tile(&layer.roughness, 2, "roughness", &layer.id)?;
+            Ok((albedo, normal, roughness))
+        })
+        .collect();
+    let tiles = tiles?;
+
     let mut albedo = image::RgbaImage::new(width, height);
     let mut normal = image::RgbaImage::new(width, height);
     let mut roughness = image::RgbaImage::new(width, height);
-
-    for (i, layer) in pack.layers.iter().enumerate() {
+    let row_bytes = slot_usize * 4;
+    let width_usize = width as usize;
+    for (i, (a, n, r)) in tiles.iter().enumerate() {
         let col = (i as u32) % pack.columns;
         let row = (i as u32) / pack.columns;
-        let load = |asset_id: &str, label: &str| -> Result<image::RgbaImage, String> {
-            let img = assets::Image::load(asset_id)
-                .map_err(|err| format!("Could not load overworld {label} '{asset_id}': {err}"))?
-                .read()
-                .to_image()
-                .to_rgba8();
-            if img.width() != pack.tile_size || img.height() != pack.tile_size {
-                return Err(format!(
-                    "Overworld layer '{}' {label} is {}x{}, expected {}x{}",
-                    layer.id,
-                    img.width(),
-                    img.height(),
-                    pack.tile_size,
-                    pack.tile_size
-                ));
-            }
-            if img.width() != tile || img.height() != tile {
-                Ok(image::imageops::resize(
-                    &img,
-                    tile,
-                    tile,
-                    image::imageops::FilterType::CatmullRom,
-                ))
-            } else {
-                Ok(img)
-            }
-        };
-        let src_albedo = load(&layer.albedo, "albedo")?;
-        let src_normal = load(&layer.normal, "normal")?;
-        let src_roughness = load(&layer.roughness, "roughness")?;
-        let ox = col * slot;
-        let oy = row * slot;
-        for y in 0..slot {
-            // Wrapped source row in 0..tile.
-            let sy = (y as i32 - pad as i32).rem_euclid(tile as i32) as u32;
-            for x in 0..slot {
-                let sx = (x as i32 - pad as i32).rem_euclid(tile as i32) as u32;
-                // Albedo keeps alpha so cutout layers (leaf clusters) work.
-                albedo.put_pixel(ox + x, oy + y, *src_albedo.get_pixel(sx, sy));
-                let n = src_normal.get_pixel(sx, sy);
-                normal.put_pixel(ox + x, oy + y, image::Rgba([n[0], n[1], n[2], 255]));
-                let r = src_roughness.get_pixel(sx, sy)[0];
-                roughness.put_pixel(ox + x, oy + y, image::Rgba([r, r, r, 255]));
-            }
+        let ox = (col * slot) as usize;
+        let oy = (row * slot) as usize;
+        for y in 0..slot_usize {
+            let dst = ((oy + y) * width_usize + ox) * 4;
+            let src = y * row_bytes;
+            albedo.as_mut()[dst..dst + row_bytes].copy_from_slice(&a[src..src + row_bytes]);
+            normal.as_mut()[dst..dst + row_bytes].copy_from_slice(&n[src..src + row_bytes]);
+            roughness.as_mut()[dst..dst + row_bytes].copy_from_slice(&r[src..src + row_bytes]);
         }
     }
 
@@ -411,19 +453,65 @@ pub fn build_tree_atlases() -> Result<(image::RgbaImage, image::RgbaImage), Stri
     Ok((leaf, bark))
 }
 
+/// Build the 2x2 plant card atlas from the new plant PNGs. Slot order matches
+/// `overworld_sprites::PlantModel`: grass, flower, reed, crop.
+pub fn build_plant_atlas() -> Result<image::RgbaImage, String> {
+    let tile = TREE_ATLAS_TILE;
+    let cols = TREE_ATLAS_COLUMNS;
+    let rows = TREE_ATLAS_ROWS;
+    let ids = [
+        "voxygen.texture.overworld.plants.grass",
+        "voxygen.texture.overworld.plants.flower",
+        "voxygen.texture.overworld.plants.reed",
+        "voxygen.texture.overworld.plants.crop",
+    ];
+    let mut atlas = image::RgbaImage::new(cols * tile, rows * tile);
+    for (i, id) in ids.iter().enumerate() {
+        let img = assets::Image::load(id)
+            .map_err(|err| format!("Could not load plant texture '{id}': {err}"))?
+            .read()
+            .to_image()
+            .to_rgba8();
+        let img = if img.width() != tile || img.height() != tile {
+            image::imageops::resize(&img, tile, tile, image::imageops::FilterType::CatmullRom)
+        } else {
+            img
+        };
+        let ox = (i as u32 % cols) * tile;
+        let oy = (i as u32 / cols) * tile;
+        for y in 0..tile {
+            for x in 0..tile {
+                atlas.put_pixel(ox + x, oy + y, *img.get_pixel(x, y));
+            }
+        }
+    }
+    Ok(atlas)
+}
+
 /// Terrain atlas images plus whether the old fallback pack was used.
 pub struct TerrainAtlas {
     pub images: [image::RgbaImage; 3],
     pub legacy: bool,
 }
 
-/// Load the primary overworld texture pack and build its atlases. If that
-/// fails, fall back to the old 8-family PBR pack.
+/// Load the primary overworld texture pack and build its atlases. The full
+/// library manifest is preferred; if it is missing, try the old 75-block
+/// overworld pack, then fall back to the old 8-family PBR pack.
 pub fn build_terrain_atlas() -> Result<TerrainAtlas, String> {
-    let overworld = OverworldTexturePack::load().and_then(|pack| {
+    let library = OverworldTexturePack::load_library().and_then(|pack| {
         pack.validate()?;
         build_overworld_atlas_images(&pack)
     });
+    let overworld = match library {
+        Ok(images) => Ok(images),
+        Err(lib_err) => {
+            warn!("Overworld library pack unavailable ({lib_err}); trying the 75-block pack");
+            OverworldTexturePack::load().and_then(|pack| {
+                pack.validate()?;
+                build_overworld_atlas_images(&pack)
+            })
+        }
+    };
     match overworld {
         Ok(images) => Ok(TerrainAtlas {
             images,
@@ -462,10 +550,22 @@ mod tests {
         assert_eq!(pack.tile_size, 512);
         assert_eq!(pack.atlas_tile_size, 256);
         assert_eq!(pack.columns, 16);
-        assert_eq!(pack.rows, 16);
+        assert_eq!(pack.rows, 17);
         assert_eq!(pack.variants, 2);
-        assert_eq!(pack.layers.len(), 214);
+        assert_eq!(pack.layers.len(), 268);
         assert!(pack.block_types.len() >= 75);
         pack.validate().expect("overworld pack should validate");
+    }
+
+    #[test]
+    fn loads_overworld_library_pack() {
+        let pack = OverworldTexturePack::load_library().expect("library manifest should load");
+        assert_eq!(pack.tile_size, 32);
+        assert_eq!(pack.atlas_tile_size, 32);
+        assert_eq!(pack.columns, 64);
+        assert_eq!(pack.rows, 48);
+        assert_eq!(pack.layers.len(), 3052);
+        assert_eq!(pack.block_types.len(), 1030);
+        pack.validate().expect("library pack should validate");
     }
 }

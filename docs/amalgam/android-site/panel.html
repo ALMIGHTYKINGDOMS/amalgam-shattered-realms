@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server Panel - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#0c0a08">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a href="download.html">Download</a>
+      <a href="servers.html">Servers</a>
+      <a href="store.html">Store</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="#signin">Sign in</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+<div class="page-head">
+  <p class="eyebrow">Your hosted worlds</p>
+  <h1>Server Panel</h1>
+  <p class="lead">Sign in with your Amalgam account to see your servers, start and stop them, read the console log, and track activity.</p>
+</div>
+<div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+
+<section id="signin" class="card narrow">
+<h2 class="h2">Sign in with your Amalgam account</h2>
+<p class="meta">Use your email and a password of at least 6 characters. This account belongs to Amalgam only.</p>
+<form id="authForm" novalidate>
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+<label for="password">Password</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Your password" required minlength="6">
+<div class="row" style="margin-top:14px">
+<button id="btnLogin" class="btn" type="submit">Sign in</button>
+<button id="btnSignup" class="btn ghost" type="button">Create account</button>
+</div>
+</form>
+</section>
+
+<section id="panel" class="hidden" aria-busy="false">
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<div>
+<strong id="who"></strong>
+<div class="meta" id="hostState" style="margin:4px 0 0"></div>
+<div class="meta" id="updated" style="margin:2px 0 0" aria-live="off"></div>
+</div>
+<div class="row">
+<button id="btnRefresh" class="btn ghost small" type="button">Refresh</button>
+<button id="btnAdmin" class="btn ghost small hidden" type="button">Admin view</button>
+<button id="btnLogout" class="btn ghost small" type="button">Sign out</button>
+</div>
+</div>
+</div>
+
+<div id="adminBox" class="card hidden">
+<h2 class="h2">Admin: all servers</h2>
+<div id="usage" class="meta"></div>
+<div class="tablewrap"><table id="adminTable"><thead><tr><th>Owner</th><th>Server</th><th>Plan</th><th>Status</th><th>Hosting id</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+<h2 class="h2" style="margin-top:18px">Admin: accounts</h2>
+<div class="tablewrap"><table id="acctTable"><thead><tr><th>Account</th><th>Servers</th><th>Active</th><th>RAM used</th><th>Hourly quote</th><th>Monthly quote</th><th>Unpaid orders</th></tr></thead><tbody></tbody></table></div>
+<h2 class="h2" style="margin-top:18px">Admin: game purchases</h2>
+<p class="meta">Mark a purchase paid for testing only. Real payment is not connected yet.</p>
+<div class="tablewrap"><table id="purchaseTable"><thead><tr><th>Account</th><th>Product</th><th>Status</th><th>Price</th><th>Created</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+<h2 class="h2" style="margin-top:18px">Admin: listing review</h2>
+<p class="meta">Nothing goes live without approval. Approve, reject with a reason, or take a live listing down.</p>
+<div class="tablewrap"><table id="listingTable"><thead><tr><th>Creator</th><th>Listing</th><th>Kind</th><th>Price</th><th>Status</th><th>Note</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="row" style="justify-content:space-between;margin:4px 0 10px">
+<h2 class="h2" style="margin:0">Your servers</h2>
+<span class="meta" id="count"></span>
+</div>
+<div id="servers" class="grid"></div>
+<p class="meta hidden" id="empty">You have no servers yet. <a href="servers.html">Pick a plan</a> to make an order.</p>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+<div class="box">
+<h2 class="h2" id="confirmTitle">Are you sure?</h2>
+<p class="meta" id="confirmText"></p>
+<div class="row" style="margin-top:14px;justify-content:flex-end">
+<button class="btn ghost" id="confirmNo" type="button">Cancel</button>
+<button class="btn danger" id="confirmYes" type="button">Yes</button>
+</div>
+</div>
+</div>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  const A = window.AmalgamAuth;
+  const $ = function (id) { return document.getElementById(id); };
+  let isAdmin = false, refreshTimer = null, lastFocus = null;
+  const STATUS = {
+    running: ["run", "Running"], starting: ["start", "Starting"], stopping: ["start", "Stopping"], stopped: ["stop", "Stopped"],
+    offline: ["off", "Offline"], error: ["stop", "Error"], active: ["run", "Active"], provisioning: ["pay", "Creating server"], awaiting_payment: ["pay", "Awaiting payment"], cancelled: ["off", "Cancelled"],
+  };
+  const PAY = { unpaid: "Unpaid", paid: "Paid", refunded: "Refunded", pending: "Payment pending" };
+
+  function say(text, cls) {
+    const m = $("msg");
+    m.textContent = text || "";
+    m.className = "note " + (cls || "") + (text ? "" : " hidden");
+    if (cls === "err" && text) m.setAttribute("role", "alert"); else m.setAttribute("role", "status");
+  }
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function pill(status) { const s = STATUS[status] || ["", status]; return el("span", "pill " + s[0], s[1]); }
+  function fmtUptime(s) {
+    if (s == null) return "-"; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? d + "d " + h + "h " : h ? h + "h " + m + "m " : m + "m " + (s % 60) + "s";
+  }
+  function ago(iso) {
+    const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (s < 60) return s + "s ago"; if (s < 3600) return Math.floor(s / 60) + "m ago"; if (s < 86400) return Math.floor(s / 3600) + "h ago"; return Math.floor(s / 86400) + "d ago";
+  }
+  function confirmAsk(title, text, yesLabel) {
+    return new Promise(function (resolve) {
+      lastFocus = document.activeElement;
+      $("confirmTitle").textContent = title; $("confirmText").textContent = text; $("confirmYes").textContent = yesLabel || "Yes";
+      $("confirmModal").classList.remove("hidden");
+      $("confirmNo").focus();
+      function done(v) { $("confirmModal").classList.add("hidden"); $("confirmYes").onclick = null; $("confirmNo").onclick = null; document.removeEventListener("keydown", key); if (lastFocus && lastFocus.focus) lastFocus.focus(); resolve(v); }
+      function key(e) { if (e.key === "Escape") done(false); if (e.key === "Tab") { e.preventDefault(); (document.activeElement === $("confirmNo") ? $("confirmYes") : $("confirmNo")).focus(); } }
+      $("confirmYes").onclick = function () { done(true); };
+      $("confirmNo").onclick = function () { done(false); };
+      document.addEventListener("keydown", key);
+    });
+  }
+  function errorCard(text, retry) {
+    const c = el("div", "card"); c.appendChild(el("p", "meta", text));
+    const b = el("button", "btn ghost small", "Retry"); b.type = "button"; b.addEventListener("click", retry); c.appendChild(b);
+    return c;
+  }
+
+  async function showPanel() {
+    const me = await A.api("/api/me");
+    isAdmin = !!me.isAdmin;
+    $("signin").classList.add("hidden"); $("panel").classList.remove("hidden");
+    $("who").textContent = me.user.email;
+    $("btnAdmin").classList.toggle("hidden", !isAdmin);
+    if (new URLSearchParams(location.search).get("paid")) say("You came back from checkout. Payment is recorded by the host. Refresh to see the new status.", "");
+    await loadServers();
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(function () { if (!document.hidden) loadServers(true); }, 15000);
+  }
+
+  async function loadServers(quiet) {
+    const box = $("servers"), panel = $("panel");
+    panel.setAttribute("aria-busy", "true");
+    if (!quiet && !box.children.length) { box.innerHTML = '<div class="card"><div class="skel" style="width:35%"></div><div class="skel"></div><div class="skel" style="width:60%"></div></div>'; }
+    if (!quiet) { $("empty").classList.add("hidden"); }
+    try {
+      const data = await A.api("/api/servers");
+      $("hostState").textContent = data.hostingReady ? "Hosting is connected." : "Hosting is not connected yet. Orders are saved, but start, stop and console are off until the site owner adds the hosting key.";
+      $("updated").textContent = "Last updated " + new Date().toLocaleTimeString();
+      $("count").textContent = data.servers.length ? data.servers.length + " of " + data.limits.servers + " servers" : "";
+      box.innerHTML = "";
+      $("empty").classList.toggle("hidden", data.servers.length > 0);
+      data.servers.forEach(function (s, i) { box.appendChild(serverCard(s, i)); });
+      if (isAdmin && !$("adminBox").classList.contains("hidden")) loadAdmin(true);
+    } catch (e) {
+      box.innerHTML = "";
+      $("updated").textContent = "Last update failed at " + new Date().toLocaleTimeString();
+      box.appendChild(errorCard(e.message === "Your session ended. Sign in again." ? e.message : "Could not load your servers. Check your connection and retry.", function () { loadServers(); }));
+    } finally { panel.setAttribute("aria-busy", "false"); }
+  }
+
+  function serverCard(s, idx) {
+    const card = el("div", "card lift motion"); card.style.animationDelay = (idx * 60) + "ms";
+    const head = el("div", "row"); head.style.justifyContent = "space-between";
+    const h = el("h2", "h2", s.name); h.style.margin = "0"; head.appendChild(h); head.appendChild(pill(s.status)); card.appendChild(head);
+
+    card.appendChild(el("p", "meta", s.planName + " plan · " + Math.round(s.memoryMb / 1024 * 100) / 100 + " GB RAM · " + (s.cpuMillicores / 1000) + " CPU cores · " + s.locationName));
+
+    const addrRow = el("div", "addr");
+    addrRow.appendChild(el("span", "mono", s.address || "Address appears when the server is created"));
+    if (s.address) {
+      const copy = el("button", "btn ghost small", "Copy address"); copy.type = "button";
+      copy.setAttribute("aria-label", "Copy server address " + s.address);
+      copy.addEventListener("click", async function () {
+        try { await navigator.clipboard.writeText(s.address); copy.textContent = "Copied"; say("Address copied.", "ok"); setTimeout(function () { copy.textContent = "Copy address"; }, 1500); }
+        catch (_) { say("Could not copy. Select the address and copy it by hand.", "err"); }
+      });
+      addrRow.appendChild(copy);
+    }
+    card.appendChild(addrRow);
+
+    const stats = el("div", "meta");
+    stats.innerHTML = "Players online: <strong>" + (s.playersOnline == null ? "unknown" : s.playersOnline + " of " + s.maxPlayers) + "</strong> · Uptime: <strong>" + (s.running ? fmtUptime(s.uptimeSeconds) : "-") + "</strong> · Payment: <strong>" + (PAY[s.paymentStatus] || s.paymentStatus) + "</strong>";
+    card.appendChild(stats);
+
+    // Memory against plan.
+    const memLabel = el("div", "meta"); memLabel.style.marginBottom = "2px";
+    const used = s.memoryUsedMb, pct = used != null ? Math.min(100, Math.round(used / s.memoryMb * 100)) : 0;
+    memLabel.textContent = "Memory: " + (used != null ? used + " MB used of " + s.memoryMb + " MB plan (" + pct + "%)" : "plan " + s.memoryMb + " MB · live memory not reported yet");
+    card.appendChild(memLabel);
+    const bar = el("div", "bar"); bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Memory use"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
+    const fill = el("i"); fill.style.width = pct + "%"; bar.appendChild(fill); card.appendChild(bar);
+
+    const sym = s.currencySymbol || "$";
+    const cost = sym + Number(s.hourlyUsd).toFixed(2) + " per hour or " + sym + Number(s.monthlyUsd).toFixed(2) + " per month" + (s.currency && s.currency !== "USD" ? " (" + s.currency + ")" : "");
+    card.appendChild(el("p", "meta", "Cost: " + cost + (s.status === "awaiting_payment" ? " (estimate, no money taken; final price set at checkout)" : "")));
+    if (s.note) card.appendChild(el("p", "meta", s.note));
+
+    const actions = el("div", "row"); actions.style.marginTop = "6px";
+    const canControl = !!s.address && s.status !== "awaiting_payment" && s.status !== "error";
+    [["Start", "start", "btn small"], ["Restart", "restart", "btn small ghost"], ["Stop", "stop", "btn small danger"]].forEach(function (a) {
+      const b = el("button", a[2], a[0]); b.type = "button"; b.disabled = !canControl;
+      b.addEventListener("click", async function () {
+        if (a[1] === "stop" || a[1] === "restart") {
+          const okGo = await confirmAsk(a[0] + " " + s.name + "?", a[1] === "stop" ? "Stop shuts the server down. Players online will be disconnected. The world is kept." : "Restart disconnects players online for a moment, then starts the server again.", a[0] + " server");
+          if (!okGo) return;
+        }
+        b.disabled = true; const old = b.textContent; b.innerHTML = '<span class="spinner"></span> Sending...';
+        try { const r = await A.api("/api/servers/" + s.id + "/" + a[1], { method: "POST" }); say(a[0] + " sent for " + s.name + ".", "ok"); setTimeout(function () { loadServers(true); }, 1400); }
+        catch (e) { say(e.message, "err"); }
+        finally { b.disabled = false; b.textContent = old; }
+      });
+      actions.appendChild(b);
+    });
+    const logsBtn = el("button", "btn small ghost", "Console & activity"); logsBtn.type = "button"; logsBtn.setAttribute("aria-expanded", "false");
+    actions.appendChild(logsBtn); card.appendChild(actions);
+
+    const extra = el("div", "hidden");
+    logsBtn.addEventListener("click", function () {
+      const open = extra.classList.toggle("hidden") === false;
+      logsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open && !extra.dataset.loaded) { extra.dataset.loaded = "1"; buildConsole(extra, s); }
+    });
+    card.appendChild(extra);
+    return card;
+  }
+
+  function buildConsole(extra, s) {
+    // Activity log
+    extra.appendChild(el("h3", "h2", "Activity log")); extra.lastChild.style.marginTop = "14px";
+    const logBox = el("div"); extra.appendChild(logBox);
+    function loadEvents() {
+      logBox.innerHTML = '<div class="skel" style="width:50%"></div>';
+      A.api("/api/servers/" + s.id + "/events").then(function (r) {
+        logBox.innerHTML = "";
+        if (!r.events.length) { logBox.appendChild(el("p", "meta", "No activity yet.")); return; }
+        r.events.forEach(function (ev) { const l = el("div", "logline"); l.appendChild(el("span", "", ev.actor + " · " + ev.action + (ev.detail ? " · " + ev.detail : ""))); l.appendChild(el("span", "", ago(ev.at))); logBox.appendChild(l); });
+      }).catch(function () { logBox.innerHTML = ""; logBox.appendChild(el("p", "meta", "Could not load the activity log.")); });
+    }
+    loadEvents();
+
+    // Console
+    const h = el("h3", "h2", "Console log"); h.style.marginTop = "16px"; extra.appendChild(h);
+    const tools = el("div", "row");
+    const filter = el("input"); filter.type = "search"; filter.placeholder = "Filter lines"; filter.setAttribute("aria-label", "Filter console lines"); filter.style.flex = "1 1 140px";
+    const autoWrap = el("label"); autoWrap.style.margin = "0"; autoWrap.style.display = "flex"; autoWrap.style.gap = "6px"; autoWrap.style.alignItems = "center";
+    const auto = el("input"); auto.type = "checkbox"; auto.checked = true; autoWrap.appendChild(auto); autoWrap.appendChild(document.createTextNode("Auto-scroll"));
+    const refresh = el("button", "btn ghost small", "Refresh log"); refresh.type = "button";
+    tools.appendChild(filter); tools.appendChild(autoWrap); tools.appendChild(refresh); extra.appendChild(tools);
+    const consoleBox = el("div", "console"); consoleBox.setAttribute("role", "log"); consoleBox.setAttribute("aria-label", "Console log for " + s.name); consoleBox.textContent = "Loading log...";
+    extra.appendChild(consoleBox);
+    let lines = [];
+    function draw() {
+      const q = filter.value.trim().toLowerCase();
+      const shown = q ? lines.filter(function (l) { return (l.message + " " + l.level).toLowerCase().includes(q); }) : lines;
+      consoleBox.innerHTML = "";
+      if (!shown.length) { consoleBox.textContent = lines.length ? "No lines match the filter." : "The console log is empty."; return; }
+      shown.forEach(function (l) {
+        const d = el("div", /err|fatal/i.test(l.level) ? "lvl-err" : /warn/i.test(l.level) ? "lvl-warn" : "", "[" + (l.timestamp || "").replace("T", " ").slice(0, 19) + "] " + (l.level ? l.level + " " : "") + l.message);
+        consoleBox.appendChild(d);
+      });
+      if (auto.checked) consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+    function loadLogs() {
+      A.api("/api/servers/" + s.id + "/logs").then(function (r) { lines = r.logs; draw(); })
+        .catch(function (e) { consoleBox.textContent = e.message; });
+    }
+    filter.addEventListener("input", draw);
+    refresh.addEventListener("click", function () { consoleBox.textContent = "Loading log..."; loadLogs(); });
+    loadLogs();
+  }
+
+  async function loadAdmin(quiet) {
+    const box = $("adminBox"); box.classList.toggle("hidden", !isAdmin); if (!isAdmin) return;
+    try {
+      const data = await A.api("/api/admin/servers"); const u = data.usage;
+      $("usage").textContent = "Workspace use: " + u.servers + " of " + u.limits.servers + " servers, " + (u.memoryMb / 1024) + " of " + (u.limits.memoryMb / 1024) + " GB RAM, " + u.pendingOrders + " unpaid orders. Hosting key: " + (data.hostingReady ? "set" : "NOT SET") + ".";
+      const tb = box.querySelector("#adminTable tbody"); tb.innerHTML = "";
+      data.servers.forEach(function (s) {
+        const tr = el("tr");
+        [s.ownerEmail || "-", s.name, s.planName, s.status, s.pingcore_deployment_id ? "deployment " + s.pingcore_deployment_id : "-"].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        const td = el("td");
+        if (!s.pingcore_deployment_id && s.status === "awaiting_payment") {
+          const b = el("button", "btn small", "Create server"); b.type = "button"; b.title = "Queues the server on the host after payment.";
+          b.addEventListener("click", async function () {
+            const okGo = await confirmAsk("Create server?", "Queue a hosted server for " + (s.ownerEmail || "this player") + " now? This uses the workspace credit.", "Create server");
+            if (!okGo) return; b.disabled = true;
+            try { const r = await A.api("/api/admin/servers/" + s.id + "/provision", { method: "POST" }); say(r.note + " (id " + r.deploymentId + ")", "ok"); loadAdmin(); loadServers(true); }
+            catch (e) { say(e.message, "err"); b.disabled = false; }
+          });
+          td.appendChild(b);
+        }
+        tr.appendChild(td); tb.appendChild(tr);
+      });
+      const at = box.querySelector("#acctTable tbody"); at.innerHTML = "";
+      (data.accounts || []).forEach(function (a) {
+        const tr = el("tr");
+        [a.email, String(a.servers), String(a.activeServers), (a.memoryMb / 1024) + " GB", "$" + Number(a.hourlyUsd).toFixed(2) + "/h", "$" + Number(a.monthlyUsd).toFixed(2) + "/mo", String(a.pendingOrders)].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        at.appendChild(tr);
+      });
+      const pt = box.querySelector("#purchaseTable tbody"); pt.innerHTML = "";
+      let pdata = { purchases: [] };
+      try { pdata = await A.api("/api/admin/purchases"); } catch (_) {}
+      if (!pdata.purchases.length) {
+        const tr = el("tr"); const td = el("td", "meta", "No game purchases yet."); td.colSpan = 6; tr.appendChild(td); pt.appendChild(tr);
+      }
+      pdata.purchases.forEach(function (p) {
+        const tr = el("tr");
+        [p.email || "-", (p.productName || p.productId) + (p.note ? " · " + p.note : ""), p.status, p.currencySymbol + Number(p.price).toFixed(2) + " " + p.currency, new Date(p.createdAt).toLocaleString()].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        const td = el("td");
+        if (p.status === "pending") {
+          const b = el("button", "btn small", "Mark paid"); b.type = "button";
+          b.addEventListener("click", async function () {
+            const okGo = await confirmAsk("Mark purchase paid?", "Mark " + (p.email || "this account") + " as paid for " + (p.productName || p.productId) + "? For testing only.", "Mark paid");
+            if (!okGo) return; b.disabled = true;
+            try { await A.api("/api/admin/purchases/" + p.id + "/paid", { method: "POST" }); say("Purchase marked paid for " + (p.email || "account") + ".", "ok"); loadAdmin(true); }
+            catch (e) { say(e.message, "err"); b.disabled = false; }
+          });
+          td.appendChild(b);
+        }
+        tr.appendChild(td); pt.appendChild(tr);
+      });
+      const lt = box.querySelector("#listingTable tbody"); lt.innerHTML = "";
+      let ldata = { listings: [] };
+      try { ldata = await A.api("/api/admin/listings"); } catch (_) {}
+      if (!ldata.listings.length) {
+        const tr = el("tr"); const td = el("td", "meta", "No creator listings yet."); td.colSpan = 7; tr.appendChild(td); lt.appendChild(tr);
+      }
+      ldata.listings.forEach(function (l) {
+        const tr = el("tr");
+        [l.creatorName || "-", l.title, l.kind, "$" + Number(l.price).toFixed(2), l.status, l.reviewNote || "-"].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        const td = el("td");
+        const acts = el("div", "row");
+        async function act(action, body, label, title, text, yes) {
+          const okGo = await confirmAsk(title, text, yes);
+          if (!okGo) return;
+          try { await A.api("/api/admin/listings/" + l.id + "/" + action, { method: "POST", body: body || {} }); say(label + " done for " + l.title + ".", "ok"); loadAdmin(true); }
+          catch (e) { say(e.message, "err"); }
+        }
+        if (l.status !== "live") {
+          const b = el("button", "btn small", "Approve"); b.type = "button";
+          b.addEventListener("click", function () { act("approve", {}, "Approve", "Approve listing?", "Put \"" + l.title + "\" live in the store for " + (l.creatorName || "this creator") + "?", "Approve"); });
+          acts.appendChild(b);
+        }
+        if (l.status !== "rejected" && l.status !== "removed") {
+          const b = el("button", "btn small danger", "Reject"); b.type = "button";
+          b.addEventListener("click", function () {
+            const reason = window.prompt("Reason for rejecting \"" + l.title + "\"?");
+            if (reason == null) return;
+            if (reason.trim().length < 2) { say("Give a reason for the rejection.", "err"); return; }
+            act("reject", { reason: reason.trim() }, "Reject", "Reject listing?", "Reject \"" + l.title + "\" with the reason you entered?", "Reject");
+          });
+          acts.appendChild(b);
+        }
+        if (l.status === "live") {
+          const b = el("button", "btn small ghost", "Take down"); b.type = "button";
+          b.addEventListener("click", function () { act("remove", {}, "Take down", "Take listing down?", "Remove \"" + l.title + "\" from the live store?", "Take down"); });
+          acts.appendChild(b);
+        }
+        td.appendChild(acts); tr.appendChild(td); lt.appendChild(tr);
+      });
+    } catch (e) { say("Could not load the admin view. Retry with Refresh.", "err"); }
+  }
+
+  $("authForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    try { await A.signIn($("email").value.trim(), $("password").value); $("password").value = ""; say("", ""); await showPanel(); }
+    catch (e) { say(e.message, "err"); }
+  });
+  $("btnSignup").addEventListener("click", async function () {
+    try { await A.signUp($("email").value.trim(), $("password").value); $("password").value = ""; say("", ""); await showPanel(); }
+    catch (e) { say(e.message, "err"); }
+  });
+  $("btnLogout").addEventListener("click", function () { A.clear(); if (refreshTimer) clearInterval(refreshTimer); location.href = "panel.html"; });
+  $("btnRefresh").addEventListener("click", function () { loadServers().catch(function () {}); });
+  $("btnAdmin").addEventListener("click", function () { $("adminBox").classList.remove("hidden"); loadAdmin(); });
+
+  (async function start() {
+    try { const s = await A.session(); if (s) await showPanel(); } catch (_) { A.clear(); }
+  })();
+})();
+</script>
+</body>
+</html>

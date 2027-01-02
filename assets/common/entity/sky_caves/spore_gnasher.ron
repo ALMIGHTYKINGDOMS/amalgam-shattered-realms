@@ -1,0 +1,11 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("weevil"),
+    alignment: Alignment(Enemy),
+    loot: LootTable("common.loot_tables.creature.sky_caves.spore_gnasher"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    meta: [],
+)

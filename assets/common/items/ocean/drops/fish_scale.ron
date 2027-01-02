@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Bright Fish Scale",
+    legacy_description: "A shining scale from a schooling fish.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Low,
+    tags: [],
+)

@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Ancient Drowned Coin",
+    legacy_description: "A minted coin from a city that sank beneath the waves long ago.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

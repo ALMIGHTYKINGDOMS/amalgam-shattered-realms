@@ -8,7 +8,7 @@ use std::{
     collections::HashMap,
     hash::{BuildHasher, Hash},
     path::PathBuf,
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 pub use assets_manager::{
@@ -311,6 +311,13 @@ where
 #[cfg(not(feature = "plugins"))]
 pub use assets_manager::asset::Ron as MultiRon;
 
+/// Process-wide asset directory override set by platform glue (on Android: the
+/// extracted assets folder in app-private storage). Must be set before the first
+/// asset load.
+static ASSETS_PATH_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_assets_path(path: PathBuf) { let _ = ASSETS_PATH_OVERRIDE.set(path); }
+
 /// Return path to repository root by searching 10 directories back
 pub fn find_root() -> Option<PathBuf> {
     std::env::current_dir().map_or(None, |path| {
@@ -338,6 +345,13 @@ lazy_static! {
     /// 5. Running executable in the target dir (`assets` in workspace)
     /// 6. Running tests (`assets` in workspace root)
     pub static ref ASSETS_PATH: PathBuf = {
+        if let Some(path) = ASSETS_PATH_OVERRIDE.get()
+            && path.is_dir()
+        {
+            tracing::info!("Assets found path (override)={}", path.display());
+            return path.clone();
+        }
+
         let mut paths = Vec::new();
 
         // Note: Ordering matters here!

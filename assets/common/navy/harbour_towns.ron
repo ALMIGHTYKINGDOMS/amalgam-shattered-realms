@@ -1,0 +1,13 @@
+// A real harbour town layout at the kingdom coast. The shipyard block belongs
+// inside the shipwright's yard.
+(
+    features: ["docks", "crane", "warehouse", "chandlery", "shipwright_yard", "tavern"],
+    shipyard_feature: "shipwright_yard",
+    workers: [
+        (id: "dockmaster", name: "navy-worker-dockmaster", job: "navy-job-dockmaster", model: "npc.navy.harbour.dockmaster", model_file: "assets/voxygen/voxel/npc/navy/harbour/dockmaster.vox", texture_file: "assets/voxygen/texture/navy/dockmaster.png", animation_file: "assets/common/navy/animations/dockmaster.ron", icon_file: "assets/voxygen/element/items/navy/dockmaster.png"),
+        (id: "shipwright", name: "navy-worker-shipwright", job: "navy-job-shipwright", model: "npc.navy.harbour.shipwright", model_file: "assets/voxygen/voxel/npc/navy/harbour/shipwright.vox", texture_file: "assets/voxygen/texture/navy/shipwright.png", animation_file: "assets/common/navy/animations/shipwright.ron", icon_file: "assets/voxygen/element/items/navy/shipwright.png"),
+        (id: "quartermaster", name: "navy-worker-quartermaster", job: "navy-job-quartermaster", model: "npc.navy.harbour.quartermaster", model_file: "assets/voxygen/voxel/npc/navy/harbour/quartermaster.vox", texture_file: "assets/voxygen/texture/navy/quartermaster.png", animation_file: "assets/common/navy/animations/quartermaster.ron", icon_file: "assets/voxygen/element/items/navy/quartermaster.png"),
+        (id: "harbour_watch", name: "navy-worker-harbour_watch", job: "navy-job-harbour_watch", model: "npc.navy.harbour.harbour_watch", model_file: "assets/voxygen/voxel/npc/navy/harbour/harbour_watch.vox", texture_file: "assets/voxygen/texture/navy/harbour_watch.png", animation_file: "assets/common/navy/animations/harbour_watch.ron", icon_file: "assets/voxygen/element/items/navy/harbour_watch.png"),
+        (id: "tavern_keeper", name: "navy-worker-tavern_keeper", job: "navy-job-tavern_keeper", model: "npc.navy.harbour.tavern_keeper", model_file: "assets/voxygen/voxel/npc/navy/harbour/tavern_keeper.vox", texture_file: "assets/voxygen/texture/navy/tavern_keeper.png", animation_file: "assets/common/navy/animations/tavern_keeper.ron", icon_file: "assets/voxygen/element/items/navy/tavern_keeper.png"),
+    ],
+)

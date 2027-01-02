@@ -57,6 +57,7 @@ widget_ids! {
         death_message_3,
         death_message_3_bg,
         // Skillbar
+        panel_bg,
         frame,
         bg_health,
         stamina_bg,
@@ -1510,6 +1511,11 @@ impl Widget for Skillbar<'_> {
 
         // Alignment and BG
         let alignment_size = 40.0 * 12.0 + slot_offset * 11.0;
+        Image::new(self.imgs.hud_plate)
+            .w_h(alignment_size + 28.0, 94.0)
+            .mid_bottom_with_margin_on(ui.window, 4.0)
+            .color(None)
+            .set(state.ids.panel_bg, ui);
         Rectangle::fill_with([alignment_size, 80.0], color::TRANSPARENT)
             .mid_bottom_with_margin_on(ui.window, 10.0)
             .set(state.ids.frame, ui);

@@ -125,8 +125,6 @@ pub enum GameInput {
     Mods,
     #[strum(serialize = "gameinput-kingdom")]
     Kingdom,
-    #[strum(serialize = "gameinput-questlog")]
-    QuestLog,
     #[strum(serialize = "gameinput-chat")]
     Chat,
     #[strum(serialize = "gameinput-social")]

@@ -65,6 +65,19 @@ pub struct GraphicsSettings {
     /// Draw the modelled tree cards for species that have a model. When off,
     /// the old block trees are used.
     pub tree_models_enabled: bool,
+    // Phone quality (Android). Picked from the device on first start.
+    pub quality_level: crate::quality::QualityLevel,
+    /// True once a quality level has been picked or chosen by the player.
+    pub quality_chosen: bool,
+    /// Render resolution scale in percent (50..100).
+    pub render_scale: f32,
+    /// Shadows on/off override.
+    pub shadows_enabled: bool,
+    /// Battery saver: caps frame rate at 30 and lowers scale and view distance.
+    pub battery_saver: bool,
+    /// Low memory (phone): halves the texture cache and the view distance.
+    /// On by default on phones with 4 GB of RAM or less.
+    pub low_memory: bool,
 }
 
 impl Default for GraphicsSettings {
@@ -93,6 +106,12 @@ impl Default for GraphicsSettings {
             lod_detail: 300,
             look_mode: LookMode::Classic,
             tree_models_enabled: true,
+            quality_level: crate::quality::QualityLevel::Medium,
+            quality_chosen: false,
+            render_scale: 75.0,
+            shadows_enabled: true,
+            battery_saver: false,
+            low_memory: false,
         }
     }
 }
@@ -336,6 +355,14 @@ impl GraphicsSettings {
             0.0,
             1.0,
             d.particles_chance,
+            report,
+        );
+        self.render_scale = clamp_f32(
+            "graphics.render_scale",
+            self.render_scale,
+            50.0,
+            100.0,
+            d.render_scale,
             report,
         );
     }

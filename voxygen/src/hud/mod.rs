@@ -1,11 +1,8 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
+mod toast;
 mod bag;
 mod inventory_tabs;
-mod recipe_browser;
-mod motion;
-mod toast;
-mod ui_icons;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -22,8 +19,8 @@ mod esc_menu;
 mod group;
 mod hotbar;
 mod kingdom_panel;
-mod quest_log;
 mod storage;
+mod shipyard_panel;
 mod survival;
 mod fishing_smithing;
 mod loot_scroller;
@@ -74,23 +71,24 @@ use group::Group;
 use img_ids::Imgs;
 use item_imgs::ItemImgs;
 use kingdom_panel::KingdomPanel;
-use quest_log::{QuestLogPanel, QuestTracker};
 use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
+use self::toast::{ToastKind, ToastQueue};
+use shipyard_panel::ShipyardPanel;
 use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
 use fishing_smithing::FishingSmithingHud;
 use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
 use popup::Popup;
-use motion::{PanelMotion, with_alpha};
-use toast::{ToastKind, ToastQueue};
 use prompt_dialog::PromptDialog;
 use quest::Quest;
 use race_choice::RaceChoice;
 use outfit_choice::OutfitChoice;
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "android")]
+mod phone_settings;
 use settings_window::{SettingsTab, SettingsWindow};
 use skillbar::Skillbar;
 use slot_grid::SlotGrid;
@@ -343,8 +341,6 @@ widget_ids! {
         map,
         world_map,
         popup,
-        toast_bg,
-        toast_text,
         minimap,
         prompt_dialog,
         race_choice,
@@ -358,8 +354,7 @@ widget_ids! {
         quest,
         diary,
         kingdom_panel,
-        quest_log_panel,
-        quest_tracker,
+        shipyard_panel,
         mods_panel,
         storage_panel,
         storage_look,
@@ -378,6 +373,10 @@ widget_ids! {
         tutorial_window,
         crafting_window,
         settings_window,
+        phone_settings,
+        page_bg_dark,
+        page_bg_img,
+        page_bg_dim,
         group_window,
         subtitles,
 
@@ -438,6 +437,8 @@ widget_ids! {
         boss_notice_text,
         boss_hazard_bg,
         boss_hazard_text,
+        toast_bg,
+        toast_text,
     }
 }
 
@@ -1041,7 +1042,7 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
-    quest_log: bool,
+    shipyard: bool,
     storage: bool,
     survival_cooking: bool,
     mods: bool,
@@ -1070,8 +1071,6 @@ pub struct Show {
     camera_clamp: bool,
     prompt_dialog: Option<PromptDialogSettings>,
     trade_amount_input_key: Option<TradeAmountInput>,
-    // Recipe keys pinned in the inventory recipe browser (max 8).
-    recipe_pins: Vec<String>,
     // A stack of open menus; the menu in focus should be on top
     focus: Vec<WindowId>,
 }
@@ -1094,7 +1093,7 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
-            quest_log: false,
+            shipyard: false,
             storage: false,
             survival_cooking: false,
             mods: false,
@@ -1123,7 +1122,6 @@ impl Show {
             camera_clamp: false,
             prompt_dialog: None,
             trade_amount_input_key: None,
-            recipe_pins: Vec::new(),
             focus: Vec::new(),
         }
     }
@@ -1302,38 +1300,6 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
-    pub fn open_quest_log(&mut self) {
-        if !self.esc_menu {
-            self.social = false;
-            self.quest = false;
-            self.crafting = false;
-            self.crafting_fields.salvage = false;
-            self.set_bag_state(false);
-            self.map = false;
-            self.diary = false;
-            self.kingdom = false;
-            self.quest_log = true;
-            self.want_grab = false;
-        }
-    }
-
-    fn quest_log(&mut self, open: bool) {
-        if !self.esc_menu {
-            self.social = false;
-            self.quest = false;
-            self.crafting = false;
-            self.crafting_fields.salvage = false;
-            self.set_bag_state(false);
-            self.map = false;
-            self.diary = false;
-            self.kingdom = false;
-            self.quest_log = open;
-            self.want_grab = !self.any_window_requires_cursor();
-        }
-    }
-
-    fn toggle_quest_log(&mut self) { self.quest_log(!self.quest_log) }
-
     fn mods(&mut self, open: bool) {
         if !self.esc_menu {
             self.social = false;
@@ -1397,7 +1363,7 @@ impl Show {
             || self.crafting
             || self.diary
             || self.kingdom
-            || self.quest_log
+            || self.shipyard
             || self.storage
             || self.survival_cooking
             || self.mods
@@ -1422,7 +1388,7 @@ impl Show {
             self.quest = false;
             self.diary = false;
             self.kingdom = false;
-            self.quest_log = false;
+            self.shipyard = false;
             self.storage = false;
             self.mods = false;
             self.emote_wheel = false;
@@ -1591,8 +1557,6 @@ pub struct Hud {
     new_loot_messages: VecDeque<LootMessage>,
     new_messages: VecDeque<comp::ChatMsg>,
     new_notifications: VecDeque<UserNotification>,
-    bag_motion: PanelMotion,
-    settings_motion: PanelMotion,
     toast_queue: ToastQueue,
     speech_bubbles: HashMap<Uid, comp::SpeechBubble>,
     content_bubbles: Vec<(Vec3<f32>, comp::SpeechBubble)>,
@@ -1627,7 +1591,8 @@ pub struct Hud {
     outfit_choice_selected: usize,
     class_tree_pending: Vec<ClassTreeKey>,
     kingdom_view: Option<common::kingdom::KingdomView>,
-    quest_view: Option<Box<common::quest::QuestView>>,
+    shipyard_view: Option<common::navy::ShipyardView>,
+    shipyard_look: Option<Vec3<i32>>,
     storage_view: Option<common::player_storage::StorageView>,
     storage_look: Option<common::player_storage::StorageInfo>,
     survival_view: common::survival::SurvivalSnapshot,
@@ -1640,6 +1605,7 @@ pub struct Hud {
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
     /// True after the player opens a realm portal link in this session.
     realm_portal_linked: bool,
+    hearthwake_stage: common::hearthwake_story::StoryStage,
 }
 
 #[derive(Clone, Copy)]
@@ -1742,8 +1708,6 @@ impl Hud {
             new_loot_messages: VecDeque::new(),
             new_messages: VecDeque::new(),
             new_notifications: VecDeque::new(),
-            bag_motion: PanelMotion::new(),
-            settings_motion: PanelMotion::new(),
             toast_queue: ToastQueue::new(),
             persisted_state,
             speech_bubbles: HashMap::new(),
@@ -1782,7 +1746,8 @@ impl Hud {
             outfit_choice_selected: 0,
             class_tree_pending: Vec::new(),
             kingdom_view: None,
-            quest_view: None,
+            shipyard_view: None,
+            shipyard_look: None,
             storage_view: None,
             storage_look: None,
             survival_view: common::survival::SurvivalSnapshot::default(),
@@ -1794,6 +1759,7 @@ impl Hud {
             local_talking: false,
             voice_speakers: HashMap::new(),
             realm_portal_linked: false,
+            hearthwake_stage: common::hearthwake_story::StoryStage::default(),
         }
     }
 
@@ -1836,24 +1802,58 @@ impl Hud {
         }
     }
 
+    pub fn open_kingdom_panel_at(&mut self, pos: vek::Vec3<i32>) {
+        self.show.open_kingdom_panel();
+        if self.show.kingdom {
+            self.events.push(Event::KingdomAction(
+                common::kingdom::KingdomAction::RequestAt(pos),
+            ));
+        }
+    }
+
     pub fn set_kingdom_state(&mut self, view: Option<common::kingdom::KingdomView>) {
         self.kingdom_view = view;
-    }
-
-    pub fn open_quest_log(&mut self) {
-        self.show.open_quest_log();
-        if self.show.quest_log {
-            self.events
-                .push(Event::QuestAction(common::quest::QuestAction::Request));
+        if self.show.shipyard {
+            self.refresh_shipyard_view();
         }
     }
 
-    pub fn set_quest_state(&mut self, view: Box<common::quest::QuestView>) {
-        let has_reward = view.reward_popup.is_some();
-        self.quest_view = Some(view);
-        if has_reward {
-            self.open_quest_log();
-        }
+    pub fn set_hearthwake_story(&mut self, stage: common::hearthwake_story::StoryStage) {
+        self.hearthwake_stage = stage;
+    }
+
+    pub fn set_shipyard_look(&mut self, pos: Option<Vec3<i32>>) {
+        self.shipyard_look = pos;
+    }
+
+    fn refresh_shipyard_view(&mut self) {
+        let view = match self.kingdom_view.as_ref() {
+            Some(kingdom) => common::navy::shipyard_view_from_parts(
+                Some(&kingdom.name),
+                kingdom.treasury,
+                &kingdom.storehouse,
+                kingdom.fleet_size,
+                true,
+            ),
+            None => common::navy::shipyard_view_from_parts(
+                None,
+                0,
+                &std::collections::BTreeMap::new(),
+                0,
+                false,
+            ),
+        };
+        self.shipyard_view = Some(view);
+    }
+
+    pub fn open_shipyard_panel(&mut self) {
+        self.refresh_shipyard_view();
+        self.show.storage = false;
+        self.show.kingdom = false;
+        self.show.shipyard = true;
+        self.show.want_grab = false;
+        self.events
+            .push(Event::KingdomAction(common::kingdom::KingdomAction::Request));
     }
 
     fn load_mods_for_ui(prefs: &common::mods::ModPreferences) -> common::mods::ModLoadResult {
@@ -1902,6 +1902,241 @@ impl Hud {
         self.current_dialogue.as_ref().map(|(e, _, _)| *e)
     }
 
+    /// s13 phone bag: fill the touch bag from the real inventory and recipes,
+    /// and turn its drag/split/drop/close actions into HUD events.
+    #[cfg(target_os = "android")]
+    fn maintain_phone_bag(
+        show: &mut Show,
+        slot_manager: &mut slots::SlotManager,
+        force_ungrab: &mut bool,
+        inventory: &comp::Inventory,
+        rbm: &RecipeBookManifest,
+        events: &mut Vec<Event>,
+    ) {
+        use crate::touch_bag::{self, BagAction, BagData, BagSlot, BagTab, RecipeRow};
+        let mut slots = Vec::new();
+        let mut slot_map = Vec::new();
+        for (id, slot) in inventory.slots_with_id() {
+            slot_map.push(comp::slot::Slot::Inventory(id));
+            slots.push(match slot {
+                Some(item) => {
+                    let label = item
+                        .item_definition_id()
+                        .itemdef_id()
+                        .map(|id| {
+                            id.rsplit('.')
+                                .next()
+                                .unwrap_or(id)
+                                .replace('_', " ")
+                                .to_uppercase()
+                        })
+                        .unwrap_or_else(|| "ITEM".to_owned());
+                    BagSlot::filled(label, item.amount())
+                },
+                None => BagSlot::empty(),
+            });
+        }
+        let tab = touch_bag::active_tab();
+        let recipes = if matches!(tab, BagTab::Craft | BagTab::Recipes) {
+            common::crafting::recipe_book_entries(rbm)
+                .into_iter()
+                .map(|entry| {
+                    let name = entry
+                        .output
+                        .rsplit('.')
+                        .next()
+                        .unwrap_or(&entry.output)
+                        .replace('_', " ")
+                        .to_uppercase();
+                    RecipeRow {
+                        name,
+                        output: entry.output,
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        touch_bag::set_data(BagData {
+            open: true,
+            slots,
+            recipes,
+        });
+        for action in touch_bag::take_actions() {
+            match action {
+                BagAction::Close => {
+                    show.stats = false;
+                    Self::show_bag(slot_manager, show, false);
+                    if !show.social {
+                        show.want_grab = true;
+                        *force_ungrab = false;
+                    } else {
+                        *force_ungrab = true;
+                    }
+                    if show.trade {
+                        events.push(Event::TradeAction(TradeAction::Decline));
+                    }
+                    touch_bag::set_open(false);
+                    if crate::android_keyboard::target()
+                        == Some(crate::android_keyboard::KeyboardTarget::Search)
+                    {
+                        crate::android_keyboard::hide_keyboard();
+                    }
+                }
+                BagAction::Move { from, to } => {
+                    if let (Some(&slot_a), Some(&slot_b)) = (slot_map.get(from), slot_map.get(to)) {
+                        events.push(Event::SwapSlots {
+                            slot_a,
+                            slot_b,
+                            bypass_dialog: false,
+                        });
+                    }
+                }
+                BagAction::Split { from, to } => {
+                    if let (Some(&slot_a), Some(&slot_b)) = (slot_map.get(from), slot_map.get(to)) {
+                        events.push(Event::SplitSwapSlots {
+                            slot_a,
+                            slot_b,
+                            bypass_dialog: false,
+                        });
+                    }
+                }
+                BagAction::Drop { slot, split } => {
+                    if let Some(&slot) = slot_map.get(slot) {
+                        events.push(if split {
+                            Event::SplitDropSlot(slot)
+                        } else {
+                            Event::DropSlot(slot)
+                        });
+                    }
+                }
+                _ => {},
+            }
+        }
+    }
+
+    /// s13 touch settings: fill the touch settings page with the rows of all
+    /// five tabs, and turn its actions into settings changes.
+    #[cfg(target_os = "android")]
+    fn maintain_phone_settings(
+        show: &mut Show,
+        force_ungrab: &mut bool,
+        global_state: &mut GlobalState,
+        events: &mut Vec<Event>,
+    ) {
+        use crate::phone_pages::{self, PhoneTab};
+        use crate::phone_settings_touch::{self, SettingsAction, SettingsData, TabData};
+        let settings = &global_state.settings;
+        let lang_list = i18n::list_localizations();
+        let lang_name = lang_list
+            .iter()
+            .find(|l| l.language_identifier == settings.language.selected_language)
+            .map(|l| l.language_name.clone())
+            .unwrap_or_else(|| settings.language.selected_language.clone());
+        let heat = if settings.graphics.battery_saver {
+            "On, battery saver is on"
+        } else {
+            "On, watches slow frames"
+        };
+        let checks = global_state.window.touch_checks();
+        let conv = |s: crate::touch::CheckState| match s {
+            crate::touch::CheckState::Pending => phone_pages::CheckState::Pending,
+            crate::touch::CheckState::Ok => phone_pages::CheckState::Ok,
+            crate::touch::CheckState::Failed => phone_pages::CheckState::Failed,
+        };
+        let pc_checks = phone_pages::StartupChecks {
+            settings: conv(checks.settings),
+            graphics: conv(checks.graphics),
+            assets: conv(checks.assets),
+            save: conv(checks.save),
+        };
+        let hud_scale = global_state.window.touch_hud_scale();
+        let tabs: [TabData; 5] = std::array::from_fn(|i| {
+            let tab = PhoneTab::ALL[i];
+            let mut rows = phone_pages::rows_for(
+                tab,
+                settings,
+                settings.interface.touch_look_sensitivity,
+                heat,
+                &pc_checks,
+                &lang_name,
+            );
+            for row in &mut rows {
+                if row.key == "hud_scale" {
+                    row.value = format!("{} %", (hud_scale * 100.0).round() as i32);
+                }
+            }
+            let fractions = rows
+                .iter()
+                .map(|r| phone_settings::row_fraction(r.key, settings, hud_scale))
+                .collect();
+            TabData { rows, fractions }
+        });
+        phone_settings_touch::set_data(SettingsData { open: true, tabs: tabs.clone() });
+        for action in phone_settings_touch::take_actions() {
+            match action {
+                SettingsAction::Close => {
+                    #[cfg(feature = "singleplayer")]
+                    global_state.unpause();
+                    show.want_grab = true;
+                    *force_ungrab = false;
+                    global_state
+                        .settings
+                        .save_to_file_warn(&global_state.config_dir);
+                    show.settings(false);
+                    phone_settings_touch::set_open(false);
+                    if crate::android_keyboard::target()
+                        == Some(crate::android_keyboard::KeyboardTarget::Search)
+                    {
+                        crate::android_keyboard::hide_keyboard();
+                    }
+                }
+                SettingsAction::OpenKeybinds => {
+                    #[cfg(feature = "singleplayer")]
+                    global_state.unpause();
+                    show.want_grab = true;
+                    *force_ungrab = false;
+                    show.settings(false);
+                    global_state.window.touch_open_keybinds();
+                    phone_settings_touch::set_open(false);
+                    if crate::android_keyboard::target()
+                        == Some(crate::android_keyboard::KeyboardTarget::Search)
+                    {
+                        crate::android_keyboard::hide_keyboard();
+                    }
+                }
+                SettingsAction::Step { key, plus } => {
+                    if let Some(row) = tabs
+                        .iter()
+                        .flat_map(|t| t.rows.iter())
+                        .find(|r| r.key == key)
+                        && let Some(change) = phone_settings::row_change(
+                            row,
+                            plus,
+                            &global_state.settings,
+                            &lang_list,
+                            &lang_name,
+                        )
+                    {
+                        events.push(Event::SettingsChange(change));
+                    }
+                }
+                SettingsAction::Slider { key, fraction } => {
+                    if key == "hud_scale" {
+                        let scale = 0.8 + fraction.clamp(0.0, 1.0) * 0.5;
+                        global_state.window.set_touch_hud_scale(scale);
+                    }
+                    if let Some(change) =
+                        phone_settings::slider_change(key, fraction, &global_state.settings)
+                    {
+                        events.push(Event::SettingsChange(change));
+                    }
+                }
+                _ => {},
+            }
+        }
+    }
+
     #[expect(clippy::single_match)] // TODO: Pending review in #587
     fn update_layout(
         &mut self,
@@ -1918,26 +2153,6 @@ impl Hud {
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
         let mut events = core::mem::take(&mut self.events);
-        // Find a crafting station in reach for the recipe browser panel.
-        let nearby_craft_sprite = block_interactables
-            .iter()
-            .find_map(|(volume_pos, (block, interactions))| {
-                interactions
-                    .iter()
-                    .any(|i| matches!(i, BlockInteraction::Craft(_)))
-                    .then(|| block.get_sprite().map(|sprite| (*volume_pos, sprite)))
-                    .flatten()
-            });
-        let dt_secs = dt.as_secs_f32();
-        let reduce_motion = global_state.settings.interface.reduce_motion;
-        self.bag_motion
-            .update(dt_secs, self.show.bag, reduce_motion);
-        self.settings_motion.update(
-            dt_secs,
-            matches!(self.show.open_windows, Windows::Settings),
-            reduce_motion,
-        );
-        self.toast_queue.update(dt_secs);
         self.survival_view = client.survival_view().clone();
         self.survival_looked_bed = client.survival_looked_bed();
         self.survival_looked_pot = client.survival_looked_pot();
@@ -2113,6 +2328,40 @@ impl Hud {
             *common::util::DISPLAY_VERSION
         );
         let i18n = &global_state.i18n.read();
+
+        // Phone page backgrounds (s9): fit without stretch, dim 0.55, dark
+        // fallback already under it.
+        #[cfg(target_os = "android")]
+        {
+            let bg = if global_state.window.touch_keybinds_open() {
+                Some(self.imgs.page_bg_5)
+            } else if matches!(self.show.open_windows, Windows::Settings) {
+                Some(self.imgs.page_bg_4)
+            } else if self.show.bag {
+                Some(self.imgs.page_bg_6)
+            } else if self.show.map {
+                Some(self.imgs.page_bg_7)
+            } else {
+                None
+            };
+            if let Some(img) = bg {
+                let (ww, wh) = (ui_widgets.win_w, ui_widgets.win_h);
+                Rectangle::fill_with([ww, wh], conrod_core::color::rgb(0.03, 0.03, 0.04))
+                    .top_left_with_margins_on(ui_widgets.window, 0.0, 0.0)
+                    .set(self.ids.page_bg_dark, ui_widgets);
+                let scale = (ww / 1600.0).max(wh / 900.0);
+                Image::new(img)
+                    .w_h(1600.0 * scale, 900.0 * scale)
+                    .middle_of(ui_widgets.window)
+                    .set(self.ids.page_bg_img, ui_widgets);
+                Rectangle::fill_with(
+                    [ww, wh],
+                    conrod_core::color::rgba(0.0, 0.0, 0.0, crate::phone_pages::BG_DIM),
+                )
+                .top_left_with_margins_on(ui_widgets.window, 0.0, 0.0)
+                .set(self.ids.page_bg_dim, ui_widgets);
+            }
+        }
 
         if self.show.ingame {
             prof_span!("ingame elements");
@@ -2307,31 +2556,6 @@ impl Hud {
                 .read_storage::<comp::Pos>()
                 .get(client.entity())
                 .map_or(Vec3::zero(), |pos| pos.0);
-            // Tracked quest marker on the map, minimap and world view.
-            let quest_marker = self.quest_view.as_ref().and_then(|view| {
-                let target = view.tracker_target?;
-                let tracker = view.tracked.as_ref()?;
-                Some(
-                    common::map::Marker::at(Vec2::new(target[0] as f32, target[1] as f32))
-                        .with_id(("quest_tracker",))
-                        .with_kind(common::map::MarkerKind::BossStory)
-                        .with_label(common::comp::Content::Plain(format!(
-                            "Quest: {}",
-                            tracker.quest_name
-                        )))
-                        .with_quest_flag(true),
-                )
-            });
-            let clear_quest_marker = common::map::Marker::at(Vec2::zero())
-                .with_id(("quest_tracker",));
-            self.extra_markers
-                .retain(|em| !em.marker.is_same(&clear_quest_marker));
-            if let Some(marker) = quest_marker {
-                self.extra_markers.push(map::ExtraMarker {
-                    recv_pos: player_pos.xy(),
-                    marker,
-                });
-            }
             // SCT Output values are called hp_damage and floater.info.amount
             // Numbers are currently divided by 10 and rounded
             if global_state.settings.interface.sct {
@@ -3843,12 +4067,12 @@ impl Hud {
                 ToastKind::CraftFail => Color::Rgba(1.0, 0.45, 0.4, alpha),
                 ToastKind::CraftSuccess | ToastKind::KeybindSaved => {
                     Color::Rgba(0.93, 0.89, 0.74, alpha)
-                },
+                }
             };
             Image::new(self.imgs.button)
                 .w_h(360.0, 36.0)
                 .mid_top_with_margin_on(ui_widgets.window, 78.0)
-                .color(Some(with_alpha(UI_MAIN, alpha)))
+                .color(Some(Color::Rgba(0.12, 0.13, 0.15, alpha)))
                 .set(self.ids.toast_bg, ui_widgets);
             Text::new(&text)
                 .mid_top_with_margin_on(self.ids.toast_bg, 8.0)
@@ -4210,7 +4434,25 @@ impl Hud {
         drop(persisted_state);
 
         // Bag contents
-        if (self.show.bag || self.bag_motion.is_visible())
+        #[cfg(target_os = "android")]
+        if self.show.bag {
+            if let Some(inventory) = inventories.get(entity) {
+                Self::maintain_phone_bag(
+                    &mut self.show,
+                    &mut self.slot_manager,
+                    &mut self.force_ungrab,
+                    inventory,
+                    &rbm,
+                    &mut events,
+                );
+            } else {
+                crate::touch_bag::set_open(false);
+            }
+        } else {
+            crate::touch_bag::set_open(false);
+        }
+        #[cfg(not(target_os = "android"))]
+        if self.show.bag
             && let (
                 Some(player_stats),
                 Some(skill_set),
@@ -4251,9 +4493,6 @@ impl Hud {
                 &rbm,
                 poise,
                 &self.menu_events,
-                nearby_craft_sprite,
-                self.bag_motion.alpha(),
-                self.bag_motion.slide_y(),
             )
             .set(self.ids.bag, ui_widgets)
             {
@@ -4297,6 +4536,8 @@ impl Hud {
                             HubAction::OpenCrafting => {
                                 global_state.profile.tutorial.event_open_crafting();
                                 self.show.open_crafting_tab(CraftingTab::All, None);
+                                #[cfg(target_os = "android")]
+                                global_state.window.touch_open_keyboard();
                             },
                             HubAction::OpenRepair => {
                                 self.show.open_crafting_tab(CraftingTab::All, None);
@@ -4337,8 +4578,13 @@ impl Hud {
                                 self.show.toggle_settings(global_state);
                             },
                             HubAction::OpenKeybinds => {
-                                self.show.toggle_settings(global_state);
-                                self.show.settings_tab = SettingsTab::Keybinds;
+                                #[cfg(target_os = "android")]
+                                global_state.window.touch_open_keybinds();
+                                #[cfg(not(target_os = "android"))]
+                                {
+                                    self.show.toggle_settings(global_state);
+                                    self.show.settings_tab = SettingsTab::Keybinds;
+                                }
                             },
                         }
                     },
@@ -4357,15 +4603,22 @@ impl Hud {
                                 // Switch to the gear tab.
                             },
                             QuickAction::Drop => {
-                                // Drop the first item in the bag.
-                                let first_slot = client
+                                // Phone: drop the selected stack. If nothing is selected,
+                                // fall back to dropping the first item in the bag.
+                                let had_selected = self.slot_manager.selected().is_some();
+                                self.slot_manager.dropped_selected();
+                                let first_slot = if had_selected {
+                                    None
+                                } else {
+                                    client
                                     .inventories()
                                     .get(info.viewpoint_entity)
                                     .and_then(|inv| {
                                         inv.slots_with_id().find_map(|(id, slot)| {
                                             slot.as_ref().map(|_| id)
                                         })
-                                    });
+                                    })
+                                };
                                 if let Some(slot) = first_slot {
                                     self.events.push(Event::DropSlot(
                                         comp::slot::Slot::Inventory(slot),
@@ -4377,19 +4630,6 @@ impl Hud {
                                 self.show.toggle_map();
                             },
                         }
-                    },
-                    bag::BagEvent::CraftRecipe {
-                        recipe_key,
-                        craft_sprite,
-                    } => {
-                        events.push(Event::CraftRecipe {
-                            recipe_name: recipe_key,
-                            craft_sprite: craft_sprite.or(self.show.crafting_fields.craft_sprite),
-                            amount: 1,
-                        });
-                    },
-                    bag::BagEvent::TogglePinRecipe(key) => {
-                        recipe_browser::toggle_pin(&mut self.show.recipe_pins, &key);
                     },
                 }
             }
@@ -4556,7 +4796,27 @@ impl Hud {
         }
 
         // Settings
-        if matches!(self.show.open_windows, Windows::Settings) || self.settings_motion.is_visible() {
+        #[cfg(target_os = "android")]
+        if !matches!(self.show.open_windows, Windows::Settings) {
+            if crate::phone_settings_touch::is_open() {
+                crate::phone_settings_touch::set_open(false);
+            }
+            if crate::android_keyboard::target()
+                == Some(crate::android_keyboard::KeyboardTarget::Search)
+                && !self.show.bag
+            {
+                crate::android_keyboard::hide_keyboard();
+            }
+        }
+        if let Windows::Settings = self.show.open_windows {
+            #[cfg(target_os = "android")]
+            Self::maintain_phone_settings(
+                &mut self.show,
+                &mut self.force_ungrab,
+                global_state,
+                &mut events,
+            );
+            #[cfg(not(target_os = "android"))]
             for event in SettingsWindow::new(
                 global_state,
                 &self.show,
@@ -4565,8 +4825,6 @@ impl Hud {
                 i18n,
                 client.server_view_distance_limit(),
                 fps as f32,
-                self.settings_motion.alpha(),
-                self.settings_motion.slide_y(),
             )
             .set(self.ids.settings_window, ui_widgets)
             {
@@ -4582,8 +4840,6 @@ impl Hud {
                         global_state
                             .settings
                             .save_to_file_warn(&global_state.config_dir);
-                        self.toast_queue
-                            .push(ToastKind::KeybindSaved, "Keybinds saved");
 
                         self.show.settings(false)
                     },
@@ -4885,50 +5141,6 @@ impl Hud {
             }
         }
 
-        // Quest tracker HUD
-        QuestTracker::new(
-            &self.fonts,
-            self.quest_view.as_deref(),
-            client
-                .state()
-                .ecs()
-                .read_storage::<comp::Pos>()
-                .get(client.entity())
-                .map_or(Vec3::zero(), |pos| pos.0),
-        )
-        .set(self.ids.quest_tracker, ui_widgets);
-
-        // Quest log panel
-        if self.show.quest_log {
-            for event in QuestLogPanel::new(&self.imgs, &self.fonts, self.quest_view.as_deref())
-                .set(self.ids.quest_log_panel, ui_widgets)
-            {
-                match event {
-                    quest_log::Event::Close => self.show.quest_log(false),
-                    quest_log::Event::Accept { quest_id, giver } => {
-                        events.push(Event::QuestAction(common::quest::QuestAction::Accept {
-                            quest_id,
-                            giver,
-                        }))
-                    },
-                    quest_log::Event::TurnIn { quest_id, giver } => {
-                        events.push(Event::QuestAction(common::quest::QuestAction::TurnIn {
-                            quest_id,
-                            giver,
-                        }))
-                    },
-                    quest_log::Event::Track(quest_id) => {
-                        events.push(Event::QuestAction(common::quest::QuestAction::Track {
-                            quest_id,
-                        }))
-                    },
-                    quest_log::Event::AcknowledgeReward => events.push(Event::QuestAction(
-                        common::quest::QuestAction::AcknowledgeReward,
-                    )),
-                }
-            }
-        }
-
         // Kingdom panel
         if self.show.kingdom {
             for event in KingdomPanel::new(
@@ -4956,16 +5168,12 @@ impl Hud {
                     kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RallyArmy,
                     )),
-                    kingdom_panel::Event::OfferTradePact(target) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::OfferTradePact(target),
-                        ));
-                    },
-                    kingdom_panel::Event::AcceptTradePact(pact) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::AcceptTradePact(pact),
-                        ));
-                    },
+                    kingdom_panel::Event::OfferTradePact(target) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::OfferTradePact(target),
+                    )),
+                    kingdom_panel::Event::AcceptTradePact(offer) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::AcceptTradePact(offer),
+                    )),
                     kingdom_panel::Event::SetHeir(heir) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::SetHeir(heir),
                     )),
@@ -4975,58 +5183,65 @@ impl Hud {
                     kingdom_panel::Event::SetTaxRate(rate) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::SetTaxRate(rate),
                     )),
-                    kingdom_panel::Event::DeliverContract(contract) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::DeliverContract(contract),
-                        ));
-                    },
-                    kingdom_panel::Event::FoundKingdom(name) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::FoundKingdom(name),
-                        ));
-                    },
-                    kingdom_panel::Event::UpgradeBuilding(building) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::UpgradeBuilding(building),
-                        ));
-                    },
+                    kingdom_panel::Event::DeliverContract(contract) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::DeliverContract(contract),
+                    )),
+                    kingdom_panel::Event::FoundKingdom(name) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::FoundKingdom(name),
+                    )),
+                    kingdom_panel::Event::UpgradeBuilding(kind) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeBuilding(kind),
+                    )),
                     kingdom_panel::Event::StartExpansion => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::StartExpansion,
                     )),
-                    kingdom_panel::Event::CancelBuildJob(job) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::CancelBuildJob(job),
-                        ));
-                    },
-                    kingdom_panel::Event::UpgradeTownBuilding(pos) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
-                        ));
-                    },
+                    kingdom_panel::Event::CancelBuildJob(job) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::CancelBuildJob(job),
+                    )),
+                    kingdom_panel::Event::UpgradeTownBuilding(pos) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
+                    )),
                     kingdom_panel::Event::PutOnPlay => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::PutOnPlay,
                     )),
-                    kingdom_panel::Event::HoldFestival => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::HoldFestival,
-                        ));
-                    },
+                    kingdom_panel::Event::HoldFestival => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::HoldFestival,
+                    )),
                     kingdom_panel::Event::EnchantGear => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::EnchantGear,
+                    )),
+                    kingdom_panel::Event::AssignOffice(office) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::AssignOffice(office, None),
+                    )),
+                    kingdom_panel::Event::UnassignOffice(office) => events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::UnassignOffice(office),
                     )),
                     kingdom_panel::Event::FocusNeed(need) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::FocusNeed(need),
                     )),
-                    kingdom_panel::Event::AssignOffice(office) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::AssignOffice(office, None),
-                        ));
+                }
+            }
+        }
+        // Shipyard build menu
+        if self.show.shipyard {
+            let view = self.shipyard_view.clone();
+            for event in ShipyardPanel::new(
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                view.as_ref(),
+            )
+            .set(self.ids.shipyard_panel, ui_widgets)
+            {
+                match event {
+                    shipyard_panel::Event::Close => {
+                        self.show.shipyard = false;
+                        self.show.want_grab = !self.show.any_window_requires_cursor();
                     },
-                    kingdom_panel::Event::UnassignOffice(office) => {
-                        events.push(Event::KingdomAction(
-                            common::kingdom::KingdomAction::UnassignOffice(office),
-                        ));
-                    },
+                    shipyard_panel::Event::Build(kind) => events.push(Event::SendCommand(
+                        "ship".to_string(),
+                        vec!["build".to_string(), kind.id().to_string()],
+                    )),
                 }
             }
         }
@@ -5186,6 +5401,7 @@ impl Hud {
             let skill_sets = ecs.read_storage::<comp::SkillSet>();
             let class_paths = ecs.read_storage::<comp::ClassPath>();
             let races = ecs.read_storage::<comp::Race>();
+            let creations = ecs.read_storage::<comp::CharacterCreation>();
             let outfits = ecs.read_storage::<comp::Outfit>();
             let tech_eras = ecs.read_storage::<comp::TechEra>();
             if let (
@@ -5236,6 +5452,7 @@ impl Hud {
                     buffs.get(entity),
                     class_paths.get(entity),
                     races.get(entity),
+                    creations.get(entity),
                     outfits.get(entity),
                     tech_eras.get(entity),
                 )
@@ -5284,6 +5501,7 @@ impl Hud {
                 self.map_drag,
                 &self.extra_markers,
                 self.realm_portal_linked,
+                self.hearthwake_stage,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -5945,9 +6163,10 @@ impl Hud {
                         self.show.want_grab = false;
                         let quest_headline = i18n.get_msg("hud-temp_quest_headline");
                         let quest_text = i18n.get_msg("hud-temp_quest_text");
-                        Image::new(self.imgs.quest_bg0)
+                        Image::new(self.imgs.panel_wood)
                             .w_h(404.0, 858.0)
                             .middle_of(ui_widgets.window)
+                            .color(None)
                             .set(self.ids.quest_bg, ui_widgets);
 
                         Text::new(&quest_headline)
@@ -6096,6 +6315,10 @@ impl Hud {
                 }
             },
         }
+    }
+
+    pub fn set_quest_state(&mut self, view: Box<common::quest::QuestView>) {
+        let _ = view;
     }
 
     pub fn notify_craft_result(&mut self, success: bool, text: impl Into<String>) {
@@ -6315,6 +6538,9 @@ impl Hud {
                     self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.emote_wheel {
                     self.show.emote_wheel = false;
+                    self.show.want_grab = !self.show.any_window_requires_cursor();
+                } else if self.show.shipyard {
+                    self.show.shipyard = false;
                     self.show.want_grab = !self.show.any_window_requires_cursor();
                 } else if self.show.storage {
                     self.close_storage();
@@ -6558,6 +6784,15 @@ impl Hud {
                         true
                     },
                     GameInput::Interact
+                        if state
+                            && self.shipyard_look.is_some()
+                            && !self.show.shipyard
+                            && !self.show.storage =>
+                    {
+                        self.open_shipyard_panel();
+                        true
+                    },
+                    GameInput::Interact
                         if state && self.storage_look.is_some() && !self.show.storage =>
                     {
                         if let Some(info) = self.storage_look.as_ref() {
@@ -6575,15 +6810,6 @@ impl Hud {
                         if self.show.kingdom {
                             self.events.push(Event::KingdomAction(
                                 common::kingdom::KingdomAction::Request,
-                            ));
-                        }
-                        true
-                    },
-                    GameInput::QuestLog if state => {
-                        self.show.toggle_quest_log();
-                        if self.show.quest_log {
-                            self.events.push(Event::QuestAction(
-                                common::quest::QuestAction::Request,
                             ));
                         }
                         true
@@ -6615,6 +6841,22 @@ impl Hud {
                     },
                     GameInput::ToggleIngameUi if state => {
                         self.show.ingame = !self.show.ingame;
+                        true
+                    },
+                    GameInput::MoveForward if state && self.show.map => {
+                        self.map_drag.y += 4.0;
+                        true
+                    },
+                    GameInput::MoveBack if state && self.show.map => {
+                        self.map_drag.y -= 4.0;
+                        true
+                    },
+                    GameInput::MoveLeft if state && self.show.map => {
+                        self.map_drag.x += 4.0;
+                        true
+                    },
+                    GameInput::MoveRight if state && self.show.map => {
+                        self.map_drag.x -= 4.0;
                         true
                     },
                     GameInput::MapZoomIn if state => {
@@ -6731,6 +6973,7 @@ impl Hud {
         ),
     ) -> Vec<Event> {
         span!(_guard, "maintain", "Hud::maintain");
+        self.toast_queue.update(dt.as_secs_f32());
 
         // Remove extra map markers that we've wandered a long distance away from
         if let Some(pos) = client.position() {
@@ -6957,6 +7200,16 @@ impl Hud {
                     self.floaters
                         .block_floaters
                         .push(BlockFloater { timer: 1.0 });
+                    // s11: short rumble when I block (parry or normal).
+                    crate::pad::request_rumble(crate::pad::RumbleKind::Block);
+                }
+            },
+            Outcome::Block { uid, .. } => {
+                let ecs = client.state().ecs();
+                let uids = ecs.read_storage::<Uid>();
+                let me = scene_data.viewpoint_entity;
+                if uids.get(me).is_some_and(|me| *me == *uid) {
+                    crate::pad::request_rumble(crate::pad::RumbleKind::Block);
                 }
             },
             Outcome::HitFeedback { target, .. } => {
@@ -6973,6 +7226,18 @@ impl Hud {
                 let uids = ecs.read_storage::<Uid>();
                 let me = scene_data.viewpoint_entity;
                 let my_uid = uids.get(me);
+
+                // s11: rumble on taking damage (Damage) and on landing a hit
+                // (Hit). Only hits and blocks by/to me fire the rumble.
+                if info.amount < 0.0 {
+                    if my_uid.is_some_and(|&uid| info.target == uid) {
+                        crate::pad::request_rumble(crate::pad::RumbleKind::Damage);
+                    } else if my_uid.is_some_and(|&uid| {
+                        info.by.is_some_and(|by| by.uid() == uid)
+                    }) {
+                        crate::pad::request_rumble(crate::pad::RumbleKind::Hit);
+                    }
+                }
 
                 if let Some(entity) = ecs.entity_from_uid(info.target)
                     && let Some(floater_list) = hp_floater_lists.get_mut(entity)

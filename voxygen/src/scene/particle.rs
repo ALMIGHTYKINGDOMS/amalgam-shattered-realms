@@ -169,6 +169,7 @@ impl ParticleMgr {
         let mut rng = rand::rng();
 
         match outcome {
+            Outcome::OceanBossSfx { .. } => {}
             Outcome::Lightning { pos } => {
                 self.add_particles(scene_data.particles_chance, 800, || {
                     Particle::new_directed(
@@ -839,8 +840,8 @@ impl ParticleMgr {
             | Outcome::HitFeedback { .. }
             | Outcome::RealmSpecialWindup { .. }
             | Outcome::RealmSpecialHit { .. }
-            | Outcome::LaserBeam { .. }
-            | Outcome::SurvivalSfx { .. } => {},
+            | Outcome::PortalHum { .. }
+            | Outcome::LaserBeam { .. } => {},
         }
     }
 

@@ -1,0 +1,8 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.ocean.dive_finds.ancient_coin"), 1, 1)),
+            (0.0, Nothing),
+        ]),
+    ])),
+]

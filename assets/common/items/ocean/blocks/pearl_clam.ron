@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pearl Clam",
+    legacy_description: "A heavy clam that sometimes holds a pearl.",
+    kind: Block((
+        block: (kind: Misc, data: (196, 182, 160)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

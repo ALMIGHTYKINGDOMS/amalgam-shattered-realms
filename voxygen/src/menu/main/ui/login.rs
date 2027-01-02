@@ -32,6 +32,8 @@ pub struct Screen {
     language_select_button: button::State,
 
     error_okay_button: button::State,
+    central_scroll: scrollable::State,
+    error_scroll: scrollable::State,
 
     pub banner: LoginBanner,
     language_selection: LanguageSelectBanner,
@@ -108,12 +110,12 @@ impl Screen {
 
         let info_window = BackgroundContainer::new(
             CompoundGraphic::from_graphics(vec![
-                Graphic::rect(Rgba::new(0, 0, 0, 240), [500, 300], [0, 0]),
+                Graphic::rect(Rgba::new(44, 28, 15, 236), [500, 300], [0, 0]),
                 // Note: a way to tell it to keep the height of this one piece constant and
                 // unstreched would be nice, I suppose we could just break this out into a
                 // column and use Length::Units
                 Graphic::image(imgs.banner_gradient_bottom, [500, 50], [0, 300])
-                    .color(Rgba::new(0, 0, 0, 240)),
+                    .color(Rgba::new(44, 28, 15, 236)),
             ])
             .height(Length::Shrink),
             Text::new(intro_text).size(fonts.cyri.scale(18)),
@@ -128,9 +130,15 @@ impl Screen {
             .into();
 
         let central_content = if let Some(error) = error {
+            // Error lines scroll inside the panel so long messages fit on a
+            // phone screen without running off the edge.
+            let error_text = Scrollable::new(&mut self.error_scroll)
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .push(Text::new(error).width(Length::Fill).size(fonts.cyri.scale(18)));
             Container::new(
                 Column::with_children(vec![
-                    Container::new(Text::new(error)).height(Length::Fill).into(),
+                    Container::new(error_text).height(Length::Fill).width(Length::Fill).into(),
                     Container::new(neat_button(
                         &mut self.error_okay_button,
                         i18n.get_msg("common-okay"),
@@ -139,7 +147,7 @@ impl Screen {
                         Some(Message::CloseError),
                     ))
                     .width(Length::Fill)
-                    .height(Length::Units(30))
+                    .height(Length::Units(44))
                     .center_x()
                     .into(),
                 ])
@@ -153,8 +161,10 @@ impl Screen {
                     crate::ui::brand::BRONZE_FRAME,
                 ),
             )
-            .width(Length::Units(400))
-            .height(Length::Units(180))
+            .width(Length::Fill)
+            .max_width(420)
+            .height(Length::Fill)
+            .max_height(320)
             .padding(20)
             .into()
         } else {
@@ -178,11 +188,20 @@ impl Screen {
             }
         };
 
-        let central_column = Container::new(central_content)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .center_x()
-            .center_y();
+        // Keep the login fields near the top and scrollable so the on-screen
+        // keyboard at the bottom of the phone screen never covers them.
+        let central_column = Container::new(
+            Scrollable::new(&mut self.central_scroll)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_items(Align::Center)
+                .push(Container::new(central_content).width(Length::Fill).center_x()),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .center_x()
+        .align_y(Align::Start)
+        .padding(iced::Padding { top: 12, bottom: 12, ..iced::Padding::new(0) });
 
         let v_logo = Container::new(Image::new(imgs.v_logo).fix_aspect_ratio())
             .padding(3)
@@ -323,6 +342,7 @@ impl LanguageSelectBanner {
 pub struct LoginBanner {
     pub server: text_input::State,
 
+    sign_in_button: button::State,
     multiplayer_button: button::State,
     #[cfg(feature = "singleplayer")]
     singleplayer_button: button::State,
@@ -399,6 +419,19 @@ impl LoginBanner {
             .spacing(5)
             .into(),
             Space::new(Length::Fill, Length::Units(8)).into(),
+            // Big Sign in button: enters the server written in the field above.
+            Container::new(neat_button(
+                &mut self.sign_in_button,
+                std::borrow::Cow::Borrowed("Sign in"),
+                FILL_FRAC_TWO,
+                button_style,
+                Some(Message::Multiplayer),
+            ))
+            .width(Length::Fill)
+            .max_width(240)
+            .height(Length::Units(56))
+            .center_x()
+            .into(),
             Column::with_children(vec![
                 neat_button(
                     &mut self.multiplayer_button,
@@ -417,7 +450,7 @@ impl LoginBanner {
                 ),
             ])
             .max_width(170)
-            .height(Length::Units(200))
+            .height(Length::Shrink)
             .spacing(8)
             .into(),
         ])
@@ -425,8 +458,9 @@ impl LoginBanner {
         .align_items(Align::Center);
 
         Container::new(banner_content)
-            .height(Length::Fill)
-            .center_y()
+            .width(Length::Fill)
+            .height(Length::Shrink)
+            .align_y(Align::Start)
             .into()
     }
 }

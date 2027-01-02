@@ -1,0 +1,12 @@
+[
+    (1.0, All([
+        Lottery([
+            (1.0, MultiDrop(Item("common.items.ocean.drops.jellyfish_gel"), 1, 2)),
+            (0.0, Nothing),
+        ]),
+        Lottery([
+            (0.25, MultiDrop(Item("common.items.ocean.dive_finds.siren_pearl"), 1, 1)),
+            (0.75, Nothing),
+        ]),
+    ])),
+]

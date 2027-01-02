@@ -1,0 +1,4 @@
+[
+    (1.0, MultiDrop(Item("common.items.crafting_ing.animal_misc.colossus_heart"), 1, 1)),
+    (1.0, MultiDrop(Item("common.items.mineral.gem.emerald"), 2, 4)),
+]

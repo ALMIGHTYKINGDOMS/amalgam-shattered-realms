@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Tyrant Ember",
+    legacy_description: "A hot ember that never cools, torn from the Magma Tyrant.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)

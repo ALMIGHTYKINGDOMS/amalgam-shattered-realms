@@ -121,6 +121,157 @@ pub enum SfxEvent {
     SurvivalHarvest,
     SurvivalCookingLoop,
     SurvivalCookingFinish,
+    OceanBossKrakenRoar,
+    OceanBossKrakenSplash,
+    OceanBossKrakenDeath,
+    OceanBossLeviathanRoar,
+    OceanBossLeviathanSplash,
+    OceanBossLeviathanDeath,
+    OceanBossMegalodonRoar,
+    OceanBossMegalodonSplash,
+    OceanBossMegalodonDeath,
+    OceanLifeFishSwim,
+    OceanLifeFishFlee,
+    OceanLifeFishScatter,
+    OceanLifeJellyDrift,
+    OceanLifeJellySting,
+    OceanLifeWhaleCall,
+    OceanLifeWhaleSurface,
+    OceanLifeBirdCry,
+    OceanLifeKelpSway,
+    OceanLifeCoralBubble,
+    OceanLifeWorkerWork,
+    OceanLifeMarketCoin,
+    OceanLifeDockCreak,
+    OceanLifeSilverHerringSwim,
+    OceanLifeSilverHerringTurn,
+    OceanLifeSilverHerringDeath,
+    OceanLifeSilverHerringAttack,
+    OceanLifeEmeraldPerchSwim,
+    OceanLifeEmeraldPerchTurn,
+    OceanLifeEmeraldPerchDeath,
+    OceanLifeEmeraldPerchAttack,
+    OceanLifeClownReefFishSwim,
+    OceanLifeClownReefFishTurn,
+    OceanLifeClownReefFishDeath,
+    OceanLifeClownReefFishAttack,
+    OceanLifeParrotWrasseSwim,
+    OceanLifeParrotWrasseTurn,
+    OceanLifeParrotWrasseDeath,
+    OceanLifeParrotWrasseAttack,
+    OceanLifeLanternAnglerSwim,
+    OceanLifeLanternAnglerTurn,
+    OceanLifeLanternAnglerDeath,
+    OceanLifeLanternAnglerAttack,
+    OceanLifePaleGulperSwim,
+    OceanLifePaleGulperTurn,
+    OceanLifePaleGulperDeath,
+    OceanLifePaleGulperAttack,
+    OceanLifeIceCodSwim,
+    OceanLifeIceCodTurn,
+    OceanLifeIceCodDeath,
+    OceanLifeIceCodAttack,
+    OceanLifeFrostCapelinSwim,
+    OceanLifeFrostCapelinTurn,
+    OceanLifeFrostCapelinDeath,
+    OceanLifeFrostCapelinAttack,
+    OceanLifeGiantKelpSwim,
+    OceanLifeGiantKelpTurn,
+    OceanLifeGiantKelpDeath,
+    OceanLifeBullKelpSwim,
+    OceanLifeBullKelpTurn,
+    OceanLifeBullKelpDeath,
+    OceanLifeSeaGrassSwim,
+    OceanLifeSeaGrassTurn,
+    OceanLifeSeaGrassDeath,
+    OceanLifeBrainCoralSwim,
+    OceanLifeBrainCoralTurn,
+    OceanLifeBrainCoralDeath,
+    OceanLifeTubeCoralSwim,
+    OceanLifeTubeCoralTurn,
+    OceanLifeTubeCoralDeath,
+    OceanLifeFanCoralSwim,
+    OceanLifeFanCoralTurn,
+    OceanLifeFanCoralDeath,
+    OceanLifeSeaAnemoneSwim,
+    OceanLifeSeaAnemoneTurn,
+    OceanLifeSeaAnemoneDeath,
+    OceanLifeBarrelSpongeSwim,
+    OceanLifeBarrelSpongeTurn,
+    OceanLifeBarrelSpongeDeath,
+    OceanLifeSeaUrchinSwim,
+    OceanLifeSeaUrchinTurn,
+    OceanLifeSeaUrchinDeath,
+    OceanLifeStarfishSwim,
+    OceanLifeStarfishTurn,
+    OceanLifeStarfishDeath,
+    OceanLifeMoonJellyfishSwim,
+    OceanLifeMoonJellyfishTurn,
+    OceanLifeMoonJellyfishDeath,
+    OceanLifeMoonJellyfishAttack,
+    OceanLifeLanternJellyfishSwim,
+    OceanLifeLanternJellyfishTurn,
+    OceanLifeLanternJellyfishDeath,
+    OceanLifeLanternJellyfishAttack,
+    OceanLifeGreyWhaleSwim,
+    OceanLifeGreyWhaleTurn,
+    OceanLifeGreyWhaleDeath,
+    OceanLifeGreyWhaleAttack,
+    OceanLifeHumpbackSingerSwim,
+    OceanLifeHumpbackSingerTurn,
+    OceanLifeHumpbackSingerDeath,
+    OceanLifeHumpbackSingerAttack,
+    OceanLifeGullSwim,
+    OceanLifeGullTurn,
+    OceanLifeGullDeath,
+    OceanLifeGullAttack,
+    OceanLifeTernSwim,
+    OceanLifeTernTurn,
+    OceanLifeTernDeath,
+    OceanLifeTernAttack,
+    OceanLifeVentWormSwim,
+    OceanLifeVentWormTurn,
+    OceanLifeVentWormDeath,
+    OceanLifeBlindFishSwim,
+    OceanLifeBlindFishTurn,
+    OceanLifeBlindFishDeath,
+    OceanLifeBlindFishAttack,
+    OceanLifeAbyssStalkerSwim,
+    OceanLifeAbyssStalkerTurn,
+    OceanLifeAbyssStalkerDeath,
+    OceanLifeAbyssStalkerAttack,
+    OceanLifeEmberKoiSwim,
+    OceanLifeEmberKoiTurn,
+    OceanLifeEmberKoiDeath,
+    OceanLifeEmberKoiAttack,
+    OceanLifeFrostWhaleFrySwim,
+    OceanLifeFrostWhaleFryTurn,
+    OceanLifeFrostWhaleFryDeath,
+    OceanLifeFrostWhaleFryAttack,
+    OceanLifeAbyssKingSwim,
+    OceanLifeAbyssKingTurn,
+    OceanLifeAbyssKingDeath,
+    OceanLifeAbyssKingAttack,
+    OceanLifeTideOracleSwim,
+    OceanLifeTideOracleTurn,
+    OceanLifeTideOracleDeath,
+    OceanLifeTideOracleAttack,
+    NavyCreakWood,
+    NavySailFlap,
+    NavyCannonFire,
+    NavyHullHit,
+    NavyWaterLapping,
+    NavyCrewShout,
+    NavySeaSerpentRoar,
+    NavyMermaidSong,
+    NavyGhostShipBell,
+    NavyPirateKingTheme,
+    SkyLifeWhaleCall,
+    SkyLifeDrifterHum,
+    SkyLifeSkylarkFlock,
+    SkyLifePredatorCry,
+    ThemeAshenColossus,
+    ThemeStarfallHerald,
     Birdcall,
     Owl,
     Cricket1,
@@ -130,6 +281,27 @@ pub enum SfxEvent {
     Bees,
     RunningWaterSlow,
     Lavapool,
+    /// Themed cave ambient loops, played at cave wall blocks in 3D.
+    CaveMoss,
+    CaveCrystal,
+    CaveFungal,
+    CaveIce,
+    CaveLava,
+    CaveAbyss,
+    /// Drip and echo sets for each cave theme, plus the wind on the sky islands.
+    CaveMossDrip,
+    CaveMossEcho,
+    CaveCrystalDrip,
+    CaveCrystalEcho,
+    CaveFungalDrip,
+    CaveFungalEcho,
+    CaveIceDrip,
+    CaveIceEcho,
+    CaveLavaDrip,
+    CaveLavaEcho,
+    CaveAbyssDrip,
+    CaveAbyssEcho,
+    SkyWind,
     Idle,
     Swim,
     SplashSmall,
@@ -205,6 +377,7 @@ pub enum SfxEvent {
     GroundDig,
     PortalActivated,
     TeleportedByPortal,
+    PortalHum,
     FromTheAshes,
     SurpriseEgg,
     Transformation,
@@ -264,12 +437,30 @@ pub enum VoiceKind {
     MobReptile,
     MobSongbird,
     MobWyvern,
+    MobDragon,
+    MobWyrm,
+    MobElderDragon,
+    MobTroll,
+    MobGriffin,
+    MobHydra,
+    MobPhoenix,
+    MobTitan,
+    MobSkyWhale,
+    MobSkyDrifter,
+    MobSkySkylark,
+    MobSkyPredator,
+    MobLeviathan,
+    MobAshenColossus,
+    MobStarfallHerald,
+    MobOceanLife,
+    MobHearthwakeBoss,
+    MobMossboundColossus,
+    MobRimewarden,
+    MobMagmaTyrant,
 }
 
-fn overworld_voice(body: &Body) -> Option<VoiceKind> {
-    let id = common::overworld_art::mob_id_for_body(body)?;
-    let entry = common::overworld_art::resolve_mob_art(id)?;
-    Some(match entry.sound_family.as_str() {
+fn voice_for_family(family: &str) -> Option<VoiceKind> {
+    Some(match family {
         "beast" => VoiceKind::MobBeast,
         "chitin" => VoiceKind::MobChitin,
         "crab" => VoiceKind::MobCrab,
@@ -281,14 +472,56 @@ fn overworld_voice(body: &Body) -> Option<VoiceKind> {
         "reptile" => VoiceKind::MobReptile,
         "songbird" => VoiceKind::MobSongbird,
         "wyvern" => VoiceKind::MobWyvern,
+        "dragon" => VoiceKind::MobDragon,
+        "wyrm" => VoiceKind::MobWyrm,
+        "elder_dragon" => VoiceKind::MobElderDragon,
+        "troll" => VoiceKind::MobTroll,
+        "griffin" => VoiceKind::MobGriffin,
+        "hydra" => VoiceKind::MobHydra,
+        "phoenix" => VoiceKind::MobPhoenix,
+        "titan" => VoiceKind::MobTitan,
+        "skywhale" => VoiceKind::MobSkyWhale,
+        "skydrifter" => VoiceKind::MobSkyDrifter,
+        "skyskylark" => VoiceKind::MobSkySkylark,
+        "skypredator" => VoiceKind::MobSkyPredator,
+        "leviathan" => VoiceKind::MobLeviathan,
+        "ashen_colossus" => VoiceKind::MobAshenColossus,
+        "starfall_herald" => VoiceKind::MobStarfallHerald,
+        "ocean_life" => VoiceKind::MobOceanLife,
+        "hearthwake_boss" => VoiceKind::MobHearthwakeBoss,
+        "mossboundcolossus" => VoiceKind::MobMossboundColossus,
+        "rimewardenboss" => VoiceKind::MobRimewarden,
+        "magmatyrantboss" => VoiceKind::MobMagmaTyrant,
         _ => return None,
     })
 }
 
-fn body_to_voice(body: &Body) -> Option<VoiceKind> {
-    if let Some(voice) = overworld_voice(body) {
+fn overworld_voice(body: &Body) -> Option<VoiceKind> {
+    let id = common::overworld_art::mob_id_for_body(body)?;
+    let entry = common::overworld_art::resolve_mob_art(id)?;
+    voice_for_family(&entry.sound_family)
+}
+
+/// Pick the voice for an utterance. The entity art id wins over the body
+/// fallback, so mythic beasts that share a body still use their own voice.
+fn overworld_voice_for(art: Option<&str>, body: &Body) -> Option<VoiceKind> {
+    if let Some(art) = art
+        && let Some(entry) = common::overworld_art::resolve_mob_art(art)
+        && let Some(voice) = voice_for_family(&entry.sound_family)
+    {
         return Some(voice);
     }
+    overworld_voice(body)
+}
+
+fn body_to_voice_with_art(art: Option<&str>, body: &Body) -> Option<VoiceKind> {
+    if let Some(voice) = overworld_voice_for(art, body) {
+        return Some(voice);
+    }
+    body_to_voice_when_no_overworld(body)
+}
+
+fn body_to_voice_when_no_overworld(body: &Body) -> Option<VoiceKind> {
 
     Some(match body {
         Body::Humanoid(body) => match &body.body_type {
@@ -562,6 +795,23 @@ impl SfxMgr {
             return;
         }
         match outcome {
+            Outcome::OceanBossSfx { pos, sound } => {
+                let event = match sound.rsplit('.').next().unwrap_or("") {
+                    "kraken_roar" => Some(SfxEvent::OceanBossKrakenRoar),
+                    "kraken_splash" => Some(SfxEvent::OceanBossKrakenSplash),
+                    "kraken_death" => Some(SfxEvent::OceanBossKrakenDeath),
+                    "leviathan_call" => Some(SfxEvent::OceanBossLeviathanRoar),
+                    "leviathan_wake" => Some(SfxEvent::OceanBossLeviathanSplash),
+                    "leviathan_death" => Some(SfxEvent::OceanBossLeviathanDeath),
+                    "megalodon_roar" => Some(SfxEvent::OceanBossMegalodonRoar),
+                    "megalodon_bite" => Some(SfxEvent::OceanBossMegalodonSplash),
+                    "megalodon_death" => Some(SfxEvent::OceanBossMegalodonDeath),
+                    _ => None,
+                };
+                if let Some(event) = event {
+                    audio.emit_sfx(triggers.0.get_key_value(&event), *pos, Some(2.4), SfxTag::Combat);
+                }
+            }
             Outcome::SurvivalSfx { pos, kind } => {
                 let event = match kind {
                     SurvivalSfxKind::Plant => SfxEvent::SurvivalPlant,
@@ -715,6 +965,10 @@ impl SfxMgr {
             Outcome::TeleportedByPortal { pos, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::TeleportedByPortal);
                 audio.emit_sfx(sfx_trigger_item, *pos, Some(2.0), SfxTag::Interaction);
+            },
+            Outcome::PortalHum { pos, .. } => {
+                let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::PortalHum);
+                audio.emit_sfx(sfx_trigger_item, *pos, Some(0.7), SfxTag::Interaction);
             },
             Outcome::IceSpikes { pos, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::IceSpikes);
@@ -1126,8 +1380,8 @@ impl SfxMgr {
                     audio.emit_sfx(sfx_trigger_item, *pos, Some(1.5), SfxTag::Combat);
                 },
             },
-            Outcome::Utterance { pos, kind, body } => {
-                if let Some(voice) = body_to_voice(body) {
+            Outcome::Utterance { pos, kind, body, art } => {
+                if let Some(voice) = body_to_voice_with_art(art.as_deref(), body) {
                     let sfx_trigger_item =
                         triggers.0.get_key_value(&SfxEvent::Utterance(*kind, voice));
                     if let Some(sfx_trigger_item) = sfx_trigger_item {

@@ -5,8 +5,7 @@ use crate::{
     bosses::RealmMobDef,
     comp::inventory::item::tool::ToolKind,
     realm_content::{
-        RealmMobRank, RealmOreDef, RealmWeaponDef, REALM_CONTENT_DROPS, REALM_MOB_RANKS, REALM_ORES,
-        REALM_WEAPONS, realm_mob_rank,
+        RealmMobRank, RealmOreDef, RealmWeaponDef, REALM_ORES, realm_mob_rank,
     },
 };
 use common_i18n::Content;
@@ -478,7 +477,10 @@ pub fn ranged_types_for_realm(realm: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bosses::REALMS;
+    use crate::{
+        bosses::REALMS,
+        realm_content::{REALM_CONTENT_DROPS, REALM_MOB_RANKS, REALM_WEAPONS},
+    };
 
     #[test]
     fn group_call_pulls_nearby_members() {

@@ -53,6 +53,38 @@ use strum::{EnumIter, IntoEnumIterator};
 use vek::*;
 const ART_SIZE: [f64; 2] = [320.0, 320.0];
 
+/// Map the live race appearance (falling back to the live body) to a portrait asset.
+fn character_portrait(
+    imgs: &Imgs,
+    race: Option<&comp::Race>,
+    body: &Body,
+) -> conrod_core::image::Id {
+    use comp::body::humanoid::{BodyType, Species};
+    let from_race = race
+        .and_then(|race| race.def())
+        .and_then(|def| Some((def.appearance.species()?, def.appearance.body_type()?)));
+    let (species, body_type) = from_race
+        .or_else(|| match body {
+            Body::Humanoid(body) => Some((body.species, body.body_type)),
+            _ => None,
+        })
+        .unwrap_or((Species::Human, BodyType::Male));
+    match (species, body_type) {
+        (Species::Human, BodyType::Male) => imgs.portrait_human_m,
+        (Species::Human, BodyType::Female) => imgs.portrait_human_f,
+        (Species::Orc, BodyType::Male) => imgs.portrait_orc_m,
+        (Species::Orc, BodyType::Female) => imgs.portrait_orc_f,
+        (Species::Dwarf, BodyType::Male) => imgs.portrait_dwarf_m,
+        (Species::Dwarf, BodyType::Female) => imgs.portrait_dwarf_f,
+        (Species::Draugr, BodyType::Male) => imgs.portrait_draugr_m,
+        (Species::Draugr, BodyType::Female) => imgs.portrait_draugr_f,
+        (Species::Elf, BodyType::Male) => imgs.portrait_elf_m,
+        (Species::Elf, BodyType::Female) => imgs.portrait_elf_f,
+        (Species::Danari, BodyType::Male) => imgs.portrait_danari_m,
+        (Species::Danari, BodyType::Female) => imgs.portrait_danari_f,
+    }
+}
+
 widget_ids! {
     pub struct Ids {
         frame,
@@ -163,6 +195,8 @@ widget_ids! {
         spellbook_art,
         sb_page_left_align,
         sb_page_right_align,
+        bestiary_left,
+        bestiary_right,
         spellbook_skills_bg,
         ability_page_left,
         ability_page_right,
@@ -176,6 +210,8 @@ widget_ids! {
         // Stats
         stat_names[],
         stat_values[],
+        portrait_frame,
+        portrait_img,
         class_passives,
         race_passives,
         outfit_text,
@@ -216,6 +252,7 @@ pub struct Diary<'a> {
     buffs: Option<&'a Buffs>,
     class_path: Option<&'a comp::ClassPath>,
     race: Option<&'a comp::Race>,
+    creation: Option<&'a comp::CharacterCreation>,
     outfit: Option<&'a comp::Outfit>,
     tech_era: Option<&'a comp::TechEra>,
 
@@ -272,6 +309,7 @@ impl<'a> Diary<'a> {
         buffs: Option<&'a Buffs>,
         class_path: Option<&'a comp::ClassPath>,
         race: Option<&'a comp::Race>,
+        creation: Option<&'a comp::CharacterCreation>,
         outfit: Option<&'a comp::Outfit>,
         tech_era: Option<&'a comp::TechEra>,
     ) -> Self {
@@ -304,6 +342,7 @@ impl<'a> Diary<'a> {
             buffs,
             class_path,
             race,
+            creation,
             outfit,
             tech_era,
             common: widget::CommonBuilder::default(),
@@ -334,6 +373,7 @@ pub enum DiarySection {
     AbilitySelection,
     Character,
     Recipes,
+    Bestiary,
 }
 
 impl DiarySection {
@@ -343,8 +383,49 @@ impl DiarySection {
             DiarySection::AbilitySelection => "hud-diary-sections-abilities-title",
             DiarySection::Character => "hud-diary-sections-character-title",
             DiarySection::Recipes => "hud-diary-sections-recipes-title",
+            DiarySection::Bestiary => "hud-diary-sections-bestiary-title",
         }
     }
+}
+
+/// Build the bestiary entries from the live game definition tables.
+fn bestiary_lines() -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push("== MYTHIC BEASTS ==".to_string());
+    for b in common::mythic_beasts::MYTHIC_BEASTS {
+        let lair = b.lair.map(|l| format!("{l:?}")).unwrap_or_else(|| "none".into());
+        lines.push(format!("{} ({})", b.name, b.biome));
+        lines.push(format!("  lair: {lair}"));
+    }
+    lines.push("== OCEAN BOSSES ==".to_string());
+    for b in common::ocean_bosses::all_bosses() {
+        lines.push(format!(
+            "{} ({} hp, {} dmg)",
+            b.name,
+            b.health as i64,
+            b.damage as i64
+        ));
+    }
+    lines.push("== SECRET BOSSES ==".to_string());
+    for b in common::mythic_beasts::SECRET_BOSSES {
+        lines.push(format!("{} (level {}+)", b.name, b.min_player_level));
+    }
+    lines.push("== DRAGON LAIRS ==".to_string());
+    for d in common::mythic_beasts::DRAGON_LAIR_VARIANTS {
+        lines.push(format!(
+            "{:?} lair (level {}+)",
+            d.variant, d.min_level
+        ));
+    }
+    lines.push("== NAVY ==".to_string());
+    for name in ["Mermaid", "Sea Serpent", "Ghost Ship", "Pirate King"] {
+        lines.push(name.to_string());
+    }
+    lines.push("== OCEAN LIFE ==".to_string());
+    for life in common::ocean_life::all_life() {
+        lines.push(format!("{} ({})", life.name, life.kind));
+    }
+    lines
 }
 
 // Represents the SkillGroupKind items
@@ -437,16 +518,14 @@ impl Widget for Diary<'_> {
         //Animation timer Frame
         let frame_ani = (self.pulse * 4.0/* speed factor */).cos() * 0.5 + 0.8;
 
-        Image::new(self.imgs.diary_bg)
+        Image::new(self.imgs.panel_wood_wide)
             .w_h(1202.0, 886.0)
             .mid_top_with_margin_on(ui.window, 5.0)
-            .color(Some(UI_MAIN))
+            .color(None)
             .set(state.ids.bg, ui);
 
-        Image::new(self.imgs.diary_frame)
-            .w_h(1202.0, 886.0)
+        Rectangle::fill_with([1202.0, 886.0], color::TRANSPARENT)
             .middle_of(state.ids.bg)
-            .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Icon
@@ -507,6 +586,7 @@ impl Widget for Diary<'_> {
                     DiarySection::SkillTrees => self.imgs.skilltree_ico,
                     DiarySection::Character => self.imgs.stats_ico,
                     DiarySection::Recipes => self.imgs.crafting_ico,
+                    DiarySection::Bestiary => self.imgs.spellbook_ico,
                 };
 
                 if i == 0 {
@@ -1193,8 +1273,20 @@ impl Widget for Diary<'_> {
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
-                // Race, stat modifiers and racial passive, so the player can see
-                // exactly what the race adds to their stats.
+                // Character card: live portrait from the race appearance (or body)
+                // in a stone-and-gold frame.
+                Image::new(self.imgs.panel_stone)
+                    .w_h(178.0, 178.0)
+                    .top_left_with_margins_on(state.ids.spellbook_art, 20.0, 16.0)
+                    .color(None)
+                    .set(state.ids.portrait_frame, ui);
+                Image::new(character_portrait(self.imgs, self.race, self.body))
+                    .w_h(148.0, 148.0)
+                    .middle_of(state.ids.portrait_frame)
+                    .set(state.ids.portrait_img, ui);
+
+                // Race, origin, stat modifiers and racial passive, so the player
+                // can see exactly what the race adds to their stats.
                 {
                     let mut text = String::new();
                     if let Some(race) = self.race {
@@ -1204,8 +1296,8 @@ impl Widget for Diary<'_> {
                                 .map(|c| c.name.as_str())
                                 .unwrap_or("default");
                             text.push_str(&format!(
-                                "Race: {} ({})\n{}\n",
-                                def.name, color, def.description
+                                "Race: {} ({})\nOrigin: {}\n{}\n",
+                                def.name, color, def.origin, def.description
                             ));
                             for (label, value) in [
                                 ("Max Health", def.modifiers.health),
@@ -1236,6 +1328,26 @@ impl Widget for Diary<'_> {
                     } else {
                         text.push_str("No race chosen yet.");
                     }
+                    if let Some(creation) = self.creation {
+                        if let Some(origin) = creation.origin() {
+                            text.push_str(&format!(
+                                "\nOrigin: {} - Power: {} | Drawback: {}",
+                                origin.name, origin.power_name, origin.drawback_name
+                            ));
+                        }
+                        if let Some(sign) = creation.birth_sign() {
+                            text.push_str(&format!("\nBirth sign: {} - {}", sign.name, sign.perk));
+                        }
+                        if let Some(god) = creation.patron_god() {
+                            text.push_str(&format!(
+                                "\nPatron god: {} - {}",
+                                god.name, god.blessing_name
+                            ));
+                        }
+                        if let Some(flaw) = creation.flaw() {
+                            text.push_str(&format!("\nFlaw: {} - {}", flaw.name, flaw.drawback));
+                        }
+                    }
                     Text::new(&text)
                         .font_id(self.fonts.cyri.conrod_id)
                         .font_size(self.fonts.cyri.scale(15))
@@ -1251,7 +1363,37 @@ impl Widget for Diary<'_> {
                     let mut text = String::new();
                     if let Some(class_path) = self.class_path {
                         if let Some(def) = class_path.def() {
-                            text.push_str(&format!("Class: {}\n{}\n", def.name, def.description));
+                            text.push_str(&format!(
+                                "Class: {}\n{}\nResource: {} | Cost: {}\nEvolution: {}\nFantasy: {}\n",
+                                def.name, def.description, def.resource, def.cost, def.evolution, def.fantasy
+                            ));
+                            if !def.blessing.is_empty() {
+                                text.push_str(&format!("Blessing: {}\n", def.blessing));
+                            }
+                            if common::character_creation::is_sin_class(&def.id) {
+                                text.push_str("Sin rule: can only be bound or banished, never destroyed.\n");
+                            }
+                            let total_ranks: u32 =
+                                def.skills.iter().map(|s| s.ranks as u32).sum();
+                            let mut ranked = Vec::new();
+                            for skill in &def.skills {
+                                let rank = class_path.rank(&skill.id);
+                                if rank > 0 {
+                                    ranked.push(format!(
+                                        "{} {}/{}",
+                                        skill.name, rank, skill.ranks
+                                    ));
+                                }
+                            }
+                            let tree = if ranked.is_empty() {
+                                "none learned yet".to_string()
+                            } else {
+                                ranked.join(", ")
+                            };
+                            text.push_str(&format!(
+                                "Skill tree: {} / {} ranks ({})\n",
+                                class_path.spent_points, total_ranks, tree
+                            ));
                             for skill in def.passive_skills() {
                                 let rank = class_path.rank(&skill.id);
                                 let (stat_name, bonus) = match &skill.effect {
@@ -1423,7 +1565,7 @@ impl Widget for Diary<'_> {
                         .color(BLACK);
 
                     if i == 0 {
-                        txt = txt.top_left_with_margins_on(state.ids.spellbook_art, 20.0, 20.0);
+                        txt = txt.top_left_with_margins_on(state.ids.spellbook_art, 215.0, 20.0);
                     } else {
                         txt = txt.down_from(state.ids.stat_names[i - 1], 10.0);
                     };
@@ -1602,6 +1744,29 @@ impl Widget for Diary<'_> {
                     number.set(state.ids.stat_values[i], ui);
                 }
 
+                events
+            },
+            DiarySection::Bestiary => {
+                Image::new(self.imgs.book_bg)
+                    .w_h(299.0 * 4.0, 184.0 * 4.0)
+                    .mid_top_with_margin_on(state.ids.content_align, 4.0)
+                    .set(state.ids.spellbook_art, ui);
+                let lines = bestiary_lines();
+                let split = lines.len().div_ceil(2);
+                let left_text = lines[..split].join("\n");
+                let right_text = lines[split..].join("\n");
+                Text::new(&left_text)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(8))
+                    .color(BLACK)
+                    .top_left_with_margins_on(state.ids.spellbook_art, 28.0, 30.0)
+                    .set(state.ids.bestiary_left, ui);
+                Text::new(&right_text)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(8))
+                    .color(BLACK)
+                    .top_left_with_margins_on(state.ids.spellbook_art, 620.0, 30.0)
+                    .set(state.ids.bestiary_right, ui);
                 events
             },
             DiarySection::Recipes => {

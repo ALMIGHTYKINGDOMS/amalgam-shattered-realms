@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Drowned Guard Token",
+    legacy_description: "A corroded badge carried by a drowned guard.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Moderate,
+    tags: [],
+)

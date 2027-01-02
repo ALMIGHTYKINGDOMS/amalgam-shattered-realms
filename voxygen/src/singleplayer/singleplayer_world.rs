@@ -9,11 +9,29 @@ use serde::{Deserialize, Serialize};
 use server::{DEFAULT_WORLD_MAP, DEFAULT_WORLD_SEED, FileOpts, GenOpts};
 use tracing::error;
 
+/// World mode. More modes can be added later; the field is already saved in
+/// every world's `meta.ron` so old worlds load with the default.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum WorldMode {
+    #[default]
+    Survival,
+}
+
+impl WorldMode {
+    pub fn all() -> &'static [WorldMode] { &[WorldMode::Survival] }
+    pub fn label(self) -> &'static str {
+        match self {
+            WorldMode::Survival => "Survival",
+        }
+    }
+}
+
 pub struct SingleplayerWorld {
     pub name: String,
     pub gen_opts: Option<GenOpts>,
     pub day_length: f64,
     pub seed: u32,
+    pub mode: WorldMode,
     pub is_generated: bool,
     pub path: PathBuf,
     pub map_path: PathBuf,
@@ -112,6 +130,7 @@ fn migrate_old_singleplayer(from: &Path, to: &Path) {
             gen_opts,
             seed,
             day_length,
+            mode: WorldMode::default(),
             path: to.to_path_buf(),
             // Isn't persisted so doesn't matter what it's set to.
             is_generated: false,
@@ -234,6 +253,7 @@ impl SingleplayerWorlds {
             gen_opts: None,
             day_length: DAY_LENGTH_DEFAULT,
             seed: DEFAULT_WORLD_SEED,
+            mode: WorldMode::default(),
             is_generated: false,
             map_path: path.join("map.bin"),
             path,
@@ -258,13 +278,13 @@ mod version {
 
     use super::*;
 
-    pub type Current = V2;
+    pub type Current = V3;
 
     type LoadWorldFn<R> =
         fn(R, &Path) -> Result<SingleplayerWorld, (&'static str, ron::de::SpannedError)>;
     fn loaders<'a, R: std::io::Read + Clone>() -> &'a [LoadWorldFn<R>] {
         // Step [4]
-        &[load_raw::<V2, _>, load_raw::<V1, _>]
+        &[load_raw::<V3, _>, load_raw::<V2, _>, load_raw::<V1, _>]
     }
 
     #[derive(Deserialize, Serialize)]
@@ -286,6 +306,7 @@ mod version {
                 gen_opts: self.gen_opts,
                 seed: self.seed,
                 day_length: DAY_LENGTH_DEFAULT,
+                mode: WorldMode::default(),
                 is_generated,
                 path,
                 map_path,
@@ -325,6 +346,50 @@ mod version {
                 gen_opts: self.gen_opts,
                 seed: self.seed,
                 day_length: self.day_length,
+                mode: WorldMode::default(),
+                is_generated,
+                path,
+                map_path,
+            }
+        }
+    }
+
+    #[derive(Deserialize, Serialize)]
+    pub struct V3 {
+        #[serde(deserialize_with = "version::<_, 3>")]
+        version: u64,
+        name: String,
+        gen_opts: Option<GenOpts>,
+        seed: u32,
+        day_length: f64,
+        #[serde(default)]
+        mode: WorldMode,
+    }
+
+    impl V3 {
+        pub fn from_world(world: &SingleplayerWorld) -> Self {
+            V3 {
+                version: 3,
+                name: world.name.clone(),
+                gen_opts: world.gen_opts.clone(),
+                seed: world.seed,
+                day_length: world.day_length,
+                mode: world.mode,
+            }
+        }
+    }
+
+    impl ToWorld for V3 {
+        fn to_world(self, path: PathBuf) -> SingleplayerWorld {
+            let map_path = path.join("map.bin");
+            let is_generated = fs::metadata(&map_path).is_ok_and(|f| f.is_file());
+
+            SingleplayerWorld {
+                name: self.name,
+                gen_opts: self.gen_opts,
+                seed: self.seed,
+                day_length: self.day_length,
+                mode: self.mode,
                 is_generated,
                 path,
                 map_path,
@@ -372,5 +437,30 @@ mod version {
                     None
                 },
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn world_mode_defaults_for_old_meta_files() {
+        // A version 2 world (before the mode field) still loads and gets Survival.
+        let dir = std::env::temp_dir().join(format!("amalgam_world_test_{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let map_path = dir.join("map.bin");
+        let _ = fs::write(&map_path, b"");
+        let v2 = "(version:2,name:\"Old World\",gen_opts:None,seed:42,day_length:30.0)";
+        let world = version::try_load(std::io::Cursor::new(v2.as_bytes().to_vec()), &dir)
+            .expect("version 2 world should load");
+        assert_eq!(world.name, "Old World");
+        assert_eq!(world.mode, WorldMode::Survival);
+        assert_eq!(WorldMode::all(), &[WorldMode::Survival]);
+        // Writing and loading again keeps the mode (version 3).
+        write_world_meta(&world);
+        let loaded = load_map(&dir).expect("written world should load");
+        assert_eq!(loaded.mode, WorldMode::Survival);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

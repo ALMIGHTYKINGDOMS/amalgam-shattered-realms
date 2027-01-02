@@ -12,6 +12,7 @@ SpawnEntry (
                 (2, (1, 1, "common.entity.wild.aggressive.cactid")),                                
                 // Rare
                 (1, (1, 1, "common.entity.wild.peaceful.crawler_sand")),
+                (1, (1, 1, "common.entity.wild.aggressive.ember_phoenix")),
             ],
             spawn_mode: Land,
             day_period: [Morning, Noon, Evening],

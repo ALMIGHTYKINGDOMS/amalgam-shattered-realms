@@ -1,0 +1,12 @@
+#![enable(implicit_some)]
+(
+    name: Automatic,
+    body: RandomWith("piranha"),
+    alignment: Alignment(Wild),
+    loot: LootTable("common.loot_tables.ocean.river_fish_school"),
+    inventory: (
+        loadout: FromBody,
+    ),
+    scale: 0.7,
+    meta: [],
+)

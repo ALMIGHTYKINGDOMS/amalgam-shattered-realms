@@ -1,0 +1,9 @@
+ItemDef(
+    legacy_name: "Sea Serpent Fang",
+    legacy_description: "A curved fang from a deep-water serpent. It never dries.",
+    kind: Ingredient(
+        descriptor: "",
+    ),
+    quality: Epic,
+    tags: [],
+)
