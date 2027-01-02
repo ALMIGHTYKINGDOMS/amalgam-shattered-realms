@@ -118,6 +118,24 @@ impl SaveMigrator {
             .unwrap_or(FIRST_SAVE_VERSION)
     }
 
+    /// Version of a parsed save value, with a strict check of the header.
+    /// A missing version field means version 1. A version field that is not a
+    /// whole number of at least 1 is reported as a corrupt header instead of
+    /// being treated as an old save.
+    pub fn checked_version_of(value: &Value) -> Result<u32, SaveError> {
+        match value.get("version") {
+            None => Ok(FIRST_SAVE_VERSION),
+            Some(header) => match header.as_u64() {
+                Some(v) if v >= u64::from(FIRST_SAVE_VERSION) => {
+                    Ok(v.min(u64::from(u32::MAX)) as u32)
+                }
+                _ => Err(SaveError::Corrupt(format!(
+                    "bad save version header: {header}"
+                ))),
+            },
+        }
+    }
+
     /// Migrate a save value in place up to `target`. On error the value is
     /// left as it was (migrations run on a copy).
     pub fn migrate_value(&self, value: &Value) -> Result<Value, SaveError> {
@@ -178,7 +196,7 @@ impl SaveMigrator {
         if value.is_null() {
             return Err(SaveError::Corrupt("empty save".to_string()));
         }
-        let source_version = Self::version_of(&value);
+        let source_version = Self::checked_version_of(&value)?;
         let migrated = self.migrate_value(&value)?;
         let body = migrated.get("data").cloned().unwrap_or(Value::Null);
         let data: T = serde_json::from_value(body).map_err(|e| SaveError::Format(e.to_string()))?;
@@ -202,6 +220,7 @@ impl SaveMigrator {
         if value.is_null() {
             return Err(SaveError::Corrupt("empty save".to_string()));
         }
+        Self::checked_version_of(&value)?;
         let migrated = self.migrate_value(&value)?;
         serde_json::to_string_pretty(&migrated).map_err(|e| SaveError::Format(e.to_string()))
     }
@@ -225,7 +244,7 @@ impl SaveMigrator {
                 "empty save".to_string(),
             )));
         }
-        let from = Self::version_of(&value);
+        let from = Self::checked_version_of(&value).map_err(UpgradeError::Save)?;
         let migrated = self
             .migrate_value(&value)
             .map_err(UpgradeError::Save)?;
@@ -570,5 +589,141 @@ mod tests {
         let err = migrator.migrate_value(&save).unwrap_err().to_string();
         assert!(err.contains("nope"), "{err}");
         assert!(err.contains("version 1"), "{err}");
+    }
+
+    #[test]
+    fn truncated_save_file_is_refused_and_left_untouched() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("truncated");
+        // A save cut off in the middle of the data object.
+        let truncated = r#"{ "version": 3, "data": { "player_name": "Cut"#;
+        std::fs::write(&path, truncated).unwrap();
+        let err = migrator.upgrade_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Save(SaveError::Corrupt(_))), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), truncated);
+        assert!(!save_io::backup_path(&path).exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn truncated_save_with_good_backup_is_repaired_not_replaced_by_broken_data() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("truncated_backup");
+        let good = r#"{ "version": 3, "data": { "player_name": "Good", "schema": "amalgam", "coins": 11 } }"#;
+        std::fs::write(save_io::backup_path(&path), good).unwrap();
+        std::fs::write(&path, "{ \"version\": 3, \"data\": {").unwrap();
+        // A truncated main file is corrupt; this call must not write anything.
+        let err = migrator.upgrade_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Save(SaveError::Corrupt(_))), "{err}");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{ \"version\": 3, \"data\": {"
+        );
+        // Removing the broken main file lets the good backup be restored.
+        std::fs::remove_file(&path).unwrap();
+        let outcome = migrator.upgrade_file(&path).unwrap();
+        assert!(matches!(outcome, UpgradeOutcome::RepairedFromBackup { .. }));
+        let (loaded, source) = migrator
+            .load_json::<SaveData>(&std::fs::read_to_string(&path).unwrap())
+            .unwrap();
+        // The repaired file was migrated from version 3 up to the current one.
+        assert_eq!(source, CURRENT_SAVE_VERSION);
+        assert_eq!(loaded.player_name, "Good");
+        assert_eq!(loaded.coins, 11);
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn broken_save_never_overwrites_the_backup() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("broken_backup");
+        let good = r#"{ "player_name": "Keep", "gold": 2 }"#;
+        let backup = save_io::backup_path(&path);
+        std::fs::write(&backup, good).unwrap();
+        // Current main file is corrupt; upgrade_file must not write the backup
+        // over it or replace the backup with broken data.
+        std::fs::write(&path, "not json at all").unwrap();
+        assert!(migrator.upgrade_file(&path).is_err());
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), good);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "not json at all");
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn corrupt_version_header_is_refused_not_treated_as_version_one() {
+        let migrator = SaveMigrator::amalgam();
+        for header in [r#""three""#, "-1", "0", "null", "1.5", "[]"] {
+            let text = format!(
+                r#"{{ "version": {header}, "data": {{ "player_name": "Bad", "schema": "amalgam", "coins": 4 }} }}"#
+            );
+            let err = migrator.load_json::<SaveData>(&text).unwrap_err();
+            assert!(matches!(err, SaveError::Corrupt(_)), "header {header}: {err}");
+            assert!(migrator.migrate_text(&text).is_err(), "header {header}");
+            let path = temp_save(&format!("bad_header_{}", header.len()));
+            std::fs::write(&path, &text).unwrap();
+            let err = migrator.upgrade_file(&path).unwrap_err();
+            assert!(
+                matches!(err, UpgradeError::Save(SaveError::Corrupt(_))),
+                "header {header}: {err}"
+            );
+            // The file is left exactly as it was and no backup is made.
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+            assert!(!save_io::backup_path(&path).exists());
+            std::fs::remove_dir_all(path.parent().unwrap()).ok();
+        }
+    }
+
+    #[test]
+    fn missing_save_and_missing_backup_returns_error_and_creates_nothing() {
+        let migrator = SaveMigrator::amalgam();
+        let path = temp_save("missing_both");
+        let err = migrator.upgrade_file(&path).unwrap_err();
+        assert!(matches!(err, UpgradeError::Io(_)), "{err}");
+        assert!(err.to_string().contains("could not read save"), "{err}");
+        assert!(!path.exists(), "no new save file may be created");
+        assert!(!save_io::backup_path(&path).exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn versions_one_to_three_upgrade_files_to_version_four() {
+        let migrator = SaveMigrator::amalgam();
+        let cases = [
+            (1, r#"{ "player_name": "V1", "gold": 5 }"#),
+            (
+                2,
+                r#"{ "version": 2, "data": { "player_name": "V2", "schema": "amalgam", "gold": 6 } }"#,
+            ),
+            (
+                3,
+                r#"{ "version": 3, "data": { "player_name": "V3", "schema": "amalgam", "coins": 7, "content_revision": 2 } }"#,
+            ),
+        ];
+        for (from, text) in cases {
+            let path = temp_save(&format!("upgrade_v{from}"));
+            std::fs::write(&path, text).unwrap();
+            let outcome = migrator.upgrade_file(&path).unwrap();
+            assert_eq!(
+                outcome,
+                UpgradeOutcome::Migrated {
+                    from,
+                    to: CURRENT_SAVE_VERSION
+                }
+            );
+            // The backup keeps the old text exactly.
+            assert_eq!(
+                std::fs::read_to_string(save_io::backup_path(&path)).unwrap(),
+                text
+            );
+            let upgraded = std::fs::read_to_string(&path).unwrap();
+            let value: Value = serde_json::from_str(&upgraded).unwrap();
+            assert_eq!(value["version"], CURRENT_SAVE_VERSION);
+            let (loaded, source) = migrator.load_json::<SaveData>(&upgraded).unwrap();
+            assert_eq!(source, CURRENT_SAVE_VERSION);
+            assert_eq!(loaded.schema, "amalgam");
+            assert!(loaded.coins >= 5, "coins lost: {loaded:?}");
+            assert!(!loaded.player_name.is_empty());
+            std::fs::remove_dir_all(path.parent().unwrap()).ok();
+        }
     }
 }

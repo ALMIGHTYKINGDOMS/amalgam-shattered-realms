@@ -1913,4 +1913,62 @@ mod tests {
         drop(store);
         let _ = fs::remove_dir_all(&data_dir);
     }
+
+    #[test]
+    fn corrupt_manifest_is_restored_from_backup() {
+        let data_dir = temp_data_dir();
+        let store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let world_id = store.world_id();
+        let manifest_path = data_dir.join("terrain").join("world.ron");
+        assert!(manifest_path.is_file());
+        // Save a copy as the backup, as a real second save would do.
+        let backup_path = save_io::backup_path(&manifest_path);
+        fs::copy(&manifest_path, &backup_path).unwrap();
+        drop(store);
+        // Corrupt the main manifest.
+        fs::write(&manifest_path, "this is not a manifest {{{{").unwrap();
+        // Reopening restores the backup and keeps the world id.
+        let store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        assert_eq!(store.world_id(), world_id);
+        let repaired = fs::read_to_string(&manifest_path).unwrap();
+        assert!(repaired.contains("schema_version"), "{repaired}");
+        drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    #[should_panic(expected = "refusing to create a different world")]
+    fn corrupt_manifest_without_backup_refuses_to_start_a_new_world() {
+        let data_dir = temp_data_dir();
+        let store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        drop(store);
+        let manifest_path = data_dir.join("terrain").join("world.ron");
+        // Drop any backup made by the last save so only the corrupt main file
+        // is left.
+        let _ = fs::remove_file(save_io::backup_path(&manifest_path));
+        assert!(!save_io::backup_path(&manifest_path).exists());
+        fs::write(&manifest_path, "truncated manifest without an end").unwrap();
+        // No backup exists, so the invalid manifest must not be replaced by a
+        // fresh world.
+        let _store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    #[should_panic(expected = "only supports")]
+    fn newer_manifest_version_is_refused_and_left_untouched() {
+        let data_dir = temp_data_dir();
+        let store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        drop(store);
+        let manifest_path = data_dir.join("terrain").join("world.ron");
+        let text = fs::read_to_string(&manifest_path).unwrap();
+        let newer = text.replace(
+            &format!("schema_version: {MANIFEST_VERSION}"),
+            "schema_version: 99",
+        );
+        assert!(newer.contains("schema_version: 99"), "{newer}");
+        fs::write(&manifest_path, &newer).unwrap();
+        let _store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let _ = fs::remove_dir_all(&data_dir);
+    }
 }
