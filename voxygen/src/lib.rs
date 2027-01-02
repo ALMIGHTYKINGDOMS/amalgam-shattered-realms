@@ -21,6 +21,7 @@ pub mod early_loading;
 pub mod asset_packs;
 pub mod audio;
 pub mod device_report;
+pub mod memory_report;
 pub mod hud_layout;
 pub mod quality;
 pub mod cli;
@@ -84,7 +85,6 @@ pub struct GlobalState {
     pub clock: Clock,
     #[cfg(feature = "singleplayer")]
     pub singleplayer: SingleplayerState,
-    // TODO: redo this so that the watcher doesn't have to exist for reloading to occur
     pub i18n: LocalizationHandle,
     pub clipboard: ui::ice::Clipboard,
     /// Used to clear the shadow textures when entering a PlayState that doesn't

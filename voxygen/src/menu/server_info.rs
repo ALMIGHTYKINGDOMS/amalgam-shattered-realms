@@ -121,7 +121,7 @@ impl ServerInfoState {
                 )),
                 imgs: Imgs::load(&mut ui).expect("Failed to load images"),
                 fonts: Fonts::load(i18n.fonts(), &mut ui).expect("Impossible to load fonts"),
-                i18n: global_state.i18n,
+                i18n: global_state.i18n.clone(),
                 accept_button: Default::default(),
                 decline_button: Default::default(),
                 scrollable: Default::default(),

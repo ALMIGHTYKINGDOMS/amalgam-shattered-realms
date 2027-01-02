@@ -573,6 +573,63 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 **Not verified:** nothing here ran on a phone or emulator. The early loading font, the spinner, the atlas speed-up and the real cause on the Moto 5G still need the phone test.
 
+### 9.9 Round 4: phone memory report and memory cuts
+
+**Hard target:** total resident memory 2 GB or less on the old 4 GB phone class. High end phones keep the full settings.
+
+**Memory report in the run log** (`voxygen/src/memory_report.rs`, `run.rs`):
+- One line: `MEMORY REPORT [stage]: rss=X MiB (N bytes) | largest: ... | shadow_freed_total=X MiB in N chunks`.
+- Logged at the menu (`Title`), at world load (first `Session` frame) and after 10 minutes in a world. On Android the line also goes to `startup.log`; on desktop it goes to the normal info log.
+- Resident memory (RSS) comes from `/proc/self/statm` on Android/Linux and from `GetProcessMemoryInfo` working set on Windows (new `windows-sys 0.59` dependency, Windows only).
+- Named allocators, sorted by size (top 4 printed): terrain chunks, terrain shadow chunks, language banks, sound cache, decoded UI images, UI texture cache.
+
+**Measured numbers (release build, headless desktop, base pack assets only, 945 base sound files, no optional packs):**
+
+| Stage | Resident memory | Largest allocators |
+|---|---|---|
+| Test process baseline | 20.9 MiB | none loaded |
+| Menu proxy (English + localization list) | 52.9 MiB (55,476,224 bytes) | language banks 2.1 MiB |
+| World-load proxy (all 945 base sound files loaded through the bounded cache) | 74.5 MiB (78,073,856 bytes) | sound cache 16.7 MiB, language banks 2.1 MiB |
+| 10 minutes in a world | needs the phone | needs the phone |
+
+The headless proxy has no window, renderer, terrain meshes, GPU textures or world state. The real menu/world/10-minute numbers must come from the phone.
+
+**Cuts, before and after:**
+
+| Cut | Before | After | Saved |
+|---|---|---|---|
+| Unselected language banks | 56.0 MiB (36 installed languages kept in the global asset cache; 2x raw `.ftl` bytes estimate) | 2.1 MiB (chosen language only, 1 loaded; freed when dropped) | 53.9 MiB |
+| Sound cache (decoded SFX) | 351.0 MiB (945 base files decoded, unbounded) | 16.7 MiB kept (47 sounds in the 24 MiB LRU cap, 898 evictions) | 334.3 MiB |
+| Terrain shadow chunks far behind the player | Removed chunks kept as sun-shadow casters for the whole session (no distance cap) | Kept only within 8 chunks of the player focus (max 289 chunk positions, 17x17); the rest are freed with meshes and atlas refs; per-chunk bytes tracked | Real freed bytes are in the run-log report; needs the phone |
+| UI texture cache | `cache_map` and unique GPU textures unbounded | Max 48 unique GPU textures and 2048 total entries, least recently used evicted and freed; decoded UI image bytes tracked | Unique textures are counted by bytes; 48 512x512 RGBA textures = 48 MiB max |
+
+Notes on the cuts:
+- Language banks now load with `load_owned` instead of the global asset cache, so a language that is not chosen can be dropped and a switch does not keep the old language.
+- Streaming music is not kept in the sound cache. Sound bytes are tracked as decoded PCM plus a small overhead.
+- Terrain shadow chunks are pruned in `Terrain::maintain`; the test checks the 8-chunk range and the byte accounting.
+- The UI atlas allocator (`SimpleAtlasAllocator`) cannot free a single atlas slot, so evicting an atlas entry drops the map entry; unique textures are removed and freed. Atlas placements still count toward the 2048 entry cap.
+- Also fixed: the duplicate FTL key `hud-realm-mob-frostmere_yeti-name` in 43 locale `boss.ftl` files (second copy removed), so the client i18n tests pass.
+
+**4 GB phone ceiling:** `PHONE_4GB_WORLD_LOAD_CEILING_BYTES = 1024 * 1024 * 1024` (1 GiB, 1,073,741,824 bytes), set in `voxygen/src/memory_report.rs`.
+- The test `memory_report::tests::world_load_base_pack_memory_under_phone_ceiling` fails if RSS after the base-pack world-load proxy (English, localization scan and all 945 base sound files) goes above 1 GiB. Measured: 74.5 MiB, about 13.7x below the ceiling.
+- 1 GiB leaves room for the renderer, terrain and GPU textures on the phone while staying under the 2 GB total target. The headless test is a proxy; confirm the real world-load RSS on the phone.
+
+**Checks run (Round 4):**
+- `cargo test --release -p veloren-common-assets --lib`: 18 passed.
+- `cargo test --release -p veloren-client-i18n --lib`: 5 passed.
+- `python -m unittest scripts/android/test_asset_packs_manifest.py`: passed.
+- `cargo test --release -p veloren-voxygen --lib asset_packs::tests`: 11 passed.
+- `cargo test --release -p veloren-voxygen --lib memory_report::tests`: 5 passed.
+- `cargo test --release -p veloren-voxygen --lib audio::soundcache::tests`: 3 passed.
+- `cargo test --release -p veloren-voxygen --lib scene::terrain::memory_tests`: 1 passed.
+- `cargo test --release -p veloren-voxygen --lib ui::graphic::cache_cap_tests`: 1 passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (6 warnings in veloren-voxygen, no errors).
+
+**Still needs the phone:**
+- Build/install an APK with the Round 4 code (not published in this round), start to the menu, load a singleplayer world and stay 10 minutes, then read the three `MEMORY REPORT` lines (logcat or `files/userdata/amalgam/startup.log`).
+- Send the RSS numbers and the named largest allocators at each stage. Check that world load and 10 minutes stay at or under 2 GB total and under the 1 GiB world-load ceiling.
+- The real terrain shadow freed bytes, UI texture cache entries/bytes and base-pack start on the 4 GB phone can only come from the phone.
+
 ---
 
 ## 7. What is next
@@ -581,5 +638,6 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.
+5. Build an APK with the Round 4 memory report and cuts, then read the menu, world-load and 10-minute `MEMORY REPORT` lines on the phone.
 
 **Needs from David:** install the release APK on the phone and send back the boot log and newest game log, plus what works or fails with touch, sound and pause/resume. No answer is needed to continue other work.

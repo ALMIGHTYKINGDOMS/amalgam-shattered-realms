@@ -14,6 +14,8 @@ use hashbrown::{HashMap, hash_map::Entry};
 use image::{DynamicImage, RgbaImage};
 use slab::Slab;
 use std::{borrow::Cow, hash::Hash, sync::Arc};
+
+use crate::memory_report;
 use tracing::{error, warn};
 use vek::*;
 
@@ -61,6 +63,11 @@ pub enum Rotation {
 const ATLAS_CUTOFF_FRAC: f32 = 0.2;
 /// Multiplied by current window size
 const GRAPHIC_CACHE_RELATIVE_SIZE: u32 = 1;
+/// Maximum number of unique (non-atlas) GPU textures held in the UI texture
+/// cache before the least recently used one is evicted and freed.
+const MAX_CACHED_UNIQUE_TEXTURES: usize = 48;
+/// Maximum number of texture cache entries (including atlas placements).
+const MAX_TEXTURE_CACHE_ENTRIES: usize = 2048;
 
 #[derive(PartialEq, Eq, Hash, Copy, Clone, Debug)]
 pub struct Id(u32);
@@ -77,12 +84,20 @@ enum CachedDetails {
         valid: bool,
         // Where in the cache texture this is.
         aabr: Aabr<u16>,
+        // Estimated GPU bytes for this allocation.
+        bytes: usize,
+        // Last use sequence number for LRU eviction.
+        last_used: u64,
     },
     Texture {
         // Index of the (unique, non-atlas) texture this is cached in.
         index: usize,
         // Whether this texture is valid.
         valid: bool,
+        // Estimated GPU bytes for this texture.
+        bytes: usize,
+        // Last use sequence number for LRU eviction.
+        last_used: u64,
     },
 }
 
@@ -100,8 +115,9 @@ impl CachedDetails {
                 atlas_idx,
                 valid,
                 aabr,
+                ..
             } => (atlases[atlas_idx].1, valid, aabr),
-            CachedDetails::Texture { index, valid } => {
+            CachedDetails::Texture { index, valid, .. } => {
                 (index, valid, Aabr {
                     min: Vec2::zero(),
                     // NOTE (as cast): We don't accept images larger than u16::MAX (rejected in
@@ -115,6 +131,18 @@ impl CachedDetails {
         }
     }
 
+    fn last_used(&self) -> u64 {
+        match self {
+            Self::Atlas { last_used, .. } | Self::Texture { last_used, .. } => *last_used,
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        match self {
+            Self::Atlas { bytes, .. } | Self::Texture { bytes, .. } => *bytes,
+        }
+    }
+
     /// Invalidate this cache entry.
     fn invalidate(&mut self) {
         match self {
@@ -124,6 +152,12 @@ impl CachedDetails {
             Self::Texture { valid, .. } => {
                 *valid = false;
             },
+        }
+    }
+
+    fn set_last_used(&mut self, now: u64) {
+        match self {
+            Self::Atlas { last_used, .. } | Self::Texture { last_used, .. } => *last_used = now,
         }
     }
 
@@ -265,6 +299,10 @@ pub struct GraphicCache {
     /// the key. Other images are scaled as part of sampling them on the
     /// GPU.
     cache_map: HashMap<CacheKey, CachedDetails>,
+    /// Monotonic LRU clock for `cache_map`.
+    cache_clock: u64,
+    /// Tracked decoded CPU image bytes held in `graphic_map`.
+    graphic_image_bytes: usize,
 
     keyed_jobs: KeyedJobs<CacheKey, RgbaImage>,
 }
@@ -282,6 +320,8 @@ impl GraphicCache {
             atlases: vec![(atlas, tex_id)],
             textures,
             cache_map: HashMap::default(),
+            cache_clock: 0,
+            graphic_image_bytes: 0,
             keyed_jobs: KeyedJobs::new("IMAGE_PROCESSING"),
         }
     }
@@ -290,6 +330,10 @@ impl GraphicCache {
         let id = self.next_id;
         self.next_id = id.wrapping_add(1);
 
+        self.graphic_image_bytes = self
+            .graphic_image_bytes
+            .saturating_add(graphic_image_bytes(&graphic));
+        memory_report::ui_image_bytes_set(self.graphic_image_bytes);
         let id = Id(id);
         self.graphic_map.insert(id, graphic);
 
@@ -309,6 +353,12 @@ impl GraphicCache {
                 return;
             },
         };
+
+        self.graphic_image_bytes = self
+            .graphic_image_bytes
+            .saturating_add(graphic_image_bytes(new))
+            .saturating_sub(graphic_image_bytes(&old));
+        memory_report::ui_image_bytes_set(self.graphic_image_bytes);
 
         let old_requirements = TextureRequirements::from_graphic(&old);
         let new_requirements = TextureRequirements::from_graphic(new);
@@ -390,6 +440,7 @@ impl GraphicCache {
         let tex_id = textures.insert((tex, bind, UiUploadBatchId::default()));
         self.atlases = vec![(atlas, tex_id)];
         self.textures = textures;
+        memory_report::texture_cache_changed(0, 0);
     }
 
     /// Source rectangle should be from 0 to 1, and represents a bounding box
@@ -467,6 +518,7 @@ impl GraphicCache {
             atlases,
             cache_map,
             graphic_map,
+            cache_clock,
             ..
         } = self;
 
@@ -485,9 +537,30 @@ impl GraphicCache {
         let (key, texture_parameters) =
             requirements.to_key_and_tex_parameters(graphic_id, requested_dims_upright);
 
+        *cache_clock = cache_clock.wrapping_add(1);
+        let now = *cache_clock;
+        if !cache_map.contains_key(&key) {
+            while cache_map
+                .values()
+                .filter(|details| matches!(details, CachedDetails::Texture { .. }))
+                .count()
+                >= MAX_CACHED_UNIQUE_TEXTURES
+            {
+                if !evict_oldest_cache_entry(textures, cache_map, true) {
+                    break;
+                }
+            }
+            while cache_map.len() >= MAX_TEXTURE_CACHE_ENTRIES {
+                if !evict_oldest_cache_entry(textures, cache_map, false) {
+                    break;
+                }
+            }
+        }
+
         let details = match cache_map.entry(key) {
             Entry::Occupied(mut details) => {
                 let details = details.get_mut();
+                details.set_last_used(now);
                 let (idx, valid, aabr) = details.info(atlases, textures);
 
                 // Check if the cached version has been invalidated by replacing the underlying
@@ -559,10 +632,15 @@ impl GraphicCache {
             for (atlas_idx, &mut (ref mut atlas, texture_idx)) in atlases.iter_mut().enumerate() {
                 if let Some(rectangle) = atlas.allocate(image_dims_size2d) {
                     let aabr = aabr_from_alloc_rect(rectangle);
+                    let allocation_bytes = image_dims_size2d.width as usize
+                        * image_dims_size2d.height as usize
+                        * 4;
                     loc = Some(CachedDetails::Atlas {
                         atlas_idx,
                         valid: true,
                         aabr,
+                        bytes: allocation_bytes,
+                        last_used: now,
                     });
                     let &mut (ref texture, _, ref mut upload_batch) = &mut textures[texture_idx];
                     upload_image(renderer, texture, upload_batch, &image, aabr, gpu_premul);
@@ -575,20 +653,23 @@ impl GraphicCache {
                 // Create a new atlas
                 None => {
                     let (mut atlas, (tex, bind)) = create_atlas_texture(renderer);
-                    let aabr = atlas
-                        .allocate(image_dims_size2d)
-                        .map(aabr_from_alloc_rect)
-                        .unwrap();
+                    let allocation = atlas.allocate(image_dims_size2d).unwrap();
+                    let aabr = aabr_from_alloc_rect(allocation);
                     // NOTE: All mutations happen only after the texture creation succeeds!
                     let tex_idx = textures.insert((tex, bind, UiUploadBatchId::default()));
                     let atlas_idx = atlases.len();
                     atlases.push((atlas, tex_idx));
                     let &mut (ref texture, _, ref mut upload_batch) = &mut textures[tex_idx];
                     upload_image(renderer, texture, upload_batch, &image, aabr, gpu_premul);
+                    let allocation_bytes = image_dims_size2d.width as usize
+                        * image_dims_size2d.height as usize
+                        * 4;
                     CachedDetails::Atlas {
                         atlas_idx,
                         valid: true,
                         aabr,
+                        bytes: allocation_bytes,
+                        last_used: now,
                     }
                 },
             }
@@ -600,7 +681,15 @@ impl GraphicCache {
             // initiation succeeds! (completing the upload does not have any
             // failure cases afaik)
             let index = textures.insert((tex, bind, upload_batch));
-            CachedDetails::Texture { index, valid: true }
+            let allocation_bytes = image_dims_size2d.width as usize
+                * image_dims_size2d.height as usize
+                * 4;
+            CachedDetails::Texture {
+                index,
+                valid: true,
+                bytes: allocation_bytes,
+                last_used: now,
+            }
         };
 
         // Extract information from cache entry.
@@ -608,12 +697,57 @@ impl GraphicCache {
 
         // Insert into cached map
         details.insert(location);
+        memory_report::texture_cache_changed(
+            cache_map.len(),
+            cache_map.values().map(CachedDetails::bytes).sum(),
+        );
 
         Some((
             transformed_aabr_and_scale(aabr.map(|e| e as f64)),
             TexId(idx),
         ))
     }
+}
+
+/// Estimated decoded CPU bytes held by a graphic image.
+fn graphic_image_bytes(graphic: &Graphic) -> usize {
+    match graphic {
+        Graphic::Image(image, _) => {
+            (image.width() as usize)
+                .saturating_mul(image.height() as usize)
+                .saturating_mul(4)
+        },
+        _ => 0,
+    }
+}
+
+fn evict_oldest_cache_entry(
+    textures: &mut Slab<(Arc<Texture>, UiTextureBindGroup, UiUploadBatchId)>,
+    cache_map: &mut HashMap<CacheKey, CachedDetails>,
+    unique_textures_only: bool,
+) -> bool {
+    let Some(victim) = cache_map
+        .iter()
+        .filter(|(_, details)| {
+            !unique_textures_only || matches!(details, CachedDetails::Texture { .. })
+        })
+        .min_by_key(|(_, details)| details.last_used())
+        .map(|(key, _)| *key)
+    else {
+        return false;
+    };
+    let Some(details) = cache_map.remove(&victim) else {
+        return false;
+    };
+    if let CachedDetails::Texture { index, .. } = details {
+        textures.remove(index);
+    }
+    memory_report::texture_cache_evicted();
+    memory_report::texture_cache_changed(
+        cache_map.len(),
+        cache_map.values().map(CachedDetails::bytes).sum(),
+    );
+    true
 }
 
 /// Prepare the graphic into the form that will be uploaded to the GPU.
@@ -1086,5 +1220,46 @@ fn fraction_shortcircuit_blocks(image: &RgbaImage) -> Option<f32> {
         None
     } else {
         Some((num_translucent as f32 + num_opaque as f32) / num_chunks as f32)
+    }
+}
+
+#[cfg(test)]
+mod cache_cap_tests {
+    use super::*;
+
+    #[test]
+    fn lru_picks_oldest_used_entry() {
+        let mut map: HashMap<CacheKey, CachedDetails> = HashMap::default();
+        map.insert(
+            CacheKey {
+                graphic_id: Id(1),
+                size: None,
+            },
+            CachedDetails::Texture {
+                index: 0,
+                valid: true,
+                bytes: 100,
+                last_used: 10,
+            },
+        );
+        map.insert(
+            CacheKey {
+                graphic_id: Id(2),
+                size: None,
+            },
+            CachedDetails::Texture {
+                index: 1,
+                valid: true,
+                bytes: 200,
+                last_used: 5,
+            },
+        );
+        let victim = map
+            .iter()
+            .min_by_key(|(_, d)| d.last_used())
+            .map(|(k, _)| *k)
+            .unwrap();
+        assert_eq!(victim.graphic_id, Id(2));
+        assert_eq!(map.values().map(CachedDetails::bytes).sum::<usize>(), 300);
     }
 }

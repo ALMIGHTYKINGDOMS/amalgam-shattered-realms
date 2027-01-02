@@ -52,6 +52,7 @@ fn st_end(name: &str, started: std::time::Instant) {
 struct Running {
     global_state: GlobalState,
     states: Vec<Box<dyn PlayState>>,
+    memory: crate::memory_report::RunMemoryTracker,
     // Used to ignore every other `about_to_wait`.
     // This is a workaround for a bug on macos in which mouse motion events are only
     // reported every other cycle of the event loop.
@@ -380,6 +381,7 @@ impl App {
         let mut running = Running {
             global_state,
             states: Vec::new(),
+            memory: crate::memory_report::RunMemoryTracker::new(),
             polled_twice: false,
             startup_frames: 0,
             #[cfg(target_os = "android")]
@@ -685,6 +687,7 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
     let Running {
         global_state,
         states,
+        memory,
         startup_frames,
         gpu_failed,
         frame_errors,
@@ -910,6 +913,10 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         drop(guard);
         #[cfg(feature = "tracy")]
         common_base::tracy_client::frame_mark();
+
+        // Log resident memory at the menu, at world load, and after 10 minutes
+        // in a world.
+        memory.tick(states.last().map(|state| state.name()));
 
         // Maintain global state.
         global_state.maintain();

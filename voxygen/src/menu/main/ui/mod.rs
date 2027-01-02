@@ -921,7 +921,7 @@ impl MainMenuUi {
             fonts,
             Imgs::load(&mut ui).expect("Failed to load images"),
             ui.add_graphic(Graphic::Image(bg_img, None)),
-            global_state.i18n,
+            global_state.i18n.clone(),
             global_state.packs.clone(),
             &global_state.settings,
             global_state.args.server.clone(),
@@ -947,7 +947,7 @@ impl MainMenuUi {
     }
 
     pub fn update_language(&mut self, i18n: LocalizationHandle, settings: &Settings) {
-        self.controls.i18n = i18n;
+        self.controls.i18n = i18n.clone();
         let i18n = &i18n.read();
         let font = load_font(&i18n.fonts().get("cyri").unwrap().asset_key);
         self.ui.clear_fonts(font);

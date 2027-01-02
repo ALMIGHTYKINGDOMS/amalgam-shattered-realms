@@ -12,11 +12,15 @@ use unic_langid::LanguageIdentifier;
 
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
-
-use assets::{
-    AssetCache, AssetExt, AssetHandle, AssetReadGuard, BoxedError, ReloadWatcher, SharedString,
+use std::{
+    borrow::Cow,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+    },
 };
+
+use assets::{AssetCache, AssetExt, BoxedError, SharedString};
 use common_assets as assets;
 use common_i18n::{Content, LocalizationArg};
 use tracing::warn;
@@ -64,8 +68,21 @@ impl Font {
 pub type Fonts = HashMap<String, Font>;
 
 /// Store internationalization data
+static LOADED_LANGUAGES: AtomicUsize = AtomicUsize::new(0);
+static LOADED_LANGUAGE_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// Number of language banks currently loaded and an estimate of their text
+/// memory (2x the raw text bytes, covering parsed Fluent resources).
+pub fn language_memory_stats() -> (usize, u64) {
+    (
+        LOADED_LANGUAGES.load(Ordering::Relaxed),
+        LOADED_LANGUAGE_BYTES.load(Ordering::Relaxed),
+    )
+}
+
 struct Language {
     /// The bundle storing all localized texts
+    estimated_bytes: u64,
     pub(crate) bundle: FluentBundle<FluentResource, IntlLangMemoizer>,
 
     /// Font configuration is stored here
@@ -185,14 +202,17 @@ impl assets::Asset for Language {
         }
 
         // Here go dragons
+        let mut text_bytes: u64 = 0;
         for id in &resource_ids {
-            match cache.load(id) {
-                Ok(handle) => {
-                    let source: &raw::Resource = &handle.read();
-                    let src = source.src.clone();
-
+            // Load each resource uncached so a language bank can be dropped when
+            // it is not chosen. The global asset cache would keep it alive.
+            match cache.load_owned::<raw::Resource>(id) {
+                Ok(source) => {
+                    let src = source.src;
+                    text_bytes += src.len() as u64;
+                    let src_for_error = src.clone();
                     let resource = FluentResource::try_new(src).map_err(|(_ast, errs)| {
-                        ResourceErr::parsing_error(errs, id.to_string(), &source.src)
+                        ResourceErr::parsing_error(errs, id.to_string(), &src_for_error)
                     })?;
 
                     bundle
@@ -250,21 +270,30 @@ impl assets::Asset for Language {
             scale_ratio: 1.0,
         });
 
+        let estimated_bytes = text_bytes.saturating_mul(2);
+        LOADED_LANGUAGES.fetch_add(1, Ordering::Relaxed);
+        LOADED_LANGUAGE_BYTES.fetch_add(estimated_bytes, Ordering::Relaxed);
         Ok(Self {
             bundle,
             fonts,
             metadata,
+            estimated_bytes,
         })
     }
 }
 
+impl Drop for Language {
+    fn drop(&mut self) {
+        LOADED_LANGUAGES.fetch_sub(1, Ordering::Relaxed);
+        LOADED_LANGUAGE_BYTES.fetch_sub(self.estimated_bytes, Ordering::Relaxed);
+    }
+}
+
 /// The central data structure to handle localization in Veloren
-// inherit Copy + Clone from AssetHandle (what?)
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 pub struct LocalizationHandle {
-    active: AssetHandle<Language>,
-    watcher: ReloadWatcher,
-    fallback: Option<AssetHandle<Language>>,
+    active: Arc<Language>,
+    fallback: Option<Arc<Language>>,
     pub use_english_fallback: bool,
 }
 
@@ -275,8 +304,8 @@ pub type Localization = LocalizationGuard;
 /// RAII guard returned from [`LocalizationHandle::read()`], resembles
 /// [`AssetReadGuard`]
 pub struct LocalizationGuard {
-    active: AssetReadGuard<Language>,
-    fallback: Option<AssetReadGuard<Language>>,
+    active: Arc<Language>,
+    fallback: Option<Arc<Language>>,
 }
 
 impl LocalizationGuard {
@@ -598,9 +627,9 @@ impl LocalizationHandle {
     #[must_use]
     pub fn read(&self) -> LocalizationGuard {
         LocalizationGuard {
-            active: self.active.read(),
+            active: Arc::clone(&self.active),
             fallback: if self.use_english_fallback {
-                self.fallback.map(|f| f.read())
+                self.fallback.as_ref().map(Arc::clone)
             } else {
                 None
             },
@@ -613,15 +642,15 @@ impl LocalizationHandle {
         let default_key = ["voxygen.i18n.", REFERENCE_LANG].concat();
         let language_key = ["voxygen.i18n.", specifier].concat();
         let is_default = language_key == default_key;
-        let active = Language::load(&language_key)?;
+        let active = Arc::new(Language::load_owned(&language_key)?);
+        let fallback = if is_default {
+            None
+        } else {
+            Some(Arc::new(Language::load_owned(&default_key)?))
+        };
         Ok(Self {
             active,
-            watcher: active.reload_watcher(),
-            fallback: if is_default {
-                None
-            } else {
-                Some(Language::load(&default_key)?)
-            },
+            fallback,
             use_english_fallback: false,
         })
     }
@@ -649,7 +678,7 @@ impl LocalizationHandle {
         }
     }
 
-    pub fn reloaded(&mut self) -> bool { self.watcher.reloaded() }
+    pub fn reloaded(&mut self) -> bool { false }
 }
 
 #[derive(Clone, Debug)]
