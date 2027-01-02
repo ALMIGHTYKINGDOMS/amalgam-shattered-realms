@@ -584,14 +584,29 @@ impl PlayState for MainMenuState {
                 MainMenuEvent::ChangeLanguage(new_language) => {
                     global_state.settings.language.selected_language =
                         new_language.language_identifier;
-                    global_state.i18n = LocalizationHandle::load_expect(
+                    let (i18n, loaded) = LocalizationHandle::load_or_english(
                         &global_state.settings.language.selected_language,
                     );
+                    if !loaded {
+                        // The language pack is not installed: keep English.
+                        i18n::REFERENCE_LANG
+                            .clone_into(&mut global_state.settings.language.selected_language);
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
+                    }
+                    global_state.i18n = i18n;
                     global_state
                         .i18n
                         .set_english_fallback(global_state.settings.language.use_english_fallback);
                     self.main_menu_ui
                         .update_language(global_state.i18n, &global_state.settings);
+                },
+                MainMenuEvent::SetWifiOnly(enabled) => {
+                    global_state.settings.networking.wifi_only_packs = enabled;
+                    global_state
+                        .settings
+                        .save_to_file_warn(&global_state.config_dir);
                 },
                 #[cfg(feature = "singleplayer")]
                 MainMenuEvent::StartSingleplayer => {

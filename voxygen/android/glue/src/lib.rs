@@ -294,6 +294,48 @@ fn extract_zip<R: Read + Seek>(reader: &mut R, dest_dir: &Path, files_dir: &Path
     Ok(())
 }
 
+/// Free bytes available on the filesystem that holds `path`.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn available_bytes(path: &Path) -> Option<u64> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let path = CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `path` is a valid NUL-terminated string and `stat` is writable.
+    if unsafe { libc::statvfs(path.as_ptr(), &mut stat) } == 0 {
+        Some(stat.f_bavail as u64 * stat.f_frsize as u64)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(unix))]
+fn available_bytes(_path: &Path) -> Option<u64> { None }
+
+/// Sum the uncompressed sizes in the zip central directory.
+fn zip_total_uncompressed<R: Read + Seek>(reader: &mut R) -> io::Result<u64> {
+    let (central_offset, entry_count) = find_eocd(reader)?;
+    reader.seek(SeekFrom::Start(central_offset))?;
+    let mut central_header = [0u8; 46];
+    let mut total = 0u64;
+    for _ in 0..entry_count {
+        reader.read_exact(&mut central_header)?;
+        if &central_header[0..4] != b"PK\x01\x02" {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "bad zip central directory entry",
+            ));
+        }
+        total += read_u32(&central_header, 24).unwrap_or(0) as u64;
+        let name_len = read_u16(&central_header, 28).unwrap_or(0) as usize;
+        let extra_len = read_u16(&central_header, 30).unwrap_or(0) as usize;
+        let comment_len = read_u16(&central_header, 32).unwrap_or(0) as usize;
+        let mut skip = vec![0u8; name_len + extra_len + comment_len];
+        reader.read_exact(&mut skip)?;
+    }
+    Ok(total)
+}
+
 /// Extract the asset archive from the APK into `assets_dir` when needed.
 fn ensure_assets(app: &AndroidApp, files_dir: &Path, assets_dir: &Path) -> Result<(), String> {
     let mut asset = {
@@ -316,9 +358,28 @@ fn ensure_assets(app: &AndroidApp, files_dir: &Path, assets_dir: &Path) -> Resul
         return Ok(());
     }
 
+    // Free-space check for the base pack install itself: the extracted files
+    // plus 32 MB headroom for markers and temporary files.
+    let extracted_bytes = zip_total_uncompressed(&mut asset).map_err(|err| {
+        format!("cannot read asset archive size: {err}")
+    })?;
+    const INSTALL_HEADROOM: u64 = 32 * 1024 * 1024;
+    if let Some(available) = available_bytes(files_dir) {
+        let needed = extracted_bytes.saturating_add(INSTALL_HEADROOM);
+        if available < needed {
+            let message = format!(
+                "not enough free space to install the base pack: need {:.0} MB free, have {:.0} MB",
+                needed as f64 / (1024.0 * 1024.0),
+                available as f64 / (1024.0 * 1024.0)
+            );
+            boot_log(files_dir, &message);
+            return Err(message);
+        }
+    }
+
     boot_log(
         files_dir,
-        &format!("extracting assets archive ({archive_len} bytes) from APK, first run may take a while"),
+        &format!("extracting assets archive ({archive_len} bytes, {:.0} MB unpacked) from APK, first run may take a while", extracted_bytes as f64 / (1024.0 * 1024.0)),
     );
     if assets_dir.exists() {
         fs::remove_dir_all(assets_dir).map_err(|err| format!("cannot clear old assets: {err}"))?;

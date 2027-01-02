@@ -164,8 +164,28 @@ impl assets::Asset for Language {
         let lang_id: LanguageIdentifier = metadata.language_identifier.parse()?;
         let mut bundle = FluentBundle::new_concurrent(vec![lang_id]);
 
+        // Read the folder uncached so a language pack installed during this run
+        // is found, and a language whose manifest is present but whose text
+        // files are not installed reports an error (so English is used).
+        let resources = cache
+            .load_owned::<assets::RecursiveDirectory<raw::Resource>>(path)
+            .map_err(|err| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    format!("language '{path}' is not installed: {err}"),
+                )
+            })?;
+        let resource_ids: Vec<SharedString> = resources.ids().cloned().collect();
+        if resource_ids.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("language '{path}' text files are not installed"),
+            )
+            .into());
+        }
+
         // Here go dragons
-        for id in cache.load_rec_dir::<raw::Resource>(path)?.read().ids() {
+        for id in &resource_ids {
             match cache.load(id) {
                 Ok(handle) => {
                     let source: &raw::Resource = &handle.read();
@@ -611,6 +631,24 @@ impl LocalizationHandle {
         Self::load(specifier).expect("Can't load language files")
     }
 
+    /// Load the selected language. If its files are not installed (for example
+    /// the extra languages pack is not downloaded), use English instead.
+    /// Returns the handle and whether the selected language was loaded.
+    #[must_use]
+    pub fn load_or_english(specifier: &str) -> (Self, bool) {
+        match Self::load(specifier) {
+            Ok(handle) => (handle, true),
+            Err(err) => {
+                warn!(
+                    ?err,
+                    ?specifier,
+                    "Language is not installed; using English instead"
+                );
+                (Self::load_expect(REFERENCE_LANG), false)
+            },
+        }
+    }
+
     pub fn reloaded(&mut self) -> bool { self.watcher.reloaded() }
 }
 
@@ -661,6 +699,34 @@ mod tests {
         for meta in list {
             let _ = LocalizationHandle::load_expect(&meta.language_identifier);
         }
+    }
+
+    #[test]
+    fn missing_language_falls_back_to_english() {
+        // Keep the test independent of unrelated duplicate message ids in the
+        // working tree's English text: override just the boss file with a
+        // single valid entry.
+        let temp = std::env::temp_dir().join(format!(
+            "amalgam-i18n-test-{}",
+            std::process::id()
+        ));
+        let boss = temp.join("voxygen/i18n/en/hud");
+        std::fs::create_dir_all(&boss).unwrap();
+        std::fs::write(
+            boss.join("boss.ftl"),
+            "hud-realm-mob-frostmere_yeti-name = Glacier Yeti\n",
+        )
+        .unwrap();
+        assets::add_asset_override(temp.clone());
+
+        let (handle, selected_loaded) =
+            LocalizationHandle::load_or_english("__missing_language_pack_test__");
+        assert!(!selected_loaded);
+        assert_eq!(handle.read().metadata().language_identifier, REFERENCE_LANG);
+        assert!(!handle.read().get_msg("common-okay").is_empty());
+
+        assets::remove_asset_override(&temp);
+        let _ = std::fs::remove_dir_all(&temp);
     }
 
     #[test]

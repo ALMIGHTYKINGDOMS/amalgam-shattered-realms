@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
-"""Android asset pack plan: list base vs optional asset packs and build a
-trimmed base pack zip.
+"""Android asset pack plan and pack builder.
 
-This changes no game behaviour. It only measures the current assets and builds a
-zip for the base pack so the size can be tracked while the split is planned.
+The base pack ships inside the APK. Music, extra languages, high resolution
+textures and world maps are optional packs published as assets on the same
+GitHub release as the APK, together with a small manifest the game reads.
 
 Optional packs:
   music                    voxygen/audio/soundtrack/**
-  extra_languages          voxygen/i18n/** except voxygen/i18n/en/** and README.md
-  high_resolution_textures voxygen/texture/**/*.jpg and PNG files wider than 256 px
+  extra_languages          voxygen/i18n/** except en/**, README.md and the
+                           small _manifest.ron language list files
+  high_resolution_textures voxygen/texture/**/*.jpg and PNG files >= 512 px
   world_maps               world/map/**
 
 Usage:
   python scripts/android/asset_packs.py --write-manifest scripts/android/asset_packs.json
   python scripts/android/asset_packs.py --build-base path/to/base-pack.zip
+  python scripts/android/asset_packs.py --build-release out_dir --repo OWNER/REPO --tag TAG
+
+`--build-release` writes each optional pack zip and `asset-packs.json` with
+`name`, `size`, `sha256` and `url` for every pack. `publish_asset_packs.py`
+uploads those files to an existing GitHub release.
 """
 
 import argparse
-import fnmatch
+import hashlib
 import json
 import os
 import struct
@@ -27,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets"
+
+PACK_ORDER = ["music", "extra_languages", "high_resolution_textures", "world_maps"]
+DEFAULT_REPO = "ALMIGHTYKINGDOMS/amalgam-shattered-realms"
 
 
 def png_width(path: Path):
@@ -49,6 +58,10 @@ def optional_pack(rel: str, path: Path):
     if low.startswith("voxygen/i18n/"):
         if low.startswith("voxygen/i18n/en/") or low == "voxygen/i18n/readme.md":
             return None
+        # Keep the tiny per-language manifest in the base pack so the language
+        # picker can list every language and offer the download prompt.
+        if low.endswith("/_manifest.ron"):
+            return None
         return "extra_languages"
     if low.startswith("world/map/"):
         return "world_maps"
@@ -65,10 +78,10 @@ def optional_pack(rel: str, path: Path):
 
 
 PACK_NOTES = {
-    "music": "Soundtrack music (download on demand, or stream from the server).",
-    "extra_languages": "All localizations except English (download per language in settings).",
-    "high_resolution_textures": "512 px and larger PNGs plus all JPG block texture maps; a lower-resolution fallback stays in the base pack.",
-    "world_maps": "Prebuilt world map files. New worlds can be generated or downloaded.",
+    "music": "Soundtrack music. Without it the game is silent.",
+    "extra_languages": "Localization text files except English. Without it the game uses English.",
+    "high_resolution_textures": "512 px and larger PNGs plus JPG block texture maps. Without it the base PBR and library textures are used.",
+    "world_maps": "Prebuilt world map files. Without them a world is generated and its map is drawn.",
     "test_only": "Test assets, never shipped.",
 }
 
@@ -108,7 +121,7 @@ def manifest(base, packs, test, total):
         return round(n / (1024 * 1024), 2)
 
     optional = {}
-    for name in ["music", "extra_languages", "high_resolution_textures", "world_maps"]:
+    for name in PACK_ORDER:
         entry = packs.get(name, {"bytes": 0, "files": 0})
         optional[name] = {
             "bytes": entry["bytes"],
@@ -121,7 +134,7 @@ def manifest(base, packs, test, total):
         "source": "assets/",
         "rules": {
             "music": "voxygen/audio/soundtrack/**",
-            "extra_languages": "voxygen/i18n/** except voxygen/i18n/en/** and README.md",
+            "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files",
             "high_resolution_textures": "voxygen/texture/**/*.jpg or .jpeg, and PNG files with width >= 512 px",
             "world_maps": "world/map/**",
             "test_only": "test/** (never shipped)",
@@ -133,23 +146,36 @@ def manifest(base, packs, test, total):
     }
 
 
+def pack_files(pack_name):
+    for dirpath, _dirnames, filenames in os.walk(ASSETS):
+        for name in sorted(filenames):
+            path = Path(dirpath) / name
+            rel = path.relative_to(ASSETS).as_posix()
+            if optional_pack(rel, path) == pack_name:
+                yield path, rel
+
+
+def base_files():
+    for dirpath, _dirnames, filenames in os.walk(ASSETS):
+        for name in sorted(filenames):
+            path = Path(dirpath) / name
+            rel = path.relative_to(ASSETS).as_posix()
+            if optional_pack(rel, path) is None:
+                yield path, rel
+
+
 def build_base_zip(out_path: Path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     raw_bytes = 0
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for dirpath, _dirnames, filenames in os.walk(ASSETS):
-            for name in sorted(filenames):
-                path = Path(dirpath) / name
-                rel = path.relative_to(ASSETS).as_posix()
-                if optional_pack(rel, path) is not None:
-                    continue
-                try:
-                    zf.write(path, rel)
-                    raw_bytes += path.stat().st_size
-                    count += 1
-                except OSError:
-                    continue
+        for path, rel in base_files():
+            try:
+                zf.write(path, rel)
+                raw_bytes += path.stat().st_size
+                count += 1
+            except OSError:
+                continue
     size = out_path.stat().st_size
     print(f"Base pack: {out_path}")
     print(f"  files: {count}")
@@ -158,12 +184,76 @@ def build_base_zip(out_path: Path):
     return size
 
 
+def sha256_file(path: Path):
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_pack_zip(pack_name: str, out_path: Path):
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    raw_bytes = 0
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for path, rel in pack_files(pack_name):
+            try:
+                zf.write(path, rel)
+                raw_bytes += path.stat().st_size
+                count += 1
+            except OSError:
+                continue
+    if count == 0:
+        raise SystemExit(f"No assets found for pack {pack_name}")
+    size = out_path.stat().st_size
+    sha = sha256_file(out_path)
+    print(f"Optional pack {pack_name}: {out_path}")
+    print(f"  files: {count}")
+    print(f"  raw:   {raw_bytes / (1024 * 1024):.1f} MB")
+    print(f"  zip:   {size / (1024 * 1024):.1f} MB ({size} bytes)")
+    print(f"  sha256: {sha}")
+    return {"name": pack_name, "size": size, "sha256": sha}
+
+
+def build_release(out_dir: Path, repo: str, tag: str):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    repo = repo.strip("/")
+    entries = []
+    for pack_name in PACK_ORDER:
+        out_path = out_dir / f"{pack_name}.zip"
+        entry = build_pack_zip(pack_name, out_path)
+        entry["url"] = f"https://github.com/{repo}/releases/download/{tag}/{pack_name}.zip"
+        entries.append(
+            {
+                "name": entry["name"],
+                "size": entry["size"],
+                "sha256": entry["sha256"],
+                "url": entry["url"],
+            }
+        )
+    release_manifest = {"version": 1, "tag": tag, "packs": entries}
+    manifest_path = out_dir / "asset-packs.json"
+    manifest_path.write_text(json.dumps(release_manifest, indent=2) + "\n", encoding="utf-8")
+    total = sum(entry["size"] for entry in entries)
+    print(f"Release manifest: {manifest_path}")
+    print(f"Optional packs total: {total / (1024 * 1024):.1f} MB ({total} bytes)")
+    return entries, manifest_path
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write-manifest", type=Path, help="Write the pack manifest JSON")
-    parser.add_argument("--build-base", type=Path, help="Build the trimmed base pack zip")
+    parser.add_argument("--write-manifest", type=Path, help="Write the pack size plan JSON")
+    parser.add_argument("--build-base", type=Path, help="Build the base pack zip")
+    parser.add_argument(
+        "--build-release",
+        type=Path,
+        help="Build all optional pack zips and asset-packs.json into this folder",
+    )
+    parser.add_argument("--repo", default=DEFAULT_REPO, help="GitHub OWNER/REPO for pack URLs")
+    parser.add_argument("--tag", default="latest", help="Release tag that holds the APK and packs")
     args = parser.parse_args()
-    if not args.write_manifest and not args.build_base:
+    if not args.write_manifest and not args.build_base and not args.build_release:
         parser.print_help()
         return 1
     base, packs, test, total = collect()
@@ -180,6 +270,8 @@ def main() -> int:
         print(f"  optional {name}: {entry['mb']} MB ({entry['files']} files)")
     if args.build_base:
         build_base_zip(args.build_base)
+    if args.build_release:
+        build_release(args.build_release, args.repo, args.tag)
     return 0
 
 

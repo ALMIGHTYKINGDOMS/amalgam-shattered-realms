@@ -101,14 +101,19 @@ android {
     }
 }
 
-// Pack the workspace assets folder (427 MB, minus the test assets) into a zip
-// that the Rust glue extracts on first start.
-tasks.register('packAssets', Zip) {
-    from file('../../../assets')
-    exclude 'test/**'
-    archiveFileName = 'assets.zip'
-    destinationDirectory = generatedAssetsDir
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+// Build the base asset pack zip (about 120 MB) that ships inside the APK and
+// is extracted by the Rust glue on first start. Music, extra languages, high
+// resolution textures and world maps are optional packs downloaded on demand
+// (see scripts/android/asset_packs.py and scripts/android/publish_asset_packs.py).
+tasks.register('packAssets', Exec) {
+    def outFile = new File(generatedAssetsDir.get().asFile, 'assets.zip')
+    doFirst { outFile.parentFile.mkdirs() }
+    workingDir rootProject.projectDir
+    commandLine 'python', file('../../../scripts/android/asset_packs.py').absolutePath,
+        '--build-base', outFile.absolutePath
+    inputs.dir file('../../../assets')
+    inputs.file file('../../../scripts/android/asset_packs.py')
+    outputs.file outFile
 }
 
 tasks.configureEach { task ->

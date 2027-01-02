@@ -175,6 +175,16 @@ impl App {
             Some(settings.graphics.quality_level),
         );
 
+        // Optional asset packs: register installed packs as asset override
+        // folders before any language, font or audio asset is loaded.
+        let packs = crate::asset_packs::PackManager::open(crate::asset_packs::default_packs_dir());
+        packs.fetch_manifest_async();
+        info!(
+            "Asset packs: {} installed, {} used",
+            packs.installed_packs().len(),
+            crate::asset_packs::format_mb(packs.used_bytes())
+        );
+
         // Setup audio
         let t_audio = st_begin("startup: start audio");
         let mut audio = match settings.audio.output {
@@ -206,18 +216,15 @@ impl App {
         st_end("startup: load profile", t_profile);
 
         let t_i18n = st_begin("startup: load language");
-        let mut i18n = LocalizationHandle::load(&settings.language.selected_language)
-            .unwrap_or_else(|error| {
-                let selected_language = &settings.language.selected_language;
-                warn!(
-                    ?error,
-                    ?selected_language,
-                    "Impossible to load language: change to the default language (English) \
-                     instead.",
-                );
-                i18n::REFERENCE_LANG.clone_into(&mut settings.language.selected_language);
-                LocalizationHandle::load_expect(&settings.language.selected_language)
-            });
+        let (mut i18n, selected_loaded) =
+            LocalizationHandle::load_or_english(&settings.language.selected_language);
+        if !selected_loaded {
+            warn!(
+                selected_language = %settings.language.selected_language,
+                "Selected language is not installed; using English instead."
+            );
+            i18n::REFERENCE_LANG.clone_into(&mut settings.language.selected_language);
+        }
         i18n.set_english_fallback(settings.language.use_english_fallback);
         st_end("startup: load language", t_i18n);
 
@@ -352,6 +359,7 @@ impl App {
             lazy_init,
             clock,
             settings,
+            packs,
             info_message: None,
             #[cfg(feature = "singleplayer")]
             singleplayer: crate::singleplayer::SingleplayerState::None,

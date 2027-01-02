@@ -195,3 +195,16 @@ pub fn load_ogg(specifier: &str, streamed: bool) -> AnySoundData {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_music_falls_back_to_silence() {
+        // The music pack is optional. When a soundtrack file is not installed,
+        // music loading returns the silent placeholder instead of failing.
+        let sound = load_ogg("voxygen.audio.soundtrack.__missing_pack_test__", true);
+        assert!(matches!(sound, AnySoundData::Static(_)));
+    }
+}

@@ -532,15 +532,22 @@ pub fn build_terrain_atlas() -> Result<TerrainAtlas, String> {
             warn!(
                 "Overworld texture pack unavailable ({err}); falling back to the old PBR pack"
             );
-            let pack = PbrTexturePack::load()?;
-            pack.validate()?;
-            let (images, _) = build_pbr_atlas_images(&pack)?;
-            Ok(TerrainAtlas {
-                images,
-                legacy: true,
-            })
+            build_pbr_fallback_atlas()
         }
     }
+}
+
+/// Base texture fallback used when the optional high resolution texture pack is
+/// not installed (or is incomplete): the 8-family PBR pack ships in the base
+/// pack.
+fn build_pbr_fallback_atlas() -> Result<TerrainAtlas, String> {
+    let pack = PbrTexturePack::load()?;
+    pack.validate()?;
+    let (images, _) = build_pbr_atlas_images(&pack)?;
+    Ok(TerrainAtlas {
+        images,
+        legacy: true,
+    })
 }
 
 #[cfg(test)]
@@ -566,6 +573,15 @@ mod tests {
         assert_eq!(pack.layers.len(), 268);
         assert!(pack.block_types.len() >= 75);
         pack.validate().expect("overworld pack should validate");
+    }
+
+    #[test]
+    fn missing_high_resolution_textures_fall_back_to_base_pbr_pack() {
+        let atlas = build_pbr_fallback_atlas().expect("base PBR fallback should build");
+        assert!(atlas.legacy);
+        assert_eq!(atlas.images[0].dimensions(), (256, 128));
+        assert_eq!(atlas.images[1].dimensions(), (256, 128));
+        assert_eq!(atlas.images[2].dimensions(), (256, 128));
     }
 
     #[test]

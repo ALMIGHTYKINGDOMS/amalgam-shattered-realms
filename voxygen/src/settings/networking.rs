@@ -16,6 +16,8 @@ pub struct NetworkingSettings {
     pub player_physics_behavior: bool,
     pub lossy_terrain_compression: bool,
     pub enable_discord_integration: bool,
+    /// Only download optional asset packs on Wi-Fi. On by default.
+    pub wifi_only_packs: bool,
 }
 
 impl Default for NetworkingSettings {
@@ -34,6 +36,7 @@ impl Default for NetworkingSettings {
             player_physics_behavior: false,
             lossy_terrain_compression: false,
             enable_discord_integration: true,
+            wifi_only_packs: true,
         }
     }
 }

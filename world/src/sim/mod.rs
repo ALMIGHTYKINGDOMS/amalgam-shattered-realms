@@ -2854,3 +2854,23 @@ impl SimChunk {
             .or_else(|| self.poi.map(|poi| civs_pois[poi].name.clone()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_world_map_asset_falls_back_to_generated_map() {
+        // The world maps pack is optional. When the prebuilt map file is not
+        // installed, the server falls back to generating the world from the
+        // seed; the map shown in game is then drawn from that generated world
+        // by `World::get_map_data`.
+        let opts = FileOpts::LoadAsset("world.map.__missing_pack_test__".into());
+        let (prebuilt, map_size_lg, gen_opts) = opts.load_content();
+        let default = GenOpts::default();
+        assert!(prebuilt.is_none());
+        assert_eq!(gen_opts.x_lg, default.x_lg);
+        assert_eq!(gen_opts.y_lg, default.y_lg);
+        assert_eq!(map_size_lg.vec(), Vec2::new(default.x_lg, default.y_lg));
+    }
+}

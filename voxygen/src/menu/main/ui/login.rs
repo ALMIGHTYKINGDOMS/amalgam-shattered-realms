@@ -1,4 +1,4 @@
-use super::{FILL_FRAC_ONE, FILL_FRAC_TWO, Imgs, Message, Showing};
+use super::{FILL_FRAC_ONE, FILL_FRAC_TWO, Imgs, Message, Showing, TEXT_COLOR};
 use crate::ui::{
     fonts::IcedFonts as Fonts,
     ice::{
@@ -29,6 +29,7 @@ pub struct Screen {
     // settings_button: button::State,
     servers_button: button::State,
     credits_button: button::State,
+    packs_button: button::State,
     language_select_button: button::State,
 
     error_okay_button: button::State,
@@ -49,9 +50,21 @@ impl Screen {
         show: &Showing,
         selected_language_index: Option<usize>,
         language_metadatas: &[LanguageMetadata],
+        music_prompt: Option<&str>,
         button_style: style::button::Style,
     ) -> Element<'_, Message> {
         let mut buttons = Vec::new();
+        if let Some(prompt) = music_prompt {
+            buttons.push(
+                Container::new(
+                    Text::new(prompt.to_owned())
+                        .size(fonts.cyri.scale(14))
+                        .color(TEXT_COLOR),
+                )
+                .padding(4)
+                .into(),
+            );
+        }
         // If the server field is locked, we don't want to show the server selection
         // list!
         if !server_field_locked {
@@ -77,6 +90,13 @@ impl Screen {
                 FILL_FRAC_ONE,
                 button_style,
                 Some(Message::OpenLanguageMenu),
+            ),
+            neat_button(
+                &mut self.packs_button,
+                "Content packs",
+                FILL_FRAC_ONE,
+                button_style,
+                Some(Message::ShowPacks),
             ),
             neat_button(
                 &mut self.credits_button,

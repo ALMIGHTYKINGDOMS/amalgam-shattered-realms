@@ -3,40 +3,40 @@
   "source": "assets/",
   "rules": {
     "music": "voxygen/audio/soundtrack/**",
-    "extra_languages": "voxygen/i18n/** except voxygen/i18n/en/** and README.md",
+    "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files",
     "high_resolution_textures": "voxygen/texture/**/*.jpg or .jpeg, and PNG files with width >= 512 px",
     "world_maps": "world/map/**",
     "test_only": "test/** (never shipped)"
   },
   "base_pack": {
-    "bytes": 175532560,
-    "mb": 167.4,
-    "files": 32754
+    "bytes": 175551303,
+    "mb": 167.42,
+    "files": 32789
   },
   "optional_packs": {
     "music": {
       "bytes": 260155178,
       "mb": 248.1,
       "files": 85,
-      "note": "Soundtrack music (download on demand, or stream from the server)."
+      "note": "Soundtrack music. Without it the game is silent."
     },
     "extra_languages": {
-      "bytes": 32993367,
-      "mb": 31.46,
-      "files": 1723,
-      "note": "All localizations except English (download per language in settings)."
+      "bytes": 32974624,
+      "mb": 31.45,
+      "files": 1688,
+      "note": "Localization text files except English. Without it the game uses English."
     },
     "high_resolution_textures": {
       "bytes": 63269887,
       "mb": 60.34,
       "files": 847,
-      "note": "512 px and larger PNGs plus all JPG block texture maps; a lower-resolution fallback stays in the base pack."
+      "note": "512 px and larger PNGs plus JPG block texture maps. Without it the base PBR and library textures are used."
     },
     "world_maps": {
       "bytes": 50331756,
       "mb": 48.0,
       "files": 3,
-      "note": "Prebuilt world map files. New worlds can be generated or downloaded."
+      "note": "Prebuilt world map files. Without them a world is generated and its map is drawn."
     }
   },
   "test_only": {

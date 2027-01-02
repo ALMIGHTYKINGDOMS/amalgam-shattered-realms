@@ -399,3 +399,86 @@ pub fn on_pause() {
     set_immersive(false);
     startup_log("lifecycle: pause (audio focus released, screen flag cleared)");
 }
+
+/// Free bytes available on the filesystem that holds `path`. Used before
+/// downloading an optional pack. `None` when Android cannot answer.
+pub fn free_space_bytes(path: &std::path::Path) -> Option<u64> {
+    use jni::objects::{JObject, JValue};
+    with_activity(|env, _activity| {
+        let path_text = path.to_string_lossy().into_owned();
+        let path_string = env.new_string(&path_text).ok()?;
+        let path_obj: JObject = path_string.into();
+        let stat_fs = env
+            .new_object(
+                "android/os/StatFs",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&path_obj)],
+            )
+            .ok()?;
+        env.call_method(&stat_fs, "getAvailableBytes", "()J", &[])
+            .ok()?
+            .j()
+            .ok()
+            .map(|bytes| bytes.max(0) as u64)
+    })
+}
+
+/// True when the active connection is mobile data (not Wi-Fi). Used to show
+/// the mobile data warning before a pack download.
+pub fn is_mobile_data() -> bool {
+    use jni::objects::{JObject, JValue};
+    with_activity(|env, activity| {
+        let service_string = env.new_string("connectivity").ok()?;
+        let service: JObject = service_string.into();
+        let manager = env
+            .call_method(
+                &activity,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&service)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        if manager.is_null() {
+            return Some(false);
+        }
+        // ConnectivityManager.TRANSPORT_CELLULAR = 0, TRANSPORT_WIFI = 1.
+        let network = env
+            .call_method(&manager, "getActiveNetwork", "()Landroid/net/Network;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        if network.is_null() {
+            return Some(false);
+        }
+        let caps = env
+            .call_method(
+                &manager,
+                "getNetworkCapabilities",
+                "(Landroid/net/Network;)Landroid/net/NetworkCapabilities;",
+                &[JValue::Object(&network)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        if caps.is_null() {
+            return Some(false);
+        }
+        let wifi = env
+            .call_method(&caps, "hasTransport", "(I)Z", &[JValue::Int(1)])
+            .ok()?
+            .z()
+            .ok()?;
+        if wifi {
+            return Some(false);
+        }
+        let cellular = env
+            .call_method(&caps, "hasTransport", "(I)Z", &[JValue::Int(0)])
+            .ok()?
+            .z()
+            .ok()?;
+        Some(cellular)
+    })
+    .unwrap_or(false)
+}

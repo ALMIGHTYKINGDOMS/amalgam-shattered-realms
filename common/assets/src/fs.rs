@@ -1,4 +1,8 @@
-use std::{fs, io};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{Arc, RwLock},
+};
 
 use assets_manager::{
     BoxedError,
@@ -7,22 +11,71 @@ use assets_manager::{
 };
 use hashbrown::HashSet;
 
-/// Loads assets from the default path or `VELOREN_ASSETS_OVERRIDE` env if it is
-/// set.
+/// Ordered list of extra asset folders (for example downloaded optional asset
+/// packs). The first folder that has a file wins. Pack installation and
+/// removal update this list at runtime; the asset cache holds a shared handle,
+/// so new files are picked up on the next load.
+#[derive(Debug, Default)]
+pub struct AssetOverrides {
+    dirs: RwLock<Vec<(PathBuf, RawFs)>>,
+}
+
+impl AssetOverrides {
+    pub fn set(&self, paths: Vec<PathBuf>) {
+        let mut dirs = Vec::new();
+        for path in paths {
+            match RawFs::new(&path) {
+                Ok(raw) => dirs.push((path, raw)),
+                Err(err) => tracing::warn!(
+                    "Ignoring asset override folder {}: {}",
+                    path.display(),
+                    err
+                ),
+            }
+        }
+        *self.dirs.write().unwrap() = dirs;
+    }
+
+    pub fn add(&self, path: PathBuf) {
+        let Ok(raw) = RawFs::new(&path) else {
+            tracing::warn!("Ignoring asset override folder {}", path.display());
+            return;
+        };
+        let mut dirs = self.dirs.write().unwrap();
+        if !dirs.iter().any(|(existing, _)| existing == &path) {
+            dirs.push((path, raw));
+        }
+    }
+
+    pub fn remove(&self, path: &Path) {
+        self.dirs.write().unwrap().retain(|(existing, _)| existing != path);
+    }
+
+    fn snapshot(&self) -> Vec<RawFs> {
+        self.dirs
+            .read()
+            .unwrap()
+            .iter()
+            .map(|(_, raw)| raw.clone())
+            .collect()
+    }
+}
+
+/// Loads assets from the default path, then from `VELOREN_ASSETS_OVERRIDE` if it
+/// is set, then from any installed optional asset packs.
 #[derive(Debug, Clone)]
 pub struct FileSystem {
     default: RawFs,
-    override_dir: Option<RawFs>,
+    overrides: Arc<AssetOverrides>,
 }
 
 impl FileSystem {
     pub fn new() -> io::Result<Self> {
         let default = RawFs::new(&*super::ASSETS_PATH)?;
-        let override_dir = std::env::var_os("VELOREN_ASSETS_OVERRIDE").and_then(|path| {
-            RawFs::new(path)
-                .map_err(|err| tracing::error!("Error setting override assets directory: {}", err))
-                .ok()
-        });
+        let overrides = super::overrides_handle().clone();
+        if let Some(path) = std::env::var_os("VELOREN_ASSETS_OVERRIDE") {
+            overrides.add(PathBuf::from(path));
+        }
 
         let canary = fs::read_to_string(super::ASSETS_PATH.join("common").join("canary.canary"))
             .map_err(|e| io::Error::other(format!("failed to load canary asset: {}", e)))?;
@@ -31,18 +84,20 @@ impl FileSystem {
             panic!("Canary asset `canary.canary` was present but did not contain the expected data. This *heavily* implies that you've not correctly set up Git LFS (Large File Storage). Visit `https://book.veloren.net/contributors/development-tools.html#git-lfs` for more information about setting up Git LFS.");
         }
 
-        Ok(Self {
-            default,
-            override_dir,
-        })
+        Ok(Self { default, overrides })
     }
 }
 
 impl Source for FileSystem {
     fn read(&self, id: &str, ext: &str) -> io::Result<FileContent<'_>> {
-        if let Some(dir) = &self.override_dir {
+        for dir in self.overrides.snapshot() {
             match dir.read(id, ext) {
-                Ok(content) => return Ok(content),
+                Ok(content) => {
+                    // The raw filesystem returns an owned buffer; move it out so
+                    // the result does not borrow the temporary `dir` value.
+                    let bytes = content.into_bytes();
+                    return Ok(bytes.into());
+                },
                 Err(err) => {
                     if err.kind() != io::ErrorKind::NotFound {
                         let path = dir.path_of(DirEntry::File(id, ext));
@@ -56,22 +111,15 @@ impl Source for FileSystem {
             }
         }
 
-        // If not found in override path, try load from main asset path
+        // If not found in overrides, try load from main asset path
         self.default.read(id, ext)
     }
 
     fn read_dir(&self, id: &str, f: &mut dyn FnMut(DirEntry)) -> io::Result<()> {
-        // It's easy to get wrong, so here's the algorithm:
-        //
-        // 1) Read default assets directory first, gather directories it has.
-        // 2) Read override assets directory second, gather directories *it* has.
-        // 3) Call callback on each new directory (or file).
-        //
-        // This should route to src.read() above, which does read override
-        // first, so even if we search for default directories first, we're
-        // still overriding files proper.
-        //
-        // The rest is just properly routing errors.
+        // Read default assets directory first, then each override directory,
+        // and call the callback once for every file or directory name. Actual
+        // bytes are always read through `read` above, so overrides win even
+        // though base names are listed first.
         let mut collected = HashSet::new();
 
         let mut f = |dir_entry: DirEntry| {
@@ -87,57 +135,55 @@ impl Source for FileSystem {
         };
 
         let default_res = self.default.read_dir(id, &mut f);
-        let Some(dir) = &self.override_dir else {
-            // If no override, return right there.
-            return default_res;
-        };
+        if let Err(err) = &default_res
+            && err.kind() != io::ErrorKind::NotFound
+        {
+            return Err(io::Error::new(err.kind(), err.to_string()));
+        }
 
-        let override_res = match dir.read_dir(id, &mut f) {
-            Ok(()) => Ok(()),
-            Err(err) => {
-                if err.kind() != io::ErrorKind::NotFound {
-                    let path = dir.path_of(DirEntry::Directory(id));
-                    tracing::warn!(
-                        "Error reading \"{}\": {}. Falling back to default",
-                        path.display(),
-                        err
-                    );
-                }
-                Err(err)
-            },
-        };
+        let mut last_err = default_res.err();
+        let mut any_ok = last_err.is_none();
+        for dir in self.overrides.snapshot() {
+            match dir.read_dir(id, &mut f) {
+                Ok(()) => {
+                    any_ok = true;
+                    last_err = None;
+                },
+                Err(err) => {
+                    if err.kind() != io::ErrorKind::NotFound {
+                        let path = dir.path_of(DirEntry::Directory(id));
+                        tracing::warn!(
+                            "Error reading \"{}\": {}. Falling back to default",
+                            path.display(),
+                            err
+                        );
+                    }
+                    if last_err.is_none() {
+                        last_err = Some(err);
+                    }
+                },
+            }
+        }
 
-        // Error juggling
-        match (default_res, override_res) {
-            // If failed from the start, error.
-            //
-            // Technically not necessary, but better be safe then sorry?
-            (Err(err1), _) if err1.kind() != io::ErrorKind::NotFound => Err(err1),
-            // If override succed, cool, celebrate.
-            (_, Ok(())) => Ok(()),
-            // If override failed, but default succeded, who cares.
-            //
-            // We could be strict here, but overrides are brittle by design,
-            // and may fail with new version, so ...
-            //
-            // We log the warning there, that's it.
-            (Ok(()), Err(_)) => Ok(()),
-            // If If both failed, return last error.
-            (Err(_), Err(err2)) => Err(err2),
+        if any_ok {
+            Ok(())
+        } else {
+            Err(last_err.unwrap_or_else(|| io::Error::from(io::ErrorKind::NotFound)))
         }
     }
 
     fn exists(&self, entry: DirEntry) -> bool {
-        self.override_dir
-            .as_ref()
-            .is_some_and(|dir| dir.exists(entry))
+        self.overrides
+            .snapshot()
+            .iter()
+            .any(|dir| dir.exists(entry))
             || self.default.exists(entry)
     }
 
     fn configure_hot_reloading(&self, events: EventSender) -> Result<(), BoxedError> {
         let mut builder = FsWatcherBuilder::new()?;
 
-        if let Some(dir) = &self.override_dir {
+        for dir in self.overrides.snapshot() {
             builder.watch(dir.root().to_owned())?;
         }
         builder.watch(self.default.root().to_owned())?;
@@ -165,20 +211,45 @@ mod tests {
 
             let tempdir_override =
                 tempfile::tempdir().expect("failed to get tempdir for overrides");
-            let override_dir = RawFs::new(tempdir_override.path())
-                .expect("failed to create temprorary override filesystem");
 
             // NOTE: we're using closure pattern here, because otherwise
             // tempdirs would get dropped about here, and run their
             // destructors, which would remove directories.
             // Instead they will get called at the end of this function,
             // after the test closure gets called.
+            let overrides = AssetOverrides::default();
+            overrides.set(vec![tempdir_override.path().to_path_buf()]);
             let this = Self {
                 default,
-                override_dir: Some(override_dir),
+                overrides: Arc::new(overrides),
             };
 
             f(this, tempdir.path(), tempdir_override.path())
+        }
+
+        pub(super) fn scope_with_overrides<R>(
+            f: &dyn Fn(FileSystem, &Path, &[&Path]) -> R,
+        ) -> R {
+            let tempdir = tempfile::tempdir().expect("failed to get tempdir");
+            let default = RawFs::new(tempdir.path())
+                .expect("failed to create temporary filesystem for assets");
+            let override_dirs: Vec<_> = (0..2)
+                .map(|_| tempfile::tempdir().expect("failed to get tempdir for overrides"))
+                .collect();
+            let overrides = AssetOverrides::default();
+            overrides.set(
+                override_dirs
+                    .iter()
+                    .map(|dir| dir.path().to_path_buf())
+                    .collect(),
+            );
+            let this = Self {
+                default,
+                overrides: Arc::new(overrides),
+            };
+            let paths: Vec<_> = override_dirs.iter().map(|dir| dir.path()).collect();
+            let out = f(this, tempdir.path(), &paths);
+            out
         }
 
         pub(super) fn read_to_str(&self, id: &str, ext: &str) -> String {
@@ -593,6 +664,22 @@ mod integration {
                 prefix: 7,
                 pieces: [5, 6, 3, 4].into(),
             });
+        })
+    }
+
+    #[test]
+    fn test_multiple_overrides_first_wins_and_runtime_remove() {
+        FileSystem::scope_with_overrides(&|fs, main_path, overrides| {
+            FileSystem::mock_file(main_path, "a.ron", "(1)");
+            FileSystem::mock_file(overrides[0], "a.ron", "(2)");
+            FileSystem::mock_file(overrides[1], "a.ron", "(3)");
+            FileSystem::mock_file(overrides[1], "b.ron", "(4)");
+
+            assert_eq!(fs.read_to_str("a", "ron"), "(2)");
+            assert_eq!(fs.read_to_str("b", "ron"), "(4)");
+
+            fs.overrides.remove(overrides[0]);
+            assert_eq!(fs.read_to_str("a", "ron"), "(3)");
         })
     }
 }

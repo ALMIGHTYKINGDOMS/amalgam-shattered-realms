@@ -12,7 +12,7 @@ use std::{
 };
 
 pub use assets_manager::{
-    Asset, AssetCache, BoxedError, Error, FileAsset, SharedString,
+    Asset, AssetCache, BoxedError, Directory, Error, FileAsset, RecursiveDirectory, SharedString,
     asset::{DirLoadable, Ron, load_bincode_legacy, load_ron},
     source::{self, Source},
 };
@@ -317,6 +317,23 @@ pub use assets_manager::asset::Ron as MultiRon;
 static ASSETS_PATH_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn set_assets_path(path: PathBuf) { let _ = ASSETS_PATH_OVERRIDE.set(path); }
+
+/// Shared list of extra asset folders (optional asset packs).
+static ASSET_OVERRIDES: OnceLock<Arc<fs::AssetOverrides>> = OnceLock::new();
+
+pub(crate) fn overrides_handle() -> &'static Arc<fs::AssetOverrides> {
+    ASSET_OVERRIDES.get_or_init(|| Arc::new(fs::AssetOverrides::default()))
+}
+
+/// Replace the list of extra asset folders. The first folder that has a file
+/// wins over later folders and the base assets folder.
+pub fn set_asset_overrides(paths: Vec<PathBuf>) { overrides_handle().set(paths); }
+
+/// Add one extra asset folder (used when an optional pack is installed).
+pub fn add_asset_override(path: PathBuf) { overrides_handle().add(path); }
+
+/// Remove one extra asset folder (used when an optional pack is deleted).
+pub fn remove_asset_override(path: &std::path::Path) { overrides_handle().remove(path); }
 
 /// Return path to repository root by searching 10 directories back
 pub fn find_root() -> Option<PathBuf> {

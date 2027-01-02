@@ -4,6 +4,7 @@ mod connecting;
 mod credentials;
 mod credits;
 mod login;
+mod packs;
 mod servers;
 #[cfg(feature = "singleplayer")]
 mod world_selector;
@@ -164,6 +165,7 @@ pub enum Event {
     },
     CancelLoginAttempt,
     ChangeLanguage(LanguageMetadata),
+    SetWifiOnly(bool),
     #[cfg(feature = "singleplayer")]
     StartSingleplayer,
     #[cfg(feature = "singleplayer")]
@@ -216,6 +218,9 @@ enum Screen {
         connection_state: ConnectionState,
         init_stage: DetailedInitializationStage,
     },
+    Packs {
+        screen: Box<packs::Screen>,
+    },
     #[cfg(feature = "singleplayer")]
     WorldSelector {
         screen: world_selector::Screen,
@@ -259,6 +264,8 @@ pub struct Controls {
 
     time: f64,
 
+    packs: crate::asset_packs::PackManager,
+
     screen: Screen,
 }
 
@@ -294,6 +301,18 @@ enum Message {
     CredentialsSubmit,
     CloseError,
     DeleteServer,
+    ShowPacks,
+    PackRefresh,
+    PackDownload(String),
+    PackResume(String),
+    PackPause(String),
+    PackCancel(String),
+    PackDelete(String),
+    PackDeleteConfirm,
+    PackDeleteCancel,
+    PackConfirmDownload,
+    PackCancelPrompt,
+    PackToggleWifiOnly,
     /* Note: Keeping in case we re-add the disclaimer
      *AcceptDisclaimer, */
 }
@@ -304,6 +323,7 @@ impl Controls {
         imgs: Imgs,
         bg_img: widget::image::Handle,
         i18n: LocalizationHandle,
+        packs: crate::asset_packs::PackManager,
         settings: &Settings,
         server: Option<String>,
     ) -> Self {
@@ -364,6 +384,8 @@ impl Controls {
 
             time: 0.0,
 
+            packs,
+
             screen,
         }
     }
@@ -403,6 +425,22 @@ impl Controls {
         };
 
         let language_metadatas = i18n::list_localizations();
+        let music_prompt = if settings.audio.output.is_enabled()
+            && settings.audio.music_volume.get_checked() > 0.0
+            && !self
+                .packs
+                .is_installed(crate::asset_packs::PACK_MUSIC)
+        {
+            Some(match self.packs.pack_size(crate::asset_packs::PACK_MUSIC) {
+                Some(size) => format!(
+                    "Music is silent until the music pack is downloaded ({}). Open Content packs to download it.",
+                    crate::asset_packs::format_mb(size)
+                ),
+                None => "Music is silent until the music pack is downloaded. Open Content packs to download it.".to_owned(),
+            })
+        } else {
+            None
+        };
 
         // TODO: make any large text blocks scrollable so that if the area is to
         // small they can still be read
@@ -422,6 +460,7 @@ impl Controls {
                 &self.show,
                 self.selected_language_index,
                 &language_metadatas,
+                music_prompt.as_deref(),
                 button_style,
             ),
             Screen::Servers { screen } => screen.view(
@@ -456,6 +495,14 @@ impl Controls {
                 &self.i18n.read(),
                 button_style,
             ),
+            Screen::Packs { screen } => screen.view(
+                &self.fonts,
+                &self.imgs,
+                &self.i18n.read(),
+                settings,
+                &self.packs,
+                button_style,
+            ),
         };
 
         Container::new(
@@ -477,6 +524,7 @@ impl Controls {
     ) {
         let servers = &settings.networking.servers;
         let mut language_metadatas = i18n::list_localizations();
+        let packs = self.packs.clone();
 
         match message {
             Message::Quit => events.push(Event::Quit),
@@ -498,6 +546,12 @@ impl Controls {
             Message::ShowCredits => {
                 self.screen = Screen::Credits {
                     screen: credits::Screen::new(),
+                };
+            },
+            Message::ShowPacks => {
+                packs.fetch_manifest_async();
+                self.screen = Screen::Packs {
+                    screen: Box::new(packs::Screen::default()),
                 };
             },
             #[cfg(feature = "singleplayer")]
@@ -573,7 +627,21 @@ impl Controls {
                 }
             },
             Message::LanguageChanged(new_value) => {
-                events.push(Event::ChangeLanguage(language_metadatas.remove(new_value)));
+                let language = language_metadatas.remove(new_value);
+                if language.language_identifier != i18n::REFERENCE_LANG
+                    && !packs.is_installed(crate::asset_packs::PACK_EXTRA_LANGUAGES)
+                {
+                    let notice = format!(
+                        "{} needs the extra languages pack. Download it, then select the language again.",
+                        language.language_name
+                    );
+                    self.screen = Screen::Packs {
+                        screen: Box::new(packs::Screen::with_notice(notice)),
+                    };
+                    packs.fetch_manifest_async();
+                } else {
+                    events.push(Event::ChangeLanguage(language));
+                }
             },
             Message::OpenLanguageMenu => self.show.toggle(Showing::Languages),
             Message::Password(new_value) => self.login_info.password = new_value,
@@ -654,6 +722,88 @@ impl Controls {
                 if let Screen::Login { error, .. } = &mut self.screen {
                     *error = None;
                 }
+            },
+            Message::PackRefresh => {
+                packs.fetch_manifest_async();
+                if let Screen::Packs { screen } = &mut self.screen {
+                    screen.notice = None;
+                }
+            },
+            Message::PackDownload(name) => {
+                if let Screen::Packs { screen } = &mut self.screen {
+                    screen.request_download(&name, &packs, settings);
+                }
+            },
+            Message::PackResume(name) => {
+                if let Err(err) = packs.start_download(&name)
+                    && let Screen::Packs { screen } = &mut self.screen
+                {
+                    screen.notice = Some(err);
+                }
+            },
+            Message::PackPause(name) => packs.pause(&name),
+            Message::PackCancel(name) => {
+                packs.cancel(&name);
+                if let Screen::Packs { screen } = &mut self.screen
+                    && screen.pending_download.as_deref() == Some(name.as_str())
+                {
+                    screen.pending_download = None;
+                    screen.mobile_warning = false;
+                }
+            },
+            Message::PackConfirmDownload => {
+                if let Screen::Packs { screen } = &mut self.screen {
+                    let name = screen.pending_download.take();
+                    screen.mobile_warning = false;
+                    if let Some(name) = name
+                        && let Err(err) = packs.start_download(&name)
+                    {
+                        screen.notice = Some(err);
+                    }
+                }
+            },
+            Message::PackCancelPrompt => {
+                if let Screen::Packs { screen } = &mut self.screen {
+                    screen.pending_download = None;
+                    screen.mobile_warning = false;
+                }
+            },
+            Message::PackDelete(name) => {
+                let usage = packs::usage_from_settings(settings);
+                let result = packs.delete_pack(
+                    &name,
+                    crate::asset_packs::pack_in_use(&name, usage),
+                    false,
+                );
+                if let Screen::Packs { screen } = &mut self.screen {
+                    match result {
+                        Ok(crate::asset_packs::DeleteResult::NeedsConfirmation) => {
+                            screen.pending_delete = Some(name);
+                            screen.notice = None;
+                        },
+                        Ok(crate::asset_packs::DeleteResult::Deleted) => {
+                            screen.notice = None;
+                        },
+                        Err(err) => screen.notice = Some(err),
+                    }
+                }
+            },
+            Message::PackDeleteConfirm => {
+                if let Screen::Packs { screen } = &mut self.screen {
+                    if let Some(name) = screen.pending_delete.take()
+                        && let Err(err) = packs.delete_pack(&name, true, true)
+                    {
+                        screen.notice = Some(err);
+                    }
+                }
+            },
+            Message::PackDeleteCancel => {
+                if let Screen::Packs { screen } = &mut self.screen {
+                    screen.pending_delete = None;
+                }
+            },
+            Message::PackToggleWifiOnly => {
+                events.push(Event::SetWifiOnly(!settings.networking.wifi_only_packs));
             },
             Message::DeleteServer => {
                 if let Some(server_index) = self.selected_server_index {
@@ -772,6 +922,7 @@ impl MainMenuUi {
             Imgs::load(&mut ui).expect("Failed to load images"),
             ui.add_graphic(Graphic::Image(bg_img, None)),
             global_state.i18n,
+            global_state.packs.clone(),
             &global_state.settings,
             global_state.args.server.clone(),
         );

@@ -18,6 +18,7 @@ pub mod android;
 pub mod touch;
 #[cfg(target_os = "android")]
 pub mod early_loading;
+pub mod asset_packs;
 pub mod audio;
 pub mod device_report;
 pub mod hud_layout;
@@ -71,6 +72,7 @@ pub struct GlobalState {
     pub userdata_dir: PathBuf,
     pub config_dir: PathBuf,
     pub settings: Settings,
+    pub packs: crate::asset_packs::PackManager,
     pub profile: Profile,
     pub window: Window,
     pub tokio_runtime: Arc<Runtime>,

@@ -17,4 +17,5 @@ common = { package = "veloren-common", path = "../../../common" }
 common-base = { package = "veloren-common-base", path = "../../../common/base" }
 ndk = "0.9.0"
 flate2 = "1"
+libc = "0.2"
 winit = { version = "0.30.12", features = ["android-native-activity"] }
