@@ -95,7 +95,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::runtime::Runtime;
-use tracing::{debug, error, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 use vek::*;
 
 pub const MAX_SELECTABLE_VIEW_DISTANCE: u32 = 65;
@@ -356,6 +356,14 @@ pub struct Client {
     pending_chunks: HashMap<Vec2<i32>, Instant>,
     /// Per-frame asset budget for chunk requests while walking.
     chunk_load_budget: common::engine::asset_budget::AssetLoadBudget,
+    /// Lazy, byte-bounded cache of terrain chunks already received from the
+    /// server. A chunk the player walks back to is reused from here instead of
+    /// asking the server again. Set `AMALGAM_LAZY_CHUNK_CACHE=off` (or 0/false)
+    /// to keep every chunk request on the normal path for tests.
+    lazy_chunks: common::engine::lazy_assets::LazyAssetCache<Arc<TerrainChunk>>,
+    lazy_chunk_cache_enabled: bool,
+    /// Rate-limited log for chunk requests skipped by the per-frame budget.
+    chunk_budget_monitor: common::engine::budget::BudgetMonitor,
     target_time_of_day: Option<TimeOfDay>,
     dt_adjustment: f64,
 
@@ -370,6 +378,45 @@ pub struct Client {
     survival_looked_pot: Option<Vec3<i32>>,
     fishing_view: common::fishing::FishingView,
     smithing_view: common::smithing::SmithingView,
+}
+
+/// Byte budget for the lazy terrain chunk cache in the client (32 MiB).
+const LAZY_CHUNK_CACHE_BYTES: usize = 32 * 1024 * 1024;
+/// Rough memory cost of one cached terrain chunk for the cache budget.
+const ESTIMATED_CHUNK_BYTES: usize = 64 * 1024;
+
+/// Cache key for one terrain chunk in the lazy chunk cache.
+fn lazy_chunk_cache_key(key: Vec2<i32>) -> String { format!("{}_{}", key.x, key.y) }
+
+/// Read a chunk from the lazy cache, if it is there.
+fn lazy_chunk_cache_take<V: Clone>(
+    cache: &mut common::engine::lazy_assets::LazyAssetCache<V>,
+    key: Vec2<i32>,
+) -> Option<V> {
+    cache.get(&lazy_chunk_cache_key(key)).cloned()
+}
+
+/// Put a chunk into the lazy cache, within its byte budget.
+fn lazy_chunk_cache_put<V>(
+    cache: &mut common::engine::lazy_assets::LazyAssetCache<V>,
+    key: Vec2<i32>,
+    value: V,
+    bytes: usize,
+) -> bool {
+    cache.insert(lazy_chunk_cache_key(key), value, bytes)
+}
+
+/// The lazy chunk cache is on by default. Set `AMALGAM_LAZY_CHUNK_CACHE` to
+/// `off`, `0`, `false` or `no` to keep every chunk request on the normal path.
+fn lazy_chunk_cache_enabled_from_env() -> bool {
+    !matches!(
+        std::env::var("AMALGAM_LAZY_CHUNK_CACHE")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "0" | "off" | "false" | "no"
+    )
 }
 
 /// Holds data related to the current players characters, as well as some
@@ -1058,6 +1105,15 @@ impl Client {
                     max_assets_per_frame: 2,
                     max_bytes_per_frame: 2,
                 },
+            ),
+            lazy_chunks: common::engine::lazy_assets::LazyAssetCache::new(
+                LAZY_CHUNK_CACHE_BYTES,
+            ),
+            lazy_chunk_cache_enabled: lazy_chunk_cache_enabled_from_env(),
+            chunk_budget_monitor: common::engine::budget::BudgetMonitor::new(
+                "client_chunk_requests",
+                0.0,
+                300,
             ),
             target_time_of_day: None,
             dt_adjustment: 1.0,
@@ -2676,6 +2732,11 @@ impl Client {
         }
         */
 
+        // Lazy chunk cache stat line, at most once every 600 ticks.
+        if self.lazy_chunk_cache_enabled && self.tick % 600 == 0 && !self.lazy_chunks.is_empty() {
+            info!("lazy chunk cache: {}", self.lazy_chunk_stats_line());
+        }
+
         // 7) Finish the tick, pass control back to the frontend.
         self.tick += 1;
         Ok(frontend_events)
@@ -2769,6 +2830,15 @@ impl Client {
                             }
                         } else {
                             drop(terrain);
+                            // Reuse a chunk that is still in the lazy cache
+                            // instead of asking the server for it again.
+                            if self.lazy_chunk_cache_enabled
+                                && let Some(cached) =
+                                    lazy_chunk_cache_take(&mut self.lazy_chunks, *key)
+                            {
+                                self.state.insert_chunk(*key, cached);
+                                continue;
+                            }
                             if !skip_mode && !self.pending_chunks.contains_key(key) {
                                 const TOTAL_PENDING_CHUNKS_LIMIT: usize = 12;
                                 const CURRENT_TICK_PENDING_CHUNKS_LIMIT: usize = 2;
@@ -2785,6 +2855,9 @@ impl Client {
                                     self.pending_chunks.insert(*key, Instant::now());
                                 } else {
                                     skip_mode = true;
+                                    if let Some(line) = self.chunk_budget_monitor.record_skipped(1) {
+                                        debug!("{line}");
+                                    }
                                 }
                             }
 
@@ -3332,7 +3405,16 @@ impl Client {
         match msg {
             ServerGeneral::TerrainChunkUpdate { key, chunk } => {
                 if let Some(chunk) = chunk.ok().and_then(|c| c.to_chunk()) {
-                    self.state.insert_chunk(key, Arc::new(chunk));
+                    let chunk = Arc::new(chunk);
+                    if self.lazy_chunk_cache_enabled {
+                        lazy_chunk_cache_put(
+                            &mut self.lazy_chunks,
+                            key,
+                            Arc::clone(&chunk),
+                            ESTIMATED_CHUNK_BYTES,
+                        );
+                    }
+                    self.state.insert_chunk(key, chunk);
                 }
                 self.pending_chunks.remove(&key);
             },
@@ -3537,6 +3619,31 @@ impl Client {
     pub fn registered(&self) -> bool { self.registered }
 
     pub fn get_tick(&self) -> u64 { self.tick }
+
+    /// Turn the lazy chunk cache on or off at runtime (tests that need every
+    /// chunk request to reach the server turn it off).
+    pub fn set_lazy_chunk_cache_enabled(&mut self, enabled: bool) {
+        self.lazy_chunk_cache_enabled = enabled;
+        if !enabled {
+            self.lazy_chunks.clear();
+        }
+    }
+
+    pub fn lazy_chunk_cache_enabled(&self) -> bool { self.lazy_chunk_cache_enabled }
+
+    /// One-line cache report for logs and the debug screen.
+    pub fn lazy_chunk_stats_line(&self) -> String {
+        let stats = self.lazy_chunks.stats();
+        format!(
+            "chunks={} used={}KB budget={}MB hits={} misses={} evictions={}",
+            stats.entries,
+            stats.bytes_used / 1024,
+            self.lazy_chunks.budget() / (1024 * 1024),
+            stats.hits,
+            stats.misses,
+            stats.evictions
+        )
+    }
 
     pub fn get_ping_ms(&self) -> f64 { self.last_ping_delta * 1000.0 }
 
@@ -3892,5 +3999,47 @@ mod tests {
             client.cleanup();
             clock.tick();
         });
+    }
+
+    #[test]
+    fn repeated_lazy_chunk_loads_hit_the_cache() {
+        let key = Vec2::new(3, -4);
+        // The load-on-first-use path: the loader runs once, then hits.
+        let mut cache: common::engine::lazy_assets::LazyAssetCache<u32> =
+            common::engine::lazy_assets::LazyAssetCache::new(ESTIMATED_CHUNK_BYTES * 4);
+        let cache_key = lazy_chunk_cache_key(key);
+        let mut loads = 0;
+        for _ in 0..5 {
+            let loaded = cache
+                .get_or_load(&cache_key, ESTIMATED_CHUNK_BYTES, || {
+                    loads += 1;
+                    Ok(42)
+                })
+                .unwrap();
+            assert_eq!(*loaded, 42);
+        }
+        assert_eq!(loads, 1, "the chunk must be loaded only once");
+        let stats = cache.stats();
+        assert_eq!(stats.misses, 1);
+        assert_eq!(stats.hits, 4);
+        assert_eq!(stats.entries, 1);
+        assert_eq!(stats.bytes_used, ESTIMATED_CHUNK_BYTES);
+
+        // The two client loader helpers: store a received chunk, then read it
+        // back more than once without a reload.
+        let mut cache: common::engine::lazy_assets::LazyAssetCache<u32> =
+            common::engine::lazy_assets::LazyAssetCache::new(LAZY_CHUNK_CACHE_BYTES);
+        assert!(lazy_chunk_cache_put(
+            &mut cache,
+            key,
+            7,
+            ESTIMATED_CHUNK_BYTES
+        ));
+        assert_eq!(lazy_chunk_cache_take(&mut cache, key), Some(7));
+        assert_eq!(lazy_chunk_cache_take(&mut cache, key), Some(7));
+        let stats = cache.stats();
+        assert_eq!(stats.hits, 2);
+        assert_eq!(stats.misses, 0);
+        assert_eq!(stats.entries, 1);
     }
 }
