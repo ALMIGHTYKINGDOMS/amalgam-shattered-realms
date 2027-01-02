@@ -85,6 +85,20 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| config_base.join("logs"));
 
+    // Plain run log with the build, device, steps and startup breakdown.
+    let mut startup = common::engine::startup::StartupBreakdown::new();
+    let mut run_log = common::engine::run_log::RunLog::start(
+        &logs_dir,
+        &common::engine::run_log::RunMeta::detect(format!(
+            "{} {}",
+            common::brand::PRODUCT_NAME,
+            common::brand::ENGINE_VERSION
+        )),
+    );
+    let memory_budgets = common::engine::memory_profile::MemoryBudgets::detect();
+    run_log.line(memory_budgets.summary());
+    startup.begin("startup log and config");
+
     // Init logging and hold the guards.
     let now = Utc::now();
     let log_filename = format!("{}_amalgam.log", now.format("%Y-%m-%d"));
@@ -119,12 +133,16 @@ fn main() {
     info!("Using config dir at: {}", config_dir.display());
 
     // Load the settings
+    startup.begin("settings");
     let mut settings = Settings::load(&config_dir);
     settings.display_warnings();
+    startup.end("settings");
+    startup.end("startup log and config");
 
     panic_handler::set_panic_hook(log_filename, logs_dir);
 
     // Setup tokio runtime
+    startup.begin("tokio runtime");
     use common::consts::MIN_RECOMMENDED_TOKIO_THREADS;
     use std::sync::{
         Arc,
@@ -147,6 +165,8 @@ fn main() {
             .unwrap(),
     );
 
+    startup.end("tokio runtime");
+
     // Initialise watcher for animation hot-reloading
     #[cfg(feature = "hot-anim")]
     {
@@ -160,6 +180,7 @@ fn main() {
     }
 
     // Setup audio
+    startup.begin("audio");
     let mut audio = match settings.audio.output {
         AudioOutput::Off => AudioFrontend::no_audio(),
         AudioOutput::Automatic => AudioFrontend::new(
@@ -181,10 +202,14 @@ fn main() {
     audio.set_mob_volume(settings.audio.mob_volume.get_checked());
     audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
     audio.set_music_spacing(settings.audio.music_spacing);
+    startup.end("audio");
 
     // Load the profile.
+    startup.begin("profile");
     let profile = Profile::load(&config_dir);
+    startup.end("profile");
 
+    startup.begin("i18n");
     let mut i18n =
         LocalizationHandle::load(&settings.language.selected_language).unwrap_or_else(|error| {
             let selected_language = &settings.language.selected_language;
@@ -197,8 +222,10 @@ fn main() {
             LocalizationHandle::load_expect(&settings.language.selected_language)
         });
     i18n.set_english_fallback(settings.language.use_english_fallback);
+    startup.end("i18n");
 
     // Create window
+    startup.begin("window");
     use veloren_voxygen::{error::Error, render::RenderError};
     let (mut window, event_loop) = match Window::new(&settings, &tokio_runtime) {
         Ok(ok) => ok,
@@ -224,9 +251,12 @@ fn main() {
         Err(error) => panic!("Failed to create window!: {:?}", error),
     };
 
+    startup.end("window");
     let clipboard = veloren_voxygen::ui::ice::Clipboard::connect(window.window());
 
+    startup.begin("sprite render context");
     let lazy_init = SpriteRenderContext::new(window.renderer_mut());
+    startup.end("sprite render context");
 
     #[cfg(feature = "egui-ui")]
     let egui_state = EguiState::new(&window);
@@ -263,8 +293,23 @@ fn main() {
         args: args.clone(),
         frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
         memory_sampler: common::engine::memory::MemorySampler::new(30),
-        frame_budget: common::engine::budget::BudgetMonitor::new("frame", 33.4, 300),
+        frame_budget: common::engine::budget::BudgetMonitor::new(
+            "frame",
+            common::engine::frame_governor::DEFAULT_BUDGET_MS,
+            300,
+        ),
+        frame_governor: common::engine::frame_governor::FrameGovernor::new(
+            common::engine::frame_governor::DEFAULT_BUDGET_MS,
+        ),
+        run_log,
+        memory_budgets,
     };
-
-    run::run(global_state, event_loop).unwrap();
+    // Setup is done: write the startup breakdown into the run log.
+    {
+        let mut global_state = global_state;
+        startup.write_to(&mut global_state.run_log);
+        global_state.run_log.line("step finished: main setup; entering event loop");
+        global_state.run_log.flush();
+        run::run(global_state, event_loop).unwrap();
+    }
 }
