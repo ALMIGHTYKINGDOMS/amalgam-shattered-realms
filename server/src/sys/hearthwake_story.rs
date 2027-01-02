@@ -322,7 +322,7 @@ impl<'a> System<'a> for Sys {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common::hearthwake_story::CHAPTERS;
+    use common::hearthwake_story::{CHAPTERS, CHAPTER_COUNT, StoryLine, StoryPlace};
     use std::num::NonZeroU64;
 
     fn test_uid() -> Uid { Uid(NonZeroU64::new(1).expect("nonzero")) }

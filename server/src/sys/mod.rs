@@ -53,6 +53,8 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<agent::Sys>(dispatch_builder, &[]);
     dispatch::<villagers::Sys>(dispatch_builder, &[&agent::Sys::sys_name()]);
     dispatch::<animals::Sys>(dispatch_builder, &[]);
+    // `boss::Sys` depends on `terrain::Sys`, so terrain must come first.
+    dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);
     dispatch::<boss::Sys>(dispatch_builder, &[&terrain::Sys::sys_name()]);
     dispatch::<delves::Sys>(dispatch_builder, &[]);
     dispatch::<hearthwake_story::Sys>(dispatch_builder, &[]);
@@ -61,7 +63,6 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<realm_portals::Sys>(dispatch_builder, &[]);
     dispatch::<sky_caves::Sys>(dispatch_builder, &[]);
     dispatch::<tech_era::Sys>(dispatch_builder, &[]);
-    dispatch::<terrain::Sys>(dispatch_builder, &[&msg::terrain::Sys::sys_name()]);
     dispatch::<waypoint::Sys>(dispatch_builder, &[]);
     dispatch::<teleporter::Sys>(dispatch_builder, &[]);
     dispatch::<invite_timeout::Sys>(dispatch_builder, &[]);
@@ -130,5 +131,27 @@ impl<S> Default for SysScheduler<S> {
             last_run: Instant::now(),
             _phantom: PhantomData,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build the same server system list as `Server::new`.
+    /// Shred panics when a system is added before one of its dependencies, so
+    /// this test fails if the list order is wrong.
+    #[test]
+    fn server_system_list_adds_dependencies_before_dependents() {
+        let mut builder = DispatcherBuilder::new();
+        common_systems::add_local_systems(&mut builder);
+        msg::add_server_systems(&mut builder);
+        add_server_systems(&mut builder);
+        #[cfg(feature = "worldgen")]
+        {
+            crate::rtsim::add_server_systems(&mut builder);
+            crate::weather::add_server_systems(&mut builder);
+        }
+        let _dispatcher = builder.build();
     }
 }
