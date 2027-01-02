@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server Plans - Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+<nav>
+<a class="brand" href="./">Amalgam</a>
+<a class="item" href="./">Home</a>
+<a class="item on" href="plans.html">Server Plans</a>
+<a class="item" href="panel.html">Server Panel</a>
+</nav>
+<h1>Server Plans <span>Amalgam: The Shattered Realms</span></h1>
+<p class="lead">Official hosted servers for Amalgam. You pay for a machine that holds your world, never for power. No paid stats, no paid items, no pay-to-win. Self-hosting stays free and open.</p>
+<div id="msg" class="note hidden"></div>
+<div id="plans" class="grid"></div>
+<div class="card">
+<h2 class="h2">What every plan includes</h2>
+<ul class="inc">
+<li>Your own Amalgam account. No other account is needed.</li>
+<li>Your own server panel on this site: status, address, players online, start, stop, restart and console log.</li>
+<li>Pick any of the 9 server locations when you order.</li>
+<li>No pay-to-win. Plan price only changes server size, never what your player can do in the game.</li>
+</ul>
+<p class="meta">Prices are a quote. Ordering saves your order and shows its cost. Payment is not open yet, so no money is taken and no server starts until payment and hosting files are ready.</p>
+</div>
+<footer>Made by <strong>CommanderDavid</strong></footer>
+</div>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  const C = window.AMALGAM_CONFIG;
+  const plansEl = document.getElementById("plans");
+  const msgEl = document.getElementById("msg");
+  const A = window.AmalgamAuth;
+
+  function say(text, cls) {
+    msgEl.textContent = text;
+    msgEl.className = "note " + (cls || "");
+  }
+
+  C.plans.forEach(function (p) {
+    const card = document.createElement("div");
+    card.className = "card plan";
+
+    const h = document.createElement("h2");
+    h.textContent = p.name + " plan";
+    card.appendChild(h);
+
+    const tag = document.createElement("p");
+    tag.className = "tag";
+    tag.textContent = p.tagline;
+    card.appendChild(tag);
+
+    const price = document.createElement("div");
+    price.className = "price";
+    price.innerHTML = "$" + p.hourlyUsd.toFixed(2) + " <small>per hour</small>";
+    card.appendChild(price);
+
+    const price2 = document.createElement("div");
+    price2.className = "meta";
+    price2.innerHTML = "or <strong>$" + p.monthlyUsd.toFixed(2) + " per month</strong>";
+    card.appendChild(price2);
+
+    const meta = document.createElement("p");
+    meta.className = "meta";
+    meta.innerHTML = "<strong>" + p.maxPlayers + " players</strong> · <strong>" + (p.memoryMb / 1024 === Math.round(p.memoryMb / 1024) ? (p.memoryMb / 1024) + " GB" : p.memoryMb + " MB") + " RAM</strong> · <strong>" + (p.cpuMillicores / 1000) + " CPU core" + (p.cpuMillicores > 1000 ? "s" : "") + "</strong>";
+    card.appendChild(meta);
+
+    const locText = document.createElement("p");
+    locText.className = "meta";
+    locText.textContent = "Locations: " + C.locations.map(function (l) { return l.name.replace("US - ", "US ").replace("Europe - ", "EU "); }).join(", ");
+    card.appendChild(locText);
+
+    const ul = document.createElement("ul");
+    ul.className = "inc";
+    p.includes.forEach(function (t) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    card.appendChild(ul);
+
+    const nameLabel = document.createElement("label");
+    nameLabel.textContent = "Server name";
+    nameLabel.htmlFor = "name-" + p.id;
+    card.appendChild(nameLabel);
+    const nameInput = document.createElement("input");
+    nameInput.id = "name-" + p.id;
+    nameInput.maxLength = 40;
+    nameInput.placeholder = "My Amalgam server";
+    card.appendChild(nameInput);
+
+    const locLabel = document.createElement("label");
+    locLabel.textContent = "Location";
+    locLabel.htmlFor = "loc-" + p.id;
+    card.appendChild(locLabel);
+    const sel = document.createElement("select");
+    sel.id = "loc-" + p.id;
+    C.locations.forEach(function (l) {
+      const o = document.createElement("option");
+      o.value = l.id;
+      o.textContent = l.name;
+      if (l.id === 23) o.selected = true;
+      sel.appendChild(o);
+    });
+    card.appendChild(sel);
+
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.style.marginTop = "12px";
+    btn.style.width = "100%";
+    btn.textContent = "Order " + p.name + " plan";
+    btn.addEventListener("click", async function () {
+      btn.disabled = true;
+      try {
+        const sess = await A.session();
+        if (!sess) {
+          say("Sign in with your Amalgam account first. Opening the panel sign-in...", "");
+          setTimeout(function () { location.href = "panel.html#signin"; }, 900);
+          return;
+        }
+        const data = await A.api("/api/orders", { method: "POST", body: { planId: p.id, name: nameInput.value, locationId: Number(sel.value) } });
+        say("Order saved: " + data.order.name + " (" + p.name + " plan, " + data.order.locationName + "). Status: awaiting payment. " + data.costNote + " Payment is not open yet, so no money was taken and no server starts now.", "ok");
+      } catch (e) {
+        say(e.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    card.appendChild(btn);
+    plansEl.appendChild(card);
+  });
+})();
+</script>
+</body>
+</html>

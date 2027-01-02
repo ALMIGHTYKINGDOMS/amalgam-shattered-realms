@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server Panel - Amalgam: The Shattered Realms</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+<nav>
+<a class="brand" href="./">Amalgam</a>
+<a class="item" href="./">Home</a>
+<a class="item" href="plans.html">Server Plans</a>
+<a class="item on" href="panel.html">Server Panel</a>
+</nav>
+<h1>Server Panel <span>Amalgam: The Shattered Realms</span></h1>
+<div id="msg" class="note hidden"></div>
+
+<section id="signin" class="card narrow">
+<h2 class="h2">Sign in with your Amalgam account</h2>
+<p class="meta">Use your email and a password of at least 6 characters.</p>
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+<label for="password">Password</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Your password">
+<div class="row" style="margin-top:14px">
+<button id="btnLogin" class="btn">Sign in</button>
+<button id="btnSignup" class="btn ghost">Create account</button>
+</div>
+</section>
+
+<section id="panel" class="hidden">
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<div><strong id="who"></strong><div class="meta" id="hostState"></div></div>
+<div class="row">
+<button id="btnRefresh" class="btn ghost small">Refresh</button>
+<button id="btnAdmin" class="btn ghost small hidden">Admin view</button>
+<button id="btnLogout" class="btn ghost small">Sign out</button>
+</div>
+</div>
+</div>
+<div id="adminBox" class="card hidden">
+<h2 class="h2">Admin: all servers</h2>
+<div id="usage" class="meta"></div>
+<div style="overflow-x:auto"><table id="adminTable"><thead><tr><th>Owner</th><th>Server</th><th>Plan</th><th>Status</th><th>Hosting id</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+<h2 class="h2">Your servers</h2>
+<div id="servers" class="grid"></div>
+<p class="meta" id="empty" style="display:none">You have no servers yet. <a href="plans.html">Pick a plan</a> to make an order.</p>
+</section>
+
+<footer>Made by <strong>CommanderDavid</strong></footer>
+</div>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  const A = window.AmalgamAuth;
+  const $ = function (id) { return document.getElementById(id); };
+  const msgEl = $("msg");
+  let isAdmin = false;
+
+  function say(text, cls) {
+    msgEl.textContent = text;
+    msgEl.className = "note " + (cls || "");
+    if (!text) msgEl.className = "note hidden";
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function statusPill(s) {
+    const map = { running: "run", active: "run", stopped: "stop", failed: "stop", awaiting_payment: "pay", provisioning: "pay" };
+    const label = { running: "Running", active: "Active", stopped: "Stopped", failed: "Failed", awaiting_payment: "Awaiting payment", provisioning: "Creating server" };
+    return el("span", "pill " + (map[s] || ""), label[s] || s);
+  }
+
+  async function showPanel() {
+    const me = await A.api("/api/me");
+    isAdmin = !!me.isAdmin;
+    $("signin").classList.add("hidden");
+    $("panel").classList.remove("hidden");
+    $("who").textContent = me.user.email;
+    $("btnAdmin").classList.toggle("hidden", !isAdmin);
+    await loadServers();
+  }
+
+  async function loadServers() {
+    const data = await A.api("/api/servers");
+    $("hostState").textContent = data.hostingReady
+      ? "Hosting is connected."
+      : "Hosting is not connected yet. Orders are saved, but start, stop and console are off until the site owner adds the hosting key.";
+    const box = $("servers");
+    box.innerHTML = "";
+    $("empty").style.display = data.servers.length ? "none" : "block";
+    data.servers.forEach(function (s) { box.appendChild(serverCard(s)); });
+  }
+
+  function serverCard(s) {
+    const card = el("div", "card");
+    const title = el("div", "row");
+    title.appendChild(el("h2", "h2", s.name));
+    title.lastChild.style.margin = "0";
+    title.appendChild(statusPill(s.status));
+    card.appendChild(title);
+
+    card.appendChild(el("p", "meta", s.planName + " plan · " + Math.round(s.memoryMb / 1024 * 100) / 100 + " GB RAM · " + (s.cpuMillicores / 1000) + " CPU cores · up to " + s.maxPlayers + " players · " + s.locationName));
+
+    const addrRow = el("div", "addr");
+    addrRow.appendChild(el("span", "mono", s.address || "Address appears when the server is created"));
+    if (s.address) {
+      const copy = el("button", "btn ghost small", "Copy");
+      copy.addEventListener("click", async function () {
+        try { await navigator.clipboard.writeText(s.address); copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1400); }
+        catch (_) { say("Could not copy. Select the address and copy it by hand.", "err"); }
+      });
+      addrRow.appendChild(copy);
+    }
+    card.appendChild(addrRow);
+
+    const players = s.playersOnline === null || s.playersOnline === undefined ? "unknown" : String(s.playersOnline);
+    card.appendChild(el("p", "meta", "Players online: " + players + " of " + s.maxPlayers));
+
+    const cost = "$" + Number(s.hourlyUsd).toFixed(2) + " per hour or $" + Number(s.monthlyUsd).toFixed(2) + " per month";
+    card.appendChild(el("p", "meta", "Cost: " + cost + (s.status === "awaiting_payment" ? " (quote, no money taken)" : "")));
+    if (s.note) card.appendChild(el("p", "meta", s.note));
+
+    const actions = el("div", "row");
+    const canControl = !!s.address || (s.status !== "awaiting_payment" && s.status !== "failed");
+    ["Start", "Restart", "Stop"].forEach(function (label) {
+      const b = el("button", "btn small" + (label === "Stop" ? " danger" : ""), label);
+      b.disabled = !canControl;
+      b.addEventListener("click", async function () {
+        b.disabled = true;
+        try {
+          const r = await A.api("/api/servers/" + s.id + "/" + label.toLowerCase(), { method: "POST" });
+          say(label + " sent: " + JSON.stringify(r.result), "ok");
+          setTimeout(loadServers, 1500);
+        } catch (e) { say(e.message, "err"); }
+        finally { b.disabled = false; }
+      });
+      actions.appendChild(b);
+    });
+    const logsBtn = el("button", "btn ghost small", "Console");
+    actions.appendChild(logsBtn);
+    card.appendChild(actions);
+
+    const consoleBox = el("div", "console hidden", "No log lines yet.");
+    logsBtn.addEventListener("click", async function () {
+      consoleBox.classList.remove("hidden");
+      consoleBox.textContent = "Loading log...";
+      try {
+        const r = await A.api("/api/servers/" + s.id + "/logs");
+        consoleBox.textContent = r.logs.length
+          ? r.logs.map(function (l) { return "[" + (l.timestamp || "") + "] " + (l.level || "") + " " + (l.message || ""); }).join("\n")
+          : "The console log is empty.";
+        consoleBox.scrollTop = consoleBox.scrollHeight;
+      } catch (e) { consoleBox.textContent = e.message; }
+    });
+    card.appendChild(consoleBox);
+    return card;
+  }
+
+  async function loadAdmin() {
+    const box = $("adminBox");
+    box.classList.toggle("hidden", !isAdmin);
+    if (!isAdmin) return;
+    const data = await A.api("/api/admin/servers");
+    const u = data.usage;
+    $("usage").textContent = "Used: " + u.servers + " of " + u.limits.servers + " servers, " + (u.memoryMb / 1024) + " of " + (u.limits.memoryMb / 1024) + " GB RAM. Orders awaiting payment: " + u.pendingOrders + ". Hosting key: " + (data.hostingReady ? "set" : "NOT SET") + ".";
+    const tb = box.querySelector("tbody");
+    tb.innerHTML = "";
+    data.servers.forEach(function (s) {
+      const tr = document.createElement("tr");
+      [s.ownerEmail || "-", s.name, s.planName, s.status, s.pingcore_deployment_id ? "deployment " + s.pingcore_deployment_id + (s.live ? "" : "") : "-"].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+      const td = el("td");
+      if (!s.pingcore_deployment_id) {
+        const b = el("button", "btn small", "Create server");
+        b.title = "Queues the server on the host. Use this only after payment.";
+        b.addEventListener("click", async function () {
+          if (!confirm("Create the hosted server for " + (s.ownerEmail || "this player") + " now? This uses the workspace credit.")) return;
+          b.disabled = true;
+          try { const r = await A.api("/api/admin/servers/" + s.id + "/provision", { method: "POST" }); say(r.note + " (id " + r.deploymentId + ")", "ok"); loadAdmin(); loadServers(); }
+          catch (e) { say(e.message, "err"); b.disabled = false; }
+        });
+        td.appendChild(b);
+      }
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+  }
+
+  $("btnLogin").addEventListener("click", async function () {
+    try { await A.signIn($("email").value.trim(), $("password").value); $("password").value = ""; say("", ""); await showPanel(); }
+    catch (e) { say(e.message, "err"); }
+  });
+  $("btnSignup").addEventListener("click", async function () {
+    try { await A.signUp($("email").value.trim(), $("password").value); $("password").value = ""; say("", ""); await showPanel(); }
+    catch (e) { say(e.message, "err"); }
+  });
+  $("btnLogout").addEventListener("click", function () { A.clear(); location.hash = ""; location.reload(); });
+  $("btnRefresh").addEventListener("click", function () { loadServers().catch(function (e) { say(e.message, "err"); }); });
+  $("btnAdmin").addEventListener("click", function () { loadAdmin().catch(function (e) { say(e.message, "err"); }); });
+
+  (async function start() {
+    try {
+      const s = await A.session();
+      if (s) { await showPanel(); }
+    } catch (_) { A.clear(); }
+  })();
+})();
+</script>
+</body>
+</html>
