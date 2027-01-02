@@ -12,13 +12,19 @@ use common::{
         EventBus,
     },
     kingdom::ArmyPhase,
+    nobility::CrimeKind,
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use common_state::BlockChange;
-use specs::{Entities, Entity as EcsEntity, Join, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
+
+#[cfg(feature = "persistent_world")]
+type KingdomPersistence<'a> = Option<Write<'a, crate::TerrainPersistence>>;
+#[cfg(not(feature = "persistent_world"))]
+type KingdomPersistence<'a> = ();
+use specs::{Entities, Entity as EcsEntity, Join, ReadExpect, ReadStorage, Write, WriteExpect, WriteStorage};
 use vek::Vec3;
 
 use crate::{
@@ -50,6 +56,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Pos>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, BlockChange>,
+        KingdomPersistence<'a>,
         Entities<'a>,
     );
 
@@ -75,6 +82,7 @@ impl<'a> System<'a> for Sys {
             positions,
             mut agents,
             mut block_change,
+            mut terrain_persistence,
             entities,
         ): Self::SystemData,
     ) {
@@ -83,8 +91,35 @@ impl<'a> System<'a> for Sys {
             (&players).join().map(|player| player.uuid()).collect();
         kingdoms.note_rulers_seen(&online_rulers, day);
         let (advanced, _reports) = kingdoms.process_day(day);
+        kingdoms.queue_world_structures(day);
         let world_changes = kingdoms.take_world_block_changes();
         let had_world_changes = !world_changes.is_empty();
+        #[cfg(feature = "persistent_world")]
+        if !world_changes.is_empty()
+            && let Some(store) = terrain_persistence.as_mut()
+        {
+            let blocks = world_changes
+                .iter()
+                .map(|(pos, block)| crate::terrain_persistence::BlockMutation {
+                    pos: *pos,
+                    before: common::terrain::Block::empty(),
+                    after: *block,
+                })
+                .collect();
+            if let Err(error) = store.commit(crate::terrain_persistence::TerrainEditRecord {
+                world_id: common::uuid::Uuid::nil(),
+                sequence: 0,
+                actor: "kingdom".to_string(),
+                character_id: None,
+                timestamp_millis: 0,
+                blocks,
+                inventory_delta: None,
+            }) {
+                tracing::warn!("Could not persist kingdom world blocks: {error}");
+            }
+        }
+        #[cfg(not(feature = "persistent_world"))]
+        let _ = &mut terrain_persistence;
         for (pos, block) in world_changes {
             block_change.set(pos, block);
         }
@@ -159,6 +194,16 @@ impl<'a> System<'a> for Sys {
         }
         let mut alerted = false;
         for (villager_uid, attacker_uuid, alias, instance, villager_pos) in villager_alerts {
+            if let Some(report) = kingdoms.report_overworld_crime(
+                villager_pos,
+                CrimeKind::Assault,
+                &alias,
+                Some(attacker_uuid),
+                day,
+            ) {
+                alerted = true;
+                let _ = report;
+            }
             if kingdoms
                 .note_villager_attack(
                     villager_uid,

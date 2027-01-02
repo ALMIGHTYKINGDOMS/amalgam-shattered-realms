@@ -3,9 +3,10 @@
 //! All fields are serializable with serde defaults so older kingdom saves
 //! load and then get their districts created by `Kingdom::ensure_districts`.
 
+use crate::terrain::{Block, BlockKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use vek::Vec3;
+use vek::{Rgb, Vec3};
 
 /// A district with loyalty at or below this value defects or rebels.
 pub const DISTRICT_REBEL_LOYALTY: i32 = 15;
@@ -488,6 +489,15 @@ pub struct JailTerm {
     pub offender_purse: u64,
     #[serde(default)]
     pub paid_fine: u64,
+    /// World position where the offender was seen.
+    #[serde(default)]
+    pub offender_pos: Option<Vec3<i32>>,
+    /// Reachable jail cell position for the guard to walk to.
+    #[serde(default)]
+    pub jail_pos: Option<Vec3<i32>>,
+    /// Player offender UUID when a player committed the crime.
+    #[serde(default)]
+    pub offender_uuid: Option<Uuid>,
 }
 
 fn default_crime_kind() -> CrimeKind { CrimeKind::Theft }
@@ -631,6 +641,9 @@ pub struct District {
     /// Unpaid wage days in this district; raises crime.
     #[serde(default)]
     pub unpaid_wages: u32,
+    /// True after the noble's castle blocks were queued and saved.
+    #[serde(default)]
+    pub castle_built: bool,
 }
 
 /// Income produced by one district day.
@@ -663,6 +676,7 @@ impl District {
             castle_pos: Some(castle_position(center, radius)),
             hunger: 0,
             unpaid_wages: 0,
+            castle_built: false,
         }
     }
 
@@ -849,6 +863,105 @@ pub struct DistrictMapView {
 pub fn castle_position(center: Vec3<i32>, radius: i32) -> Vec3<i32> {
     let offset = (radius / 2).clamp(4, 24);
     Vec3::new(center.x + offset, center.y, center.z)
+}
+
+/// Reachable jail cell position next to the district castle.
+pub fn jail_position(center: Vec3<i32>, radius: i32) -> Vec3<i32> {
+    let castle = castle_position(center, radius);
+    Vec3::new(castle.x + 7, castle.y, castle.z)
+}
+
+fn stone_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(120, 118, 128)) }
+fn dark_stone_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(78, 78, 90)) }
+fn wood_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(138, 92, 58)) }
+fn roof_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(120, 48, 52)) }
+fn banner_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(170, 34, 44)) }
+
+/// Real voxel castle/manor: hollow 9x9 stone shell, floor, doorway on the
+/// south wall, corner towers and battlements. It is walkable in and out.
+pub fn castle_blocks(base: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    let mut out = Vec::new();
+    let floor_z = base.z;
+    for x in -4i32..=4 {
+        for y in -4i32..=4 {
+            let edge = x.abs() == 4 || y.abs() == 4;
+            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), stone_block()));
+            if edge {
+                let door = y == -4 && x == 0;
+                if !door {
+                    for z in 0..=4 {
+                        out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), stone_block()));
+                    }
+                }
+                // Battlements along the wall top.
+                if (x + y).abs() % 2 == 0 {
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 5), dark_stone_block()));
+                }
+            }
+        }
+    }
+    for (cx, cy) in [(-4i32, -4i32), (4, -4), (-4, 4), (4, 4)] {
+        for z in 0..=6 {
+            out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + z), dark_stone_block()));
+        }
+        out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + 7), roof_block()));
+    }
+    // Banner posts before the door leave the entrance open.
+    for dx in [-2i32, 2] {
+        for z in 0..=3 {
+            out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + z), wood_block()));
+        }
+        out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + 4), banner_block()));
+    }
+    out
+}
+
+/// Real voxel jail cell beside the castle: solid shell with an open north door
+/// facing the castle and a barred window. The cell interior is reachable.
+pub fn jail_blocks(base: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    let mut out = Vec::new();
+    let floor_z = base.z;
+    for x in -2i32..=2 {
+        for y in -2i32..=2 {
+            let edge = x.abs() == 2 || y.abs() == 2;
+            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), dark_stone_block()));
+            if edge {
+                let door = y == -2 && x == 0;
+                let window = y == 2 && x == 0;
+                if door || window {
+                    continue;
+                }
+                for z in 0..=2 {
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), stone_block()));
+                }
+            }
+        }
+    }
+    // Wooden bars across the window while the cell doorway stays open.
+    for z in [1, 2] {
+        out.push((Vec3::new(base.x, base.y + 2, floor_z + z), wood_block()));
+    }
+    out
+}
+
+/// Festival decoration blocks around the town square. The center stays open
+/// so villagers can walk in and gather.
+pub fn festival_blocks(center: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    let mut out = Vec::new();
+    for (dx, dy) in [(-3i32, -3i32), (3, -3), (-3, 3), (3, 3), (-4, 0), (4, 0), (0, -4), (0, 4)] {
+        let x = center.x + dx;
+        let y = center.y + dy;
+        for z in 0..=2 {
+            out.push((Vec3::new(x, y, center.z + z), wood_block()));
+        }
+        out.push((Vec3::new(x, y, center.z + 3), banner_block()));
+    }
+    // Market stalls just off the square center.
+    for dx in [-2i32, 2] {
+        out.push((Vec3::new(center.x + dx, center.y + 2, center.z), wood_block()));
+        out.push((Vec3::new(center.x + dx, center.y + 2, center.z + 1), roof_block()));
+    }
+    out
 }
 
 fn approach(current: i32, target: i32, divisor: i32) -> i32 {

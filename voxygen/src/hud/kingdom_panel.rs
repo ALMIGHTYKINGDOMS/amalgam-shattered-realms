@@ -4,6 +4,7 @@ use common::kingdom::{
     ArmyPhase, BuildingKind, ContractKind, KingdomOffice, KingdomRole, KingdomShortage,
     KingdomView, TownNeedKind, UnitKind,
 };
+use common::nobility::GuildTrade;
 use vek::Vec3;
 use std::cell::RefCell;
 use common::uuid::Uuid;
@@ -49,7 +50,39 @@ widget_ids! {
         found_btn,
         peace_btn,
         rally_btn,
+        pay_btns[],
+        guild_btns[],
+        sign_pact_btns[],
+        break_pact_btns[],
+        call_festival_btns[],
+        fine_btns[],
+        release_btns[],
+        retinue_btns[],
         close_btn,
+    }
+}
+
+/// Responsive Kingdom page layout for 1280x720 and 720x1600 windows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PanelLayout {
+    pub width: f64,
+    pub height: f64,
+    pub wrap_width: f64,
+    pub text_bottom: f64,
+    pub visible_lines: usize,
+}
+
+pub fn panel_layout(window_w: f64, window_h: f64) -> PanelLayout {
+    let width = (window_w - 48.0).clamp(320.0, 880.0);
+    let height = (window_h - 48.0).clamp(320.0, 1400.0);
+    let text_bottom = (height - 470.0).max(110.0);
+    let visible_lines = (((text_bottom - 46.0) / 16.5).floor().max(1.0)) as usize;
+    PanelLayout {
+        width,
+        height,
+        wrap_width: width - 44.0,
+        text_bottom,
+        visible_lines,
     }
 }
 
@@ -109,6 +142,14 @@ pub enum Event {
     FocusNeed(TownNeedKind),
     AssignOffice(KingdomOffice),
     UnassignOffice(KingdomOffice),
+    PayNoble(u32),
+    InviteGuild(GuildTrade),
+    SignTradePact(Uuid),
+    BreakTradePact(Uuid),
+    CallFestival(u32),
+    FinePrisoner(Uuid),
+    ReleasePrisoner(Uuid),
+    ViewRetinue(u32),
     Close,
 }
 
@@ -149,10 +190,18 @@ impl Widget for KingdomPanel<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
 
-        Rectangle::fill_with([880.0, 1068.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
-            .middle_of(ui.window)
-            .set(state.ids.bg, ui);
-        Rectangle::outline([880.0, 1068.0])
+        let (window_w, window_h) = ui
+            .rect_of(ui.window)
+            .map(|rect| (rect.right() - rect.left(), rect.bottom() - rect.top()))
+            .unwrap_or((1280.0, 720.0));
+        let layout = panel_layout(window_w, window_h);
+        Rectangle::fill_with(
+            [layout.width, layout.height],
+            Color::Rgba(0.07, 0.06, 0.09, 0.96),
+        )
+        .middle_of(ui.window)
+        .set(state.ids.bg, ui);
+        Rectangle::outline([layout.width, layout.height])
             .color(UI_MAIN)
             .middle_of(ui.window)
             .set(state.ids.border, ui);
@@ -200,6 +249,59 @@ impl Widget for KingdomPanel<'_> {
                     )
                     .to_string(),
             );
+            // Round 6 Kingdom page data: districts, retinue, guild masters,
+            // festival state and prisoners from the live kingdom view.
+            for district in view.districts.iter().take(4) {
+                let festival = district
+                    .active_festival
+                    .as_ref()
+                    .map(|festival| format!("festival day {}", festival.day))
+                    .unwrap_or_else(|| "no festival".to_string());
+                lines.push(format!(
+                    "District {} {}: lord {} | retinue {} | guild {} | {} | crime {} | castle {:?}",
+                    district.district_id,
+                    district.name,
+                    if district.owner_name.is_empty() { "none" } else { &district.owner_name },
+                    district.retinue_size,
+                    if district.guild_master.is_empty() { "none" } else { &district.guild_master },
+                    festival,
+                    district.crime,
+                    district.castle_pos,
+                ));
+            }
+            if !view.guilds.is_empty() {
+                let masters = view
+                    .guilds
+                    .iter()
+                    .map(|guild| format!("{} ({})", guild.master_name, guild.trade.label()))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                lines.push(format!("Guild masters: {masters}"));
+            }
+            if let Some(festival) = &view.active_festival {
+                lines.push(format!(
+                    "Festival: day {} in {} | decorations {} | +{}% market | cost {} coins",
+                    festival.day,
+                    festival.district_name,
+                    festival.decorations,
+                    festival.market_bonus_percent,
+                    festival.cost_coins,
+                ));
+            } else {
+                lines.push("Festival: none today".to_string());
+            }
+            if !view.jails.is_empty() {
+                for jail in view.jails.iter().take(3) {
+                    lines.push(format!(
+                        "Prisoner {}: {} | {} days | fine {} coins (jail {})",
+                        jail.offender_name,
+                        jail.crime.key(),
+                        jail.days_remaining,
+                        jail.fine_coins,
+                        jail.id,
+                    ));
+                }
+            }
             if view.is_foreign {
                 lines.push(self.i18n.get_msg("hud-kingdom-foreign").to_string());
             }
@@ -950,7 +1052,7 @@ impl Widget for KingdomPanel<'_> {
         let mut status_y = None;
         for (i, line) in lines.iter().enumerate() {
             let y = 46.0 + i as f64 * 16.5;
-            if y > 560.0 {
+            if y > layout.text_bottom || i >= layout.visible_lines {
                 break;
             }
             if status_index == Some(i) {
@@ -968,7 +1070,7 @@ impl Widget for KingdomPanel<'_> {
                 .font_size(self.fonts.cyri.scale(10))
                 .color(color)
                 .top_left_with_margins_on(state.ids.bg, 22.0, y)
-                .w(836.0)
+                .w(layout.wrap_width)
                 .set(state.ids.texts[i], ui);
         }
 
@@ -1721,6 +1823,129 @@ impl Widget for KingdomPanel<'_> {
             }
         }
 
+        if let Some(view) = self.view.filter(|view| !view.is_foreign) {
+            for (i, district) in view.districts.iter().take(2).enumerate() {
+                let x = 14.0 + i as f64 * 148.0;
+                if Button::image(self.imgs.pixel)
+                    .w_h(142.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 430.0, x)
+                    .label(&format!("Pay 10 to D{}", district.district_id))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.pay_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::PayNoble(district.district_id));
+                }
+                if Button::image(self.imgs.pixel)
+                    .w_h(142.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 430.0, 310.0 + i as f64 * 148.0)
+                    .label(&format!("Call festival D{}", district.district_id))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.call_festival_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::CallFestival(district.district_id));
+                }
+                if Button::image(self.imgs.pixel)
+                    .w_h(142.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 402.0, 14.0 + i as f64 * 148.0)
+                    .label(&format!("View retinue D{}", district.district_id))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.retinue_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::ViewRetinue(district.district_id));
+                }
+            }
+            let trades = [
+                (GuildTrade::Smiths, "Invite smiths guild"),
+                (GuildTrade::Farmers, "Invite farmers guild"),
+                (GuildTrade::Merchants, "Invite merchants guild"),
+            ];
+            for (i, (trade, label)) in trades.into_iter().enumerate() {
+                if Button::image(self.imgs.pixel)
+                    .w_h(180.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 402.0, 310.0 + i as f64 * 184.0)
+                    .label(label)
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.guild_btns[i], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::InviteGuild(trade));
+                }
+            }
+            if let Some(target) = view.trade_targets.iter().find(|target| !target.has_pact && !target.at_war) {
+                if Button::image(self.imgs.pixel)
+                    .w_h(180.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 374.0, 14.0)
+                    .label(&format!("Sign pact: {}", target.name))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.sign_pact_btns[0], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::SignTradePact(target.kingdom_id));
+                }
+            }
+            if let Some(pact) = view.trade_pacts.first() {
+                if Button::image(self.imgs.pixel)
+                    .w_h(180.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 374.0, 204.0)
+                    .label(&format!("Break pact: {}", pact.partner_name))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.break_pact_btns[0], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::BreakTradePact(pact.pact_id));
+                }
+            }
+            if let Some(jail) = view.jails.first() {
+                if Button::image(self.imgs.pixel)
+                    .w_h(170.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 374.0, 394.0)
+                    .label(&format!("Fine {}", jail.offender_name))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.fine_btns[0], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::FinePrisoner(jail.id));
+                }
+                if Button::image(self.imgs.pixel)
+                    .w_h(170.0, 26.0)
+                    .bottom_left_with_margins_on(state.ids.bg, 374.0, 574.0)
+                    .label(&format!("Release {}", jail.offender_name))
+                    .image_color(UI_HIGHLIGHT_0)
+                    .label_color(TEXT_COLOR)
+                    .label_font_size(self.fonts.cyri.scale(8))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .set(state.ids.release_btns[0], ui)
+                    .was_clicked()
+                {
+                    events.push(Event::ReleasePrisoner(jail.id));
+                }
+            }
+        }
+
         if Button::image(self.imgs.pixel)
             .w_h(80.0, 28.0)
             .bottom_right_with_margins_on(state.ids.bg, 14.0, 14.0)
@@ -1736,5 +1961,22 @@ impl Widget for KingdomPanel<'_> {
         }
 
         events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::panel_layout;
+
+    #[test]
+    fn kingdom_page_layout_fits_1280x720_and_720x1600_with_wrapped_text() {
+        let desktop = panel_layout(1280.0, 720.0);
+        assert!(desktop.width <= 880.0 && desktop.height <= 720.0);
+        assert!(desktop.wrap_width > 200.0);
+        assert!(desktop.visible_lines >= 8);
+        let portrait = panel_layout(720.0, 1600.0);
+        assert!(portrait.width <= 720.0 && portrait.height <= 1600.0);
+        assert!(portrait.visible_lines > desktop.visible_lines);
+        assert!(portrait.wrap_width < desktop.wrap_width);
     }
 }

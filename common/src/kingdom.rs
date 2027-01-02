@@ -16,7 +16,7 @@ use vek::{Rgb, Vec2, Vec3};
 use crate::{
     assets::{AssetExt, AssetHandle, Ron},
     nobility::{
-        CrimeKind, District, DistrictDayIncome, DistrictMapView, FestivalDay, FestivalView,
+        District, DistrictDayIncome, DistrictMapView, FestivalDay, FestivalView,
         FESTIVAL_MARKET_BONUS_PERCENT, Guild, GuildTrade, GuildView, JailTerm, Noble, NobleRank,
         NobleTraits, WorkPriority,
     },
@@ -2156,6 +2156,9 @@ pub struct Kingdom {
     /// Coins paid to noble retinues; kept for coin conservation.
     #[serde(default)]
     pub retinue_paid: u64,
+    /// Day the current festival decoration blocks were queued.
+    #[serde(default)]
+    pub festival_built_day: Option<u64>,
     /// Terrain block changes queued for the world system (scaffold -> final).
     #[serde(skip)]
     pub pending_world_blocks: Vec<(Vec3<i32>, Block)>,
@@ -2230,6 +2233,7 @@ impl Kingdom {
             jails: Vec::new(),
             festival_market_bonus_percent: 0,
             retinue_paid: 0,
+            festival_built_day: None,
             pending_world_blocks: Vec::new(),
         };
         kingdom.push_log(day, KingdomLogKind::Founded, name);
@@ -3364,6 +3368,7 @@ impl Kingdom {
                 }
             }
             self.ensure_guilds();
+            self.queue_district_structures();
             return;
         }
         if !self.nobles_initialized {
@@ -3418,6 +3423,45 @@ impl Kingdom {
             }
         }
         self.ensure_guilds();
+        self.queue_district_structures();
+    }
+
+    /// Queue real castle and jail blocks once per district. Saved blocks are
+    /// already in terrain persistence, so this only builds a district once.
+    pub fn queue_district_structures(&mut self) {
+        let mut queued = Vec::new();
+        for district in &mut self.districts {
+            if district.castle_built {
+                continue;
+            }
+            let base = district
+                .castle_pos
+                .unwrap_or_else(|| crate::nobility::castle_position(district.center, district.radius.max(1)));
+            district.castle_pos = Some(base);
+            queued.extend(crate::nobility::castle_blocks(base));
+            queued.extend(crate::nobility::jail_blocks(crate::nobility::jail_position(
+                district.center,
+                district.radius.max(1),
+            )));
+            district.castle_built = true;
+        }
+        self.pending_world_blocks.extend(queued);
+    }
+
+    /// Queue real decoration blocks for the town square while a festival runs.
+    pub fn queue_festival_blocks(&mut self, day: u64) {
+        if self.festival_built_day == Some(day) {
+            return;
+        }
+        let Some(festival) = self.festivals.iter().find(|festival| festival.day == day).cloned() else {
+            return;
+        };
+        let Some(district) = self.districts.iter().find(|district| district.id == festival.district_id) else {
+            return;
+        };
+        let center = district.center;
+        self.pending_world_blocks.extend(crate::nobility::festival_blocks(center));
+        self.festival_built_day = Some(day);
     }
 
     /// Create one guild per trade for old saves and new kingdoms.
@@ -3594,6 +3638,7 @@ impl Kingdom {
         if self.festival_on(day).is_some() {
             self.festival_market_bonus_percent = FESTIVAL_MARKET_BONUS_PERCENT;
             self.festival_boost_until = day;
+            self.queue_festival_blocks(day);
         }
 
         let capacity = self.villager_capacity(config);
@@ -4276,6 +4321,9 @@ pub struct KingdomView {
     pub active_festival: Option<FestivalView>,
     #[serde(default)]
     pub guilds: Vec<GuildView>,
+    /// Offenders held in district jails for the justice page and commands.
+    #[serde(default)]
+    pub jails: Vec<crate::nobility::JailTerm>,
     #[serde(default)]
     pub retinue_size: u32,
     #[serde(default)]
@@ -4526,6 +4574,7 @@ impl KingdomView {
             festival_boost_until: kingdom.festival_boost_until,
             active_festival: kingdom.active_festival(kingdom.last_yield_day),
             guilds: kingdom.guilds.iter().map(Guild::view).collect(),
+            jails: kingdom.jails.clone(),
             retinue_size: kingdom
                 .nobles
                 .iter()
@@ -4637,6 +4686,22 @@ pub enum KingdomAction {
     SetDistrictTax { district_id: u32, rate: u32 },
     /// Set a district work priority.
     SetDistrictPriority { district_id: u32, priority: WorkPriority },
+    /// Pay coins from the treasury to a district noble.
+    PayNoble { district_id: u32, coins: u64 },
+    /// Invite or appoint a guild master for a trade.
+    InviteGuild { trade: GuildTrade, master_name: String },
+    /// Sign a trade pact directly with a nearby kingdom.
+    SignTradePact(Uuid),
+    /// Break an active trade pact.
+    BreakTradePact(Uuid),
+    /// Call a noble-paid festival in a district today.
+    CallFestival(u32),
+    /// Fine a jailed offender.
+    FinePrisoner(Uuid),
+    /// Release a jailed offender without a fine.
+    ReleasePrisoner(Uuid),
+    /// Show a noble's retinue in chat.
+    ViewRetinue(u32),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.
@@ -5282,10 +5347,13 @@ mod tests {
         object.remove("festivals");
         object.remove("jails");
         object.remove("festival_market_bonus_percent");
+        // Remove the Round 6 field too.
+        object.remove("festival_built_day");
         let mut loaded: Kingdom = serde_json::from_value(old).unwrap();
         assert!(loaded.districts.is_empty());
         assert!(loaded.nobles.is_empty());
         assert!(loaded.guilds.is_empty());
+        assert!(loaded.festival_built_day.is_none());
         loaded.ensure_districts();
         assert_eq!(loaded.districts.len(), 1);
         assert_eq!(loaded.nobles.len(), 1);

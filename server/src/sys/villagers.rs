@@ -9,7 +9,7 @@
 use common::{
     comp::{
         self, Agent, Alignment, Body, CharacterActivity, CharacterState, Controller, Energy,
-        Health, Inventory, Ori, Poise, Pos, Scale, SkillSet, Stats, Vel,
+        Health, Inventory, Ori, Player, Poise, Pos, Scale, SkillSet, Stats, Vel,
         agent::{Behavior, BehaviorCapability, Mark, Target, TradingBehavior},
         body::humanoid,
         inventory::{loadout_builder::LoadoutBuilder, slot::EquipSlot},
@@ -92,6 +92,22 @@ struct LegacyVillagerSave {
 }
 
 #[derive(Clone, Debug)]
+pub struct GuardOrder {
+    pub jail_id: common::uuid::Uuid,
+    pub offender_uuid: Option<common::uuid::Uuid>,
+    pub target: Vec3<f32>,
+    pub jail: Vec3<f32>,
+    pub guard: Option<Entity>,
+    pub jailed: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum GuardAction {
+    Walk { guard: Entity, to: Vec3<f32> },
+    Jail { guard: Entity, offender: Option<Entity>, to: Vec3<f32> },
+}
+
+#[derive(Clone, Debug)]
 struct SpawnedVillager {
     entity: Entity,
     villager_id: String,
@@ -123,6 +139,8 @@ pub struct VillagerStore {
     role_npcs: BTreeMap<String, RoleNpc>,
     /// Places with an active noble festival today; villagers gather there.
     festival_places: HashSet<String>,
+    /// Live guard orders for reported crimes (runtime only).
+    guard_orders: Vec<GuardOrder>,
     last_day: u64,
     dirty: bool,
     last_save: Instant,
@@ -176,6 +194,7 @@ impl VillagerStore {
             live_caravans: HashMap::new(),
             role_npcs: BTreeMap::new(),
             festival_places: HashSet::new(),
+            guard_orders: Vec::new(),
             last_day: 0,
             dirty: false,
             last_save: Instant::now(),
@@ -350,6 +369,121 @@ impl VillagerStore {
         }
         self.world_seed = Some(seed);
         self.dirty = true;
+    }
+
+    /// Create live guard orders for new jail terms that have world positions.
+    pub fn sync_guard_orders(&mut self, kingdoms: &[common::kingdom::Kingdom]) {
+        let active: Vec<_> = kingdoms
+            .iter()
+            .flat_map(|kingdom| kingdom.jails.iter())
+            .filter(|jail| jail.jail_pos.is_some())
+            .collect();
+        self.guard_orders
+            .retain(|order| active.iter().any(|jail| jail.id == order.jail_id));
+        for jail in active {
+            if self.guard_orders.iter().any(|order| order.jail_id == jail.id) {
+                continue;
+            }
+            let Some(jail_pos) = jail.jail_pos else {
+                continue;
+            };
+            let target = jail
+                .offender_pos
+                .map(|pos| pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0))
+                .unwrap_or_else(|| jail_pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0));
+            self.queue_guard_order(
+                jail.id,
+                jail.offender_uuid,
+                target,
+                jail_pos.map(|e| e as f32) + Vec3::new(0.5, 0.5, 1.0),
+            );
+        }
+    }
+
+    pub fn queue_guard_order(
+        &mut self,
+        jail_id: common::uuid::Uuid,
+        offender_uuid: Option<common::uuid::Uuid>,
+        target: Vec3<f32>,
+        jail: Vec3<f32>,
+    ) {
+        if self.guard_orders.iter().any(|order| order.jail_id == jail_id) {
+            return;
+        }
+        self.guard_orders.push(GuardOrder {
+            jail_id,
+            offender_uuid,
+            target,
+            jail,
+            guard: None,
+            jailed: false,
+        });
+    }
+
+    pub fn guard_orders(&self) -> &[GuardOrder] { &self.guard_orders }
+
+    /// Live entities the player can steal from, assault or corrupt.
+    pub fn live_entities(&self) -> Vec<Entity> { self.live.keys().copied().collect() }
+
+    /// Plan guard movement: walk to the offender, jail him, then walk to the
+    /// real jail cell and stand post. Returns actions for the ECS system.
+    pub fn plan_guard_orders(
+        &mut self,
+        positions: &HashMap<Entity, Vec3<f32>>,
+        player_entities: &HashMap<common::uuid::Uuid, Entity>,
+    ) -> Vec<GuardAction> {
+        let mut actions = Vec::new();
+        let live_guards: Vec<Entity> = self
+            .live
+            .iter()
+            .filter(|(_, live)| live.villager.job == VillagerJob::Guard)
+            .map(|(entity, _)| *entity)
+            .collect();
+        for index in 0..self.guard_orders.len() {
+            let target = self.guard_orders[index].target;
+            let jail = self.guard_orders[index].jail;
+            let guard = if let Some(guard) = self.guard_orders[index].guard {
+                guard
+            } else {
+                let used: Vec<Entity> = self
+                    .guard_orders
+                    .iter()
+                    .filter_map(|order| order.guard)
+                    .collect();
+                let Some(guard) = live_guards
+                    .iter()
+                    .copied()
+                    .filter(|entity| !used.contains(entity))
+                    .min_by(|a, b| {
+                        let da = positions.get(a).map_or(f32::MAX, |p| p.distance_squared(target));
+                        let db = positions.get(b).map_or(f32::MAX, |p| p.distance_squared(target));
+                        da.total_cmp(&db)
+                    })
+                else {
+                    continue;
+                };
+                self.guard_orders[index].guard = Some(guard);
+                guard
+            };
+            let Some(guard_pos) = positions.get(&guard).copied() else {
+                continue;
+            };
+            if !self.guard_orders[index].jailed {
+                if guard_pos.distance_squared(target) <= 9.0 {
+                    self.guard_orders[index].jailed = true;
+                    let offender = self.guard_orders[index]
+                        .offender_uuid
+                        .and_then(|uuid| player_entities.get(&uuid).copied());
+                    actions.push(GuardAction::Jail { guard, offender, to: jail });
+                    actions.push(GuardAction::Walk { guard, to: jail });
+                } else {
+                    actions.push(GuardAction::Walk { guard, to: target });
+                }
+            } else if guard_pos.distance_squared(jail) > 2.25 {
+                actions.push(GuardAction::Walk { guard, to: jail });
+            }
+        }
+        actions
     }
 
     /// Update which places have an active festival from district centers.
@@ -1665,6 +1799,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Client>,
         ReadStorage<'a, Alignment>,
         ReadStorage<'a, Health>,
+        ReadStorage<'a, Player>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, VillagerStore>,
         ReadExpect<'a, crate::kingdom::KingdomManager>,
@@ -1688,6 +1823,7 @@ impl<'a> System<'a> for Sys {
             clients,
             alignments,
             healths,
+            players_storage,
             mut agents,
             mut store,
             kingdoms,
@@ -1709,6 +1845,33 @@ impl<'a> System<'a> for Sys {
             .collect();
         store.sync_festival_places(&festival_centers);
         store.sync_role_facts(kingdoms.kingdoms());
+        store.sync_guard_orders(kingdoms.kingdoms());
+        {
+            let pos_map: HashMap<Entity, Vec3<f32>> = (&entities, &positions)
+                .join()
+                .map(|(entity, pos)| (entity, pos.0))
+                .collect();
+            let player_map: HashMap<common::uuid::Uuid, Entity> = (&entities, &players_storage)
+                .join()
+                .map(|(entity, player)| (player.uuid(), entity))
+                .collect();
+            let actions = store.plan_guard_orders(&pos_map, &player_map);
+            for action in actions {
+                match action {
+                    GuardAction::Walk { guard, to } => {
+                        if let Some(agent) = agents.get_mut(guard) {
+                            agent.target = None;
+                            agent.rtsim_controller.activity = Some(NpcActivity::Goto(to, 0.5));
+                        }
+                    }
+                    GuardAction::Jail { guard: _, offender, to } => {
+                        if let Some(offender) = offender {
+                            lazy.insert(offender, Pos(to));
+                        }
+                    }
+                }
+            }
+        }
         let players = (&positions, &clients)
             .join()
             .map(|(pos, _)| pos.0)
@@ -2998,5 +3161,83 @@ mod tests {
         // A far festival does not pull this village.
         store.sync_festival_places(&[Vec3::new(5000, 5000, 64)]);
         assert!(store.festival_places.is_empty());
+    }
+
+    #[test]
+    fn live_guard_walks_to_offender_jails_him_and_reaches_real_jail_cell() {
+        let place = test_place("guard-town", PlaceKind::Village, 100, 100);
+        let mut store = test_store_infos(vec![place]);
+        let mut guard = store
+            .rosters
+            .get("guard-town")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive)
+            .unwrap()
+            .clone();
+        guard.job = VillagerJob::Guard;
+        let mut ecs = test_ecs();
+        let guard_entity = ecs.create_entity().build();
+        store.live.insert(
+            guard_entity,
+            LiveVillager {
+                place_id: "guard-town".to_string(),
+                villager_id: guard.id.clone(),
+                villager: guard,
+            },
+        );
+        let offender_uuid = common::uuid::Uuid::new_v4();
+        let target = Vec3::new(100.0, 100.0, 65.0);
+        let jail_pos = Vec3::new(106.0, 100.0, 65.0);
+        store.queue_guard_order(common::uuid::Uuid::new_v4(), Some(offender_uuid), target, jail_pos);
+        let mut positions = HashMap::new();
+        positions.insert(guard_entity, Vec3::new(90.0, 100.0, 65.0));
+        let mut players = HashMap::new();
+        let mut offender_entity = None;
+        players.insert(offender_uuid, ecs.create_entity().build());
+        let mut jailed = false;
+        let mut saw_walk_to_offender = false;
+        for _ in 0..80 {
+            let actions = store.plan_guard_orders(&positions, &players);
+            for action in actions {
+                match action {
+                    GuardAction::Walk { guard, to } => {
+                        let pos = positions.get_mut(&guard).unwrap();
+                        let delta = to - *pos;
+                        let dist = delta.magnitude();
+                        if dist > 0.0 {
+                            if to.distance_squared(target) < 1.0 {
+                                saw_walk_to_offender = true;
+                            }
+                            *pos += delta / dist * 2.0f32.min(dist);
+                        }
+                    }
+                    GuardAction::Jail { offender, to, .. } => {
+                        assert!(offender.is_some());
+                        offender_entity = offender;
+                        assert!(to.distance_squared(jail_pos) < 0.01);
+                        jailed = true;
+                    }
+                }
+            }
+            if store.guard_orders()[0].jailed
+                && positions[&guard_entity].distance_squared(jail_pos) <= 2.25
+            {
+                break;
+            }
+        }
+        assert!(saw_walk_to_offender, "guard must walk to the offender");
+        assert!(jailed && offender_entity.is_some(), "guard must jail the offender");
+        assert!(store.guard_orders()[0].jailed);
+        let final_pos = positions[&guard_entity];
+        assert!(
+            final_pos.distance_squared(jail_pos) <= 2.25,
+            "guard must reach the real jail cell, got {final_pos:?}"
+        );
+        let jail_center = Vec3::new(100, 100, 64);
+        let castle = common::nobility::castle_position(jail_center, 12);
+        let jail = common::nobility::jail_position(jail_center, 12);
+        assert_ne!(castle, jail);
+        assert!(common::nobility::jail_blocks(jail).len() > 20);
     }
 }

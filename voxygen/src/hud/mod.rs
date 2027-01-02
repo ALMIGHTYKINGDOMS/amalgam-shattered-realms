@@ -5027,6 +5027,49 @@ impl Hud {
                             common::kingdom::KingdomAction::UnassignOffice(office),
                         ));
                     },
+                    kingdom_panel::Event::PayNoble(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::PayNoble { district_id, coins: 10 },
+                        ));
+                    },
+                    kingdom_panel::Event::InviteGuild(trade) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::InviteGuild {
+                                trade,
+                                master_name: format!("{} Master", trade.label()),
+                            },
+                        ));
+                    },
+                    kingdom_panel::Event::SignTradePact(target) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::SignTradePact(target),
+                        ));
+                    },
+                    kingdom_panel::Event::BreakTradePact(pact_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::BreakTradePact(pact_id),
+                        ));
+                    },
+                    kingdom_panel::Event::CallFestival(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::CallFestival(district_id),
+                        ));
+                    },
+                    kingdom_panel::Event::FinePrisoner(jail_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::FinePrisoner(jail_id),
+                        ));
+                    },
+                    kingdom_panel::Event::ReleasePrisoner(jail_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::ReleasePrisoner(jail_id),
+                        ));
+                    },
+                    kingdom_panel::Event::ViewRetinue(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::ViewRetinue(district_id),
+                        ));
+                    },
                 }
             }
         }

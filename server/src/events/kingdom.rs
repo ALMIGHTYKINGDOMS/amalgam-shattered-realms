@@ -20,6 +20,7 @@ use common::{
         KingdomAction, UnitKind, UnitTypeConfig, primary_ability_hit_damage, unit_armor_reduction,
         unit_damage_modifier_for_hit,
     },
+    nobility::CourtDecision,
     resources::{Time, TimeOfDay},
     uid::Uid,
 };
@@ -736,6 +737,125 @@ impl ServerEvent for KingdomActionEvent {
                         }
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
+                }
+                KingdomAction::PayNoble { district_id, coins } => {
+                    match kingdoms.pay_noble(uuid, district_id, coins) {
+                        Ok(noble) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Paid {coins} coins to {}. Noble purse: {} coins.",
+                                    noble.name, noble.coins
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::InviteGuild { trade, master_name } => {
+                    match kingdoms.invite_guild(uuid, trade, &master_name) {
+                        Ok(guild) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Invited {} as master of the {}. Dues: {}%.",
+                                    guild.master_name, guild.trade.label(), guild.dues_percent
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::SignTradePact(target) => {
+                    match kingdoms.sign_trade_pact(uuid, target, day) {
+                        Ok(pact) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Signed trade pact with {}. Toll: {} coins.",
+                                    pact.kingdom_b_name, pact.toll_coins
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::BreakTradePact(pact_id) => {
+                    match kingdoms.cancel_trade_pact(uuid, pact_id) {
+                        Ok(pact) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Broke trade pact with {}.", pact.kingdom_b_name
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::CallFestival(district_id) => {
+                    match kingdoms.hold_noble_festival(uuid, district_id, day) {
+                        Ok(report) => {
+                            kingdoms.queue_world_structures(day);
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Festival called in district {district_id}: {} coins, +{}% market.",
+                                    report.cost_coins, report.boost
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::FinePrisoner(jail_id) => {
+                    match kingdoms.hold_court(uuid, jail_id, CourtDecision::Fine, day) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Fined prisoner {} coins and released them.", report.fine_paid
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::ReleasePrisoner(jail_id) => {
+                    match kingdoms.hold_court(uuid, jail_id, CourtDecision::Release, day) {
+                        Ok(_) => {
+                            send_info(client, Content::Plain("Released prisoner.".to_string()));
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::ViewRetinue(district_id) => {
+                    let Some(view) = kingdoms.view_for(uuid) else {
+                        send_info(client, claim_error_message(common::kingdom::ClaimError::NoKingdom));
+                        continue;
+                    };
+                    let Some(district) = view.districts.iter().find(|d| d.district_id == district_id) else {
+                        send_info(client, claim_error_message(common::kingdom::ClaimError::UnknownDistrict));
+                        continue;
+                    };
+                    let noble = view.districts.iter().find(|d| d.district_id == district_id);
+                    send_info(
+                        client,
+                        Content::Plain(format!(
+                            "Retinue of {}: {} guards ({} total). Castle at {:?}.",
+                            district.owner_name,
+                            district.retinue_size,
+                            noble.map_or(0, |d| d.retinue_size),
+                            district.castle_pos
+                        )),
+                    );
                 }
                 KingdomAction::RallyArmy => {
                     let Some(war) = kingdoms

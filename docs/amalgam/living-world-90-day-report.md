@@ -108,6 +108,49 @@ run-to-run because homes get different noble traits.
   2 days for theft and 4 days for assault. Court fine pays 15 or 30 coins;
   court release frees the offender with no fine.
 
+## Round 6 binding, structures and live behaviour
+
+Chat commands in `/kingdom` now bind to real kingdom data: `pay`, `guild`,
+`pact sign|break`, `festival`, `retinue`, `jail list|fine|release`, and
+`crime steal|assault|corrupt`. The command list stays sorted (test passes).
+The Kingdom panel shows district owners, retinue size, guild masters, festival
+state and prisoners from `KingdomView`, with a responsive layout for 1280x720
+and 720x1600 and wrapped game-font text.
+
+Each district now queues a real hollow voxel castle (stone walls, doorway,
+corner towers, battlements) plus a reachable jail cell with an open doorway
+next to it. Noble festivals queue real town-square banner, stall and post
+blocks and leave the center open so villagers walk to the square. These
+blocks go through `BlockChange` and are committed to `TerrainPersistence`,
+so they load again from the terrain journal after a reload.
+
+Live guard orders walk a real guard NPC from the castle area to the offender,
+jail him, and walk to the jail cell. Overworld NPCs accept player theft,
+assault and corruption: assault on a tracked villager, or `/kingdom crime`
+near any live villager, raises district crime at once and queues a jail term.
+A corrupt noble raises crime immediately and lowers next-day district
+production and tax output.
+
+Headless run results:
+
+- Structures: the first day queues more than 120 real block changes for the
+  district castle and jail. The south castle doorway and interior stay open,
+  the jail doorway stays open, and the jail shell is a real block ring.
+- Festival: a noble-paid festival queues town-square decoration blocks and
+  leaves the square center open for villagers.
+- Live guard (villagers test): the guard starts 10 blocks from the offender,
+  walks to him, jails him at the jail cell, and stops within 1.5 blocks of
+  the cell. The jail build has more than 20 blocks.
+- Corrupt noble: with the same town, production fell from 68 to 55, crime
+  rose from 0 to 24, tax stayed at 6, and retinue size was 4. The test
+  requires lower production, no higher tax, and higher crime.
+- 90-day run: districts=4 pop=100 production=345 tax_income=48
+  avg_happiness=45 avg_loyalty=45 crime=61 treasury=9270 noble_coins=1170
+  retinue_paid=360 total_coins=10800. Save and reload match.
+- Tests: nobility 5 passed, common kingdom old-save 1 passed, command list
+  sorted 1 passed, server kingdom 53 passed, villagers 14 passed, terrain
+  reload 1 passed, voxygen Kingdom panel layout 1 passed.
+
 ## Save compatibility
 
 - Rtsim save version stays at 13 with additive defaulted fields: old version
@@ -125,6 +168,10 @@ run-to-run because homes get different noble traits.
   then get a default home district and noble. District numbers (population,
   production, happiness, loyalty, crime, tax income, tax rate, work priority,
   buildings) all save.
+- Round 6 fields use serde defaults: district `castle_built`, jail term
+  offender position, jail cell position and offender UUID, kingdom
+  `festival_built_day` and `KingdomView.jails`. Old saves load and get
+  defaults.
 - Round 5 fields use serde defaults: noble retinue, district castle position,
   hunger and unpaid wages, kingdom guilds, festivals, jails, festival market
   bonus, and trade pact toll. A pre-Round-5 save loads, then `ensure_districts`
