@@ -305,6 +305,7 @@ pub fn run_headless_startup(
     fs::create_dir_all(&temp_save_dir)?;
     let save = measure_save_load(&temp_save_dir)?;
     let _ = fs::remove_dir_all(&temp_save_dir);
+    breakdown.end("save load");
     log.line(save.summary("save load"));
     log.step_finished("save load", save.ms);
 
@@ -316,6 +317,7 @@ pub fn run_headless_startup(
         bytes: 0,
         ms: chunk_ms,
     };
+    breakdown.end("first chunk batches");
     log.line(chunks.summary("first chunk batches (6 chunks)"));
     log.step_finished("first chunk batches", chunk_ms);
     breakdown.record_ms("headless startup total", breakdown.elapsed_ms());
