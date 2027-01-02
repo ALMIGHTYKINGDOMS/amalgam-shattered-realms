@@ -4,30 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Server Plans - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#0c0a08">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="wrap">
-<nav aria-label="Main">
-<a class="brand" href="./">Amalgam</a>
-<a class="item" href="./">Home</a>
-<a class="item on" href="plans.html">Server Plans</a>
-<a class="item" href="panel.html">Server Panel</a>
-</nav>
-<main id="main">
-<h1>Server Plans <span>Amalgam: The Shattered Realms</span></h1>
-<p class="lead">Official hosted servers for Amalgam. You pay for a machine that holds your world, never for power. No paid stats, no paid items, no pay-to-win. Self-hosting stays free and open.</p>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="./">Home</a>
+      <a class="on" href="plans.html" aria-current="page">Server Plans</a>
+      <a href="panel.html">Server Panel</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Sign in</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+<div class="page-head">
+  <p class="eyebrow">Official hosted servers</p>
+  <h1>Server Plans</h1>
+  <p class="lead">Official hosted servers for Amalgam. You pay for a machine that holds your world, never for power. No paid stats, no paid items, no pay-to-win. Self-hosting stays free and open.</p>
+</div>
 <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
-<div class="card motion">
-<div class="row" style="align-items:flex-end">
-<div style="flex:1 1 160px"><label for="currency">Currency</label><select id="currency"></select></div>
+<div class="card">
+<div class="row plans-toolbar">
+<div><label for="currency">Currency</label><select id="currency"></select></div>
 <div style="flex:2 1 220px"><label for="promo">Promo code (optional)</label><input id="promo" maxlength="40" placeholder="SUPPORTER10" autocomplete="off"></div>
 </div>
 <p class="meta" style="margin-bottom:0">You sign in only on this Amalgam site. The card payment page is run by our server host (PingCore). No card details touch this site. The price shown here is an estimate. CommanderDavid, the site owner, sets the final price on the payment page.</p>
 </div>
 <div id="plans" class="grid" aria-busy="true"><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div><div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>
-<div class="card motion">
+
+<div class="divider" aria-hidden="true" style="margin-top:32px"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></div>
+
+<div class="card" style="margin-top:32px">
 <h2 class="h2">What every plan includes, in plain words</h2>
 <ul class="inc">
 <li><strong>Players:</strong> how many people can join your server at the same time.</li>
@@ -41,9 +60,14 @@
 </ul>
 <p class="meta">If checkout is not open yet, your order is saved and no money is taken and no server starts.</p>
 </div>
-<footer>Made by <strong>CommanderDavid</strong></footer>
 </main>
-</div>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -83,7 +107,7 @@
       '<ul class="inc">' + p.includes.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>" +
       '<label for="name-' + p.id + '">Server name</label><input id="name-' + p.id + '" maxlength="40" placeholder="My Amalgam server" autocomplete="off">' +
       '<label for="loc-' + p.id + '">Location</label><select id="loc-' + p.id + '"></select>' +
-      '<button class="btn" style="margin-top:12px;width:100%" type="button">Continue to checkout</button>' +
+      '<button class="btn" type="button">Continue to checkout</button>' +
       '<p class="meta out" role="status" aria-live="polite"></p>';
     const sel = card.querySelector("#loc-" + p.id);
     C.locations.forEach(function (l) { const o = document.createElement("option"); o.value = l.id; o.textContent = l.name; if (l.id === 23) o.selected = true; sel.appendChild(o); });

@@ -4,19 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Server Panel - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#0c0a08">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="wrap">
-<nav aria-label="Main">
-<a class="brand" href="./">Amalgam</a>
-<a class="item" href="./">Home</a>
-<a class="item" href="plans.html">Server Plans</a>
-<a class="item on" href="panel.html">Server Panel</a>
-</nav>
-<main id="main">
-<h1>Server Panel <span>Amalgam: The Shattered Realms</span></h1>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="plans.html">Server Plans</a>
+      <a class="on" href="panel.html" aria-current="page">Server Panel</a>
+    </nav>
+    <a class="btn small header-cta" href="#signin">Sign in</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+<div class="page-head">
+  <p class="eyebrow">Your hosted worlds</p>
+  <h1>Server Panel</h1>
+  <p class="lead">Sign in with your Amalgam account to see your servers, start and stop them, read the console log, and track activity.</p>
+</div>
 <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
 
 <section id="signin" class="card narrow">
@@ -66,8 +83,12 @@
 <p class="meta hidden" id="empty">You have no servers yet. <a href="plans.html">Pick a plan</a> to make an order.</p>
 </section>
 </main>
-<footer>Made by <strong>CommanderDavid</strong></footer>
-</div>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
 
 <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
 <div class="box">
