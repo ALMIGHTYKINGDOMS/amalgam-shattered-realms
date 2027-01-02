@@ -81,27 +81,24 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
         Err(_) => fail(&mut out, "settings", "settings load panicked".to_string()),
     }
 
-    // Asset root and key folders.
-    let asset_root: Option<PathBuf> = common::assets::find_root();
-    match &asset_root {
-        Some(root)
-            if root.join("assets/voxygen/i18n").is_dir()
-                && root.join("assets/common").is_dir()
-                && root.join("assets/world").is_dir() =>
-        {
-            pass(&mut out, "assets", format!("root {}", root.display()));
-        },
-        Some(root) => fail(
+    // Asset directory the running client uses (next to the exe in a package).
+    let assets_dir: PathBuf = common::assets::ASSETS_PATH.clone();
+    if assets_dir.join("voxygen/i18n").is_dir()
+        && assets_dir.join("common").is_dir()
+        && assets_dir.join("world").is_dir()
+    {
+        pass(&mut out, "assets", format!("dir {}", assets_dir.display()));
+    } else {
+        fail(
             &mut out,
             "assets",
-            format!("root {} is missing key folders", root.display()),
-        ),
-        None => fail(&mut out, "assets", "asset root not found".to_string()),
+            format!("dir {} is missing key folders", assets_dir.display()),
+        );
     }
 
     // Shader and layout guard: no bind group 4 or higher (max_bind_groups = 4
     // GPUs fail at shader module creation).
-    if let Some(root) = &asset_root {
+    {
         fn scan_shaders(dir: &Path, re: &regex::Regex, count: &mut usize, bad: &mut Vec<String>) {
             let Ok(entries) = fs::read_dir(dir) else {
                 return;
@@ -128,7 +125,7 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
                 }
             }
         }
-        let shader_dir = root.join("assets/voxygen/shaders");
+        let shader_dir = assets_dir.join("voxygen/shaders");
         let re = regex::Regex::new(r"set\s*=\s*(\d+)").expect("shader set regex");
         let mut count = 0usize;
         let mut bad = Vec::new();
@@ -249,17 +246,18 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
     }
 
     // World assets needed for world load.
-    match &asset_root {
-        Some(root) if root.join("assets/world/map/veloren_0_18_0_0.bin").is_file() => pass(
+    if assets_dir.join("world/map/veloren_0_18_0_0.bin").is_file() {
+        pass(
             &mut out,
             "world assets",
             "default world map present".to_string(),
-        ),
-        _ => fail(
+        );
+    } else {
+        fail(
             &mut out,
             "world assets",
             "default world map not found".to_string(),
-        ),
+        );
     }
     out.push_str("[INFO] window: skipped, selfcheck never opens a window\n");
     out.push_str("[INFO] world load: full world load needs a game session\n");

@@ -221,10 +221,10 @@ fn main() {
     startup_log::step("i18n: ready");
 
     startup_log::step("assets: check");
-    match common::assets::find_root() {
-        Some(root) => startup_log::step(&format!("assets: root {}", root.display())),
-        None => startup_log::step("assets: root not found"),
-    }
+    startup_log::step(&format!(
+        "assets: dir {}",
+        common::assets::ASSETS_PATH.display()
+    ));
 
     // Create window
     use veloren_voxygen::{error::Error, render::RenderError};
