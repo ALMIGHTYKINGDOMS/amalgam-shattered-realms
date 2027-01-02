@@ -97,6 +97,21 @@ fn main() {
     );
     let memory_budgets = common::engine::memory_profile::MemoryBudgets::detect();
     run_log.line(memory_budgets.summary());
+    let platform_backend = common::engine::platform::current();
+    let device_budget = common::engine::platform::budget_for(
+        common::engine::platform::DeviceClass::detect_default(),
+        platform_backend.cores(),
+    );
+    run_log.line(format!("platform backend: {}", platform_backend.name()));
+    run_log.line(device_budget.summary());
+    run_log.line(format!(
+        "graphics backend plan: {}",
+        common::engine::render_backend::current_plan()
+            .iter()
+            .map(|api| api.name())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
     startup.begin("startup log and config");
 
     // Init logging and hold the guards.
@@ -151,11 +166,14 @@ fn main() {
     use tokio::runtime::Builder;
 
     // TODO: evaluate std::thread::available_concurrency as a num_cpus replacement
-    let cores = num_cpus::get();
+    let cores = platform_backend.cores();
     let tokio_runtime = Arc::new(
         Builder::new_multi_thread()
             .enable_all()
-            .worker_threads((cores / 4).max(MIN_RECOMMENDED_TOKIO_THREADS))
+            .worker_threads(
+                common::engine::platform::worker_threads(cores, 2, 8)
+                    .max(MIN_RECOMMENDED_TOKIO_THREADS),
+            )
             .thread_name_fn(|| {
                 static ATOMIC_ID: AtomicUsize = AtomicUsize::new(0);
                 let id = ATOMIC_ID.fetch_add(1, Ordering::SeqCst);
@@ -209,6 +227,17 @@ fn main() {
     let profile = Profile::load(&config_dir);
     startup.end("profile");
 
+    // Parallel asset preload (registry files) and chosen-locale file preload,
+    // through the engine loaders used by the headless stage test.
+    startup.begin("i18n files (parallel preload)");
+    if let Some((registry, locale)) = common::engine::startup_load::preload_for_startup(
+        &settings.language.selected_language,
+        device_budget.worker_threads,
+    ) {
+        run_log.line(registry.summary("registry files (startup preload)"));
+        run_log.line(locale.summary("locale files (chosen language)"));
+    }
+    startup.end("i18n files (parallel preload)");
     startup.begin("i18n");
     let mut i18n =
         LocalizationHandle::load(&settings.language.selected_language).unwrap_or_else(|error| {
