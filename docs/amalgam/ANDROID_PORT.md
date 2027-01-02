@@ -645,12 +645,15 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 - `versionCode 8` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
 
 **Release and site:**
-- Pending until the s8 build is published.
+- Release: `amalgam-android-v0.1.1-s8` (title `Amalgam Android 0.1.1 (phone settings tabs, Recipes hub tab, page rules, versionCode 8)`), asset `app-release.apk` 547,690,250 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s8/app-release.apk`.
+- Site: production direct-upload deployment `7716dfa1-b4f1-40b4-a755-1ac62d502f76` on project `amalgam-shattered-realms`; live `/download` shows build s8, 522 MiB (547,690,250 bytes) and sha256 `4d587639...96d5`; all 16 site files match the source. Release uploaded through filebin (`amalgam-s8-2027-01-02d`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
 
 **Build (s8):**
-- Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `quality` 7 passed, `inventory_tabs` 4 passed, `phone_pages` 9 passed.
+- Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `quality` 7 passed, `inventory_tabs` 4 passed, `phone_pages` 9 passed (39 total in the run).
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
-- Release build, Gradle and APK checks recorded after the build.
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed in 5m 34s; `libamalgam.so` 75,255,160 bytes copied to `app/src/main/jniLibs/arm64-v8a/`.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL in 43s.
+- APK: 547,690,250 bytes, sha256 `4d5876396bebca99ff90db93a812046a0d88c74fd3d685c39b0473f457d296d5`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 8, versionName 0.1.1, native-code arm64-v8a.
 
 **Not verified on a phone:** the five settings tabs and row sizes, self-test and heat guard lines, keybind drag/resize/save per world and preview page, recipe keyboard opening, page background rendering, and portrait fit at 720x1600. The touch keybinds page UI hooks and background image drawing in each conrod/iced page need the phone test; `phone_pages` gives the tested layout and persistence model but the drag interaction on the preview is not yet wired to the live touch overlay in all pages. Known portrait risk: the nine-tab inventory strip.
 
