@@ -17,6 +17,9 @@ pub mod android;
 #[cfg(target_os = "android")]
 pub mod touch;
 pub mod audio;
+pub mod device_report;
+pub mod hud_layout;
+pub mod quality;
 pub mod cli;
 pub mod cmd;
 mod credits;
@@ -96,6 +99,8 @@ pub struct GlobalState {
     /// Android: select the saved character automatically once the list loads.
     #[cfg(target_os = "android")]
     pub android_auto_character: bool,
+    /// Device report shown on the Android About tab and written to a file.
+    pub device_report: crate::device_report::DeviceReport,
 }
 
 impl GlobalState {

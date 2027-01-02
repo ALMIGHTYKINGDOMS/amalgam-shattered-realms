@@ -123,3 +123,56 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, jni::objects::JObject) -> O
     }
     out
 }
+
+fn int_field(env: &mut jni::JNIEnv, obj: &jni::objects::JObject, name: &str) -> Option<i32> {
+    env.get_field(obj, name, "I").ok()?.i().ok()
+}
+
+fn call_l<'a>(
+    env: &mut jni::JNIEnv<'a>,
+    obj: &jni::objects::JObject,
+    name: &str,
+    sig: &str,
+) -> Option<jni::objects::JObject<'a>> {
+    env.call_method(obj, name, sig, &[]).ok()?.l().ok()
+}
+
+/// Safe-area insets in physical pixels from the activity window (notch,
+/// punch hole, rounded corners, gesture bar). Zero when unavailable.
+pub fn system_insets() -> crate::hud_layout::Insets {
+    use crate::hud_layout::Insets;
+    use jni::objects::JValue;
+    let result = with_activity(|env, activity| {
+        let window = call_l(env, &activity, "getWindow", "()Landroid/view/Window;")?;
+        let decor = call_l(env, &window, "getDecorView", "()Landroid/view/View;")?;
+        let insets = call_l(env, &decor, "getRootWindowInsets", "()Landroid/view/WindowInsets;")?;
+        if insets.is_null() {
+            return None;
+        }
+        // Android 11 (API 30): WindowInsets.getInsets(systemBars | displayCutout).
+        // systemBars = 0x7, displayCutout = 0x80.
+        if let Ok(v) = env.call_method(
+            &insets,
+            "getInsets",
+            "(I)Landroid/graphics/Insets;",
+            &[JValue::Int(0x7 | 0x80)],
+        ) && let Ok(ins) = v.l()
+            && !ins.is_null()
+        {
+            let l = int_field(env, &ins, "left").unwrap_or(0);
+            let t = int_field(env, &ins, "top").unwrap_or(0);
+            let r = int_field(env, &ins, "right").unwrap_or(0);
+            let b = int_field(env, &ins, "bottom").unwrap_or(0);
+            return Some(Insets::new(l as f32, t as f32, r as f32, b as f32));
+        }
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+        }
+        let l = env.call_method(&insets, "getSystemWindowInsetLeft", "()I", &[]).ok()?.i().ok()?;
+        let t = env.call_method(&insets, "getSystemWindowInsetTop", "()I", &[]).ok()?.i().ok()?;
+        let r = env.call_method(&insets, "getSystemWindowInsetRight", "()I", &[]).ok()?.i().ok()?;
+        let b = env.call_method(&insets, "getSystemWindowInsetBottom", "()I", &[]).ok()?.i().ok()?;
+        Some(Insets::new(l as f32, t as f32, r as f32, b as f32))
+    });
+    result.unwrap_or_default()
+}

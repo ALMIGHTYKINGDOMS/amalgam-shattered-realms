@@ -1836,10 +1836,19 @@ impl PlayState for SessionState {
                         },
                     },
                     #[cfg(target_os = "android")]
+                    Event::DropActiveItem => {
+                        self.client
+                            .borrow_mut()
+                            .drop_slot(Slot::Equip(EquipSlot::ActiveMainhand));
+                    },
+                    #[cfg(target_os = "android")]
                     Event::TouchState(visual) => {
                         self.touch_visual = visual;
-                        self.touch_overlay
-                            .update(global_state.window.renderer_mut(), &self.touch_visual);
+                        self.touch_overlay.update(
+                            global_state.window.renderer_mut(),
+                            &self.touch_visual,
+                            &crate::touch::PhoneHud::default(),
+                        );
                     },
 
                     // TODO: Localise
@@ -2209,6 +2218,46 @@ impl PlayState for SessionState {
                     audio_cpu_usage: global_state.audio.get_cpu_usage(),
                 }
             });
+
+            // Phone HUD: health, stamina, XP, compass, frame rate and tier.
+            #[cfg(target_os = "android")]
+            {
+                let client = self.client.borrow();
+                let entity = client.entity();
+                let ecs = client.state().ecs();
+                let healths = ecs.read_storage::<comp::Health>();
+                let energies = ecs.read_storage::<comp::Energy>();
+                let skill_sets = ecs.read_storage::<comp::SkillSet>();
+                let health = healths.get(entity).map(|h| h.fraction()).unwrap_or(0.0);
+                let energy = energies.get(entity).map(|e| e.fraction()).unwrap_or(0.0);
+                let xp = skill_sets
+                    .get(entity)
+                    .map(|s| {
+                        let kind = comp::SkillGroupKind::General;
+                        let cur = s.available_experience(kind) as f32;
+                        let max = s.skill_point_cost(kind).max(1) as f32;
+                        (cur / max).clamp(0.0, 1.0)
+                    })
+                    .unwrap_or(0.0);
+                let yaw = self.scene.camera().get_orientation().x;
+                let dt = global_state.clock.real_dt().as_secs_f32().max(0.001);
+                let fps = (1.0 / dt).round() as u32;
+                let hud = crate::touch::PhoneHud {
+                    in_world: true,
+                    health,
+                    energy,
+                    xp,
+                    yaw,
+                    fps,
+                    quality: global_state.settings.graphics.quality_level.label(),
+                    show_readout: global_state.settings.interface.show_readout,
+                };
+                self.touch_overlay.update(
+                    global_state.window.renderer_mut(),
+                    &self.touch_visual,
+                    &hud,
+                );
+            }
 
             let inverted_interactable_map = self.interactables.inverted_map();
 

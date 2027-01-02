@@ -260,7 +260,7 @@ impl PlayState for MainMenuState {
             #[cfg(target_os = "android")]
             if let Event::TouchState(visual) = event {
                 self.touch_overlay
-                    .update(global_state.window.renderer_mut(), &visual);
+                    .update(global_state.window.renderer_mut(), &visual, &crate::touch::PhoneHud::default());
                 continue;
             }
             // Pass all events to the ui first.

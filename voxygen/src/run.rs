@@ -101,6 +101,28 @@ impl App {
         #[cfg(target_os = "android")]
         crate::android::startup_log("settings loaded; creating window and graphics");
 
+        // Device report: model, Android version, RAM, cores, GPU and quality.
+        // It goes to the log and to <userdata>/amalgam/device-report.txt.
+        let device_report = crate::device_report::DeviceReport::detect();
+        #[cfg(target_os = "android")]
+        if !settings.graphics.quality_chosen {
+            let quality = device_report.recommended_quality();
+            settings.graphics.apply_quality_preset(quality);
+            settings.graphics.quality_chosen = true;
+            settings.save_to_file_warn(&self.config_dir);
+            info!(
+                "First start: picked quality {} from device profile",
+                quality.label()
+            );
+        }
+        for line in device_report.lines(Some(settings.graphics.quality_level)) {
+            info!("{line}");
+        }
+        device_report.write_to(
+            &self.userdata_dir.join("amalgam").join("device-report.txt"),
+            Some(settings.graphics.quality_level),
+        );
+
         // Setup audio
         let mut audio = match settings.audio.output {
             AudioOutput::Off => AudioFrontend::no_audio(),
@@ -183,6 +205,47 @@ impl App {
         #[cfg(target_os = "android")]
         {
             crate::android::startup_log("window and graphics device created");
+            // Start-up readiness checks: settings, graphics, assets, save folder.
+            let assets_ok = self
+                .userdata_dir
+                .parent()
+                .map(|p| {
+                    let assets = p.join("assets");
+                    assets.is_dir()
+                        && std::fs::read_dir(&assets)
+                            .map(|mut it| it.next().is_some())
+                            .unwrap_or(false)
+                })
+                .unwrap_or(false);
+            let save_ok = {
+                let _ = std::fs::create_dir_all(&self.userdata_dir);
+                let probe = self.userdata_dir.join(".save-check");
+                let ok = std::fs::write(&probe, b"ok").is_ok();
+                let _ = std::fs::remove_file(&probe);
+                ok
+            };
+            use crate::touch::{CheckState, StartupChecks};
+            let checks = StartupChecks {
+                settings: CheckState::Ok,
+                graphics: CheckState::Ok,
+                assets: if assets_ok { CheckState::Ok } else { CheckState::Failed },
+                save: if save_ok { CheckState::Ok } else { CheckState::Failed },
+            };
+            window.set_startup_checks(checks);
+            for (name, state) in StartupChecks::NAMES.iter().zip(checks.states()) {
+                crate::android::startup_log(&format!(
+                    "startup check {name}: {}",
+                    match state {
+                        CheckState::Ok => "ok",
+                        CheckState::Failed => "FAILED",
+                        CheckState::Pending => "pending",
+                    }
+                ));
+            }
+            if !checks.all_ok() {
+                // Do not enter or resume a world when a check failed.
+                self.resume_singleplayer = false;
+            }
             let crash_path = crate::android::crash_pending_path();
             if let Ok(text) = std::fs::read_to_string(&crash_path)
                 && !text.trim().is_empty()
@@ -237,6 +300,7 @@ impl App {
             android_resume_pending: false,
             #[cfg(target_os = "android")]
             android_auto_character: false,
+            device_report,
         };
 
         let mut running = Running {
@@ -608,7 +672,7 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         // Enforce an FPS cap for the non-game session play states to prevent them
         // running at hundreds/thousands of FPS resulting in high GPU usage for
         // effectively doing nothing.
-        let max_fps = get_fps(global_state.settings.graphics.max_fps);
+        let max_fps = get_fps(global_state.settings.graphics.effective_fps());
         let max_background_fps = u32::min(
             max_fps,
             get_fps(global_state.settings.graphics.max_background_fps),

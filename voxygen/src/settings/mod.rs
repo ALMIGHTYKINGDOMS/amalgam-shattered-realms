@@ -24,6 +24,7 @@ pub use control::ControlSettings;
 pub use controller::{Button, ControllerSettings};
 pub use gameplay::GameplaySettings;
 pub use graphics::{Fps, GraphicsSettings, LookMode, get_fps};
+pub use crate::quality::QualityLevel;
 pub use hud_position::HudPositionSettings;
 pub use interface::InterfaceSettings;
 pub use inventory::InventorySettings;

@@ -508,11 +508,38 @@ Results:
 - Nothing here was run on a device or emulator. Confirm s3 opens to the menu on the Moto 5G; if it still closes, open it again and tap the "LAST RUN CRASHED" screen to share the log (or pull `files/userdata/amalgam/startup.log` and `startup-last.log`).
 - Whether GLES or Vulkan wins, real frame rate, and the touch/sound/resume behaviour from s2.
 
+### 9.7 s4: phone HUD, quality tiers, start-up checks
+
+HUD round restored from the stash (`hud round wip (paused for s2 crash fix)`), finished and combined with the s3 crash/graphics code (renderer, panic hook and glue are unchanged from s3; `android.rs` only gained the safe-area inset helpers).
+
+**What is in this build:**
+- **Safe-area HUD layout** (`hud_layout.rs`): every control sits inside the window insets from the Android activity (notch, cutout, gesture bar, Android 11+ `WindowInsets.getInsets` with an older-API fallback), is at least 48 dp, and is tested against 16:9 to 21:9 and 4:3 screens in both orientations, default and largest sliders. Button grid is now three columns: ATK, JMP, USE, SLOT, BAG, MENU, TXT, SNEAK, DROP; stick and look area as before; ten-slot hotbar picker; on-screen keyboard.
+- **Phone HUD drawn in the safe area while in the world**: health, stamina and XP bars top-left; compass strip top-centre; minimap panel top-right with N, player dot and heading; crosshair at centre with a short highlight frame for 260 ms after an ATK or USE tap. The minimap is a panel with a heading marker, not a terrain map. The game's own HUD (hotbar items, bag, pause menu, settings) still draws underneath from the conrod UI, which is already scaled relative to 1080p on Android.
+- **Touch controls**: left stick, right look area, ATK (hold to break/mine), USE (use/interact; tap to place), JMP, SNEAK, DROP (drops the active main-hand item), SLOT picker, BAG, MENU (Escape), TXT (on-screen keyboard, opens chat).
+- **Quality tiers** (`quality.rs`): Low / Medium / High picked on first start from RAM, cores and the GPU renderer string (`/sys/class/kgsl/kgsl-3d0/gpu_model` for Adreno, then `ro.hardware.vulkan`, `ro.hardware.egl`, `ro.board.platform`). Low: view distance 6, no shadows, flat clouds, low water/reflections, Lambertian light, no bloom, render scale 55%, 30 fps cap, lower LOD distances. Medium: view 9, low clouds, medium water, shadows 0.5, 60 fps, 75%. High: view 12, medium clouds, high reflections, shadows 0.75, low bloom, 60 fps, 100%. Settings → Phone lets the player switch tier, set view distance, shadows, frame cap, render scale and battery saver, plus HUD scale, hide HUD and the readout toggle. The readout shows tier and FPS in the HUD corner.
+- **Default tier for the Moto 5G (4–6 GB RAM, Snapdragon 480, Adreno 600-series)**: **Low**. The GPU is a 600-series Adreno and RAM is at most 6 GB, so `pick_quality` picks Low; the 4 GB model also falls under the 4 GB rule.
+- **Start-up readiness**: after the graphics device is created, `run.rs` checks settings, graphics, assets (extracted asset folder present and non-empty) and the save folder (write probe in app-private userdata). Each result is written to `startup.log` as `startup check <NAME>: ok/FAILED`; the loading screen lists SETTINGS, GRAPHICS, ASSETS, SAVE FOLDER with OK / FAILED and shows "STARTUP FAILED: <name> - NOT ENTERING WORLD" when one fails; singleplayer resume is refused while a check fails. The crash screen from s3 is kept.
+- **Save and resume**: unchanged from s2/s3: suspend saves settings, profile and the singleplayer world and sets `suspended.ok`; clean exit removes `run.marker`. Background kills do not show the crash screen.
+- `versionCode 4` (versionName 0.1.1).
+
+**Checks run:**
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (4 warnings, 3 pre-existing plus one unused import in `about.rs`).
+- `cargo ndk ... build --profile android-release -p amalgam-android`: passed.
+- Gradle `assembleRelease`: passed.
+- APK: 547,535,278 bytes (522 MiB), sha256 `26fbd2f33b925820eeed78f2c8d125217997a2e23b52f8594b121550e0154ecf`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 4, versionName 0.1.1, minSdk 26, targetSdk 36, `native-code: arm64-v8a`.
+- Desktop unit tests for `hud_layout` and `quality` were not run in this round (no desktop build); the layout/fit code was only compiled for Android.
+
+**Still needs the phone:**
+- Nothing here was run on a device or emulator. Check that the HUD, the new SNEAK and DROP buttons and the minimap/compass panel line up on the 720x1600 Moto screen with the notch, in landscape and portrait.
+- Check which tier was picked (Settings → About shows the device report with GPU and RAM), whether Low holds a playable frame rate, and that the readout toggle works.
+- Check the loading screen checks show OK on a normal start.
+- Touch/attack/place behaviour, hold-to-break, drop, pause/resume and sound all still need a real test.
+
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s3) on the phone, then tap the crash screen to share the log if it closes again, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
+1. Install `app-release.apk` (s4) on the phone, then tap the crash screen to share the log if it closes again, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

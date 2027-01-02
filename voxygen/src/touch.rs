@@ -1,9 +1,17 @@
 //! On-screen touch controls for Android.
 //!
 //! Only compiled for Android. Desktop input is unchanged.
+//!
+//! The layout maths lives in `crate::hud_layout`, which is tested on desktop.
+//! Everything here draws and maps touches using that layout, so every button
+//! stays inside the window safe area and at least 48 dp wide.
 
 use crate::{
     game_input::GameInput,
+    hud_layout::{
+        BTN_ATTACK, BTN_BAG, BTN_COUNT, BTN_DROP, BTN_JUMP, BTN_KEYBOARD, BTN_MENU, BTN_SLOT,
+        BTN_SNEAK, BTN_USE, BUTTON_LABELS, HudLayout, Insets, KeyKind, LayoutConfig,
+    },
     render::{
         DynamicModel, Mesh, Renderer, UiBoundLocals, UiDrawer, UiLocals, UiMode, UiTextureBindGroup,
         UiVertex, create_ui_quad,
@@ -15,24 +23,17 @@ use std::time::Instant;
 use vek::*;
 use winit::event::{Touch, TouchPhase};
 
-pub const BUTTON_COUNT: usize = 6;
-pub const BTN_ATTACK: usize = 0;
-pub const BTN_JUMP: usize = 1;
-pub const BTN_USE: usize = 2;
-pub const BTN_HOTBAR: usize = 3;
-pub const BTN_MENU: usize = 4;
-pub const BTN_KEYBOARD: usize = 5;
-
-const BUTTON_COLORS: [[f32; 3]; BUTTON_COUNT] = [
+const BUTTON_COLORS: [[f32; 3]; BTN_COUNT] = [
     [0.55, 0.18, 0.16], // Attack
     [0.18, 0.50, 0.20], // Jump
     [0.16, 0.32, 0.58], // Use
     [0.55, 0.45, 0.14], // Hotbar picker
+    [0.42, 0.30, 0.48], // Bag
     [0.36, 0.36, 0.40], // Menu / Escape
-    [0.24, 0.42, 0.46], // Text keyboard
+    [0.24, 0.42, 0.46], // Text keyboard / chat
+    [0.30, 0.26, 0.40], // Sneak
+    [0.50, 0.30, 0.16], // Drop
 ];
-
-const BUTTON_LABELS: [&str; BUTTON_COUNT] = ["ATK", "JMP", "USE", "SLOT", "MENU", "TXT"];
 
 /// Touch control settings, copied from settings.ron each frame.
 #[derive(Clone, Copy, Debug)]
@@ -41,6 +42,8 @@ pub struct TouchConfig {
     pub stick_scale: f32,
     pub left_handed: bool,
     pub look_sensitivity: f32,
+    pub hud_scale: f32,
+    pub hide_hud: bool,
 }
 
 impl Default for TouchConfig {
@@ -50,6 +53,86 @@ impl Default for TouchConfig {
             stick_scale: 1.0,
             left_handed: false,
             look_sensitivity: 1.0,
+            hud_scale: 1.0,
+            hide_hud: false,
+        }
+    }
+}
+
+/// State of one start-up check.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+pub enum CheckState {
+    #[default]
+    Pending,
+    Ok,
+    Failed,
+}
+
+/// Start-up readiness checks shown on the loading screen. The world is not
+/// entered until all four pass.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct StartupChecks {
+    pub settings: CheckState,
+    pub graphics: CheckState,
+    pub assets: CheckState,
+    pub save: CheckState,
+}
+
+impl Default for StartupChecks {
+    fn default() -> Self {
+        Self {
+            settings: CheckState::Pending,
+            graphics: CheckState::Pending,
+            assets: CheckState::Pending,
+            save: CheckState::Pending,
+        }
+    }
+}
+
+impl StartupChecks {
+    pub const NAMES: [&'static str; 4] = ["SETTINGS", "GRAPHICS", "ASSETS", "SAVE FOLDER"];
+
+    pub fn states(&self) -> [CheckState; 4] {
+        [self.settings, self.graphics, self.assets, self.save]
+    }
+
+    pub fn all_ok(&self) -> bool { self.states().iter().all(|s| *s == CheckState::Ok) }
+
+    /// Name of the first check that failed, or of the first one not yet done.
+    pub fn first_failed(&self) -> Option<&'static str> {
+        self.states()
+            .iter()
+            .zip(Self::NAMES.iter())
+            .find(|(s, _)| **s == CheckState::Failed)
+            .map(|(_, name)| *name)
+    }
+}
+
+/// Per-frame world data for the phone HUD (bars, compass, readout).
+#[derive(Clone, Debug)]
+pub struct PhoneHud {
+    pub in_world: bool,
+    pub health: f32,
+    pub energy: f32,
+    pub xp: f32,
+    /// Camera yaw in radians (0 = north).
+    pub yaw: f32,
+    pub fps: u32,
+    pub quality: &'static str,
+    pub show_readout: bool,
+}
+
+impl Default for PhoneHud {
+    fn default() -> Self {
+        Self {
+            in_world: false,
+            health: 1.0,
+            energy: 1.0,
+            xp: 0.0,
+            yaw: 0.0,
+            fps: 0,
+            quality: "",
+            show_readout: true,
         }
     }
 }
@@ -93,95 +176,65 @@ fn glyph(c: char) -> [u8; 7] {
         '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
         '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
         '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
+        ':' => [0b00000, 0b00100, 0b00000, 0b00000, 0b00000, 0b00100, 0b00000],
+        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
+        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00110, 0b00110],
+        '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100],
         _ => [0; 7],
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeyAction {
-    Char(char),
-    Shift,
-    Back,
-    Space,
-    Enter,
-    Close,
 }
 
 /// Screen-space layout and state of the touch overlay, in physical pixels.
 #[derive(Clone, Debug)]
 pub struct TouchVisual {
-    pub size: Vec2<f32>,
-    pub stick_center: Vec2<f32>,
-    pub stick_radius: f32,
+    pub layout: HudLayout,
     pub stick_offset: Vec2<f32>,
-    pub button_centers: [Vec2<f32>; BUTTON_COUNT],
-    pub button_radii: [f32; BUTTON_COUNT],
-    pub pressed: [bool; BUTTON_COUNT],
+    pub pressed: [bool; BTN_COUNT],
     pub keyboard_open: bool,
     pub shift: bool,
     pub slot_picker: bool,
-    pub left_handed: bool,
     pub splash: bool,
+    pub hide_hud: bool,
     /// Crash log from the previous run, shown on a full-screen "share" screen.
     pub crash: Option<String>,
+    /// Start-up checks shown on the loading screen.
+    pub checks: StartupChecks,
+    /// Short highlight on the block under the crosshair after a tap.
+    pub highlight_until: Option<Instant>,
 }
 
 impl TouchVisual {
-    pub fn new(size: Vec2<f32>, config: TouchConfig) -> Self {
-        let m = size.x.min(size.y).max(1.0);
-        let btn = m * config.button_scale.clamp(0.6, 1.8);
-        let stick_radius = m * 0.15 * config.stick_scale.clamp(0.6, 1.8);
-        let mirror = |x: f32| if config.left_handed { size.x - x } else { x };
-        let stick_center = Vec2::new(mirror(m * 0.24), size.y - m * 0.24);
-        let button_centers = [
-            Vec2::new(mirror(size.x - m * 0.21), size.y - m * 0.21), // Attack (large)
-            Vec2::new(mirror(size.x - m * 0.21), size.y - m * 0.48), // Jump
-            Vec2::new(mirror(size.x - m * 0.46), size.y - m * 0.22), // Use
-            Vec2::new(mirror(size.x - m * 0.46), size.y - m * 0.48), // Slot picker
-            Vec2::new(mirror(size.x - m * 0.09), m * 0.11),          // Menu
-            Vec2::new(mirror(size.x - m * 0.21), m * 0.11),          // Text keyboard
-        ];
-        let button_radii = [
-            btn * 0.10,
-            btn * 0.07,
-            btn * 0.07,
-            btn * 0.07,
-            btn * 0.055,
-            btn * 0.055,
-        ];
+    fn new(size: Vec2<f32>, insets: Insets, density: f32, config: TouchConfig) -> Self {
+        let layout = HudLayout::from_config(size, insets, density, config);
         Self {
-            size,
-            stick_center,
-            stick_radius,
+            layout,
             stick_offset: Vec2::zero(),
-            button_centers,
-            button_radii,
-            pressed: [false; BUTTON_COUNT],
+            pressed: [false; BTN_COUNT],
             keyboard_open: false,
             shift: false,
             slot_picker: false,
-            left_handed: config.left_handed,
             splash: false,
+            hide_hud: config.hide_hud,
             crash: None,
+            checks: StartupChecks::default(),
+            highlight_until: None,
         }
     }
+}
 
-    fn button_at(&self, pos: Vec2<f32>) -> Option<usize> {
-        (0..BUTTON_COUNT).find(|&i| {
-            pos.distance(self.button_centers[i]) <= self.button_radii[i] * 1.15
-        })
-    }
-
-    fn is_stick_area(&self, pos: Vec2<f32>) -> bool {
-        let left = pos.x < self.size.x * 0.40 && pos.y > self.size.y * 0.30;
-        let right = pos.x > self.size.x * 0.60 && pos.y > self.size.y * 0.30;
-        if self.left_handed { right } else { left }
-    }
-
-    fn is_hotbar_area(&self, pos: Vec2<f32>) -> bool {
-        pos.x > self.size.x * 0.28
-            && pos.x < self.size.x * 0.72
-            && pos.y > self.size.y * 0.80
+impl HudLayout {
+    fn from_config(size: Vec2<f32>, insets: Insets, density: f32, config: TouchConfig) -> Self {
+        crate::hud_layout::compute_layout(
+            size,
+            insets,
+            LayoutConfig {
+                density,
+                button_scale: config.button_scale,
+                stick_scale: config.stick_scale,
+                hud_scale: config.hud_scale,
+                left_handed: config.left_handed,
+            },
+        )
     }
 }
 
@@ -218,9 +271,17 @@ struct UiTouch {
     moved: bool,
 }
 
+#[derive(Clone, Copy)]
+struct Metrics {
+    size: Vec2<u32>,
+    insets: Insets,
+    density: f32,
+}
+
 pub struct TouchInput {
     visual: TouchVisual,
     config: TouchConfig,
+    metrics: Metrics,
     move_id: Option<u64>,
     move_origin: Vec2<f32>,
     look_id: Option<u64>,
@@ -233,12 +294,21 @@ pub struct TouchInput {
 impl TouchInput {
     pub fn new(window_size: Vec2<u32>) -> Self {
         let config = TouchConfig::default();
-        Self {
-            visual: TouchVisual::new(
-                Vec2::new(window_size.x as f32, window_size.y as f32),
-                config,
-            ),
+        let metrics = Metrics {
+            size: window_size,
+            insets: Insets::default(),
+            density: 2.0,
+        };
+        let visual = TouchVisual::new(
+            Vec2::new(window_size.x as f32, window_size.y as f32),
+            metrics.insets,
+            metrics.density,
             config,
+        );
+        Self {
+            visual,
+            config,
+            metrics,
             move_id: None,
             move_origin: Vec2::zero(),
             look_id: None,
@@ -257,26 +327,63 @@ impl TouchInput {
     /// Show the "last run crashed" screen with the crash log text, or clear it.
     pub fn set_crash(&mut self, text: Option<String>) { self.visual.crash = text; }
 
+    /// Update the start-up check lines on the loading screen.
+    pub fn set_checks(&mut self, checks: StartupChecks) { self.visual.checks = checks; }
+
+    /// Update the window metrics (size, safe-area insets, density) and rebuild
+    /// the layout when anything changed.
+    pub fn set_layout_metrics(&mut self, size: Vec2<u32>, insets: Insets, density: f32) {
+        let density = density.clamp(0.5, 5.0);
+        let changed = self.metrics.size != size
+            || (self.metrics.insets.left - insets.left).abs() > 0.5
+            || (self.metrics.insets.top - insets.top).abs() > 0.5
+            || (self.metrics.insets.right - insets.right).abs() > 0.5
+            || (self.metrics.insets.bottom - insets.bottom).abs() > 0.5
+            || (self.metrics.density - density).abs() > 0.001;
+        self.metrics = Metrics {
+            size,
+            insets,
+            density,
+        };
+        if changed {
+            self.rebuild();
+        }
+    }
+
     /// Read touch settings. Layout is rebuilt when a value changes.
     pub fn set_config(&mut self, config: TouchConfig) {
         let changed = (self.config.button_scale - config.button_scale).abs() > 0.001
             || (self.config.stick_scale - config.stick_scale).abs() > 0.001
+            || (self.config.hud_scale - config.hud_scale).abs() > 0.001
             || self.config.left_handed != config.left_handed;
         self.config = config;
-        if changed && self.visual.size.x > 1.0 && self.visual.size.y > 1.0 {
-            let old = self.visual.clone();
-            let mut fresh = TouchVisual::new(old.size, config);
-            fresh.pressed = old.pressed;
-            fresh.stick_offset = old.stick_offset;
-            fresh.keyboard_open = old.keyboard_open;
-            fresh.shift = old.shift;
-            fresh.slot_picker = old.slot_picker;
-            fresh.splash = old.splash;
-            fresh.crash = old.crash;
-            self.visual = fresh;
+        if changed {
+            self.rebuild();
         } else {
-            self.visual.left_handed = config.left_handed;
+            self.visual.hide_hud = config.hide_hud;
         }
+    }
+
+    fn rebuild(&mut self) {
+        if self.metrics.size.x == 0 || self.metrics.size.y == 0 {
+            return;
+        }
+        let old = self.visual.clone();
+        let mut fresh = TouchVisual::new(
+            Vec2::new(self.metrics.size.x as f32, self.metrics.size.y as f32),
+            self.metrics.insets,
+            self.metrics.density,
+            self.config,
+        );
+        fresh.stick_offset = old.stick_offset;
+        fresh.keyboard_open = old.keyboard_open;
+        fresh.shift = old.shift;
+        fresh.slot_picker = old.slot_picker;
+        fresh.splash = old.splash;
+        fresh.crash = old.crash;
+        fresh.checks = old.checks;
+        fresh.highlight_until = old.highlight_until;
+        self.visual = fresh;
     }
 
     pub fn handle_touch(
@@ -286,21 +393,11 @@ impl TouchInput {
         ingame: bool,
         pan_sensitivity: u32,
     ) -> TouchResult {
-        let size = Vec2::new(window_size.x as f32, window_size.y as f32);
-        if self.visual.size != size && size.x > 1.0 && size.y > 1.0 {
-            let old = self.visual.clone();
-            let mut fresh = TouchVisual::new(size, self.config);
-            fresh.pressed = old.pressed;
-            fresh.stick_offset = old.stick_offset;
-            fresh.keyboard_open = old.keyboard_open;
-            fresh.shift = old.shift;
-            fresh.slot_picker = old.slot_picker;
-            fresh.splash = old.splash;
-            fresh.crash = old.crash;
-            self.visual = fresh;
+        if self.metrics.size != window_size {
+            self.metrics.size = window_size;
+            self.rebuild();
         }
-        let layout = self.visual.clone();
-        let pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
+        let size = Vec2::new(window_size.x as f32, window_size.y as f32);
         let mut result = TouchResult {
             events: Vec::new(),
             synth_mouse: Vec::new(),
@@ -318,25 +415,27 @@ impl TouchInput {
             return result;
         }
 
+        if self.visual.splash || size.x < 1.0 || size.y < 1.0 {
+            return result;
+        }
+        let layout = self.visual.layout.clone();
+        let pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
+
         // On-screen keyboard captures taps on its keys.
         if self.visual.keyboard_open && matches!(touch.phase, TouchPhase::Started) {
-            if let Some((action, _, _, _)) = keyboard_keys(size)
-                .into_iter()
-                .find(|(_, _, min, max)| {
-                    pos.x >= min.x && pos.x <= max.x && pos.y >= min.y && pos.y <= max.y
-                })
-            {
-                match action {
-                    KeyAction::Shift => self.visual.shift = !self.visual.shift,
-                    KeyAction::Back => result.synth_keys.push(SynthKey::Backspace),
-                    KeyAction::Enter => result.synth_keys.push(SynthKey::Enter),
-                    KeyAction::Close => {
+            if let Some(key) = layout.keyboard_at(pos) {
+                let kind = key.kind;
+                match kind {
+                    KeyKind::Shift => self.visual.shift = !self.visual.shift,
+                    KeyKind::Back => result.synth_keys.push(SynthKey::Backspace),
+                    KeyKind::Enter => result.synth_keys.push(SynthKey::Enter),
+                    KeyKind::Close => {
                         self.visual.keyboard_open = false;
                         self.visual.shift = false;
                         result.synth_keys.push(SynthKey::Close);
-                    },
-                    KeyAction::Space => result.synth_keys.push(SynthKey::Char(' ')),
-                    KeyAction::Char(c) => {
+                    }
+                    KeyKind::Space => result.synth_keys.push(SynthKey::Char(' ')),
+                    KeyKind::Char(c) => {
                         let ch = if self.visual.shift {
                             c.to_ascii_uppercase()
                         } else {
@@ -344,7 +443,7 @@ impl TouchInput {
                         };
                         result.synth_keys.push(SynthKey::Char(ch));
                         self.visual.shift = false;
-                    },
+                    }
                 }
                 result.events.push(Event::TouchState(self.visual.clone()));
                 return result;
@@ -353,7 +452,7 @@ impl TouchInput {
 
         // Slot picker captures taps on its ten slot buttons.
         if self.visual.slot_picker && matches!(touch.phase, TouchPhase::Started) {
-            if let Some(slot) = slot_picker_at(size, pos) {
+            if let Some(slot) = layout.slot_at(pos) {
                 self.select_hotbar_slot(slot, &mut result.events);
                 self.visual.slot_picker = false;
                 result.events.push(Event::TouchState(self.visual.clone()));
@@ -377,56 +476,6 @@ impl TouchInput {
                         result.events.push(Event::TouchState(self.visual.clone()));
                         return result;
                     }
-                }
-                if ingame {
-                    if let Some(idx) = layout.button_at(pos) {
-                        self.button_touches.insert(touch.id, idx);
-                        self.press_button(idx, true, &mut result.events);
-                        self.visual.pressed[idx] = true;
-                    } else if layout.is_stick_area(pos) {
-                        self.move_id = Some(touch.id);
-                        self.move_origin = pos;
-                        self.visual.stick_offset = Vec2::zero();
-                        result.events.push(Event::AnalogGameInput(AnalogGameInput::MovementX(0.0)));
-                        result.events.push(Event::AnalogGameInput(AnalogGameInput::MovementY(0.0)));
-                    } else if self.visual.keyboard_open {
-                        // Chat is open: do not turn the camera with taps.
-                        let now = Instant::now();
-                        self.ui_touches.insert(
-                            touch.id,
-                            UiTouch {
-                                last_pos: pos,
-                                press_pos: pos,
-                                last_move: now,
-                                moved: false,
-                            },
-                        );
-                        result.synth_mouse.push(SynthMouse::Move(Vec2::new(
-                            pos.x as f64,
-                            pos.y as f64,
-                        )));
-                        result.synth_mouse.push(SynthMouse::Press);
-                    } else if layout.is_hotbar_area(pos) {
-                        let now = Instant::now();
-                        self.ui_touches.insert(
-                            touch.id,
-                            UiTouch {
-                                last_pos: pos,
-                                press_pos: pos,
-                                last_move: now,
-                                moved: false,
-                            },
-                        );
-                        result.synth_mouse.push(SynthMouse::Move(Vec2::new(
-                            pos.x as f64,
-                            pos.y as f64,
-                        )));
-                        result.synth_mouse.push(SynthMouse::Press);
-                    } else {
-                        self.look_id = Some(touch.id);
-                        self.look_last = pos;
-                    }
-                } else {
                     let now = Instant::now();
                     self.ui_touches.insert(
                         touch.id,
@@ -441,6 +490,45 @@ impl TouchInput {
                         .synth_mouse
                         .push(SynthMouse::Move(Vec2::new(pos.x as f64, pos.y as f64)));
                     result.synth_mouse.push(SynthMouse::Press);
+                } else if let Some(idx) = layout.button_at(pos) {
+                    // When the HUD is hidden only MENU stays active.
+                    if self.visual.hide_hud && idx != BTN_MENU {
+                        return result;
+                    }
+                    self.button_touches.insert(touch.id, idx);
+                    self.press_button(idx, true, &mut result.events);
+                    self.visual.pressed[idx] = true;
+                } else if self.visual.hide_hud {
+                    return result;
+                } else if layout.is_stick_area(pos) {
+                    self.move_id = Some(touch.id);
+                    self.move_origin = pos;
+                    self.visual.stick_offset = Vec2::zero();
+                    result
+                        .events
+                        .push(Event::AnalogGameInput(AnalogGameInput::MovementX(0.0)));
+                    result
+                        .events
+                        .push(Event::AnalogGameInput(AnalogGameInput::MovementY(0.0)));
+                } else if self.visual.keyboard_open || layout.is_hotbar_area(pos) {
+                    // Chat input or the hotbar: pass the tap to the UI.
+                    let now = Instant::now();
+                    self.ui_touches.insert(
+                        touch.id,
+                        UiTouch {
+                            last_pos: pos,
+                            press_pos: pos,
+                            last_move: now,
+                            moved: false,
+                        },
+                    );
+                    result
+                        .synth_mouse
+                        .push(SynthMouse::Move(Vec2::new(pos.x as f64, pos.y as f64)));
+                    result.synth_mouse.push(SynthMouse::Press);
+                } else {
+                    self.look_id = Some(touch.id);
+                    self.look_last = pos;
                 }
             },
             TouchPhase::Moved => {
@@ -474,7 +562,7 @@ impl TouchInput {
                 } else if let Some(ui) = self.ui_touches.get_mut(&touch.id) {
                     ui.last_pos = pos;
                     ui.last_move = Instant::now();
-                    if pos.distance(ui.press_pos) > 18.0 {
+                    if pos.distance(ui.press_pos) > 18.0 * self.metrics.density / 2.0 {
                         ui.moved = true;
                     }
                     result
@@ -486,8 +574,12 @@ impl TouchInput {
                 if self.move_id == Some(touch.id) {
                     self.move_id = None;
                     self.visual.stick_offset = Vec2::zero();
-                    result.events.push(Event::AnalogGameInput(AnalogGameInput::MovementX(0.0)));
-                    result.events.push(Event::AnalogGameInput(AnalogGameInput::MovementY(0.0)));
+                    result
+                        .events
+                        .push(Event::AnalogGameInput(AnalogGameInput::MovementX(0.0)));
+                    result
+                        .events
+                        .push(Event::AnalogGameInput(AnalogGameInput::MovementY(0.0)));
                 }
                 if self.look_id == Some(touch.id) {
                     self.look_id = None;
@@ -539,11 +631,29 @@ impl TouchInput {
 
     fn press_button(&mut self, idx: usize, state: bool, events: &mut Vec<Event>) {
         match idx {
-            BTN_ATTACK => events.push(Event::InputUpdate(GameInput::Primary, state)),
+            BTN_ATTACK => {
+                if state {
+                    self.visual.highlight_until = Some(Instant::now());
+                }
+                events.push(Event::InputUpdate(GameInput::Primary, state));
+            },
+            BTN_USE => {
+                if state {
+                    self.visual.highlight_until = Some(Instant::now());
+                }
+                events.push(Event::InputUpdate(GameInput::Interact, state));
+            },
             BTN_JUMP => events.push(Event::InputUpdate(GameInput::Jump, state)),
-            BTN_USE => events.push(Event::InputUpdate(GameInput::Interact, state)),
-            BTN_HOTBAR if state => {
+            BTN_SNEAK => events.push(Event::InputUpdate(GameInput::Sneak, state)),
+            BTN_DROP if state => {
+                events.push(Event::DropActiveItem);
+            },
+            BTN_SLOT if state => {
                 self.visual.slot_picker = !self.visual.slot_picker;
+            },
+            BTN_BAG if state => {
+                events.push(Event::InputUpdate(GameInput::Inventory, true));
+                events.push(Event::InputUpdate(GameInput::Inventory, false));
             },
             BTN_KEYBOARD if state => {
                 self.visual.keyboard_open = !self.visual.keyboard_open;
@@ -563,85 +673,13 @@ impl TouchInput {
     }
 }
 
-fn keyboard_keys(size: Vec2<f32>) -> Vec<(KeyAction, String, Vec2<f32>, Vec2<f32>)> {
-    let margin = size.x * 0.015;
-    let gap = margin * 0.45;
-    let top = size.y * 0.44;
-    let bottom = size.y * 0.995;
-    let row_h = (bottom - top) / 4.0 - gap;
-    let mut out = Vec::new();
-    let width = size.x - margin * 2.0;
-    let mut add_row = |y: f32, keys: Vec<(KeyAction, String, f32)>| {
-        let total_w: f32 = keys.iter().map(|k| k.2).sum();
-        let unit = (width - gap * (keys.len() as f32 - 1.0)) / total_w;
-        let mut x = margin;
-        for (action, label, weight) in keys {
-            let w = unit * weight;
-            out.push((
-                action,
-                label,
-                Vec2::new(x, y),
-                Vec2::new(x + w, y + row_h),
-            ));
-            x += w + gap;
-        }
-    };
-    let letter = |c: char| -> (KeyAction, String, f32) {
-        (
-            KeyAction::Char(c.to_ascii_lowercase()),
-            c.to_ascii_uppercase().to_string(),
-            1.0,
-        )
-    };
-    for (row_idx, row) in ["QWERTYUIOP", "ASDFGHJKL"].iter().enumerate() {
-        let y = top + row_idx as f32 * (row_h + gap);
-        add_row(y, row.chars().map(letter).collect());
-    }
-    let y = top + 2.0 * (row_h + gap);
-    let mut row3 = vec![(KeyAction::Shift, "SHIFT".to_owned(), 1.5)];
-    row3.extend("ZXCVBNM".chars().map(letter));
-    row3.push((KeyAction::Back, "DEL".to_owned(), 1.5));
-    add_row(y, row3);
-    let y = top + 3.0 * (row_h + gap);
-    add_row(
-        y,
-        vec![
-            (KeyAction::Space, "SPACE".to_owned(), 5.0),
-            (KeyAction::Enter, "OK".to_owned(), 2.0),
-            (KeyAction::Close, "HIDE".to_owned(), 1.8),
-        ],
-    );
-    out
-}
-
-fn slot_picker_rects(size: Vec2<f32>) -> Vec<(usize, Vec2<f32>, Vec2<f32>)> {
-    let w = size.x * 0.58;
-    let x0 = (size.x - w) * 0.5;
-    let gap = size.x * 0.008;
-    let cell_w = (w - gap * 4.0) / 5.0;
-    let cell_h = cell_w * 0.75;
-    let y0 = size.y * 0.56;
-    let mut out = Vec::new();
-    for i in 0..10 {
-        let row = i / 5;
-        let col = i % 5;
-        let x = x0 + col as f32 * (cell_w + gap);
-        let y = y0 + row as f32 * (cell_h + gap);
-        out.push((i, Vec2::new(x, y), Vec2::new(x + cell_w, y + cell_h)));
-    }
-    out
-}
-
-fn slot_picker_at(size: Vec2<f32>, pos: Vec2<f32>) -> Option<usize> {
-    slot_picker_rects(size)
-        .into_iter()
-        .find(|(_, min, max)| {
-            pos.x >= min.x && pos.x <= max.x && pos.y >= min.y && pos.y <= max.y
-        })
-        .map(|(i, _, _)| i)
-}
-
-fn push_pixel_rect(mesh: &mut Mesh<UiVertex>, size: Vec2<f32>, min: Vec2<f32>, max: Vec2<f32>, color: Rgba<f32>) {
+fn push_pixel_rect(
+    mesh: &mut Mesh<UiVertex>,
+    size: Vec2<f32>,
+    min: Vec2<f32>,
+    max: Vec2<f32>,
+    color: Rgba<f32>,
+) {
     let w = size.x.max(1.0);
     let h = size.y.max(1.0);
     let rect = Aabr {
@@ -685,7 +723,58 @@ fn draw_label(
     }
 }
 
-/// Draws the on-screen controls into the existing HUD UI pass.
+fn draw_label_left(
+    mesh: &mut Mesh<UiVertex>,
+    size: Vec2<f32>,
+    label: &str,
+    top_left: Vec2<f32>,
+    px: f32,
+    color: Rgba<f32>,
+) {
+    for (ci, ch) in label.chars().enumerate() {
+        let g = glyph(ch);
+        for (row, bits) in g.iter().enumerate() {
+            for col in 0..5 {
+                if bits & (1 << (4 - col)) != 0 {
+                    let p = top_left
+                        + Vec2::new((ci as f32 * 6.0 + col as f32) * px, row as f32 * px);
+                    push_pixel_rect(mesh, size, p, p + Vec2::broadcast(px), color);
+                }
+            }
+        }
+    }
+}
+
+fn draw_bar(
+    mesh: &mut Mesh<UiVertex>,
+    size: Vec2<f32>,
+    min: Vec2<f32>,
+    width: f32,
+    height: f32,
+    fill: f32,
+    color: Rgba<f32>,
+) {
+    let border = height * 0.28;
+    push_pixel_rect(
+        mesh,
+        size,
+        min - Vec2::broadcast(border),
+        Vec2::new(min.x + width + border, min.y + height + border),
+        Rgba::new(0.02, 0.02, 0.03, 0.78),
+    );
+    let f = fill.clamp(0.0, 1.0);
+    if f > 0.005 {
+        push_pixel_rect(
+            mesh,
+            size,
+            min,
+            Vec2::new(min.x + width * f, min.y + height),
+            color,
+        );
+    }
+}
+
+/// Draws the on-screen controls and the phone HUD into the HUD UI pass.
 pub struct TouchOverlay {
     model: DynamicModel<UiVertex>,
     locals: UiBoundLocals,
@@ -711,11 +800,11 @@ impl TouchOverlay {
             },
             mesh: Mesh::new(),
         };
-        overlay.update(renderer, visual);
+        overlay.update(renderer, visual, &PhoneHud::default());
         overlay
     }
 
-    pub fn update(&mut self, renderer: &mut Renderer, visual: &TouchVisual) {
+    pub fn update(&mut self, renderer: &mut Renderer, visual: &TouchVisual, hud: &PhoneHud) {
         let resolution = renderer.resolution();
         self.scissor = Aabr {
             min: Vec2::zero(),
@@ -723,7 +812,8 @@ impl TouchOverlay {
         };
         let size = Vec2::new(resolution.x as f32, resolution.y as f32);
         let mut mesh = Mesh::new();
-        if visual.size.x < 1.0 || visual.size.y < 1.0 {
+        let layout = &visual.layout;
+        if layout.size.x < 1.0 || layout.size.y < 1.0 {
             self.mesh = mesh;
             return;
         }
@@ -770,7 +860,7 @@ impl TouchOverlay {
             return;
         }
 
-        // Short resume splash: dark cover with a centred message.
+        // Loading / resume screen with the start-up checks.
         if visual.splash {
             push_pixel_rect(
                 &mut mesh,
@@ -784,17 +874,42 @@ impl TouchOverlay {
                 &mut mesh,
                 size,
                 "LOADING WORLD",
-                Vec2::new(size.x * 0.5, size.y * 0.46),
+                Vec2::new(size.x * 0.5, size.y * 0.30),
                 px,
                 Rgba::new(0.95, 0.90, 0.75, 0.98),
             );
+            let states = visual.checks.states();
+            let line_px = px * 0.42;
+            for (i, state) in states.iter().enumerate() {
+                let name = StartupChecks::NAMES[i];
+                let (text, color) = match state {
+                    CheckState::Pending => (format!("{name} ..."), Rgba::new(0.75, 0.75, 0.80, 0.9)),
+                    CheckState::Ok => (format!("{name} OK"), Rgba::new(0.60, 0.95, 0.65, 0.95)),
+                    CheckState::Failed => (format!("{name} FAILED"), Rgba::new(1.0, 0.45, 0.40, 0.98)),
+                };
+                draw_label(
+                    &mut mesh,
+                    size,
+                    &text,
+                    Vec2::new(size.x * 0.5, size.y * (0.44 + i as f32 * 0.055)),
+                    line_px,
+                    color,
+                );
+            }
+            let msg = if let Some(failed) = visual.checks.first_failed() {
+                format!("STARTUP FAILED: {failed} - NOT ENTERING WORLD")
+            } else if visual.checks.all_ok() {
+                "PLEASE WAIT".to_owned()
+            } else {
+                "CHECKING STARTUP".to_owned()
+            };
             draw_label(
                 &mut mesh,
                 size,
-                "PLEASE WAIT",
-                Vec2::new(size.x * 0.5, size.y * 0.54),
-                px * 0.55,
-                Rgba::new(0.80, 0.80, 0.85, 0.90),
+                &msg,
+                Vec2::new(size.x * 0.5, size.y * 0.72),
+                line_px * 0.8,
+                Rgba::new(0.95, 0.80, 0.55, 0.95),
             );
             if self.model.len() < mesh.vertices().len() {
                 self.model = renderer.create_dynamic_model(mesh.vertices().len() * 2);
@@ -804,30 +919,14 @@ impl TouchOverlay {
             return;
         }
 
-        // Joystick base and knob.
-        let base_half = Vec2::broadcast(visual.stick_radius);
-        let c = visual.stick_center;
-        push_pixel_rect(
-            &mut mesh,
-            size,
-            c - base_half,
-            c + base_half,
-            Rgba::new(0.45, 0.55, 0.75, 0.22),
-        );
-        let knob_c = c + visual.stick_offset;
-        let knob_half = Vec2::broadcast(visual.stick_radius * 0.42);
-        push_pixel_rect(
-            &mut mesh,
-            size,
-            knob_c - knob_half,
-            knob_c + knob_half,
-            Rgba::new(0.75, 0.85, 1.0, 0.55),
-        );
-
-        // On-screen buttons.
-        for i in 0..BUTTON_COUNT {
-            let r = visual.button_radii[i];
-            let center = visual.button_centers[i];
+        // Draw the on-screen buttons. When the HUD is hidden only MENU stays so
+        // the player can open Settings and turn it back on.
+        for i in 0..BTN_COUNT {
+            if visual.hide_hud && i != BTN_MENU {
+                continue;
+            }
+            let r = layout.button_radii[i];
+            let center = layout.button_centers[i];
             let rgb = BUTTON_COLORS[i];
             let alpha = if visual.pressed[i] { 0.72 } else { 0.42 };
             push_pixel_rect(
@@ -850,13 +949,231 @@ impl TouchOverlay {
             );
         }
 
+        if !visual.hide_hud {
+            // Joystick base and knob.
+            let c = layout.stick_center;
+            let r = layout.stick_radius;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                c - Vec2::broadcast(r),
+                c + Vec2::broadcast(r),
+                Rgba::new(0.45, 0.55, 0.75, 0.22),
+            );
+            let knob_c = c + visual.stick_offset;
+            let knob_half = Vec2::broadcast(r * 0.42);
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                knob_c - knob_half,
+                knob_c + knob_half,
+                Rgba::new(0.75, 0.85, 1.0, 0.55),
+            );
+        }
+
+        // Phone HUD in the world: bars, compass, minimap, crosshair, readout.
+        if hud.in_world && !visual.hide_hud {
+            let safe = layout.safe;
+            let d = layout.density;
+            // Health, stamina and XP bars, top-left inside the safe area.
+            let bar_x = safe.min.x + 10.0 * d;
+            let bar_y = safe.min.y + 10.0 * d;
+            let bar_w = (safe.width() * 0.24).clamp(70.0 * d, 190.0 * d);
+            let bar_h = 5.0 * d;
+            let gap = 9.0 * d;
+            let bar_border = bar_h * 0.28;
+            draw_label_left(
+                &mut mesh,
+                size,
+                "HP",
+                Vec2::new(bar_x, bar_y + bar_border),
+                1.3 * d,
+                Rgba::new(1.0, 0.85, 0.85, 0.9),
+            );
+            draw_bar(
+                &mut mesh,
+                size,
+                Vec2::new(bar_x + 13.0 * d, bar_y),
+                bar_w,
+                bar_h,
+                hud.health,
+                Rgba::new(0.85, 0.18, 0.18, 0.95),
+            );
+            draw_bar(
+                &mut mesh,
+                size,
+                Vec2::new(bar_x + 13.0 * d, bar_y + bar_h + gap),
+                bar_w,
+                bar_h,
+                hud.energy,
+                Rgba::new(0.92, 0.78, 0.22, 0.95),
+            );
+            draw_bar(
+                &mut mesh,
+                size,
+                Vec2::new(bar_x + 13.0 * d, bar_y + 2.0 * (bar_h + gap)),
+                bar_w,
+                bar_h,
+                hud.xp,
+                Rgba::new(0.30, 0.60, 0.95, 0.95),
+            );
+            // Corner readout: tier and frame rate (can be turned off).
+            if hud.show_readout {
+                let px = 1.5 * d;
+                let text = if hud.fps > 0 {
+                    format!("{} {} FPS", hud.quality, hud.fps)
+                } else {
+                    format!("{}", hud.quality)
+                };
+                draw_label_left(
+                    &mut mesh,
+                    size,
+                    &text,
+                    Vec2::new(bar_x, bar_y + 3.0 * (bar_h + gap) + 3.0 * d),
+                    px,
+                    Rgba::new(0.90, 0.92, 0.98, 0.82),
+                );
+            }
+            // Compass strip, top centre.
+            let comp_w = (safe.width() * 0.26).clamp(110.0 * d, 220.0 * d);
+            let comp_h = 16.0 * d;
+            let comp_cx = safe.center().x;
+            let comp_y = safe.min.y + 8.0 * d;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(comp_cx - comp_w * 0.5, comp_y),
+                Vec2::new(comp_cx + comp_w * 0.5, comp_y + comp_h),
+                Rgba::new(0.04, 0.05, 0.08, 0.45),
+            );
+            let deg = hud.yaw.to_degrees().rem_euclid(360.0);
+            let cardinals = ["N", "E", "S", "W"];
+            let idx = (((deg + 45.0) / 90.0).floor() as usize) % 4;
+            draw_label(
+                &mut mesh,
+                size,
+                cardinals[idx],
+                Vec2::new(comp_cx, comp_y + comp_h * 0.5),
+                (comp_h * 0.52 / 7.0).max(1.2),
+                Rgba::new(1.0, 0.92, 0.65, 0.95),
+            );
+            let marker_x = comp_cx + ((deg + 180.0).rem_euclid(360.0) - 180.0) / 180.0 * comp_w * 0.42;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(marker_x - 1.0 * d, comp_y + comp_h),
+                Vec2::new(marker_x + 1.0 * d, comp_y + comp_h + 3.0 * d),
+                Rgba::new(1.0, 0.92, 0.65, 0.9),
+            );
+            // Minimap panel, top-right: frame, N marker, player dot, heading.
+            let map = (safe.height() * 0.20).clamp(56.0 * d, 100.0 * d);
+            let map_x1 = safe.max.x - 10.0 * d;
+            let map_y0 = safe.min.y + 8.0 * d;
+            let map_x0 = map_x1 - map;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(map_x0, map_y0),
+                Vec2::new(map_x1, map_y0 + map),
+                Rgba::new(0.03, 0.05, 0.07, 0.62),
+            );
+            let edge = 1.2 * d;
+            for (a, b) in [
+                (Vec2::new(map_x0, map_y0), Vec2::new(map_x1, map_y0 + edge)),
+                (Vec2::new(map_x0, map_y0 + map - edge), Vec2::new(map_x1, map_y0 + map)),
+                (Vec2::new(map_x0, map_y0), Vec2::new(map_x0 + edge, map_y0 + map)),
+                (Vec2::new(map_x1 - edge, map_y0), Vec2::new(map_x1, map_y0 + map)),
+            ] {
+                push_pixel_rect(&mut mesh, size, a, b, Rgba::new(0.72, 0.66, 0.42, 0.85));
+            }
+            draw_label(
+                &mut mesh,
+                size,
+                "N",
+                Vec2::new((map_x0 + map_x1) * 0.5, map_y0 + 5.0 * d),
+                1.2 * d,
+                Rgba::new(1.0, 0.92, 0.65, 0.9),
+            );
+            let map_c = Vec2::new((map_x0 + map_x1) * 0.5, (map_y0 + map_y0 + map) * 0.5);
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                map_c - Vec2::broadcast(2.0 * d),
+                map_c + Vec2::broadcast(2.0 * d),
+                Rgba::new(0.35, 0.95, 0.55, 0.98),
+            );
+            let dir = Vec2::new(deg.to_radians().sin(), -deg.to_radians().cos());
+            let tip = map_c + dir * map * 0.32;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                tip - Vec2::broadcast(1.5 * d),
+                tip + Vec2::broadcast(1.5 * d),
+                Rgba::new(1.0, 0.95, 0.75, 0.95),
+            );
+            // Crosshair, centre of the screen.
+            let center = Vec2::new(size.x * 0.5, size.y * 0.5);
+            let hl = visual
+                .highlight_until
+                .and_then(|t| t.elapsed().checked_sub(std::time::Duration::from_millis(0)))
+                .map(|e| e < std::time::Duration::from_millis(260))
+                .unwrap_or(false);
+            let (ch_len, ch_thick, ch_col) = if hl {
+                (8.0 * d, 2.0 * d, Rgba::new(1.0, 0.88, 0.45, 0.95))
+            } else {
+                (6.0 * d, 1.2 * d, Rgba::new(1.0, 1.0, 1.0, 0.80))
+            };
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(center.x - ch_len, center.y - ch_thick * 0.5),
+                Vec2::new(center.x - 2.0 * d, center.y + ch_thick * 0.5),
+                ch_col,
+            );
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(center.x + 2.0 * d, center.y - ch_thick * 0.5),
+                Vec2::new(center.x + ch_len, center.y + ch_thick * 0.5),
+                ch_col,
+            );
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(center.x - ch_thick * 0.5, center.y - ch_len),
+                Vec2::new(center.x + ch_thick * 0.5, center.y - 2.0 * d),
+                ch_col,
+            );
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(center.x - ch_thick * 0.5, center.y + 2.0 * d),
+                Vec2::new(center.x + ch_thick * 0.5, center.y + ch_len),
+                ch_col,
+            );
+            if hl {
+                // Short block highlight: a frame around the crosshair.
+                let s = 11.0 * d;
+                let b = 1.8 * d;
+                for (a, c) in [
+                    (Vec2::new(center.x - s, center.y - s), Vec2::new(center.x + s, center.y - s + b)),
+                    (Vec2::new(center.x - s, center.y + s - b), Vec2::new(center.x + s, center.y + s)),
+                    (Vec2::new(center.x - s, center.y - s), Vec2::new(center.x - s + b, center.y + s)),
+                    (Vec2::new(center.x + s - b, center.y - s), Vec2::new(center.x + s, center.y + s)),
+                ] {
+                    push_pixel_rect(&mut mesh, size, a, c, Rgba::new(1.0, 0.88, 0.45, 0.85));
+                }
+            }
+        }
+
         // Hotbar slot picker.
-        if visual.slot_picker {
-            for (i, min, max) in slot_picker_rects(size) {
+        if !visual.hide_hud && visual.slot_picker {
+            for (i, rect) in layout.slot_picker.iter().enumerate() {
+                let (min, max) = (rect.min, rect.max);
                 push_pixel_rect(&mut mesh, size, min, max, Rgba::new(0.10, 0.10, 0.14, 0.82));
                 let border = size.x.min(size.y) * 0.004;
-                let c = (min + max) * 0.5;
-                let dim = max - min;
+                let c = rect.center();
+                let dim = rect;
                 for (bmin, bmax) in [
                     (min, Vec2::new(max.x, min.y + border)),
                     (Vec2::new(min.x, max.y - border), max),
@@ -866,7 +1183,8 @@ impl TouchOverlay {
                     push_pixel_rect(&mut mesh, size, bmin, bmax, Rgba::new(0.85, 0.78, 0.45, 0.9));
                 }
                 let label = format!("{}", i + 1);
-                let px = (dim.x * 0.45 / (label.len() as f32 * 6.0)).min(dim.y * 0.55 / 7.0);
+                let px = (dim.width() * 0.45 / (label.len() as f32 * 6.0))
+                    .min(dim.height() * 0.55 / 7.0);
                 draw_label(
                     &mut mesh,
                     size,
@@ -879,14 +1197,15 @@ impl TouchOverlay {
         }
 
         // On-screen keyboard.
-        if visual.keyboard_open {
-            for (action, label, min, max) in keyboard_keys(size) {
-                let active = matches!(action, KeyAction::Shift) && visual.shift;
+        if !visual.hide_hud && visual.keyboard_open {
+            for key in &layout.keyboard {
+                let (min, max) = (key.rect.min, key.rect.max);
+                let active = matches!(key.kind, KeyKind::Shift) && visual.shift;
                 let color = if active {
                     Rgba::new(0.45, 0.62, 0.36, 0.92)
-                } else if matches!(action, KeyAction::Close) {
+                } else if matches!(key.kind, KeyKind::Close) {
                     Rgba::new(0.50, 0.22, 0.22, 0.88)
-                } else if matches!(action, KeyAction::Enter) {
+                } else if matches!(key.kind, KeyKind::Enter) {
                     Rgba::new(0.22, 0.42, 0.52, 0.88)
                 } else {
                     Rgba::new(0.14, 0.14, 0.18, 0.88)
@@ -900,15 +1219,15 @@ impl TouchOverlay {
                     max,
                     Rgba::new(0.55, 0.55, 0.62, 0.9),
                 );
-                let dim = max - min;
-                let center = (min + max) * 0.5;
-                let px = (dim.x * 0.78 / (label.len() as f32 * 6.0 - 1.0).max(1.0))
-                    .min(dim.y * 0.50 / 7.0)
+                let dim = key.rect;
+                let center = dim.center();
+                let px = (dim.width() * 0.78 / (key.label.len() as f32 * 6.0 - 1.0).max(1.0))
+                    .min(dim.height() * 0.50 / 7.0)
                     .max(1.5);
                 draw_label(
                     &mut mesh,
                     size,
-                    &label,
+                    &key.label,
                     center,
                     px,
                     Rgba::new(1.0, 0.98, 0.92, 0.95),

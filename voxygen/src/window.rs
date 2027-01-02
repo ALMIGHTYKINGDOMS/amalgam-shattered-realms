@@ -122,6 +122,9 @@ pub enum Event {
     /// Android on-screen touch controls changed state
     #[cfg(target_os = "android")]
     TouchState(crate::touch::TouchVisual),
+    /// Android: drop the item held in the active main hand.
+    #[cfg(target_os = "android")]
+    DropActiveItem,
 }
 
 pub type MouseButton = winit::event::MouseButton;
@@ -260,6 +263,9 @@ pub struct Window {
     // On-screen touch controls (Android only)
     #[cfg(target_os = "android")]
     touch: crate::touch::TouchInput,
+    // Window safe-area insets from the Android activity (Android only)
+    #[cfg(target_os = "android")]
+    touch_insets: crate::hud_layout::Insets,
 }
 
 impl Window {
@@ -379,6 +385,8 @@ impl Window {
                 touch_window_size.width,
                 touch_window_size.height,
             )),
+            #[cfg(target_os = "android")]
+            touch_insets: crate::android::system_insets(),
         };
 
         // On Android the activity already owns the display mode; fullscreen requests
@@ -413,12 +421,22 @@ impl Window {
         span!(_guard, "fetch_events", "Window::fetch_events");
 
         #[cfg(target_os = "android")]
-        self.touch.set_config(crate::touch::TouchConfig {
-            button_scale: settings.interface.touch_button_size,
-            stick_scale: settings.interface.touch_stick_size,
-            left_handed: settings.interface.touch_left_handed,
-            look_sensitivity: settings.interface.touch_look_sensitivity,
-        });
+        {
+            let physical = self.window.inner_size();
+            self.touch.set_layout_metrics(
+                Vec2::new(physical.width, physical.height),
+                self.touch_insets,
+                self.window.scale_factor() as f32,
+            );
+            self.touch.set_config(crate::touch::TouchConfig {
+                button_scale: settings.interface.touch_button_size,
+                stick_scale: settings.interface.touch_stick_size,
+                left_handed: settings.interface.touch_left_handed,
+                look_sensitivity: settings.interface.touch_look_sensitivity,
+                hud_scale: settings.interface.hud_scale,
+                hide_hud: settings.interface.hide_hud,
+            });
+        }
 
         let controller = &mut settings.controller;
         // Refresh ui size (used when changing playstates)
@@ -781,6 +799,11 @@ impl Window {
         match event {
             WindowEvent::CloseRequested => self.events.push(Event::Close),
             WindowEvent::Resized(_) => {
+                #[cfg(target_os = "android")]
+                {
+                    // Rotation or window change: read the new safe-area insets.
+                    self.touch_insets = crate::android::system_insets();
+                }
                 self.resized = true;
             },
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
@@ -1049,6 +1072,11 @@ impl Window {
 
     #[cfg(target_os = "android")]
     pub fn set_crash_screen(&mut self, text: Option<String>) { self.touch.set_crash(text); }
+
+    #[cfg(target_os = "android")]
+    pub fn set_startup_checks(&mut self, checks: crate::touch::StartupChecks) {
+        self.touch.set_checks(checks);
+    }
 
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {

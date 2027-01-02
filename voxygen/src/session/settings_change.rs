@@ -206,6 +206,9 @@ pub enum Interface {
     TouchStickSize(f32),
     TouchLeftHanded(bool),
     TouchLookSensitivity(f32),
+    HudScale(f32),
+    HideHud(bool),
+    ShowReadout(bool),
 
     ResetInterfaceSettings,
 }
@@ -899,6 +902,15 @@ impl SettingsChange {
                     },
                     Interface::TouchLookSensitivity(sens) => {
                         settings.interface.touch_look_sensitivity = sens;
+                    },
+                    Interface::HudScale(scale) => {
+                        settings.interface.hud_scale = scale;
+                    },
+                    Interface::HideHud(hide) => {
+                        settings.interface.hide_hud = hide;
+                    },
+                    Interface::ShowReadout(on) => {
+                        settings.interface.show_readout = on;
                     },
                     Interface::ResetInterfaceSettings => {
                         // Reset Interface Settings

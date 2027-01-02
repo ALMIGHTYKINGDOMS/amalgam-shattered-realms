@@ -120,7 +120,7 @@ impl PlayState for CharSelectionState {
                 #[cfg(target_os = "android")]
                 if let WinEvent::TouchState(visual) = event {
                     self.touch_overlay
-                        .update(global_state.window.renderer_mut(), &visual);
+                        .update(global_state.window.renderer_mut(), &visual, &crate::touch::PhoneHud::default());
                     continue;
                 }
                 if self.char_selection_ui.handle_event(event.clone()) {
