@@ -569,6 +569,9 @@ impl PlayState for MainMenuState {
                 },
                 #[cfg(feature = "singleplayer")]
                 MainMenuEvent::StartSingleplayer => {
+                    if let Some(draft) = self.main_menu_ui.take_pending_character() {
+                        global_state.pending_character = Some(draft);
+                    }
                     global_state.singleplayer.run(
                         &global_state.tokio_runtime,
                         &global_state.settings.language.selected_language,

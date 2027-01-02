@@ -4,7 +4,7 @@
 
 use crate::{
     game_input::GameInput,
-    settings::control::ControlSettings,
+    settings::{Button, ControllerSettings, control::ControlSettings},
     window::KeyMouse,
 };
 use hashbrown::{HashMap, HashSet};
@@ -245,6 +245,116 @@ pub fn load_from_disk(path: &std::path::Path) -> ControlSettings {
         .unwrap_or_default()
 }
 
+/// Actions that have a default controller button binding.
+pub fn controller_actions() -> Vec<GameInput> {
+    let defaults = ControllerSettings::default();
+    let mut v: Vec<GameInput> = GameInput::iter()
+        .filter(|action| {
+            defaults
+                .get_game_button_binding(*action)
+                .is_some_and(|button| button != Button::default())
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// Click-then-press a controller button for one action (no swap). Returns
+/// any other action that still uses the same button.
+pub fn assign_controller_button(
+    controller: &mut ControllerSettings,
+    action: GameInput,
+    button: Button,
+) -> RebindOutcome {
+    if let Some(old) = controller.get_game_button_binding(action) {
+        if let Some(set) = controller.inverse_game_button_map.get_mut(&old) {
+            set.remove(&action);
+        }
+    }
+    controller.game_button_map.insert(action, Some(button));
+    controller
+        .inverse_game_button_map
+        .entry(button)
+        .or_default()
+        .insert(action);
+    let others: Vec<GameInput> = controller
+        .get_associated_game_button_inputs(&button)
+        .map(|set| {
+            let mut v: Vec<GameInput> = set
+                .iter()
+                .copied()
+                .filter(|other| {
+                    *other != action && !GameInput::can_share_bindings(action, *other)
+                })
+                .collect();
+            v.sort();
+            v
+        })
+        .unwrap_or_default();
+    if others.is_empty() {
+        RebindOutcome::Bound
+    } else {
+        RebindOutcome::Conflict(others)
+    }
+}
+
+/// Remove one controller button binding.
+pub fn clear_controller_button(controller: &mut ControllerSettings, action: GameInput) {
+    controller.remove_button_binding(action);
+}
+
+/// Reset every controller binding to defaults.
+pub fn reset_controller(controller: &mut ControllerSettings) {
+    *controller = ControllerSettings::default();
+}
+
+/// Reset both keyboard/mouse bindings and controller bindings (Reset all).
+pub fn reset_all_with_controller(
+    controls: &mut ControlSettings,
+    controller: &mut ControllerSettings,
+) {
+    reset_all(controls);
+    reset_controller(controller);
+}
+
+/// One warning line per shared controller button.
+pub fn controller_conflict_lines(
+    controller: &ControllerSettings,
+    name: impl Fn(GameInput) -> String,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut seen: Vec<(Button, Vec<GameInput>)> = Vec::new();
+    for (button, set) in &controller.inverse_game_button_map {
+        let mut actions: Vec<GameInput> = set.iter().copied().collect();
+        actions.sort();
+        let mut group: Vec<GameInput> = Vec::new();
+        for action in actions {
+            if group
+                .iter()
+                .any(|other| !GameInput::can_share_bindings(action, *other))
+            {
+                if !group.contains(&action) {
+                    group.push(action);
+                }
+            } else if group.is_empty() {
+                group.push(action);
+            }
+        }
+        if group.len() > 1 {
+            seen.push((*button, group));
+        }
+    }
+    for (_, group) in seen {
+        let names: Vec<String> = group.iter().map(|a| name(*a)).collect();
+        lines.push(format!(
+            "Controller conflict: {} is bound to {}.",
+            "one button",
+            names.join(" and ")
+        ));
+    }
+    lines
+}
+
 /// Key used in tests: a simple letter key.
 #[cfg(test)]
 pub(crate) fn letter(c: &str) -> KeyMouse {
@@ -441,5 +551,53 @@ mod tests {
             .unwrap_or_default();
         assert!(!inverse.contains(&GameInput::Inventory));
         let _: HashSet<GameInput> = inverse;
+    }
+
+    #[test]
+    fn controller_rebind_and_reset_all_restore_defaults() {
+        use crate::settings::controller::Button;
+        use gilrs::Button as GilButton;
+        let mut controls = ControlSettings::default();
+        let mut controller = ControllerSettings::default();
+        assert!(!controller_actions().is_empty());
+
+        let default_inventory = controller.get_game_button_binding(GameInput::Inventory);
+        let new_button = Button::Simple(GilButton::North);
+        let outcome = assign_controller_button(&mut controller, GameInput::Inventory, new_button);
+        assert!(matches!(outcome, RebindOutcome::Bound | RebindOutcome::Conflict(_)));
+        assert_eq!(controller.get_game_button_binding(GameInput::Inventory), Some(new_button));
+        // Only the chosen action changed; another action keeps its binding.
+        let other = GameInput::Jump;
+        assert_eq!(
+            controller.get_game_button_binding(other),
+            ControllerSettings::default().get_game_button_binding(other)
+        );
+        // A conflicting button reports the other action.
+        let jump_button = ControllerSettings::default()
+            .get_game_button_binding(GameInput::Jump)
+            .unwrap();
+        match assign_controller_button(&mut controller, GameInput::Inventory, jump_button) {
+            RebindOutcome::Conflict(actions) => assert!(actions.contains(&GameInput::Jump)),
+            RebindOutcome::Bound => panic!("expected conflict with Jump on its default button"),
+        }
+
+        // Click-then-press clears one binding.
+        clear_controller_button(&mut controller, GameInput::Inventory);
+        assert_eq!(controller.get_game_button_binding(GameInput::Inventory), None);
+
+        // Customize both keyboard and controller, then Reset all resets both.
+        assign_key(&mut controls, GameInput::Inventory, letter("B"));
+        assign_controller_button(&mut controller, GameInput::Jump, Button::Simple(GilButton::North));
+        reset_all_with_controller(&mut controls, &mut controller);
+        assert_eq!(controls.get_binding(GameInput::Inventory), ControlSettings::default_binding(GameInput::Inventory));
+        assert_eq!(controller.get_game_button_binding(GameInput::Inventory), default_inventory);
+        assert_eq!(
+            controller.get_game_button_binding(GameInput::Jump),
+            ControllerSettings::default().get_game_button_binding(GameInput::Jump)
+        );
+
+        // Any conflict lines mention controller.
+        let lines = controller_conflict_lines(&ControllerSettings::default(), |g| format!("{g:?}"));
+        assert!(lines.iter().all(|l| l.starts_with("Controller conflict:")));
     }
 }

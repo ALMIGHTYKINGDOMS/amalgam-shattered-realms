@@ -3,6 +3,7 @@ mod connecting;
 //mod disclaimer;
 mod credentials;
 mod credits;
+mod home_pages;
 mod login;
 mod servers;
 #[cfg(feature = "singleplayer")]
@@ -33,7 +34,13 @@ use tracing::warn;
 
 use super::DetailedInitializationStage;
 use crate::ui::ice::component::neat_button;
-use crate::overworld_pages::main_menu::{MainMenuAction, MainMenuItem, MainMenuPage};
+use crate::overworld_pages::{
+    char_creation::PendingCharacter,
+    main_menu::{
+        MainMenuAction, MainMenuItem, MainMenuPage, subpage_back_input, subpage_back_key,
+    },
+    settings_page::{self, SettingsTab},
+};
 
 // TODO: what is this? (showed up in rebase)
 //const COL1: Color = Color::Rgba(0.07, 0.1, 0.1, 0.9);
@@ -50,6 +57,15 @@ image_ids_ice! {
         v_logo: "voxygen.element.v_logo",
         bg: "voxygen.background.bg_main",
         page_bg_quests: "voxygen.background.pages.quests",
+        page_bg_settings: "voxygen.background.pages.settings",
+        page_bg_keybinds: "voxygen.background.pages.keybinds",
+        page_bg_inventory: "voxygen.background.pages.inventory",
+        portrait_human: "voxygen.element.ui.char_select.portraits.human_m",
+        portrait_orc: "voxygen.element.ui.char_select.portraits.orc_m",
+        portrait_elf: "voxygen.element.ui.char_select.portraits.elf_m",
+        portrait_dwarf: "voxygen.element.ui.char_select.portraits.dwarf_m",
+        portrait_danari: "voxygen.element.ui.char_select.portraits.danari_m",
+        portrait_draugr: "voxygen.element.ui.char_select.portraits.ud_m",
         banner_top: "voxygen.element.ui.generic.frames.banner_top",
         banner_gradient_bottom: "voxygen.element.ui.generic.frames.banner_gradient_bottom",
         button: "voxygen.element.ui.generic.buttons.button",
@@ -202,6 +218,26 @@ enum ConnectionState {
 enum Screen {
     /// New overworld main menu page above the world.
     Home,
+    /// Five-tab settings page opened from the main menu, with a back button.
+    SubSettings {
+        screen: home_pages::SettingsScreen,
+    },
+    /// Installed mods page opened from the main menu.
+    SubMods {
+        screen: home_pages::ModsScreen,
+    },
+    /// Server join page opened from the main menu (not the old login form).
+    SubJoin {
+        screen: home_pages::ServerJoinScreen,
+    },
+    /// Quit confirmation page.
+    SubQuit {
+        screen: home_pages::QuitConfirmScreen,
+    },
+    /// Paged character creation opened by New World.
+    CharacterCreation {
+        screen: home_pages::CharacterCreationScreen,
+    },
     // Note: Keeping in case we re-add the disclaimer
     /*Disclaimer {
         screen: disclaimer::Screen,
@@ -269,6 +305,7 @@ pub struct Controls {
     home: MainMenuPage,
     home_buttons: Vec<iced::button::State>,
     pending_home: Vec<Message>,
+    pending_character: Option<PendingCharacter>,
 }
 
 #[derive(Clone)]
@@ -277,6 +314,22 @@ enum Message {
     HomeClick(usize),
     BackToHome,
     Quit,
+    SubSettingsTab(usize),
+    SubSettingStep(&'static str, i32),
+    ModsToggle(usize),
+    ModsRefresh,
+    ModsOpenFolder,
+    JoinAddress(String),
+    JoinSubmit,
+    SubCharRace(usize),
+    SubCharClass(usize),
+    SubCharBodyType(usize),
+    SubCharSlide(&'static str, i32),
+    SubCharName(String),
+    SubCharHardcore,
+    SubCharPrev,
+    SubCharNext,
+    SubCharStart,
     Back,
     ShowServers,
     ShowCredits,
@@ -372,13 +425,23 @@ impl Controls {
             home: MainMenuPage::new(),
             home_buttons: (0..MainMenuItem::ALL.len()).map(|_| iced::button::State::new()).collect(),
             pending_home: Vec::new(),
+            pending_character: None,
         }
     }
 
-    fn activate_home(&mut self, action: Option<MainMenuAction>, events: &mut Vec<Event>) {
+    fn activate_home(
+        &mut self,
+        action: Option<MainMenuAction>,
+        events: &mut Vec<Event>,
+        settings: &Settings,
+    ) {
         match action {
-            Some(MainMenuAction::Quit) => events.push(Event::Quit),
-            Some(MainMenuAction::Continue) | Some(MainMenuAction::NewWorld) | Some(MainMenuAction::Load) => {
+            Some(MainMenuAction::Quit) => {
+                self.screen = Screen::SubQuit {
+                    screen: home_pages::QuitConfirmScreen::new(),
+                };
+            }
+            Some(MainMenuAction::Continue) | Some(MainMenuAction::Load) => {
                 #[cfg(feature = "singleplayer")]
                 {
                     self.screen = Screen::WorldSelector {
@@ -388,28 +451,33 @@ impl Controls {
                 }
                 #[cfg(not(feature = "singleplayer"))]
                 {
-                    self.screen = Screen::Login {
-                        screen: Box::default(),
-                        error: None,
+                    self.screen = Screen::SubJoin {
+                        screen: home_pages::ServerJoinScreen::new(
+                            self.login_info.server.clone(),
+                        ),
                     };
                 }
-            },
+            }
+            Some(MainMenuAction::NewWorld) => {
+                self.screen = Screen::CharacterCreation {
+                    screen: home_pages::CharacterCreationScreen::new(),
+                };
+            }
             Some(MainMenuAction::JoinServer) => {
-                self.screen = Screen::Login {
-                    screen: Box::default(),
-                    error: None,
+                self.screen = Screen::SubJoin {
+                    screen: home_pages::ServerJoinScreen::new(self.login_info.server.clone()),
                 };
-            },
+            }
             Some(MainMenuAction::Settings) => {
-                // The full settings page lives in the in-game HUD. From here,
-                // open the language picker so the page is not a dead button.
-                self.show.toggle(Showing::Languages);
-            },
-            Some(MainMenuAction::Mods) => {
-                self.screen = Screen::Credits {
-                    screen: credits::Screen::new(),
+                self.screen = Screen::SubSettings {
+                    screen: home_pages::SettingsScreen::new(),
                 };
-            },
+            }
+            Some(MainMenuAction::Mods) => {
+                self.screen = Screen::SubMods {
+                    screen: home_pages::ModsScreen::new(settings),
+                };
+            }
             None => {},
         }
     }
@@ -444,8 +512,12 @@ impl Controls {
 
         let bg_img = if matches!(&self.screen, Screen::Connecting { .. }) {
             self.bg_img
-        } else if matches!(&self.screen, Screen::Home) {
+        } else if matches!(&self.screen, Screen::Home | Screen::CharacterCreation { .. }) {
             self.imgs.page_bg_quests
+        } else if matches!(&self.screen, Screen::SubSettings { .. } | Screen::SubMods { .. } | Screen::SubQuit { .. }) {
+            self.imgs.page_bg_settings
+        } else if matches!(&self.screen, Screen::SubJoin { .. }) {
+            self.imgs.page_bg_inventory
         } else {
             self.imgs.bg
         };
@@ -498,6 +570,13 @@ impl Controls {
         // small they can still be read
         let content = match &mut self.screen {
             Screen::Home => home_view.unwrap(),
+            Screen::SubSettings { screen } => screen.view(&self.fonts, button_style, settings),
+            Screen::SubMods { screen } => screen.view(&self.fonts, button_style),
+            Screen::SubJoin { screen } => screen.view(&self.fonts, button_style),
+            Screen::SubQuit { screen } => screen.view(&self.fonts, button_style),
+            Screen::CharacterCreation { screen } => {
+                screen.view(&self.fonts, button_style, &self.imgs)
+            }
             // Note: Keeping in case we re-add the disclaimer
             //Screen::Disclaimer { screen } => screen.view(&self.fonts, &self.i18n, button_style),
             Screen::Credits { screen } => {
@@ -563,10 +642,11 @@ impl Controls {
         &mut self,
         message: Message,
         events: &mut Vec<Event>,
-        settings: &Settings,
+        settings: &mut Settings,
         ui: &mut Ui,
+        config_dir: &std::path::Path,
     ) {
-        let servers = &settings.networking.servers;
+        let servers = settings.networking.servers.clone();
         let mut language_metadatas = i18n::list_localizations();
 
         match message {
@@ -574,7 +654,123 @@ impl Controls {
             Message::BackToHome => self.screen = Screen::Home,
             Message::HomeClick(index) => {
                 let action = self.home.on_mouse_click(index);
-                self.activate_home(action, events);
+                self.activate_home(action, events, settings);
+            }
+            Message::SubSettingsTab(index) => {
+                if let Screen::SubSettings { screen } = &mut self.screen {
+                    screen.tab = SettingsTab::ALL[index.min(SettingsTab::ALL.len() - 1)];
+                }
+            }
+            Message::SubSettingStep(id, delta) => {
+                if settings_page::apply_row_step(settings, id, delta) {
+                    settings.save_to_file_warn(config_dir);
+                }
+            }
+            Message::ModsToggle(index) => {
+                if let Screen::SubMods { screen } = &mut self.screen {
+                    screen.page.toggle_index(index);
+                    settings.mods = screen.page.prefs().clone();
+                    settings.save_to_file_warn(config_dir);
+                    screen.note = None;
+                }
+            }
+            Message::ModsRefresh => {
+                if let Screen::SubMods { screen } = &mut self.screen {
+                    screen.page.refresh();
+                    screen.note = None;
+                }
+            }
+            Message::ModsOpenFolder => {
+                if let Screen::SubMods { screen } = &mut self.screen {
+                    screen.note = Some(match screen.page.open_folder() {
+                        Ok(()) => "Opened the mods folder.".to_string(),
+                        Err(err) => format!("Could not open the mods folder: {err}"),
+                    });
+                }
+            }
+            Message::JoinAddress(value) => {
+                if let Screen::SubJoin { screen } = &mut self.screen {
+                    screen.address = value;
+                    screen.error = None;
+                }
+            }
+            Message::JoinSubmit => {
+                if let Screen::SubJoin { screen } = &mut self.screen {
+                    let address = screen.address.trim().to_string();
+                    if address.is_empty() {
+                        screen.error = Some("Enter a server address first.".to_string());
+                    } else {
+                        screen.error = None;
+                        self.login_info.server = address.clone();
+                        self.screen = Screen::Connecting {
+                            screen: connecting::Screen::new(ui),
+                            connection_state: ConnectionState::InProgress,
+                            init_stage: DetailedInitializationStage::StartingMultiplayer,
+                        };
+                        events.push(Event::LoginAttempt { server_address: address });
+                    }
+                }
+            }
+            Message::SubCharRace(index) => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.set_race(index);
+                }
+            }
+            Message::SubCharClass(index) => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.set_class(index);
+                }
+            }
+            Message::SubCharBodyType(index) => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.set_body_type(index);
+                }
+            }
+            Message::SubCharSlide(key, delta) => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.adjust_slider(key, delta);
+                }
+            }
+            Message::SubCharName(value) => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.set_name(value);
+                }
+            }
+            Message::SubCharHardcore => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.hardcore = !screen.draft.hardcore;
+                }
+            }
+            Message::SubCharPrev => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.back();
+                }
+            }
+            Message::SubCharNext => {
+                if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    screen.draft.next();
+                }
+            }
+            Message::SubCharStart => {
+                let pending = match &mut self.screen {
+                    Screen::CharacterCreation { screen } => screen.draft.finish(),
+                    _ => None,
+                };
+                if let Some(pending) = pending {
+                    self.pending_character = Some(pending);
+                    #[cfg(feature = "singleplayer")]
+                    {
+                        self.screen = Screen::WorldSelector {
+                            screen: world_selector::Screen::default(),
+                        };
+                        events.push(Event::InitSingleplayer);
+                        events.push(Event::SinglePlayerChange(WorldsChange::AddNew));
+                    }
+                } else if let Screen::CharacterCreation { screen } = &mut self.screen {
+                    if let Some(err) = screen.draft.name_error() {
+                        screen.draft.error = Some(err);
+                    }
+                }
             },
             Message::Quit => events.push(Event::Quit),
             Message::Back => self.screen = Screen::Home,
@@ -882,6 +1078,11 @@ impl MainMenuUi {
 
     pub fn username(&self) -> String { self.controls.login_info.username.clone() }
 
+    /// Take the finished character draft from the New World creation flow.
+    pub fn take_pending_character(&mut self) -> Option<PendingCharacter> {
+        self.controls.pending_character.take()
+    }
+
     pub fn update_secure_service_status(&mut self, status: CredentialStatus) {
         self.controls.login_info.secure_service_status = status;
     }
@@ -948,6 +1149,26 @@ impl MainMenuUi {
                 },
                 _ => {},
             }
+        } else {
+            // Esc, Backspace or controller Back returns to the main menu from
+            // any subpage.
+            match &event {
+                window::Event::MenuInput(input, true) => {
+                    if subpage_back_input(*input, true) {
+                        self.controls.pending_home.push(Message::BackToHome);
+                        return true;
+                    }
+                }
+                window::Event::IcedUi(iced::Event::Keyboard(
+                    iced::keyboard::Event::KeyPressed { key_code, .. },
+                )) => {
+                    if subpage_back_key(*key_code) {
+                        self.controls.pending_home.push(Message::BackToHome);
+                        return true;
+                    }
+                }
+                _ => {},
+            }
         }
         match event {
             // Pass events to ui.
@@ -1007,9 +1228,15 @@ impl MainMenuUi {
         );
 
         messages.append(&mut self.controls.pending_home);
+        let config_dir = global_state.config_dir.clone();
         messages.into_iter().for_each(|message| {
-            self.controls
-                .update(message, &mut events, &global_state.settings, &mut self.ui)
+            self.controls.update(
+                message,
+                &mut events,
+                &mut global_state.settings,
+                &mut self.ui,
+                &config_dir,
+            )
         });
 
         events

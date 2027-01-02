@@ -27,6 +27,9 @@ pub struct CharSelectionState {
     client: Rc<RefCell<Client>>,
     persisted_state: Rc<RefCell<hud::PersistedHudState>>,
     scene: Scene,
+    /// A character came from the main menu New World creation page; play it
+    /// as soon as the server creates it.
+    pending_auto_play: bool,
 }
 
 impl CharSelectionState {
@@ -50,6 +53,7 @@ impl CharSelectionState {
             client,
             persisted_state,
             scene,
+            pending_auto_play: false,
         }
     }
 
@@ -84,6 +88,18 @@ impl PlayState for CharSelectionState {
         // Load the player's character list
         if !self.client.borrow().are_plugins_missing() {
             self.client.borrow_mut().load_character_list();
+        }
+        // New World flow: create the character chosen in the main menu page.
+        if let Some(draft) = global_state.pending_character.take() {
+            self.pending_auto_play = true;
+            self.client.borrow_mut().create_character(
+                draft.alias,
+                draft.mainhand,
+                draft.offhand,
+                draft.body,
+                draft.hardcore,
+                None,
+            );
         }
 
         // Updated localization in case the selected language was changed
@@ -287,6 +303,17 @@ impl PlayState for CharSelectionState {
                                 .update(marker_event),
                             client::Event::CharacterCreated(character_id) => {
                                 self.char_selection_ui.select_character(character_id);
+                                if self.pending_auto_play {
+                                    self.pending_auto_play = false;
+                                    let graphics = &global_state.settings.graphics;
+                                    self.client.borrow_mut().request_character(
+                                        character_id,
+                                        common::ViewDistances {
+                                            terrain: graphics.terrain_view_distance,
+                                            entity: graphics.entity_view_distance,
+                                        },
+                                    );
+                                }
                             },
                             client::Event::CharacterError(error) => {
                                 self.char_selection_ui.display_error(error);

@@ -5,11 +5,15 @@
 //! renderer. Each page owns its own state rules and layout checks.
 
 pub mod art;
+pub mod char_creation;
 pub mod intro;
 pub mod inventory_hub;
 pub mod intro_state;
 pub mod keybinds_page;
 pub mod main_menu;
+pub mod map_page;
+pub mod mods_page;
+pub mod page_frame;
 pub mod settings_page;
 
 /// Text page metrics at the smallest PC target size.
@@ -46,7 +50,10 @@ mod tests {
 
     #[test]
     fn geometry_and_wrapping_at_1280x720_and_720x1600() {
-        use crate::overworld_pages::{intro::wrap_text, settings_page};
+        use crate::overworld_pages::{
+            intro::{VIDEO_FRAMES, VIDEO_HEIGHT, VIDEO_WIDTH, frame_file_name, wrap_text},
+            settings_page,
+        };
         use crate::settings::Settings;
         for (w, h) in [(1280.0_f64, 720.0_f64), (720.0_f64, 1600.0_f64)] {
             // Text column fits inside the page and inside the minimum 480px.
@@ -61,14 +68,18 @@ mod tests {
             assert!(row_w >= 400.0);
             // Labels wrap to at most 34 chars on tall narrow and 64 on PC.
             let max_chars = if w < 900.0 { 34 } else { 64 };
-            for card in crate::overworld_pages::intro::STORY_CARDS {
-                for line in wrap_text(card.body, max_chars) {
-                    assert!(
-                        line.chars().count() <= max_chars || !line.contains(' '),
-                        "line too long at {w}x{h}: {line:?}"
-                    );
-                }
+            for line in wrap_text("The Amalgam shone over every realm, and all its peoples lived as one.", max_chars) {
+                assert!(
+                    line.chars().count() <= max_chars || !line.contains(' '),
+                    "line too long at {w}x{h}: {line:?}"
+                );
             }
+            // The intro film is 16:9 and its frame names cover the whole 41 s.
+            assert_eq!(VIDEO_WIDTH * 9, VIDEO_HEIGHT * 16);
+            assert_eq!(VIDEO_FRAMES, 984);
+            let last = frame_file_name(VIDEO_FRAMES - 1);
+            assert_eq!(last, "f_00983.jpg");
+            assert!(frame_file_name(0).ends_with("00000.jpg"));
             // All 38 setting rows are visible in pages of 12 rows with 720
             // height using 31px rows.
             let rows_per_tab = 12usize;

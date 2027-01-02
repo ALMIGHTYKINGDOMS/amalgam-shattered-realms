@@ -272,6 +272,7 @@ fn main() {
         args: args.clone(),
         mod_tables: mods_result.tables,
         frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
+        pending_character: None,
     };
 
     run::run(global_state, event_loop).unwrap();
