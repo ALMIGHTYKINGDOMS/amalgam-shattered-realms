@@ -69,11 +69,37 @@ impl App {
     }
 
     fn create_running(&mut self, event_loop: &ActiveEventLoop) -> Option<Running> {
+        // Android: a panic during startup must not abort the whole process
+        // silently. Catch it, leave the crash files behind and stay alive; the
+        // next launch shows the "last run crashed" share screen.
+        #[cfg(target_os = "android")]
+        {
+            return match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.create_running_inner(event_loop)
+            })) {
+                Ok(running) => running,
+                Err(_) => {
+                    crate::android::startup_log(
+                        "startup panicked; see crash-panic.txt and the log file",
+                    );
+                    None
+                },
+            };
+        }
+        #[cfg(not(target_os = "android"))]
+        self.create_running_inner(event_loop)
+    }
+
+    fn create_running_inner(&mut self, event_loop: &ActiveEventLoop) -> Option<Running> {
         info!("Window resumed, creating window and game state");
+        #[cfg(target_os = "android")]
+        crate::android::startup_log("voxygen create_running: loading settings");
 
         // Load the settings
         let mut settings = Settings::load(&self.config_dir);
         settings.display_warnings();
+        #[cfg(target_os = "android")]
+        crate::android::startup_log("settings loaded; creating window and graphics");
 
         // Setup audio
         let mut audio = match settings.audio.output {
@@ -119,7 +145,23 @@ impl App {
         use crate::{error::Error, render::RenderError};
         let mut window = match Window::new(event_loop, &settings, &self.tokio_runtime) {
             Ok(ok) => ok,
+            #[cfg(target_os = "android")]
+            Err(error) => {
+                // Fail soft: write the reason where the next launch can show
+                // it, then stop trying for this run instead of aborting.
+                let reason = match &error {
+                    Error::RenderError(RenderError::CouldNotFindAdapter) => {
+                        "No compatible graphics backend was found (tried GLES and Vulkan)."
+                            .to_owned()
+                    },
+                    other => format!("Window/graphics creation failed: {other:?}"),
+                };
+                crate::android::startup_log(&reason);
+                crate::android::write_panic_file(&reason);
+                return None;
+            }
             // Custom panic message when a graphics backend could not be found
+            #[cfg(not(target_os = "android"))]
             Err(Error::RenderError(RenderError::CouldNotFindAdapter)) => {
                 #[cfg(target_os = "windows")]
                 const POTENTIAL_FIX: &str =
@@ -131,15 +173,25 @@ impl App {
                     " Installing or updating vulkan drivers may resolve this issue.";
 
                 panic!(
-                    "Failed to select a rendering backend! No compatible backends were found. We \
-                     currently support vulkan, metal, dx12, and opengl.{} If the issue persists, \
-                     please include the operating system and GPU details in your bug report to \
-                     help us identify the cause.",
+                    "Failed to select a rendering backend! No compatible backends were found. We                      currently support vulkan, metal, dx12, and opengl.{} If the issue persists,                      please include the operating system and GPU details in your bug report to                      help us identify the cause.",
                     POTENTIAL_FIX
                 );
             },
+            #[cfg(not(target_os = "android"))]
             Err(error) => panic!("Failed to create window!: {:?}", error),
         };
+        #[cfg(target_os = "android")]
+        {
+            crate::android::startup_log("window and graphics device created");
+            let crash_path = crate::android::crash_pending_path();
+            if let Ok(text) = std::fs::read_to_string(&crash_path)
+                && !text.trim().is_empty()
+            {
+                let short: String = text.chars().take(6000).collect();
+                window.set_crash_screen(Some(short));
+                crate::android::startup_log("showing last-run crash screen");
+            }
+        }
 
         let clipboard = ui::ice::Clipboard::connect(window.window());
 
@@ -203,6 +255,8 @@ impl App {
         // Set up the initial play state.
         let initial_state: Box<dyn PlayState> =
             Box::new(MainMenuState::new(&mut running.global_state));
+        #[cfg(target_os = "android")]
+        crate::android::startup_log("menu reached");
         running.states.push(initial_state);
         if let Some(current_state) = running.states.last_mut() {
             current_state.enter(&mut running.global_state, Direction::Forwards);
@@ -259,6 +313,12 @@ impl ApplicationHandler for App {
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         info!("Suspended event, saving state and releasing the render surface");
         self.save_state();
+        // Android: a normal background/OS kill must not look like a crash on
+        // the next launch.
+        #[cfg(target_os = "android")]
+        {
+            let _ = std::fs::write(crate::android::log_dir().join("suspended.ok"), "ok");
+        }
         // Drop states first, then GlobalState (which drops the window and the
         // wgpu surface). On Android the render surface must be released before
         // this callback returns.
@@ -388,6 +448,11 @@ impl ApplicationHandler for App {
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         info!("Event loop exiting, saving settings and profile");
+        // Android: clean exit, so the next launch does not show a crash report.
+        #[cfg(target_os = "android")]
+        {
+            let _ = std::fs::remove_file(crate::android::log_dir().join("run.marker"));
+        }
         self.save_state();
         self.running = None;
     }

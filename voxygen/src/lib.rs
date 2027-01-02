@@ -13,6 +13,8 @@
 pub mod ui;
 pub mod app;
 #[cfg(target_os = "android")]
+pub mod android;
+#[cfg(target_os = "android")]
 pub mod touch;
 pub mod audio;
 pub mod cli;

@@ -53,16 +53,16 @@
 
     <!-- Unlocked after a paid record -->
     <article id="unlocked" class="card download-card hidden" style="margin-bottom:24px">
-      <span class="chip"><i></i>Android 0.1.1 · build s2</span>
+      <span class="chip"><i></i>Android 0.1.1 · build s3</span>
       <h2 id="unlockedTitle">You own Amalgam</h2>
       <p class="tagline">Your account has a paid purchase. Download the APK below.</p>
-      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s2/app-release.apk" rel="noopener">Download APK (514 MiB)</a>
+      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s3/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
       <dl class="facts">
-        <dt>Version</dt><dd>0.1.1 (build s2)</dd>
-        <dt>Size</dt><dd>514 MiB (539,300,254 bytes)</dd>
+        <dt>Version</dt><dd>0.1.1 (build s3)</dd>
+        <dt>Size</dt><dd>522 MiB (547,411,902 bytes)</dd>
         <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
         <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
-        <dt>File check</dt><dd>sha256<span class="hash">b2ddee9f96ff2d4242e5deca8717df77bbb66945abc2514b1e5aca3b48d0369d</span></dd>
+        <dt>File check</dt><dd>sha256<span class="hash">a231414416efff9f014ac6d83cc870866d5e605809eb274502a4710c3653c098</span></dd>
       </dl>
       <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
     </article>
@@ -81,6 +81,8 @@
   <article class="card" style="margin-top:32px">
     <h2 class="changes-title">What changed in this build</h2>
     <ul class="changes">
+      <li><strong>Startup crash fix.</strong> The game now tries OpenGL ES first, then Vulkan, and falls back to the lowest graphics settings if both fail, instead of closing at once on some phones.</li>
+      <li><strong>Crash log and share screen.</strong> If the last run closed without a clean exit, the next launch shows a red "LAST RUN CRASHED" screen. Tap it to send the log (phone model, Android version, ABI, GPU and RAM at the top).</li>
       <li><strong>Bag and hotbar by touch.</strong> Tap SLOT to pick a hotbar slot. Tap BAG to open the bag grid: tap an item, then tap a cell to move it. Hold on a stack and lift to split it.</li>
       <li><strong>On-screen keyboard.</strong> Tap TXT to type in chat and name fields.</li>
       <li><strong>Touch settings.</strong> Open Settings and the Touch tab to change button size, stick size, look speed and the left-handed layout.</li>

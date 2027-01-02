@@ -68,6 +68,8 @@ pub fn android_entry(app: winit::platform::android::activity::AndroidApp) {
 }
 
 fn prepare_and_run(args: cli::Args, event_loop: winit::event_loop::EventLoop<()>) {
+    #[cfg(target_os = "android")]
+    crate::android::startup_log("voxygen prepare_and_run");
     #[cfg(feature = "tracy")]
     common_base::tracy_client::Client::start();
 

@@ -122,6 +122,8 @@ pub struct TouchVisual {
     pub slot_picker: bool,
     pub left_handed: bool,
     pub splash: bool,
+    /// Crash log from the previous run, shown on a full-screen "share" screen.
+    pub crash: Option<String>,
 }
 
 impl TouchVisual {
@@ -160,6 +162,7 @@ impl TouchVisual {
             slot_picker: false,
             left_handed: config.left_handed,
             splash: false,
+            crash: None,
         }
     }
 
@@ -251,6 +254,9 @@ impl TouchInput {
     /// Show or hide the short resume splash shown while the world reloads.
     pub fn set_splash(&mut self, on: bool) { self.visual.splash = on; }
 
+    /// Show the "last run crashed" screen with the crash log text, or clear it.
+    pub fn set_crash(&mut self, text: Option<String>) { self.visual.crash = text; }
+
     /// Read touch settings. Layout is rebuilt when a value changes.
     pub fn set_config(&mut self, config: TouchConfig) {
         let changed = (self.config.button_scale - config.button_scale).abs() > 0.001
@@ -266,6 +272,7 @@ impl TouchInput {
             fresh.shift = old.shift;
             fresh.slot_picker = old.slot_picker;
             fresh.splash = old.splash;
+            fresh.crash = old.crash;
             self.visual = fresh;
         } else {
             self.visual.left_handed = config.left_handed;
@@ -289,6 +296,7 @@ impl TouchInput {
             fresh.shift = old.shift;
             fresh.slot_picker = old.slot_picker;
             fresh.splash = old.splash;
+            fresh.crash = old.crash;
             self.visual = fresh;
         }
         let layout = self.visual.clone();
@@ -298,6 +306,17 @@ impl TouchInput {
             synth_mouse: Vec::new(),
             synth_keys: Vec::new(),
         };
+
+        // "Last run crashed" screen: any tap shares the log and closes it.
+        if let Some(text) = self.visual.crash.clone() {
+            if matches!(touch.phase, TouchPhase::Started) {
+                crate::android::share_text(&text);
+                let _ = std::fs::remove_file(crate::android::crash_pending_path());
+                self.visual.crash = None;
+                result.events.push(Event::TouchState(self.visual.clone()));
+            }
+            return result;
+        }
 
         // On-screen keyboard captures taps on its keys.
         if self.visual.keyboard_open && matches!(touch.phase, TouchPhase::Started) {
@@ -705,6 +724,48 @@ impl TouchOverlay {
         let size = Vec2::new(resolution.x as f32, resolution.y as f32);
         let mut mesh = Mesh::new();
         if visual.size.x < 1.0 || visual.size.y < 1.0 {
+            self.mesh = mesh;
+            return;
+        }
+
+        // "Last run crashed" screen: dark cover, tap anywhere to share the log.
+        if visual.crash.is_some() {
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::zero(),
+                size,
+                Rgba::new(0.10, 0.03, 0.03, 0.96),
+            );
+            let px = (size.x.min(size.y) * 0.011).max(2.0);
+            draw_label(
+                &mut mesh,
+                size,
+                "LAST RUN CRASHED",
+                Vec2::new(size.x * 0.5, size.y * 0.40),
+                px,
+                Rgba::new(1.0, 0.85, 0.70, 0.98),
+            );
+            draw_label(
+                &mut mesh,
+                size,
+                "TAP TO SEND THE LOG",
+                Vec2::new(size.x * 0.5, size.y * 0.50),
+                px * 0.6,
+                Rgba::new(0.95, 0.95, 0.95, 0.95),
+            );
+            draw_label(
+                &mut mesh,
+                size,
+                "THEN PLAY NORMALLY",
+                Vec2::new(size.x * 0.5, size.y * 0.57),
+                px * 0.45,
+                Rgba::new(0.80, 0.80, 0.85, 0.90),
+            );
+            if self.model.len() < mesh.vertices().len() {
+                self.model = renderer.create_dynamic_model(mesh.vertices().len() * 2);
+            }
+            renderer.update_model(&self.model, &mesh, 0);
             self.mesh = mesh;
             return;
         }

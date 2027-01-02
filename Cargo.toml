@@ -144,6 +144,9 @@ lto = "thin"
 inherits = 'release'
 lto = false
 strip = "symbols"
+# Unwind so the Android crash capture can catch a startup panic and fall back
+# to the other graphics backend instead of aborting the process.
+panic = "unwind"
 
 # used for cargo bench
 [profile.bench]

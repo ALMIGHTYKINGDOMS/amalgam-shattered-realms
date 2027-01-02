@@ -19,6 +19,106 @@ fn boot_log(files_dir: &Path, message: &str) {
     let log_path = files_dir.join("amalgam-boot.log");
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log_path) {
         let _ = writeln!(file, "{message}");
+        let _ = file.sync_data();
+    }
+    // Same rolling startup log voxygen writes to, so the last line before a
+    // crash shows how far startup got.
+    let startup = files_dir.join("userdata").join("amalgam").join("startup.log");
+    if let Some(dir) = startup.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&startup) {
+        let _ = writeln!(file, "[glue] {message}");
+        let _ = file.sync_data();
+    }
+}
+
+fn prop(key: &str) -> String {
+    std::process::Command::new("getprop")
+        .arg(key)
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+fn ram_mb() -> u64 {
+    fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                line.strip_prefix("MemTotal:")?
+                    .split_whitespace()
+                    .next()?
+                    .parse::<u64>()
+                    .ok()
+            })
+        })
+        .map(|kb| kb / 1024)
+        .unwrap_or(0)
+}
+
+/// Rotate the old startup log and record the device at the top of the new one.
+/// Also returns the previous startup log text when the last run did not exit
+/// cleanly (the run marker was left behind).
+fn prepare_logs(files_dir: &Path) -> Option<String> {
+    let dir = files_dir.join("userdata").join("amalgam");
+    let _ = fs::create_dir_all(&dir);
+    let startup = dir.join("startup.log");
+    let prev = dir.join("startup-last.log");
+    let marker = dir.join("run.marker");
+    let suspended = dir.join("suspended.ok");
+    // Clean exit removes the marker; a normal background/OS kill leaves the
+    // suspended marker. Only an unclean stop counts as a crash.
+    let crashed = marker.exists() && !suspended.exists();
+    let _ = fs::remove_file(&suspended);
+    let old_log = fs::read_to_string(&startup).unwrap_or_default();
+    if crashed && !old_log.is_empty() {
+        let _ = fs::write(&prev, &old_log);
+        // Keep any panic text from the crashed run with the old log, then
+        // clear it so the next crash file only holds new text.
+        let panic_file = dir.join("crash-panic.txt");
+        let panic_text = fs::read_to_string(&panic_file).unwrap_or_default();
+        let mut pending = String::new();
+        pending.push_str("Previous run did not exit cleanly.
+Last startup log:
+");
+        pending.push_str(&old_log);
+        if !panic_text.trim().is_empty() {
+            pending.push_str("
+Panic text:
+");
+            pending.push_str(&panic_text);
+        }
+        let _ = fs::write(dir.join("crash-pending.txt"), &pending);
+        let _ = fs::remove_file(&panic_file);
+    } else {
+        let _ = fs::remove_file(dir.join("crash-pending.txt"));
+        let _ = fs::remove_file(dir.join("crash-panic.txt"));
+    }
+    let _ = fs::write(&startup, "");
+    let _ = fs::write(&marker, "running");
+    boot_log(
+        files_dir,
+        &format!(
+            "device: model={} / {} android={} sdk={} abi={} ram_mb={} cores={} gpu_vulkan={} gpu_egl={} board={}",
+            prop("ro.product.manufacturer"),
+            prop("ro.product.model"),
+            prop("ro.build.version.release"),
+            prop("ro.build.version.sdk"),
+            prop("ro.product.cpu.abi"),
+            ram_mb(),
+            std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+            prop("ro.hardware.vulkan"),
+            prop("ro.hardware.egl"),
+            prop("ro.board.platform"),
+        ),
+    );
+    if crashed {
+        Some(fs::read_to_string(dir.join("crash-pending.txt")).unwrap_or_default())
+    } else {
+        None
     }
 }
 
@@ -220,6 +320,7 @@ pub extern "Rust" fn android_main(app: AndroidApp) {
         .unwrap_or_else(|| PathBuf::from("/data/user/0/com.amalgam.shatteredrealms/files"));
     let _ = fs::create_dir_all(&files_dir);
     boot_log(&files_dir, "android_main started");
+    let _previous_crash = prepare_logs(&files_dir);
 
     let userdata_dir = files_dir.join("userdata");
     let _ = fs::create_dir_all(&userdata_dir);

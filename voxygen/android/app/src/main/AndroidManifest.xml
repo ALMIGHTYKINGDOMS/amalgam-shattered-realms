@@ -6,15 +6,17 @@
 
     <application
         android:allowBackup="false"
+        android:hardwareAccelerated="true"
         android:hasCode="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Amalgam">
+        android:label="Amalgam"
+        android:usesCleartextTraffic="true">
         <activity
             android:name="android.app.NativeActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode">
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode|density|fontScale|layoutDirection|locale">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="amalgam" />

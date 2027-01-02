@@ -161,6 +161,10 @@ winres = "0.1"
 mimalloc = { workspace = true }
 
 # Shader compiler: native C++ library, not built on Android (the wgpu compiler is used there).
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 shaderc = "0.10"
 

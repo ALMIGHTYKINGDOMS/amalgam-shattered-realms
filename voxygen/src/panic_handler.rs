@@ -91,6 +91,19 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
             panic_info, backtrace
         ));
         let (crash_screen, crash_log) = common::engine::crash::record_crash(&logs_dir, &report);
+        // Android: write the panic text straight to the app-private folder and
+        // the rolling startup log before the process aborts. Do not rely on the
+        // logger being flushed.
+        #[cfg(target_os = "android")]
+        crate::android::write_panic_file(&format!(
+            "PanicHookInfo: {}
+Location: {:?}
+Backtrace:
+{:?}",
+            panic_info,
+            panic_info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())),
+            backtrace
+        ));
         if let Some(path) = &crash_log {
             dialog_message.push_str(&format!("\n\nCrash log file: {}", path.display()));
         }

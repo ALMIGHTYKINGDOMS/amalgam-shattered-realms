@@ -203,6 +203,81 @@ impl Renderer {
         mode: RenderMode,
         runtime: &tokio::runtime::Runtime,
     ) -> Result<Self, RenderError> {
+        // Android: try OpenGL ES first (works on every Adreno 600 driver and
+        // needs the fewest features), then Vulkan, then the same two with a
+        // lowest-settings render mode. A failing attempt is logged and the
+        // next one is tried. WGPU_BACKEND still forces a single backend.
+        #[cfg(target_os = "android")]
+        if std::env::var("WGPU_BACKEND").is_err() {
+            use crate::render::{
+                AaMode, BloomMode, CloudMode, FluidMode, LightingMode, ReflectionMode, ShadowMode,
+                UpscaleMode,
+            };
+            let mut safe = mode.clone();
+            safe.aa = AaMode::FxUpscale;
+            safe.cloud = CloudMode::Flat;
+            safe.reflection = ReflectionMode::Low;
+            safe.fluid = FluidMode::Low;
+            safe.lighting = LightingMode::Lambertian;
+            safe.shadow = ShadowMode::None;
+            safe.bloom = BloomMode::Off;
+            safe.point_glow = 0.0;
+            safe.upscale_mode = UpscaleMode { factor: 0.5 };
+            let attempts: [(&str, &RenderMode); 4] = [
+                ("gl", &mode),
+                ("vulkan", &mode),
+                ("gl", &safe),
+                ("vulkan", &safe),
+            ];
+            let mut last_err = None;
+            for (backend, attempt_mode) in attempts {
+                crate::android::startup_log(&format!(
+                    "graphics: trying {backend} backend (mode {})",
+                    if std::ptr::eq(attempt_mode, &mode) {
+                        "settings"
+                    } else {
+                        "lowest"
+                    }
+                ));
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    Self::new_inner(
+                        Arc::clone(&window),
+                        attempt_mode.clone(),
+                        runtime,
+                        Some(backend),
+                    )
+                }));
+                match result {
+                    Ok(Ok(renderer)) => {
+                        crate::android::startup_log(&format!(
+                            "graphics: started with {backend} backend"
+                        ));
+                        return Ok(renderer);
+                    },
+                    Ok(Err(err)) => {
+                        crate::android::startup_log(&format!(
+                            "graphics: {backend} backend failed: {err:?}"
+                        ));
+                        last_err = Some(err);
+                    },
+                    Err(_) => {
+                        crate::android::startup_log(&format!(
+                            "graphics: {backend} backend panicked during startup"
+                        ));
+                    },
+                }
+            }
+            return Err(last_err.unwrap_or(RenderError::CouldNotFindAdapter));
+        }
+        Self::new_inner(window, mode, runtime, None)
+    }
+
+    fn new_inner(
+        window: Arc<winit::window::Window>,
+        mode: RenderMode,
+        runtime: &tokio::runtime::Runtime,
+        backend_override: Option<&str>,
+    ) -> Result<Self, RenderError> {
         let (mut pipeline_modes, mut other_modes) = mode.split();
         pipeline_modes.remove_unsupported();
 
@@ -212,7 +287,9 @@ impl Renderer {
         // Note that since we only have to enable this once globally, there is no point
         // in doing this on rerender.
         // Self::enable_seamless_cube_maps(&mut device);
-        let env_backend = std::env::var("WGPU_BACKEND").ok();
+        let env_backend = backend_override
+            .map(str::to_owned)
+            .or_else(|| std::env::var("WGPU_BACKEND").ok());
         let backends = env_backend
             .as_deref()
             .and_then(|backend| match backend.to_lowercase().as_str() {
@@ -326,6 +403,8 @@ impl Renderer {
 
         let adapter_features = adapter.features();
         let adapter_limits = adapter.limits();
+        // Ask for no more than the adapter itself reports, so GLES drivers
+        // with smaller limits do not reject device creation.
         let required_limits = wgpu::Limits {
             max_texture_dimension_1d: 0,
             max_texture_dimension_2d: adapter_limits.max_texture_dimension_2d.min(8192),
@@ -336,7 +415,7 @@ impl Renderer {
             } else {
                 0
             },
-            ..Default::default()
+            ..adapter_limits.clone().using_resolution(adapter_limits)
         };
 
         #[cfg(any())] // Add this back when tracing is added back to `wgpu`

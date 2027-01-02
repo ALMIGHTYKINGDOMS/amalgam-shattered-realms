@@ -462,11 +462,51 @@ Results:
 - The keyboard is a game-drawn overlay, not the Android system keyboard; no native IME text commit.
 - Button opacity, zoom buttons and Android audio focus requests are still not done.
 
+### 9.6 s3: startup crash fix and crash capture
+
+**Target phone:** Motorola Moto 5G, Android 13, arm64-only, 4–6 GB RAM, Snapdragon 480-class chip, Adreno 600-series GPU.
+
+**Audit of the s2 APK launch path (no phone):**
+- Native lib: only `lib/arm64-v8a/libamalgam.so`, `lib_name=amalgam`, 16 KB ELF LOAD alignment (`0x4000`), zipalign `-P 16` OK, `extractNativeLibs=false`; NEEDED libs only system ones (`libdl, libandroid, libaaudio, liblog, libm, libc`).
+- Assets: extracted from the APK asset manager into `files/assets`; userdata forced to `files/userdata` with `common_base::set_userdata_dir`; no PC paths.
+- Manifest: `hasCode=false`, `exported=true` (launcher only), `singleTask`, `sensorLandscape`, GLES 3.0 and Vulkan 1.1 declared as *not required*.
+- **Main crash suspects found in code:**
+  1. `[profile.android-release]` inherited `panic = "abort"`. Startup panics (shader/device/surface errors) killed the process instantly with no fallback and no trace.
+  2. Android tried Vulkan first on Adreno, and `Renderer::new` called `.expect("Failed to create a surface")` and `device.on_uncaptured_error` panicked on any wgpu error, so GL was never tried.
+  3. `required_limits` used `wgpu::Limits::default()` instead of limits clamped to the adapter; some GLES drivers reject that at device creation.
+  4. No persistent startup log and no crash screen; nothing survived the kill.
+
+**Changes:**
+- `Cargo.toml`: `[profile.android-release] panic = "unwind"` so startup panics are caught.
+- `voxygen/src/android.rs` (new): app-private log paths (`files/userdata/amalgam/`), `startup_log` (append + `sync_data` at once), `write_panic_file`, and `share_text` (Android `ACTION_SEND` text intent through `createChooser` + `startActivity` via JNI).
+- `voxygen/android/glue/src/lib.rs`: `prepare_logs` at `android_main` start logs the device line at the top of each new `startup.log` (manufacturer, model, Android release, SDK, ABI, RAM MB, CPU cores, `ro.hardware.vulkan`, `ro.hardware.egl`, board) and rotates the old log to `startup-last.log`. A run marker detects an unclean stop (`run.marker`; `suspended.ok` marks a normal background/OS kill, clean exit removes the marker); the old log plus `crash-panic.txt` become `crash-pending.txt`.
+- `voxygen/src/panic_handler.rs`: Android panic hook writes the panic message, location and backtrace straight to `crash-panic.txt` and the startup log, independent of the logger.
+- `voxygen/src/run.rs`: startup stages logged (`prepare_and_run`, settings loaded, window+gpu created, menu reached); `create_running` wrapped in `catch_unwind`; window/graphics failure writes the reason and returns `None` instead of panicking; pending crash shown on the touch screen; `suspended` writes `suspended.ok`; `exiting` removes the run marker.
+- `voxygen/src/render/renderer/mod.rs`: Android tries **OpenGL ES with settings → Vulkan with settings → GLES lowest settings → Vulkan lowest settings**, each in `catch_unwind`; every attempt logged. Lowest mode: FX upscale, flat clouds, low reflections/fluids, Lambertian lighting, no shadows/bloom/glow, 0.5 upscale. `required_limits` now starts from the adapter's own limits (`using_resolution`). `WGPU_BACKEND` still forces one backend.
+- `voxygen/src/touch.rs`, `window.rs`: full-screen dark "LAST RUN CRASHED / TAP TO SEND THE LOG / THEN PLAY NORMALLY" screen; any tap opens the Android share sheet with the log text, removes `crash-pending.txt` and closes the screen.
+- `AndroidManifest.xml`: added `android:hardwareAccelerated="true"`, `android:usesCleartextTraffic="true"`, and `density|fontScale|layoutDirection|locale` to `configChanges`. `extractNativeLibs` stays the AGP default `false` (AGP rejects setting it explicitly to true; keeping it false also keeps the 16 KB page alignment). `exported` stays on the single launcher activity only. targetSdk 36: file paths stay in the app-private files dir (no shared storage, no FileProvider paths), the share intent is a plain `text/plain` `ACTION_SEND` chooser; no `registerReceiver` flags needed.
+- `voxygen/android/app/build.gradle`: `versionCode 3` (versionName 0.1.1).
+
+**Checks run:**
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (3 pre-existing warnings).
+- `cargo ndk ... build --profile android-release -p amalgam-android`: passed; `libamalgam.so` 74,976,816 bytes, ELF LOAD align `0x4000`.
+- Gradle `assembleRelease`: passed after removing the explicit `extractNativeLibs` attribute (AGP error).
+- APK: 547,411,902 bytes (522 MiB), sha256 `a231414416efff9f014ac6d83cc870866d5e605809eb274502a4710c3653c098`; `zipalign -c -P 16` OK; `apksigner verify` OK (debug certificate, same as s2); `aapt2 dump badging`: `versionCode=3`, `versionName=0.1.1`, `minSdk 26`, `targetSdkVersion 36`, `native-code: 'arm64-v8a'`; merged manifest has `hardwareAccelerated=true`, `usesCleartextTraffic=true`, `extractNativeLibs=false`, `hasCode=false`, launcher `exported=true`.
+
+**Covered now:**
+- Panics during startup (shader compile, surface/device creation, `.expect`/`unwrap` in create_running) are caught; graphics falls back GL → Vulkan → lowest settings on both; adapter limit mismatch avoided.
+- Any unclean kill leaves a startup log with the device line at the top; next launch shows the crash screen and a tap opens the Android share sheet.
+- Normal background kills and clean exits do not trigger the crash screen.
+
+**Still needs the phone:**
+- Nothing here was run on a device or emulator. Confirm s3 opens to the menu on the Moto 5G; if it still closes, open it again and tap the "LAST RUN CRASHED" screen to share the log (or pull `files/userdata/amalgam/startup.log` and `startup-last.log`).
+- Whether GLES or Vulkan wins, real frame rate, and the touch/sound/resume behaviour from s2.
+
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s2) on the phone, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
+1. Install `app-release.apk` (s3) on the phone, then tap the crash screen to share the log if it closes again, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

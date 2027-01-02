@@ -1047,6 +1047,9 @@ impl Window {
     #[cfg(target_os = "android")]
     pub fn set_touch_splash(&mut self, on: bool) { self.touch.set_splash(on); }
 
+    #[cfg(target_os = "android")]
+    pub fn set_crash_screen(&mut self, text: Option<String>) { self.touch.set_crash(text); }
+
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
         #[cfg(target_os = "android")]

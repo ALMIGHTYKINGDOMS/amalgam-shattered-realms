@@ -1,0 +1,34 @@
+name: Publish Android APK release
+
+on:
+  push:
+    branches:
+      - android-port
+    paths:
+      - '.github/workflows/android-release-asset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from temporary upload
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o app-release.apk "https://filebin.net/amalgam-s3-2027/app-release.zip"
+          stat -c '%s %n' app-release.apk
+          test "$(stat -c '%s' app-release.apk)" = "547411902"
+          echo "a231414416efff9f014ac6d83cc870866d5e605809eb274502a4710c3653c098  app-release.apk" | sha256sum -c -
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create amalgam-android-v0.1.1-s3 app-release.apk \
+            --repo ALMIGHTYKINGDOMS/amalgam-shattered-realms \
+            --target android-port \
+            --title "Amalgam Android 0.1.1 (startup crash fix)" \
+            --notes "Third phone build for Android 8.0+ (arm64). Fixes the startup crash: tries OpenGL ES first, then Vulkan, then the lowest graphics settings, with start-up panics caught and adapter limits clamped. Adds a rolling startup log (phone model, Android version, ABI, GPU, RAM at the top), a panic hook that writes the message and backtrace, and a 'LAST RUN CRASHED' screen on the next launch that shares the log through the Android share sheet. Manifest: hardwareAccelerated and usesCleartextTraffic set, more configChanges. Singleplayer only. 522 MiB APK. Needs a good Wi-Fi connection."
