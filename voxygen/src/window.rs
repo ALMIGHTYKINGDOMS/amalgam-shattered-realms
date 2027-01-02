@@ -412,6 +412,14 @@ impl Window {
     pub fn fetch_events(&mut self, settings: &mut Settings) -> Vec<Event> {
         span!(_guard, "fetch_events", "Window::fetch_events");
 
+        #[cfg(target_os = "android")]
+        self.touch.set_config(crate::touch::TouchConfig {
+            button_scale: settings.interface.touch_button_size,
+            stick_scale: settings.interface.touch_stick_size,
+            left_handed: settings.interface.touch_left_handed,
+            look_sensitivity: settings.interface.touch_look_sensitivity,
+        });
+
         let controller = &mut settings.controller;
         // Refresh ui size (used when changing playstates)
         if self.needs_refresh_resize {
@@ -931,6 +939,9 @@ impl Window {
                 for action in result.synth_mouse {
                     self.inject_synthetic_mouse(action);
                 }
+                for key in result.synth_keys {
+                    self.inject_synth_key(key);
+                }
             },
             _ => {},
         }
@@ -956,6 +967,16 @@ impl Window {
                 state: ElementState::Released,
                 button: MouseButton::Left,
             },
+            crate::touch::SynthMouse::RightPress => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+            },
+            crate::touch::SynthMouse::RightRelease => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Released,
+                button: MouseButton::Right,
+            },
         };
         if let WindowEvent::CursorMoved { position, .. } = &event {
             self.cursor_position = *position;
@@ -973,8 +994,58 @@ impl Window {
         }
     }
 
+    /// Android: feed on-screen keyboard taps into the conrod and iced UIs.
+    #[cfg(target_os = "android")]
+    fn inject_synth_key(&mut self, key: crate::touch::SynthKey) {
+        use conrod_core::event::Input as CInput;
+        use conrod_core::input::{Button as CButton, keyboard::Key as CKey};
+        use iced::keyboard;
+
+        let modifiers = keyboard::Modifiers::default();
+        let press_release_conrod = |key: CKey, events: &mut Vec<Event>| {
+            events.push(Event::Ui(ui::Event(CInput::Press(CButton::Keyboard(key)))));
+            events.push(Event::Ui(ui::Event(CInput::Release(CButton::Keyboard(key)))));
+        };
+        let press_release_iced = |code: keyboard::KeyCode, events: &mut Vec<Event>| {
+            events.push(Event::IcedUi(iced::Event::Keyboard(
+                keyboard::Event::KeyPressed {
+                    key_code: code,
+                    modifiers,
+                },
+            )));
+            events.push(Event::IcedUi(iced::Event::Keyboard(
+                keyboard::Event::KeyReleased {
+                    key_code: code,
+                    modifiers,
+                },
+            )));
+        };
+
+        match key {
+            crate::touch::SynthKey::Char(c) => {
+                self.events
+                    .push(Event::Ui(ui::Event(CInput::Text(c.to_string()))));
+                self.events.push(Event::IcedUi(iced::Event::Keyboard(
+                    keyboard::Event::CharacterReceived(c),
+                )));
+            },
+            crate::touch::SynthKey::Backspace => {
+                press_release_conrod(CKey::Backspace, &mut self.events);
+                press_release_iced(keyboard::KeyCode::Backspace, &mut self.events);
+            },
+            crate::touch::SynthKey::Enter => {
+                press_release_conrod(CKey::Return, &mut self.events);
+                press_release_iced(keyboard::KeyCode::Enter, &mut self.events);
+            },
+            crate::touch::SynthKey::Close => {},
+        }
+    }
+
     #[cfg(target_os = "android")]
     pub fn touch_visual(&self) -> crate::touch::TouchVisual { self.touch.visual().clone() }
+
+    #[cfg(target_os = "android")]
+    pub fn set_touch_splash(&mut self, on: bool) { self.touch.set_splash(on); }
 
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {

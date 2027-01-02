@@ -196,6 +196,7 @@ impl App {
         #[cfg(target_os = "android")]
         if self.resume_singleplayer {
             running.global_state.android_resume_pending = true;
+            running.global_state.window.set_touch_splash(true);
             info!("Resuming singleplayer world after suspend");
         }
 

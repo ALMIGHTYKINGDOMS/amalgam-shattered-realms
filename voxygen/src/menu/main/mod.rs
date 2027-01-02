@@ -82,11 +82,18 @@ pub struct MainMenuState {
     secure_service_rx: Option<mpsc::UnboundedReceiver<CredentialResponse>>,
     secure_service_tx: Option<mpsc::Sender<String>>,
     pending_credentials: Option<Credentials>,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
 }
 
 impl MainMenuState {
     /// Create a new `MainMenuState`.
     pub fn new(global_state: &mut GlobalState) -> Self {
+        #[cfg(target_os = "android")]
+        let touch_overlay = {
+            let visual = global_state.window.touch_visual();
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &visual)
+        };
         Self {
             main_menu_ui: MainMenuUi::new(global_state),
             init: InitState::None,
@@ -95,6 +102,8 @@ impl MainMenuState {
             secure_service_rx: None,
             secure_service_tx: None,
             pending_credentials: None,
+            #[cfg(target_os = "android")]
+            touch_overlay,
         }
     }
 }
@@ -248,6 +257,12 @@ impl PlayState for MainMenuState {
         }
         // Handle window events.
         for event in events {
+            #[cfg(target_os = "android")]
+            if let Event::TouchState(visual) = event {
+                self.touch_overlay
+                    .update(global_state.window.renderer_mut(), &visual);
+                continue;
+            }
             // Pass all events to the ui first.
             if self.main_menu_ui.handle_event(event.clone()) {
                 continue;
@@ -704,6 +719,8 @@ impl PlayState for MainMenuState {
         let mut third_pass = drawer.third_pass();
         if let Some(mut ui_drawer) = third_pass.draw_ui() {
             self.main_menu_ui.render(&mut ui_drawer);
+            #[cfg(target_os = "android")]
+            self.touch_overlay.render(&mut ui_drawer);
         };
     }
 

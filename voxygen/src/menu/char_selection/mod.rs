@@ -27,6 +27,8 @@ pub struct CharSelectionState {
     client: Rc<RefCell<Client>>,
     persisted_state: Rc<RefCell<hud::PersistedHudState>>,
     scene: Scene,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
 }
 
 impl CharSelectionState {
@@ -44,12 +46,19 @@ impl CharSelectionState {
             sprite_render_context,
         );
         let char_selection_ui = CharSelectionUi::new(global_state, &client.borrow());
+        #[cfg(target_os = "android")]
+        let touch_overlay = {
+            let visual = global_state.window.touch_visual();
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &visual)
+        };
 
         Self {
             char_selection_ui,
             client,
             persisted_state,
             scene,
+            #[cfg(target_os = "android")]
+            touch_overlay,
         }
     }
 
@@ -108,6 +117,12 @@ impl PlayState for CharSelectionState {
         if client_registered {
             // Handle window events
             for event in events {
+                #[cfg(target_os = "android")]
+                if let WinEvent::TouchState(visual) = event {
+                    self.touch_overlay
+                        .update(global_state.window.renderer_mut(), &visual);
+                    continue;
+                }
                 if self.char_selection_ui.handle_event(event.clone()) {
                     continue;
                 }
@@ -437,6 +452,8 @@ impl PlayState for CharSelectionState {
         // Draw the UI to the screen.
         if let Some(mut ui_drawer) = third_pass.draw_ui() {
             self.char_selection_ui.render(&mut ui_drawer);
+            #[cfg(target_os = "android")]
+            self.touch_overlay.render(&mut ui_drawer);
         };
     }
 

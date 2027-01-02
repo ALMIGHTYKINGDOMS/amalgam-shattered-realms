@@ -63,6 +63,11 @@ pub struct InterfaceSettings {
     pub toggle_compact_item_slots: bool,
     pub toggle_hotkey_hints: bool,
     pub pause_menu_overlay_opacity: f32,
+    // Touch controls (Android). Saved in settings.ron like all other settings.
+    pub touch_button_size: f32,
+    pub touch_stick_size: f32,
+    pub touch_left_handed: bool,
+    pub touch_look_sensitivity: f32,
 }
 
 impl Default for InterfaceSettings {
@@ -126,6 +131,10 @@ impl Default for InterfaceSettings {
             toggle_biome_change_popups: true,
             toggle_compact_item_slots: false,
             toggle_hotkey_hints: true,
+            touch_button_size: 1.0,
+            touch_stick_size: 1.0,
+            touch_left_handed: false,
+            touch_look_sensitivity: 1.0,
         }
     }
 }
@@ -176,6 +185,30 @@ impl InterfaceSettings {
             0.0,
             5.0,
             d.sct_inc_dmg_accum_duration,
+            report,
+        );
+        self.touch_button_size = clamp_f32(
+            "interface.touch_button_size",
+            self.touch_button_size,
+            0.6,
+            1.8,
+            d.touch_button_size,
+            report,
+        );
+        self.touch_stick_size = clamp_f32(
+            "interface.touch_stick_size",
+            self.touch_stick_size,
+            0.6,
+            1.8,
+            d.touch_stick_size,
+            report,
+        );
+        self.touch_look_sensitivity = clamp_f32(
+            "interface.touch_look_sensitivity",
+            self.touch_look_sensitivity,
+            0.2,
+            3.0,
+            d.touch_look_sensitivity,
             report,
         );
         self.minimap_zoom = f64::from(clamp_f32(

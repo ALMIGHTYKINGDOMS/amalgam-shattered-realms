@@ -187,6 +187,8 @@ impl SessionState {
         }
         let hud = Hud::new(global_state, persisted_state, &client.borrow());
         #[cfg(target_os = "android")]
+        global_state.window.set_touch_splash(false);
+        #[cfg(target_os = "android")]
         let touch_visual = global_state.window.touch_visual();
         #[cfg(target_os = "android")]
         let touch_overlay =

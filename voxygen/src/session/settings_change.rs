@@ -202,6 +202,10 @@ pub enum Interface {
     SlotsUsePrefixes(bool),
     SlotsPrefixSwitchPoint(u32),
     ToggleCompactItemSlots(bool),
+    TouchButtonSize(f32),
+    TouchStickSize(f32),
+    TouchLeftHanded(bool),
+    TouchLookSensitivity(f32),
 
     ResetInterfaceSettings,
 }
@@ -883,6 +887,18 @@ impl SettingsChange {
                     },
                     Interface::ToggleCompactItemSlots(toggle_compact_item_slots) => {
                         settings.interface.toggle_compact_item_slots = toggle_compact_item_slots;
+                    },
+                    Interface::TouchButtonSize(size) => {
+                        settings.interface.touch_button_size = size;
+                    },
+                    Interface::TouchStickSize(size) => {
+                        settings.interface.touch_stick_size = size;
+                    },
+                    Interface::TouchLeftHanded(left) => {
+                        settings.interface.touch_left_handed = left;
+                    },
+                    Interface::TouchLookSensitivity(sens) => {
+                        settings.interface.touch_look_sensitivity = sens;
                     },
                     Interface::ResetInterfaceSettings => {
                         // Reset Interface Settings

@@ -6,6 +6,8 @@ mod interface;
 mod language;
 mod networking;
 mod sound;
+#[cfg(target_os = "android")]
+mod touch;
 mod video;
 
 use crate::{
@@ -43,6 +45,7 @@ widget_ids! {
         chat,
         networking,
         accessibility,
+        touch,
     }
 }
 
@@ -61,6 +64,8 @@ pub enum SettingsTab {
     Lang,
     Networking,
     Accessibility,
+    #[cfg(target_os = "android")]
+    Touch,
 }
 impl SettingsTab {
     fn name_key(&self) -> &str {
@@ -75,6 +80,8 @@ impl SettingsTab {
             SettingsTab::Lang => "common-languages",
             SettingsTab::Networking => "common-networking",
             SettingsTab::Accessibility => "common-accessibility",
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => "Touch",
         }
     }
 
@@ -90,6 +97,8 @@ impl SettingsTab {
             SettingsTab::Lang => "common-language_settings",
             SettingsTab::Networking => "common-networking_settings",
             SettingsTab::Accessibility => "common-accessibility_settings",
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => "Touch",
         }
     }
 }
@@ -366,6 +375,16 @@ impl Widget for SettingsWindow<'_> {
                         .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
                         .wh_of(state.ids.settings_content_align)
                         .set(state.ids.accessibility, ui)
+                {
+                    events.push(Event::SettingsChange(change.into()));
+                }
+            },
+            #[cfg(target_os = "android")]
+            SettingsTab::Touch => {
+                for change in touch::Touch::new(global_state, imgs, fonts, localized_strings)
+                    .top_left_with_margins_on(state.ids.settings_content_align, 0.0, 0.0)
+                    .wh_of(state.ids.settings_content_align)
+                    .set(state.ids.touch, ui)
                 {
                     events.push(Event::SettingsChange(change.into()));
                 }
