@@ -516,6 +516,53 @@ impl PlayerPortalRecord {
     }
 }
 
+/// State a UI page needs to draw one player-built portal: destination,
+/// frame and travel status. The client page is drawn elsewhere.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PortalPageState {
+    pub id: String,
+    pub realm: String,
+    pub destination: String,
+    pub label: String,
+    /// "open", "broken_frame" or "unlit".
+    pub status_key: String,
+    pub status_text: String,
+    pub open: bool,
+    pub frame_intact: bool,
+    pub entry: [f32; 3],
+    pub exit: [f32; 3],
+}
+
+/// Build the portal page state for one portal record.
+pub fn portal_page_state(record: &PlayerPortalRecord, frame_intact: bool) -> PortalPageState {
+    let (status_key, status_text) = if !record.open || !frame_intact {
+        (
+            "broken_frame",
+            format!(
+                "Broken frame: the portal to {} cannot be used.",
+                record.destination_name()
+            ),
+        )
+    } else {
+        (
+            "open",
+            format!("Open portal to {}", record.destination_name()),
+        )
+    };
+    PortalPageState {
+        id: record.id.clone(),
+        realm: record.realm.clone(),
+        destination: record.destination_name().to_string(),
+        label: record.destination_label(),
+        status_key: status_key.to_string(),
+        status_text,
+        open: record.open && frame_intact,
+        frame_intact,
+        entry: record.entry,
+        exit: record.exit,
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlayerPortalSave {
     pub portals: Vec<PlayerPortalRecord>,
@@ -1122,5 +1169,38 @@ mod tests {
             }
             other => panic!("broken frame must block travel, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn portal_page_state_names_destination_and_status() {
+        let frame = PortalFrame {
+            realm: "hearthwake_reach".to_owned(),
+            axis: FrameAxis::X,
+            origin: [10, 5, 10],
+            width: 4,
+            height: 4,
+        };
+        let record = PlayerPortalRecord {
+            id: frame.key(),
+            realm: frame.realm.clone(),
+            frame,
+            open: true,
+            entry: [10.5, 5.5, 11.0],
+            exit: [104.5, 96.5, 70.0],
+        };
+        let open = portal_page_state(&record, true);
+        assert_eq!(open.destination, "Hearthwake Reach");
+        assert_eq!(open.label, "Portal to Hearthwake Reach");
+        assert_eq!(open.status_key, "open");
+        assert!(open.open);
+        assert_eq!(open.entry, record.entry);
+        assert_eq!(open.exit, record.exit);
+        let broken = portal_page_state(&record, false);
+        assert_eq!(broken.status_key, "broken_frame");
+        assert!(!broken.open);
+        assert!(broken.status_text.contains("Broken frame"));
+        let mut closed = record.clone();
+        closed.open = false;
+        assert_eq!(portal_page_state(&closed, true).status_key, "broken_frame");
     }
 }

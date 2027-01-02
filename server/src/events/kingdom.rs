@@ -3,7 +3,7 @@
 use common::{
     assets::{AssetExt, Ron},
     comp::{
-        self, ChatType, Content, Player,
+        self, ChatType, Content, Player, Pos,
         inventory::{
             item::Quality,
             slot::{ArmorSlot, EquipSlot, InvSlotId},
@@ -911,8 +911,8 @@ pub fn handle_create_kingdom_villager(server: &mut Server, ev: CreateKingdomVill
     }
 }
 
-/// Spawn a war host captain NPC and track it so the kingdom system can move
-/// it with the host and remove it when the host ends.
+/// Spawn the named war host captain and soldiers, and track them so the
+/// kingdom system can move them with the host and remove them when it ends.
 pub fn handle_create_kingdom_war_host(server: &mut Server, ev: CreateKingdomWarHostEvent) {
     let config = server
         .state
@@ -921,38 +921,86 @@ pub fn handle_create_kingdom_war_host(server: &mut Server, ev: CreateKingdomWarH
         .config()
         .clone();
     let Some(unit_config) = config.unit_config(UnitKind::Knight).cloned() else {
-        warn!("Could not spawn war host captain: knight unit config is missing");
+        warn!("Could not spawn war host: knight unit config is missing");
         return;
     };
-    let Some(mut npc_builder) = npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
-    else {
-        warn!(
-            %unit_config.entity_config,
-            "Could not spawn war host captain because its entity config is unavailable"
-        );
-        return;
-    };
-    apply_unit_stats(&mut npc_builder, &unit_config);
-    let entity = handle_create_npc(
-        server,
-        CreateNpcEvent {
-            pos: ev.pos,
-            ori: ev.ori,
-            npc: npc_builder,
-        },
-    );
-    let uid = server
+    let host = server
         .state
         .ecs()
-        .read_storage::<Uid>()
-        .get(entity)
-        .copied();
-    if let Some(uid) = uid {
-        server
+        .read_resource::<KingdomManager>()
+        .realm_wars()
+        .host(ev.host_id)
+        .cloned();
+    let captain_name = host
+        .as_ref()
+        .map(|host| host.captain.clone())
+        .unwrap_or_else(|| "War Host Captain".to_string());
+    let mut spawns: Vec<(Option<common::uuid::Uuid>, bool, String, Pos)> = Vec::new();
+    if let Some(host) = host.as_ref().filter(|host| !host.soldiers.is_empty()) {
+        for soldier in &host.soldiers {
+            spawns.push((
+                Some(soldier.id),
+                soldier.captain,
+                soldier.name.clone(),
+                Pos(Vec3::new(soldier.pos.x, soldier.pos.y, soldier.pos.z)),
+            ));
+        }
+    } else {
+        spawns.push((None, true, captain_name, ev.pos));
+    }
+    for (soldier_id, captain, name, pos) in spawns {
+        {
+            let manager = server.state.ecs().read_resource::<KingdomManager>();
+            if let Some(soldier_id) = soldier_id {
+                if captain {
+                    let already = manager
+                        .tracked_war_host_entities()
+                        .iter()
+                        .any(|(host_id, _)| *host_id == ev.host_id);
+                    if already {
+                        continue;
+                    }
+                } else if manager.war_host_soldier_spawned(soldier_id) {
+                    continue;
+                }
+            }
+        }
+        let Some(mut npc_builder) = npc_builder_from_config(&unit_config.entity_config, Vec3::zero())
+        else {
+            warn!(
+                %unit_config.entity_config,
+                "Could not spawn war host member because its entity config is unavailable"
+            );
+            return;
+        };
+        apply_unit_stats(&mut npc_builder, &unit_config);
+        npc_builder.stats.name = Content::Plain(name);
+        let entity = handle_create_npc(
+            server,
+            CreateNpcEvent {
+                pos,
+                ori: ev.ori,
+                npc: npc_builder,
+            },
+        );
+        let uid = server
             .state
             .ecs()
-            .write_resource::<KingdomManager>()
-            .register_war_host_entity(ev.host_id, uid);
+            .read_storage::<Uid>()
+            .get(entity)
+            .copied();
+        if let Some(uid) = uid {
+            let mut manager = server
+                .state
+                .ecs()
+                .write_resource::<KingdomManager>();
+            match soldier_id {
+                Some(soldier_id) if !captain => {
+                    manager.register_war_host_soldier_entity(ev.host_id, soldier_id, uid);
+                }
+                _ => manager.register_war_host_entity(ev.host_id, uid),
+            }
+        }
     }
 }
 

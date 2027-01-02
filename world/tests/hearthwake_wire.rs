@@ -152,24 +152,35 @@ fn build_frame(vol: &mut TestVol, realm_id: &str, origin: [i32; 3], width: i32, 
     );
 }
 
-fn temp_path(name: &str) -> PathBuf {
+fn test_tmp_dir() -> PathBuf {
     // CARGO_TARGET_TMPDIR is set when the test is compiled, not at run time.
     let dir = option_env!("CARGO_TARGET_TMPDIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/tmp"));
     let _ = std::fs::create_dir_all(&dir);
-    dir.join(format!(
+    dir
+}
+
+fn temp_path(name: &str) -> PathBuf {
+    test_tmp_dir().join(format!(
         "amalgam_hearthwake_wire_{}_{}",
         std::process::id(),
         name
     ))
 }
 
+/// Stable cache path shared between test runs, so the fixed-seed world is
+/// generated once and reused from disk afterwards.
+fn cached_world_path() -> PathBuf {
+    test_tmp_dir().join("amalgam_hearthwake_wire_world.map")
+}
+
 #[test]
 fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     let seed = DEFAULT_WORLD_SEED;
-    let map_path = temp_path("world.map");
-    let _ = std::fs::remove_file(&map_path);
+    // Reuse a cached fixed-seed world: generate it on the first run, load it
+    // on later runs instead of regenerating the whole world each time.
+    let map_path = cached_world_path();
 
     // ---- 1. Realm content tables: blocks, crops and dishes. ----
     let hw_realm = realm_by_id(HEARTHWAKE_REALM_ID).expect("Hearthwake realm row");
@@ -215,10 +226,14 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     }
 
     // ---- 2. Generate the world and the Hearthwake chunks. ----
-    let (world, index) = generate_world(
-        seed,
-        FileOpts::Save(map_path.clone(), Default::default()),
-    );
+    // First run generates and saves the cached map; later runs load it from
+    // disk directly, so the fixed-seed world is not regenerated every time.
+    let world_file = if map_path.exists() {
+        FileOpts::Load(map_path.clone())
+    } else {
+        FileOpts::Save(map_path.clone(), Default::default())
+    };
+    let (world, index) = generate_world(seed, world_file);
     let index_ref = index.as_index_ref();
     let mut chunks: HashMap<Vec2<i32>, (TerrainChunk, Vec<EntitySpawn>)> = HashMap::new();
 
@@ -679,7 +694,8 @@ fn hearthwake_reach_wire_works_end_to_end_and_survives_save_reload() {
     assert_eq!(before_center, after_center, "forest return chunk changed after reload");
     assert_eq!(before_places, reloaded_world.overworld_places().clone());
 
-    let _ = std::fs::remove_file(&map_path);
+    // Keep the cached world map for the next run; remove only the small
+    // per-process save files.
     let _ = std::fs::remove_file(&villagers_path);
     let _ = std::fs::remove_file(&portal_path);
 }

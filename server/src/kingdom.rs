@@ -368,6 +368,8 @@ pub struct KingdomManager {
     realm_wars: RealmWars,
     /// Live war host captain NPCs, keyed by host id. Runtime only.
     war_host_entities: HashMap<Uuid, Uid>,
+    /// Named war host soldiers: soldier id -> (host id, entity uid).
+    war_host_soldier_entities: HashMap<Uuid, (Uuid, Uid)>,
     /// War host captains that still need a spawn event.
     pending_war_host_spawns: Vec<PendingWarHostSpawn>,
     /// War host captains waiting to be removed from the world.
@@ -435,6 +437,7 @@ impl KingdomManager {
             enchant_combat_until: HashMap::new(),
             realm_wars: RealmWars::default(),
             war_host_entities: HashMap::new(),
+            war_host_soldier_entities: HashMap::new(),
             pending_war_host_spawns: Vec::new(),
             pending_war_host_despawns: Vec::new(),
         };
@@ -3937,17 +3940,66 @@ impl KingdomManager {
         self.war_host_entities.remove(&host_id)
     }
 
+    /// Track a spawned named soldier NPC for a living war host.
+    pub fn register_war_host_soldier_entity(
+        &mut self,
+        host_id: Uuid,
+        soldier_id: Uuid,
+        uid: Uid,
+    ) {
+        if self
+            .realm_wars
+            .host(host_id)
+            .is_some_and(|host| host.phase != WarHostPhase::Defeated)
+        {
+            self.war_host_soldier_entities
+                .insert(soldier_id, (host_id, uid));
+        } else {
+            self.pending_war_host_despawns.push(uid);
+        }
+    }
+
+    pub fn war_host_soldier_spawned(&self, soldier_id: Uuid) -> bool {
+        self.war_host_soldier_entities.contains_key(&soldier_id)
+    }
+
+    pub fn tracked_war_host_soldier_entities(&self) -> Vec<(Uuid, Uid)> {
+        self.war_host_soldier_entities
+            .iter()
+            .map(|(soldier_id, (_, uid))| (*soldier_id, *uid))
+            .collect()
+    }
+
+    pub fn war_host_id_for_soldier(&self, soldier_id: Uuid) -> Option<Uuid> {
+        self.war_host_soldier_entities
+            .get(&soldier_id)
+            .map(|(host_id, _)| *host_id)
+    }
+
+    pub fn untrack_war_host_soldier_entity(&mut self, soldier_id: Uuid) -> Option<(Uuid, Uid)> {
+        self.war_host_soldier_entities.remove(&soldier_id)
+    }
+
     pub fn war_host_deployments(&self) -> Vec<(Uid, Vec3<f32>)> {
-        self.realm_wars
+        let mut deployments = Vec::new();
+        for host in self
+            .realm_wars
             .hosts
             .iter()
             .filter(|host| host.phase != WarHostPhase::Defeated)
-            .filter_map(|host| {
-                self.war_host_entities
-                    .get(&host.id)
-                    .map(|uid| (*uid, host.pos))
-            })
-            .collect()
+        {
+            if let Some(uid) = self.war_host_entities.get(&host.id) {
+                deployments.push((*uid, host.pos));
+            }
+            if !host.soldiers.is_empty() {
+                for soldier in &host.soldiers {
+                    if let Some((_, uid)) = self.war_host_soldier_entities.get(&soldier.id) {
+                        deployments.push((*uid, soldier.pos));
+                    }
+                }
+            }
+        }
+        deployments
     }
 
     /// Drop captain tracking for hosts that ended and queue their NPCs for
@@ -3968,6 +4020,23 @@ impl KingdomManager {
             .collect();
         for (host_id, uid) in ended {
             self.war_host_entities.remove(&host_id);
+            self.pending_war_host_despawns.push(uid);
+        }
+        let active_soldiers: HashSet<Uuid> = self
+            .realm_wars
+            .hosts
+            .iter()
+            .filter(|host| host.phase != WarHostPhase::Defeated)
+            .flat_map(|host| host.soldiers.iter().map(|soldier| soldier.id))
+            .collect();
+        let ended_soldiers: Vec<(Uuid, Uid)> = self
+            .war_host_soldier_entities
+            .iter()
+            .filter(|(soldier_id, _)| !active_soldiers.contains(soldier_id))
+            .map(|(soldier_id, (_, uid))| (*soldier_id, *uid))
+            .collect();
+        for (soldier_id, uid) in ended_soldiers {
+            self.war_host_soldier_entities.remove(&soldier_id);
             self.pending_war_host_despawns.push(uid);
         }
     }
@@ -4230,6 +4299,7 @@ impl KingdomManager {
                     realm,
                     previous_owner_id,
                     previous_owner_name,
+                    liberator_kingdom_id,
                 } => {
                     let realm_name = realm_display_name(&realm).to_string();
                     if let Some(kingdom) = self.kingdom_by_id_mut(previous_owner_id) {
@@ -4242,12 +4312,18 @@ impl KingdomManager {
                         );
                     }
                     let recipients = self.member_uuids(previous_owner_id);
-                    self.push_notice(
-                        recipients,
-                        Content::Plain(format!(
+                    let notice = match liberator_kingdom_id
+                        .and_then(|id| self.kingdom_by_id(id))
+                        .map(|kingdom| kingdom.name.clone())
+                    {
+                        Some(liberator_name) => format!(
+                            "{realm_name} was liberated by {liberator_name}. Tribute stops, and {previous_owner_name} keeps a grudge."
+                        ),
+                        None => format!(
                             "The people of {realm_name} rose up and retook their realm."
-                        )),
-                    );
+                        ),
+                    };
+                    self.push_notice(recipients, Content::Plain(notice));
                 }
                 RealmWarEvent::TributePaid {
                     kingdom_id,

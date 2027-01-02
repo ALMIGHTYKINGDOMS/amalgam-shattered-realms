@@ -449,6 +449,20 @@ impl<'a> System<'a> for Sys {
                 captain_respawns.push(host_id);
             }
         }
+        for (soldier_id, uid) in kingdoms.tracked_war_host_soldier_entities() {
+            let alive = entity_by_uid.get(&uid).is_some_and(|entity| {
+                healths
+                    .get(*entity)
+                    .is_none_or(|health| !health.is_dead && health.current() > 0.0)
+            });
+            if !alive {
+                let host_id = kingdoms.war_host_id_for_soldier(soldier_id);
+                kingdoms.untrack_war_host_soldier_entity(soldier_id);
+                if let Some(host_id) = host_id {
+                    captain_respawns.push(host_id);
+                }
+            }
+        }
         for host_id in captain_respawns {
             kingdoms.queue_war_host_spawn_for(host_id);
         }
