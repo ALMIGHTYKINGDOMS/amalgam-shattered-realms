@@ -51,6 +51,19 @@ impl AssetOverrides {
         self.dirs.write().unwrap().retain(|(existing, _)| existing != path);
     }
 
+    /// Resolve a file in the installed override folders. The first folder that
+    /// has the file wins. Used for file streaming (music) that must read the
+    /// file directly instead of going through the asset cache.
+    pub fn resolve(&self, id: &str, ext: &str) -> Option<PathBuf> {
+        let dirs = self.dirs.read().unwrap();
+        for (_, raw) in dirs.iter() {
+            if raw.exists(DirEntry::File(id, ext)) {
+                return Some(raw.path_of(DirEntry::File(id, ext)));
+            }
+        }
+        None
+    }
+
     fn snapshot(&self) -> Vec<RawFs> {
         self.dirs
             .read()

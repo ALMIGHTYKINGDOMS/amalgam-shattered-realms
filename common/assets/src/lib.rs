@@ -335,6 +335,25 @@ pub fn add_asset_override(path: PathBuf) { overrides_handle().add(path); }
 /// Remove one extra asset folder (used when an optional pack is deleted).
 pub fn remove_asset_override(path: &std::path::Path) { overrides_handle().remove(path); }
 
+/// Resolve an asset specifier to its file on disk, checking the installed
+/// optional pack folders first and then the base assets folder. Returns `None`
+/// when the file is not installed. Streaming music uses this so it can read
+/// the file directly and keep only a short decode buffer in memory.
+pub fn resolve_asset_file(specifier: &str, ext: &str) -> Option<PathBuf> {
+    let id = specifier.replace('.', "/");
+    if let Some(path) = overrides_handle().resolve(&id, ext) {
+        return Some(path);
+    }
+    if let Some(dir) = std::env::var_os("VELOREN_ASSETS_OVERRIDE") {
+        let path = PathBuf::from(dir).join(&id).with_extension(ext);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let path = ASSETS_PATH.join(&id).with_extension(ext);
+    path.is_file().then_some(path)
+}
+
 /// Return path to repository root by searching 10 directories back
 pub fn find_root() -> Option<PathBuf> {
     std::env::current_dir().map_or(None, |path| {

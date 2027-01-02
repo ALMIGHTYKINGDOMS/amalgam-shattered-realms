@@ -131,6 +131,11 @@ impl GraphicsSettings {
             QualityLevel::High => 100.0,
         };
         self.shadows_enabled = level != QualityLevel::Low;
+        self.texture_quality = match level {
+            QualityLevel::Low => crate::render::TextureQuality::Low,
+            QualityLevel::Medium => crate::render::TextureQuality::Half,
+            QualityLevel::High => crate::render::TextureQuality::Full,
+        };
         let cores = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(1);
@@ -289,6 +294,8 @@ mod tests {
         assert!(g.render_mode.upscale_mode.factor <= 0.55 + 0.001);
         assert!(matches!(g.effective_fps(), Fps::Max(30)));
         assert_eq!(g.quality_level, QualityLevel::Low);
+        // A 4 GB phone gets Low texture quality by default (ETC2 at 1/4 size).
+        assert_eq!(g.texture_quality, crate::render::TextureQuality::Low);
         // Validation keeps the saved preset.
         let mut report = common::engine::settings_validate::ValidationReport::default();
         g.validate(&mut report);
@@ -304,6 +311,11 @@ mod tests {
         medium.apply_quality_preset(QualityLevel::Medium);
         let mut high = GraphicsSettings::default();
         high.apply_quality_preset(QualityLevel::High);
+        assert_eq!(
+            medium.texture_quality,
+            crate::render::TextureQuality::Half
+        );
+        assert_eq!(high.texture_quality, crate::render::TextureQuality::Full);
         for &(w, h) in &[(720u32, 1560u32), (1080, 2400), (1440, 3200)] {
             let l = low.memory_budget_mb(w, h);
             let m = medium.memory_budget_mb(w, h);

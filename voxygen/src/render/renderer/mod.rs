@@ -6,7 +6,7 @@ mod locals;
 mod pipeline_creation;
 mod rain_occlusion_map;
 mod screenshot;
-mod shaders;
+pub(crate) mod shaders;
 mod shadow_map;
 
 use locals::Locals;
@@ -604,7 +604,9 @@ impl Renderer {
                         } else {
                             wgpu::Features::empty()
                         }
-                        | wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES;
+                        | wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES
+                        // Phone textures use ETC2 when the adapter exposes it.
+                        | wgpu::Features::TEXTURE_COMPRESSION_ETC2;
                     desired & adapter_features
                 },
                 required_limits,

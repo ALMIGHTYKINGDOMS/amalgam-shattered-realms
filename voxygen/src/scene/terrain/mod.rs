@@ -794,6 +794,20 @@ impl<V: RectRasterableVol> Terrain<V> {
     }
 
     fn insert_chunk(&mut self, pos: Vec2<i32>, chunk: TerrainChunkData) {
+        // No per-chunk duplicate meshes: a live chunk at this position replaces
+        // any old shadow chunk kept here, so drop its GPU mesh right away.
+        let mut freed_chunks = 0usize;
+        let mut freed_bytes = 0usize;
+        self.shadow_chunks.retain(|(shadow_pos, shadow_chunk)| {
+            if *shadow_pos == pos {
+                freed_chunks += 1;
+                freed_bytes += shadow_chunk.memory_bytes;
+                false
+            } else {
+                true
+            }
+        });
+        memory_report::shadow_chunks_freed(freed_chunks, freed_bytes);
         if let Some(old) = self.chunks.insert(pos, chunk) {
             self.remove_chunk_meta(pos, &old);
             memory_report::terrain_chunk_removed(old.memory_bytes);
@@ -810,10 +824,17 @@ impl<V: RectRasterableVol> Terrain<V> {
     }
 
     fn remove_chunk(&mut self, pos: Vec2<i32>) {
-        if let Some(chunk) = self.chunks.remove(&pos) {
+        if let Some(mut chunk) = self.chunks.remove(&pos) {
             self.remove_chunk_meta(pos, &chunk);
-            // Temporarily remember dead chunks for shadowing purposes.
             memory_report::terrain_chunk_removed(chunk.memory_bytes);
+            // Shadow casting only needs the opaque model. Free the fluid mesh
+            // and its tracked bytes as soon as the chunk leaves the live set.
+            if let Some(fluid) = chunk.fluid_model.take() {
+                let fluid_bytes = fluid.len() * std::mem::size_of::<FluidVertex>();
+                chunk.memory_bytes = chunk.memory_bytes.saturating_sub(fluid_bytes);
+                drop(fluid);
+            }
+            // Temporarily remember dead chunks for shadowing purposes.
             memory_report::shadow_chunk_added(chunk.memory_bytes);
             self.shadow_chunks.push((pos, chunk));
         }

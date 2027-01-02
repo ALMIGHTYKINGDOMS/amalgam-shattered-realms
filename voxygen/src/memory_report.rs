@@ -21,6 +21,13 @@ static UI_IMAGE_BYTES: AtomicU64 = AtomicU64::new(0);
 static TEXTURE_CACHE_ENTRIES: AtomicU64 = AtomicU64::new(0);
 static TEXTURE_CACHE_BYTES: AtomicU64 = AtomicU64::new(0);
 static TEXTURE_CACHE_EVICTIONS: AtomicU64 = AtomicU64::new(0);
+static MESH_MODELS: AtomicU64 = AtomicU64::new(0);
+static MESH_BYTES: AtomicU64 = AtomicU64::new(0);
+static MESH_MODELS_FREED: AtomicU64 = AtomicU64::new(0);
+static MESH_BYTES_FREED: AtomicU64 = AtomicU64::new(0);
+static GPU_TEXTURES: AtomicU64 = AtomicU64::new(0);
+static GPU_TEXTURE_BYTES: AtomicU64 = AtomicU64::new(0);
+static GPU_TEXTURE_LOSSLESS_BYTES: AtomicU64 = AtomicU64::new(0);
 
 /// Ceiling for resident memory after world load on the 4 GB phone class.
 /// See docs/amalgam/ANDROID_PORT.md (memory section) for the measurement.
@@ -64,6 +71,75 @@ pub fn texture_cache_evicted() {
     TEXTURE_CACHE_EVICTIONS.fetch_add(1, Ordering::Relaxed);
 }
 
+/// GPU vertex buffer allocated by `Model::new` or `DynamicModel::new`.
+pub fn mesh_allocated(bytes: usize) {
+    MESH_MODELS.fetch_add(1, Ordering::Relaxed);
+    MESH_BYTES.fetch_add(bytes as u64, Ordering::Relaxed);
+}
+
+pub fn mesh_freed(bytes: usize) {
+    MESH_MODELS.fetch_sub(1, Ordering::Relaxed);
+    MESH_BYTES.fetch_sub(bytes as u64, Ordering::Relaxed);
+    MESH_MODELS_FREED.fetch_add(1, Ordering::Relaxed);
+    MESH_BYTES_FREED.fetch_add(bytes as u64, Ordering::Relaxed);
+}
+
+/// One texture uploaded through `Texture::new`. `uploaded` is the actual
+/// uploaded bytes (compressed on the phone), `lossless` is what RGBA8 at full
+/// size would have taken.
+pub fn texture_uploaded(uploaded: u64, lossless: u64) {
+    GPU_TEXTURES.fetch_add(1, Ordering::Relaxed);
+    GPU_TEXTURE_BYTES.fetch_add(uploaded, Ordering::Relaxed);
+    GPU_TEXTURE_LOSSLESS_BYTES.fetch_add(lossless, Ordering::Relaxed);
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MeshStats {
+    pub models: u64,
+    pub bytes: u64,
+    pub models_freed: u64,
+    pub bytes_freed: u64,
+}
+
+pub fn mesh_stats() -> MeshStats {
+    MeshStats {
+        models: MESH_MODELS.load(Ordering::Relaxed),
+        bytes: MESH_BYTES.load(Ordering::Relaxed),
+        models_freed: MESH_MODELS_FREED.load(Ordering::Relaxed),
+        bytes_freed: MESH_BYTES_FREED.load(Ordering::Relaxed),
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TextureStats {
+    pub textures: u64,
+    pub bytes: u64,
+    pub lossless_bytes: u64,
+}
+
+pub fn texture_stats() -> TextureStats {
+    TextureStats {
+        textures: GPU_TEXTURES.load(Ordering::Relaxed),
+        bytes: GPU_TEXTURE_BYTES.load(Ordering::Relaxed),
+        lossless_bytes: GPU_TEXTURE_LOSSLESS_BYTES.load(Ordering::Relaxed),
+    }
+}
+
+/// Reset the mesh statistics (tests).
+pub fn reset_mesh_stats() {
+    MESH_MODELS.store(0, Ordering::Relaxed);
+    MESH_BYTES.store(0, Ordering::Relaxed);
+    MESH_MODELS_FREED.store(0, Ordering::Relaxed);
+    MESH_BYTES_FREED.store(0, Ordering::Relaxed);
+}
+
+/// Reset the GPU texture statistics (tests).
+pub fn reset_texture_stats() {
+    GPU_TEXTURES.store(0, Ordering::Relaxed);
+    GPU_TEXTURE_BYTES.store(0, Ordering::Relaxed);
+    GPU_TEXTURE_LOSSLESS_BYTES.store(0, Ordering::Relaxed);
+}
+
 pub fn rss_bytes() -> Option<u64> {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
@@ -105,6 +181,10 @@ pub fn report_line(stage: &str) -> String {
     let rss = rss_bytes().unwrap_or(0);
     let (lang_count, lang_bytes) = i18n::language_memory_stats();
     let sound = crate::audio::soundcache::cache_stats();
+    crate::audio::soundcache::sample_music_stream_memory_now();
+    let stream = crate::audio::soundcache::music_stream_stats();
+    let mesh = mesh_stats();
+    let tex = texture_stats();
     let mut parts: Vec<(String, u64)> = vec![
         (
             format!("terrain chunks ({} chunks)", TERRAIN_CHUNKS.load(Ordering::Relaxed)),
@@ -149,11 +229,42 @@ pub fn report_line(stage: &str) -> String {
             ),
             TEXTURE_CACHE_BYTES.load(Ordering::Relaxed),
         ),
+        (
+            format!(
+                "gpu mesh buffers ({} models, {} freed total)",
+                mesh.models, mesh.models_freed
+            ),
+            mesh.bytes,
+        ),
+        (
+            format!(
+                "gpu textures ({} uploaded, quality {}{})",
+                tex.textures,
+                crate::render::texture_compress::active_quality().label(),
+                if tex.lossless_bytes > 0 {
+                    format!(
+                        ", {:.1} MiB saved vs RGBA8",
+                        mib(tex.lossless_bytes.saturating_sub(tex.bytes))
+                    )
+                } else {
+                    String::new()
+                }
+            ),
+            tex.bytes,
+        ),
+        (
+            format!(
+                "music stream ({} tracks started, peak +{:.2} MiB, 0 file bytes in RAM)",
+                stream.tracks_started,
+                mib(stream.peak_delta_bytes)
+            ),
+            stream.peak_delta_bytes,
+        ),
     ];
     parts.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
     let largest = parts
         .iter()
-        .take(4)
+        .take(6)
         .map(|(name, bytes)| format!("{name}: {:.1} MiB", mib(*bytes)))
         .collect::<Vec<_>>()
         .join(", ");
@@ -179,6 +290,7 @@ pub struct RunMemoryTracker {
     world_started: Option<Instant>,
     world_logged: bool,
     ten_min_logged: bool,
+    was_in_session: bool,
 }
 
 impl Default for RunMemoryTracker {
@@ -192,11 +304,22 @@ impl RunMemoryTracker {
             world_started: None,
             world_logged: false,
             ten_min_logged: false,
+            was_in_session: false,
         }
     }
 
     /// Call once per frame with the name of the top play state.
     pub fn tick(&mut self, state_name: Option<&str>) {
+        // World unload: drop decoded sound effects and reset stream stats.
+        let in_session = state_name == Some("Session");
+        if self.was_in_session && !in_session {
+            let cleared = crate::audio::soundcache::unload_world_cache();
+            info!(
+                "Sound cache cleared at world unload ({} sounds, {} bytes left)",
+                cleared.count, cleared.bytes
+            );
+        }
+        self.was_in_session = in_session;
         match state_name {
             Some("Title") => {
                 self.world_started = None;
@@ -318,10 +441,10 @@ mod tests {
     #[test]
     fn world_load_base_pack_memory_under_phone_ceiling() {
         // Headless base-pack world-load proxy: load English plus the full
-        // localization scan (menu font manifest pass), then load all base-pack
-        // sound effects through the bounded sound cache. The real phone
-        // measurement adds terrain, figures and GPU textures and is reported
-        // separately.
+        // localization scan (menu font manifest pass), then index all base-pack
+        // sound files (no decode; a sound decodes on first play only) and stream
+        // one music file headless. The real phone measurement adds terrain,
+        // figures and GPU textures and is reported separately.
         let _guard = LANGUAGE_TEST_LOCK.lock().unwrap();
         let _i18n = i18n::LocalizationHandle::load_expect(i18n::REFERENCE_LANG);
         for meta in i18n::list_localizations() {
@@ -335,7 +458,7 @@ mod tests {
         let root = common::assets::find_root().expect("assets root");
         let assets_dir = root.join("assets");
         let sfx_dir = assets_dir.join("voxygen/audio/sfx");
-        let mut loaded = 0usize;
+        let mut indexed = 0usize;
         let mut stack = vec![sfx_dir];
         while let Some(dir) = stack.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -346,23 +469,21 @@ mod tests {
                 if path.is_dir() {
                     stack.push(path);
                 } else if path.extension().and_then(|e| e.to_str()) == Some("ogg") {
-                    if let Ok(rel) = path.strip_prefix(&assets_dir) {
-                        let spec = rel
-                            .with_extension("")
-                            .components()
-                            .map(|c| c.as_os_str().to_string_lossy())
-                            .collect::<Vec<_>>()
-                            .join(".");
-                        let _ = crate::audio::soundcache::load_ogg(&spec, false);
-                        loaded += 1;
-                    }
+                    indexed += 1;
                 }
             }
         }
-        assert!(loaded > 0, "expected base-pack sound effects");
+        assert!(indexed > 0, "expected base-pack sound effects");
+        let sound = crate::audio::soundcache::cache_stats();
+        assert_eq!(sound.count, 0, "world load must not decode sounds");
+        assert_eq!(sound.bytes, 0);
 
         let rss = rss_bytes().unwrap();
-        let line = format!("{} (loaded {} base sound files)", report_line("world load test"), loaded);
+        let line = format!(
+            "{} (indexed {} base sound files, 0 decoded at load)",
+            report_line("world load test"),
+            indexed
+        );
         info!("{line}");
         println!("{line}");
         assert!(
@@ -372,5 +493,34 @@ mod tests {
             PHONE_4GB_WORLD_LOAD_CEILING_BYTES,
             report_line("world load test")
         );
+    }
+
+    #[test]
+    fn mesh_accounting_tracks_alloc_and_free() {
+        reset_mesh_stats();
+        mesh_allocated(4096);
+        mesh_allocated(2048);
+        assert_eq!(mesh_stats().models, 2);
+        assert_eq!(mesh_stats().bytes, 6144);
+        mesh_freed(4096);
+        let stats = mesh_stats();
+        assert_eq!(stats.models, 1);
+        assert_eq!(stats.bytes, 2048);
+        assert_eq!(stats.models_freed, 1);
+        assert_eq!(stats.bytes_freed, 4096);
+    }
+
+    #[test]
+    fn texture_accounting_reports_savings() {
+        reset_texture_stats();
+        texture_uploaded(1024 * 1024, 4 * 1024 * 1024);
+        let stats = texture_stats();
+        assert_eq!(stats.textures, 1);
+        assert_eq!(stats.bytes, 1024 * 1024);
+        assert_eq!(stats.lossless_bytes, 4 * 1024 * 1024);
+        let line = report_line("texture accounting test");
+        assert!(line.contains("gpu textures"));
+        assert!(line.contains("MiB saved vs RGBA8"));
+        println!("{line}");
     }
 }

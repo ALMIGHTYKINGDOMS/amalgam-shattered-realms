@@ -168,6 +168,13 @@ impl App {
                     .unwrap_or(1),
             );
         }
+        // Phone textures: ETC2 compression and the Full/Half/Low size setting
+        // (a 4 GB phone picks Low with the Low quality preset above).
+        crate::render::texture_compress::set_active_quality(settings.graphics.texture_quality);
+        info!(
+            "Texture quality: {}",
+            settings.graphics.texture_quality.label()
+        );
         for line in device_report.lines(Some(settings.graphics.quality_level)) {
             info!("{line}");
         }
@@ -491,6 +498,8 @@ impl ApplicationHandler for App {
                 mut states,
                 ..
             } = running;
+            // World unload: drop decoded sound effects and reset stream stats.
+            let _ = crate::audio::soundcache::unload_world_cache();
             #[cfg(target_os = "android")]
             {
                 // Save the singleplayer world/character and note if we should
@@ -614,6 +623,7 @@ impl ApplicationHandler for App {
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         info!("Event loop exiting, saving settings and profile");
+        let _ = crate::audio::soundcache::unload_world_cache();
         // Android: clean exit, so the next launch does not show a crash report.
         #[cfg(target_os = "android")]
         {

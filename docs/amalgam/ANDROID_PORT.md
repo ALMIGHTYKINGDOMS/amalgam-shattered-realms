@@ -630,6 +630,81 @@ Notes on the cuts:
 - Send the RSS numbers and the named largest allocators at each stage. Check that world load and 10 minutes stay at or under 2 GB total and under the 1 GiB world-load ceiling.
 - The real terrain shadow freed bytes, UI texture cache entries/bytes and base-pack start on the 4 GB phone can only come from the phone.
 
+### 9.10 Round 5: sound on demand, music streaming, ETC2 textures, mesh accounting, start-up profile and combined test APK
+
+All Round 5 work is on branch `android-hardening` only. `android-port` was not merged, rebased or pushed.
+
+**1. Sound on demand (decode on first play, drop at world unload)**
+- The trigger manifest only lists sound ids. Base sound files are indexed at load and decoded when a sound is first played, then kept in the existing 24 MiB LRU cache. A second play is a cache hit (no decode).
+- Leaving a world (`Session` -> any other state, suspend or exit) calls `soundcache::unload_world_cache()` and drops the decoded table. `RunMemoryTracker::tick` also calls it on the state change.
+- Measured (base pack, 945 `.ogg` files):
+
+| | Before (Round 4) | After (Round 5) |
+|---|---|---|
+| Sounds decoded at world load | 945 files (all base sounds; 351.0 MiB decoded total) | 0 files; cache 0 sounds / 0 bytes |
+| World-load proxy RSS (headless) | 74.5 MiB | 54.8 MiB |
+| First play | decoded earlier at load | 1 sound decoded on first play (91.5 KiB for `stepgrass_1`); second play cache hit |
+| Cache cap | 24 MiB LRU (47 sounds, 16.7 MiB kept, 898 evictions when all 945 played) | 24 MiB LRU, same cap kept |
+| World unload | table stayed in memory | 0 sounds / 0 bytes left after unload |
+
+Saving: no sound decode at world load (up to 351 MiB of decoded PCM avoided; 19.7 MiB lower world-load proxy RSS in the headless test). The phone must confirm the real RSS drop.
+
+**2. Music streaming**
+- Music and ambience use `StreamingSoundData::from_file` on the resolved pack file (override pack dirs, `VELOREN_ASSETS_OVERRIDE`, then `ASSETS_PATH`); the old in-memory `StreamedOggSound` was removed. No decoded track is held in memory; file bytes in RAM are tracked as 0.
+- Measured headless (mock audio backend, `veloren_title_tune.ogg`): file 0.46 MiB, full static decode 14.47 MiB, stream peak RSS delta 0.28-1.47 MiB across runs (1.9-10.2% of the full decoded track), file bytes in RAM 0. Before: the whole track was decoded into memory (14.47 MiB for this track).
+
+**3. Phone texture compression and quality setting**
+- New pure-Rust ETC2 RGBA8 encoder/decoder in `voxygen/src/render/texture_compress.rs`: 16 bytes per 4x4 block = 1 byte per pixel (one quarter of RGBA8), 8-byte EAC alpha block + 8-byte ETC color block (individual and differential modes).
+- Phone (`target_os = "android"`) with the `TEXTURE_COMPRESSION_ETC2` device feature (now requested in the renderer) uploads ETC2 RGBA8 at the scaled size. PC and any GPU without ETC2 keep the lossless RGBA8 path unchanged.
+- Texture quality setting `Full` / `Half` / `Low` (`GraphicsSettings::texture_quality`): divisor 1 / 2 / 4, dimensions rounded up to a multiple of 4. Low is the default on a 4 GB phone: the quality preset maps Low -> texture Low, Medium -> Half, High -> Full. The touch settings window has Full / Half / Low buttons (applies on restart).
+- Encoder roundtrip test (64x64 with cutout alpha): 16 KiB RGBA8 -> 4096 bytes ETC2 (4.00x smaller), mean absolute error RGB (2.6, 2.6, 1.9), alpha 0.1, max error RGB 8 / alpha 1.
+- Memory for the library terrain atlas (2304x1728) plus the 3 card atlases:
+
+| Setting | Bytes in GPU memory | Saved vs lossless RGBA8 |
+|---|---|---|
+| Lossless RGBA8 (PC / no ETC2) | 48.56 MiB | 0% |
+| Phone ETC2 Full (1/4) | 12.14 MiB | 75.0% |
+| Phone ETC2 Half (1/16) | 3.04 MiB | 93.8% |
+| Phone ETC2 Low (1/64) | 0.76 MiB | 98.4% |
+
+The run-log `MEMORY REPORT` has a `gpu textures (... quality ..., X MiB saved vs RGBA8)` entry with the real uploaded bytes; the full-game saving needs the phone.
+
+**4. Mesh and vertex memory**
+- `memory_report.rs` now tracks every `Model` and `DynamicModel` GPU vertex buffer by vertex stride (`gpu mesh buffers (N models, M freed total): X MiB` in the report) with a `Drop` counter. Accounting test: 2 allocations 6 KiB, free 4 KiB -> 1 model, 2048 bytes left, 1 freed, 4096 bytes freed.
+- Cuts: when a terrain chunk leaves the live set its fluid mesh is freed at once and removed from the shadow chunk's tracked bytes (shadow casting only needs the opaque model). When a live chunk is inserted at a position that still has a shadow chunk, the old shadow chunk (and its mesh) is dropped, so there is no per-chunk duplicate mesh. Shadow chunks are already pruned beyond the 8-chunk fence (max 289 positions); now their freed meshes are counted. Trees and plant cards already use one shared `Model` rebuilt on change, and all voxel sprite blocks share one `SpriteVerts` vertex buffer; no new per-block-type buffer was needed.
+- Before/after: before there was no GPU mesh accounting, shadow chunks kept the fluid mesh and a re-inserted chunk could leave a duplicate shadow mesh; after the fluid and duplicate shadow meshes are freed and counted. Real GPU vertex bytes must be read from the phone report.
+
+**5. Start-up profile (phone path, headless)**
+- New `voxygen/src/startup_profile.rs` times registry (class paths, races, cosmetics), textures (terrain atlas with the Low phone preset), sounds (trigger manifest; no sound decode), fonts (English language + UI fonts), shaders (all shader sources), world (spots manifest + tree/plant atlases) and prints `STARTUP PROFILE (phone path, headless): ... | total=... | slowest=...`.
+- First run: `registry=21.2ms textures=3679.6ms sounds=4.8ms fonts=73.8ms shaders=45.8ms world=10.1ms | total=3835.3ms | slowest=textures (3679.6ms)`.
+- Fix (easy part): the terrain atlas build (slowest stage, 96% of total) now decodes PNG tiles with up to twice the steady-state thread cap during that start-up step only (4 threads for the Low 2-thread cap, limited by real cores); the short-lived pool is dropped after the atlas is built. The steady-state preset cap is unchanged.
+- After fix: 3 back-to-back runs on a quiet host gave `registry=10.9-12.8ms textures=2579.3-2645.8ms sounds=2.1-2.5ms fonts=48.1-54.4ms shaders=5.3-7.3ms world=3.8-5.2ms | total=2654.8-2724.8ms`; example line: `registry=12.8ms textures=2637.4ms sounds=2.3ms fonts=48.1ms shaders=5.3ms world=5.2ms | total=2711.2ms`. Runs while other cargo builds were running gave 5023-5106 ms for textures (total 5285 ms), so host load changes the numbers a lot. Textures are still the slowest stage (about 28-30% faster than the first run when the host was quiet); real phone step times are in `startup.log` (`STEP done: ... in N ms`).
+
+**6. Combined test APK script**
+- New `scripts/android/build_test_apk.py <branch>`: creates a throwaway detached `git worktree`, merges `android-hardening` then `android-port`, prints every conflicted file and exits 2 on a conflict, patches `versionCode 100` and `versionName '0.1.1-phone-test'` only in that worktree, checks 7 phone test hooks (memory report, run memory tracker, Android startup log, device report, startup profile, sound unload, ETC2 format), builds with `cargo ndk -t arm64-v8a -P 26 ... build --profile android-release -p amalgam-android` and Gradle `assembleRelease -PpackTag=amalgam-android-v0.1.1-phone-test`, copies the APK to `amalgam-phone-test.apk` in the repo root, prints its sha256 and removes the throwaway worktree. It never merges into or pushes any branch. `--dry-run` does the git work, patch and hook checks and prints the build commands without building. Set `GRADLE` if Gradle is not on `PATH` or no wrapper is present.
+- Tests (`scripts/android/test_build_test_apk.py`): 4 passed on temporary git repos: clean dry run (merges, version patch, hooks, printed commands, branches unchanged, worktree removed), conflict dry run (prints `MERGE CONFLICT` and `shared.txt`, exit 2, branches unchanged), missing branch, missing phone test hook.
+
+**Phone memory test steps (do this on the phone)**
+1. Build the combined APK with the script when `android-port` is ready to merge (from the repo root): `python scripts/android/build_test_apk.py android-hardening --out amalgam-phone-test.apk`. If it prints a merge conflict, send the `CONFLICT <file>` lines back. Do not push anything from the script; it does not push.
+2. Install the APK on the phone: `adb install -r amalgam-phone-test.apk`, or copy the APK to the phone and tap it (allow install from this source). The test APK has versionCode 100 and versionName `0.1.1-phone-test`, so it installs over versionCode 5.
+3. Start the game and wait for the main menu. Stay there until the menu `MEMORY REPORT` line appears in the log.
+4. Load a singleplayer world and stay in it (idle is fine) for 10 minutes so the world-load and 10-minute lines are written.
+5. Read the three lines: `adb logcat -d | grep "MEMORY REPORT"`, or send the file `files/userdata/amalgam/startup.log` (app-private: `Android/data/com.amalgam.shatteredrealms/files/userdata/amalgam/startup.log`). The three lines start with `MEMORY REPORT [menu]:`, `MEMORY REPORT [world load]:` and `MEMORY REPORT [10 minutes in world]:`. Each line shows `rss=X MiB (N bytes)`, the top 6 named allocators (`largest: ...`) and `shadow_freed_total=...`. On the phone, the `gpu textures` entry also shows `quality Full/Half/Low` and `X MiB saved vs RGBA8`; the `gpu mesh buffers` entry shows model count and bytes; `sound cache` should show 0 sounds at world load.
+6. Pass numbers: all three lines must have `rss` at or below **2048 MiB** (2 GB total target), and the `world load` line must be at or below **1024 MiB** (1 GiB, `PHONE_4GB_WORLD_LOAD_CEILING_BYTES = 1,073,741,824 bytes`). With room to spare means `world load` well under 1024 MiB and the 10-minute line under 2048 MiB; the 10-minute line is the long-run check (chunks, sounds and textures after play). Send all three lines back even if they pass.
+7. Also check the start-up steps in `startup.log` (`STEP done: ... in N ms`, total and slowest) to confirm the headless start-up profile on the phone.
+
+**Checks run (Round 5):**
+- `cargo test --release -p veloren-common-assets --lib`: 18 passed.
+- `cargo test --release -p veloren-client-i18n --lib`: 5 passed.
+- `python scripts/android/test_build_test_apk.py`: 4 passed.
+- `python -m unittest scripts/android/test_asset_packs_manifest.py`: passed.
+- `cargo test --release -p veloren-voxygen --lib` groups: `asset_packs::tests` 11, `memory_report::tests` 7, `audio::soundcache::tests` 6, `render::texture_compress::tests` 3, `quality::tests` 5, `scene::terrain::memory_tests` 1, `ui::graphic::cache_cap_tests` 1, `startup_profile::tests` 1, all passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (6 warnings in veloren-voxygen, no errors).
+
+**Tested headless, not on the phone:** sound decode-on-first-play timing/cache/unload, music stream peak with a mock audio backend, ETC2 encoder roundtrip and setting/format selection, texture memory per setting, GPU mesh accounting and free logic, start-up profile timings, the combined APK script dry run and conflict cases.
+
+**Still needs the phone:** the real menu/world-load/10-minute RSS numbers, real ETC2 texture upload and visual check (artifacts/quality at Full/Half/Low; GPU driver accepts `Etc2Rgba8UnormSrgb`), real GPU mesh/texture byte counts, real start-up step times, the first-play sound click/load latency and music streaming stability, and an actual release APK build of the combined script (not run here; no APK built or published in this round).
+
 ---
 
 ## 7. What is next
@@ -638,6 +713,7 @@ Notes on the cuts:
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.
-5. Build an APK with the Round 4 memory report and cuts, then read the menu, world-load and 10-minute `MEMORY REPORT` lines on the phone.
+5. Build an APK with the Round 4/5 memory report and cuts (use `python scripts/android/build_test_apk.py android-hardening` when `android-port` is ready), then read the menu, world-load and 10-minute `MEMORY REPORT` lines on the phone and check them against the Round 5 pass numbers (9.10).
+6. Run the Round 5 phone memory test in section 9.10 and send the three `MEMORY REPORT` lines plus the `startup.log` step times.
 
 **Needs from David:** install the release APK on the phone and send back the boot log and newest game log, plus what works or fails with touch, sound and pause/resume. No answer is needed to continue other work.

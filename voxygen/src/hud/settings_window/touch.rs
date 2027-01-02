@@ -51,6 +51,13 @@ widget_ids! {
         quality_medium_label,
         quality_high,
         quality_high_label,
+        texture_quality_label,
+        texture_full,
+        texture_full_label,
+        texture_half,
+        texture_half_label,
+        texture_low,
+        texture_low_label,
         render_scale_label,
         render_scale_slider,
         render_scale_value,
@@ -421,9 +428,65 @@ impl Widget for Touch<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.quality_high_label, ui);
 
+        // Phone texture quality (ETC2 compression; size scale).
+        let texture_quality = graphics.texture_quality;
+        Text::new("Texture quality (phone, applies on restart)")
+            .down_from(state.ids.quality_high, 22.0)
+            .font_size(label_font)
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.texture_quality_label, ui);
+        let texture_options = [
+            (
+                crate::render::TextureQuality::Full,
+                "Full (1/4 memory)",
+                state.ids.texture_full,
+                state.ids.texture_full_label,
+            ),
+            (
+                crate::render::TextureQuality::Half,
+                "Half (1/16)",
+                state.ids.texture_half,
+                state.ids.texture_half_label,
+            ),
+            (
+                crate::render::TextureQuality::Low,
+                "Low (1/64)",
+                state.ids.texture_low,
+                state.ids.texture_low_label,
+            ),
+        ];
+        let mut texture_x = 0.0f64;
+        for (i, (value, label, button_id, label_id)) in texture_options.into_iter().enumerate() {
+            let button = Button::image(check_img(texture_quality == value))
+                .w_h(20.0, 20.0)
+                .hover_image(check_img(true))
+                .press_image(self.imgs.check_press);
+            let button = if i == 0 {
+                button.down_from(state.ids.texture_quality_label, 8.0)
+            } else {
+                button.right_from(button_id, texture_x)
+            }
+            .set(button_id, ui);
+            if button.was_clicked() {
+                events.push(gfx(move |mut g| {
+                    g.texture_quality = value;
+                    g
+                }));
+            }
+            Text::new(label)
+                .right_from(button_id, 8.0)
+                .font_size(label_font)
+                .font_id(self.fonts.cyri.conrod_id)
+                .graphics_for(button_id)
+                .color(TEXT_COLOR)
+                .set(label_id, ui);
+            texture_x = 150.0;
+        }
+
         let render_scale = graphics.render_scale;
         Text::new("Resolution scale (percent)")
-            .down_from(state.ids.quality_low, 22.0)
+            .down_from(state.ids.texture_full, 22.0)
             .font_size(label_font)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)

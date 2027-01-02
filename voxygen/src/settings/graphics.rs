@@ -75,6 +75,10 @@ pub struct GraphicsSettings {
     pub shadows_enabled: bool,
     /// Battery saver: caps frame rate at 30 and lowers scale and view distance.
     pub battery_saver: bool,
+    /// Phone texture quality: Full (ETC2 at full size), Half or Low (scaled
+    /// down). Low is picked on a 4 GB phone by the Low quality preset. The
+    /// desktop build always keeps the lossless path.
+    pub texture_quality: crate::render::TextureQuality,
 }
 
 impl Default for GraphicsSettings {
@@ -108,6 +112,7 @@ impl Default for GraphicsSettings {
             render_scale: 75.0,
             shadows_enabled: true,
             battery_saver: false,
+            texture_quality: crate::render::TextureQuality::Full,
         }
     }
 }
@@ -136,6 +141,7 @@ impl GraphicsSettings {
                 upscale_mode: UpscaleMode { factor: 0.35 },
                 ..self.render_mode
             },
+            texture_quality: crate::render::TextureQuality::Low,
             ..self
         }
     }
@@ -163,6 +169,7 @@ impl GraphicsSettings {
                 upscale_mode: UpscaleMode { factor: 0.65 },
                 ..self.render_mode
             },
+            texture_quality: crate::render::TextureQuality::Half,
             ..self
         }
     }

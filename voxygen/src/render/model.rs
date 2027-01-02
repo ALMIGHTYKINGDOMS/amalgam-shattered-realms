@@ -34,7 +34,7 @@ impl<V: Vertex> Model<V> {
         if mesh.vertices().is_empty() {
             return None;
         }
-
+        crate::memory_report::mesh_allocated(mesh.vertices().len() * V::STRIDE as usize);
         Some(Self {
             vbuf: Buffer::new(device, wgpu::BufferUsages::VERTEX, mesh.vertices()),
         })
@@ -56,6 +56,12 @@ impl<V: Vertex> Model<V> {
     pub fn len(&self) -> usize { self.vbuf.len() }
 }
 
+impl<V: Vertex> Drop for Model<V> {
+    fn drop(&mut self) {
+        crate::memory_report::mesh_freed(self.vbuf.len() * V::STRIDE as usize);
+    }
+}
+
 /// Represents a mesh that has been sent to the GPU.
 pub struct DynamicModel<V: Vertex> {
     vbuf: DynamicBuffer<V>,
@@ -63,6 +69,7 @@ pub struct DynamicModel<V: Vertex> {
 
 impl<V: Vertex> DynamicModel<V> {
     pub fn new(device: &wgpu::Device, size: usize) -> Self {
+        crate::memory_report::mesh_allocated(size * V::STRIDE as usize);
         Self {
             vbuf: DynamicBuffer::new(device, size, wgpu::BufferUsages::VERTEX),
         }
@@ -86,4 +93,10 @@ impl<V: Vertex> DynamicModel<V> {
 
     #[expect(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize { self.vbuf.len() }
+}
+
+impl<V: Vertex> Drop for DynamicModel<V> {
+    fn drop(&mut self) {
+        crate::memory_report::mesh_freed(self.vbuf.len() * V::STRIDE as usize);
+    }
 }

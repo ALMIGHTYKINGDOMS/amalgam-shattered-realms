@@ -8,6 +8,7 @@ pub mod model;
 pub mod pipelines;
 pub mod renderer;
 pub mod texture;
+pub mod texture_compress;
 
 // Reexports
 pub use self::{
@@ -59,6 +60,7 @@ pub use self::{
         },
     },
     texture::Texture,
+    texture_compress::{TextureQuality, active_quality, set_active_quality},
 };
 use hashbrown::HashSet;
 use tracing::warn;

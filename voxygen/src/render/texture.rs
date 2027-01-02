@@ -20,6 +20,31 @@ impl Texture {
         filter_method: Option<wgpu::FilterMode>,
         address_mode: Option<wgpu::AddressMode>,
     ) -> Result<Self, RenderError> {
+        // Phone build: encode RGBA8 textures as ETC2 at the selected texture
+        // quality (1/4, 1/16 or 1/64 of lossless RGBA8 memory). If the GPU has
+        // no ETC2 feature, use the lossless path below.
+        #[cfg(target_os = "android")]
+        if matches!(image, DynamicImage::ImageRgba8(_))
+            && device
+                .features()
+                .contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2)
+        {
+            let quality = crate::render::texture_compress::active_quality();
+            if let Some(plan) =
+                crate::render::texture_compress::upload_plan(image, quality, true, true)?
+            {
+                let lossless = u64::from(image.width()) * u64::from(image.height()) * 4;
+                return Ok(Self::new_from_upload(
+                    device,
+                    queue,
+                    plan,
+                    filter_method,
+                    address_mode,
+                    lossless,
+                ));
+            }
+        }
+
         let format = match image {
             DynamicImage::ImageLuma8(_) => wgpu::TextureFormat::R8Unorm,
             DynamicImage::ImageLumaA8(_) => panic!("ImageLuma8 unsupported"),
@@ -101,6 +126,10 @@ impl Texture {
             array_layer_count: None,
         });
 
+        let uploaded = u64::from(image.width()) * u64::from(image.height()) * u64::from(bytes_per_pixel);
+        let lossless = u64::from(image.width()) * u64::from(image.height()) * 4;
+        crate::memory_report::texture_uploaded(uploaded, lossless);
+
         Ok(Self {
             tex,
             view,
@@ -108,6 +137,80 @@ impl Texture {
             size,
             format,
         })
+    }
+
+    /// Upload an already prepared texture (compressed or scaled) and track the
+    /// uploaded bytes in the memory report.
+    fn new_from_upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        plan: crate::render::texture_compress::TextureUpload,
+        filter_method: Option<wgpu::FilterMode>,
+        address_mode: Option<wgpu::AddressMode>,
+        lossless_bytes: u64,
+    ) -> Self {
+        let format = plan.format;
+        let size = Extent3d {
+            width: plan.width,
+            height: plan.height,
+            depth_or_array_layers: 1,
+        };
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let (block_w, block_h) = format.block_dimensions();
+        let block_size = format.block_copy_size(None).unwrap_or(4);
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &plan.data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(plan.width / block_w.max(1) * block_size),
+                rows_per_image: Some(plan.height / block_h.max(1)),
+            },
+            size,
+        );
+        let sampler_info = wgpu::SamplerDescriptor {
+            label: None,
+            address_mode_u: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_v: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            address_mode_w: address_mode.unwrap_or(wgpu::AddressMode::ClampToEdge),
+            mag_filter: filter_method.unwrap_or(wgpu::FilterMode::Nearest),
+            min_filter: filter_method.unwrap_or(wgpu::FilterMode::Nearest),
+            mipmap_filter: wgpu::FilterMode::Nearest,
+            ..Default::default()
+        };
+        let view = tex.create_view(&wgpu::TextureViewDescriptor {
+            label: None,
+            format: Some(format),
+            dimension: Some(wgpu::TextureViewDimension::D2),
+            usage: None,
+            aspect: wgpu::TextureAspect::All,
+            base_mip_level: 0,
+            mip_level_count: None,
+            base_array_layer: 0,
+            array_layer_count: None,
+        });
+        crate::memory_report::texture_uploaded(plan.data.len() as u64, lossless_bytes);
+        Self {
+            tex,
+            view,
+            sampler: device.create_sampler(&sampler_info),
+            size,
+            format,
+        }
     }
 
     pub fn new_dynamic(

@@ -378,9 +378,21 @@ pub fn build_overworld_atlas_images(
             .collect();
         tiles
     };
-    let tiles = match crate::quality::current_thread_cap() {
-        Some(cap) => rayon::ThreadPoolBuilder::new()
-            .num_threads(cap)
+    // Start-up only: decode the PNG tiles with up to twice the steady-state
+    // thread cap (bounded by the real core count) so the slowest start-up
+    // stage finishes sooner. The short-lived pool is dropped right after.
+    let threads = match crate::quality::current_thread_cap() {
+        Some(cap) => {
+            let cores = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1);
+            Some((cap * 2).min(cores.max(1)))
+        }
+        None => None,
+    };
+    let tiles = match threads {
+        Some(n) => rayon::ThreadPoolBuilder::new()
+            .num_threads(n)
             .build()
             .map(|pool| pool.install(build_tiles))
             .unwrap_or_else(|_| build_tiles()),
@@ -434,9 +446,8 @@ fn build_layer_atlas(
             .iter()
             .find(|l| l.id == *id)
             .ok_or_else(|| format!("Tree atlas is missing layer '{id}'"))?;
-        let img = assets::Image::load(&layer.albedo)
+        let img = assets::Image::load_owned(&layer.albedo)
             .map_err(|err| format!("Could not load tree layer '{}': {err}", layer.id))?
-            .read()
             .to_image()
             .to_rgba8();
         let img = if img.width() != tile || img.height() != tile {
@@ -478,9 +489,8 @@ pub fn build_plant_atlas() -> Result<image::RgbaImage, String> {
     ];
     let mut atlas = image::RgbaImage::new(cols * tile, rows * tile);
     for (i, id) in ids.iter().enumerate() {
-        let img = assets::Image::load(id)
+        let img = assets::Image::load_owned(id)
             .map_err(|err| format!("Could not load plant texture '{id}': {err}"))?
-            .read()
             .to_image()
             .to_rgba8();
         let img = if img.width() != tile || img.height() != tile {

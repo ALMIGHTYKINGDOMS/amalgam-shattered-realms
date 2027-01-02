@@ -513,9 +513,15 @@ impl AudioFrontend {
     /// Drop any unused music channels, ambience channels, and reset the tags of
     /// unused UI channels.
     pub fn maintain(&mut self) {
+        soundcache::sample_music_stream_memory();
         if let Some(inner) = &mut self.inner {
             inner.channels.music.retain(|c| !c.is_done());
             inner.channels.ambience.retain(|c| !c.is_stopped());
+            if inner.channels.music.is_empty()
+                && inner.channels.ambience.iter().all(|c| c.is_stopped())
+            {
+                soundcache::note_music_stream_finished();
+            }
             inner.channels.sfx.iter_mut().for_each(|c| {
                 if c.is_done() {
                     c.drop_track();

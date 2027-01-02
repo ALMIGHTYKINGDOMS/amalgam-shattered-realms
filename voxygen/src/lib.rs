@@ -22,6 +22,7 @@ pub mod asset_packs;
 pub mod audio;
 pub mod device_report;
 pub mod memory_report;
+pub mod startup_profile;
 pub mod hud_layout;
 pub mod quality;
 pub mod cli;
