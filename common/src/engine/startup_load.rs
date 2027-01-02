@@ -222,6 +222,35 @@ pub fn measure_after(groups: &StartupGroups, workers: usize) -> io::Result<[Stag
     Ok([registry, locale_stage, texture_stage, sound_stage])
 }
 
+/// Find the project `assets` folder for start-up preload: `AMALGAM_ASSETS` if
+/// set and present, else `assets` next to the working folder or the binary.
+pub fn startup_asset_root() -> Option<PathBuf> {
+    if let Ok(value) = std::env::var("AMALGAM_ASSETS") {
+        let path = PathBuf::from(value);
+        if path.join("common/items").is_dir() {
+            return Some(path);
+        }
+    }
+    for candidate in [PathBuf::from("assets"), PathBuf::from("../assets")] {
+        if candidate.join("common/items").is_dir() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Start-up preload used by the game start-up path: read the registry files on
+/// several threads and the locale files for the chosen language only.
+/// Returns `None` when the assets folder is not found (the game then loads
+/// through its normal asset path as before).
+pub fn preload_for_startup(language: &str, workers: usize) -> Option<(StageLoad, StageLoad)> {
+    let root = startup_asset_root()?;
+    let groups = StartupGroups::collect(&root, language);
+    let registry = load_parallel(&groups.registry, workers).ok()?;
+    let locale = load_sequential(&groups.locale).ok()?;
+    Some((registry, locale))
+}
+
 /// Timed load of a save file through the rotating-save reader.
 pub fn measure_save_load(dir: &Path) -> io::Result<StageLoad> {
     use super::save_io::{read_save_validated, write_save_rotating};
@@ -270,6 +299,19 @@ pub fn run_headless_startup(
     let mut breakdown = StartupBreakdown::new();
     let mut log = RunLog::start(run_log_dir, &super::run_log::RunMeta::detect("startup-headless"));
     log.line("startup mode: headless (no window)");
+    let platform = super::platform::current();
+    let class = super::platform::DeviceClass::detect_default();
+    let budget = super::platform::budget_for(class, platform.cores());
+    log.line(format!("platform backend: {}", platform.name()));
+    log.line(budget.summary());
+    log.line(format!(
+        "graphics backend plan: {}",
+        super::render_backend::current_plan()
+            .iter()
+            .map(|api| api.name())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
 
     breakdown.begin("assets and registry (before)");
     log.step_started("assets and registry (before)");

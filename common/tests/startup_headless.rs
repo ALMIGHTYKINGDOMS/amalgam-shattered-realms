@@ -43,9 +43,15 @@ fn headless_startup_stages_are_timed_and_written_to_the_run_log() {
     println!("save load: {:.2} ms", save.ms);
     println!("first chunk batches (6 chunks): {:.2} ms", chunk_ms);
     println!("startup breakdown total: {:.2} ms", breakdown.total_ms());
-
     // Every measured stage is recorded in the breakdown and in the run log.
     let text = fs::read_to_string(log.path().unwrap()).unwrap();
+    for line in text.lines().filter(|line| {
+        line.starts_with("platform backend:")
+            || line.starts_with("device class ")
+            || line.starts_with("graphics backend plan:")
+    }) {
+        println!("{line}");
+    }
     for name in [
         "assets and registry (before)",
         "assets and registry (after)",
@@ -56,6 +62,12 @@ fn headless_startup_stages_are_timed_and_written_to_the_run_log() {
     }
     assert!(text.contains("startup mode: headless"));
     assert!(text.contains("locale language: en"));
+    // Platform backend, device class budget and thread sizing are in the log.
+    assert!(text.contains("platform backend: "));
+    assert!(text.contains("device class "));
+    assert!(text.contains("worker threads "));
+    assert!(text.contains("memory budget "));
+    assert!(text.contains("graphics backend plan: "));
     assert!(text.contains("registry files after:"));
     assert!(breakdown.steps().len() >= 4);
     // Real files were loaded.

@@ -22,6 +22,8 @@ pub mod net;
 pub mod occlusion;
 pub mod panic_guard;
 pub mod parallel;
+pub mod platform;
+pub mod render_backend;
 pub mod run_log;
 pub mod perf;
 pub mod save_io;
