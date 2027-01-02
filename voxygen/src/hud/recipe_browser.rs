@@ -93,6 +93,7 @@ pub fn matches_search(name: &str, item_id: &str, query: &str) -> bool {
     let name = name.to_lowercase();
     let item_id = item_id.to_lowercase();
     query
+        .to_lowercase()
         .split_whitespace()
         .all(|word| name.contains(word) || item_id.contains(word))
 }
