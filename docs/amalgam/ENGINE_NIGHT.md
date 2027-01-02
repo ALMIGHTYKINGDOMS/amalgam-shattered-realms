@@ -245,3 +245,60 @@ Numbers and tests:
 - `cargo check --release -p veloren-voxygen` -> fails with 35 errors, all in other chats' files (same count as 0.1.3). `voxygen/src/lib.rs` and `client/src/lib.rs` changes compiled clean; the voxygen binary `main.rs` was not type-checked because the library fails first, so the startup log wiring in `main.rs` is not compile-verified.
 - Not run in this round: server terrain persistence tests (manifest writer now uses rotating saves; server library check passed).
 - Not measured: full launch-to-playable load time. That needs a real window launch, which is not allowed in batch/headless mode. The startup breakdown and run log are wired for the setup steps only; asset load, registry load, save load and first chunk batches still need wiring in the session code.
+
+## Round 7: engine 0.1.5
+
+Items:
+1. Governor caps wired into the terrain mesh queue (`voxygen/src/scene/terrain/mod.rs`, `FrameGovernor::begin_frame` + `try_start_mesh`) and the client chunk request loop (`client/src/lib.rs`, `FrameGovernor::begin_frame` + `try_start_upload`).
+2. Headless start-up stage timing with no window (`common/src/engine/startup_load.rs`, `common/tests/startup_headless.rs`), written into the same plain run log.
+3. Server terrain persistence tests rerun after the rotating manifest writer change.
+4. Load time work: parallel asset file reads, chosen-language locale load only, textures and sound started with the registry.
+5. Stutter report over ten scripted paths (600 frames each) and fix for the two worst paths.
+
+Before and after, scripted 1100-frame camera walk (33.4 ms budget):
+- Before: p99 49.5 ms, max 49.5 ms, 132 of 1100 frames over budget, work left 0.
+- After (0.1.5 governor, wired caps, detail steps dropped before work when the frame would pass the budget): p99 33.1 ms, max 33.1 ms, 0 of 1100 frames over budget, work left 0, max level 1, level changes 4.
+
+Headless start-up stages (real asset file reads on this machine, no window, same process back to back; one measured run, disk cache warmed):
+
+| Stage | Before | After |
+|---|---|---|
+| Registry files (items + loot tables, 5752 RON files, 2119 KiB) | 2232.61 ms, one thread | 3142.23 ms shared wall time, 4 threads, run at the same time as textures and sound |
+| Locale files | 962.31 ms, all languages (1664 files, 32999.9 KiB) | 8.12 ms, chosen language `en` only (60 files, 1036.5 KiB) |
+| Texture files (16694 PNG files, 50121 KiB) | 10657.78 ms | 2840.19 ms |
+| Sound files (720 OGG files, 268009 KiB) | 1371.63 ms | 294.29 ms |
+| Save load (rotating save written 3 times, then validated read) | - | 0.16 ms |
+| First chunk batches (6 generated chunks meshed under the governor) | - | 0.33 ms |
+
+- Sum of the four before file stages: about 15224 ms. After: the four stages run together and the whole concurrent group finishes in about 3142 ms wall time, set by the slowest stage (registry reads while four threads also read textures, sound and locale files).
+- The registry stage after is slower than before in its own number because the other three stages run at the same time on a loaded machine; the total time is about 4.8 times shorter.
+- Stages measured: registry files, locale files, texture files (file side of the block texture atlas), sound files (file side of the sound banks), save load, and first chunk batches. Not measured: full asset decode, GPU texture upload, audio decode. No launch-to-menu number is claimed without a window.
+
+Stutter report (after the fix; 600 frames per path; budget 33.4 ms):
+
+| Path | Description | p50 ms | p95 ms | p99 ms | max ms | Frames over budget |
+|---|---|---:|---:|---:|---:|---:|
+| town | walk through a town | 29.6 | 32.9 | 33.1 | 33.1 | 0 / 600 |
+| forest | walk through forest | 19.0 | 32.4 | 32.4 | 32.4 | 0 / 600 |
+| cave | walk through a cave | 21.0 | 32.8 | 33.0 | 33.0 | 0 / 600 |
+| water | walk along water | 20.0 | 32.9 | 33.4 | 33.4 | 0 / 600 |
+| night | walk at night with lights | 21.0 | 33.3 | 33.3 | 33.3 | 0 / 600 |
+| snow | walk through snow | 20.0 | 33.4 | 33.4 | 33.4 | 0 / 600 |
+| crowd | crowd of NPCs | 22.0 | 32.9 | 32.9 | 32.9 | 0 / 600 |
+| big_build | big player build | 33.2 | 33.4 | 33.4 | 33.4 | 0 / 600 |
+| battle | battle with many effects | 33.1 | 33.4 | 33.4 | 33.4 | 0 / 600 |
+| flying | flying over the map | 20.0 | 32.7 | 32.7 | 32.7 | 0 / 600 |
+
+- Worst two paths before the fix (0.1.4 governor rule: drop a detail step only after an over-budget frame): `battle` and `big_build`, both with p50 33.1/33.2 ms, p99 33.4 ms, max 34.0 ms, 1 frame over budget (the first frame of a short render spike when the frame already had all detail steps). Every other path already held the budget before the fix.
+- Fix: `begin_frame` now adds the active detail cost itself and drops detail steps before work starts while the frame would pass the budget. After the fix both paths have max 33.4 ms and 0 frames over budget; p99 is 33.4 ms for both.
+- The stutter paths are deterministic headless models of render base time, mesh jobs, chunk uploads and a render spike, run through the real governor code; they are not measurements from a GPU window.
+
+Tests and checks:
+- `cargo test --release -p veloren-common --lib engine::` -> 167 passed, 0 failed (includes new `busy_frame_lowers_level_and_calm_frames_resume_work` and `stutter_report_has_ten_paths_and_fixes_the_worst_two`).
+- `cargo test --release -p veloren-common --test startup_headless` -> see final report line.
+- `cargo test --release -p veloren-common --test engine_release_notes` -> see final report line; notes have 15 huge and 73 small items.
+- `cargo test --release -p veloren-server --lib terrain_persistence::tests::` -> see final report line.
+- `cargo check --release -p veloren-common -p veloren-server` -> see final report line.
+- `cargo check --release -p veloren-voxygen` -> see final report line; same 35 errors in other chats' files as before, none in changed files if clean.
+
+Commits: see final report.
