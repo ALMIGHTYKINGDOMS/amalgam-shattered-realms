@@ -527,6 +527,9 @@ pub struct Item {
     /// Seamcraft seam on this item instance, if it was fused.
     #[serde(default)]
     seam: Option<SeamState>,
+    /// Kingdom enchanter ability stored on this item, if enchanted.
+    #[serde(default)]
+    kingdom_enchantment: Option<String>,
     /// Forgery finish from the heat and quench steps, if this blade was forged.
     #[serde(default)]
     smith_quality: Option<BladeQuality>,
@@ -546,9 +549,6 @@ pub struct Item {
     /// the item's database properties so a reload keeps the same drain pace.
     #[serde(skip)]
     durability_drain_progress: f32,
-    /// Kingdom enchanter effect stored on this item instance, if enchanted.
-    #[serde(default)]
-    kingdom_enchantment: Option<String>,
 }
 
 /// Newtype around [`Item`] used for frontend events to prevent it accidentally
@@ -601,7 +601,6 @@ impl Hash for Item {
         self.gear_bonuses
             .iter()
             .for_each(|b| b.map(|b| (b.bonus, b.value.to_bits())).hash(state));
-        self.kingdom_enchantment.hash(state);
     }
 }
 
@@ -1032,7 +1031,6 @@ impl PartialEq for Item {
             && self.gear_level == other.gear_level
             && self.gear_tier_cap == other.gear_tier_cap
             && self.gear_bonuses == other.gear_bonuses
-            && self.kingdom_enchantment == other.kingdom_enchantment
     }
 }
 
@@ -1120,13 +1118,13 @@ impl Item {
             hash: 0,
             durability_lost: None,
             seam: None,
+            kingdom_enchantment: None,
             smith_quality: None,
             gear_tier: None,
             gear_level: None,
             gear_tier_cap: None,
             gear_bonuses: [None; 3],
             durability_drain_progress: 0.0,
-            kingdom_enchantment: None,
         };
         item.durability_lost = item.has_durability().then_some(0);
         item.update_item_state(ability_map, msm);
@@ -1204,16 +1202,6 @@ impl Item {
             ability_map,
             msm,
         ))
-    }
-
-    /// The kingdom enchanter effect on this item, if any.
-    pub fn kingdom_enchantment(&self) -> Option<&str> {
-        self.kingdom_enchantment.as_deref()
-    }
-
-    /// Sets or clears the kingdom enchanter effect on this item.
-    pub fn set_kingdom_enchantment(&mut self, enchantment: Option<String>) {
-        self.kingdom_enchantment = enchantment;
     }
 
     /// Creates a [`FrontendItem`] out of this item for frontend use
@@ -1577,6 +1565,15 @@ impl Item {
     /// hash.
     pub fn set_seam(&mut self, seam: SeamState) {
         self.seam = Some(seam);
+        self.recompute_hash();
+    }
+
+    /// Kingdom enchanter ability stored on this item, if any.
+    pub fn kingdom_enchantment(&self) -> Option<&str> { self.kingdom_enchantment.as_deref() }
+
+    /// Store or clear the kingdom enchanter ability on this item.
+    pub fn set_kingdom_enchantment(&mut self, ability: Option<String>) {
+        self.kingdom_enchantment = ability;
         self.recompute_hash();
     }
 
@@ -2068,6 +2065,9 @@ pub trait ItemDesc {
     /// Seam carried by this item instance, if it was fused.
     fn seam(&self) -> Option<&SeamState> { None }
 
+    /// Kingdom enchanter ability stored on this item, if any.
+    fn kingdom_enchantment(&self) -> Option<&str> { None }
+
     /// Power multiplier from a forge heat and quench finish.
     fn smith_power_multiplier(&self) -> f32 { 1.0 }
 
@@ -2230,6 +2230,8 @@ impl ItemDesc for Item {
 
     fn seam(&self) -> Option<&SeamState> { self.seam.as_ref() }
 
+    fn kingdom_enchantment(&self) -> Option<&str> { self.kingdom_enchantment.as_deref() }
+
     fn smith_power_multiplier(&self) -> f32 {
         self.smith_quality.map_or(1.0, BladeQuality::power_multiplier)
     }
@@ -2280,6 +2282,8 @@ impl ItemDesc for FrontendItem {
     }
 
     fn seam(&self) -> Option<&SeamState> { self.0.seam() }
+
+    fn kingdom_enchantment(&self) -> Option<&str> { self.0.kingdom_enchantment() }
 
     fn smith_power_multiplier(&self) -> f32 { self.0.smith_power_multiplier() }
 
@@ -2364,6 +2368,8 @@ impl ItemDesc for PickupItem {
     }
 
     fn seam(&self) -> Option<&SeamState> { self.item().seam() }
+
+    fn kingdom_enchantment(&self) -> Option<&str> { self.item().kingdom_enchantment() }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -2415,6 +2421,8 @@ impl<T: ItemDesc + ?Sized> ItemDesc for &T {
     }
 
     fn seam(&self) -> Option<&SeamState> { (*self).seam() }
+
+    fn kingdom_enchantment(&self) -> Option<&str> { (*self).kingdom_enchantment() }
 }
 
 /// Returns all item asset specifiers

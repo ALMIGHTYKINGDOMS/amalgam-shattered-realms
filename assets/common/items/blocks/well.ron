@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Well",
+    legacy_description: "A town well. It gives clean water and raises happiness.",
+    kind: Block((
+        block: (kind: Rock, data: (110, 130, 150)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

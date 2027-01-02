@@ -671,6 +671,7 @@ impl World {
             &mut dynamic_rng,
             time.as_ref(),
         );
+        layer::realm_portals::apply_realm_portals_to(&mut canvas, chunk_wpos2d);
         layer::delve::apply_delves_to(
             &mut canvas,
             chunk_wpos2d,

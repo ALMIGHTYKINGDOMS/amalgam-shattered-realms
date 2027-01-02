@@ -511,6 +511,17 @@ impl Widget for ItemTooltip<'_> {
             desc.push_str(&gear_text);
         }
 
+        if let Some(ability) = item.kingdom_enchantment() {
+            desc.push_str("\n\nEnchantment: ");
+            desc.push_str(ability);
+            desc.push_str(match ability {
+                "Fire Ward" => " (restores health in a fight)",
+                "Swift Step" => " (restores energy in a fight)",
+                "Mana Surge" => " (restores more energy in a fight)",
+                _ => "",
+            });
+        }
+
         let item_kind = util::kind_text(item_kind, i18n).to_string();
 
         let material = item

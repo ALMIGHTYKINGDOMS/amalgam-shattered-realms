@@ -1,0 +1,21 @@
+# Realm shard items
+common-items-boss_drops-realm_shard_ember = Ember Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_cinder = Cinder Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_crown = Crown Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_dawn = Dawn Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_tide = Tide Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_storm = Storm Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_frost = Frost Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_inferno = Inferno Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_starfall = Starfall Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.
+common-items-boss_drops-realm_shard_unmade = Unmade Realm Shard
+    .desc = A realm shard from a story boss. Use it on a complete portal frame for its realm.

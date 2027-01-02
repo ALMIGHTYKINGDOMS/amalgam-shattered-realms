@@ -483,7 +483,9 @@ impl TownBuildingKind {
     }
 
     pub fn from_block(block: Block) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.block() == block)
+        Self::ALL
+            .into_iter()
+            .find(|kind| (1..=3).any(|level| kind.block_for_level(level) == block))
     }
 
     /// Real scaffold block placed on the building spot while its job runs.
@@ -4775,6 +4777,14 @@ mod tests {
         assert_ne!(
             TownBuildingKind::GrainFarm.block_for_level(2),
             TownBuildingKind::GrainFarm.block_for_level(3)
+        );
+        assert_eq!(
+            TownBuildingKind::from_block(TownBuildingKind::GrainFarm.block_for_level(2)),
+            Some(TownBuildingKind::GrainFarm)
+        );
+        assert_eq!(
+            TownBuildingKind::from_block(TownBuildingKind::GrainFarm.block_for_level(3)),
+            Some(TownBuildingKind::GrainFarm)
         );
         let pos = Vec3::new(2, 2, 64);
         kingdom.villagers = 2;

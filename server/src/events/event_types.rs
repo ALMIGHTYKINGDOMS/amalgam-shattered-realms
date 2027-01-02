@@ -45,6 +45,7 @@ macro_rules! server_events {
             CreateSpecialEntityEvent
             CreateNpcEvent
             CreateKingdomUnitEvent
+            CreateKingdomCaravanEvent
             CreateKingdomVillagerEvent
             CreateKingdomUnitSpawnEvent
             CreateKingdomCaravanEvent

@@ -383,4 +383,5 @@ pub fn is_realm_item(item_id: &str) -> bool {
     item_id.starts_with("common.items.realm_blocks.")
         || item_id.starts_with("common.items.realm_crops.")
         || item_id.starts_with("common.items.realm.")
+        || item_id.starts_with("common.items.realm_portals.")
 }

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "The Unmade Portal Frame",
+    legacy_description: "A frame block for a The Unmade realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (212, 212, 220)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

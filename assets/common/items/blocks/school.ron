@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "School",
+    legacy_description: "A free school for all children. Each level adds students, a library wing, then a magic class.",
+    kind: Block((
+        block: (kind: Wood, data: (210, 180, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

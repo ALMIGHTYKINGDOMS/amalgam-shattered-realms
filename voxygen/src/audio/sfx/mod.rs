@@ -205,6 +205,7 @@ pub enum SfxEvent {
     GroundDig,
     PortalActivated,
     TeleportedByPortal,
+    PortalHum,
     FromTheAshes,
     SurpriseEgg,
     Transformation,
@@ -715,6 +716,10 @@ impl SfxMgr {
             Outcome::TeleportedByPortal { pos, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::TeleportedByPortal);
                 audio.emit_sfx(sfx_trigger_item, *pos, Some(2.0), SfxTag::Interaction);
+            },
+            Outcome::PortalHum { pos, .. } => {
+                let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::PortalHum);
+                audio.emit_sfx(sfx_trigger_item, *pos, Some(0.7), SfxTag::Interaction);
             },
             Outcome::IceSpikes { pos, .. } => {
                 let sfx_trigger_item = triggers.0.get_key_value(&SfxEvent::IceSpikes);

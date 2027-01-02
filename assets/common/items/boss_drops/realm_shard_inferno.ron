@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Inferno Realm Shard",
-    legacy_description: "A burning shard won from the Emberheart Titan. Turn it in at Inferno Return Gate.",
+    legacy_description: "A burning shard won from the Emberheart Titan. Turn it in at Inferno Return Gate. A realm shard from a story boss. Use it on a complete portal frame for its realm.",
     kind: Ingredient(
         descriptor: "",
     ),

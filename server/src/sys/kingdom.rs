@@ -88,14 +88,29 @@ impl<'a> System<'a> for Sys {
         for (pos, block) in world_changes {
             block_change.set(pos, block);
         }
-        for (entity, _player, inventory) in (&entities, &players, &inventories).join() {
+        for (entity, player, inventory) in (&entities, &players, &inventories).join() {
             let Some(mut health) = healths.get_mut(entity) else {
                 continue;
             };
             let Some(mut energy) = energies.get_mut(entity) else {
                 continue;
             };
-            crate::kingdom::apply_enchant_combat_tick(inventory, &mut health, &mut energy, *time);
+            let uuid = player.uuid();
+            if health.is_dead {
+                kingdoms.clear_enchant_combat(&uuid);
+                continue;
+            }
+            if health.last_change.amount < 0.0 {
+                kingdoms.note_enchant_combat(uuid, time.0);
+            }
+            if kingdoms.enchant_combat_active(&uuid, time.0) {
+                crate::kingdom::apply_enchant_combat_tick(
+                    inventory,
+                    &mut health,
+                    &mut energy,
+                    *time,
+                );
+            }
         }
         send_war_notices(&mut kingdoms, &players, &clients);
         if advanced || had_world_changes {

@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "New Dawn Portal Frame",
+    legacy_description: "A frame block for a New Dawn realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (248, 216, 120)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

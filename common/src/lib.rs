@@ -27,12 +27,14 @@ pub mod shared_server_config;
 pub mod uid;
 
 pub mod astar;
+pub mod boss_fight;
 pub mod bosses;
 pub mod delves;
 pub mod realm_content;
 pub mod realm_hearthwake;
 pub mod realm_blocks;
 pub mod realm_combat;
+pub mod realm_portals;
 #[cfg(test)]
 mod realm_content_tests;
 pub mod brand;

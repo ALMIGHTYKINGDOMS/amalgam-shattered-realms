@@ -1034,6 +1034,24 @@ fn dungeon_seed(text: &str) -> u32 {
     })
 }
 
+/// Key item dropped by the dungeon boss of a realm. Every realm maps to an
+/// existing dungeon key asset so the drop is a real item.
+pub fn dungeon_boss_key_item(realm: &str) -> &'static str {
+    match realm {
+        "hearthwake_reach" => "common.items.keys.bone_key",
+        "cinderfall_marches" => "common.items.keys.rusty_tower_key",
+        "broken_throne" => "common.items.keys.myrmidon_key",
+        "new_dawn" => "common.items.keys.haniwa_key",
+        "drowned_meridian" => "common.items.keys.sahagin_key",
+        "stormfall_crags" => "common.items.keys.minotaur_key",
+        "frostmere_expanse" => "common.items.keys.glass_key",
+        "emberwaste_caldera" => "common.items.keys.terracotta_key_chest",
+        "starfall_steppe" => "common.items.keys.vampire_key",
+        "the_unmade" => "common.items.keys.terracotta_key_door",
+        _ => "common.items.keys.bone_key",
+    }
+}
+
 pub fn dungeon_floor_count(def: &DungeonDef) -> usize {
     def.floors.clamp(def.size.min_floors(), def.size.max_floors())
 }

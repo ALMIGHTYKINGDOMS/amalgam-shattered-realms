@@ -711,6 +711,11 @@ impl<const AVERAGE_PALETTE: bool> VoxelImageDecoding for TriPngEncoding<AVERAGE_
                             g: 180,
                             b: 90,
                         },
+                        RuneStone => Rgb {
+                            r: 196,
+                            g: 224,
+                            b: 255,
+                        },
                         Misc => Rgb {
                             r: 255,
                             g: 0,

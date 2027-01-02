@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Starfall Steppe Portal Frame",
+    legacy_description: "A frame block for a Starfall Steppe realm portal. Build a door-shaped rectangle of these blocks, then use the realm shard on it.",
+    kind: Block((
+        block: (kind: GlowingRealmBlock, data: (188, 140, 248)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

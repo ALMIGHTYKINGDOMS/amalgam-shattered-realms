@@ -60,3 +60,40 @@ common-items-blocks-healers_clinic = Healer's Clinic
 
 common-items-blocks-bathhouse = Bathhouse
     .desc = A bathhouse. It keeps the town clean and lowers crime.
+
+common-items-blocks-kingdom_banner = Kingdom Banner
+    .desc = A banner that founds a kingdom and claims the land around it.
+
+common-items-blocks-farm_plot = Farm Plot
+    .desc = A tilled plot of land. Villagers work farms to yield daily goods.
+
+common-items-blocks-town_hall = Town Hall
+    .desc = The seat of a kingdom. A claim with a Town Hall and enough villagers becomes a town.
+
+common-items-blocks-barracks = Barracks
+    .desc = A town building where kingdom units are recruited from the treasury.
+
+common-items-blocks-storehouse_upgrade = Storehouse Upgrade
+    .desc = A town building that marks a claim's upgraded storehouse.
+
+common-items-blocks-mine = Mine
+    .desc = A mine building. A villager assigned here digs ore each day.
+
+common-items-blocks-sawmill = Sawmill
+    .desc = A sawmill building. A villager assigned here cuts wood each day.
+
+common-items-blocks-quarry = Quarry
+    .desc = A quarry building. A villager assigned here cuts stone each day.
+
+common-items-blocks-tavern = Tavern
+    .desc = A tavern building. A tavern raises kingdom happiness.
+
+common-items-blocks-wall_segment = Wall Segment
+    .desc = A defensive wall segment inside a claim. It blocks movement and can be broken in a siege.
+
+common-items-blocks-gate = Gate
+    .desc = A defensive gate inside a claim. It blocks movement and can be broken in a siege.
+
+kingdom-unit-militia = Militia
+kingdom-unit-archer = Archer
+kingdom-unit-knight = Knight

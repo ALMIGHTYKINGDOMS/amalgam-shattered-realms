@@ -16,6 +16,7 @@
     ("common.items.boss_drops.realm_shard_storm", LootDrop, "loot:bosses/stormcrown_tyrant"),
     ("common.items.boss_drops.realm_shard_tide", LootDrop, "loot:bosses/meridian_leviathan"),
     ("common.items.boss_drops.realm_shard_unmade", LootDrop, "loot:bosses/the_unmade"),
+    ("common.items.realm_portals.rune_stone", Terrain, "terrain:rune_stone"),
     ("common.items.calendar.christmas.armor.misc.head.woolly_wintercap", LootDrop, "loot:calendar/christmas/yeti"),
     ("common.items.crafting_ing.abyssal_heart", ForageDrop, "loot:dungeon/sea_chapel/dagon"),
     ("common.items.crafting_ing.alkahest", ForageDrop, "loot:dungeon/cultist/chest"),

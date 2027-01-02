@@ -54,6 +54,9 @@ fn send_info(client: Option<&Client>, content: Content) {
 fn rare_gear_slot(inventory: &comp::Inventory) -> Option<(InvSlotId, String)> {
     inventory.slots_with_id().find_map(|(slot, item)| {
         let item = item.as_ref()?;
+        if item.kingdom_enchantment().is_some() {
+            return None;
+        }
         matches!(
             item.quality(),
             Quality::High | Quality::Epic | Quality::Legendary | Quality::Artifact

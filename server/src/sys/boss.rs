@@ -11,15 +11,16 @@
 //! stay open after a reload.
 
 use common::{
+    boss_fight::{BossFight, BossFightEvent, BossMarkerShape, overworld_boss_death_plan},
     bosses::{
         BOSSES, BossAttack, BossKind, REALM_PORTALS, REALMS, RealmPortalDef, SharedCreditTarget,
         arena_credit_radius, arena_hazard_for_boss, arena_hazard_inside, arena_hazard_pos,
         arena_hazard_pulse_due, arena_leash_radius, arena_overlap_radius, boss_add_wave_due,
-        boss_attack_has_ground_mark, boss_attack_windup_secs, boss_for_content, boss_name_content,
-        boss_party_scale, hazard_sheltered, inventory_holds_all_story_shards, phase_change_content,
-        portal_for_shard, portal_requirements_met, realm_at_position, realm_def,
-        realm_mob_name_content, second_phase_for, shared_credit_recipients,
-        shard_drop_message, world_boss_spawn_content, world_boss_spawn_def,
+        boss_attack_has_ground_mark, boss_for_content, boss_name_content, boss_party_scale,
+        hazard_sheltered, inventory_holds_all_story_shards, phase_change_content, portal_for_shard,
+        portal_requirements_met, realm_at_position, realm_def, realm_mob_name_content,
+        shared_credit_recipients, shard_drop_message, world_boss_spawn_content,
+        world_boss_spawn_def,
     },
     combat::{DamageContributor, DamageSource},
     comp::{
@@ -33,17 +34,21 @@ use common::{
     outcome::{BossEventKind, Outcome},
     resources::{ProgramTime, Time},
     tech_era::tech_era_data,
+    terrain::{Block, SpriteKind, TerrainGrid},
     uid::Uid,
+    vol::ReadVol,
 };
+use common_state::BlockChange;
 use common_ecs::{Job, Origin, Phase, System};
 use common_net::msg::ServerGeneral;
 use hashbrown::{HashMap, HashSet};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use specs::{
     Entities, Entity as EcsEntity, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect,
     WriteStorage,
 };
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 
 use crate::client::Client;
 use crate::sys::terrain::SpawnEntityData;
@@ -194,22 +199,8 @@ struct BossRuntime {
     last_pos: Vec3<f32>,
     /// Arena centre. An idle boss stays inside its arena leash around this.
     anchor: Vec3<f32>,
-    melee_ready: f64,
-    ranged_ready: f64,
-    slam_ready: f64,
-    /// Close hit wind-up and the time the damage lands.
-    melee_windup: Option<(Vec3<f32>, f64)>,
-    /// Ground slam marker position and the time the damage lands.
-    slam_windup: Option<(Vec3<f32>, f64)>,
-    /// Ranged marker position and the time the damage lands.
-    ranged_windup: Option<(Vec3<f32>, f64)>,
-    enraged: bool,
-    /// Final phase marker and cooldown state.
-    phase_two: bool,
-    nova_ready: f64,
-    nova_windup: Option<(Vec3<f32>, f64)>,
-    rain_ready: f64,
-    rain_windup: Option<(Vec3<f32>, f64)>,
+    /// Multi-phase state machine with telegraphed attacks.
+    fight: BossFight,
     /// Current party size multiplier for health and damage.
     party_scale: f32,
     /// Add waves already called, by wave index.
@@ -326,6 +317,8 @@ impl<'a> System<'a> for Sys {
         Events<'a>,
         Read<'a, Time>,
         ReadExpect<'a, ProgramTime>,
+        ReadExpect<'a, TerrainGrid>,
+        ReadExpect<'a, Arc<world::World>>,
         Read<'a, EventBus<Outcome>>,
         Read<'a, EventBus<CreateNpcEvent>>,
         ReadStorage<'a, Uid>,
@@ -343,6 +336,7 @@ impl<'a> System<'a> for Sys {
         WriteStorage<'a, TechEra>,
         Write<'a, BossManager>,
         WriteExpect<'a, RealmPortalState>,
+        WriteExpect<'a, BlockChange>,
     );
 
     const NAME: &'static str = "boss";
@@ -356,6 +350,8 @@ impl<'a> System<'a> for Sys {
             events,
             time,
             program_time,
+            terrain,
+            world,
             outcome_bus,
             npc_bus,
             uids,
@@ -373,6 +369,7 @@ impl<'a> System<'a> for Sys {
             mut tech_eras,
             mut manager,
             mut portal_state,
+            mut block_change,
         ): Self::SystemData,
     ) {
         let now = time.0;
@@ -442,23 +439,13 @@ impl<'a> System<'a> for Sys {
             if let Some(agent) = agent_writes.get_mut(entity) {
                 agent.patrol_origin = Some(pos);
             }
+            // A newly found boss is in phase 1, with its full fight data.
             manager.bosses.insert(uid, BossRuntime {
                 entity,
                 boss_idx,
                 last_pos: pos,
                 anchor: pos,
-                melee_ready: 0.0,
-                ranged_ready: 0.0,
-                slam_ready: 0.0,
-                melee_windup: None,
-                slam_windup: None,
-                ranged_windup: None,
-                enraged: false,
-                phase_two: false,
-                nova_ready: 0.0,
-                nova_windup: None,
-                rain_ready: 0.0,
-                rain_windup: None,
+                fight: BossFight::new(def),
                 party_scale: 0.0,
                 adds_called: [false; 2],
                 hazard_next: 0.0,
@@ -480,6 +467,12 @@ impl<'a> System<'a> for Sys {
                     .get(entity)
                     .is_some_and(|health| health.is_dead || health.current() <= 0.0);
 
+            // Overworld bosses carry their arena boss id in overworld_art;
+            // a dungeon boss does not, so its death uses the dungeon plan.
+            let overworld_marked = stats
+                .get(entity)
+                .and_then(|entity_stats| entity_stats.overworld_art.as_deref())
+                .is_some();
             // Leave loot and an announce only if a player was near the boss.
             let player_near = players_now
                 .iter()
@@ -559,21 +552,17 @@ impl<'a> System<'a> for Sys {
                             })
                             .collect();
                         let item_count = items.len();
-                        let mut leftovers = Vec::new();
-                        if let Some(mut inventory) = inventories.get_mut(player_entity) {
-                            for item in items {
-                                if let Err((item, _)) = inventory.push(item) {
-                                    leftovers.push(item);
-                                }
-                            }
-                        } else {
-                            leftovers = items;
-                        }
-                        // Full inventory: drop the rest at the player, locked to
-                        // that player for a short time.
-                        for item in leftovers {
+                        // The boss loot table drops at the body. Each party
+                        // member gets ownership of their own rolls.
+                        let _ = player_pos;
+                        for (drop_index, item) in items.into_iter().enumerate() {
+                            let offset = Vec3::new(
+                                (drop_index % 3) as f32 * 0.6 - 0.6,
+                                (drop_index / 3) as f32 * 0.6,
+                                0.0,
+                            );
                             emitters.emit(CreateItemDropEvent {
-                                pos: Pos(player_pos + Vec3::unit_z() * 0.5),
+                                pos: Pos(pos + Vec3::unit_z() * 0.5 + offset),
                                 vel: Vel(Vec3::zero()),
                                 ori: Ori::default(),
                                 item: PickupItem::new(item, *program_time, true),
@@ -624,27 +613,50 @@ impl<'a> System<'a> for Sys {
                             }
                         }
                     }
-                    // The realm shard drops at the boss with a burst and a clear
-                    // line. The next realm portal opens when the shard falls.
-                    if let Some(shard) = def.shard_item {
+                    // The realm shard drops where the boss plan says, with a
+                    // burst and a clear line. The next realm portal opens when
+                    // the shard falls.
+                    let dungeon_plan = (!overworld_marked)
+                        .then(|| world.dungeons().boss_death_at(pos))
+                        .flatten();
+                    let overworld_plan =
+                        overworld_marked.then(|| overworld_boss_death_plan(def, pos));
+                    let special_item = overworld_plan
+                        .as_ref()
+                        .and_then(|plan| plan.special_item)
+                        .or_else(|| dungeon_plan.as_ref().map(|plan| plan.key_item));
+                    let special_pos = overworld_plan
+                        .as_ref()
+                        .and_then(|plan| plan.special_drop_pos)
+                        .or_else(|| dungeon_plan.as_ref().map(|plan| plan.key_drop_pos))
+                        .unwrap_or(pos);
+                    // A boss drops its shard (overworld) or dungeon key where
+                    // the death plan says, with a burst and a clear line.
+                    if let Some(item_id) = special_item {
                         emitters.emit(CreateItemDropEvent {
-                            pos: Pos(pos + Vec3::unit_z() * 1.0),
+                            pos: Pos(special_pos + Vec3::unit_z() * 1.0),
                             vel: Vel(Vec3::zero()),
                             ori: Ori::default(),
                             item: PickupItem::new(
-                                Item::new_from_asset_expect(shard),
+                                Item::new_from_asset_expect(item_id),
                                 *program_time,
                                 true,
                             ),
                             loot_owner: None,
                         });
-                        outcome_bus.emit_now(Outcome::Transformation { pos });
+                        outcome_bus.emit_now(Outcome::Transformation { pos: special_pos });
+                        let line = if overworld_plan.is_some() {
+                            shard_drop_message(def)
+                        } else {
+                            format!("{} drops its dungeon key.", def.name)
+                        };
                         emitters.emit(ChatEvent {
-                            msg: ChatType::Meta
-                                .into_msg(Content::Plain(shard_drop_message(def))),
+                            msg: ChatType::Meta.into_msg(Content::Plain(line)),
                             from_client: false,
                         });
-                        if let Some(portal) = portal_for_shard(shard) {
+                        if overworld_plan.is_some()
+                            && let Some(portal) = portal_for_shard(item_id)
+                        {
                             let portal_ready = !portal.requires_all_shards
                                 || players_now.iter().any(|(player_entity, _, _)| {
                                     inventories.get(*player_entity).is_some_and(|inventory| {
@@ -666,6 +678,69 @@ impl<'a> System<'a> for Sys {
                                 });
                             }
                         }
+                    }
+                    // The last dungeon floor's big chest opens when its boss
+                    // dies, and drops depth-scaled chest loot at the chest.
+                    if let Some(plan) = &dungeon_plan
+                        && plan.big_chest_opens
+                        && let Some(chest_pos) = plan.big_chest_pos
+                    {
+                        block_change.set(
+                            chest_pos,
+                            Block::air(SpriteKind::DungeonChest5).into_collected(),
+                        );
+                        outcome_bus.emit_now(Outcome::SpriteUnlocked { pos: chest_pos });
+                        if let Some(delve_def) = common::delves::delve(plan.delve_id) {
+                            let mut rng = rand::rng();
+                            let reward = common::delves::roll_dungeon_chest(
+                                delve_def,
+                                plan.floor,
+                                rng.random::<f32>(),
+                                rng.random::<f32>(),
+                            );
+                            let mut entries: Vec<(&'static str, u32)> = reward.items;
+                            if let Some(node) = reward.node_item {
+                                entries.push(node);
+                            }
+                            if reward.coins > 0 {
+                                entries.push((common::delves::DELVE_COIN_ITEM, reward.coins));
+                            }
+                            let center = Vec3::new(
+                                chest_pos.x as f32 + 0.5,
+                                chest_pos.y as f32 + 0.5,
+                                chest_pos.z as f32 + 0.2,
+                            );
+                            let owner = players_now.first().map(|(_, uid, _)| *uid);
+                            for (index, (item_id, amount)) in entries.into_iter().enumerate() {
+                                let mut item = Item::new_from_asset_expect(item_id);
+                                let _ = item.set_amount(amount.max(1));
+                                let offset = Vec3::new(
+                                    (index % 3) as f32 * 0.6 - 0.6,
+                                    (index / 3) as f32 * 0.6,
+                                    0.0,
+                                );
+                                emitters.emit(CreateItemDropEvent {
+                                    pos: Pos(center + offset),
+                                    vel: Vel(Vec3::zero()),
+                                    ori: Ori::default(),
+                                    item: PickupItem::new(item, *program_time, true),
+                                    loot_owner: owner.map(|uid| {
+                                        LootOwner::new(
+                                            LootOwnerKind::Player(uid),
+                                            false,
+                                            ONWERSHIP_TIMEOUT_SLOW,
+                                        )
+                                    }),
+                                });
+                            }
+                        }
+                        emitters.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::Plain(format!(
+                                "The big chest of {} opens.",
+                                def.name
+                            ))),
+                            from_client: false,
+                        });
                     }
                     emitters.emit(ChatEvent {
                         msg: ChatType::Meta.into_msg(Content::WithFallback(
@@ -730,68 +805,66 @@ impl<'a> System<'a> for Sys {
             let Some(health) = healths.get(entity) else {
                 continue;
             };
-            let (enrage_now, phase_now) = {
+            let health_fraction = health.fraction();
+            let (fight_events, speed_multiplier, is_enraged) = {
                 let Some(runtime) = manager.bosses.get_mut(&uid) else {
                     continue;
                 };
                 runtime.last_pos = pos;
-                let enrage_now = if !runtime.enraged && health.fraction() < 0.5 {
-                    runtime.enraged = true;
-                    true
-                } else {
-                    false
-                };
-                let phase_now = if !runtime.phase_two
-                    && second_phase_for(def.id).is_some_and(|phase| {
-                        health.fraction() <= phase.health_fraction
-                    })
-                {
-                    runtime.phase_two = true;
-                    runtime.nova_ready = now + 1.0;
-                    runtime.rain_ready = now + 2.0;
-                    true
-                } else {
-                    false
-                };
-                (enrage_now, phase_now)
+                let fight_events = runtime.fight.observe_health(health_fraction, now, pos);
+                (
+                    fight_events,
+                    runtime.fight.current_speed_multiplier(),
+                    runtime.fight.enraged(),
+                )
             };
-            if phase_now {
-                emitters.emit(ChatEvent {
-                    msg: ChatType::Meta.into_msg(phase_change_content(def, 2)),
-                    from_client: false,
-                });
-                outcome_bus.emit_now(Outcome::BossEvent {
-                    pos,
-                    kind: BossEventKind::PhaseChange {
-                        name: def.name.to_owned(),
-                        phase: 2,
-                    },
-                });
+            // Phase and enrage change speed and normal melee damage.
+            if let Some(mut entity_stats) = stats.get_mut(entity) {
+                entity_stats.move_speed_modifier = speed_multiplier;
+                entity_stats.attack_damage_modifier = if is_enraged { 1.30 } else { 1.0 };
             }
-            if enrage_now {
-                if let Some(mut entity_stats) = stats.get_mut(entity) {
-                    entity_stats.attack_damage_modifier *= 1.5;
-                    entity_stats.move_speed_modifier *= 1.35;
+            for event in fight_events {
+                match event {
+                    BossFightEvent::PhaseChanged {
+                        phase, roar_sound, ..
+                    } => {
+                        let _ = roar_sound;
+                        emitters.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(phase_change_content(def, phase)),
+                            from_client: false,
+                        });
+                        outcome_bus.emit_now(Outcome::BossEvent {
+                            pos,
+                            kind: BossEventKind::PhaseChange {
+                                name: def.name.to_owned(),
+                                phase,
+                            },
+                        });
+                    }
+                    BossFightEvent::Enraged { roar_sound, .. } => {
+                        let _ = roar_sound;
+                        emitters.emit(ChatEvent {
+                            msg: ChatType::Meta.into_msg(Content::WithFallback(
+                                Box::new(Content::localized_with_args(
+                                    "hud-boss-enraged",
+                                    [("name", boss_name_content(def))],
+                                )),
+                                Box::new(Content::Plain(format!(
+                                    "{} is enraged!",
+                                    def.name
+                                ))),
+                            )),
+                            from_client: false,
+                        });
+                        outcome_bus.emit_now(Outcome::BossEvent {
+                            pos,
+                            kind: BossEventKind::Enraged {
+                                name: def.name.to_owned(),
+                            },
+                        });
+                    }
+                    _ => {},
                 }
-                emitters.emit(ChatEvent {
-                    msg: ChatType::Meta.into_msg(Content::WithFallback(
-                        Box::new(Content::localized_with_args(
-                            "hud-boss-enraged",
-                            [("name", boss_name_content(def))],
-                        )),
-                        Box::new(Content::Plain(format!(
-                            "{} is enraged!",
-                            def.name
-                        ))),
-                    )),
-                    from_client: false,
-                });
-                outcome_bus.emit_now(Outcome::BossEvent {
-                    pos,
-                    kind: BossEventKind::Enraged {
-                        name: def.name.to_owned(),
-                    },
-                });
             }
             let Some(runtime) = manager.bosses.get_mut(&uid) else {
                 continue;
@@ -813,11 +886,6 @@ impl<'a> System<'a> for Sys {
                 if let Some(agent) = agent_writes.get_mut(entity) {
                     agent.target = None;
                 }
-                runtime.melee_windup = None;
-                runtime.slam_windup = None;
-                runtime.ranged_windup = None;
-                runtime.nova_windup = None;
-                runtime.rain_windup = None;
                 let leash = arena_leash_radius(def.kind) as f32;
                 if (pos - runtime.anchor).xy().magnitude_squared() > leash * leash
                     && let Some(boss_pos) = positions.get_mut(entity)
@@ -888,16 +956,7 @@ impl<'a> System<'a> for Sys {
                 }
             }
 
-            let dist = pos.distance(target_pos);
-            let phase_multiplier = if runtime.phase_two {
-                second_phase_for(def.id).map_or(1.0, |phase| phase.damage_multiplier)
-            } else {
-                1.0
-            };
-            let damage = def.damage
-                * if runtime.enraged { 1.5 } else { 1.0 }
-                * phase_multiplier
-                * runtime.party_scale.max(1.0);
+            let party_scale = runtime.party_scale.max(1.0);
             let boss_uid = *uids.get(entity).unwrap_or(&uid);
             let by = Some(DamageContributor::Solo(boss_uid));
 
@@ -915,55 +974,95 @@ impl<'a> System<'a> for Sys {
                 });
             };
 
-            // Land telegraphed hits at the same deadline as the client marker.
-            if let Some((marker_pos, land_at)) = runtime.melee_windup
-                && now >= land_at
-            {
-                runtime.melee_windup = None;
-                for (player_entity, _, player_pos) in &players_now {
-                    if player_pos.distance_squared(marker_pos) <= 3.5 * 3.5 {
-                        hit(*player_entity, damage * 0.9, &mut emitters);
-                    }
+            // Advance the multi-phase fight: resolve a landed telegraphed hit
+            // or start the next wind-up by range and phase.
+            let target_positions: Vec<Vec3<f32>> =
+                players_now.iter().map(|(_, _, p)| *p).collect();
+            let mut line_of_sight = |from: Vec3<f32>, to: Vec3<f32>| -> bool {
+                let (distance, hit) = terrain
+                    .ray(from, to)
+                    .until(|block: &common::terrain::Block| block.is_solid())
+                    .cast();
+                match hit {
+                    Ok(Some(_)) => distance >= from.distance(to) - 1.0,
+                    _ => true,
                 }
-            }
-            if let Some((slam_pos, land_at)) = runtime.slam_windup
-                && now >= land_at
-            {
-                runtime.slam_windup = None;
-                for (player_entity, _, player_pos) in &players_now {
-                    if player_pos.distance_squared(slam_pos) <= 8.0 * 8.0 {
-                        hit(*player_entity, damage * 1.2, &mut emitters);
+            };
+            let fight_events =
+                runtime
+                    .fight
+                    .tick(now, pos, &target_positions, &mut line_of_sight);
+            for event in fight_events {
+                match event {
+                    BossFightEvent::Telegraph {
+                        name,
+                        sound,
+                        marker_visual,
+                        marker_shape,
+                        origin,
+                        marker,
+                        marker_end,
+                        volley_points,
+                        radius,
+                        windup_secs,
+                        land_at,
+                        ..
+                    } => {
+                        let _ = (marker_visual, windup_secs, land_at);
+                        // Visible ground warning(s) first, then the sound, so
+                        // the player can read and hear the wind-up.
+                        if !volley_points.is_empty() {
+                            for point in volley_points {
+                                outcome_bus.emit_now(Outcome::FirePillarIndicator {
+                                    pos: point,
+                                    radius,
+                                });
+                            }
+                        } else if matches!(marker_shape, BossMarkerShape::Lane) {
+                            outcome_bus.emit_now(Outcome::FirePillarIndicator {
+                                pos: (origin + marker) * 0.5,
+                                radius,
+                            });
+                            outcome_bus.emit_now(Outcome::FirePillarIndicator {
+                                pos: marker_end,
+                                radius,
+                            });
+                        } else {
+                            outcome_bus.emit_now(Outcome::FirePillarIndicator {
+                                pos: marker,
+                                radius,
+                            });
+                        }
+                        outcome_bus.emit_now(Outcome::RealmSpecialWindup {
+                            pos,
+                            name: format!("{}: {}", def.name, name),
+                            sound,
+                        });
                     }
-                }
-            }
-            if let Some((marker_pos, land_at)) = runtime.ranged_windup
-                && now >= land_at
-            {
-                runtime.ranged_windup = None;
-                for (player_entity, _, player_pos) in &players_now {
-                    if player_pos.distance_squared(marker_pos) <= 2.5 * 2.5 {
-                        hit(*player_entity, damage * 0.8, &mut emitters);
+                    BossFightEvent::AttackLanded {
+                        kind,
+                        name,
+                        marker,
+                        marker_end,
+                        radius,
+                        damage_multiplier,
+                        shockwave,
+                        hit_players,
+                        blocked_players,
+                        dodged,
+                    } => {
+                        let _ = (kind, name, marker_end, radius, blocked_players, dodged);
+                        let amount = def.damage * damage_multiplier * party_scale;
+                        for index in hit_players {
+                            if let Some((player_entity, _, _)) = players_now.get(index) {
+                                hit(*player_entity, amount, &mut emitters);
+                            }
+                        }
+                        if shockwave {
+                            outcome_bus.emit_now(Outcome::GroundSlam { pos: marker });
+                        }
                     }
-                }
-            }
-            if let Some((nova_pos, land_at)) = runtime.nova_windup
-                && now >= land_at
-            {
-                runtime.nova_windup = None;
-                for (player_entity, _, player_pos) in &players_now {
-                    if player_pos.distance_squared(nova_pos) <= 9.0 * 9.0 {
-                        hit(*player_entity, damage * 1.1, &mut emitters);
-                    }
-                }
-            }
-            if let Some((rain_pos, land_at)) = runtime.rain_windup
-                && now >= land_at
-            {
-                runtime.rain_windup = None;
-                for (player_entity, _, player_pos) in &players_now {
-                    if player_pos.distance_squared(rain_pos) <= 4.5 * 4.5 {
-                        hit(*player_entity, damage * 0.85, &mut emitters);
-                    }
+                    _ => {},
                 }
             }
 
@@ -991,80 +1090,6 @@ impl<'a> System<'a> for Sys {
                 }
             }
 
-            // Close hit: clear wind-up before the damage lands.
-            if def.attack_patterns.contains(&BossAttack::Melee)
-                && dist <= 3.5
-                && now >= runtime.melee_ready
-                && runtime.melee_windup.is_none()
-            {
-                runtime.melee_windup = Some((
-                    pos,
-                    now + boss_attack_windup_secs(BossAttack::Melee),
-                ));
-                runtime.melee_ready = now + 2.0;
-                outcome_bus.emit_now(Outcome::Whoosh { pos });
-            }
-            // Ranged hit: marker, wind-up, then damage.
-            if def.attack_patterns.contains(&BossAttack::Ranged)
-                && dist > 3.5
-                && dist <= 28.0
-                && now >= runtime.ranged_ready
-                && runtime.ranged_windup.is_none()
-            {
-                runtime.ranged_windup = Some((
-                    target_pos,
-                    now + boss_attack_windup_secs(BossAttack::Ranged),
-                ));
-                runtime.ranged_ready = now + 4.0;
-                outcome_bus.emit_now(Outcome::FirePillarIndicator {
-                    pos: target_pos,
-                    radius: 2.0,
-                });
-            }
-            // Area hit: warning mark on the ground, wind-up, then damage.
-            if def.attack_patterns.contains(&BossAttack::GroundSlam)
-                && dist <= 8.0
-                && now >= runtime.slam_ready
-                && runtime.slam_windup.is_none()
-            {
-                runtime.slam_windup = Some((
-                    pos,
-                    now + boss_attack_windup_secs(BossAttack::GroundSlam),
-                ));
-                runtime.slam_ready = now + 6.0;
-                outcome_bus.emit_now(Outcome::FirePillarIndicator { pos, radius: 8.0 });
-            }
-            let phase_attacks: &[BossAttack] = if runtime.phase_two {
-                second_phase_for(def.id).map_or(&[], |phase| phase.added_attacks)
-            } else {
-                &[]
-            };
-            if phase_attacks.contains(&BossAttack::VoidNova)
-                && dist <= 13.0
-                && now >= runtime.nova_ready
-                && runtime.nova_windup.is_none()
-            {
-                runtime.nova_windup = Some((
-                    pos,
-                    now + boss_attack_windup_secs(BossAttack::VoidNova),
-                ));
-                runtime.nova_ready = now + 8.0;
-                outcome_bus.emit_now(Outcome::FirePillarIndicator { pos, radius: 9.0 });
-            }
-            if phase_attacks.contains(&BossAttack::StarfallRain)
-                && now >= runtime.rain_ready
-                && runtime.rain_windup.is_none()
-            {
-                runtime.rain_windup = Some((
-                    target_pos,
-                    now + boss_attack_windup_secs(BossAttack::StarfallRain),
-                ));
-                runtime.rain_ready = now + 6.0;
-                outcome_bus.emit_now(Outcome::FirePillarIndicator {
-                    pos: target_pos,
-                    radius: 4.5,
-                });
-            }
         }
 
         // Native realm hazards: heat, freeze, drown, or shock damage over time

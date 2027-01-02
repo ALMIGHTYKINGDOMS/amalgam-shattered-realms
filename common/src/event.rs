@@ -392,7 +392,7 @@ pub struct CreateKingdomUnitSpawnEvent {
     pub owner: crate::uuid::Uuid,
 }
 
-/// Spawns a trade caravan NPC traveling between pact kingdoms.
+/// Spawns a trade caravan NPC traveling between pact kingdoms on a pact route.
 pub struct CreateKingdomCaravanEvent {
     pub pos: Pos,
     pub ori: Ori,

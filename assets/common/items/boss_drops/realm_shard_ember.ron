@@ -1,6 +1,6 @@
 ItemDef(
     legacy_name: "Ember Realm Shard",
-    legacy_description: "A warm shard torn from the Ashen Warden. Turn it in at Ashen Gate.",
+    legacy_description: "A warm shard torn from the Ashen Warden. Turn it in at Ashen Gate. A realm shard from a story boss. Use it on a complete portal frame for its realm.",
     kind: Ingredient(
         descriptor: "",
     ),

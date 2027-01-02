@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Windmill",
+    legacy_description: "A windmill. It mills grain into flour for the bakery.",
+    kind: Block((
+        block: (kind: Wood, data: (190, 180, 150)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

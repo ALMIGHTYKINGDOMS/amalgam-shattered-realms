@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Festival Grounds",
+    legacy_description: "Festival grounds. Hold a paid festival day for happiness and new settlers.",
+    kind: Block((
+        block: (kind: Earth, data: (200, 110, 150)),
+        require_replaceable_target: true,
+    )),
+    quality: Moderate,
+    tags: [],
+)

@@ -32,12 +32,10 @@ use vek::Vec3;
 
 use crate::client::Client;
 
-/// Find the enchantment stored on the first enchanted item in an inventory.
+/// Find the enchantment stored on the first equipped enchanted item.
 pub fn kingdom_enchantment_in_inventory(inventory: &Inventory) -> Option<String> {
     inventory
-        .slots()
-        .filter_map(|slot| slot.as_ref())
-        .chain(inventory.equipped_items())
+        .equipped_items()
         .find_map(|item| item.kingdom_enchantment().map(str::to_string))
 }
 
@@ -340,9 +338,33 @@ pub struct KingdomManager {
     pending_war_notices: Vec<WarNotice>,
     /// Last raid role actions per kingdom (mage casts, heals, guards).
     last_raid_roles: HashMap<Uuid, RoleRaidReport>,
+    /// Runtime game-time deadline for post-damage enchantment effects per player.
+    enchant_combat_until: HashMap<Uuid, f64>,
 }
 
 impl KingdomManager {
+    /// Record damage taken by a player so kingdom enchantments act in combat or shortly after.
+    pub fn note_enchant_combat(&mut self, player: Uuid, now: f64) {
+        self.enchant_combat_until.insert(player, now + 8.0);
+    }
+
+    /// Whether a player took damage recently enough for enchantments to act.
+    pub fn enchant_combat_active(&mut self, player: &Uuid, now: f64) -> bool {
+        match self.enchant_combat_until.get(player).copied() {
+            Some(until) if now <= until => true,
+            Some(_) => {
+                self.enchant_combat_until.remove(player);
+                false
+            },
+            None => false,
+        }
+    }
+
+    /// Clear the combat window for a dead or removed player.
+    pub fn clear_enchant_combat(&mut self, player: &Uuid) {
+        self.enchant_combat_until.remove(player);
+    }
+
     /// Load persisted kingdom data from `<data_dir>/kingdoms/state.ron`.
     /// Corrupt state files are kept aside so new state can be written safely.
     pub fn new(data_dir: &Path, config: KingdomConfig) -> Self {
@@ -378,6 +400,7 @@ impl KingdomManager {
             army_orders: HashMap::new(),
             pending_war_notices: Vec::new(),
             last_raid_roles: HashMap::new(),
+            enchant_combat_until: HashMap::new(),
         };
         if path.exists() {
             match fs::read_to_string(&path)
@@ -2544,7 +2567,7 @@ impl KingdomManager {
     /// Cancel an active build job and refund part of the coins and goods.
     pub fn cancel_build_job(&mut self, actor: Uuid, job_id: Uuid) -> Result<BuildCancelReport, ClaimError> {
         let config = self.config.clone();
-        let (kingdom_id, refund_coins, refund_goods) = {
+        let (kingdom_id, refund_coins, refund_goods, job_kind, job_pos) = {
             let kingdom = self.kingdom_of(actor).ok_or(ClaimError::NoKingdom)?;
             if !kingdom.can_build(actor) {
                 return Err(ClaimError::NotOwner);
@@ -2559,7 +2582,21 @@ impl KingdomManager {
                 kingdom.id,
                 job.paid_coins.saturating_mul(percent) / 100,
                 job.paid_goods.saturating_mul(percent) / 100,
+                job.kind,
+                job.pos,
             )
+        };
+        let restore_block = match job_kind {
+            BuildJobKind::NewBuilding(_) => Some(common::terrain::Block::empty()),
+            BuildJobKind::UpgradeBuilding(kind) => Some(
+                self.kingdom_by_id(kingdom_id)
+                    .and_then(|kingdom| kingdom.town_building_at(job_pos))
+                    .map_or_else(
+                        || kind.block_for_level(1),
+                        |building| kind.block_for_level(building.level),
+                    ),
+            ),
+            BuildJobKind::ExpandClaim => None,
         };
         let old = self
             .kingdom_by_id(kingdom_id)
@@ -2574,6 +2611,9 @@ impl KingdomManager {
                     .entry(config.build_goods_refund_item.clone())
                     .or_default();
                 *entry = entry.saturating_add(refund_goods);
+            }
+            if let Some(block) = restore_block {
+                kingdom.pending_world_blocks.push((job_pos, block));
             }
         }
         if let Err(error) = self.save() {
@@ -2819,6 +2859,8 @@ impl KingdomManager {
         let config = self.config.clone();
         let index = self.kingdoms.iter().position(|kingdom| {
             kingdom.contains_structure_at(pos)
+                || kingdom.town_buildings.iter().any(|building| building.pos == pos)
+                || kingdom.build_jobs.iter().any(|job| job.pos == pos)
         })?;
         let kingdom = &mut self.kingdoms[index];
         let kingdom_id = kingdom.id;
@@ -6499,7 +6541,6 @@ mod tests {
     fn enchanter_stores_ability_on_real_item_and_combat_effect_runs() {
         use common::comp::{
             Body, Energy, Health, HealthChange, Inventory,
-            inventory::slot::InvSlotId,
             object::Body as ObjectBody,
         };
         let dir = temp_data_dir();
@@ -6528,7 +6569,7 @@ mod tests {
         item.set_kingdom_enchantment(Some(report.ability.clone()));
         assert_eq!(item.kingdom_enchantment(), Some("Fire Ward"));
         let mut inventory = Inventory::with_empty();
-        *inventory.slot_mut(InvSlotId::new(0, 0)).unwrap() = Some(item);
+        inventory.try_equip(item).expect("starter sword equips");
         assert_eq!(
             kingdom_enchantment_in_inventory(&inventory).as_deref(),
             Some("Fire Ward")
@@ -6552,12 +6593,17 @@ mod tests {
             common::resources::Time(1.0),
         ));
         assert!(health.current() > before);
-        // Mana Surge restores energy for an enchanted item.
-        *inventory.slot_mut(InvSlotId::new(0, 0)).unwrap() = Some({
-            let mut item = common::comp::Item::new_from_asset_expect("common.items.weapons.sword_1h.starter");
-            item.set_kingdom_enchantment(Some("Mana Surge".to_string()));
-            item
-        });
+        // Mana Surge restores energy for an equipped enchanted item.
+        let mut inventory = Inventory::with_empty();
+        inventory
+            .try_equip({
+                let mut item = common::comp::Item::new_from_asset_expect(
+                    "common.items.weapons.sword_1h.starter",
+                );
+                item.set_kingdom_enchantment(Some("Mana Surge".to_string()));
+                item
+            })
+            .expect("starter sword equips");
         energy.change_by(-40.0);
         let before_energy = energy.current();
         assert!(apply_enchant_combat_tick(
