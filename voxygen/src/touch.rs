@@ -896,6 +896,47 @@ impl TouchOverlay {
                     color,
                 );
             }
+            // Live start-up step, elapsed time and progress bar. After 30 s the
+            // watchdog text says the app is still working on the slow step.
+            let (step, secs, over_30s) = crate::android::current_step_info();
+            if !step.is_empty() {
+                let line = if over_30s {
+                    format!("{} - STILL WORKING {} S", step.to_uppercase(), secs)
+                } else {
+                    format!("{} {} S", step.to_uppercase(), secs)
+                };
+                draw_label(
+                    &mut mesh,
+                    size,
+                    &line,
+                    Vec2::new(size.x * 0.5, size.y * 0.64),
+                    line_px * 0.72,
+                    if over_30s {
+                        Rgba::new(1.0, 0.72, 0.35, 0.98)
+                    } else {
+                        Rgba::new(0.80, 0.86, 0.95, 0.95)
+                    },
+                );
+            }
+            let pct = crate::android::loading_progress_get() as f32 / 100.0;
+            let bar_w = size.x * 0.62;
+            let bar_h = (size.y * 0.014).max(6.0);
+            let bar_x = (size.x - bar_w) * 0.5;
+            let bar_y = size.y * 0.80;
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(bar_x, bar_y),
+                Vec2::new(bar_w, bar_h),
+                Rgba::new(0.20, 0.24, 0.32, 0.95),
+            );
+            push_pixel_rect(
+                &mut mesh,
+                size,
+                Vec2::new(bar_x, bar_y),
+                Vec2::new(bar_w * pct.clamp(0.0, 1.0), bar_h),
+                Rgba::new(0.95, 0.80, 0.35, 0.98),
+            );
             let msg = if let Some(failed) = visual.checks.first_failed() {
                 format!("STARTUP FAILED: {failed} - NOT ENTERING WORLD")
             } else if visual.checks.all_ok() {

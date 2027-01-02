@@ -6,8 +6,168 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicU32, Ordering},
+    },
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
+
+/// Serialises writes to `startup.log` (main thread, heartbeat thread and the
+/// watchdog all append to the same file).
+static LOG_LOCK: Mutex<()> = Mutex::new(());
+static START_TIME: OnceLock<Instant> = OnceLock::new();
+
+/// The start-up step that is running now. The heartbeat thread reads it every
+/// second and the loading screen reads it every frame.
+struct CurrentStep {
+    name: String,
+    started: Instant,
+    last_watchdog: Instant,
+}
+static CURRENT_STEP: OnceLock<Mutex<Option<CurrentStep>>> = OnceLock::new();
+static HEARTBEAT_STARTED: OnceLock<()> = OnceLock::new();
+static LOADING_PROGRESS: AtomicU32 = AtomicU32::new(0);
+
+fn step_slot() -> &'static Mutex<Option<CurrentStep>> { CURRENT_STEP.get_or_init(|| Mutex::new(None)) }
+
+/// Seconds since the first start-up log line of this run.
+pub fn startup_elapsed() -> f32 {
+    START_TIME.get_or_init(Instant::now).elapsed().as_secs_f32()
+}
+
+fn append_line(msg: &str) {
+    let path = startup_log_path();
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let _guard = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(f, "[{secs}] {msg}");
+        let _ = f.sync_data();
+    }
+}
+
+/// Keep `startup.log` small: when it grows past 220 lines, keep the last 200.
+pub fn trim_startup_log(max_lines: usize) {
+    let path = startup_log_path();
+    let _guard = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(text) = fs::read_to_string(&path) else {
+        return;
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.len() <= max_lines + 20 {
+        return;
+    }
+    let keep = lines.len().saturating_sub(max_lines);
+    let mut out = lines[keep..].join("\n");
+    out.push('\n');
+    let _ = fs::write(&path, out);
+}
+
+/// Start the once-a-second heartbeat and watchdog thread.
+fn ensure_heartbeat() {
+    let _ = START_TIME.get_or_init(Instant::now);
+    if HEARTBEAT_STARTED.set(()).is_err() {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("startup-heartbeat".into())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                heartbeat_tick();
+            }
+        });
+    if spawned.is_err() {
+        // Allow a later call to try again.
+        let _ = HEARTBEAT_STARTED; // keep the OnceLock simple: a failed spawn just disables it
+    }
+}
+
+fn heartbeat_tick() {
+    let mut watchdog_line = None;
+    let mut hb_line = None;
+    {
+        let mut slot = step_slot().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(step) = slot.as_mut() {
+            let elapsed = step.started.elapsed();
+            hb_line = Some(format!(
+                "heartbeat: {} elapsed {} s",
+                step.name,
+                elapsed.as_secs()
+            ));
+            // Hard watchdog: any step over 30 seconds is logged, and logged
+            // again every 30 seconds while it is still running. The loading
+            // screen reads the same state and shows "still working".
+            if elapsed.as_secs() >= 30 && step.last_watchdog.elapsed().as_secs() >= 30 {
+                step.last_watchdog = Instant::now();
+                watchdog_line = Some(format!(
+                    "WATCHDOG: step '{}' has run {} s and is still working",
+                    step.name,
+                    elapsed.as_secs()
+                ));
+            }
+        }
+    }
+    if let Some(line) = hb_line {
+        append_line(&line);
+    }
+    if let Some(line) = watchdog_line {
+        append_line(&line);
+        eprintln!("[amalgam] {line}");
+    }
+    trim_startup_log(200);
+}
+
+/// Name, elapsed seconds and "over 30 s" flag of the running start-up step.
+pub fn current_step_info() -> (String, u64, bool) {
+    let slot = step_slot().lock().unwrap_or_else(|e| e.into_inner());
+    match slot.as_ref() {
+        Some(step) => {
+            let secs = step.started.elapsed().as_secs();
+            (step.name.clone(), secs, secs >= 30)
+        }
+        None => (String::new(), 0, false),
+    }
+}
+
+/// Mark a start-up step as running. Logs `STEP begin: <name>` before it starts
+/// and starts the heartbeat/watchdog for it.
+pub fn step_begin(name: &str) -> Instant {
+    let now = Instant::now();
+    ensure_heartbeat();
+    append_line(&format!("STEP begin: {name}"));
+    eprintln!("[amalgam] STEP begin: {name}");
+    *step_slot().lock().unwrap_or_else(|e| e.into_inner()) = Some(CurrentStep {
+        name: name.to_owned(),
+        started: now,
+        last_watchdog: now,
+    });
+    now
+}
+
+/// Log how long a start-up step took: `STEP done: <name> in N ms`.
+pub fn step_end(name: &str, started: Instant) {
+    let ms = started.elapsed().as_millis();
+    append_line(&format!("STEP done: {name} in {ms} ms"));
+    eprintln!("[amalgam] STEP done: {name} in {ms} ms");
+    let mut slot = step_slot().lock().unwrap_or_else(|e| e.into_inner());
+    if slot.as_ref().is_some_and(|s| s.name == name) {
+        *slot = None;
+    }
+}
+
+/// Progress shown on the loading screen (0..=100).
+pub fn loading_progress(percent: u8) {
+    LOADING_PROGRESS.store(percent.min(100) as u32, Ordering::Relaxed);
+}
+
+pub fn loading_progress_get() -> u8 { LOADING_PROGRESS.load(Ordering::Relaxed) as u8 }
 
 /// Folder for logs and crash files: app-private `<userdata>/amalgam`.
 pub fn log_dir() -> PathBuf { common_base::userdata_dir().join("amalgam") }
@@ -21,18 +181,8 @@ pub fn crash_pending_path() -> PathBuf { log_dir().join("crash-pending.txt") }
 /// Append one line to the startup log and flush it to disk at once, so the
 /// last line survives a crash or a system kill.
 pub fn startup_log(msg: &str) {
-    let path = startup_log_path();
-    if let Some(dir) = path.parent() {
-        let _ = fs::create_dir_all(dir);
-    }
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = writeln!(f, "[{secs}] {msg}");
-        let _ = f.sync_data();
-    }
+    ensure_heartbeat();
+    append_line(msg);
     eprintln!("[amalgam] {msg}");
 }
 

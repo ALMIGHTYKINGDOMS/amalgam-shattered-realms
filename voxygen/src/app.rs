@@ -127,6 +127,8 @@ fn prepare_and_run(args: cli::Args, event_loop: winit::event_loop::EventLoop<()>
     use tokio::runtime::Builder;
 
     let cores = num_cpus::get();
+    #[cfg(target_os = "android")]
+    crate::android::startup_log("startup: build tokio runtime");
     let tokio_runtime = Arc::new(
         Builder::new_multi_thread()
             .enable_all()
@@ -152,6 +154,10 @@ fn prepare_and_run(args: cli::Args, event_loop: winit::event_loop::EventLoop<()>
         voxygen_egui::init();
     }
 
+    #[cfg(target_os = "android")]
+    crate::android::startup_log(
+        "startup: event loop built; waiting for Android resume (window is created on resume)",
+    );
     let mut app = run::App::new(args, config_dir, userdata_dir, tokio_runtime);
     event_loop
         .run_app(&mut app)

@@ -246,17 +246,22 @@ impl OverworldTexturePack {
             if !seen.insert(&layer.id) {
                 return Err(format!("Duplicate overworld layer id '{}'", layer.id));
             }
+            // Only check that the map ids are present here. Do NOT load or
+            // decode the images in validation: the overworld library has 268
+            // layers (804 images) and decoding all of them here doubled the
+            // start-up work on phones. The atlas builder loads each map once
+            // and reports any missing map by name.
             for (label, id) in [
                 ("albedo", &layer.albedo),
                 ("normal", &layer.normal),
                 ("roughness", &layer.roughness),
             ] {
-                assets::Image::load(id).map_err(|err| {
-                    format!(
-                        "Overworld layer '{}' {label} map '{}' is missing: {err}",
-                        layer.id, id
-                    )
-                })?;
+                if id.trim().is_empty() {
+                    return Err(format!(
+                        "Overworld layer '{}' {label} map id is empty",
+                        layer.id
+                    ));
+                }
             }
         }
         if self.block_types.is_empty() {
@@ -308,55 +313,86 @@ pub fn build_overworld_atlas_images(
     let slot = tile + pad * 2;
     let width = pack.columns * slot;
     let height = pack.rows * slot;
+    let slot_usize = slot as usize;
+
+    // Decode and pad one layer map into a slot-sized RGBA tile. The decoded
+    // source image is dropped straight away (load_owned does not keep it in
+    // the global asset cache), so peak memory stays low.
+    // kind: 0 = albedo (keep alpha), 1 = normal (alpha 255), 2 = roughness
+    // (copy red into RGB, alpha 255), matching the old atlas contents.
+    let load_tile = |asset_id: &str, kind: u8, label: &str, layer_id: &str| -> Result<Vec<u8>, String> {
+        let img = assets::Image::load_owned(asset_id)
+            .map_err(|err| format!("Could not load overworld {label} '{asset_id}': {err}"))?
+            .to_image();
+        if img.width() == 0 || img.height() == 0 {
+            return Err(format!("Overworld layer '{layer_id}' {label} is empty"));
+        }
+        let resized;
+        let src: &image::RgbaImage = if img.width() != tile || img.height() != tile {
+            // Triangle is several times faster than CatmullRom on phone CPUs;
+            // the atlas tile is a downscale so the difference is small.
+            resized = image::imageops::resize(
+                &img.to_rgba8(),
+                tile,
+                tile,
+                image::imageops::FilterType::Triangle,
+            );
+            &resized
+        } else {
+            // to_rgba8 allocates; bind it so it lives long enough.
+            resized = img.to_rgba8();
+            &resized
+        };
+        let raw = src.as_raw();
+        let tile_usize = tile as usize;
+        let mut padded = vec![0u8; slot_usize * slot_usize * 4];
+        for y in 0..slot_usize {
+            let sy = ((y as i32 - pad as i32).rem_euclid(tile as i32)) as usize;
+            for x in 0..slot_usize {
+                let sx = ((x as i32 - pad as i32).rem_euclid(tile as i32)) as usize;
+                let s = (sy * tile_usize + sx) * 4;
+                let d = (y * slot_usize + x) * 4;
+                let px = &raw[s..s + 4];
+                padded[d..d + 4].copy_from_slice(&match kind {
+                    0 => [px[0], px[1], px[2], px[3]],
+                    1 => [px[0], px[1], px[2], 255],
+                    _ => [px[0], px[0], px[0], 255],
+                });
+            }
+        }
+        Ok(padded)
+    };
+
+    // Build all layers in parallel on every available CPU core.
+    use rayon::prelude::*;
+    let tiles: Result<Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>, String> = pack
+        .layers
+        .par_iter()
+        .map(|layer| {
+            let albedo = load_tile(&layer.albedo, 0, "albedo", &layer.id)?;
+            let normal = load_tile(&layer.normal, 1, "normal", &layer.id)?;
+            let roughness = load_tile(&layer.roughness, 2, "roughness", &layer.id)?;
+            Ok((albedo, normal, roughness))
+        })
+        .collect();
+    let tiles = tiles?;
+
     let mut albedo = image::RgbaImage::new(width, height);
     let mut normal = image::RgbaImage::new(width, height);
     let mut roughness = image::RgbaImage::new(width, height);
-
-    for (i, layer) in pack.layers.iter().enumerate() {
+    let row_bytes = slot_usize * 4;
+    let width_usize = width as usize;
+    for (i, (a, n, r)) in tiles.iter().enumerate() {
         let col = (i as u32) % pack.columns;
         let row = (i as u32) / pack.columns;
-        let load = |asset_id: &str, label: &str| -> Result<image::RgbaImage, String> {
-            let img = assets::Image::load(asset_id)
-                .map_err(|err| format!("Could not load overworld {label} '{asset_id}': {err}"))?
-                .read()
-                .to_image()
-                .to_rgba8();
-            // The library manifest mixes 512px legacy layers with 32px new
-            // layers; resize every source to the atlas tile size.
-            if img.width() == 0 || img.height() == 0 {
-                return Err(format!(
-                    "Overworld layer '{}' {label} is empty",
-                    layer.id
-                ));
-            }
-            if img.width() != tile || img.height() != tile {
-                Ok(image::imageops::resize(
-                    &img,
-                    tile,
-                    tile,
-                    image::imageops::FilterType::CatmullRom,
-                ))
-            } else {
-                Ok(img)
-            }
-        };
-        let src_albedo = load(&layer.albedo, "albedo")?;
-        let src_normal = load(&layer.normal, "normal")?;
-        let src_roughness = load(&layer.roughness, "roughness")?;
-        let ox = col * slot;
-        let oy = row * slot;
-        for y in 0..slot {
-            // Wrapped source row in 0..tile.
-            let sy = (y as i32 - pad as i32).rem_euclid(tile as i32) as u32;
-            for x in 0..slot {
-                let sx = (x as i32 - pad as i32).rem_euclid(tile as i32) as u32;
-                // Albedo keeps alpha so cutout layers (leaf clusters) work.
-                albedo.put_pixel(ox + x, oy + y, *src_albedo.get_pixel(sx, sy));
-                let n = src_normal.get_pixel(sx, sy);
-                normal.put_pixel(ox + x, oy + y, image::Rgba([n[0], n[1], n[2], 255]));
-                let r = src_roughness.get_pixel(sx, sy)[0];
-                roughness.put_pixel(ox + x, oy + y, image::Rgba([r, r, r, 255]));
-            }
+        let ox = (col * slot) as usize;
+        let oy = (row * slot) as usize;
+        for y in 0..slot_usize {
+            let dst = ((oy + y) * width_usize + ox) * 4;
+            let src = y * row_bytes;
+            albedo.as_mut()[dst..dst + row_bytes].copy_from_slice(&a[src..src + row_bytes]);
+            normal.as_mut()[dst..dst + row_bytes].copy_from_slice(&n[src..src + row_bytes]);
+            roughness.as_mut()[dst..dst + row_bytes].copy_from_slice(&r[src..src + row_bytes]);
         }
     }
 

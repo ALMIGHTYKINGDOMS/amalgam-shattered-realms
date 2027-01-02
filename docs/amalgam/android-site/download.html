@@ -53,16 +53,16 @@
 
     <!-- Unlocked after a paid record -->
     <article id="unlocked" class="card download-card hidden" style="margin-bottom:24px">
-      <span class="chip"><i></i>Android 0.1.1 · build s4</span>
+      <span class="chip"><i></i>Android 0.1.1 · build s5</span>
       <h2 id="unlockedTitle">You own Amalgam</h2>
       <p class="tagline">Your account has a paid purchase. Download the APK below.</p>
-      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s4/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
+      <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s5/app-release.apk" rel="noopener">Download APK (522 MiB)</a>
       <dl class="facts">
-        <dt>Version</dt><dd>0.1.1 (build s4)</dd>
-        <dt>Size</dt><dd>522 MiB (547,535,278 bytes)</dd>
+        <dt>Version</dt><dd>0.1.1 (build s5)</dd>
+        <dt>Size</dt><dd>522 MiB (547,535,282 bytes)</dd>
         <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
         <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
-        <dt>File check</dt><dd>sha256<span class="hash">26fbd2f33b925820eeed78f2c8d125217997a2e23b52f8594b121550e0154ecf</span></dd>
+        <dt>File check</dt><dd>sha256<span class="hash">2b979a36b069228a42ead5c00a4b65a7ee890aa180c01a5fd9a6b27f009d0fde</span></dd>
       </dl>
       <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
     </article>
@@ -81,6 +81,10 @@
   <article class="card" style="margin-top:32px">
     <h2 class="changes-title">What changed in this build</h2>
     <ul class="changes">
+      <li><strong>Start-up hang fix.</strong> The block texture atlas was built one layer at a time and decoded every texture twice before the first frame. It now decodes each map once, on all CPU cores, in the background, while the loading screen stays visible and moving.</li>
+      <li><strong>Live loading screen.</strong> A small loading screen with a spinner, the current step name, a timer and a progress bar draws as soon as the graphics device exists. It never goes black. After 30 seconds it adds "STILL WORKING".</li>
+      <li><strong>Start-up log and heartbeat.</strong> Every start-up step is logged with begin, end and time taken. A heartbeat writes the running step every second, and the log keeps only the last 200 lines. The last line of <em>files/userdata/amalgam/startup.log</em> says where start-up stopped.</li>
+      <li><strong>Faster graphics fallback.</strong> OpenGL ES is tried first. Vulkan is tried only if that fails, with a 20 second limit per attempt. Big world shader compilation waits 3 seconds so the first screen appears before it starts.</li>
       <li><strong>Phone HUD.</strong> Health, stamina and XP bars, a compass strip, a minimap panel and a crosshair sit inside the safe area. New SNEAK and DROP buttons join the thumb controls; long press to break and tap to place still work.</li>
       <li><strong>Quality tiers.</strong> Low, Medium and High chosen from the phone's RAM, cores and GPU on first start. Change the tier in Settings, then Phone. Low lowers view distance, shadows, water, effects and the frame cap. A small tier and FPS readout sits in the corner and can be turned off there too.</li>
       <li><strong>Startup checks.</strong> The loading screen lists Settings, Graphics, Assets and Save folder as OK or FAILED and does not enter the world if one fails.</li>

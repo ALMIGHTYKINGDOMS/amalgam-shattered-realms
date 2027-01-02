@@ -16,6 +16,8 @@ pub mod app;
 pub mod android;
 #[cfg(target_os = "android")]
 pub mod touch;
+#[cfg(target_os = "android")]
+pub mod early_loading;
 pub mod audio;
 pub mod device_report;
 pub mod hud_layout;

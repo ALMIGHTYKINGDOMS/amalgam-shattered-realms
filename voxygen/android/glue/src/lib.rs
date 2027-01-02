@@ -9,6 +9,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Component, Path, PathBuf},
+    time::Instant,
 };
 use winit::platform::android::activity::AndroidApp;
 
@@ -184,8 +185,9 @@ fn safe_relative_path(name: &str) -> Option<PathBuf> {
 }
 
 /// Extract every file of the asset zip into `dest_dir`.
-fn extract_zip<R: Read + Seek>(reader: &mut R, dest_dir: &Path) -> io::Result<()> {
+fn extract_zip<R: Read + Seek>(reader: &mut R, dest_dir: &Path, files_dir: &Path) -> io::Result<()> {
     let (central_offset, entry_count) = find_eocd(reader)?;
+    let mut last_progress = Instant::now();
 
     // Read the whole central directory (small compared to the assets).
     reader.seek(SeekFrom::Start(central_offset))?;
@@ -212,6 +214,21 @@ fn extract_zip<R: Read + Seek>(reader: &mut R, dest_dir: &Path) -> io::Result<()
         let mut skip = vec![0u8; extra_len + comment_len];
         reader.read_exact(&mut skip)?;
         let name = String::from_utf8_lossy(&name_bytes).replace('\\', "/");
+
+        // Progress heartbeat during the first-run extraction, so the startup
+        // log shows the app is working and not hung.
+        if extracted_files % 100 == 0 || last_progress.elapsed().as_secs() >= 1 {
+            last_progress = Instant::now();
+            boot_log(
+                files_dir,
+                &format!(
+                    "extracting assets: {}/{} files ({}%)",
+                    extracted_files,
+                    entry_count,
+                    (extracted_files * 100).checked_div(entry_count).unwrap_or(0)
+                ),
+            );
+        }
 
         let Some(relative) = safe_relative_path(&name) else {
             continue;
@@ -307,7 +324,8 @@ fn ensure_assets(app: &AndroidApp, files_dir: &Path, assets_dir: &Path) -> Resul
         fs::remove_dir_all(assets_dir).map_err(|err| format!("cannot clear old assets: {err}"))?;
     }
     fs::create_dir_all(assets_dir).map_err(|err| format!("cannot create assets dir: {err}"))?;
-    extract_zip(&mut asset, assets_dir).map_err(|err| format!("asset extraction failed: {err}"))?;
+    extract_zip(&mut asset, assets_dir, files_dir)
+        .map_err(|err| format!("asset extraction failed: {err}"))?;
     fs::write(&marker_path, archive_key).map_err(|err| format!("cannot write marker: {err}"))?;
     boot_log(files_dir, "assets extraction finished");
     Ok(())
@@ -328,7 +346,13 @@ pub extern "Rust" fn android_main(app: AndroidApp) {
     common_base::set_userdata_dir(userdata_dir);
 
     let assets_dir = files_dir.join("assets");
-    match ensure_assets(&app, &files_dir, &assets_dir) {
+    let extract_start = Instant::now();
+    let extract_result = ensure_assets(&app, &files_dir, &assets_dir);
+    boot_log(
+        &files_dir,
+        &format!("asset setup step took {} ms", extract_start.elapsed().as_millis()),
+    );
+    match extract_result {
         Ok(()) => {
             // Tell the engine where the extracted assets live.
             common::assets::set_assets_path(assets_dir);

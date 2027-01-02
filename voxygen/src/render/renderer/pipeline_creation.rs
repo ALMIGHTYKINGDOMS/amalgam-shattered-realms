@@ -965,7 +965,11 @@ pub(super) fn initial_create_pipelines(
     prof_span!(_guard, "initial_create_pipelines");
 
     // Process shaders into modules
+    #[cfg(target_os = "android")]
+    let t_modules = crate::android::step_begin("graphics: translate shader modules");
     let shader_modules = ShaderModules::new(&device, &shaders, &pipeline_modes, has_shadow_views)?;
+    #[cfg(target_os = "android")]
+    crate::android::step_end("graphics: translate shader modules", t_modules);
 
     let is_opengl = matches!(backend, wgpu::Backend::Gl);
     // Create threadpool for parallel portion
@@ -991,6 +995,8 @@ pub(super) fn initial_create_pipelines(
     // Create interface pipelines while blocking the main thread
     // Note: we use a throwaway Progress tracker here since we don't need to track
     // the progress
+    #[cfg(target_os = "android")]
+    let t_iface = crate::android::step_begin("graphics: link ui / blit pipelines");
     let interface_pipelines = {
         let dummy_progress = Progress::new();
         let mut tasks = ParallelTasks::new(&dummy_progress);
@@ -998,6 +1004,8 @@ pub(super) fn initial_create_pipelines(
         tasks.run(needs, &pool);
         interface_pipelines()
     };
+    #[cfg(target_os = "android")]
+    crate::android::step_end("graphics: link ui / blit pipelines", t_iface);
 
     let pool = Arc::new(pool);
     let send_pool = Arc::clone(&pool);
@@ -1010,6 +1018,17 @@ pub(super) fn initial_create_pipelines(
     };
     // Start background compilation
     pool.spawn(move || {
+        #[cfg(target_os = "android")]
+        {
+            // Let the first menu/loading frames reach the screen before the big
+            // pipeline batch starts on the GL driver thread. On GLES all pipeline
+            // creation shares the GL context lock with frame drawing, so a
+            // compile storm started too early would hold up the first frame.
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            crate::android::startup_log("gfx: background ingame pipeline compile started");
+        }
+        #[cfg(target_os = "android")]
+        let bg_start = std::time::Instant::now();
         let pool = &*send_pool;
 
         let needs = PipelineNeeds {
@@ -1028,6 +1047,11 @@ pub(super) fn initial_create_pipelines(
             pipelines()
         };
 
+        #[cfg(target_os = "android")]
+        crate::android::startup_log(&format!(
+            "gfx: background ingame pipeline compile finished in {} ms",
+            bg_start.elapsed().as_millis()
+        ));
         pipeline_send.send(pipelines).expect("Channel disconnected");
     });
 

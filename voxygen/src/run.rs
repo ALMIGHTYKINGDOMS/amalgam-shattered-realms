@@ -26,6 +26,27 @@ use winit::{
     window::WindowId,
 };
 
+fn st_begin(name: &str) -> std::time::Instant {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::step_begin(name)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = name;
+        std::time::Instant::now()
+    }
+}
+
+fn st_end(name: &str, started: std::time::Instant) {
+    #[cfg(target_os = "android")]
+    crate::android::step_end(name, started);
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (name, started);
+    }
+}
+
 /// Running game state. Dropped on Android suspend (the render surface must be
 /// released) and recreated on resume.
 struct Running {
@@ -36,6 +57,9 @@ struct Running {
     // reported every other cycle of the event loop.
     // See: https://github.com/rust-windowing/winit/issues/1418
     polled_twice: bool,
+    /// Frames presented since the game state was created (Android loading
+    /// screen is dismissed after the first menu frames).
+    startup_frames: u32,
 }
 
 /// The winit application handler shared by desktop and Android.
@@ -96,14 +120,18 @@ impl App {
         crate::android::startup_log("voxygen create_running: loading settings");
 
         // Load the settings
+        let t_settings = st_begin("startup: load settings");
         let mut settings = Settings::load(&self.config_dir);
         settings.display_warnings();
+        st_end("startup: load settings", t_settings);
         #[cfg(target_os = "android")]
         crate::android::startup_log("settings loaded; creating window and graphics");
 
         // Device report: model, Android version, RAM, cores, GPU and quality.
         // It goes to the log and to <userdata>/amalgam/device-report.txt.
+        let t_device = st_begin("startup: detect device");
         let device_report = crate::device_report::DeviceReport::detect();
+        st_end("startup: detect device", t_device);
         #[cfg(target_os = "android")]
         if !settings.graphics.quality_chosen {
             let quality = device_report.recommended_quality();
@@ -124,6 +152,7 @@ impl App {
         );
 
         // Setup audio
+        let t_audio = st_begin("startup: start audio");
         let mut audio = match settings.audio.output {
             AudioOutput::Off => AudioFrontend::no_audio(),
             AudioOutput::Automatic => AudioFrontend::new(
@@ -145,10 +174,14 @@ impl App {
         audio.set_mob_volume(settings.audio.mob_volume.get_checked());
         audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
         audio.set_music_spacing(settings.audio.music_spacing);
+        st_end("startup: start audio", t_audio);
 
         // Load the profile.
+        let t_profile = st_begin("startup: load profile");
         let profile = Profile::load(&self.config_dir);
+        st_end("startup: load profile", t_profile);
 
+        let t_i18n = st_begin("startup: load language");
         let mut i18n = LocalizationHandle::load(&settings.language.selected_language)
             .unwrap_or_else(|error| {
                 let selected_language = &settings.language.selected_language;
@@ -162,9 +195,11 @@ impl App {
                 LocalizationHandle::load_expect(&settings.language.selected_language)
             });
         i18n.set_english_fallback(settings.language.use_english_fallback);
+        st_end("startup: load language", t_i18n);
 
         // Create window (and GPU surface)
         use crate::{error::Error, render::RenderError};
+        let t_window = st_begin("startup: create window and renderer");
         let mut window = match Window::new(event_loop, &settings, &self.tokio_runtime) {
             Ok(ok) => ok,
             #[cfg(target_os = "android")]
@@ -202,9 +237,14 @@ impl App {
             #[cfg(not(target_os = "android"))]
             Err(error) => panic!("Failed to create window!: {:?}", error),
         };
+        st_end("startup: create window and renderer", t_window);
         #[cfg(target_os = "android")]
         {
             crate::android::startup_log("window and graphics device created");
+            // Show the live loading screen from the very first frame until the
+            // main menu has drawn.
+            window.set_touch_splash(true);
+            crate::android::loading_progress(94);
             // Start-up readiness checks: settings, graphics, assets, save folder.
             let assets_ok = self
                 .userdata_dir
@@ -256,9 +296,11 @@ impl App {
             }
         }
 
+        let t_sprite = st_begin("startup: prepare sprite context");
         let clipboard = ui::ice::Clipboard::connect(window.window());
 
         let lazy_init = SpriteRenderContext::new(window.renderer_mut());
+        st_end("startup: prepare sprite context", t_sprite);
 
         #[cfg(feature = "egui-ui")]
         let egui_state = crate::ui::egui::EguiState::new(&window);
@@ -307,20 +349,30 @@ impl App {
             global_state,
             states: Vec::new(),
             polled_twice: false,
+            startup_frames: 0,
         };
 
         #[cfg(target_os = "android")]
-        if self.resume_singleplayer {
-            running.global_state.android_resume_pending = true;
+        {
+            // Always show the live loading screen from the first frame until the
+            // main menu has drawn, so start-up never shows a black screen.
             running.global_state.window.set_touch_splash(true);
-            info!("Resuming singleplayer world after suspend");
+            if self.resume_singleplayer {
+                running.global_state.android_resume_pending = true;
+                info!("Resuming singleplayer world after suspend");
+            }
         }
 
         // Set up the initial play state.
+        let t_menu = st_begin("startup: create main menu");
         let initial_state: Box<dyn PlayState> =
             Box::new(MainMenuState::new(&mut running.global_state));
+        st_end("startup: create main menu", t_menu);
         #[cfg(target_os = "android")]
-        crate::android::startup_log("menu reached");
+        {
+            crate::android::loading_progress(100);
+            crate::android::startup_log("menu reached");
+        }
         running.states.push(initial_state);
         if let Some(current_state) = running.states.last_mut() {
             current_state.enter(&mut running.global_state, Direction::Forwards);
@@ -539,8 +591,11 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
     let Running {
         global_state,
         states,
+        startup_frames,
         ..
     } = running;
+    #[cfg(not(target_os = "android"))]
+    let _ = &startup_frames;
 
     // Screenshot / Fullscreen toggle
     global_state
@@ -630,25 +685,54 @@ fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoo
         #[cfg(feature = "egui-ui")]
         let mut platform_output = None;
 
-        // Render the screen using the global renderer
-        if let Some(mut drawer) = global_state
+        // Render the screen using the global renderer. On Android a failed frame
+        // must not panic or blank the screen: log it, keep the last presented
+        // frame, and try again next frame.
+        let mut frame_drawn = false;
+        match global_state
             .window
             .renderer_mut()
             .start_recording_frame(last.globals_bind_group())
-            .expect("Unrecoverable render error when starting a new frame!")
         {
-            if global_state.clear_shadows_next_frame {
-                drawer.clear_shadows();
-            }
+            Ok(Some(mut drawer)) => {
+                if global_state.clear_shadows_next_frame {
+                    drawer.clear_shadows();
+                }
 
-            last.render(&mut drawer, &global_state.settings);
+                last.render(&mut drawer, &global_state.settings);
 
-            #[cfg(feature = "egui-ui")]
-            if last.egui_enabled() && global_state.settings.interface.egui_enabled() {
-                platform_output =
-                    Some(drawer.draw_egui(&mut global_state.egui_state.winit_state, scale_factor));
+                #[cfg(feature = "egui-ui")]
+                if last.egui_enabled() && global_state.settings.interface.egui_enabled() {
+                    platform_output =
+                        Some(drawer.draw_egui(&mut global_state.egui_state.winit_state, scale_factor));
+                }
+                frame_drawn = true;
+            },
+            Ok(None) => {},
+            Err(err) => {
+                #[cfg(target_os = "android")]
+                if *startup_frames < 5 || *startup_frames % 600 == 0 {
+                    crate::android::startup_log(&format!(
+                        "frame error (frame skipped, last frame stays): {err:?}"
+                    ));
+                }
+            },
+        }
+        #[cfg(target_os = "android")]
+        if frame_drawn {
+            *startup_frames += 1;
+            if *startup_frames == 1 {
+                crate::android::startup_log("first frame presented");
             }
-        };
+            if *startup_frames >= 2
+                && !global_state.android_resume_pending
+                && global_state.window.touch_visual().splash
+            {
+                global_state.window.set_touch_splash(false);
+            }
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = frame_drawn;
 
         #[cfg(feature = "egui-ui")]
         if let Some(output) = platform_output {

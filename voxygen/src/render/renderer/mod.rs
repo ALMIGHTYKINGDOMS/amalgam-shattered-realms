@@ -134,6 +134,81 @@ enum State {
 /// rendering subsystem and contains any state necessary to interact with the
 /// GPU, along with pipeline state objects (PSOs) needed to renderer different
 /// kinds of models to the screen.
+/// Start/end a start-up step. On Android this writes `STEP begin/done` lines
+/// to startup.log and feeds the heartbeat/watchdog; elsewhere it is a no-op
+/// timer.
+fn st_begin(name: &str) -> std::time::Instant {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::step_begin(name)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = name;
+        std::time::Instant::now()
+    }
+}
+
+fn st_end(name: &str, started: std::time::Instant) {
+    #[cfg(target_os = "android")]
+    crate::android::step_end(name, started);
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (name, started);
+    }
+}
+
+/// Draw one frame on the tiny early loading screen (Android only). Never
+/// panics: if drawing fails the last presented frame stays on screen.
+#[cfg(target_os = "android")]
+fn early_draw(
+    early: &mut Option<crate::early_loading::EarlyScreen<'_>>,
+    step: &str,
+    progress: Option<f32>,
+) {
+    if let Some(screen) = early.as_mut() {
+        let (_, secs, over) = crate::android::current_step_info();
+        let phase = crate::android::startup_elapsed() * 2.5;
+        screen.draw(step, secs, over, progress, phase);
+    }
+}
+
+/// Run one graphics backend attempt on a worker thread with a hard time
+/// limit. Used for Vulkan: a hung driver cannot block start-up, because after
+/// the limit we stop waiting and fall back to OpenGL ES. The worker thread is
+/// left detached if it times out.
+#[cfg(target_os = "android")]
+fn try_with_timeout<F>(
+    timeout: std::time::Duration,
+    f: F,
+) -> Result<Result<Renderer, RenderError>, ()>
+where
+    F: FnOnce() -> Result<Renderer, RenderError> + Send + 'static,
+{
+    let (tx, rx) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("vulkan-attempt".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+            let _ = tx.send(result);
+        });
+    if spawned.is_err() {
+        return Ok(Err(RenderError::CustomError(
+            "could not start Vulkan attempt thread".into(),
+        )));
+    }
+    match rx.recv_timeout(timeout) {
+        Ok(Ok(result)) => Ok(result),
+        Ok(Err(_)) => Ok(Err(RenderError::CustomError(
+            "Vulkan backend panicked during startup".into(),
+        ))),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(()),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Err(RenderError::CustomError(
+            "Vulkan attempt ended without a result".into(),
+        ))),
+    }
+}
+
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -223,47 +298,66 @@ impl Renderer {
             safe.bloom = BloomMode::Off;
             safe.point_glow = 0.0;
             safe.upscale_mode = UpscaleMode { factor: 0.5 };
-            let attempts: [(&str, &RenderMode); 4] = [
-                ("gl", &mode),
-                ("vulkan", &mode),
-                ("gl", &safe),
-                ("vulkan", &safe),
-            ];
+            // OpenGL ES first (works on every Adreno 600 driver): try the
+            // settings mode, then the lowest mode.
             let mut last_err = None;
-            for (backend, attempt_mode) in attempts {
-                crate::android::startup_log(&format!(
-                    "graphics: trying {backend} backend (mode {})",
-                    if std::ptr::eq(attempt_mode, &mode) {
-                        "settings"
-                    } else {
-                        "lowest"
-                    }
-                ));
+            for (attempt_mode, label) in [(&mode, "settings"), (&safe, "lowest")] {
+                crate::android::startup_log(&format!("graphics: trying gl backend (mode {label})"));
+                let t = crate::android::step_begin("graphics: opengl es start attempt");
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    Self::new_inner(
-                        Arc::clone(&window),
-                        attempt_mode.clone(),
-                        runtime,
-                        Some(backend),
-                    )
+                    Self::new_inner(Arc::clone(&window), attempt_mode.clone(), runtime, Some("gl"))
                 }));
+                crate::android::step_end("graphics: opengl es start attempt", t);
                 match result {
                     Ok(Ok(renderer)) => {
-                        crate::android::startup_log(&format!(
-                            "graphics: started with {backend} backend"
-                        ));
+                        crate::android::startup_log("graphics: started with gl backend");
+                        return Ok(renderer);
+                    },
+                    Ok(Err(err)) => {
+                        crate::android::startup_log(&format!("graphics: gl backend failed: {err:?}"));
+                        last_err = Some(err);
+                    },
+                    Err(_) => {
+                        crate::android::startup_log(
+                            "graphics: gl backend panicked during startup",
+                        );
+                    },
+                }
+            }
+            // OpenGL ES failed: try Vulkan with a hard time limit (20 s per
+            // attempt). A hung Vulkan driver must not hold up start-up, so we
+            // stop waiting at the limit instead of blocking.
+            const VULKAN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+            for (attempt_mode, label) in [(&mode, "settings"), (&safe, "lowest")] {
+                crate::android::startup_log(&format!(
+                    "graphics: trying vulkan backend (mode {label}), time limit 20 s"
+                ));
+                let win = Arc::clone(&window);
+                let mode_clone = attempt_mode.clone();
+                let attempt = try_with_timeout(VULKAN_TIMEOUT, move || {
+                    let rt = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|err| {
+                            RenderError::CustomError(format!("tokio runtime failed: {err}"))
+                        })?;
+                    Self::new_inner(win, mode_clone, &rt, Some("vulkan"))
+                });
+                match attempt {
+                    Ok(Ok(renderer)) => {
+                        crate::android::startup_log("graphics: started with vulkan backend");
                         return Ok(renderer);
                     },
                     Ok(Err(err)) => {
                         crate::android::startup_log(&format!(
-                            "graphics: {backend} backend failed: {err:?}"
+                            "graphics: vulkan backend failed: {err:?}"
                         ));
                         last_err = Some(err);
                     },
-                    Err(_) => {
-                        crate::android::startup_log(&format!(
-                            "graphics: {backend} backend panicked during startup"
-                        ));
+                    Err(()) => {
+                        crate::android::startup_log(
+                            "graphics: vulkan attempt timed out after 20 s, falling back",
+                        );
                     },
                 }
             }
@@ -320,12 +414,23 @@ impl Renderer {
         });
 
         let dims = window.inner_size();
+        #[cfg(target_os = "android")]
+        crate::android::startup_log(&format!(
+            "gfx: window size {}x{} ({:?})",
+            dims.width, dims.height, backends
+        ));
 
+        let t_surface = st_begin("graphics: create surface");
         let surface = instance
             .create_surface(window)
             .expect("Failed to create a surface");
+        st_end("graphics: create surface", t_surface);
 
+        let t_adapters = st_begin("graphics: list gpu adapters");
         let adapters = instance.enumerate_adapters(backends);
+        st_end("graphics: list gpu adapters", t_adapters);
+        #[cfg(target_os = "android")]
+        crate::android::startup_log(&format!("gfx: {} adapter(s) found", adapters.len()));
 
         for (i, adapter) in adapters.iter().enumerate() {
             let info = adapter.get_info();
@@ -341,6 +446,7 @@ impl Renderer {
             );
         }
 
+        let t_adapter = st_begin("graphics: choose adapter");
         let adapter = match std::env::var("WGPU_ADAPTER").ok() {
             Some(filter) if !filter.is_empty() => adapters
                 .iter()
@@ -399,6 +505,12 @@ impl Renderer {
             ?supported_limits.max_texture_dimension_2d,
             "selected graphics device"
         );
+        st_end("graphics: choose adapter", t_adapter);
+        #[cfg(target_os = "android")]
+        crate::android::startup_log(&format!(
+            "gfx: selected adapter '{}' backend {:?}",
+            info.name, info.backend
+        ));
         let graphics_backend = info.backend;
 
         let adapter_features = adapter.features();
@@ -446,6 +558,7 @@ impl Renderer {
             wgpu::Trace::Off
         };
 
+        let t_device = st_begin("graphics: create gpu device");
         let (device, queue) =
             runtime.block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 // TODO
@@ -471,6 +584,7 @@ impl Renderer {
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,
             }))?;
+        st_end("graphics: create gpu device", t_device);
 
         // Set error handler for wgpu errors
         // This is better for use than their default because it includes the error in
@@ -495,9 +609,18 @@ impl Renderer {
 
         let max_texture_size = device.limits().max_texture_dimension_2d;
 
+        let t_caps = st_begin("graphics: choose surface format");
         let surface_capabilities = surface.get_capabilities(&adapter);
         let format = surface_capabilities.formats[0];
         info!("Using {:?} as the surface format", format);
+        #[cfg(target_os = "android")]
+        crate::android::startup_log(&format!(
+            "gfx: surface formats {:?}, present modes {:?}, alpha modes {:?}, chosen format {:?}",
+            surface_capabilities.formats,
+            surface_capabilities.present_modes,
+            surface_capabilities.alpha_modes,
+            format
+        ));
 
         let present_mode = other_modes.present_mode.into();
         let surface_config = wgpu::SurfaceConfiguration {
@@ -552,7 +675,28 @@ impl Renderer {
             .expect("No supported intermediate format");
         info!("Using {:?} as the intermediate format", intermediate_format);
 
+        st_end("graphics: choose surface format", t_caps);
+
+        let t_cfg = st_begin("graphics: configure swap chain");
         surface.configure(&device, &surface_config);
+        st_end("graphics: configure swap chain", t_cfg);
+
+        #[cfg(target_os = "android")]
+        let mut early = {
+            let mut e = crate::early_loading::EarlyScreen::new(
+                &surface,
+                &device,
+                &queue,
+                &surface_config,
+            );
+            crate::android::startup_log(&format!(
+                "gfx: early loading screen {}",
+                if e.is_some() { "ready" } else { "unavailable" }
+            ));
+            crate::android::loading_progress(8);
+            early_draw(&mut e, "STARTING GRAPHICS", Some(0.08));
+            e
+        };
 
         let shadow_views = ShadowMap::create_shadow_views(
             &device,
@@ -575,9 +719,17 @@ impl Renderer {
         })
         .ok();
 
+        let t_shaders = st_begin("graphics: load shader sources");
         let shaders = Shaders::load_expect("");
         let shaders_watcher = shaders.reload_watcher();
+        st_end("graphics: load shader sources", t_shaders);
+        #[cfg(target_os = "android")]
+        {
+            crate::android::loading_progress(12);
+            early_draw(&mut early, "SHADERS LOADED - BUILDING LAYOUTS", Some(0.12));
+        }
 
+        let t_layouts = st_begin("graphics: create pipeline layouts");
         let layouts = {
             let global = GlobalsLayouts::new(&device);
 
@@ -622,7 +774,14 @@ impl Renderer {
                 postprocess,
             }
         };
+        st_end("graphics: create pipeline layouts", t_layouts);
 
+        #[cfg(target_os = "android")]
+        {
+            crate::android::loading_progress(16);
+            early_draw(&mut early, "COMPILING UI SHADER PIPELINES", Some(0.16));
+        }
+        let t_pipes = st_begin("graphics: compile interface shader pipelines");
         let (interface_pipelines, creating) = pipeline_creation::initial_create_pipelines(
             device.clone(),
             graphics_backend,
@@ -636,6 +795,12 @@ impl Renderer {
             shadow_views.is_some(),
             intermediate_format,
         )?;
+        st_end("graphics: compile interface shader pipelines", t_pipes);
+        #[cfg(target_os = "android")]
+        {
+            crate::android::loading_progress(30);
+            early_draw(&mut early, "UI SHADERS READY", Some(0.30));
+        }
 
         let state = State::Interface {
             pipelines: interface_pipelines,
@@ -669,6 +834,7 @@ impl Renderer {
         let sampler = create_sampler(FilterMode::Linear);
         let depth_sampler = create_sampler(FilterMode::Nearest);
 
+        let t_noise = st_begin("graphics: upload noise texture");
         let noise_tex = Texture::new(
             &device,
             &queue,
@@ -676,7 +842,49 @@ impl Renderer {
             Some(FilterMode::Linear),
             Some(AddressMode::Repeat),
         )?;
+        st_end("graphics: upload noise texture", t_noise);
 
+        #[cfg(target_os = "android")]
+        let pbr_images = {
+            crate::android::loading_progress(35);
+            let t = st_begin("block texture atlas build");
+            early_draw(&mut early, "BUILDING BLOCK TEXTURES", None);
+            let (tx, rx) = std::sync::mpsc::channel();
+            let worker = std::thread::Builder::new()
+                .name("atlas-build".into())
+                .spawn(move || {
+                    let _ = tx.send(crate::texture_pack::build_terrain_atlas());
+                });
+            let result = match worker {
+                Ok(handle) => loop {
+                    match rx.try_recv() {
+                        Ok(result) => {
+                            let _ = handle.join();
+                            break result;
+                        }
+                        Err(std::sync::mpsc::TryRecvError::Empty) => {
+                            early_draw(&mut early, "BUILDING BLOCK TEXTURES", None);
+                            std::thread::sleep(std::time::Duration::from_millis(40));
+                        }
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                            let _ = handle.join();
+                            break Err(
+                                "block texture atlas worker stopped without a result".to_owned()
+                            );
+                        }
+                    }
+                },
+                Err(err) => Err(format!("could not start block texture atlas worker: {err}")),
+            };
+            st_end("block texture atlas build", t);
+            #[cfg(target_os = "android")]
+            {
+                crate::android::loading_progress(55);
+                early_draw(&mut early, "BLOCK TEXTURES READY", Some(0.55));
+            }
+            result.map_err(RenderError::CustomError)?.images
+        };
+        #[cfg(not(target_os = "android"))]
         let pbr_images = crate::texture_pack::build_terrain_atlas()
             .map_err(RenderError::CustomError)?
             .images;
@@ -704,6 +912,11 @@ impl Renderer {
             )?,
         ];
         let pbr_bind_group = layouts.global.bind_pbr_terrain(&device, &pbr_textures);
+        #[cfg(target_os = "android")]
+        {
+            crate::android::loading_progress(72);
+            early_draw(&mut early, "TEXTURES UPLOADED - PREPARING FRAME", Some(0.72));
+        }
 
         let clouds_locals =
             Self::create_consts_inner(&device, &queue, &[clouds::Locals::default()]);
@@ -765,6 +978,13 @@ impl Renderer {
             .into_iter()
             .filter_map(|present_mode| PresentMode::try_from(present_mode).ok())
             .collect();
+
+        #[cfg(target_os = "android")]
+        {
+            crate::android::loading_progress(92);
+            early_draw(&mut early, "STARTING GAME", Some(0.92));
+            drop(early);
+        }
 
         Ok(Self {
             device,
