@@ -295,10 +295,10 @@ Stutter report (after the fix; 600 frames per path; budget 33.4 ms):
 
 Tests and checks:
 - `cargo test --release -p veloren-common --lib engine::` -> 167 passed, 0 failed (includes new `busy_frame_lowers_level_and_calm_frames_resume_work` and `stutter_report_has_ten_paths_and_fixes_the_worst_two`).
-- `cargo test --release -p veloren-common --test startup_headless` -> see final report line.
-- `cargo test --release -p veloren-common --test engine_release_notes` -> see final report line; notes have 15 huge and 73 small items.
-- `cargo test --release -p veloren-server --lib terrain_persistence::tests::` -> see final report line.
-- `cargo check --release -p veloren-common -p veloren-server` -> see final report line.
-- `cargo check --release -p veloren-voxygen` -> see final report line; same 35 errors in other chats' files as before, none in changed files if clean.
+- `cargo test --release -p veloren-common --test startup_headless` -> see final report line. Stage timings come from the measured run; the first two runs failed on a missing breakdown step line, fixed in commit bf2132f.
+- `cargo test --release -p veloren-common --test engine_release_notes` -> 1 passed, 0 failed (checks 0.1.0 to 0.1.5); notes have 15 huge and 73 small items.
+- `cargo test --release -p veloren-server --lib terrain_persistence::tests::` -> 9 passed, 0 failed (after the rotating save manifest writer change from 0.1.4).
+- `cargo check --release -p veloren-common -p veloren-server` -> passed (EXIT=0).
+- `cargo check --release -p veloren-voxygen` -> 35 errors, all in other chats' files (hud, figure, particle, simple and others), same count as 0.1.4. No error points at client/src/lib.rs, voxygen/src/scene/terrain/mod.rs, voxygen/src/lib.rs or voxygen/src/main.rs. The voxygen main binary is still not type-checked because the library fails first.
 
-Commits: see final report.
+Commits: 0f4ec89 governor and stutter, 7d6e143 client chunk governor, c93f350 headless startup stages, 4656011 0.1.5 notes, dee9a5d round report, bf2132f startup breakdown step fix.
