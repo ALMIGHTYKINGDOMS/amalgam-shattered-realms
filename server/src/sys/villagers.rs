@@ -98,14 +98,23 @@ pub struct GuardOrder {
     pub target: Vec3<f32>,
     pub jail: Vec3<f32>,
     pub guard: Option<Entity>,
+    pub warned: bool,
     pub jailed: bool,
 }
 
+/// One step of a guard response: approach, warn, chase, then jail.
 #[derive(Clone, Copy, Debug)]
 pub enum GuardAction {
     Walk { guard: Entity, to: Vec3<f32> },
+    Warn { guard: Entity, to: Vec3<f32> },
+    Chase { guard: Entity, to: Vec3<f32> },
     Jail { guard: Entity, offender: Option<Entity>, to: Vec3<f32> },
 }
+
+/// Distance at which a guard stops to warn an offender.
+pub const GUARD_WARN_RANGE: f32 = 14.0;
+/// Distance at which a guard can grab and jail an offender.
+pub const GUARD_JAIL_RANGE: f32 = 3.0;
 
 #[derive(Clone, Debug)]
 struct SpawnedVillager {
@@ -139,6 +148,10 @@ pub struct VillagerStore {
     role_npcs: BTreeMap<String, RoleNpc>,
     /// Places with an active noble festival today; villagers gather there.
     festival_places: HashSet<String>,
+    /// Places that belong to a district in an active feud (runtime only).
+    feud_places: HashSet<String>,
+    /// Pairs of places whose districts are in a feud; trade stops between them.
+    feud_pairs: HashSet<(String, String)>,
     /// Live guard orders for reported crimes (runtime only).
     guard_orders: Vec<GuardOrder>,
     last_day: u64,
@@ -194,6 +207,8 @@ impl VillagerStore {
             live_caravans: HashMap::new(),
             role_npcs: BTreeMap::new(),
             festival_places: HashSet::new(),
+            feud_places: HashSet::new(),
+            feud_pairs: HashSet::new(),
             guard_orders: Vec::new(),
             last_day: 0,
             dirty: false,
@@ -416,6 +431,7 @@ impl VillagerStore {
             target,
             jail,
             guard: None,
+            warned: false,
             jailed: false,
         });
     }
@@ -468,16 +484,28 @@ impl VillagerStore {
             let Some(guard_pos) = positions.get(&guard).copied() else {
                 continue;
             };
+            let warn_sq = GUARD_WARN_RANGE * GUARD_WARN_RANGE;
+            let jail_sq = GUARD_JAIL_RANGE * GUARD_JAIL_RANGE;
             if !self.guard_orders[index].jailed {
-                if guard_pos.distance_squared(target) <= 9.0 {
+                if !self.guard_orders[index].warned {
+                    if guard_pos.distance_squared(target) <= warn_sq {
+                        // Step 1: stop in range and warn the offender.
+                        self.guard_orders[index].warned = true;
+                        actions.push(GuardAction::Warn { guard, to: target });
+                    } else {
+                        actions.push(GuardAction::Walk { guard, to: target });
+                    }
+                } else if guard_pos.distance_squared(target) > jail_sq {
+                    // Step 2: chase the fleeing offender.
+                    actions.push(GuardAction::Chase { guard, to: target });
+                } else {
+                    // Step 3: jail the offender and walk to the real jail cell.
                     self.guard_orders[index].jailed = true;
                     let offender = self.guard_orders[index]
                         .offender_uuid
                         .and_then(|uuid| player_entities.get(&uuid).copied());
                     actions.push(GuardAction::Jail { guard, offender, to: jail });
                     actions.push(GuardAction::Walk { guard, to: jail });
-                } else {
-                    actions.push(GuardAction::Walk { guard, to: target });
                 }
             } else if guard_pos.distance_squared(jail) > 2.25 {
                 actions.push(GuardAction::Walk { guard, to: jail });
@@ -485,6 +513,72 @@ impl VillagerStore {
         }
         actions
     }
+
+    /// Update which places are in a district feud from district center pairs.
+    /// Existing caravans between feuding districts are cancelled.
+    pub fn sync_feud_centers(&mut self, pairs: &[(Vec3<i32>, Vec3<i32>)]) {
+        self.feud_places.clear();
+        self.feud_pairs.clear();
+        let near = |center: Vec3<i32>, place: vek::Vec2<i32>| {
+            (center.x - place.x).abs() <= 64 && (center.y - place.y).abs() <= 64
+        };
+        for (center_a, center_b) in pairs {
+            let places_a: Vec<String> = self
+                .infos
+                .iter()
+                .filter(|info| near(*center_a, info.center) && !near(*center_b, info.center))
+                .map(|info| info.id.clone())
+                .collect();
+            let places_b: Vec<String> = self
+                .infos
+                .iter()
+                .filter(|info| near(*center_b, info.center) && !near(*center_a, info.center))
+                .map(|info| info.id.clone())
+                .collect();
+            for place in places_a.iter().chain(places_b.iter()) {
+                self.feud_places.insert(place.clone());
+            }
+            for a in &places_a {
+                for b in &places_b {
+                    let pair = if a <= b {
+                        (a.clone(), b.clone())
+                    } else {
+                        (b.clone(), a.clone())
+                    };
+                    self.feud_pairs.insert(pair);
+                }
+            }
+        }
+        let feud_pairs = self.feud_pairs.clone();
+        self.caravans.retain(|caravan| {
+            let a = &caravan.from_place;
+            let b = &caravan.to_place;
+            let pair = if a <= b {
+                (a.clone(), b.clone())
+            } else {
+                (b.clone(), a.clone())
+            };
+            !feud_pairs.contains(&pair)
+        });
+    }
+
+    /// True when the two places belong to districts in an active feud.
+    pub fn trade_blocked_between(&self, a: &str, b: &str) -> bool {
+        let pair = if a <= b {
+            (a.to_string(), b.to_string())
+        } else {
+            (b.to_string(), a.to_string())
+        };
+        self.feud_pairs.contains(&pair)
+    }
+
+    /// Guards in a feuding district stop trading and keep order at home only.
+    pub fn guard_trade_allowed(&self, place_id: &str) -> bool {
+        !self.feud_places.contains(place_id)
+    }
+
+    /// Number of places touched by an active district feud.
+    pub fn places_in_feud(&self) -> usize { self.feud_places.len() }
 
     /// Update which places have an active festival from district centers.
     pub fn sync_festival_places(&mut self, centers: &[Vec3<i32>]) {
@@ -970,8 +1064,11 @@ impl VillagerStore {
                     .map(|hh| hh.price_for(tool))
                     .unwrap_or(1);
                 let mut target_hh = None;
+                let mut target_place = None;
                 for (place_id, roster) in &self.rosters {
-                    if *place_id == source_place {
+                    if *place_id == source_place
+                        || self.trade_blocked_between(&source_place, place_id)
+                    {
                         continue;
                     }
                     if roster
@@ -988,6 +1085,7 @@ impl VillagerStore {
                             && !hh.shop_stock.contains_key(tool)
                         {
                             target_hh = Some(hh_id);
+                            target_place = Some(place_id.clone());
                             break;
                         }
                     }
@@ -995,7 +1093,7 @@ impl VillagerStore {
                         break;
                     }
                 }
-                if let Some(target_id) = target_hh {
+                if let (Some(target_id), Some(_)) = (target_hh, target_place) {
                     let to = self.households.get(&target_id).cloned();
                     if let Some(to) = to {
                         let caravan_id = self.next_caravan_id.max(1);
@@ -1844,6 +1942,31 @@ impl<'a> System<'a> for Sys {
             })
             .collect();
         store.sync_festival_places(&festival_centers);
+        let feud_centers: Vec<(Vec3<i32>, Vec3<i32>)> = kingdoms
+            .kingdoms()
+            .iter()
+            .flat_map(|kingdom| {
+                kingdom
+                    .feuds
+                    .iter()
+                    .filter(|feud| feud.active(day))
+                    .filter_map(|feud| {
+                        let a = kingdom
+                            .districts
+                            .iter()
+                            .find(|district| district.id == feud.district_a)?
+                            .center;
+                        let b = kingdom
+                            .districts
+                            .iter()
+                            .find(|district| district.id == feud.district_b)?
+                            .center;
+                        Some((a, b))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        store.sync_feud_centers(&feud_centers);
         store.sync_role_facts(kingdoms.kingdoms());
         store.sync_guard_orders(kingdoms.kingdoms());
         {
@@ -1858,7 +1981,9 @@ impl<'a> System<'a> for Sys {
             let actions = store.plan_guard_orders(&pos_map, &player_map);
             for action in actions {
                 match action {
-                    GuardAction::Walk { guard, to } => {
+                    GuardAction::Walk { guard, to }
+                    | GuardAction::Warn { guard, to }
+                    | GuardAction::Chase { guard, to } => {
                         if let Some(agent) = agents.get_mut(guard) {
                             agent.target = None;
                             agent.rtsim_controller.activity = Some(NpcActivity::Goto(to, 0.5));
@@ -2220,7 +2345,10 @@ fn activity_target(
     time_secs: f64,
     festival: bool,
 ) -> Vec3<f32> {
-    if festival && (7.0..22.0).contains(&hour) {
+    if festival
+        && (common::nobility::FESTIVAL_GATHER_HOUR..common::nobility::FESTIVAL_LEAVE_HOUR)
+            .contains(&hour)
+    {
         if let Some(info) = info {
             return place_center_pos(info);
         }
@@ -2322,7 +2450,10 @@ fn spawn_place(
         let species = humanoid::ALL_SPECIES[(seed as usize) % humanoid::ALL_SPECIES.len()];
         let body = Body::Humanoid(humanoid::Body::random_with(&mut rng, &species));
         let inventory = build_inventory(villager, &body, time, household);
-        let stats = Stats::new(comp::Content::Plain(villager.name.clone()), body);
+        let mut stats = Stats::new(comp::Content::Plain(villager.name.clone()), body);
+        if villager.job == VillagerJob::Guard {
+            stats.overworld_art = Some(common::nobility_art::GUARD_MODEL_ID.to_string());
+        }
         let agent = build_agent(villager, &body);
         let builder = lazy.create_entity(entities);
         let entity = builder.entity;
@@ -3149,6 +3280,22 @@ mod tests {
             true,
         );
         assert_eq!(festival_target, place_center_pos(&place));
+        // Gather at 10:00 and leave at 18:00.
+        for (hour, gathers) in [(9.0, false), (10.0, true), (17.5, true), (18.0, false)] {
+            let target = activity_target(
+                &villager,
+                Some(&place),
+                household,
+                hour,
+                f64::from(hour) * 3600.0,
+                true,
+            );
+            assert_eq!(
+                target == place_center_pos(&place),
+                gathers,
+                "festival gather window at hour {hour}"
+            );
+        }
         let normal_target = activity_target(
             &villager,
             Some(&place),
@@ -3191,28 +3338,56 @@ mod tests {
         let jail_pos = Vec3::new(106.0, 100.0, 65.0);
         store.queue_guard_order(common::uuid::Uuid::new_v4(), Some(offender_uuid), target, jail_pos);
         let mut positions = HashMap::new();
-        positions.insert(guard_entity, Vec3::new(90.0, 100.0, 65.0));
+        positions.insert(guard_entity, Vec3::new(80.0, 100.0, 65.0));
         let mut players = HashMap::new();
         let mut offender_entity = None;
         players.insert(offender_uuid, ecs.create_entity().build());
         let mut jailed = false;
         let mut saw_walk_to_offender = false;
+        let mut saw_warn = false;
+        let mut saw_chase = false;
+        let mut step_order = Vec::new();
+        let move_guard = |positions: &mut HashMap<Entity, Vec3<f32>>, guard, to: Vec3<f32>| {
+            let pos = positions.get_mut(&guard).unwrap();
+            let delta = to - *pos;
+            let dist = delta.magnitude();
+            if dist > 0.0 {
+                *pos += delta / dist * 2.0f32.min(dist);
+            }
+        };
         for _ in 0..80 {
             let actions = store.plan_guard_orders(&positions, &players);
             for action in actions {
                 match action {
                     GuardAction::Walk { guard, to } => {
-                        let pos = positions.get_mut(&guard).unwrap();
-                        let delta = to - *pos;
-                        let dist = delta.magnitude();
-                        if dist > 0.0 {
-                            if to.distance_squared(target) < 1.0 {
-                                saw_walk_to_offender = true;
-                            }
-                            *pos += delta / dist * 2.0f32.min(dist);
+                        if to.distance_squared(target) < 1.0 {
+                            saw_walk_to_offender = true;
                         }
+                        move_guard(&mut positions, guard, to);
+                    }
+                    GuardAction::Warn { guard, to } => {
+                        assert!(to.distance_squared(target) < 1.0);
+                        if !saw_warn {
+                            step_order.push("warn");
+                        }
+                        saw_warn = true;
+                        // The guard stops at warn range and calls out.
+                        let _ = guard;
+                    }
+                    GuardAction::Chase { guard, to } => {
+                        assert!(saw_warn, "guard must warn before chasing");
+                        assert!(to.distance_squared(target) < 1.0);
+                        if !saw_chase {
+                            step_order.push("chase");
+                        }
+                        saw_chase = true;
+                        move_guard(&mut positions, guard, to);
                     }
                     GuardAction::Jail { offender, to, .. } => {
+                        assert!(saw_warn && saw_chase, "jail comes after warn and chase");
+                        if jailed == false {
+                            step_order.push("jail");
+                        }
                         assert!(offender.is_some());
                         offender_entity = offender;
                         assert!(to.distance_squared(jail_pos) < 0.01);
@@ -3226,7 +3401,10 @@ mod tests {
                 break;
             }
         }
+        assert_eq!(step_order, vec!["warn", "chase", "jail"], "guard reacts in steps");
         assert!(saw_walk_to_offender, "guard must walk to the offender");
+        assert!(saw_warn, "guard must warn the offender");
+        assert!(saw_chase, "guard must chase the offender");
         assert!(jailed && offender_entity.is_some(), "guard must jail the offender");
         assert!(store.guard_orders()[0].jailed);
         let final_pos = positions[&guard_entity];
@@ -3239,5 +3417,85 @@ mod tests {
         let jail = common::nobility::jail_position(jail_center, 12);
         assert_ne!(castle, jail);
         assert!(common::nobility::jail_blocks(jail).len() > 20);
+    }
+
+    #[test]
+    fn feud_stops_caravans_between_districts_until_it_ends() {
+        let smith_town = test_place("feud-smith", PlaceKind::Village, 1000, 1000);
+        let farm_town = test_place("feud-farm", PlaceKind::Village, 1080, 1000);
+        let far_town = test_place("feud-far", PlaceKind::Village, 3000, 3000);
+        let mut store = test_store_infos(vec![smith_town.clone(), farm_town.clone(), far_town]);
+        let tool = "common.items.weapons.sword.iron_sword";
+        for v in store.rosters.get_mut("feud-farm").unwrap() {
+            if v.job == VillagerJob::Blacksmith {
+                v.job = VillagerJob::Farmer;
+            }
+        }
+        // The far town has no villagers, so it can never buy or sell tools and
+        // the only possible caravan is between the two feuding towns.
+        store.rosters.get_mut("feud-far").unwrap().clear();
+        let smith = store
+            .rosters
+            .get("feud-smith")
+            .unwrap()
+            .iter()
+            .find(|v| v.job == VillagerJob::Blacksmith)
+            .unwrap()
+            .clone();
+        let smith_hh = smith.household.unwrap();
+        // Start from a clean slate: only the feuding smith town owns the tool,
+        // so the only possible caravan is the blocked one.
+        for hh in store.households.values_mut() {
+            hh.storehouse.remove(tool);
+            hh.shop_stock.remove(tool);
+        }
+        store
+            .households
+            .get_mut(&smith_hh)
+            .unwrap()
+            .storehouse
+            .insert(tool.to_string(), 3);
+        let buyer = store
+            .rosters
+            .get("feud-farm")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive)
+            .unwrap()
+            .clone();
+        let buyer_hh = buyer.household.unwrap();
+        {
+            let hh = store.households.get_mut(&buyer_hh).unwrap();
+            hh.coins = 500;
+            hh.storehouse.remove(tool);
+            hh.shop_stock.remove(tool);
+        }
+        store.sync_feud_centers(&[(Vec3::new(1000, 1000, 40), Vec3::new(1080, 1000, 40))]);
+        assert_eq!(store.places_in_feud(), 2);
+        assert!(store.trade_blocked_between("feud-smith", "feud-farm"));
+        assert!(!store.trade_blocked_between("feud-smith", "feud-far"));
+        assert!(!store.guard_trade_allowed("feud-smith"), "guards stop trading in a feud");
+        assert!(store.guard_trade_allowed("feud-far"));
+        // Day 7 is a caravan day, but the feud stops the caravan.
+        store.daily_tick(7);
+        assert!(store.caravans.is_empty(), "caravans between feuding districts stop");
+        // Peace lets the caravan leave on the next caravan day. Top up the
+        // smith and buyer so day to day trade cannot empty them first.
+        store.sync_feud_centers(&[]);
+        assert_eq!(store.places_in_feud(), 0);
+        store
+            .households
+            .get_mut(&smith_hh)
+            .unwrap()
+            .storehouse
+            .insert(tool.to_string(), 3);
+        store.households.get_mut(&buyer_hh).unwrap().coins = 500;
+        store.daily_tick(14);
+        assert_eq!(store.caravans.len(), 1, "caravan resumes after the feud");
+        assert_eq!(store.caravans[0].from_place, "feud-smith");
+        assert_eq!(store.caravans[0].to_place, "feud-farm");
+        // A new feud cancels a caravan already on the road.
+        store.sync_feud_centers(&[(Vec3::new(1000, 1000, 40), Vec3::new(1080, 1000, 40))]);
+        assert!(store.caravans.is_empty(), "feud cancels running caravans");
     }
 }

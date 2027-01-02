@@ -3,7 +3,7 @@
 
 use common::terrain::{Block, SpriteKind};
 
-pub const TYPE_COUNT: u8 = 75;
+pub const TYPE_COUNT: u8 = 89;
 pub const NO_TYPE: u8 = 255;
 
 pub fn block_type(block: &Block) -> u8 {
@@ -45,6 +45,20 @@ pub fn block_type(block: &Block) -> u8 {
             (0x40, 95, 60, 45) => return 44,
             (0x40, 100, 75, 50) => return 44,
             (0x40, 175, 135, 75) => return 45,
+            (0x10, 132, 130, 126) => return 75,
+            (0x10, 146, 140, 128) => return 76,
+            (0x10, 118, 116, 112) => return 77,
+            (0x10, 124, 120, 114) => return 78,
+            (0x10, 136, 132, 124) => return 79,
+            (0x10, 70, 66, 62) => return 80,
+            (0x10, 58, 60, 66) => return 81,
+            (0x10, 84, 78, 68) => return 82,
+            (0x10, 74, 72, 70) => return 83,
+            (0x10, 172, 40, 48) => return 84,
+            (0x10, 150, 104, 62) => return 85,
+            (0x10, 188, 72, 64) => return 86,
+            (0x10, 160, 124, 76) => return 87,
+            (0x10, 98, 140, 172) => return 88,
             _ => {}
         }
         // Worldgen leaf colours are interpolated from the species palettes in

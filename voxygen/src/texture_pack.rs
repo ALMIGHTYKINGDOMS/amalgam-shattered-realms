@@ -462,10 +462,26 @@ mod tests {
         assert_eq!(pack.tile_size, 512);
         assert_eq!(pack.atlas_tile_size, 256);
         assert_eq!(pack.columns, 16);
-        assert_eq!(pack.rows, 16);
+        assert_eq!(pack.rows, 19);
         assert_eq!(pack.variants, 2);
-        assert_eq!(pack.layers.len(), 214);
-        assert!(pack.block_types.len() >= 75);
+        assert_eq!(pack.layers.len(), 298);
+        assert!(pack.block_types.len() >= 89);
         pack.validate().expect("overworld pack should validate");
+        // Castle, jail and festival blocks must not share a face texture.
+        let noble: Vec<_> = pack
+            .block_types
+            .iter()
+            .filter(|b| b.id.starts_with("noble_") || b.id.starts_with("festival_"))
+            .collect();
+        assert_eq!(noble.len(), 14, "9 castle/jail + 5 festival block types");
+        let mut seen = hashbrown::HashMap::new();
+        for b in &noble {
+            for (label, slot) in [("top", b.top), ("bottom", b.bottom), ("side", b.side)] {
+                let layer = &pack.layers[slot as usize / pack.variants as usize].id;
+                let prev = seen.insert(layer.as_str(), b.id.as_str());
+                assert_eq!(prev, None, "{} {label} layer {layer} shared with {:?}", b.id, prev);
+            }
+        }
+        assert_eq!(seen.len(), 42);
     }
 }

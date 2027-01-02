@@ -813,6 +813,36 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 }
+                KingdomAction::DeclareFeud { district_a, district_b } => {
+                    match kingdoms.declare_district_feud(uuid, district_a, district_b, day) {
+                        Ok(feud) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Feud declared between districts {} and {} (id {}). Ends day {} unless peace or festival.",
+                                    feud.district_a, feud.district_b, feud.id, feud.ends_day
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
+                KingdomAction::PayFeudPeace(feud_id) => {
+                    match kingdoms.pay_feud_peace(uuid, feud_id, day) {
+                        Ok(report) => {
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Paid {} coins for peace between districts {} and {}.",
+                                    report.cost_coins, report.feud.district_a, report.feud.district_b
+                                )),
+                            );
+                            broadcast_kingdom_views(&kingdoms, &players, &clients);
+                        }
+                        Err(error) => send_info(client, claim_error_message(error)),
+                    }
+                }
                 KingdomAction::FinePrisoner(jail_id) => {
                     match kingdoms.hold_court(uuid, jail_id, CourtDecision::Fine, day) {
                         Ok(report) => {

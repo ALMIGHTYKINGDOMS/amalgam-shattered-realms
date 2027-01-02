@@ -177,3 +177,81 @@ Headless run results:
   bonus, and trade pact toll. A pre-Round-5 save loads, then `ensure_districts`
   creates the default retinue, guilds and castle position. Old villager saves
   also get default noble, guard and guild master talk roles on load.
+
+## Round 7 art, models, festival life, crime depth and district feuds
+
+### Block and model art
+
+- Overworld block atlas: 16 columns x 19 rows (304 slots), 298 layer
+  entries (149 face layers x 2 variants) and 89 block types (75 base + 14
+  new). The 14 new types are castle stone, dressed stone, tower stone,
+  battlement, arrow slit, gate metal, jail bars, jail floor, jail wall,
+  banner cloth, stall wood, stall roof, post and bunting.
+- Each new block owns 3 unique face layers (top, bottom, side), 42 new
+  layers and 84 unique albedo files (plus matching normal and roughness).
+  No two block types point at the same layer. The headless test
+  `noble_and_festival_blocks_have_unique_face_textures` fails if two block
+  types share a layer, if any face is missing, or if two albedo files are
+  byte-identical. Exact `(0x10, r, g, b)` block-colour matches in
+  `overworld_materials.rs` map each placed block to its own type.
+- Three NPC models with their own ids, VOX models, 512x512 textures and
+  animation sets (idle, walk, jail_escort_walk):
+  `noble_lord` (38x50x22, 4214 voxels), `guard_spearman` (36x50x22,
+  2235 voxels) and `prisoner_convict` (30x38x20, 1176 voxels). The test
+  `three_npc_model_ids_each_have_own_model_texture_and_animation` checks
+  the three ids, model files, textures and clips. Guard NPCs spawned for
+  villages use the `guard_spearman` art id.
+
+### Festival life
+
+- Festival trade bonus numbers: market +25% and festival stalls +10%, so
+  the shop sales multiplier is 135% on a festival day against 100% on a
+  normal day. The test asserts 100 + 25 + 10 = 135.
+- `FestivalView` carries `stall_bonus_percent` (10) and `music_pos` (the
+  district center square). Banners, stalls, posts and bunting have real
+  art blocks; `queue_festival_blocks` places them on the festival day and
+  sets every festival block back to air after the festival, so banners
+  come and go with the festival state.
+- Villagers gather at the festival square from 10:00 and leave at 18:00
+  (headless test checks 9:00, 10:00, 17:30 and 18:00).
+- The town crier sends a chat line when a festival starts.
+
+### Crime depth
+
+- Guard response steps: walk into range, Warn at 14 blocks, Chase until
+  within 3 blocks, then Jail and walk to the real jail cell. The headless
+  guard test asserts the order warn, chase, jail.
+- A corrupt noble shows a `CORRUPT` sign on the Kingdom page line
+  (`DistrictMapView.noble_corrupt`) and recovers after 7 calm days with
+  no reported crime (`Noble::advance_corruption_day`). A new crime resets
+  the calm counter.
+- Town crier chat lines are queued when an offender is jailed, when a
+  noble is jailed (`/kingdom jail noble <district_id> [days]`), when a
+  feud starts or ends, and when peace is paid.
+
+### District feuds
+
+- `/kingdom feud declare <district_a> <district_b>` starts a feud;
+  `/kingdom feud peace <feud_id>` pays 40 coins from the treasury for
+  peace. The 40 coins go to the two district nobles, so total coins are
+  conserved.
+- Both feuding districts produce at 80% (test asserts baseline * 80 / 100
+  on both sides). Caravans between the two districts do not leave, and a
+  running caravan between them is cancelled; guards in a feuding district
+  stop trading (`guard_trade_allowed` is false).
+- A feud ends by paid peace, by a festival in either district, or after
+  14 days. Feuds are saved and reloaded (`state.ron`), and the reload test
+  checks the feud is still active on the same day.
+
+### Headless checks and window-only items
+
+- Headless: common `nobility_art` 2 tests; server kingdom Round 7 tests
+  (festival bonus numbers and banner placement/removal, feud production
+  drop/peace/festival/14-day expiry/reload, crime crier, corrupt sign and
+  7-day recovery, jailed noble crier); villagers tests (guard warn/chase/
+  jail steps, festival gather/leave hours, feud caravan block and resume).
+- Still needs a window run: how the new block textures look in the
+  world, the noble/guard/prisoner models and their animations in game,
+  the actual festival music playback (the music source position is sent
+  in `FestivalView.music_pos`), and the Kingdom page corrupt/feud labels
+  on screen.

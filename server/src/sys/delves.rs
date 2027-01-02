@@ -469,12 +469,17 @@ mod tests {
     use super::*;
     use common::delves::{DELVE_LOCKOUT_SECS, delve_for_realm, delve_lockout};
 
+    /// Keep test saves in a sub folder of the temp directory. Some Windows
+    /// setups refuse direct file writes in the shared temp root.
+    fn temp_path(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("amalgam-delves-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        dir.join(format!("amalgam_delve_{tag}.json"))
+    }
+
     #[test]
     fn lift_floor_state_unlocks_every_ten_floors_and_survives_reload() {
-        let path = std::env::temp_dir().join(format!(
-            "amalgam_delve_lifts_{}.json",
-            std::process::id()
-        ));
+        let path = temp_path("lifts");
         let _ = std::fs::remove_file(&path);
         let mut state = DelveState::load_from(path.clone());
         let dungeon = "hearthwake_first_flame_vault";
@@ -499,10 +504,7 @@ mod tests {
 
     #[test]
     fn lockout_state_locks_and_resets_after_the_timer() {
-        let path = std::env::temp_dir().join(format!(
-            "amalgam_delve_lockout_{}.json",
-            std::process::id()
-        ));
+        let path = temp_path("lockout");
         let _ = std::fs::remove_file(&path);
         let def = &DELVES[0];
         let mut state = DelveState::load_from(path.clone());

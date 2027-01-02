@@ -3,7 +3,7 @@
 //! All fields are serializable with serde defaults so older kingdom saves
 //! load and then get their districts created by `Kingdom::ensure_districts`.
 
-use crate::terrain::{Block, BlockKind};
+use crate::terrain::Block;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use vek::{Rgb, Vec3};
@@ -24,6 +24,20 @@ pub const FESTIVAL_COST_COINS: u64 = 30;
 pub const FESTIVAL_MARKET_BONUS_PERCENT: u32 = 25;
 /// Daily upkeep coins for one noble household retinue.
 pub const RETINUE_UPKEEP_PER_DAY: u64 = 1;
+/// Sales bonus from festival market stalls while a festival runs, in percent.
+pub const FESTIVAL_STALL_BONUS_PERCENT: u32 = 10;
+/// Hour villagers gather at the square on a festival day.
+pub const FESTIVAL_GATHER_HOUR: f32 = 10.0;
+/// Hour villagers leave the square after a festival day.
+pub const FESTIVAL_LEAVE_HOUR: f32 = 18.0;
+/// Days with no reported crime before a corrupt noble recovers.
+pub const CORRUPT_RECOVERY_DAYS: u64 = 7;
+/// Days a district feud lasts before it ends on its own.
+pub const FEUD_DURATION_DAYS: u64 = 14;
+/// Coins the crown pays for a peace payment that ends a feud.
+pub const FEUD_PEACE_COST_COINS: u64 = 40;
+/// Production percent in a district that is in an active feud.
+pub const FEUD_PRODUCTION_PERCENT: u32 = 80;
 
 fn default_tax_rate() -> u32 { DEFAULT_DISTRICT_TAX_RATE }
 fn default_loyalty() -> i32 { 55 }
@@ -260,6 +274,12 @@ pub struct Noble {
     /// Small household of guards, steward and tax collector.
     #[serde(default)]
     pub retinue: Retinue,
+    /// Day of the last reported crime in this noble's district.
+    #[serde(default)]
+    pub last_crime_day: Option<u64>,
+    /// Days without a crime while the noble is corrupt.
+    #[serde(default)]
+    pub corrupt_calm_days: u32,
 }
 
 fn default_noble_rank() -> NobleRank { NobleRank::CourtAdvisor }
@@ -276,10 +296,42 @@ impl Noble {
             title: String::new(),
             coins: 0,
             retinue: Retinue::default(),
+            last_crime_day: None,
+            corrupt_calm_days: 0,
         }
     }
 
     pub fn modifiers(&self) -> NobleModifiers { self.traits.modifiers() }
+
+    /// Record a crime in this noble's district. Calm days reset to zero.
+    pub fn note_crime(&mut self, day: u64) {
+        self.last_crime_day = Some(day);
+        self.corrupt_calm_days = 0;
+    }
+
+    /// Advance corruption recovery one day. A corrupt noble recovers after
+    /// seven days with no reported crime. Returns true on the day it clears.
+    pub fn advance_corruption_day(&mut self, day: u64) -> bool {
+        if !self.traits.corrupt {
+            self.corrupt_calm_days = 0;
+            return false;
+        }
+        if self.last_crime_day.is_some_and(|last| last >= day) {
+            self.corrupt_calm_days = 0;
+            return false;
+        }
+        self.corrupt_calm_days = self.corrupt_calm_days.saturating_add(1);
+        if self.corrupt_calm_days >= CORRUPT_RECOVERY_DAYS as u32 {
+            self.traits.corrupt = false;
+            self.corrupt_calm_days = 0;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// True when the noble is corrupt today.
+    pub fn is_corrupt(&self) -> bool { self.traits.corrupt }
 }
 
 /// Guild trade type. One guild exists per trade and kingdom.
@@ -412,6 +464,12 @@ pub struct FestivalDay {
     pub decorations: bool,
     #[serde(default)]
     pub market_bonus_percent: u32,
+    /// Stall trade bonus while the festival runs, in percent.
+    #[serde(default)]
+    pub stall_bonus_percent: u32,
+    /// Music source position at the festival square.
+    #[serde(default)]
+    pub music_pos: Option<Vec3<i32>>,
 }
 
 /// Client-safe festival data for the map and kingdom page.
@@ -424,6 +482,57 @@ pub struct FestivalView {
     pub cost_coins: u64,
     pub decorations: bool,
     pub market_bonus_percent: u32,
+    #[serde(default)]
+    pub stall_bonus_percent: u32,
+    #[serde(default)]
+    pub music_pos: Option<Vec3<i32>>,
+}
+
+/// A declared feud between two districts of one kingdom. Guards stop trading
+/// and caravans between the two districts stop until peace, a festival in
+/// either district, or the end day after fourteen days.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DistrictFeud {
+    #[serde(default)]
+    pub id: Uuid,
+    #[serde(default)]
+    pub district_a: u32,
+    #[serde(default)]
+    pub district_b: u32,
+    #[serde(default)]
+    pub started_day: u64,
+    #[serde(default)]
+    pub ends_day: u64,
+}
+
+impl DistrictFeud {
+    pub fn new(id: Uuid, district_a: u32, district_b: u32, day: u64) -> Self {
+        Self {
+            id,
+            district_a,
+            district_b,
+            started_day: day,
+            ends_day: day.saturating_add(FEUD_DURATION_DAYS),
+        }
+    }
+
+    /// Last day the feud is active (exclusive end day).
+    pub fn effective_end_day(&self) -> u64 {
+        self.ends_day
+            .max(self.started_day.saturating_add(FEUD_DURATION_DAYS))
+    }
+
+    /// True while the feud is still running on `day`.
+    pub fn active(&self, day: u64) -> bool { day < self.effective_end_day() }
+
+    pub fn involves(&self, district_id: u32) -> bool {
+        self.district_a == district_id || self.district_b == district_id
+    }
+
+    pub fn between(&self, a: u32, b: u32) -> bool {
+        (self.district_a == a && self.district_b == b)
+            || (self.district_a == b && self.district_b == a)
+    }
 }
 
 /// Crimes a district guard can respond to.
@@ -701,6 +810,16 @@ impl District {
     /// happiness, loyalty, crime and tax income. Coins are transferred by the
     /// kingdom using `DistrictDayIncome`; this function creates no coins.
     pub fn advance_day(&mut self, noble: Option<&Noble>, day: u64) -> DistrictDayIncome {
+        self.advance_day_with_feud(noble, day, false)
+    }
+
+    /// Advance one day with a production penalty while the district is in a feud.
+    pub fn advance_day_with_feud(
+        &mut self,
+        noble: Option<&Noble>,
+        day: u64,
+        in_feud: bool,
+    ) -> DistrictDayIncome {
         if day <= self.last_update_day {
             let (income, modifier) = self.last_income(noble);
             let _ = (income, modifier);
@@ -714,6 +833,12 @@ impl District {
             .saturating_add((self.buildings.len() as u64).saturating_mul(2));
         let prod_percent = (100 + mods.production_percent + priority.production_percent()).max(0);
         self.production = base_production.saturating_mul(prod_percent as u64) / 100;
+        if in_feud {
+            self.production = self
+                .production
+                .saturating_mul(u64::from(FEUD_PRODUCTION_PERCENT))
+                / 100;
+        }
 
         let tax_rate = self.tax_rate.min(MAX_DISTRICT_TAX_RATE);
         let tax_percent = (100 + mods.tax_income_percent).max(0) as u64;
@@ -818,6 +943,8 @@ impl District {
             castle_pos: self.castle_pos.or_else(|| Some(castle_position(self.center, self.radius))),
             guild_master: guild_master.to_string(),
             active_festival,
+            noble_corrupt: noble.is_some_and(|noble| noble.traits.corrupt),
+            in_feud: false,
         }
     }
 }
@@ -857,6 +984,12 @@ pub struct DistrictMapView {
     /// Active festival on this district today, if any.
     #[serde(default)]
     pub active_festival: Option<FestivalView>,
+    /// Shows a visible corrupt sign on the Kingdom page.
+    #[serde(default)]
+    pub noble_corrupt: bool,
+    /// True while this district is in an active feud.
+    #[serde(default)]
+    pub in_feud: bool,
 }
 
 /// Castle or manor position for a district inside its bounds.
@@ -871,95 +1004,139 @@ pub fn jail_position(center: Vec3<i32>, radius: i32) -> Vec3<i32> {
     Vec3::new(castle.x + 7, castle.y, castle.z)
 }
 
-fn stone_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(120, 118, 128)) }
-fn dark_stone_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(78, 78, 90)) }
-fn wood_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(138, 92, 58)) }
-fn roof_block() -> Block { Block::new(BlockKind::Wood, Rgb::new(120, 48, 52)) }
-fn banner_block() -> Block { Block::new(BlockKind::Rock, Rgb::new(170, 34, 44)) }
-
-/// Real voxel castle/manor: hollow 9x9 stone shell, floor, doorway on the
-/// south wall, corner towers and battlements. It is walkable in and out.
+/// Real voxel castle/manor: hollow 9x9 dressed-stone shell, doorway on the
+/// south wall with an iron portcullis above it, corner towers, battlements and
+/// arrow slits. It is walkable in and out.
 pub fn castle_blocks(base: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    use crate::nobility_art::{
+        FESTIVAL_BANNER_CLOTH, FESTIVAL_POST, NOBLE_ARROW_SLIT, NOBLE_BATTLEMENT,
+        NOBLE_CASTLE_STONE, NOBLE_DRESSED_STONE, NOBLE_GATE_METAL, NOBLE_TOWER_STONE,
+    };
     let mut out = Vec::new();
     let floor_z = base.z;
+    let wall = NOBLE_CASTLE_STONE.block();
+    let floor = NOBLE_DRESSED_STONE.block();
+    let tower = NOBLE_TOWER_STONE.block();
+    let battlement = NOBLE_BATTLEMENT.block();
+    let slit = NOBLE_ARROW_SLIT.block();
+    let gate = NOBLE_GATE_METAL.block();
+    let post = FESTIVAL_POST.block();
+    let banner = FESTIVAL_BANNER_CLOTH.block();
     for x in -4i32..=4 {
         for y in -4i32..=4 {
             let edge = x.abs() == 4 || y.abs() == 4;
-            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), stone_block()));
+            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), if edge { wall } else { floor }));
             if edge {
                 let door = y == -4 && x == 0;
-                if !door {
+                if door {
+                    // Portcullis above the two-block-high open doorway.
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 3), gate));
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 4), gate));
+                } else {
                     for z in 0..=4 {
-                        out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), stone_block()));
+                        let arrow_slit = z == 2
+                            && ((y == 4 && (x == -2 || x == 2))
+                                || (x.abs() == 4 && (y == -2 || y == 2)));
+                        out.push((
+                            Vec3::new(base.x + x, base.y + y, floor_z + z),
+                            if arrow_slit { slit } else { wall },
+                        ));
                     }
                 }
                 // Battlements along the wall top.
                 if (x + y).abs() % 2 == 0 {
-                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 5), dark_stone_block()));
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 5), battlement));
                 }
             }
         }
     }
     for (cx, cy) in [(-4i32, -4i32), (4, -4), (-4, 4), (4, 4)] {
         for z in 0..=6 {
-            out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + z), dark_stone_block()));
+            out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + z), tower));
         }
-        out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + 7), roof_block()));
+        out.push((Vec3::new(base.x + cx, base.y + cy, floor_z + 7), battlement));
     }
     // Banner posts before the door leave the entrance open.
     for dx in [-2i32, 2] {
         for z in 0..=3 {
-            out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + z), wood_block()));
+            out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + z), post));
         }
-        out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + 4), banner_block()));
+        out.push((Vec3::new(base.x + dx, base.y - 5, floor_z + 4), banner));
     }
     out
 }
 
-/// Real voxel jail cell beside the castle: solid shell with an open north door
-/// facing the castle and a barred window. The cell interior is reachable.
+/// Real voxel jail cell beside the castle: damp flagstone floor, dark stone
+/// walls, an open north door facing the castle and an iron barred window.
 pub fn jail_blocks(base: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    use crate::nobility_art::{NOBLE_GATE_METAL, NOBLE_JAIL_BARS, NOBLE_JAIL_FLOOR, NOBLE_JAIL_WALL};
     let mut out = Vec::new();
     let floor_z = base.z;
+    let wall = NOBLE_JAIL_WALL.block();
+    let floor = NOBLE_JAIL_FLOOR.block();
+    let bars = NOBLE_JAIL_BARS.block();
+    let gate = NOBLE_GATE_METAL.block();
     for x in -2i32..=2 {
         for y in -2i32..=2 {
             let edge = x.abs() == 2 || y.abs() == 2;
-            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), dark_stone_block()));
+            out.push((Vec3::new(base.x + x, base.y + y, floor_z - 1), floor));
             if edge {
                 let door = y == -2 && x == 0;
+                if door {
+                    continue;
+                }
                 let window = y == 2 && x == 0;
-                if door || window {
+                if window {
+                    for z in 0..=2 {
+                        out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), bars));
+                    }
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + 3), gate));
                     continue;
                 }
                 for z in 0..=2 {
-                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), stone_block()));
+                    out.push((Vec3::new(base.x + x, base.y + y, floor_z + z), wall));
                 }
             }
         }
     }
-    // Wooden bars across the window while the cell doorway stays open.
-    for z in [1, 2] {
-        out.push((Vec3::new(base.x, base.y + 2, floor_z + z), wood_block()));
-    }
+    // Iron lintel above the open doorway.
+    out.push((Vec3::new(base.x, base.y - 2, floor_z + 3), gate));
     out
 }
 
-/// Festival decoration blocks around the town square. The center stays open
-/// so villagers can walk in and gather.
+/// Festival decoration blocks around the town square: ribboned posts, heraldic
+/// banners, bunting and roofed market stalls. The center stays open so
+/// villagers can walk in and gather.
 pub fn festival_blocks(center: Vec3<i32>) -> Vec<(Vec3<i32>, Block)> {
+    use crate::nobility_art::{
+        FESTIVAL_BANNER_CLOTH, FESTIVAL_BUNTING, FESTIVAL_POST, FESTIVAL_STALL_ROOF,
+        FESTIVAL_STALL_WOOD,
+    };
     let mut out = Vec::new();
+    let post = FESTIVAL_POST.block();
+    let banner = FESTIVAL_BANNER_CLOTH.block();
+    let bunting = FESTIVAL_BUNTING.block();
+    let stall_wood = FESTIVAL_STALL_WOOD.block();
+    let stall_roof = FESTIVAL_STALL_ROOF.block();
     for (dx, dy) in [(-3i32, -3i32), (3, -3), (-3, 3), (3, 3), (-4, 0), (4, 0), (0, -4), (0, 4)] {
         let x = center.x + dx;
         let y = center.y + dy;
         for z in 0..=2 {
-            out.push((Vec3::new(x, y, center.z + z), wood_block()));
+            out.push((Vec3::new(x, y, center.z + z), post));
         }
-        out.push((Vec3::new(x, y, center.z + 3), banner_block()));
+        out.push((Vec3::new(x, y, center.z + 3), banner));
+        out.push((Vec3::new(x, y, center.z + 4), bunting));
+    }
+    // Bunting garlands strung between the posts over the square edge.
+    for (dx, dy) in [(-3i32, 0), (3, 0), (0, -3), (0, 3)] {
+        out.push((Vec3::new(center.x + dx, center.y + dy, center.z + 4), bunting));
     }
     // Market stalls just off the square center.
     for dx in [-2i32, 2] {
-        out.push((Vec3::new(center.x + dx, center.y + 2, center.z), wood_block()));
-        out.push((Vec3::new(center.x + dx, center.y + 2, center.z + 1), roof_block()));
+        for z in 0..=1 {
+            out.push((Vec3::new(center.x + dx, center.y + 2, center.z + z), stall_wood));
+        }
+        out.push((Vec3::new(center.x + dx, center.y + 2, center.z + 2), stall_roof));
     }
     out
 }

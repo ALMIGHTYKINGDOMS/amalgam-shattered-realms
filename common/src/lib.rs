@@ -53,6 +53,7 @@ pub mod mob_scaling;
 pub mod interaction;
 pub mod kingdom;
 pub mod nobility;
+pub mod nobility_art;
 pub mod link;
 pub mod living;
 pub mod lod;

@@ -1,5 +1,14 @@
 # Changelog
 
+## [Living world Round 7: castle art, NPC models, festival life, crime depth and district feuds] - 2027-01-02
+
+- Block art: 14 unique AA+ block textures for the overworld atlas (castle stone, dressed stone, tower stone, battlement, arrow slit, gate metal, jail bars, jail floor, jail wall, banner cloth, stall wood, stall roof, post, bunting). Atlas is 16 x 19 with 298 layers and 89 block types. Each block owns top, bottom and side layers; a headless test fails if two block types share a texture layer or an albedo file.
+- Models: `noble_lord`, `guard_spearman` and `prisoner_convict` each have their own VOX model, 512x512 texture and animation set (idle, walk, jail_escort_walk). A headless test checks the three model ids.
+- Festival life: stalls give +10% trade on top of the +25% market bonus (135% total on a festival day), banners and stalls are placed on the day and removed after, the music source is at the square, and villagers gather 10:00-18:00.
+- Crime depth: guards warn at 14 blocks, chase, then jail; corrupt nobles show a sign on the Kingdom page and recover after 7 calm days; town crier chat lines announce festivals, jailed offenders, jailed nobles and feuds.
+- District feuds: `/kingdom feud declare <a> <b>` drops both districts to 80% production and stops caravans between them; peace costs 40 coins, a festival or 14 days ends it. Feuds save and reload.
+- Not viewed in a game window.
+
 ## [Kingdoms part 8: item enchantments, school roles, world scaffolds, needs, ledger, offices, and diplomacy] - 2026-12-31
 
 - Enchanter: the rolled ability (Fire Ward, Swift Step, Mana Surge) is stored on the real Rare+ gear item as `kingdom_enchantment`, persisted with the item, shown in the item tooltip, and applied in combat each server tick (Fire Ward restores health, Swift Step and Mana Surge restore energy).

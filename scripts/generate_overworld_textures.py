@@ -41,7 +41,7 @@ RUST_OUT = ROOT / "voxygen" / "src" / "mesh" / "overworld_materials.rs"
 SHADER = ROOT / "assets" / "voxygen" / "shaders" / "terrain-frag.glsl"
 SIZE = 512
 ATLAS_COLS = 16
-ATLAS_ROWS = 16
+ATLAS_ROWS = 19
 ATLAS_TILE = 256
 ATLAS_PAD = 2
 VARIANTS = 2
@@ -178,6 +178,51 @@ LAYERS: list[dict] = [
     L("wool_red", "wool", (150, 44, 40), rough=0.94),
     L("wool_blue", "wool", (48, 70, 130), rough=0.94),
     L("cloth", "cloth", (176, 154, 120), rough=0.9),
+
+    # Noble castle, jail and festival block faces. Every block type has its own
+    # top, bottom and side layer, so no two types share a texture sheet.
+    L("noble_castle_stone_top", "noble_stone", (134, 133, 128), accent=(88, 86, 82), pattern="ashlar", rows=4, cols=2, cracks=0.6, rough=0.78),
+    L("noble_castle_stone_bottom", "noble_stone", (112, 112, 110), accent=(72, 70, 68), pattern="ashlar", rows=4, cols=2, cracks=0.8, rough=0.86),
+    L("noble_castle_stone_side", "noble_stone", (124, 125, 122), accent=(80, 78, 76), pattern="ashlar", rows=4, cols=2, cracks=0.5, weather=0.45, rough=0.8),
+    L("noble_dressed_stone_top", "noble_stone", (152, 146, 134), accent=(100, 94, 86), pattern="dressed", rows=2, cols=2, rough=0.6),
+    L("noble_dressed_stone_bottom", "noble_stone", (128, 124, 114), accent=(84, 80, 74), pattern="dressed", rows=2, cols=2, rough=0.7),
+    L("noble_dressed_stone_side", "noble_stone", (140, 136, 124), accent=(92, 88, 80), pattern="dressed", rows=2, cols=2, rough=0.68),
+    L("noble_tower_stone_top", "noble_stone", (122, 122, 120), accent=(82, 80, 78), pattern="tower", rows=5, cols=2, cracks=0.5, rough=0.8),
+    L("noble_tower_stone_bottom", "noble_stone", (102, 102, 102), accent=(68, 66, 66), pattern="tower", rows=5, cols=2, cracks=0.6, rough=0.86),
+    L("noble_tower_stone_side", "noble_stone", (114, 116, 116), accent=(76, 76, 76), pattern="tower", rows=6, cols=2, cracks=0.4, weather=0.5, rough=0.8),
+    L("noble_battlement_top", "noble_stone", (128, 126, 120), accent=(82, 80, 78), pattern="battlement_top", rows=2, cols=2, cracks=0.5, rough=0.78),
+    L("noble_battlement_bottom", "noble_stone", (108, 106, 102), accent=(70, 68, 66), pattern="ashlar", rows=3, cols=2, cracks=0.6, rough=0.86),
+    L("noble_battlement_side", "noble_stone", (120, 118, 112), accent=(78, 76, 74), pattern="battlement_side", rows=4, cols=2, cracks=0.4, weather=0.4, rough=0.8),
+    L("noble_arrow_slit_top", "noble_stone", (138, 134, 126), accent=(86, 84, 80), pattern="ashlar", rows=4, cols=2, cracks=0.5, rough=0.8),
+    L("noble_arrow_slit_bottom", "noble_stone", (114, 112, 108), accent=(72, 70, 68), pattern="ashlar", rows=4, cols=2, cracks=0.7, rough=0.86),
+    L("noble_arrow_slit_side", "noble_stone", (134, 130, 122), accent=(84, 82, 78), pattern="slit", rows=4, cols=2, cracks=0.3, rough=0.78),
+    L("noble_gate_metal_top", "noble_gate", (72, 68, 64), accent=(158, 162, 170), wood=(94, 68, 46), pattern="gate_top", rough=0.5),
+    L("noble_gate_metal_bottom", "noble_gate", (64, 62, 60), accent=(140, 144, 152), wood=(82, 60, 42), pattern="gate_bottom", rough=0.56),
+    L("noble_gate_metal_side", "noble_gate", (70, 66, 62), accent=(166, 170, 178), wood=(90, 66, 44), pattern="gate_side", rough=0.5),
+    L("noble_jail_bars_top", "noble_bars", (36, 36, 40), accent=(124, 128, 136), backing=(60, 58, 56), pattern="bars_top", rough=0.52),
+    L("noble_jail_bars_bottom", "noble_bars", (44, 42, 42), accent=(100, 104, 112), backing=(54, 52, 50), pattern="bars_bottom", rough=0.62),
+    L("noble_jail_bars_side", "noble_bars", (34, 35, 39), accent=(132, 136, 144), backing=(64, 62, 60), pattern="bars_side", rough=0.5),
+    L("noble_jail_floor_top", "noble_stone", (94, 86, 74), accent=(58, 52, 44), pattern="jailfloor", rows=3, cols=3, cracks=0.7, straw=(178, 152, 74), rough=0.84),
+    L("noble_jail_floor_bottom", "noble_stone", (72, 66, 58), accent=(46, 42, 38), pattern="ashlar", rows=3, cols=3, cracks=0.8, rough=0.9),
+    L("noble_jail_floor_side", "noble_stone", (86, 80, 70), accent=(52, 48, 42), pattern="ashlar", rows=3, cols=2, cracks=0.7, rough=0.86),
+    L("noble_jail_wall_top", "noble_stone", (78, 76, 74), accent=(46, 46, 48), pattern="jailwall", rows=4, cols=2, cracks=0.8, rough=0.86),
+    L("noble_jail_wall_bottom", "noble_stone", (62, 60, 60), accent=(38, 38, 40), pattern="jailwall", rows=4, cols=2, cracks=0.9, rough=0.9),
+    L("noble_jail_wall_side", "noble_stone", (72, 70, 70), accent=(42, 42, 44), pattern="jailwall", rows=5, cols=2, cracks=0.7, weather=0.5, rough=0.88),
+    L("festival_banner_cloth_top", "noble_cloth", (178, 42, 50), accent=(238, 194, 86), accent2=(248, 228, 170), pattern="banner_top", rough=0.88),
+    L("festival_banner_cloth_bottom", "noble_cloth", (148, 32, 40), accent=(214, 170, 70), accent2=(232, 208, 150), pattern="banner_bottom", rough=0.9),
+    L("festival_banner_cloth_side", "noble_cloth", (170, 36, 46), accent=(232, 182, 74), accent2=(246, 222, 164), pattern="banner", rough=0.87),
+    L("festival_stall_wood_top", "noble_wood", (152, 108, 66), accent=(204, 160, 104), paint=(178, 44, 52), pattern="stall_top", rough=0.72),
+    L("festival_stall_wood_bottom", "noble_wood", (122, 86, 52), accent=(172, 132, 84), paint=(154, 38, 46), pattern="stall_bottom", rough=0.8),
+    L("festival_stall_wood_side", "noble_wood", (142, 98, 58), accent=(196, 150, 94), paint=(182, 46, 54), pattern="stall_side", rough=0.74),
+    L("festival_stall_roof_top", "noble_cloth", (190, 78, 66), accent=(232, 216, 182), accent2=(120, 38, 34), pattern="awning", rough=0.86),
+    L("festival_stall_roof_bottom", "noble_cloth", (160, 64, 56), accent=(214, 198, 168), accent2=(104, 34, 30), pattern="awning", rough=0.9),
+    L("festival_stall_roof_side", "noble_cloth", (180, 72, 62), accent=(226, 210, 178), accent2=(112, 36, 32), pattern="awning", rough=0.87),
+    L("festival_post_top", "noble_wood", (166, 128, 80), accent=(236, 194, 92), paint=(186, 46, 54), pattern="post_top", rough=0.68),
+    L("festival_post_bottom", "noble_wood", (126, 94, 58), accent=(196, 156, 88), paint=(152, 38, 46), pattern="post_bottom", rough=0.78),
+    L("festival_post_side", "noble_wood", (158, 122, 76), accent=(236, 192, 88), paint=(190, 48, 56), pattern="post_side", rough=0.7),
+    L("festival_bunting_top", "noble_cloth", (76, 64, 54), accent=(184, 44, 52), accent2=(206, 184, 138), pattern="bunting", rough=0.9),
+    L("festival_bunting_bottom", "noble_cloth", (62, 52, 44), accent=(150, 36, 44), accent2=(164, 146, 112), pattern="bunting", rough=0.92),
+    L("festival_bunting_side", "noble_cloth", (68, 58, 48), accent=(190, 48, 56), accent2=(216, 192, 142), pattern="bunting", rough=0.88),
 ]
 
 assert len(LAYERS) * VARIANTS <= MAX_LAYERS, (len(LAYERS), MAX_LAYERS)
@@ -291,6 +336,25 @@ BLOCK_TYPES: list[dict] = [
     {"id": "wool_red", "name": "Red Wool", "top": "wool_red", "bottom": "wool_red", "side": "wool_red", "rotated": True},
     {"id": "wool_blue", "name": "Blue Wool", "top": "wool_blue", "bottom": "wool_blue", "side": "wool_blue", "rotated": True},
     {"id": "cloth", "name": "Cloth", "top": "cloth", "bottom": "cloth", "side": "cloth", "rotated": True},
+
+    # Noble castle and jail blocks. Each block type has its own unique face
+    # layers; the exact colour is defined once in `common/src/nobility_art.rs`.
+    {"id": "noble_castle_stone", "name": "Castle Stone", "top": "noble_castle_stone_top", "bottom": "noble_castle_stone_bottom", "side": "noble_castle_stone_side", "exact": [(0x10, (132, 130, 126))]},
+    {"id": "noble_dressed_stone", "name": "Dressed Stone", "top": "noble_dressed_stone_top", "bottom": "noble_dressed_stone_bottom", "side": "noble_dressed_stone_side", "exact": [(0x10, (146, 140, 128))]},
+    {"id": "noble_tower_stone", "name": "Tower Stone", "top": "noble_tower_stone_top", "bottom": "noble_tower_stone_bottom", "side": "noble_tower_stone_side", "exact": [(0x10, (118, 116, 112))]},
+    {"id": "noble_battlement", "name": "Battlement", "top": "noble_battlement_top", "bottom": "noble_battlement_bottom", "side": "noble_battlement_side", "exact": [(0x10, (124, 120, 114))]},
+    {"id": "noble_arrow_slit", "name": "Arrow Slit", "top": "noble_arrow_slit_top", "bottom": "noble_arrow_slit_bottom", "side": "noble_arrow_slit_side", "exact": [(0x10, (136, 132, 124))]},
+    {"id": "noble_gate_metal", "name": "Gate Metal", "top": "noble_gate_metal_top", "bottom": "noble_gate_metal_bottom", "side": "noble_gate_metal_side", "exact": [(0x10, (70, 66, 62))]},
+    {"id": "noble_jail_bars", "name": "Jail Bars", "top": "noble_jail_bars_top", "bottom": "noble_jail_bars_bottom", "side": "noble_jail_bars_side", "exact": [(0x10, (58, 60, 66))]},
+    {"id": "noble_jail_floor", "name": "Jail Floor", "top": "noble_jail_floor_top", "bottom": "noble_jail_floor_bottom", "side": "noble_jail_floor_side", "exact": [(0x10, (84, 78, 68))]},
+    {"id": "noble_jail_wall", "name": "Jail Wall", "top": "noble_jail_wall_top", "bottom": "noble_jail_wall_bottom", "side": "noble_jail_wall_side", "exact": [(0x10, (74, 72, 70))]},
+
+    # Festival blocks. Banner cloth, stall wood, stall roof, post and bunting.
+    {"id": "festival_banner_cloth", "name": "Festival Banner Cloth", "top": "festival_banner_cloth_top", "bottom": "festival_banner_cloth_bottom", "side": "festival_banner_cloth_side", "exact": [(0x10, (172, 40, 48))]},
+    {"id": "festival_stall_wood", "name": "Festival Stall Wood", "top": "festival_stall_wood_top", "bottom": "festival_stall_wood_bottom", "side": "festival_stall_wood_side", "exact": [(0x10, (150, 104, 62))]},
+    {"id": "festival_stall_roof", "name": "Festival Stall Roof", "top": "festival_stall_roof_top", "bottom": "festival_stall_roof_bottom", "side": "festival_stall_roof_side", "exact": [(0x10, (188, 72, 64))]},
+    {"id": "festival_post", "name": "Festival Post", "top": "festival_post_top", "bottom": "festival_post_bottom", "side": "festival_post_side", "exact": [(0x10, (160, 124, 76))]},
+    {"id": "festival_bunting", "name": "Festival Bunting", "top": "festival_bunting_top", "bottom": "festival_bunting_bottom", "side": "festival_bunting_side", "exact": [(0x10, (98, 140, 172))]},
 ]
 
 assert len(BLOCK_TYPES) < 255
@@ -1360,6 +1424,366 @@ def make_cloth(m, seed):
     return h, np.clip(albedo, 0, 1), np.clip(m["rough"] + 0.04 * (h - 0.5), 0, 1)
 
 
+# ---------------------------------------------------------------------------
+# Noble castle, jail and festival block face painters
+# ---------------------------------------------------------------------------
+
+
+def _noble_grid():
+    yy = np.linspace(0, 1, SIZE, dtype=np.float32)[:, None] * np.ones((1, SIZE), np.float32)
+    xx = np.ones((SIZE, 1), np.float32) * np.linspace(0, 1, SIZE, dtype=np.float32)[None, :]
+    return yy, xx
+
+
+def make_noble_stone(m, seed):
+    """Castle ashlar, dressed floor slabs, tower courses, battlements, arrow
+    slits, jail walls and damp jail flagstones with straw."""
+    base = rgb(m["base"])
+    accent = rgb(m.get("accent", (70, 68, 66)))
+    pattern = m.get("pattern", "ashlar")
+    rows = m.get("rows", 4)
+    cols = m.get("cols", 2)
+    rough = m.get("rough", 0.8)
+    yy, xx = _noble_grid()
+    if pattern == "dressed":
+        h = np.clip(0.3 + 0.4 * fbm(seed, 4, 3) + 0.3 * fbm(seed + 3, 40, 2), 0, 1)
+        ry = yy * rows
+        rx = xx * cols + (np.floor(ry) % 2) * 0.5
+        fy = ry - np.floor(ry)
+        fx = rx - np.floor(rx)
+        joint = np.maximum(
+            smoothstep(0.04, 0.0, np.minimum(fy, 1 - fy)),
+            smoothstep(0.03, 0.0, np.minimum(fx, 1 - fx)),
+        )
+        h = np.clip(h * (1 - 0.5 * joint) - 0.22 * joint, 0, 1)
+        albedo = base[None, None, :] * (0.86 + 0.2 * h)[..., None]
+        albedo *= (0.92 + 0.16 * fbm(seed + 7, 6, 3))[..., None]
+        tool = 0.5 + 0.5 * np.sin((xx * 70 + fbm(seed + 11, 8, 2) * 3) * math.pi)
+        albedo *= (0.97 + 0.05 * tool)[..., None]
+        albedo = mix(albedo, accent[None, None, :] * 0.8, joint * 0.85)
+        chip = smoothstep(0.7, 0.82, fbm(seed + 13, 26, 2)) * smoothstep(0.1, 0.0, np.minimum(fy, 1 - fy))
+        albedo = mix(albedo, np.clip(base * 1.3, 0, 1), chip * 0.4)
+        return (
+            np.clip(h, 0, 1),
+            np.clip(albedo, 0, 1),
+            np.clip(rough + 0.05 * (h - 0.5) + 0.1 * joint, 0, 1),
+        )
+    mortar = m.get("mortar", 0.085)
+    h, mortar_mask, shade, chip = brick_layout(seed, rows, cols, mortar, 0.012)
+    albedo = base[None, None, :] * (0.74 + 0.42 * shade)[..., None] * (0.84 + 0.3 * h)[..., None]
+    albedo *= (0.92 + 0.18 * fbm(seed + 5, 24, 2))[..., None]
+    grain = fbm(seed + 9, 96, 1)
+    albedo *= (0.93 + 0.14 * grain)[..., None]
+    albedo = mix(albedo, accent[None, None, :] * (0.72 + 0.35 * shade)[..., None], mortar_mask * 0.82)
+    albedo = mix(albedo, np.clip(base * 1.28 + 0.02, 0, 1), chip * 0.5)
+    ridge = abs(fbm(seed + 15, 12, 3) - 0.5) * 2
+    crack = smoothstep(0.028, 0.0, ridge) * (1 - mortar_mask) * m.get("cracks", 0.6)
+    albedo *= (1 - 0.35 * crack)[..., None]
+    h = np.clip(h - 0.12 * crack, 0, 1)
+    streak = smoothstep(0.55, 0.85, fbm(seed + 21, 5, 3, cells_y=14)) * m.get("weather", 0.3)
+    albedo = mix(albedo, (0.22, 0.21, 0.2), streak * 0.45)
+    if pattern == "tower":
+        edge = smoothstep(0.55, 1.0, np.abs(xx - 0.5) * 2) * 0.35
+        albedo *= (1 - edge)[..., None]
+        for cy in (0.3, 0.72):
+            hole = smoothstep(0.045, 0.02, np.sqrt((xx - 0.5) ** 2 + (yy - cy) ** 2))
+            albedo = mix(albedo, (0.12, 0.11, 0.11), hole * 0.85)
+            h = np.clip(h - 0.4 * hole, 0, 1)
+    elif pattern == "jailfloor":
+        damp = smoothstep(0.42, 0.72, fbm(seed + 31, 6, 3))
+        albedo *= (1 - 0.28 * damp)[..., None]
+        straw_mask = np.zeros((SIZE, SIZE), np.float32)
+        rng = np.random.default_rng(seed + 37)
+        for _ in range(26):
+            x0, y0 = rng.random(), rng.random()
+            ang = rng.random() * math.pi
+            ln = 0.035 + rng.random() * 0.05
+            dx = (xx - x0) * np.cos(ang) + (yy - y0) * np.sin(ang)
+            dy = -(xx - x0) * np.sin(ang) + (yy - y0) * np.cos(ang)
+            s = smoothstep(0.006, 0.001, np.abs(dy)) * smoothstep(ln, ln * 0.6, np.abs(dx))
+            straw_mask = np.maximum(straw_mask, s)
+        straw_col = rgb(m.get("straw", (176, 150, 72)))
+        albedo = mix(albedo, straw_col[None, None, :] * (0.8 + 0.3 * grain)[..., None], straw_mask * 0.9)
+        h = np.clip(h + 0.12 * straw_mask, 0, 1)
+        rough = rough - 0.2 * damp
+    elif pattern == "jailwall":
+        damp = smoothstep(0.45, 0.8, fbm(seed + 31, 4, 3, cells_y=10)) * smoothstep(0.1, 0.55, yy)
+        albedo *= (1 - 0.3 * damp)[..., None]
+        rough = rough - 0.12 * damp
+        rng = np.random.default_rng(seed + 41)
+        for _ in range(7):
+            x0 = 0.15 + rng.random() * 0.7
+            y0 = 0.25 + rng.random() * 0.4
+            n = 2 + int(rng.random() * 4)
+            for i in range(n):
+                sx = x0 + i * 0.022
+                scratch = smoothstep(0.004, 0.001, np.abs(xx - sx)) * smoothstep(
+                    0.11, 0.08, np.abs(yy - (y0 + 0.05 * rng.random()))
+                )
+                albedo = mix(albedo, (0.72, 0.68, 0.6), scratch * 0.35)
+        ring_d = np.sqrt((xx - 0.5) ** 2 + (yy - 0.5) ** 2)
+        ring = smoothstep(0.02, 0.008, np.abs(ring_d - 0.09))
+        albedo = mix(albedo, (0.16, 0.16, 0.17), ring * 0.85)
+        h = np.clip(h + 0.15 * ring, 0, 1)
+    elif pattern == "slit":
+        sx = np.abs(xx - 0.5)
+        slit = smoothstep(0.055, 0.035, sx) * smoothstep(0.12, 0.16, yy) * smoothstep(0.86, 0.82, yy)
+        frame = (
+            smoothstep(0.085, 0.06, sx)
+            * smoothstep(0.1, 0.14, yy)
+            * smoothstep(0.88, 0.84, yy)
+            * (1 - slit)
+        )
+        albedo = mix(albedo, np.clip(base * 1.25, 0, 1), frame * 0.5)
+        albedo = mix(albedo, (0.03, 0.03, 0.04), slit * 0.96)
+        h = np.clip(h * (1 - slit * 0.95) + frame * 0.1, 0, 1)
+        rough = rough + 0.05 * frame - 0.4 * slit
+    elif pattern == "battlement_top":
+        merlon = ((np.floor(xx * 4) % 2) == 0).astype(np.float32)
+        gap = (1 - merlon) * (yy > 0.2).astype(np.float32) * (yy < 0.8).astype(np.float32)
+        albedo = mix(albedo, np.clip(base * 1.12, 0, 1), merlon * 0.2)
+        albedo = mix(albedo, (0.06, 0.06, 0.07), gap * 0.88)
+        h = np.clip(h + 0.1 * merlon - 0.45 * gap, 0, 1)
+        rough = rough - 0.2 * gap
+    elif pattern == "battlement_side":
+        merlon = ((np.floor(xx * 4) % 2) == 0).astype(np.float32)
+        cap = smoothstep(0.32, 0.28, yy)
+        notches = cap * (1 - merlon)
+        lip = smoothstep(0.04, 0.0, np.abs(yy - 0.32))
+        albedo = mix(albedo, np.clip(base * 1.1, 0, 1), lip * 0.25)
+        albedo = mix(albedo, (0.06, 0.06, 0.07), notches * 0.9)
+        h = np.clip(h * (1 - 0.8 * notches) - 0.15 * notches + 0.1 * cap * merlon, 0, 1)
+        rough = rough - 0.15 * notches
+    return np.clip(h, 0, 1), np.clip(albedo, 0, 1), np.clip(rough + 0.06 * (h - 0.5), 0, 1)
+
+
+def make_noble_gate(m, seed):
+    """Oak gate boards with riveted iron strap bands and rust."""
+    iron = rgb(m["base"])
+    wood = rgb(m.get("wood", (92, 66, 44)))
+    band = rgb(m.get("accent", (156, 160, 168)))
+    pattern = m.get("pattern", "gate_side")
+    yy, xx = _noble_grid()
+    boards = 4 if pattern == "gate_top" else 5
+    bx = xx * boards
+    board_i = np.floor(bx)
+    bf = bx - board_i
+    seam = smoothstep(0.04, 0.0, np.minimum(bf, 1 - bf))
+    grain = fbm(seed + 3, 6, 2, cells_y=70)
+    h = np.clip(0.45 + 0.3 * grain - 0.3 * seam, 0, 1)
+    albedo = wood[None, None, :] * (0.72 + 0.45 * grain)[..., None] * (0.82 + 0.3 * h)[..., None]
+    albedo = mix(albedo, (0.08, 0.07, 0.06), seam * 0.85)
+    if pattern == "gate_top":
+        band_mask = smoothstep(0.09, 0.06, np.abs(yy - 0.5))
+        rivet_rows = [0.5]
+    elif pattern == "gate_bottom":
+        band_mask = smoothstep(0.1, 0.07, np.abs(yy - 0.1))
+        rivet_rows = [0.1]
+    else:
+        band_mask = np.maximum(
+            smoothstep(0.085, 0.06, np.abs(yy - 0.16)),
+            smoothstep(0.085, 0.06, np.abs(yy - 0.84)),
+        )
+        brace = np.maximum(
+            smoothstep(0.06, 0.035, np.abs(yy - (0.2 + xx * 0.6))),
+            smoothstep(0.06, 0.035, np.abs(yy - (0.8 - xx * 0.6))),
+        )
+        band_mask = np.maximum(band_mask, brace * 0.95)
+        rivet_rows = [0.16, 0.84]
+    riv = np.zeros_like(h)
+    for ry_ in rivet_rows:
+        for cx in (0.1, 0.3, 0.5, 0.7, 0.9):
+            d = np.sqrt((xx - cx) ** 2 + (yy - ry_) ** 2)
+            riv = np.maximum(riv, smoothstep(0.024, 0.012, d))
+    iron_h = 0.55 + 0.35 * norm01(fbm(seed + 7, 8, 3)) + 0.25 * riv
+    h = np.clip(h * (1 - band_mask) + iron_h * band_mask + 0.2 * riv, 0, 1)
+    iron_col = iron[None, None, :] * (0.62 + 0.55 * norm01(fbm(seed + 9, 5, 3)))[..., None]
+    albedo = mix(albedo, iron_col, band_mask)
+    albedo = mix(albedo, np.clip(band * 1.05, 0, 1), riv * 0.85)
+    rust = smoothstep(0.62, 0.85, fbm(seed + 11, 10, 3)) * band_mask
+    albedo = mix(albedo, (0.42, 0.2, 0.08), rust * 0.5)
+    rough = np.clip(m.get("rough", 0.5) + 0.25 * band_mask - 0.2 * riv + 0.15 * rust, 0, 1)
+    return np.clip(h, 0, 1), np.clip(albedo, 0, 1), rough
+
+
+def make_noble_bars(m, seed):
+    """Iron jail bars: grate top, bar foot, and barred cell side."""
+    iron = rgb(m["base"])
+    steel = rgb(m.get("accent", (120, 124, 132)))
+    back = rgb(m.get("backing", (58, 56, 56)))
+    pattern = m.get("pattern", "bars_side")
+    yy, xx = _noble_grid()
+    h = norm01(fbm(seed, 6, 4) * 0.6 + fbm(seed + 3, 30, 2) * 0.4)
+    albedo = back[None, None, :] * (0.42 + 0.5 * h)[..., None]
+    albedo *= (0.85 + 0.25 * fbm(seed + 5, 14, 2))[..., None]
+    bars = np.zeros_like(h)
+    if pattern == "bars_top":
+        for k in range(1, 5):
+            c = k / 5.0
+            bars = np.maximum(bars, smoothstep(0.032, 0.016, np.abs(xx - c)))
+            bars = np.maximum(bars, smoothstep(0.032, 0.016, np.abs(yy - c)))
+    elif pattern == "bars_bottom":
+        for k in range(1, 5):
+            c = k / 5.0
+            bars = np.maximum(bars, smoothstep(0.028, 0.014, np.abs(xx - c)))
+    else:
+        for k in range(1, 6):
+            c = k / 6.0
+            bars = np.maximum(bars, smoothstep(0.03, 0.014, np.abs(xx - c)))
+        bars = np.maximum(bars, smoothstep(0.028, 0.014, np.abs(yy - 0.5)))
+    bar_tex = 0.62 + 0.5 * norm01(fbm(seed + 7, 10, 3))
+    h = np.clip(h * 0.25 + 0.75 * bars + 0.06 * fbm(seed + 9, 60, 2), 0, 1)
+    albedo = albedo * (1 - bars[..., None]) + iron[None, None, :] * bar_tex[..., None] * bars[..., None]
+    albedo = mix(albedo, steel[None, None, :], bars * 0.18)
+    rust = smoothstep(0.68, 0.9, fbm(seed + 11, 18, 2)) * bars
+    albedo = mix(albedo, (0.4, 0.2, 0.09), rust * 0.45)
+    rough = np.clip(m.get("rough", 0.55) + 0.35 * (1 - bars) - 0.1 * bars + 0.2 * rust, 0, 1)
+    return np.clip(h, 0, 1), np.clip(albedo, 0, 1), rough
+
+
+def make_noble_cloth(m, seed):
+    """Heraldic festival banners, striped stall awnings and pennant bunting."""
+    base = rgb(m["base"])
+    accent = rgb(m["accent"])
+    accent2 = rgb(m.get("accent2", (236, 214, 160)))
+    pattern = m.get("pattern", "banner")
+    yy, xx = _noble_grid()
+    warp = 0.5 + 0.5 * np.sin(xx * math.tau * 30)
+    weft = 0.5 + 0.5 * np.sin(yy * math.tau * 30)
+    weave = np.where(((np.floor(xx * 30) + np.floor(yy * 30)) % 2) == 0, warp, weft)
+    fold = 0.5 + 0.5 * np.sin((xx * 5 + fbm(seed, 4, 2) * 0.6) * math.tau)
+    h = np.clip(0.3 + 0.4 * weave + 0.3 * fold, 0, 1)
+    albedo = base[None, None, :] * (0.66 + 0.42 * weave)[..., None] * (0.82 + 0.3 * fold)[..., None]
+    if pattern == "awning":
+        stripe = ((np.floor(xx * 6) % 2) == 0).astype(np.float32)
+        stripe_col = accent[None, None, :] * (0.68 + 0.4 * weave)[..., None]
+        albedo = albedo * stripe[..., None] + stripe_col * (1 - stripe[..., None])
+        edge = np.maximum(
+            smoothstep(0.03, 0.0, np.abs(((xx * 6) % 1) - 0.0)),
+            smoothstep(0.03, 0.0, np.abs(((xx * 6) % 1) - 1.0)),
+        )
+        albedo = mix(albedo, accent2[None, None, :] * 0.8, edge * 0.35)
+        h = np.clip(h + 0.1 * edge, 0, 1)
+    elif pattern == "bunting":
+        rope = smoothstep(0.03, 0.012, np.abs(yy - 0.12 + 0.04 * np.sin(xx * math.tau * 2)))
+        h = h * 0.4
+        albedo = albedo * 0.45
+        albedo = mix(albedo, accent2[None, None, :] * 0.9, rope * 0.9)
+        h = np.clip(h + 0.45 * rope, 0, 1)
+        flags = [accent, accent2, rgb((72, 108, 170)), rgb((74, 138, 82)), rgb((232, 226, 214))]
+        count = 5
+        for i in range(count):
+            x0 = (i + 0.1) / count
+            x1 = (i + 0.9) / count
+            cx = (x0 + x1) * 0.5
+            half = (x1 - x0) * 0.5
+            tri = (np.abs(xx - cx) <= half) & (yy >= 0.12) & (
+                yy <= 0.12 + 0.7 * (1.0 - np.abs(xx - cx) / max(half, 1e-3))
+            )
+            col = flags[i % len(flags)]
+            tri_f = tri.astype(np.float32)
+            flag_col = col[None, None, :] * (0.72 + 0.38 * (weave * 0.5 + fold * 0.5))[..., None]
+            albedo = albedo * (1 - tri_f[..., None]) + flag_col * tri_f[..., None]
+            h = np.clip(h + 0.35 * tri_f, 0, 1)
+        hem = smoothstep(0.03, 0.0, np.abs(yy - 0.94))
+        albedo = mix(albedo, accent[None, None, :] * 0.92, hem * 0.6)
+    else:
+        trim = np.maximum(smoothstep(0.06, 0.03, np.abs(yy - 0.08)), smoothstep(0.06, 0.03, np.abs(yy - 0.92)))
+        albedo = mix(albedo, accent[None, None, :] * (0.72 + 0.4 * weave)[..., None], trim * 0.92)
+        h = np.clip(h + 0.12 * trim, 0, 1)
+        d = np.abs(xx - 0.5) + np.abs(yy - 0.5)
+        emblem = smoothstep(0.24, 0.21, d) * smoothstep(0.11, 0.14, d)
+        inner = smoothstep(0.11, 0.08, d)
+        albedo = mix(albedo, accent[None, None, :] * (0.8 + 0.3 * weave)[..., None], emblem * 0.95)
+        albedo = mix(albedo, accent2[None, None, :] * (0.8 + 0.25 * weave)[..., None], inner * 0.9)
+        crown = ((np.abs(xx - 0.5) < 0.09) & (yy > 0.34) & (yy < 0.42)).astype(np.float32)
+        albedo = mix(albedo, accent[None, None, :] * 1.05, crown * 0.8)
+        if pattern == "banner_bottom":
+            albedo *= 0.8
+        h = np.clip(h + 0.1 * emblem, 0, 1)
+        if pattern == "banner":
+            fringe = (yy > 0.96).astype(np.float32) * (np.sin(xx * math.tau * 24) > 0).astype(np.float32)
+            albedo = mix(albedo, accent[None, None, :], fringe * 0.85)
+    return np.clip(h, 0, 1), np.clip(albedo, 0, 1), np.clip(m.get("rough", 0.88) + 0.05 * (h - 0.5), 0, 1)
+
+
+def make_noble_wood(m, seed):
+    """Warm market stall boards and a carved, ribboned festival post."""
+    base = rgb(m["base"])
+    paint = rgb(m.get("paint", (182, 44, 52)))
+    accent = rgb(m.get("accent", (236, 196, 100)))
+    pattern = m.get("pattern", "stall_side")
+    yy, xx = _noble_grid()
+    if pattern.startswith("post"):
+        grain = fbm(seed + 2, 5, 3, cells_y=90)
+        rings = 0.5 + 0.5 * np.sin((xx * 12 + fbm(seed + 3, 6, 2) * 1.5) * math.tau)
+        h = np.clip(0.45 + 0.3 * grain + 0.25 * rings, 0, 1)
+        albedo = base[None, None, :] * (0.72 + 0.38 * grain)[..., None] * (0.84 + 0.26 * rings)[..., None]
+        if pattern == "post_side":
+            for cy in (0.22, 0.78):
+                band = smoothstep(0.045, 0.03, np.abs(yy - cy))
+                albedo = mix(albedo, accent[None, None, :] * (0.78 + 0.3 * grain)[..., None], band * 0.9)
+                h = np.clip(h + 0.12 * band, 0, 1)
+            ribbon = np.abs(((yy * 3.0 + xx * 0.55 + (seed % 7) * 0.01) % 1.0) - 0.5)
+            rib = smoothstep(0.14, 0.1, ribbon) * smoothstep(0.16, 0.14, yy) * smoothstep(0.84, 0.86, yy)
+            albedo = mix(albedo, paint[None, None, :] * (0.7 + 0.4 * grain)[..., None], rib * 0.82)
+            h = np.clip(h + 0.08 * rib, 0, 1)
+            br = np.maximum(smoothstep(0.04, 0.025, np.abs(yy - 0.06)), smoothstep(0.04, 0.025, np.abs(yy - 0.94)))
+            albedo = mix(albedo, (0.2, 0.2, 0.22), br * 0.85)
+            h = np.clip(h + 0.15 * br, 0, 1)
+        elif pattern == "post_top":
+            d = np.sqrt((xx - 0.5) ** 2 + (yy - 0.5) ** 2)
+            cap = smoothstep(0.44, 0.42, d)
+            albedo = mix(albedo, paint[None, None, :] * (0.72 + 0.34 * grain)[..., None], cap * 0.85)
+            star = smoothstep(0.03, 0.0, np.abs(np.abs(xx - 0.5) + np.abs(yy - 0.5) - 0.22))
+            albedo = mix(albedo, accent[None, None, :], star * 0.9)
+            h = np.clip(h + 0.1 * cap, 0, 1)
+        else:
+            albedo *= 0.86
+        return np.clip(h, 0, 1), np.clip(albedo, 0, 1), np.clip(m.get("rough", 0.7) + 0.06 * (h - 0.5), 0, 1)
+    boards = 6
+    by = yy * boards
+    row = np.floor(by)
+    fy = by - row
+    seam = np.clip(smoothstep(0.05, 0.0, fy) + smoothstep(0.05, 0.0, 1 - fy), 0, 1)
+    grain = fbm(seed + 5, 5, 3, cells_y=70)
+    tone_rng = np.random.default_rng(seed + 6)
+    toy = tone_rng.random(boards, dtype=np.float32)
+    tone = toy[np.mod(row.astype(np.int32), boards)]
+    h = np.clip(0.42 + 0.3 * grain + 0.2 * tone - 0.32 * seam, 0, 1)
+    albedo = base[None, None, :] * (0.7 + 0.4 * grain)[..., None] * (0.78 + 0.3 * tone)[..., None]
+    albedo = mix(albedo, (0.1, 0.07, 0.05), seam * 0.85)
+    if pattern == "stall_side":
+        valance = smoothstep(0.12, 0.08, np.abs(yy - 0.13))
+        albedo = mix(albedo, paint[None, None, :] * (0.72 + 0.35 * grain)[..., None], valance * 0.8)
+        h = np.clip(h + 0.08 * valance, 0, 1)
+    riv = np.zeros_like(h)
+    for r in range(boards):
+        cy = (r + 0.5) / boards
+        for cx0 in (0.07, 0.5, 0.93):
+            cx = cx0 + (0.11 if (r + int(cx0 * 10)) % 2 else 0.0)
+            d = np.sqrt((xx - cx) ** 2 + ((yy - cy) * 0.35) ** 2)
+            riv = np.maximum(riv, smoothstep(0.022, 0.01, d))
+    albedo = mix(albedo, (0.26, 0.24, 0.22), riv * 0.85)
+    h = np.clip(h + 0.18 * riv, 0, 1)
+    if pattern == "stall_top":
+        albedo *= 1.08
+        edge = np.maximum(smoothstep(0.04, 0.0, xx), smoothstep(0.04, 0.0, 1 - xx))
+        albedo = mix(albedo, paint[None, None, :] * 0.85, edge * 0.35)
+    else:
+        albedo *= 0.9
+    return np.clip(h, 0, 1), np.clip(albedo, 0, 1), np.clip(m.get("rough", 0.74) + 0.06 * (h - 0.5), 0, 1)
+
+
+STYLES.update({
+    "noble_stone": make_noble_stone,
+    "noble_gate": make_noble_gate,
+    "noble_bars": make_noble_bars,
+    "noble_cloth": make_noble_cloth,
+    "noble_wood": make_noble_wood,
+})
+
+
 STYLES.update({
     "path": make_path,
     "path_side": make_path_side,
@@ -1671,6 +2095,8 @@ def write_shader_table() -> None:
         "// BEGIN OVERWORLD TABLE",
         f"#define OW_TYPE_COUNT {len(BLOCK_TYPES)}",
         f"#define OW_VARIANTS {VARIANTS}",
+        f"#define OW_ATLAS_COLS {ATLAS_COLS}",
+        f"#define OW_ATLAS_ROWS {ATLAS_ROWS}",
         f"#define OW_DEFAULT_TYPE {[b['id'] for b in BLOCK_TYPES].index('stone')}",
         f"const int OW_TOP[{len(BLOCK_TYPES)}] = int[]({top});",
         f"const int OW_BOTTOM[{len(BLOCK_TYPES)}] = int[]({bottom});",

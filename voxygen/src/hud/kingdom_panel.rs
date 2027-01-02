@@ -257,8 +257,10 @@ impl Widget for KingdomPanel<'_> {
                     .as_ref()
                     .map(|festival| format!("festival day {}", festival.day))
                     .unwrap_or_else(|| "no festival".to_string());
+                let corrupt = if district.noble_corrupt { " | CORRUPT" } else { "" };
+                let feud = if district.in_feud { " | FEUD" } else { "" };
                 lines.push(format!(
-                    "District {} {}: lord {} | retinue {} | guild {} | {} | crime {} | castle {:?}",
+                    "District {} {}: lord {} | retinue {} | guild {} | {} | crime {} | castle {:?}{corrupt}{feud}",
                     district.district_id,
                     district.name,
                     if district.owner_name.is_empty() { "none" } else { &district.owner_name },
@@ -268,6 +270,20 @@ impl Widget for KingdomPanel<'_> {
                     district.crime,
                     district.castle_pos,
                 ));
+            }
+            if !view.feuds.is_empty() {
+                let feuds = view
+                    .feuds
+                    .iter()
+                    .map(|feud| {
+                        format!(
+                            "districts {} vs {} until day {}",
+                            feud.district_a, feud.district_b, feud.ends_day
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                lines.push(format!("Feuds: {feuds}"));
             }
             if !view.guilds.is_empty() {
                 let masters = view
@@ -280,11 +296,13 @@ impl Widget for KingdomPanel<'_> {
             }
             if let Some(festival) = &view.active_festival {
                 lines.push(format!(
-                    "Festival: day {} in {} | decorations {} | +{}% market | cost {} coins",
+                    "Festival: day {} in {} | decorations {} | +{}% market | +{}% stalls | music at {:?} | cost {} coins",
                     festival.day,
                     festival.district_name,
                     festival.decorations,
                     festival.market_bonus_percent,
+                    festival.stall_bonus_percent,
+                    festival.music_pos,
                     festival.cost_coins,
                 ));
             } else {

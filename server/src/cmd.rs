@@ -4805,10 +4805,34 @@ fn handle_kingdom(
                 send_kingdom_info(server, target, Content::Plain(if text.is_empty() { "No prisoners.".to_string() } else { text }));
                 return Ok(());
             }
+            if action == "noble" {
+                let district_id: u32 = args
+                    .get(2)
+                    .and_then(|value| value.parse().ok())
+                    .ok_or_else(|| Content::Plain("Usage: /kingdom jail noble <district_id> [days]".to_string()))?;
+                let days: u32 = args
+                    .get(3)
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(3);
+                let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+                let term = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::kingdom::KingdomManager>()
+                    .jail_noble(uuid, district_id, days, day)
+                    .map_err(crate::kingdom::claim_error_message)?;
+                send_kingdom_info(
+                    server,
+                    target,
+                    Content::Plain(format!("Noble {} jailed for {} days (term {}).", term.offender_name, term.days_remaining, term.id)),
+                );
+                broadcast_kingdoms(server);
+                return Ok(());
+            }
             let jail_id = args
                 .get(2)
                 .and_then(|value| value.parse::<common::uuid::Uuid>().ok())
-                .ok_or_else(|| Content::Plain("Usage: /kingdom jail <list|fine|release> <jail_id>".to_string()))?;
+                .ok_or_else(|| Content::Plain("Usage: /kingdom jail <list|fine|release|noble> <jail_id>".to_string()))?;
             let decision = match action {
                 "fine" => common::nobility::CourtDecision::Fine,
                 "release" => common::nobility::CourtDecision::Release,
@@ -4829,6 +4853,59 @@ fn handle_kingdom(
             broadcast_kingdoms(server);
             Ok(())
         },
+        "feud" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("list");
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            match action {
+                "declare" => {
+                    let district_a: u32 = args
+                        .get(2)
+                        .and_then(|value| value.parse().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud declare <district_a> <district_b>".to_string()))?;
+                    let district_b: u32 = args
+                        .get(3)
+                        .and_then(|value| value.parse().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud declare <district_a> <district_b>".to_string()))?;
+                    let feud = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .declare_district_feud(uuid, district_a, district_b, day)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Feud declared between districts {} and {} (id {}). Ends day {} unless peace or festival.", feud.district_a, feud.district_b, feud.id, feud.ends_day)),
+                    );
+                }
+                "peace" => {
+                    let feud_id = args
+                        .get(2)
+                        .and_then(|value| value.parse::<common::uuid::Uuid>().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud peace <feud_id>".to_string()))?;
+                    let report = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .pay_feud_peace(uuid, feud_id, day)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Paid {} coins for peace between districts {} and {}.", report.cost_coins, report.feud.district_a, report.feud.district_b)),
+                    );
+                }
+                _ => {
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain("Usage: /kingdom feud declare <district_a> <district_b> | /kingdom feud peace <feud_id>".to_string()),
+                    );
+                }
+            }
+            broadcast_kingdoms(server);
+            Ok(())
+        }
         "crime" => {
             let action = args.get(1).map(String::as_str).unwrap_or("");
             let kind = match action {

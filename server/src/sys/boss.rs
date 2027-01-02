@@ -1149,12 +1149,12 @@ mod tests {
         comp::Item,
     };
 
+    /// Keep test saves in a sub folder of the temp directory. Some Windows
+    /// setups refuse direct file writes in the shared temp root.
     fn temp_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "amalgam_realm_portals_{}_{}.json",
-            tag,
-            std::process::id()
-        ))
+        let dir = std::env::temp_dir().join(format!("amalgam-portals-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        dir.join(format!("amalgam_realm_portals_{tag}.json"))
     }
 
     #[test]
@@ -1230,7 +1230,17 @@ mod tests {
             .expect("last shard fits");
         assert_eq!(turn_in_shard(portal, &mut inv, &mut state), PortalTurnIn::Opened);
         assert!(state.is_open(portal.id));
-        assert_eq!(inv.slots_with_id().count(), 10);
+        // The final gate keeps all ten story shards in the inventory.
+        let shards_left = inv
+            .slots_with_id()
+            .filter_map(|(_, slot)| slot.as_ref())
+            .filter(|item| {
+                shards
+                    .iter()
+                    .any(|shard| item.item_definition_id().itemdef_id() == Some(shard))
+            })
+            .count();
+        assert_eq!(shards_left, 10);
         assert_eq!(
             turn_in_shard(portal, &mut inv, &mut state),
             PortalTurnIn::AlreadyOpen
