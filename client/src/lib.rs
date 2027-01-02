@@ -4042,4 +4042,48 @@ mod tests {
         assert_eq!(stats.misses, 0);
         assert_eq!(stats.entries, 1);
     }
+
+    #[test]
+    fn chunk_cache_stays_under_budget_on_a_long_walk() {
+        // A long walk visits many chunks, more than the 32 MiB budget can hold
+        // (32 MiB / 64 KiB = 512 chunks). Every visited chunk is stored, then
+        // the player walks back over the whole path again.
+        let mut cache: common::engine::lazy_assets::LazyAssetCache<u32> =
+            common::engine::lazy_assets::LazyAssetCache::new(LAZY_CHUNK_CACHE_BYTES);
+        assert_eq!(LAZY_CHUNK_CACHE_BYTES, 32 * 1024 * 1024);
+        let path_len = 2000;
+        for x in 0..path_len {
+            let key = Vec2::new(x, x / 3);
+            assert!(lazy_chunk_cache_put(
+                &mut cache,
+                key,
+                x as u32,
+                ESTIMATED_CHUNK_BYTES
+            ));
+            assert!(cache.bytes_used() <= cache.budget());
+            assert!(cache.bytes_used() <= LAZY_CHUNK_CACHE_BYTES);
+        }
+        let stats = cache.stats();
+        assert!(stats.evictions > 0, "long walk must evict old chunks");
+        assert!(stats.entries <= LAZY_CHUNK_CACHE_BYTES / ESTIMATED_CHUNK_BYTES);
+        assert!(stats.bytes_used <= LAZY_CHUNK_CACHE_BYTES);
+        // Walking back over the same path: recent chunks hit, old ones reload.
+        let mut hits = 0;
+        let mut misses = 0;
+        for x in (0..path_len).rev() {
+            let key = Vec2::new(x, x / 3);
+            if lazy_chunk_cache_take(&mut cache, key).is_some() {
+                hits += 1;
+            } else {
+                misses += 1;
+            }
+            assert!(cache.bytes_used() <= LAZY_CHUNK_CACHE_BYTES);
+        }
+        assert!(hits > 0, "the last chunks of the walk must still be cached");
+        assert!(misses > 0, "old chunks must have been evicted");
+        let stats = cache.stats();
+        assert_eq!(stats.hits, hits);
+        assert_eq!(stats.misses, misses);
+        assert_eq!(hits + misses, path_len as u64);
+    }
 }
