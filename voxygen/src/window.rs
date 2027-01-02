@@ -1288,7 +1288,7 @@ impl Window {
 
         match *remapping {
             RemappingMode::RemapKeyboard(game_input) => {
-                controls.modify_binding(game_input, key_mouse);
+                crate::overworld_pages::keybinds_page::assign_key(controls, game_input, key_mouse);
                 *remapping = RemappingMode::None;
                 None
             },

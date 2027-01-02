@@ -197,7 +197,20 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.player_inv_frame_bag
         };
 
-        let mut bg = Image::new(if self.show_stats {
+        let page_art = crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Inventory,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Inventory),
+        );
+        let art_draw = match &page_art {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], *dim);
+                Some(Color::Rgba(c[0], c[1], c[2], 1.0))
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { .. } => None,
+        };
+        let mut bg = Image::new(if art_draw.is_some() {
+            self.imgs.page_bg_inventory
+        } else if self.show_stats {
             self.imgs.inv_bg_stats
         } else if self.show_bag_inv {
             bg_id
@@ -219,7 +232,7 @@ impl<'a> InventoryScroller<'a> {
             bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         }
 
-        bg.color(Some(UI_MAIN)).set(self.bg_ids.bg, ui);
+        bg.color(Some(art_draw.unwrap_or(UI_MAIN))).set(self.bg_ids.bg, ui);
 
         Image::new(if self.show_bag_inv {
             img_id

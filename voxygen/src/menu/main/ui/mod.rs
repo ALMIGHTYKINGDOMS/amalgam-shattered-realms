@@ -32,6 +32,8 @@ use std::time::Duration;
 use tracing::warn;
 
 use super::DetailedInitializationStage;
+use crate::ui::ice::component::neat_button;
+use crate::overworld_pages::main_menu::{MainMenuAction, MainMenuItem, MainMenuPage};
 
 // TODO: what is this? (showed up in rebase)
 //const COL1: Color = Color::Rgba(0.07, 0.1, 0.1, 0.9);
@@ -47,6 +49,7 @@ image_ids_ice! {
         <ImageGraphic>
         v_logo: "voxygen.element.v_logo",
         bg: "voxygen.background.bg_main",
+        page_bg_quests: "voxygen.background.pages.quests",
         banner_top: "voxygen.element.ui.generic.frames.banner_top",
         banner_gradient_bottom: "voxygen.element.ui.generic.frames.banner_gradient_bottom",
         button: "voxygen.element.ui.generic.buttons.button",
@@ -197,6 +200,8 @@ enum ConnectionState {
 }
 
 enum Screen {
+    /// New overworld main menu page above the world.
+    Home,
     // Note: Keeping in case we re-add the disclaimer
     /*Disclaimer {
         screen: disclaimer::Screen,
@@ -261,10 +266,16 @@ pub struct Controls {
     time: f64,
 
     screen: Screen,
+    home: MainMenuPage,
+    home_buttons: Vec<iced::button::State>,
+    pending_home: Vec<Message>,
 }
 
 #[derive(Clone)]
 enum Message {
+    HomeHover(usize),
+    HomeClick(usize),
+    BackToHome,
     Quit,
     Back,
     ShowServers,
@@ -318,16 +329,8 @@ impl Controls {
         let credits = Ron::<Credits>::load_expect_cloned("credits").into_inner();
 
         // Note: Keeping in case we re-add the disclaimer
-        let screen = /* if settings.show_disclaimer {
-            Screen::Disclaimer {
-                screen: disclaimer::Screen::new(),
-            }
-        } else { */
-            Screen::Login {
-                screen: Box::default(),
-                error: None,
-            };
-        //};
+        let screen = Screen::Home;
+        let _ = settings.show_disclaimer;
 
         let server_field_locked = server.is_some();
         let login_info = LoginInfo {
@@ -366,6 +369,48 @@ impl Controls {
             time: 0.0,
 
             screen,
+            home: MainMenuPage::new(),
+            home_buttons: (0..MainMenuItem::ALL.len()).map(|_| iced::button::State::new()).collect(),
+            pending_home: Vec::new(),
+        }
+    }
+
+    fn activate_home(&mut self, action: Option<MainMenuAction>, events: &mut Vec<Event>) {
+        match action {
+            Some(MainMenuAction::Quit) => events.push(Event::Quit),
+            Some(MainMenuAction::Continue) | Some(MainMenuAction::NewWorld) | Some(MainMenuAction::Load) => {
+                #[cfg(feature = "singleplayer")]
+                {
+                    self.screen = Screen::WorldSelector {
+                        screen: world_selector::Screen::default(),
+                    };
+                    events.push(Event::InitSingleplayer);
+                }
+                #[cfg(not(feature = "singleplayer"))]
+                {
+                    self.screen = Screen::Login {
+                        screen: Box::default(),
+                        error: None,
+                    };
+                }
+            },
+            Some(MainMenuAction::JoinServer) => {
+                self.screen = Screen::Login {
+                    screen: Box::default(),
+                    error: None,
+                };
+            },
+            Some(MainMenuAction::Settings) => {
+                // The full settings page lives in the in-game HUD. From here,
+                // open the language picker so the page is not a dead button.
+                self.show.toggle(Showing::Languages);
+            },
+            Some(MainMenuAction::Mods) => {
+                self.screen = Screen::Credits {
+                    screen: credits::Screen::new(),
+                };
+            },
+            None => {},
         }
     }
 
@@ -399,8 +444,52 @@ impl Controls {
 
         let bg_img = if matches!(&self.screen, Screen::Connecting { .. }) {
             self.bg_img
+        } else if matches!(&self.screen, Screen::Home) {
+            self.imgs.page_bg_quests
         } else {
             self.imgs.bg
+        };
+        let home_view = if matches!(&self.screen, Screen::Home) {
+            let mut children: Vec<Element<'_, Message>> = vec![
+                iced::Text::new("AMALGAM")
+                    .size(self.fonts.cyri.scale(54))
+                    .horizontal_alignment(iced::HorizontalAlignment::Center)
+                    .into(),
+                iced::Text::new("The Shattered Realms")
+                    .size(self.fonts.cyri.scale(22))
+                    .horizontal_alignment(iced::HorizontalAlignment::Center)
+                    .into(),
+                Space::new(Length::Fill, Length::Shrink).into(),
+            ];
+            let button_style = style::button::Style::new(self.imgs.button)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .text_color(TEXT_COLOR);
+            let selected = self.home.selected_index();
+            for (i, (item, button_state)) in MainMenuItem::ALL
+                .iter()
+                .zip(self.home_buttons.iter_mut())
+                .enumerate()
+            {
+                if selected == i {
+                    children.push(
+                        iced::Text::new("*")
+                            .size(self.fonts.cyri.scale(22))
+                            .horizontal_alignment(iced::HorizontalAlignment::Center)
+                            .into(),
+                    );
+                }
+                children.push(neat_button(
+                    button_state,
+                    item.label(),
+                    FILL_FRAC_ONE,
+                    button_style,
+                    Some(Message::HomeClick(i)),
+                ));
+            }
+            Some(Column::with_children(children).spacing(4).width(Length::Fill).into())
+        } else {
+            None
         };
 
         let language_metadatas = i18n::list_localizations();
@@ -408,6 +497,7 @@ impl Controls {
         // TODO: make any large text blocks scrollable so that if the area is to
         // small they can still be read
         let content = match &mut self.screen {
+            Screen::Home => home_view.unwrap(),
             // Note: Keeping in case we re-add the disclaimer
             //Screen::Disclaimer { screen } => screen.view(&self.fonts, &self.i18n, button_style),
             Screen::Credits { screen } => {
@@ -480,13 +570,14 @@ impl Controls {
         let mut language_metadatas = i18n::list_localizations();
 
         match message {
-            Message::Quit => events.push(Event::Quit),
-            Message::Back => {
-                self.screen = Screen::Login {
-                    screen: Box::default(),
-                    error: None,
-                };
+            Message::HomeHover(index) => self.home.on_mouse_hover(index),
+            Message::BackToHome => self.screen = Screen::Home,
+            Message::HomeClick(index) => {
+                let action = self.home.on_mouse_click(index);
+                self.activate_home(action, events);
             },
+            Message::Quit => events.push(Event::Quit),
+            Message::Back => self.screen = Screen::Home,
             Message::ShowServers => {
                 if matches!(&self.screen, Screen::Login { .. }) {
                     self.selected_server_index =
@@ -832,6 +923,32 @@ impl MainMenuUi {
     pub fn cancel_connection(&mut self) { self.controls.exit_connect_screen(); }
 
     pub fn handle_event(&mut self, event: window::Event) -> bool {
+        if matches!(&self.controls.screen, Screen::Home) {
+            match &event {
+                window::Event::MenuInput(input, true) => {
+                    let action = self.controls.home.on_menu_input(*input, true);
+                    if action.is_some() {
+                        self.controls.pending_home.push(Message::HomeClick(self.controls.home.selected_index()));
+                    }
+                    return true;
+                },
+                window::Event::IcedUi(iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                    key_code,
+                    ..
+                })) => {
+                    let action = self.controls.home.on_key(*key_code);
+                    if action.is_some() {
+                        self.controls.pending_home.push(Message::HomeClick(self.controls.home.selected_index()));
+                    }
+                    // Still pass arrows to iced so mouse focus works; but Enter
+                    // confirm is handled by this page.
+                    if action.is_some() {
+                        return true;
+                    }
+                },
+                _ => {},
+            }
+        }
         match event {
             // Pass events to ui.
             window::Event::IcedUi(event) => {
@@ -877,7 +994,7 @@ impl MainMenuUi {
             .as_init()
             .unwrap_or(&worlds_default);
 
-        let (messages, _) = self.ui.maintain(
+        let (mut messages, _) = self.ui.maintain(
             self.controls.view(
                 &global_state.settings,
                 dt.as_secs_f32(),
@@ -889,6 +1006,7 @@ impl MainMenuUi {
             &mut global_state.clipboard,
         );
 
+        messages.append(&mut self.controls.pending_home);
         messages.into_iter().for_each(|message| {
             self.controls
                 .update(message, &mut events, &global_state.settings, &mut self.ui)

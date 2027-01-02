@@ -35,6 +35,7 @@ use winit::event::MouseButton;
 
 widget_ids! {
     struct Ids {
+        page_art,
         frame,
         bg,
         icon,
@@ -303,6 +304,26 @@ impl Widget for Map<'_> {
         .desc_font_size(self.fonts.cyri.scale(12))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
+        // Page art behind the map frame.
+        match crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Map,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Map),
+        ) {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], dim);
+                Image::new(self.imgs.page_bg_map)
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .color(Some(Color::Rgba(c[0], c[1], c[2], 1.0)))
+                    .set(state.ids.page_art, ui);
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { color: c } => {
+                Rectangle::fill_with([1280.0, 720.0], Color::Rgba(c[0], c[1], c[2], 1.0))
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .set(state.ids.page_art, ui);
+            },
+        }
         // Frame
         Image::new(self.imgs.map_bg)
             .w_h(1202.0, 886.0)

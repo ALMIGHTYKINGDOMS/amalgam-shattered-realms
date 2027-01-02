@@ -3,13 +3,14 @@ use crate::ui::fonts::Fonts;
 use common::quest::{QuestView, database};
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
-    widget::{self, Button, Rectangle, Text},
+    widget::{self, Button, Image, Rectangle, Text},
     widget_ids,
 };
 use vek::Vec3;
 
 widget_ids! {
     struct Ids {
+        page_art,
         bg,
         border,
         title,
@@ -71,7 +72,26 @@ impl Widget for QuestLogPanel<'_> {
         let mut lines: Vec<(String, Color)> = Vec::new();
         let mut actions: Vec<(String, Event)> = Vec::new();
 
-        Rectangle::fill_with([900.0, 620.0], Color::Rgba(0.07, 0.06, 0.09, 0.96))
+        match crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Quests,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Quests),
+        ) {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], dim);
+                Image::new(self.imgs.page_bg_quests)
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .color(Some(Color::Rgba(c[0], c[1], c[2], 1.0)))
+                    .set(state.ids.page_art, ui);
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { color: c } => {
+                Rectangle::fill_with([1280.0, 720.0], Color::Rgba(c[0], c[1], c[2], 1.0))
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .set(state.ids.page_art, ui);
+            },
+        }
+        Rectangle::fill_with([900.0, 620.0], Color::Rgba(0.07, 0.06, 0.09, 0.86))
             .middle_of(ui.window)
             .set(state.ids.bg, ui);
         Rectangle::outline([900.0, 620.0])

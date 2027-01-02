@@ -124,17 +124,12 @@ pub fn filter_rows(rows: &[SettingRow], query: &str) -> Vec<usize> {
 }
 
 /// Every settings row on the five tabs, filled from the live `Settings`.
+/// There are exactly 38 rows and every row maps to a real field.
 pub fn all_rows(settings: &Settings) -> Vec<SettingRow> {
     use SettingsTab::*;
     let mut rows = Vec::new();
     let mut push = |id: &'static str, tab: SettingsTab, label: &'static str, keywords: &'static str, value: String| {
-        rows.push(SettingRow {
-            id,
-            tab,
-            label,
-            keywords,
-            value,
-        });
+        rows.push(SettingRow { id, tab, label, keywords, value });
     };
     let g = &settings.gameplay;
     push("walking_speed", Game, "Walking speed", "movement slow fast", format!("{:.2}", g.walking_speed));
@@ -143,44 +138,152 @@ pub fn all_rows(settings: &Settings) -> Vec<SettingRow> {
     push("bow_zoom", Game, "Bow zoom", "combat aiming", format!("{}", g.bow_zoom));
     push("zoom_lock", Game, "Zoom lock", "camera zoom", format!("{}", g.zoom_lock));
     push("show_all_recipes", Game, "Show all recipes", "crafting recipe book", format!("{}", g.show_all_recipes));
-    push("pan_sensitivity", Game, "Pan sensitivity", "camera mouse", format!("{}", g.pan_sensitivity));
-    push("zoom_sensitivity", Game, "Zoom sensitivity", "camera mouse", format!("{}", g.zoom_sensitivity));
-    push("mouse_y_inversion", Game, "Invert mouse Y", "camera controls", format!("{}", g.mouse_y_inversion));
     push("stop_auto_walk", Game, "Stop auto walk on input", "movement", format!("{}", g.stop_auto_walk_on_input));
+    push("camera_clamp_angle", Game, "Camera clamp angle", "camera limit", format!("{}", g.camera_clamp_angle));
 
     let gr = &settings.graphics;
     push("terrain_view_distance", Graphics, "Terrain view distance", "render chunks draw distance", format!("{}", gr.terrain_view_distance));
     push("entity_view_distance", Graphics, "Entity view distance", "render players draw distance", format!("{}", gr.entity_view_distance));
     push("lod_distance", Graphics, "LOD distance", "detail render", format!("{}", gr.lod_distance));
-    push("max_fps", Graphics, "Max FPS", "frame rate limit", format!("{:?}", gr.max_fps));
+    push("sprite_render_distance", Graphics, "Sprite render distance", "plants grass details", format!("{}", gr.sprite_render_distance));
+    push("lod_detail", Graphics, "LOD detail", "mesh detail", format!("{}", gr.lod_detail));
     push("fov", Graphics, "Field of view", "fov camera", format!("{}", gr.fov));
     push("gamma", Graphics, "Gamma", "brightness", format!("{:.2}", gr.gamma));
     push("exposure", Graphics, "Exposure", "brightness", format!("{:.2}", gr.exposure));
+    push("ambiance", Graphics, "Ambiance", "brightness ambient", format!("{:.2}", gr.ambiance));
     push("particles", Graphics, "Particles", "effects", format!("{}", gr.particles_enabled));
+    push("particle_chance", Graphics, "Particle chance", "effects density", format!("{:.2}", gr.particles_chance));
     push("tree_models", Graphics, "Tree models", "trees foliage", format!("{}", gr.tree_models_enabled));
-    push("lod_detail", Graphics, "LOD detail", "mesh detail", format!("{}", gr.lod_detail));
 
     let a = &settings.audio;
     push("master_volume", Audio, "Master volume", "sound loudness", format!("{:.2}", a.master_volume.volume));
     push("music_volume", Audio, "Music volume", "sound soundtrack", format!("{:.2}", a.music_volume.volume));
     push("sfx_volume", Audio, "Sfx volume", "sound effects", format!("{:.2}", a.sfx_volume.volume));
+    push("instrument_volume", Audio, "Instrument volume", "sound music", format!("{:.2}", a.instrument_volume.volume));
     push("ambience_volume", Audio, "Ambience volume", "sound weather", format!("{:.2}", a.ambience_volume.volume));
     push("subtitles", Audio, "Subtitles", "text caption", format!("{}", a.subtitles));
     push("combat_music", Audio, "Combat music", "sound battle", format!("{}", a.combat_music_enabled));
     push("rain_ambience", Audio, "Rain ambience", "sound weather", format!("{}", a.rain_ambience_enabled));
+    push("indoor_ambience", Audio, "Indoor ambience", "sound weather", format!("{}", a.indoor_ambience_enabled));
 
-    push("keybind_count", Controls, "Bound keys", "keybinds keybindings keyboard", format!("{}", settings.controls.keybindings.len()));
-    push("keybinds_page", Controls, "Keybinds page", "rebind keys reset", "Controls tab".to_string());
-    push("mouse_y_inversion_c", Controls, "Mouse Y inversion", "camera look", format!("{}", g.mouse_y_inversion));
-    push("zoom_inversion", Controls, "Zoom inversion", "camera", format!("{}", g.zoom_inversion));
-    push("controller", Controls, "Controller", "gamepad pad", "See Platform".to_string());
+    push("pan_sensitivity", Controls, "Pan sensitivity", "camera mouse", format!("{}", g.pan_sensitivity));
+    push("zoom_sensitivity", Controls, "Zoom sensitivity", "camera mouse", format!("{}", g.zoom_sensitivity));
+    push("mouse_y_inversion", Controls, "Invert mouse Y", "camera controls", format!("{}", g.mouse_y_inversion));
+    push("zoom_inversion", Controls, "Invert scroll zoom", "camera controls", format!("{}", g.zoom_inversion));
 
-    push("servers", Platform, "Saved servers", "multiplayer network", format!("{}", settings.networking.servers.len()));
-    push("ui_scale", Platform, "UI scale", "interface display", format!("{:?}", settings.interface.ui_scale));
-    push("loading_tips", Platform, "Loading tips", "interface hints", format!("{}", settings.interface.loading_tips));
-    push("secure_service", Platform, "Secure credential service", "interface password", format!("{}", settings.interface.use_secure_service));
-    push("screenshots_path", Platform, "Screenshot folder", "path files", settings.screenshots_path.display().to_string());
+    let i = &settings.interface;
+    push("loading_tips", Platform, "Loading tips", "interface hints", format!("{}", i.loading_tips));
+    push("secure_service", Platform, "Secure credential service", "interface password", format!("{}", i.use_secure_service));
+    push("toggle_chat", Platform, "Chat window", "interface chat", format!("{}", i.toggle_chat));
+    push("compact_slots", Platform, "Compact item slots", "interface inventory", format!("{}", i.toggle_compact_item_slots));
+    push("reduce_motion", Platform, "Reduce motion", "interface accessibility", format!("{}", i.reduce_motion));
     rows
+}
+
+/// True when `id` is a boolean row that toggles on click.
+pub fn is_toggle_row(id: &str) -> bool {
+    matches!(
+        id,
+        "smooth_pan" | "auto_camera" | "bow_zoom" | "zoom_lock" | "show_all_recipes"
+            | "stop_auto_walk" | "particles" | "tree_models" | "subtitles" | "combat_music"
+            | "rain_ambience" | "indoor_ambience" | "mouse_y_inversion" | "zoom_inversion"
+            | "loading_tips" | "secure_service" | "toggle_chat" | "compact_slots" | "reduce_motion"
+    )
+}
+
+trait IntStep {
+    fn to_i64(&self) -> i64;
+    fn set_i64(&mut self, v: i64);
+}
+macro_rules! int_step {
+    ($($t:ty),*) => {$(
+        impl IntStep for $t {
+            fn to_i64(&self) -> i64 { *self as i64 }
+            fn set_i64(&mut self, v: i64) { *self = v as $t; }
+        }
+    )*};
+}
+int_step!(u16, u32, usize);
+
+fn toggle(v: &mut bool) -> bool {
+    *v = !*v;
+    true
+}
+fn bump_f32(v: &mut f32, delta: f32, min: f32, max: f32) -> bool {
+    let old = *v;
+    *v = (*v + delta).clamp(min, max);
+    *v != old
+}
+fn bump_i(v: &mut impl IntStep, delta: i64, min: i64, max: i64) -> bool {
+    let old = v.to_i64();
+    let new = (old + delta).clamp(min, max);
+    if new == old {
+        return false;
+    }
+    v.set_i64(new);
+    true
+}
+
+/// Change one live setting row. `dir` is -1 or +1: toggles flip, numbers step.
+/// Returns false when the row does not move (clamped at its limit).
+pub fn apply_row_step(settings: &mut Settings, id: &str, dir: i32) -> bool {
+    let d = if dir >= 0 { 1.0 } else { -1.0 };
+    let di = if dir >= 0 { 1 } else { -1 };
+    let g = &mut settings.gameplay;
+    match id {
+        "walking_speed" => return bump_f32(&mut g.walking_speed, 0.05 * d, 0.1, 2.0),
+        "smooth_pan" => return toggle(&mut g.smooth_pan_enable),
+        "auto_camera" => return toggle(&mut g.auto_camera),
+        "bow_zoom" => return toggle(&mut g.bow_zoom),
+        "zoom_lock" => return toggle(&mut g.zoom_lock),
+        "show_all_recipes" => return toggle(&mut g.show_all_recipes),
+        "stop_auto_walk" => return toggle(&mut g.stop_auto_walk_on_input),
+        "camera_clamp_angle" => return bump_i(&mut g.camera_clamp_angle, di * 5, 0, 360),
+        "pan_sensitivity" => return bump_i(&mut g.pan_sensitivity, di * 10, 10, 1000),
+        "zoom_sensitivity" => return bump_i(&mut g.zoom_sensitivity, di * 10, 10, 1000),
+        "mouse_y_inversion" => return toggle(&mut g.mouse_y_inversion),
+        "zoom_inversion" => return toggle(&mut g.zoom_inversion),
+        _ => {},
+    }
+    let gr = &mut settings.graphics;
+    match id {
+        "terrain_view_distance" => return bump_i(&mut gr.terrain_view_distance, di, 1, 32),
+        "entity_view_distance" => return bump_i(&mut gr.entity_view_distance, di, 1, 65),
+        "lod_distance" => return bump_i(&mut gr.lod_distance, di * 10, 0, 1000),
+        "sprite_render_distance" => return bump_i(&mut gr.sprite_render_distance, di * 10, 0, 500),
+        "lod_detail" => return bump_i(&mut gr.lod_detail, di * 10, 10, 400),
+        "fov" => return bump_i(&mut gr.fov, di, 30, 110),
+        "gamma" => return bump_f32(&mut gr.gamma, 0.05 * d, 0.5, 2.0),
+        "exposure" => return bump_f32(&mut gr.exposure, 0.05 * d, 0.2, 3.0),
+        "ambiance" => return bump_f32(&mut gr.ambiance, 0.05 * d, 0.0, 1.0),
+        "particles" => return toggle(&mut gr.particles_enabled),
+        "particle_chance" => return bump_f32(&mut gr.particles_chance, 0.05 * d, 0.0, 1.0),
+        "tree_models" => return toggle(&mut gr.tree_models_enabled),
+        _ => {},
+    }
+    let a = &mut settings.audio;
+    match id {
+        "master_volume" => return bump_f32(&mut a.master_volume.volume, 0.05 * d, 0.0, 1.0),
+        "music_volume" => return bump_f32(&mut a.music_volume.volume, 0.05 * d, 0.0, 1.0),
+        "sfx_volume" => return bump_f32(&mut a.sfx_volume.volume, 0.05 * d, 0.0, 1.0),
+        "instrument_volume" => return bump_f32(&mut a.instrument_volume.volume, 0.05 * d, 0.0, 1.0),
+        "ambience_volume" => return bump_f32(&mut a.ambience_volume.volume, 0.05 * d, 0.0, 1.0),
+        "subtitles" => return toggle(&mut a.subtitles),
+        "combat_music" => return toggle(&mut a.combat_music_enabled),
+        "rain_ambience" => return toggle(&mut a.rain_ambience_enabled),
+        "indoor_ambience" => return toggle(&mut a.indoor_ambience_enabled),
+        _ => {},
+    }
+    let i = &mut settings.interface;
+    match id {
+        "loading_tips" => return toggle(&mut i.loading_tips),
+        "secure_service" => return toggle(&mut i.use_secure_service),
+        "toggle_chat" => return toggle(&mut i.toggle_chat),
+        "compact_slots" => return toggle(&mut i.toggle_compact_item_slots),
+        "reduce_motion" => return toggle(&mut i.reduce_motion),
+        _ => {},
+    }
+    false
 }
 
 #[cfg(test)]
@@ -213,7 +316,9 @@ mod tests {
                 tab.label()
             );
         }
-        assert!(rows.len() >= 30, "rows: {}", rows.len());
+        assert_eq!(rows.len(), 38, "rows: {}", rows.len());
+        let ids: std::collections::HashSet<&str> = rows.iter().map(|r| r.id).collect();
+        assert_eq!(ids.len(), 38, "row ids must be unique");
         // Values come from the live settings object, not constants.
         let mut changed = Settings::default();
         changed.gameplay.walking_speed = 0.42;
@@ -272,10 +377,77 @@ mod tests {
     fn tab_jump_lands_on_platform_rows_too() {
         let rows = all_rows(&Settings::default());
         let mut search = SettingsSearch::default();
-        search.set_query("screenshot", &rows);
+        search.set_query("loading tips", &rows);
         let jump = search.accept(&rows).unwrap();
         assert_eq!(jump.tab, SettingsTab::Platform);
-        assert_eq!(rows[jump.row].label, "Screenshot folder");
+        assert_eq!(rows[jump.row].id, "loading_tips");
+    }
+
+    /// Step direction that moves a row away from the default. Pure numeric
+    /// rows that start at their upper limit move down instead.
+    fn step_for_row(row: &SettingRow) -> i32 {
+        let mut probe = Settings::default();
+        if apply_row_step(&mut probe, row.id, 1) {
+            1
+        } else {
+            let mut probe = Settings::default();
+            assert!(apply_row_step(&mut probe, row.id, -1), "row {} cannot move either way", row.id);
+            -1
+        }
+    }
+
+    #[test]
+    fn every_row_changes_a_live_setting() {
+        let rows = all_rows(&Settings::default());
+        for row in &rows {
+            let mut s = Settings::default();
+            let before = row.value.clone();
+            let dir = step_for_row(row);
+            let changed = apply_row_step(&mut s, row.id, dir);
+            assert!(changed, "row {} did not change", row.id);
+            let after = all_rows(&s)
+                .into_iter()
+                .find(|r| r.id == row.id)
+                .unwrap()
+                .value;
+            assert_ne!(before, after, "row {} value did not change", row.id);
+            if is_toggle_row(row.id) {
+                apply_row_step(&mut s, row.id, -1);
+                let back = all_rows(&s)
+                    .into_iter()
+                    .find(|r| r.id == row.id)
+                    .unwrap()
+                    .value;
+                assert_eq!(before, back, "toggle row {} did not flip back", row.id);
+            }
+            assert!(!apply_row_step(&mut s, "not_a_row", 1));
+        }
+    }
+
+    #[test]
+    fn all_38_rows_survive_save_and_reload() {
+        let dir = std::env::temp_dir().join(format!(
+            "amalgam_settings_rows_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut settings = Settings::default();
+        let rows = all_rows(&settings);
+        assert_eq!(rows.len(), 38);
+        for row in &rows {
+            let dir = step_for_row(row);
+            assert!(apply_row_step(&mut settings, row.id, dir), "row {}", row.id);
+        }
+        let expected = all_rows(&settings);
+        settings.save_to_file(&dir).unwrap();
+        assert!(dir.join("settings.ron").is_file());
+        let loaded = Settings::load(&dir);
+        let after = all_rows(&loaded);
+        for (want, got) in expected.iter().zip(after.iter()) {
+            assert_eq!(want.id, got.id);
+            assert_eq!(want.value, got.value, "row {} did not survive reload", want.id);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -283,6 +455,7 @@ mod tests {
         // Labels plus value must fit one row of the 1280 wide page.
         for row in sample_rows() {
             assert!(row.label.len() + row.value.len() < 70, "{} too wide", row.label);
+            assert!(row.label.chars().count() < 32, "{} longer than a row label", row.label);
         }
     }
 }

@@ -112,7 +112,7 @@ impl Widget for EscMenu<'_> {
             .set(state.ids.menu_button_2, ui)
             .was_clicked()
         {
-            return Some(Event::OpenSettings(SettingsTab::Interface));
+            return Some(Event::OpenSettings(SettingsTab::Game));
         };
         // Controls
         if Button::image(self.imgs.button)

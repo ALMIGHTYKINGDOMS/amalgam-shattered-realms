@@ -129,6 +129,22 @@ mod tests {
     }
 
     #[test]
+    fn every_asset_key_resolves_to_a_real_file() {
+        for page in PageArt::ALL {
+            let key = page.asset_key();
+            assert!(key.starts_with("voxygen.background.pages."));
+            let rel = format!("{}.png", key.replace('.', "/"));
+            assert_eq!(rel, page.asset_path());
+            let found = ["../assets", "assets", "."]
+                .iter()
+                .map(|root| std::path::Path::new(root).join(&rel))
+                .find(|p| p.is_file());
+            assert!(found.is_some(), "asset key {key} did not resolve to {rel}");
+            assert!(page.asset_key().len() > 0);
+        }
+    }
+
+    #[test]
     fn missing_art_falls_back_to_plain_dark() {
         let fallback = choose_background(PageArt::Settings, false);
         match fallback {

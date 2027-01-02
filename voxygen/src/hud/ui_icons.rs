@@ -241,16 +241,11 @@ pub fn keybind_icon(imgs: &Imgs, slot: IconSlot) -> conrod_core::image::Id {
 
 pub fn settings_tab_icon(imgs: &Imgs, tab: SettingsTab) -> conrod_core::image::Id {
     let slot = match tab {
-        SettingsTab::Interface => IconSlot::SettingsInterface,
-        SettingsTab::Chat => IconSlot::SettingsChat,
-        SettingsTab::Video => IconSlot::SettingsVideo,
-        SettingsTab::Sound => IconSlot::SettingsSound,
-        SettingsTab::Gameplay => IconSlot::SettingsGameplay,
+        SettingsTab::Game => IconSlot::SettingsGameplay,
+        SettingsTab::Graphics => IconSlot::SettingsVideo,
+        SettingsTab::Audio => IconSlot::SettingsSound,
         SettingsTab::Controls => IconSlot::SettingsControls,
-        SettingsTab::Keybinds => IconSlot::SettingsKeybinds,
-        SettingsTab::Lang => IconSlot::SettingsLang,
-        SettingsTab::Networking => IconSlot::SettingsNetworking,
-        SettingsTab::Accessibility => IconSlot::SettingsAccessibility,
+        SettingsTab::Platform => IconSlot::SettingsInterface,
     };
     img_id(imgs, icon_for_slot(slot))
 }

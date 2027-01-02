@@ -269,6 +269,26 @@ mod tests {
     }
 
     #[test]
+    fn stock_default_key_table_has_no_conflicts() {
+        let controls = ControlSettings::default();
+        assert!(conflicts(&controls).is_empty(), "stock conflicts: {:?}", conflict_lines(&controls, |g| g.get_localization_key().to_string()));
+        let mut seen = HashMap::new();
+        for action in GameInput::iter() {
+            if let Some(binding) = ControlSettings::default_binding(action) {
+                assert!(
+                    seen.insert(binding.clone(), action).is_none(),
+                    "{:?} shares {} with {:?}",
+                    action,
+                    binding.display_string(),
+                    seen.get(&binding)
+                );
+            }
+        }
+        assert_eq!(controls.get_binding(GameInput::Inventory), Some(letter("I")));
+        assert_eq!(controls.get_binding(GameInput::Interact), Some(letter("E")));
+    }
+
+    #[test]
     fn every_action_is_in_exactly_one_category() {
         let mut seen: HashMap<GameInput, usize> = HashMap::new();
         for (cat, actions) in grouped_actions() {
@@ -296,12 +316,12 @@ mod tests {
     #[test]
     fn click_then_press_key_rebinds_and_reports_conflict_line() {
         let mut controls = ControlSettings::default();
-        // E is the default Inventory key (and Interact shares it in the stock
-        // bindings). Bind Map to E -> conflict line names Map and the others.
+        // E is the default Interact key. Bind Map to E -> conflict line names
+        // Map and Interact.
         let outcome = assign_key(&mut controls, GameInput::Map, letter("E"));
         match outcome {
             RebindOutcome::Conflict(others) => {
-                assert!(others.contains(&GameInput::Inventory), "others: {others:?}");
+                assert!(others.contains(&GameInput::Interact), "others: {others:?}");
             }
             other => panic!("expected conflict, got {other:?}"),
         }
@@ -311,7 +331,7 @@ mod tests {
             .iter()
             .find(|line| line.starts_with("Conflict: E is bound to "))
             .unwrap_or_else(|| panic!("no E conflict line in {lines:?}"));
-        assert!(e_line.contains("gameinput-inventory"));
+        assert!(e_line.contains("gameinput-interact"));
         assert!(e_line.contains("gameinput-map"));
         // Rebinding Map to a free key removes Map from every conflict line.
         let free = free_key(&controls);
@@ -405,7 +425,7 @@ mod tests {
         assert_eq!(loaded.get_binding(GameInput::MoveForward), Some(letter("Y")));
         // A missing file falls back to defaults instead of failing.
         let missing = load_from_disk(&dir.join("missing.ron"));
-        assert_eq!(missing.get_binding(GameInput::Inventory), Some(letter("E")));
+        assert_eq!(missing.get_binding(GameInput::Inventory), Some(letter("I")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -416,7 +436,7 @@ mod tests {
         assert_eq!(controls.get_binding(GameInput::Inventory), None);
         let inverse = controls
             .inverse_keybindings
-            .get(&letter("E"))
+            .get(&letter("I"))
             .cloned()
             .unwrap_or_default();
         assert!(!inverse.contains(&GameInput::Inventory));
