@@ -487,6 +487,11 @@ Results:
 - `AndroidManifest.xml`: added `android:hardwareAccelerated="true"`, `android:usesCleartextTraffic="true"`, and `density|fontScale|layoutDirection|locale` to `configChanges`. `extractNativeLibs` stays the AGP default `false` (AGP rejects setting it explicitly to true; keeping it false also keeps the 16 KB page alignment). `exported` stays on the single launcher activity only. targetSdk 36: file paths stay in the app-private files dir (no shared storage, no FileProvider paths), the share intent is a plain `text/plain` `ACTION_SEND` chooser; no `registerReceiver` flags needed.
 - `voxygen/android/app/build.gradle`: `versionCode 3` (versionName 0.1.1).
 
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s3` (title `Amalgam Android 0.1.1 (startup crash fix)`), asset `app-release.apk` 547,411,902 bytes, target `android-port`.
+- Asset URL: `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s3/app-release.apk` (HTTP 200 with range request). The s1 and s2 releases are left in place.
+- Uploaded through a temporary filebin upload + Actions workflow, removed afterwards.
+
 **Checks run:**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (3 pre-existing warnings).
 - `cargo ndk ... build --profile android-release -p amalgam-android`: passed; `libamalgam.so` 74,976,816 bytes, ELF LOAD align `0x4000`.
