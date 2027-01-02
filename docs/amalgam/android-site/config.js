@@ -6,12 +6,13 @@ window.AMALGAM_CONFIG = {
   supabaseUrl: "https://zpmxxokungnfoxzhkvbj.supabase.co",
   supabaseAnonKey: "sb_publishable_9odk1Gwb78s03aq1m7UaUQ_Ej18Mu0C",
 
-  // Hero media. Drop a 20-30 s clip at assets/hero.mp4. It loops muted.
-  // Until it exists, the page plays a motion hero made from real game frames.
+  // Hero media. The hero art is assets/hero-art.jpg (clean fallback).
+  // Drop a 20-30 s clip at assets/hero.mp4 to play a muted looping clip over it.
+  // Add more good frames here only if there are two or more; one frame stays still.
   hero: {
     video: "assets/hero.mp4",
     poster: "assets/hero-poster.jpg",
-    frames: ["assets/frame-0.jpg", "assets/frame-1.jpg", "assets/frame-2.jpg", "assets/frame-3.jpg", "assets/frame-4.jpg"],
+    frames: ["assets/frame-0.jpg"],
   },
 
   currencies: [

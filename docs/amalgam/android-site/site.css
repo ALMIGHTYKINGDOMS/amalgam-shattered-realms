@@ -179,9 +179,10 @@ h1,h2,h3{color:#f7eedc}
 .feature p{color:var(--dim);font-size:var(--t-sm);line-height:1.6;margin:0}
 .feature .soon{display:inline-block;margin-top:var(--sp-3);padding:2px 8px;border-radius:999px;border:1px solid rgba(255,123,51,.4);color:#ffb185;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase}
 
-/* Gallery */
-.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)}
-.gallery figure{position:relative;margin:0;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#000;aspect-ratio:16/10}
+/* Gallery: one large wide frame, then two wide frames. Only real game frames. */
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--sp-3)}
+.gallery figure{position:relative;margin:0;overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#1a1611;aspect-ratio:16/9}
+.gallery figure.large{grid-column:1/-1;aspect-ratio:16/6.5}
 .gallery img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
 .gallery figure:hover img{transform:scale(1.06)}
 .gallery figure:hover{border-color:var(--gold-dim)}
@@ -294,10 +295,10 @@ th{color:var(--muted);font-weight:600;font-size:var(--t-xs);letter-spacing:.08em
 .site-footer strong{color:var(--gold-bright);letter-spacing:.06em}
 
 @media (max-width:880px){
-  .gallery{grid-template-columns:repeat(2,1fr)}
   .download-grid{grid-template-columns:1fr}
 }
 @media (max-width:760px){
+  html{scroll-padding-top:124px}
   .section{padding:var(--sp-7) 0}
   .header-in{padding:8px var(--sp-4)}
   .nav{order:3;width:100%;overflow-x:auto;margin:0 -4px;padding:2px 4px 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -310,6 +311,7 @@ th{color:var(--muted);font-weight:600;font-size:var(--t-xs);letter-spacing:.08em
 }
 @media (max-width:560px){
   .gallery{grid-template-columns:1fr}
+  .gallery figure,.gallery figure.large{aspect-ratio:16/10}
   .card{padding:var(--sp-4)}
   .feature{padding:var(--sp-4)}
   .hero-actions .btn{flex:1 1 auto}

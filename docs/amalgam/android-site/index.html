@@ -93,12 +93,9 @@
       <p class="section-lead">Captured from the running Amalgam build. No mock-ups.</p>
     </div>
     <div class="gallery">
-      <figure><img src="assets/shot-realm.jpg" width="960" height="385" loading="lazy" decoding="async" alt="Wide view of an Amalgam landscape"><figcaption>The shattered realm</figcaption></figure>
+      <figure class="large"><img src="assets/shot-realm.jpg" width="960" height="385" loading="lazy" decoding="async" alt="Wide view of the Amalgam landscape"><figcaption>The shattered realm</figcaption></figure>
       <figure><img src="assets/frame-0.jpg" width="1024" height="576" loading="lazy" decoding="async" alt="Amalgam gameplay view"><figcaption>Open country</figcaption></figure>
-      <figure><img src="assets/frame-1.jpg" width="800" height="500" loading="lazy" decoding="async" alt="Amalgam world view"><figcaption>Fields and paths</figcaption></figure>
-      <figure><img src="assets/frame-2.jpg" width="800" height="500" loading="lazy" decoding="async" alt="Amalgam terrain view"><figcaption>Wild land</figcaption></figure>
-      <figure><img src="assets/frame-3.jpg" width="800" height="572" loading="lazy" decoding="async" alt="Amalgam landscape view"><figcaption>High ground</figcaption></figure>
-      <figure><img src="assets/frame-4.jpg" width="800" height="500" loading="lazy" decoding="async" alt="Amalgam scene"><figcaption>Far from town</figcaption></figure>
+      <figure><img src="assets/hero-art.jpg" width="1600" height="642" loading="lazy" decoding="async" alt="Wide view of an Amalgam valley"><figcaption>Across the valley</figcaption></figure>
     </div>
   </div>
 </section>
@@ -187,7 +184,7 @@
   // Motion layer made from real game frames. The hero screenshot stays as the clean fallback.
   var layer = document.createElement("div");
   layer.className = "layer";
-  if (!slow) {
+  if (!slow && H.frames && H.frames.length > 1) {
     H.frames.forEach(function (src, i) {
       var img = document.createElement("img");
       img.src = src; img.alt = ""; img.decoding = "async";
