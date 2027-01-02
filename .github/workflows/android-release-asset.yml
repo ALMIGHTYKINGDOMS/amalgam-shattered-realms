@@ -1,0 +1,34 @@
+name: Publish Android APK release
+
+on:
+  push:
+    branches:
+      - android-port
+    paths:
+      - '.github/workflows/android-release-asset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from temporary upload
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o app-release.apk "https://filebin.net/amalgam-s11-2027-01-02/app-release.zip"
+          stat -c '%s %n' app-release.apk
+          test "$(stat -c '%s' app-release.apk)" = "547328814"
+          echo "d48449a02804c8ed97df29c14e67fde23058d17c02fd1a4a9c8b0547886c48af  app-release.apk" | sha256sum -c -
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create amalgam-android-v0.1.1-s11 app-release.apk \
+            --repo ALMIGHTYKINGDOMS/amalgam-shattered-realms \
+            --target android-port \
+            --title "Amalgam Android 0.1.1 (Rumble, pad polish, memory and speed, Low memory, touch layout)" \
+            --notes "Eleventh phone build for Android 8.0+ (arm64). Pads that report rumble capability get a short rumble on hit, on block and on taking damage, using the public gilrs force feedback API behind a capability check; on Android the gamepad library has no input backend yet, so rumble and pad input stay off safely until it does. Dead zones apply to both sticks with a response curve, the Controller tab has separate move and look sensitivity, and a pad picture lights every pressed button. Phone memory is cut with freed language banks, a bounded sound cache, a capped terrain shadow range and a capped UI texture cache. A Low memory toggle, on by default on phones with 4 GB of RAM or less, halves the texture cache and the view distance. Settings, Phone shows start-up time, world load time and chunk streaming. Block, Map and Quests sit clear of the thumb stick area on a 6 inch screen and the default touch layout is saved on a fresh install. Keeps s6-s10 fixes. Singleplayer only. 522 MiB APK. Needs a good Wi-Fi connection."
