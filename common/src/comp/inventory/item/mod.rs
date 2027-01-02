@@ -601,6 +601,7 @@ impl Hash for Item {
         self.gear_bonuses
             .iter()
             .for_each(|b| b.map(|b| (b.bonus, b.value.to_bits())).hash(state));
+        self.kingdom_enchantment.hash(state);
     }
 }
 
@@ -1031,6 +1032,7 @@ impl PartialEq for Item {
             && self.gear_level == other.gear_level
             && self.gear_tier_cap == other.gear_tier_cap
             && self.gear_bonuses == other.gear_bonuses
+            && self.kingdom_enchantment == other.kingdom_enchantment
     }
 }
 

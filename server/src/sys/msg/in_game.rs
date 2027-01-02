@@ -58,6 +58,9 @@ event_emitters! {
         unlock_class_skill: event::UnlockClassSkillEvent,
         assign_class_skill: event::AssignClassSkillEvent,
         kingdom_action: event::KingdomActionEvent,
+        quest_action: event::QuestActionEvent,
+        quest_talk: event::QuestTalkEvent,
+        quest_progress: event::QuestProgressEvent,
         storage_request: event::StorageRequestEvent,
         survival_request: event::SurvivalRequestEvent,
         fishing_action: event::FishingActionEvent,
@@ -147,6 +150,12 @@ impl Sys {
                 }
             },
             ClientGeneral::ControlAction(event) => {
+                if let common::comp::ControlAction::Talk(Some(uid)) = &event {
+                    emitters.emit(event::QuestTalkEvent {
+                        entity,
+                        npc: *uid,
+                    });
+                }
                 if presence.kind.controlling_char()
                     && let Some(controller) = controller
                 {
@@ -354,6 +363,9 @@ impl Sys {
             },
             ClientGeneral::KingdomAction(action) => {
                 emitters.emit(event::KingdomActionEvent { entity, action });
+            }
+            ClientGeneral::QuestAction(action) => {
+                emitters.emit(event::QuestActionEvent { entity, action });
             }
             ClientGeneral::StorageAction { pos, action } => {
                 emitters.emit(event::StorageRequestEvent { entity, pos, action });

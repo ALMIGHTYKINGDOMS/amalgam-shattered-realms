@@ -120,6 +120,7 @@ impl<'a> System<'a> for Sys {
                 | CharacterState::Talk(_)
                 | CharacterState::Emote(_)
                 | CharacterState::Dance
+                | CharacterState::Emote(_)
                 | CharacterState::Skate(_)
                 | CharacterState::Glide(_)
                 | CharacterState::GlideWield(_)

@@ -5,6 +5,7 @@ pub mod collect;
 pub mod consume;
 pub mod crawl;
 pub mod dance;
+pub mod emote;
 pub mod equip;
 pub mod glidewield;
 pub mod gliding;
@@ -41,6 +42,7 @@ pub use self::{
     consume::ConsumeAnimation,
     crawl::CrawlAnimation,
     dance::DanceAnimation,
+    emote::EmoteAnimation,
     equip::EquipAnimation,
     glidewield::GlideWieldAnimation,
     gliding::GlidingAnimation,

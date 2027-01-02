@@ -429,6 +429,9 @@ impl Block {
 
     #[inline]
     pub fn get_glow(&self) -> Option<u8> {
+        if let Some(glow) = crate::overworld_blocks::glow_for_block(*self) {
+            return Some(glow);
+        }
         let glow_level = match self.kind() {
             BlockKind::Lava => 24,
             BlockKind::GlowingRock | BlockKind::GlowingWeakRock => 10,
@@ -566,6 +569,9 @@ impl Block {
                 | SpriteKind::DoorBars => None,
                 SpriteKind::Anvil
                 | SpriteKind::Seamforge
+                | SpriteKind::SmallCrate
+                | SpriteKind::Locker
+                | SpriteKind::Vault
                 | SpriteKind::Cauldron
                 | SpriteKind::CookingPot
                 | SpriteKind::CraftingBench
@@ -713,6 +719,9 @@ impl Block {
         if let Some(rule) = crate::realm_portals::mining_rule_for_block(*self) {
             return Some(rule);
         }
+        if let Some(rule) = crate::overworld_blocks::mining_rule_for_block(*self) {
+            return Some(rule);
+        }
         let rule = match self.kind() {
             BlockKind::Earth => BlockMiningRule {
                 tool: ToolKind::Shovel,
@@ -762,6 +771,21 @@ impl Block {
                     tool: ToolKind::Pick,
                     required_hits: 2,
                     drop: Some("common.items.blocks.seamforge"),
+                },
+                Some(SpriteKind::SmallCrate) => BlockMiningRule {
+                    tool: ToolKind::Pick,
+                    required_hits: 2,
+                    drop: Some("common.items.blocks.small_crate"),
+                },
+                Some(SpriteKind::Locker) => BlockMiningRule {
+                    tool: ToolKind::Pick,
+                    required_hits: 2,
+                    drop: Some("common.items.blocks.locker"),
+                },
+                Some(SpriteKind::Vault) => BlockMiningRule {
+                    tool: ToolKind::Pick,
+                    required_hits: 2,
+                    drop: Some("common.items.blocks.vault"),
                 },
                 _ => return None,
             },

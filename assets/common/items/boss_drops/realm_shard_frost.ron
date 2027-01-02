@@ -1,9 +1,9 @@
 ItemDef(
     legacy_name: "Frost Realm Shard",
-    legacy_description: "A realm shard from a story boss. Use it on a complete portal frame for its realm.",
+    legacy_description: "An icy shard won from the Frost Matriarch. Turn it in at Frost Gate.",
     kind: Ingredient(
         descriptor: "",
     ),
     quality: Epic,
-    tags: [],
+    tags: [Utility],
 )

@@ -1,9 +1,9 @@
 ItemDef(
     legacy_name: "Dawn Realm Shard",
-    legacy_description: "A realm shard from a story boss. Use it on a complete portal frame for its realm.",
+    legacy_description: "A bright shard won from the Golden Warden. Turn it in at Dawn Gate.",
     kind: Ingredient(
         descriptor: "",
     ),
     quality: Epic,
-    tags: [],
+    tags: [Utility],
 )

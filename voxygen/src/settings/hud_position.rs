@@ -2,9 +2,9 @@ use serde::{Deserialize, Serialize};
 use vek::Vec2;
 
 pub const DEFAULT_OWN_BAG_WIDTH: f64 = 424.0;
-pub const DEFAULT_OWN_BAG_HEIGHT: f64 = 708.0;
+pub const DEFAULT_OWN_BAG_HEIGHT: f64 = 868.0;
 pub const DEFAULT_OTHER_BAG_WIDTH: f64 = 424.0;
-pub const DEFAULT_OTHER_BAG_HEIGHT: f64 = 548.0;
+pub const DEFAULT_OTHER_BAG_HEIGHT: f64 = 868.0;
 
 pub const DEFAULT_OWN_BAG_POSITION_MARGIN_BOTTOM: f64 = 70.0;
 pub const DEFAULT_OWN_BAG_POSITION_MARGIN_RIGHT: f64 = 5.0;

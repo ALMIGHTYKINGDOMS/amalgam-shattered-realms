@@ -7,12 +7,12 @@ are used.
 - Generator: `scripts/generate_overworld_textures.py`
 - Source resolution: 512 x 512 pixels per map
 - In-game atlas tile: 256 x 256 (downsampled from the 512 sources)
-- Atlas: 16 columns x 16 rows, 2 px wrapped padding
+- Atlas: 16 columns x 19 rows, 2 px wrapped padding
 - Variants: 2 seeded texture variants per layer; the terrain shader
   adds position-picked rotation and mirror variants (8 combinations per layer)
 - Files per layer variant: albedo JPG (PNG RGBA for leaf cutouts), normal JPG,
   separate roughness JPG
-- 107 layers, 214 atlas tiles, 75 block types
+- 149 layers, 298 atlas tiles, 89 block types
 - Exact per-face mapping: each block type names its own top, bottom and side
   layer in `manifest.ron` and in the generated shader table. The shader does
   not pick layers from block colour.
@@ -99,6 +99,20 @@ are used.
 | 72 | `wool_red` | Red Wool | `wool_red` | `wool_red` | `wool_red` | - |
 | 73 | `wool_blue` | Blue Wool | `wool_blue` | `wool_blue` | `wool_blue` | - |
 | 74 | `cloth` | Cloth | `cloth` | `cloth` | `cloth` | - |
+| 75 | `noble_castle_stone` | Castle Stone | `noble_castle_stone_top` | `noble_castle_stone_bottom` | `noble_castle_stone_side` | - |
+| 76 | `noble_dressed_stone` | Dressed Stone | `noble_dressed_stone_top` | `noble_dressed_stone_bottom` | `noble_dressed_stone_side` | - |
+| 77 | `noble_tower_stone` | Tower Stone | `noble_tower_stone_top` | `noble_tower_stone_bottom` | `noble_tower_stone_side` | - |
+| 78 | `noble_battlement` | Battlement | `noble_battlement_top` | `noble_battlement_bottom` | `noble_battlement_side` | - |
+| 79 | `noble_arrow_slit` | Arrow Slit | `noble_arrow_slit_top` | `noble_arrow_slit_bottom` | `noble_arrow_slit_side` | - |
+| 80 | `noble_gate_metal` | Gate Metal | `noble_gate_metal_top` | `noble_gate_metal_bottom` | `noble_gate_metal_side` | - |
+| 81 | `noble_jail_bars` | Jail Bars | `noble_jail_bars_top` | `noble_jail_bars_bottom` | `noble_jail_bars_side` | - |
+| 82 | `noble_jail_floor` | Jail Floor | `noble_jail_floor_top` | `noble_jail_floor_bottom` | `noble_jail_floor_side` | - |
+| 83 | `noble_jail_wall` | Jail Wall | `noble_jail_wall_top` | `noble_jail_wall_bottom` | `noble_jail_wall_side` | - |
+| 84 | `festival_banner_cloth` | Festival Banner Cloth | `festival_banner_cloth_top` | `festival_banner_cloth_bottom` | `festival_banner_cloth_side` | - |
+| 85 | `festival_stall_wood` | Festival Stall Wood | `festival_stall_wood_top` | `festival_stall_wood_bottom` | `festival_stall_wood_side` | - |
+| 86 | `festival_stall_roof` | Festival Stall Roof | `festival_stall_roof_top` | `festival_stall_roof_bottom` | `festival_stall_roof_side` | - |
+| 87 | `festival_post` | Festival Post | `festival_post_top` | `festival_post_bottom` | `festival_post_side` | - |
+| 88 | `festival_bunting` | Festival Bunting | `festival_bunting_top` | `festival_bunting_bottom` | `festival_bunting_side` | - |
 
 ## Layers
 
@@ -211,3 +225,45 @@ are used.
 | 104 | `wool_red` | wool | 2 |
 | 105 | `wool_blue` | wool | 2 |
 | 106 | `cloth` | cloth | 2 |
+| 107 | `noble_castle_stone_top` | noble_stone | 2 |
+| 108 | `noble_castle_stone_bottom` | noble_stone | 2 |
+| 109 | `noble_castle_stone_side` | noble_stone | 2 |
+| 110 | `noble_dressed_stone_top` | noble_stone | 2 |
+| 111 | `noble_dressed_stone_bottom` | noble_stone | 2 |
+| 112 | `noble_dressed_stone_side` | noble_stone | 2 |
+| 113 | `noble_tower_stone_top` | noble_stone | 2 |
+| 114 | `noble_tower_stone_bottom` | noble_stone | 2 |
+| 115 | `noble_tower_stone_side` | noble_stone | 2 |
+| 116 | `noble_battlement_top` | noble_stone | 2 |
+| 117 | `noble_battlement_bottom` | noble_stone | 2 |
+| 118 | `noble_battlement_side` | noble_stone | 2 |
+| 119 | `noble_arrow_slit_top` | noble_stone | 2 |
+| 120 | `noble_arrow_slit_bottom` | noble_stone | 2 |
+| 121 | `noble_arrow_slit_side` | noble_stone | 2 |
+| 122 | `noble_gate_metal_top` | noble_gate | 2 |
+| 123 | `noble_gate_metal_bottom` | noble_gate | 2 |
+| 124 | `noble_gate_metal_side` | noble_gate | 2 |
+| 125 | `noble_jail_bars_top` | noble_bars | 2 |
+| 126 | `noble_jail_bars_bottom` | noble_bars | 2 |
+| 127 | `noble_jail_bars_side` | noble_bars | 2 |
+| 128 | `noble_jail_floor_top` | noble_stone | 2 |
+| 129 | `noble_jail_floor_bottom` | noble_stone | 2 |
+| 130 | `noble_jail_floor_side` | noble_stone | 2 |
+| 131 | `noble_jail_wall_top` | noble_stone | 2 |
+| 132 | `noble_jail_wall_bottom` | noble_stone | 2 |
+| 133 | `noble_jail_wall_side` | noble_stone | 2 |
+| 134 | `festival_banner_cloth_top` | noble_cloth | 2 |
+| 135 | `festival_banner_cloth_bottom` | noble_cloth | 2 |
+| 136 | `festival_banner_cloth_side` | noble_cloth | 2 |
+| 137 | `festival_stall_wood_top` | noble_wood | 2 |
+| 138 | `festival_stall_wood_bottom` | noble_wood | 2 |
+| 139 | `festival_stall_wood_side` | noble_wood | 2 |
+| 140 | `festival_stall_roof_top` | noble_cloth | 2 |
+| 141 | `festival_stall_roof_bottom` | noble_cloth | 2 |
+| 142 | `festival_stall_roof_side` | noble_cloth | 2 |
+| 143 | `festival_post_top` | noble_wood | 2 |
+| 144 | `festival_post_bottom` | noble_wood | 2 |
+| 145 | `festival_post_side` | noble_wood | 2 |
+| 146 | `festival_bunting_top` | noble_cloth | 2 |
+| 147 | `festival_bunting_bottom` | noble_cloth | 2 |
+| 148 | `festival_bunting_side` | noble_cloth | 2 |

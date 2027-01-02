@@ -5,7 +5,7 @@ use common_state::{BlockChange, ScheduledBlockChange};
 use common_state::{AreasContainer, BuildArea};
 use common_net::msg::server::TerrainEditRejectReason;
 use specs::{
-    DispatcherBuilder, Join, Read, ReadExpect, ReadStorage, Write, WriteExpect, WriteStorage,
+    DispatcherBuilder, Join, Read, ReadExpect, ReadStorage, WorldExt, Write, WriteExpect, WriteStorage,
 };
 use tracing::{error, warn};
 use vek::*;
@@ -1044,6 +1044,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             Write<'a, PlayerEditGuard>,
             ReadExpect<'a, TimeOfDay>,
             WriteExpect<'a, KingdomManager>,
+            WriteExpect<'a, common::player_storage::StorageStore>,
         ),
         TerrainStoreData<'a>,
         (
@@ -1077,6 +1078,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 mut edit_guard,
                 time_of_day,
                 mut kingdoms,
+                mut storage_store,
             ),
             mut terrain_persistence,
             (
@@ -1136,6 +1138,9 @@ impl ServerEvent for PlaceBlockIntentEvent {
                         .itemdef_id()
                         .map(str::to_owned)
                 });
+            let storage_tier = placing_definition
+                .as_deref()
+                .and_then(common::player_storage::StorageTier::from_item_def_id);
             let placing_banner = placing_definition.as_deref()
                 == Some(kingdoms.config().banner_item.as_str());
             let placing_farm = placing_definition.as_deref()
@@ -1422,6 +1427,12 @@ impl ServerEvent for PlaceBlockIntentEvent {
             };
             edit_guard.clear_cell(ev.pos);
             block_change.set(ev.pos, new_block);
+            if let (Some(tier), Some(player)) = (storage_tier, player) {
+                storage_store.place(ev.pos, tier, player.uuid(), player.alias.to_string());
+                if let Err(error) = storage_store.save() {
+                    warn!(?error, ?ev.pos, "Could not persist placed storage");
+                }
+            }
             let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
                 inventory.take_amount(
                     ev.slot,
@@ -1670,5 +1681,23 @@ impl ServerEvent for ToggleSpriteLightEvent {
 pub fn handle_tame_pet(server: &mut Server, ev: TamePetEvent) {
     // TODO: Raise outcome to send to clients to play sound/render an indicator
     // showing taming success?
+    let animal = {
+        let ecs = server.state.ecs();
+        ecs.read_storage::<comp::Body>()
+            .get(ev.pet_entity)
+            .and_then(|body| {
+                common::npc::NPC_NAMES
+                    .read()
+                    .get_species_meta(body)
+                    .map(|meta| meta.keyword.to_string())
+            })
+    };
     tame_pet(server.state.ecs(), ev.pet_entity, ev.owner_entity);
+    if let Some(animal) = animal {
+        crate::events::quest::emit_progress(
+            server.state.ecs(),
+            ev.owner_entity,
+            common::quest::QuestEvent::Tame { animal, amount: 1 },
+        );
+    }
 }

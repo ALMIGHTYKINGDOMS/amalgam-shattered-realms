@@ -1,7 +1,7 @@
 /// EventMapper::Campfire maps sfx to campfires
 use crate::{
     AudioFrontend,
-    audio::sfx::{SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
+    audio::sfx::{SFX_DIST_LIMIT_SQR, SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
     scene::{Camera, FigureMgr, Terrain},
 };
 
@@ -51,7 +51,6 @@ impl EventMapper for CampfireEventMapper {
         let ecs = state.ecs();
 
         let cam_pos = camera.get_pos_with_focus();
-        let carry_distance_sq = audio.get_sound_carry_distance().powi(2);
 
         for (entity, body, pos) in (
             &ecs.entities(),
@@ -59,9 +58,7 @@ impl EventMapper for CampfireEventMapper {
             &ecs.read_storage::<Pos>(),
         )
             .join()
-            .filter(|(_, _, e_pos)| {
-                (e_pos.0.distance_squared(cam_pos)) < carry_distance_sq
-            })
+            .filter(|(_, _, e_pos)| (e_pos.0.distance_squared(cam_pos)) < SFX_DIST_LIMIT_SQR)
         {
             if let Body::Object(object::Body::CampfireLit) = body {
                 let internal_state = self.event_history.entry(entity).or_default();

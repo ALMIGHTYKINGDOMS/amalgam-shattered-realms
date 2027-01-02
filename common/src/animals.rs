@@ -217,12 +217,17 @@ pub fn tick_gallop_stamina_with_multiplier(
     recovery_multiplier: f32,
 ) -> bool {
     let dt = dt.max(0.0);
-    if sprinting && !*exhausted && *stamina > 0.0 {
-        *stamina = (*stamina - GALLOP_DRAIN_PER_SEC * dt).max(0.0);
-        if *stamina <= 0.0 {
-            *exhausted = true;
+    if sprinting {
+        if !*exhausted && *stamina > 0.0 {
+            *stamina = (*stamina - GALLOP_DRAIN_PER_SEC * dt).max(0.0);
+            if *stamina <= 0.0 {
+                *exhausted = true;
+            }
+            true
+        } else {
+            // Still trying to sprint while exhausted: no gallop and no recovery.
+            false
         }
-        true
     } else {
         *stamina = (*stamina + STAMINA_RECOVER_PER_SEC * recovery_multiplier * dt).min(MAX_STAMINA);
         if *exhausted && *stamina >= GALLOP_RECOVER_THRESHOLD {

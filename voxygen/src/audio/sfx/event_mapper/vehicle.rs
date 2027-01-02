@@ -3,7 +3,7 @@ use crate::{
     AudioFrontend,
     audio::{
         SfxHandle,
-        sfx::{SfxEvent, SfxTag, SfxTriggers},
+        sfx::{SFX_DIST_LIMIT_SQR, SfxEvent, SfxTag, SfxTriggers},
     },
     scene::{Camera, FigureMgr, Terrain},
 };
@@ -60,7 +60,6 @@ impl EventMapper for VehicleEventMapper {
         let ecs = state.ecs();
 
         let cam_pos = camera.get_pos_with_focus();
-        let carry_distance_sq = audio.get_sound_carry_distance().powi(2);
 
         for (entity, body, pos, vel) in (
             &ecs.entities(),
@@ -69,9 +68,7 @@ impl EventMapper for VehicleEventMapper {
             &ecs.read_storage::<Vel>(),
         )
             .join()
-            .filter(|(_, _, e_pos, _)| {
-                (e_pos.0.distance_squared(cam_pos)) < carry_distance_sq
-            })
+            .filter(|(_, _, e_pos, _)| (e_pos.0.distance_squared(cam_pos)) < SFX_DIST_LIMIT_SQR)
         {
             if let Body::Ship(ship::Body::Train) = body {
                 let internal_state = self.event_history.entry(entity).or_default();

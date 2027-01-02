@@ -5,7 +5,13 @@
 //! comes near. The plan is deterministic from the place, so a saved roster and
 //! a freshly generated world agree.
 
-use crate::trade::{Good, SitePrices};
+use crate::{
+    living::{
+        Household, MemoryLine, Mood, NpcQuestion, RoutineActivity, RoutinePlace, RoutineState, Sex,
+        canonical_building_id, job_def, memory_kind_label, mood_label, routine_state_for_job,
+    },
+    trade::{Good, SitePrices},
+};
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
@@ -62,6 +68,9 @@ impl VillagerJob {
             Self::TownCrier => "town_crier",
         }
     }
+
+    /// Job id used by the living-world job/routine data.
+    pub fn life_job_id(self) -> &'static str { crate::living::job_id_for_villager(self) }
 
     pub fn label(self) -> &'static str {
         match self {
@@ -348,18 +357,57 @@ pub struct Villager {
     /// Last world position when the villager was near a player, saved to disk.
     #[serde(default)]
     pub last_pos: Option<Vec3<f32>>,
+    #[serde(default)]
+    pub age_days: u32,
+    #[serde(default)]
+    pub sex: Sex,
+    /// Shared family household id in `villagers.json`.
+    #[serde(default)]
+    pub household: Option<u32>,
+    #[serde(default)]
+    pub spouse: Option<String>,
+    #[serde(default)]
+    pub children: Vec<String>,
+    #[serde(default)]
+    pub parents: Vec<String>,
+    /// Personal coins saved between server runs.
+    #[serde(default)]
+    pub coins: u32,
+    /// Current mood for talk answers and slow life events.
+    #[serde(default)]
+    pub mood: Mood,
+    /// Short memory lines for talk answers. Saved with the villager.
+    #[serde(default)]
+    pub memories: Vec<MemoryLine>,
 }
 
 impl Villager {
+    pub fn routine_state(&self, hour: f32) -> Option<RoutineState> {
+        routine_state_for_job(self.job.life_job_id(), hour)
+    }
+
+    pub fn routine_place(&self, hour: f32) -> Option<RoutinePlace> {
+        self.routine_state(hour).map(|state| state.place)
+    }
+
     pub fn target_pos(&self, hour: f32) -> Vec3<f32> {
-        match self.schedule.activity(hour) {
+        match self.activity(hour) {
             Activity::Work => self.work,
             Activity::Home | Activity::Social => self.home,
         }
     }
 
+    /// Day activity comes from the new living-world routine data. The old
+    /// `schedule` field is kept only so old saves still deserialize.
     pub fn activity(&self, hour: f32) -> Activity {
-        self.schedule.activity(hour)
+        match self.routine_state(hour).map(|state| state.activity) {
+            Some(RoutineActivity::Work) => Activity::Work,
+            Some(RoutineActivity::Market | RoutineActivity::Evening) => Activity::Social,
+            Some(
+                RoutineActivity::Wake | RoutineActivity::Meal | RoutineActivity::Bed,
+            ) => Activity::Home,
+            None => self.schedule.activity(hour),
+        }
     }
 
     pub fn goods(&self) -> &'static [TradeOffer] {
@@ -368,6 +416,186 @@ impl Villager {
 
     pub fn trades(&self) -> bool {
         !self.goods().is_empty()
+    }
+
+    /// Real building id for this job's workplace from `npc_life.ron`.
+    pub fn workplace_building(&self) -> &'static str {
+        job_def(self.job.life_job_id())
+            .map(|job| job.workplace.as_str())
+            .and_then(canonical_building_id)
+            .unwrap_or("town_hall")
+    }
+
+    /// Answer one small question from this NPC's own record.
+    pub fn talk_answer(
+        &self,
+        question: NpcQuestion,
+        hour: f32,
+        household: Option<&Household<String>>,
+    ) -> String {
+        let building = self.workplace_building().replace('_', " ");
+        match question {
+            NpcQuestion::Name => format!("My name is {}.", self.name),
+            NpcQuestion::Household => match household {
+                Some(hh) if hh.owner.as_deref() == Some(self.id.as_str()) => format!(
+                    "I am the head of household #{} with {} members.",
+                    hh.id,
+                    hh.members.len()
+                ),
+                Some(hh) => format!(
+                    "I live in household #{} with {} members.",
+                    hh.id,
+                    hh.members.len()
+                ),
+                None => "I have no household.".to_string(),
+            },
+            NpcQuestion::Job => format!("I work as a {}.", self.job.label()),
+            NpcQuestion::Workplace => format!("I work at the {}.", building),
+            NpcQuestion::MoodToday => format!(
+                "Today I feel {} (happiness {}, grief {}).",
+                mood_label(&self.mood),
+                self.mood.happiness,
+                self.mood.grief
+            ),
+            NpcQuestion::DoingNow => {
+                let state = self.routine_state(hour);
+                let activity = state.map(|s| s.activity).unwrap_or(RoutineActivity::Bed);
+                let place = state.map(|s| s.place).unwrap_or(RoutinePlace::Home);
+                match (activity, place) {
+                    (RoutineActivity::Work, RoutinePlace::Work) => {
+                        format!("I am working at the {}.", building)
+                    },
+                    (RoutineActivity::Work, _) => {
+                        format!("I am heading to work at the {}.", building)
+                    }
+                    (RoutineActivity::Meal, RoutinePlace::Tavern) => {
+                        "I am eating at the tavern.".to_string()
+                    }
+                    (RoutineActivity::Meal, _) => "I am eating at home.".to_string(),
+                    (RoutineActivity::Market, _) => "I am at the market.".to_string(),
+                    (RoutineActivity::Evening, RoutinePlace::Tavern) => {
+                        "I am relaxing at the tavern.".to_string()
+                    }
+                    (RoutineActivity::Evening, RoutinePlace::TownHall) => {
+                        "I am at the town hall.".to_string()
+                    }
+                    (RoutineActivity::Evening, RoutinePlace::Shrine) => {
+                        "I am at the shrine.".to_string()
+                    }
+                    (RoutineActivity::Evening, _) => "I am out for the evening.".to_string(),
+                    (RoutineActivity::Wake, _) => "I am waking up at home.".to_string(),
+                    (RoutineActivity::Bed, _) => "I am sleeping at home.".to_string(),
+                }
+            }
+            NpcQuestion::District => "I live in this district.".to_string(),
+            NpcQuestion::Tax => "I pay taxes to the local noble.".to_string(),
+            NpcQuestion::Loyalty => "I am loyal to my town.".to_string(),
+            NpcQuestion::Crime => "Crime is quiet here today.".to_string(),
+            NpcQuestion::Jail => "I have never been in jail.".to_string(),
+            NpcQuestion::Dues => "I pay my guild dues.".to_string(),
+            NpcQuestion::Prices => "Prices are fair today.".to_string(),
+            NpcQuestion::Memory => {
+                let memory = self
+                    .memories
+                    .iter()
+                    .rev()
+                    .find(|line| {
+                        matches!(
+                            line.kind,
+                            crate::living::MemoryKind::ChildBorn
+                                | crate::living::MemoryKind::Married
+                                | crate::living::MemoryKind::SpouseDied
+                                | crate::living::MemoryKind::ParentDied
+                                | crate::living::MemoryKind::ChildDied
+                                | crate::living::MemoryKind::Inherited
+                        )
+                    })
+                    .or_else(|| self.memories.last());
+                match memory {
+                    Some(line) => format!(
+                        "On day {}, {}.",
+                        line.day,
+                        memory_kind_label(line.kind)
+                    ),
+                    None => "I have no strong memory yet.".to_string(),
+                }
+            }
+        }
+    }
+}
+
+/// New talk roles in the living world: noble, guard, guild master.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServiceRole {
+    Noble,
+    Guard,
+    GuildMaster,
+}
+
+/// Facts a service role uses to answer questions by id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleNpc {
+    pub id: String,
+    pub name: String,
+    pub role: ServiceRole,
+    pub place_id: String,
+    pub place_name: String,
+    pub district_name: String,
+    pub tax_rate: u32,
+    pub loyalty: i32,
+    pub crime: i32,
+    pub jail_days: u32,
+    pub jail_count: u32,
+    pub trade: String,
+    pub dues_percent: u32,
+    pub price_percent: i32,
+}
+
+impl RoleNpc {
+    pub fn answer(&self, question: NpcQuestion) -> String {
+        match question {
+            NpcQuestion::Name => format!("I am {}.", self.name),
+            NpcQuestion::Job => format!("I serve as a {}.", match self.role {
+                ServiceRole::Noble => "noble",
+                ServiceRole::Guard => "guard",
+                ServiceRole::GuildMaster => "guild master",
+            }),
+            NpcQuestion::Workplace => format!("I serve {}. ", self.place_name),
+            NpcQuestion::District => {
+                format!("I rule the district of {}.", self.district_name)
+            }
+            NpcQuestion::Tax => {
+                format!("The district tax is {} percent.", self.tax_rate)
+            }
+            NpcQuestion::Loyalty => {
+                format!("The district loyalty is {}.", self.loyalty)
+            }
+            NpcQuestion::Crime => {
+                format!("The district crime level is {}.", self.crime)
+            }
+            NpcQuestion::Jail => {
+                format!(
+                    "The jail holds {} offenders for {} days.",
+                    self.jail_count, self.jail_days
+                )
+            }
+            NpcQuestion::Dues => {
+                format!(
+                    "The {} guild dues are {} percent.",
+                    self.trade, self.dues_percent
+                )
+            }
+            NpcQuestion::Prices => {
+                format!(
+                    "The {} guild prices are {} percent of normal.",
+                    self.trade, self.price_percent
+                )
+            }
+            NpcQuestion::Household => format!("I keep the household of {}.", self.place_name),
+            NpcQuestion::MoodToday => "I am watchful today.".to_string(),
+            NpcQuestion::DoingNow => format!("I am serving {}.", self.place_name),
+            NpcQuestion::Memory => format!("I remember the history of {}.", self.place_name),
+        }
     }
 }
 
@@ -664,9 +892,61 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 realm,
                 alive: true,
                 last_pos: None,
+                age_days: 30 * crate::living::DAYS_PER_YEAR,
+                sex: if i % 2 == 0 { Sex::Female } else { Sex::Male },
+                household: None,
+                spouse: None,
+                children: Vec::new(),
+                parents: Vec::new(),
+                coins: 0,
+                mood: Mood::default(),
+                memories: Vec::new(),
             }
         })
         .collect()
+}
+
+/// Group a planned place roster into small multi-member families.
+/// Each group shares a household: spouses, a child and, in groups of four, a
+/// parent. Returns the member id groups so the server can assign household ids.
+pub fn plan_families(roster: &mut [Villager]) -> Vec<Vec<String>> {
+    let mut groups = Vec::new();
+    for (group_index, chunk) in roster.chunks_mut(4).enumerate() {
+        let ids: Vec<String> = chunk.iter().map(|v| v.id.clone()).collect();
+        let len = ids.len();
+        let days = crate::living::DAYS_PER_YEAR;
+        for (j, villager) in chunk.iter_mut().enumerate() {
+            villager.spouse = None;
+            villager.children.clear();
+            villager.parents.clear();
+            villager.sex = if (group_index + j) % 2 == 0 {
+                Sex::Female
+            } else {
+                Sex::Male
+            };
+            villager.age_days = match (len, j) {
+                (4, 3) => 68 * days,
+                (_, 2) => 10 * days,
+                (_, 0 | 1) => 30 * days,
+                _ => 24 * days,
+            };
+        }
+        if ids.len() >= 2 {
+            chunk[0].spouse = Some(ids[1].clone());
+            chunk[1].spouse = Some(ids[0].clone());
+        }
+        if ids.len() >= 3 {
+            chunk[2].parents = vec![ids[0].clone(), ids[1].clone()];
+            chunk[0].children.push(ids[2].clone());
+            chunk[1].children.push(ids[2].clone());
+        }
+        if ids.len() >= 4 {
+            chunk[0].parents.push(ids[3].clone());
+            chunk[3].children.push(ids[0].clone());
+        }
+        groups.push(ids);
+    }
+    groups
 }
 
 /// Pick the nearest hostile within range of a guard.
@@ -807,8 +1087,8 @@ mod tests {
                     "{} lives outside the place",
                     v.name
                 );
-                assert_eq!(v.schedule.activity(12.0), Activity::Work, "{} at noon", v.name);
-                assert_eq!(v.schedule.activity(23.0), Activity::Home, "{} at night", v.name);
+                assert_eq!(v.activity(10.0), Activity::Work, "{} mid-morning", v.name);
+                assert_eq!(v.activity(23.0), Activity::Home, "{} at night", v.name);
                 assert!(v.timetable_targets_home_and_work());
                 assert!(!v.voice.is_empty());
                 assert!(v.home != v.work, "{} works at home", v.name);
@@ -877,7 +1157,93 @@ mod tests {
 
     impl Villager {
         fn timetable_targets_home_and_work(&self) -> bool {
-            self.target_pos(12.0) == self.work && self.target_pos(23.0) == self.home
+            self.target_pos(10.0) == self.work && self.target_pos(23.0) == self.home
         }
+    }
+
+    #[test]
+    fn families_share_households_and_use_routine_data() {
+        let village = place(PlaceKind::Village, 0, Vec2::new(1000, 1000));
+        let mut people = plan_residents(&village);
+        let groups = plan_families(&mut people);
+        assert!(groups.len() >= 2);
+        assert!(groups.iter().any(|g| g.len() >= 2));
+        assert!(people.iter().any(|v| v.spouse.is_some()));
+        assert!(people.iter().any(|v| !v.children.is_empty()));
+        assert!(people.iter().any(|v| !v.parents.is_empty()));
+        let farmer = people
+            .iter()
+            .find(|v| v.job == VillagerJob::Farmer)
+            .expect("farmer");
+        assert_eq!(farmer.routine_place(10.0), Some(RoutinePlace::Work));
+        assert_eq!(farmer.routine_place(23.0), Some(RoutinePlace::Home));
+    }
+
+    #[test]
+    fn every_living_job_has_real_workplace_and_work_routine() {
+        let life = crate::living::npc_life_data();
+        assert!(!life.jobs.is_empty());
+        for job in &life.jobs {
+            assert!(
+                crate::living::building_exists(&job.workplace),
+                "job {} has missing workplace building {}",
+                job.id,
+                job.workplace
+            );
+            let mapped = crate::living::workplace_for_job(&job.id)
+                .unwrap_or_else(|| panic!("job {} has no workplace mapping", job.id));
+            assert_eq!(canonical_building_id(&job.workplace), Some(mapped));
+            let routine = life
+                .routine_for_job(&job.id)
+                .unwrap_or_else(|| panic!("job {} has no routine", job.id));
+            let work_block = routine
+                .blocks
+                .iter()
+                .find(|block| {
+                    block.activity == RoutineActivity::Work && block.place == RoutinePlace::Work
+                })
+                .unwrap_or_else(|| panic!("routine for {} has no Work block", job.id));
+            let hour = work_block.start_hour as f32 + 0.5;
+            let state = routine.state_at(hour).unwrap();
+            assert_eq!(state.activity, RoutineActivity::Work);
+            assert_eq!(state.place, RoutinePlace::Work);
+        }
+        for job in VillagerJob::ALL {
+            let life_job = job.life_job_id();
+            let def = job_def(life_job).unwrap_or_else(|| panic!("missing job def {life_job}"));
+            assert!(crate::living::building_exists(&def.workplace));
+        }
+    }
+
+    #[test]
+    fn every_documented_kingdom_job_has_real_workplace_building() {
+        let doc = include_str!("../../docs/amalgam/KINGDOM_JOBS.md");
+        let mut count = 0;
+        for line in doc.lines() {
+            let line = line.trim();
+            if !line.starts_with('|') {
+                continue;
+            }
+            let cells: Vec<&str> = line
+                .trim_matches('|')
+                .split('|')
+                .map(str::trim)
+                .collect();
+            if cells.len() < 5 {
+                continue;
+            }
+            let job = cells[0];
+            if job == "Job" || job.starts_with('-') || job.is_empty() {
+                continue;
+            }
+            count += 1;
+            let building = crate::living::workplace_for_documented_job(job)
+                .unwrap_or_else(|| panic!("no workplace mapping for documented job {job}"));
+            assert!(
+                crate::living::building_exists(building),
+                "documented job {job} points at missing building {building}"
+            );
+        }
+        assert!(count >= 25, "parsed only {count} documented jobs");
     }
 }

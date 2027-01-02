@@ -110,8 +110,49 @@ pub(super) fn handle_process_trade_action(
             if let Entry::Occupied(entry) = trades.trades.entry(trade_id) {
                 let parties = entry.get().parties;
                 if entry.get().should_commit() {
-                    let result = commit_trade(server.state.ecs(), entry.get());
+                    let trade = entry.get().clone();
+                    // Snapshot what the villager gives/receives before items move.
+                    let settlements = {
+                        let ecs = server.state.ecs();
+                        let inventories = ecs.read_component::<Inventory>();
+                        let store = ecs.read_resource::<crate::sys::villagers::VillagerStore>();
+                        let entities = [
+                            ecs.entity_from_uid(parties[0]),
+                            ecs.entity_from_uid(parties[1]),
+                        ];
+                        let mut settlements = Vec::new();
+                        for i in 0..2 {
+                            let (Some(villager_entity), Some(other_entity)) =
+                                (entities[i], entities[1 - i])
+                            else {
+                                continue;
+                            };
+                            if !store.is_villager(villager_entity) {
+                                continue;
+                            }
+                            let given = offered_items(
+                                inventories.get(villager_entity),
+                                &trade.offers[i],
+                            );
+                            let received = offered_items(
+                                inventories.get(other_entity),
+                                &trade.offers[1 - i],
+                            );
+                            settlements.push((villager_entity, given, received));
+                        }
+                        settlements
+                    };
+                    let result = commit_trade(server.state.ecs(), &trade);
                     entry.remove();
+                    if result == TradeResult::Completed {
+                        let mut store = server
+                            .state
+                            .ecs()
+                            .write_resource::<crate::sys::villagers::VillagerStore>();
+                        for (entity, given, received) in settlements {
+                            store.record_trade(entity, &given, &received);
+                        }
+                    }
                     for party in parties.iter() {
                         if let Some(e) = server.state.ecs().entity_from_uid(*party) {
                             server.notify_client(e, ServerGeneral::FinishedTrade(result.clone()));
@@ -222,6 +263,23 @@ pub(crate) fn cancel_trades_for(state: &mut common_state::State, entity: EcsEnti
             );
         });
     }
+}
+
+fn offered_items(
+    inventory: Option<&Inventory>,
+    offers: &HashMap<common::comp::inventory::slot::InvSlotId, u32>,
+) -> Vec<(String, u32)> {
+    let Some(inventory) = inventory else {
+        return Vec::new();
+    };
+    offers
+        .iter()
+        .filter_map(|(slot, qty)| {
+            let item = inventory.get(*slot)?;
+            let id = item.item_definition_id().itemdef_id()?.to_string();
+            (*qty > 0).then_some((id, *qty))
+        })
+        .collect()
 }
 
 /// Commit a trade that both parties have agreed to, modifying their respective

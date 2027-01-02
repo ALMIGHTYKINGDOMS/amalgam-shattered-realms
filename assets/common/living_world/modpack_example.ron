@@ -1,0 +1,42 @@
+// Draft example of a modpack manifest. Shape only; not loaded by the game.
+// Rule: a modpack is content only and never writes or edits saves.
+(
+    schema_version: 1,
+    id: "hearthwake_starter_pack",
+    name: "Hearthwake Starter Pack",
+    version: "1.0.0",
+    author: "Amalgam Example",
+    license: "CC-BY-4.0",
+    game_version: "0.18.x",
+    official: false,
+    save_policy: ContentOnly,
+    description_key: "living.modpack.hearthwake.description",
+    mods: [
+        (
+            id: "copper_lantern",
+            version: "1.0.0",
+            source: Folder,
+            folder: "copper_lantern",
+            checksum: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            required: true,
+        ),
+        (
+            id: "amalgam_steampunk_core",
+            version: "0.1.0",
+            source: OfficialPack,
+            folder: "official/amalgam_steampunk_core",
+            checksum: "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            required: false,
+        ),
+    ],
+    load_order: ["copper_lantern", "amalgam_steampunk_core"],
+    conflicts: [
+        (a: "copper_lantern", b: "some_other_lantern_mod", reason: "both define item copper_lantern"),
+    ],
+    save_isolation: (
+        writes_save_files: false,
+        stores_state_in_mod_folder: true,
+        orphan_tombstones_required: true,
+        requires_server_sync: true,
+    ),
+)

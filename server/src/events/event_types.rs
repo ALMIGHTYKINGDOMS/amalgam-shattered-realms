@@ -3,13 +3,16 @@ pub use common::event::{
     ChangeAbilityEvent, ChangeBodyEvent, PickClassEvent, PickRaceEvent, UnlockClassSkillEvent,
     ChangeStanceEvent, ChatEvent, ClientDisconnectEvent, ClientDisconnectWithoutPersistenceEvent,
     ComboChangeEvent, CommandEvent, CommRequestEvent, CreateAuraEntityEvent, CreateItemDropEvent,
-    CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent, CreateKingdomVillagerEvent, CreateNpcEvent,
+    CreateKingdomCaravanEvent, CreateKingdomUnitEvent, CreateKingdomUnitSpawnEvent,
+    CreateKingdomVillagerEvent, CreateNpcEvent,
+    CreateQuestGiverEvent,
     CreateNpcGroupEvent, CreateObjectEvent, CreatePoolEvent, CreateShipEvent,
     CreateSpecialEntityEvent, CreateSpriteEvent, DeleteCharacterEvent, DeleteEvent, DestroyEvent,
     DialogueEvent, DownedEvent, EnergyChangeEvent, EntityAttackedHookEvent, EventBus,
     ExitIngameEvent, ExplosionEvent, FishingActionEvent, GroupManipEvent, HealthChangeEvent, HelpDownedEvent,
     InitializeCharacterEvent, InitializeSpectatorEvent, InitiateInviteEvent, InventoryManipEvent,
     InviteResponseEvent, KillEvent, KingdomActionEvent, KnockbackEvent, LandOnGroundEvent,
+    QuestActionEvent, QuestProgressEvent, QuestTalkEvent,
     MakeAdminEvent,
     MineBlockEvent, MountEvent, NpcInteractEvent, ParryHookEvent, PlaceBlockIntentEvent,
     PoiseChangeEvent, PossessEvent, ProcessTradeActionEvent, RegrowHeadEvent,
@@ -43,9 +46,9 @@ macro_rules! server_events {
             CreateSpecialEntityEvent
             CreateNpcEvent
             CreateKingdomUnitEvent
-            CreateKingdomCaravanEvent
             CreateKingdomVillagerEvent
             CreateKingdomUnitSpawnEvent
+            CreateKingdomCaravanEvent
             CreateNpcGroupEvent
             CreateShipEvent
             CreateItemDropEvent
@@ -119,6 +122,10 @@ macro_rules! server_events {
             ArcingEvent
             CreatePoolEvent
             KingdomActionEvent
+            QuestActionEvent
+            QuestTalkEvent
+            QuestProgressEvent
+            CreateQuestGiverEvent
         }
 
         #[cfg(feature = "plugins")]

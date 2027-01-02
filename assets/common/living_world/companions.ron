@@ -1,0 +1,42 @@
+// Round 8 companions. Loaded by `common::companions`.
+// A player may travel with up to three companions. Each has its own look,
+// voice line and starting level.
+(
+    schema_version: 1,
+    max_companions: 3,
+    templates: [
+        (
+            id: "mira",
+            name: "Mira the Scout",
+            look: "art/companion_mira.png",
+            look_tint: (196, 88, 74),
+            voice_line: "Eyes on the ridge, friend.",
+            base_level: 2,
+            base_health: 120,
+            damage: 14,
+            carry_capacity: 40,
+        ),
+        (
+            id: "borin",
+            name: "Borin the Porter",
+            look: "art/companion_borin.png",
+            look_tint: (76, 120, 186),
+            voice_line: "Give me the heavy pack. I have room.",
+            base_level: 1,
+            base_health: 160,
+            damage: 9,
+            carry_capacity: 90,
+        ),
+        (
+            id: "sable",
+            name: "Sable the Ranger",
+            look: "art/companion_sable.png",
+            look_tint: (92, 150, 104),
+            voice_line: "I will take the first arrow.",
+            base_level: 3,
+            base_health: 100,
+            damage: 18,
+            carry_capacity: 30,
+        ),
+    ],
+)

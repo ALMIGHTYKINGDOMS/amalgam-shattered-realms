@@ -10,7 +10,7 @@ use crate::{
 use conrod_core::{
     Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
     position::{Align, Relative},
-    widget::{self, Button, DropDownList, Rectangle, Scrollbar, Text},
+    widget::{self, Button, DropDownList, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
 use i18n::Localization;
@@ -44,13 +44,6 @@ widget_ids! {
         ambience_volume_slider,
         ambience_volume_number,
         ambience_volume_muted,
-        mob_volume_text,
-        mob_volume_slider,
-        mob_volume_number,
-        mob_volume_muted,
-        sound_carry_distance_text,
-        sound_carry_distance_slider,
-        sound_carry_distance_number,
         rain_ambience_label,
         rain_ambience_checkbox,
         indoor_ambience_label,
@@ -63,6 +56,15 @@ widget_ids! {
         combat_music_toggle_button,
         sfx_channels_label,
         sfx_channels_list,
+        voice_enabled_label,
+        voice_enabled_button,
+        master_voice_label,
+        master_voice_button,
+        voice_volume_text,
+        voice_volume_slider,
+        voice_volume_number,
+        muted_players_label,
+        muted_players_input,
         // audio_device_list,
         // audio_device_text,
     }
@@ -96,6 +98,7 @@ impl<'a> Sound<'a> {
 
 pub struct State {
     ids: Ids,
+    muted_input: String,
 }
 
 impl Widget for Sound<'_> {
@@ -106,6 +109,13 @@ impl Widget for Sound<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
+            muted_input: self
+                .global_state
+                .settings
+                .voice
+                .muted
+                .names()
+                .join(", "),
         }
     }
 
@@ -472,91 +482,6 @@ impl Widget for Sound<'_> {
         .color(non_master_volume_text_color)
         .set(state.ids.ambience_volume_number, ui);
 
-        // Mob Volume
-        Text::new(&self.localized_strings.get_msg("hud-settings-mob_volume"))
-            .down_from(state.ids.ambience_volume_muted, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
-            .font_id(self.fonts.cyri.conrod_id)
-            .color(TEXT_COLOR)
-            .set(state.ids.mob_volume_text, ui);
-        // Mob Volume Muted Indicator
-        let mob_muted = ToggleButton::new(
-            self.global_state.settings.audio.mob_volume.muted,
-            self.imgs.button_mute,
-            self.imgs.button_muted,
-        )
-        .w_h(24.0, 25.0)
-        .down_from(state.ids.mob_volume_text, 10.0)
-        .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
-        .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
-        .set(state.ids.mob_volume_muted, ui);
-        if mob_muted != self.global_state.settings.audio.mob_volume.muted {
-            events.push(MuteMobVolume(mob_muted));
-        }
-        // Mob Volume Slider
-        if let Some(new_val) = ImageSlider::continuous(
-            self.global_state.settings.audio.mob_volume.volume,
-            0.0,
-            1.0,
-            self.imgs.slider_indicator,
-            self.imgs.slider,
-        )
-        .w_h(104.0, 22.0)
-        .right_from(state.ids.mob_volume_muted, 8.0)
-        .track_breadth(12.0)
-        .slider_length(10.0)
-        .pad_track((5.0, 5.0))
-        .set(state.ids.mob_volume_slider, ui)
-        {
-            events.push(AdjustMobVolume(new_val));
-        }
-        // Mob Volume Number
-        Text::new(&format!(
-            "{:2.0}%",
-            self.global_state.settings.audio.mob_volume.volume * 100.0
-        ))
-        .right_from(state.ids.mob_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
-        .font_id(self.fonts.cyri.conrod_id)
-        .color(non_master_volume_text_color)
-        .set(state.ids.mob_volume_number, ui);
-
-        // Sound Carry Distance
-        Text::new(&self.localized_strings.get_msg("hud-settings-sound_carry_distance"))
-            .down_from(state.ids.mob_volume_muted, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
-            .font_id(self.fonts.cyri.conrod_id)
-            .color(TEXT_COLOR)
-            .set(state.ids.sound_carry_distance_text, ui);
-        // Sound Carry Distance Slider
-        if let Some(new_val) = ImageSlider::continuous(
-            self.global_state.settings.audio.sound_carry_distance,
-            32.0,
-            640.0,
-            self.imgs.slider_indicator,
-            self.imgs.slider,
-        )
-        .w_h(104.0, 22.0)
-        .down_from(state.ids.sound_carry_distance_text, 10.0)
-        .x_align_to(state.ids.mob_volume_slider, Align::Start)
-        .track_breadth(12.0)
-        .slider_length(10.0)
-        .pad_track((5.0, 5.0))
-        .set(state.ids.sound_carry_distance_slider, ui)
-        {
-            events.push(AdjustSoundCarryDistance(new_val));
-        }
-        // Sound Carry Distance Number
-        Text::new(&format!(
-            "{:3.0} m",
-            self.global_state.settings.audio.sound_carry_distance
-        ))
-        .right_from(state.ids.sound_carry_distance_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
-        .font_id(self.fonts.cyri.conrod_id)
-        .color(TEXT_COLOR)
-        .set(state.ids.sound_carry_distance_number, ui);
-
         // Toggle rain ambience
         Text::new(&self.localized_strings.get_msg("hud-settings-rain_ambience"))
             .font_size(self.fonts.cyri.scale(14))
@@ -571,7 +496,7 @@ impl Widget for Sound<'_> {
             self.imgs.checkbox_checked,
         )
         .w_h(18.0, 18.0)
-        .down_from(state.ids.sound_carry_distance_slider, 10.0)
+        .down_from(state.ids.ambience_volume_muted, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.rain_ambience_checkbox, ui);
@@ -705,6 +630,106 @@ impl Widget for Sound<'_> {
             )));
         }
 
+        // Voice chat controls
+        let voice = &self.global_state.settings.voice;
+        Text::new(&self.localized_strings.get_msg("hud-settings-voice_enabled"))
+            .down_from(state.ids.sfx_channels_list, 12.0)
+            .x_align_to(state.ids.sfx_channels_label, Align::Start)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.voice_enabled_label, ui);
+        let voice_enabled = ToggleButton::new(
+            voice.voice_enabled,
+            self.imgs.checkbox,
+            self.imgs.checkbox_checked,
+        )
+        .w_h(18.0, 18.0)
+        .right_from(state.ids.voice_enabled_label, 10.0)
+        .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+        .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+        .set(state.ids.voice_enabled_button, ui);
+        if voice_enabled != voice.voice_enabled {
+            events.push(ToggleVoiceEnabled(voice_enabled));
+        }
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-master_voice"))
+            .down_from(state.ids.voice_enabled_label, 10.0)
+            .x_align_to(state.ids.voice_enabled_label, Align::Start)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.master_voice_label, ui);
+        let master_voice = ToggleButton::new(
+            voice.master_enabled,
+            self.imgs.checkbox,
+            self.imgs.checkbox_checked,
+        )
+        .w_h(18.0, 18.0)
+        .right_from(state.ids.master_voice_label, 10.0)
+        .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+        .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+        .set(state.ids.master_voice_button, ui);
+        if master_voice != voice.master_enabled {
+            events.push(ToggleMasterVoice(master_voice));
+        }
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-voice_volume"))
+            .down_from(state.ids.master_voice_label, 10.0)
+            .x_align_to(state.ids.master_voice_label, Align::Start)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.voice_volume_text, ui);
+        if let Some(new_val) = ImageSlider::continuous(
+            voice.master_volume,
+            0.0,
+            1.0,
+            self.imgs.slider_indicator,
+            self.imgs.slider,
+        )
+        .w_h(104.0, 22.0)
+        .right_from(state.ids.voice_volume_text, 10.0)
+        .track_breadth(12.0)
+        .slider_length(10.0)
+        .pad_track((5.0, 5.0))
+        .set(state.ids.voice_volume_slider, ui)
+        {
+            events.push(AdjustVoiceVolume(new_val));
+        }
+        Text::new(&format!("{:2.0}%", voice.master_volume * 100.0))
+            .right_from(state.ids.voice_volume_slider, 8.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.voice_volume_number, ui);
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-muted_players"))
+            .down_from(state.ids.voice_volume_text, 10.0)
+            .x_align_to(state.ids.voice_volume_text, Align::Start)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.muted_players_label, ui);
+        if let Some(new_muted) = TextEdit::new(&state.muted_input)
+            .down_from(state.ids.muted_players_label, 6.0)
+            .x_align_to(state.ids.muted_players_label, Align::Start)
+            .w_h(400.0, 22.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(14))
+            .color(TEXT_COLOR)
+            .set(state.ids.muted_players_input, ui)
+        {
+            state.update(|s| s.muted_input = new_muted.clone());
+            let mut muted = common::player_comm::MuteList::default();
+            for name in new_muted.split(',') {
+                muted.add(name);
+            }
+            if muted != voice.muted {
+                events.push(SetVoiceMuted(muted));
+            }
+        }
+
         // Combat music toggle
         // let audio = &self.global_state.audio;
 
@@ -760,7 +785,7 @@ impl Widget for Sound<'_> {
             .w_h(RESET_BUTTONS_WIDTH, RESET_BUTTONS_HEIGHT)
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
-            .down_from(state.ids.sfx_channels_list, 12.0)
+            .down_from(state.ids.muted_players_input, 12.0)
             .x_align_to(state.ids.ambience_volume_text, Align::Start)
             .label(&self.localized_strings.get_msg("hud-settings-reset_sound"))
             .label_font_size(self.fonts.cyri.scale(14))

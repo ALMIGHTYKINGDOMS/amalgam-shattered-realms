@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 
 const MANIFEST: &str = include_str!("../../assets/common/overworld_art/mob_art.ron");
 const REALM_MANIFEST: &str = include_str!("../../assets/common/realm_art/mob_art.ron");
+const NOBILITY_MANIFEST: &str = include_str!("../../assets/common/overworld_art/nobility_art.ron");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct MobArtEntry {
@@ -74,10 +75,19 @@ static REALM_PARSED: LazyLock<Vec<MobArtEntry>> = LazyLock::new(|| {
         .collect()
 });
 
+static NOBILITY_PARSED: LazyLock<Vec<MobArtEntry>> = LazyLock::new(|| {
+    let manifest: MobArtManifest =
+        ron::from_str(NOBILITY_MANIFEST).unwrap_or(MobArtManifest { mobs: Vec::new() });
+    manifest.mobs
+});
+
 pub fn manifest() -> &'static MobArtManifest { &PARSED }
 
 /// Realm mob art entries (200 realm mobs across 10 look families).
 pub fn realm_manifest() -> &'static [MobArtEntry] { &REALM_PARSED }
+
+/// Noble, guard and prisoner overworld art entries (3 unique model sets).
+pub fn nobility_manifest() -> &'static [MobArtEntry] { &NOBILITY_PARSED }
 
 pub fn resolve_mob_art(id: &str) -> Option<&'static MobArtEntry> {
     PARSED
@@ -85,6 +95,7 @@ pub fn resolve_mob_art(id: &str) -> Option<&'static MobArtEntry> {
         .iter()
         .find(|entry| entry.id == id)
         .or_else(|| REALM_PARSED.iter().find(|entry| entry.id == id))
+        .or_else(|| NOBILITY_PARSED.iter().find(|entry| entry.id == id))
 }
 
 /// Convert a manifest model path to a game asset specifier.

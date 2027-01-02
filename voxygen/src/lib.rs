@@ -32,6 +32,7 @@ pub mod scene;
 pub mod session;
 pub mod settings;
 pub mod texture_pack;
+pub mod voice;
 #[cfg(feature = "singleplayer")]
 pub mod singleplayer;
 pub mod window;
@@ -82,6 +83,8 @@ pub struct GlobalState {
     /// A channel that sends Discord activity updates to a background task
     #[cfg(feature = "discord")]
     pub discord: crate::discord::Discord,
+    /// Merged tables from enabled mods, loaded at start.
+    pub mod_tables: common::mods::ModTables,
     /// Rolling frame time statistics for the debug screen overlay.
     pub frame_stats: common::engine::frame_stats::FrameTimeStats,
 }

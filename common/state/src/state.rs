@@ -330,6 +330,7 @@ impl State {
         ecs.register::<comp::Alignment>();
         ecs.register::<comp::LootOwner>();
         ecs.register::<comp::Admin>();
+        ecs.register::<comp::ClassPath>();
         ecs.register::<comp::Stance>();
         ecs.register::<comp::Teleporting>();
         ecs.register::<comp::GizmoSubscriber>();

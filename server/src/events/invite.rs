@@ -74,7 +74,9 @@ impl ServerEvent for InitiateInviteEvent {
         ): Self::SystemData<'_>,
     ) {
         for InitiateInviteEvent(inviter, invitee_uid, kind) in events {
-            let max_group_size = settings.max_player_group_size;
+            let max_group_size = settings
+                .max_player_group_size
+                .min(common::bosses::PARTY_MAX_SIZE);
             let invitee = match id_maps.uid_entity(invitee_uid) {
                 Some(t) => t,
                 None => {

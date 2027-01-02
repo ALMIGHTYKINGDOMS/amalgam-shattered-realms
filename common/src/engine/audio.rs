@@ -1,7 +1,7 @@
 //! Spatial sound helpers: distance falloff and left/right panning so a mob's
 //! sound tells the player where it is.
 
-use vek::{Quaternion, Vec3};
+use vek::Vec3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct SpatialParams {
@@ -39,71 +39,6 @@ pub fn distance_gain(distance: f32, params: SpatialParams) -> f32 {
     let edge = (max - distance) / (max - min);
     // Fade the last part so the sound does not click off at the limit.
     raw * edge.clamp(0.0, 1.0).powf(1.5)
-}
-
-/// Quaternion for the audio listener when it faces `forward` in the game's
-/// Z-up world. Kira's listener frame has right = +X, up = +Y, forward = -Z, so
-/// the ears point along the listener's right vector and panning follows the
-/// camera facing.
-pub fn listener_orientation(forward: Vec3<f32>) -> Quaternion<f32> {
-    let forward = if forward.magnitude_squared() > 1e-6 {
-        forward.normalized()
-    } else {
-        Vec3::unit_x()
-    };
-    let right_raw = forward.cross(Vec3::unit_z());
-    let right = if right_raw.magnitude_squared() > 1e-6 {
-        right_raw.normalized()
-    } else {
-        Vec3::unit_y()
-    };
-    let up = right.cross(forward).normalized();
-    let back = -forward;
-    // Columns are the images of local +X, +Y and +Z in the world.
-    let m00 = right.x;
-    let m01 = up.x;
-    let m02 = back.x;
-    let m10 = right.y;
-    let m11 = up.y;
-    let m12 = back.y;
-    let m20 = right.z;
-    let m21 = up.z;
-    let m22 = back.z;
-    let trace = m00 + m11 + m22;
-    let (x, y, z, w) = if trace > 0.0 {
-        let s = (trace + 1.0).sqrt() * 2.0;
-        (
-            (m21 - m12) / s,
-            (m02 - m20) / s,
-            (m10 - m01) / s,
-            0.25 * s,
-        )
-    } else if m00 > m11 && m00 > m22 {
-        let s = (1.0 + m00 - m11 - m22).sqrt() * 2.0;
-        (
-            0.25 * s,
-            (m01 + m10) / s,
-            (m02 + m20) / s,
-            (m21 - m12) / s,
-        )
-    } else if m11 > m22 {
-        let s = (1.0 + m11 - m00 - m22).sqrt() * 2.0;
-        (
-            (m01 + m10) / s,
-            0.25 * s,
-            (m12 + m21) / s,
-            (m02 - m20) / s,
-        )
-    } else {
-        let s = (1.0 + m22 - m00 - m11).sqrt() * 2.0;
-        (
-            (m02 + m20) / s,
-            (m12 + m21) / s,
-            0.25 * s,
-            (m10 - m01) / s,
-        )
-    };
-    Quaternion::from_xyzw(x, y, z, w).normalized()
 }
 
 /// Stereo pan in [-1, 1] for an emitter relative to the listener.
@@ -197,19 +132,6 @@ mod tests {
         assert!(near_left.gain > far_right.gain);
         assert!(near_left.pan < 0.0 && far_right.pan > 0.0);
         assert!(near_left.clarity > far_right.clarity);
-    }
-
-    #[test]
-    fn listener_orientation_faces_forward_and_pans_right() {
-        let q = listener_orientation(Vec3::unit_x());
-        let right = q * Vec3::unit_x();
-        let back = q * Vec3::unit_z();
-        assert!(right.dot(Vec3::new(0.0, -1.0, 0.0)) > 0.99, "{right:?}");
-        assert!(back.dot(Vec3::new(-1.0, 0.0, 0.0)) > 0.99, "{back:?}");
-        assert!((q * Vec3::unit_y()).dot(Vec3::unit_z()) > 0.99);
-        let q = listener_orientation(Vec3::unit_y());
-        let right = q * Vec3::unit_x();
-        assert!(right.dot(Vec3::unit_x()) > 0.99, "{right:?}");
     }
 
     #[test]

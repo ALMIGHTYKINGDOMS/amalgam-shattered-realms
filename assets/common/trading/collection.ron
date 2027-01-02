@@ -20,6 +20,17 @@
     (1.5, Item("common.items.lantern.geode_purp")),
     (1.5, Item("common.items.lantern.pumpkin")),
     (1.0, Item("common.items.boss_drops.lantern")),
+    // Realm shards
+    (1.0, Item("common.items.boss_drops.realm_shard_ember")),
+    (1.0, Item("common.items.boss_drops.realm_shard_cinder")),
+    (1.0, Item("common.items.boss_drops.realm_shard_crown")),
+    (1.0, Item("common.items.boss_drops.realm_shard_dawn")),
+    (1.0, Item("common.items.boss_drops.realm_shard_tide")),
+    (1.0, Item("common.items.boss_drops.realm_shard_storm")),
+    (1.0, Item("common.items.boss_drops.realm_shard_frost")),
+    (1.0, Item("common.items.boss_drops.realm_shard_inferno")),
+    (1.0, Item("common.items.boss_drops.realm_shard_starfall")),
+    (1.0, Item("common.items.boss_drops.realm_shard_unmade")),
     (1.5, Item("common.items.lantern.blue_0")),
     // TODO:
     // (1.5, Item("common.items.lantern.divers_light")),

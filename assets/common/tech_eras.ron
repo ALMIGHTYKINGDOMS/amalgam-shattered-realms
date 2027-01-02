@@ -1,0 +1,65 @@
+(
+    eras: [
+        (
+            id: Stone,
+            name: "Stone Age",
+            research_cost: [],
+            boss_id: None,
+            boss_name: None,
+        ),
+        (
+            id: Bronze,
+            name: "Bronze Age",
+            research_cost: [
+                (item: "common.items.crafting_ing.stones", amount: 10),
+                (item: "common.items.log.wood", amount: 10),
+            ],
+            boss_id: Some("ember_tusk"),
+            boss_name: Some("Ember-Tusk Boar King"),
+        ),
+        (
+            id: Iron,
+            name: "Iron Age",
+            research_cost: [
+                (item: "common.items.mineral.ingot.bronze", amount: 5),
+                (item: "common.items.crafting_ing.stones", amount: 15),
+            ],
+            boss_id: Some("ashen_warden"),
+            boss_name: Some("Ashen Warden"),
+        ),
+        (
+            id: Steel,
+            name: "Steel Age",
+            research_cost: [
+                (item: "common.items.mineral.ingot.iron", amount: 8),
+                (item: "common.items.log.wood", amount: 15),
+            ],
+            boss_id: Some("cinder_colossus"),
+            boss_name: Some("Cinder Colossus"),
+        ),
+        (
+            id: Arcane,
+            name: "Arcane Age",
+            research_cost: [
+                (item: "common.items.mineral.ingot.steel", amount: 8),
+                (item: "common.items.mineral.ore.velorite", amount: 5),
+            ],
+            boss_id: Some("shattered_king"),
+            boss_name: Some("The Shattered King"),
+        ),
+    ],
+    race_recipes: [
+        (race: "human", recipe: "race_human_early", tier: Early),
+        (race: "human", recipe: "race_human_late", tier: Late),
+        (race: "orc", recipe: "race_orc_early", tier: Early),
+        (race: "orc", recipe: "race_orc_late", tier: Late),
+        (race: "dwarf", recipe: "race_dwarf_early", tier: Early),
+        (race: "dwarf", recipe: "race_dwarf_late", tier: Late),
+        (race: "elf", recipe: "race_elf_early", tier: Early),
+        (race: "elf", recipe: "race_elf_late", tier: Late),
+        (race: "draugr", recipe: "race_draugr_early", tier: Early),
+        (race: "draugr", recipe: "race_draugr_late", tier: Late),
+        (race: "danari", recipe: "race_danari_early", tier: Early),
+        (race: "danari", recipe: "race_danari_late", tier: Late),
+    ],
+)

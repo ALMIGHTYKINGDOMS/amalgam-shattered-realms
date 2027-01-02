@@ -33,25 +33,17 @@ use super::soundcache::{AnySoundData, AnySoundHandle};
 pub const SFX_DIST_LIMIT: f32 = 256.0;
 pub const SFX_DIST_LIMIT_SQR: f32 = SFX_DIST_LIMIT * SFX_DIST_LIMIT;
 
-pub fn calculate_player_attenuation_within(
-    player_pos: Vec3<f32>,
-    emitter_pos: Vec3<f32>,
-    max_distance: f32,
-) -> f32 {
+pub fn calculate_player_attenuation(player_pos: Vec3<f32>, emitter_pos: Vec3<f32>) -> f32 {
     // Distance falloff with a smooth cut-off so a mob far away fades out
     // instead of dropping off at a hard edge.
     common::engine::audio::distance_gain(
         player_pos.distance(emitter_pos),
         common::engine::audio::SpatialParams {
             min_distance: 1.0,
-            max_distance: max_distance.max(1.0),
+            max_distance: SFX_DIST_LIMIT,
             rolloff: 1.6,
         },
     )
-}
-
-pub fn calculate_player_attenuation(player_pos: Vec3<f32>, emitter_pos: Vec3<f32>) -> f32 {
-    calculate_player_attenuation_within(player_pos, emitter_pos, SFX_DIST_LIMIT)
 }
 
 /// Each `MusicChannel` has a `MusicChannelTag` which help us determine when we
@@ -230,19 +222,6 @@ pub enum AmbienceChannelTag {
     Thunder,
     RiverLoud,
     RiverQuiet,
-    ForestBirds1,
-    ForestBirds2,
-    ForestBirds3,
-    ForestBirds4,
-    MountainWind,
-    LakeWater,
-    CaveDrips,
-    CaveRumble,
-    VillageChatter,
-    MarketChatter,
-    Crickets,
-    SnowHush,
-    StormWind,
 }
 
 /// An AmbienceChannel uses a non-positional audio sink designed to play sounds
@@ -361,7 +340,6 @@ pub struct SfxChannel {
     pos: Vec3<f32>,
     tag: Option<SfxTag>,
     distance_sq: f32,
-    distance_limit: f32,
     // Increments every time we play a distinct sound through this channel
     pub play_counter: usize,
 }
@@ -375,7 +353,6 @@ impl SfxChannel {
             pos: Vec3::zero(),
             tag: None,
             distance_sq: f32::MAX,
-            distance_limit: SFX_DIST_LIMIT,
             play_counter: 0,
         }
     }
@@ -406,7 +383,6 @@ impl SfxChannel {
         mut track: SpatialTrackHandle,
         tag: SfxTag,
         distance_sq: f32,
-        distance_limit: f32,
     ) -> usize {
         match track.play(source) {
             Ok(handle) => {
@@ -421,7 +397,6 @@ impl SfxChannel {
         self.play_counter += 1;
         self.tag = Some(tag);
         self.distance_sq = distance_sq;
-        self.distance_limit = distance_limit;
         self.play_counter
     }
 
@@ -480,8 +455,7 @@ impl SfxChannel {
 
         // A multiplier between 0.0 and 1.0, with 0.0 being the furthest away from and
         // 1.0 being closest to the player.
-        let ratio =
-            calculate_player_attenuation_within(player_pos, self.pos, self.distance_limit);
+        let ratio = calculate_player_attenuation(player_pos, self.pos);
         self.set_source_volume(self.source_initial_volume * 5.0 * ratio);
     }
 }

@@ -248,7 +248,7 @@ impl crate::interaction::InteractionKind {
         match self {
             Self::HelpDowned => (
                 Duration::from_secs_f32(0.5),
-                Some(Duration::from_secs_f32(4.0)),
+                Some(Duration::from_secs_f32(2.0)),
                 Duration::from_secs_f32(0.5),
             ),
             Self::Pet => (
