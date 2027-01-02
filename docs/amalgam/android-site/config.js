@@ -8,11 +8,11 @@ window.AMALGAM_CONFIG = {
 
   // Hero media. The hero art is assets/hero-art.jpg (clean fallback).
   // Drop a 20-30 s clip at assets/hero.mp4 to play a muted looping clip over it.
-  // Add more good frames here only if there are two or more; one frame stays still.
+  // Add good frames here only if there are two or more; the motion layer stays off while empty.
   hero: {
     video: "assets/hero.mp4",
     poster: "assets/hero-poster.jpg",
-    frames: ["assets/frame-0.jpg"],
+    frames: [],
   },
 
   currencies: [
