@@ -562,6 +562,10 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 - **Quality picker fix** (found by the desktop tests): the old-GPU list matched broad `mali-g5`/`mali-g3` prefixes (so Mali-G57 was forced to Low) and 8 GB + 8 cores alone gave High on mid-range GPUs. Now specific old parts force Low (Adreno 5xx/6xx, Mali-4xx/Txxx/3xx/G31/G51, PowerVR, SGX) and High needs 8 GB + 8 cores + a recent flagship-class GPU (Adreno 7xx/8xx/9xx, Xclipse, Immortalis, Mali-G7xx/G620); others get Medium. The Moto 5G default is still Low (Adreno 6xx).
 - `versionCode 5` (versionName 0.1.1). HUD and tier work from s4 kept.
 
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s5` (title `Amalgam Android 0.1.1 (startup fix, live loading screen)`), asset `app-release.apk` 547,613,946 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s5/app-release.apk` (HTTP 206 for a range request). Uploaded through filebin (`amalgam-s5b-2027`) and a temporary Actions workflow, removed afterwards.
+- Site: direct-upload deployment `42b5de6a-113d-4bc9-aead-fa7e0cdaff48` on project `amalgam-shattered-realms`; live `/download` shows build s5, 522 MiB (547,613,946 bytes) and sha256 `de6d1d...b907`; all 16 site files match the source.
+
 **Build (s5):**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (5 warnings: pre-existing ones plus unused imports; no errors).
 - `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed; `libamalgam.so` copied to `app/src/main/jniLibs/arm64-v8a/` (75,178,856 bytes) before the Gradle build.
