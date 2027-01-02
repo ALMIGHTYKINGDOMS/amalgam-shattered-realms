@@ -1159,6 +1159,8 @@ impl Widget for BagWindow<'_> {
                 .label_color(TEXT_COLOR);
                 let placed = if i == 0 {
                     button.top_left_with_margins_on(self.bg_ids.bg_frame, 41.0, 25.5)
+                } else if cfg!(target_os = "android") && i == 5 {
+                    button.top_left_with_margins_on(self.bg_ids.bg_frame, 69.0, 25.5)
                 } else {
                     button.right_from(state.ids.tabs[i - 1], 3.0)
                 };
@@ -1190,7 +1192,7 @@ impl Widget for BagWindow<'_> {
                     .label_font_size(self.fonts.cyri.scale(11))
                     .label_color(TEXT_COLOR);
                 let placed = if i == 0 {
-                    button.top_left_with_margins_on(self.bg_ids.bg_frame, 71.0, 29.0)
+                    button.top_left_with_margins_on(self.bg_ids.bg_frame, if cfg!(target_os = "android") { 99.0 } else { 71.0 }, 29.0)
                 } else {
                     button.right_from(state.ids.quick_btns[i - 1], 4.0)
                 };
@@ -1367,7 +1369,7 @@ impl Widget for BagWindow<'_> {
                     };
                     Image::new(self.imgs.panel_parchment)
                         .w_h(380.0, 560.0)
-                        .top_left_with_margins_on(self.bg_ids.bg_frame, 102.0, 22.0)
+                        .top_left_with_margins_on(self.bg_ids.bg_frame, if cfg!(target_os = "android") { 130.0 } else { 102.0 }, 22.0)
                         .color(None)
                         .set(state.ids.hub_panel, ui);
                     Text::new(tab.title())

@@ -201,6 +201,12 @@ pub struct TouchVisual {
     pub checks: StartupChecks,
     /// Short highlight on the block under the crosshair after a tap.
     pub highlight_until: Option<Instant>,
+    /// Touch keybinds editor page is open.
+    pub keybinds_open: bool,
+    /// Spots shown on the keybinds editor page.
+    pub keybinds_spots: Vec<crate::phone_pages::KeybindSpot>,
+    /// Selected spot on the keybinds editor page.
+    pub keybinds_selected: usize,
 }
 
 impl TouchVisual {
@@ -218,6 +224,9 @@ impl TouchVisual {
             crash: None,
             checks: StartupChecks::default(),
             highlight_until: None,
+            keybinds_open: false,
+            keybinds_spots: crate::phone_pages::default_keybinds(),
+            keybinds_selected: 0,
         }
     }
 }
@@ -290,6 +299,7 @@ pub struct TouchInput {
     ui_touches: HashMap<u64, UiTouch>,
     hotbar_slot: usize,
     world: String,
+    kb_drag: Option<(usize, crate::phone_pages::DragMode, Vec2<f32>)>,
 }
 
 impl TouchInput {
@@ -318,6 +328,7 @@ impl TouchInput {
             ui_touches: HashMap::new(),
             hotbar_slot: 0,
             world: String::new(),
+            kb_drag: None,
         }
     }
 
@@ -349,9 +360,32 @@ impl TouchInput {
         self.visual.shift = false;
     }
 
-    pub fn set_world(&mut self, world: &str) { self.world = world.to_owned(); }
+    pub fn set_world(&mut self, world: &str) {
+        self.world = world.to_owned();
+        self.visual.keybinds_spots = self.saved_keybinds();
+        self.rebuild();
+    }
 
     pub fn world_key(&self) -> String { self.world.clone() }
+
+    fn keybind_dir(&self) -> std::path::PathBuf {
+        common_base::userdata_dir().join("amalgam")
+    }
+
+    fn saved_keybinds(&self) -> Vec<crate::phone_pages::KeybindSpot> {
+        crate::phone_pages::load_keybinds(&self.keybind_dir(), &self.world_key())
+    }
+
+    /// Open the touch keybinds editor page with this world's saved layout.
+    pub fn open_keybinds(&mut self) {
+        self.visual.keybinds_spots = self.saved_keybinds();
+        self.visual.keybinds_open = true;
+        self.visual.keybinds_selected = 0;
+        self.visual.keyboard_open = false;
+        self.kb_drag = None;
+    }
+
+    pub fn keybinds_open(&self) -> bool { self.visual.keybinds_open }
 
     /// Update the window metrics (size, safe-area insets, density) and rebuild
     /// the layout when anything changed.
@@ -406,7 +440,158 @@ impl TouchInput {
         fresh.crash = old.crash;
         fresh.checks = old.checks;
         fresh.highlight_until = old.highlight_until;
+        fresh.keybinds_open = old.keybinds_open;
+        fresh.keybinds_spots = old.keybinds_spots;
+        fresh.keybinds_selected = old.keybinds_selected;
         self.visual = fresh;
+        self.apply_keybinds();
+    }
+
+    /// Move and resize the live HUD buttons and stick from the keybinds layout.
+    fn apply_keybinds(&mut self) {
+        use crate::phone_pages::TouchControl;
+        let layout = &mut self.visual.layout;
+        let size = layout.size;
+        let d = layout.density.max(0.5);
+        if size.x < 1.0 || size.y < 1.0 {
+            return;
+        }
+        let safe = layout.safe;
+        let spots = self.visual.keybinds_spots.clone();
+        for spot in spots {
+            let half = (spot.size * size.x * 0.5).max(24.0 * d);
+            let cx = (spot.x * size.x).clamp(safe.min.x + half, safe.max.x - half);
+            let cy = (spot.y * size.y).clamp(safe.min.y + half, safe.max.y - half);
+            match spot.control {
+                TouchControl::MoveStick => {
+                    layout.stick_center = Vec2::new(cx, cy);
+                    layout.stick_radius = half.clamp(30.0 * d, 120.0 * d);
+                },
+                TouchControl::Jump => {
+                    layout.button_centers[crate::hud_layout::BTN_JUMP] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_JUMP] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Attack => {
+                    layout.button_centers[crate::hud_layout::BTN_ATTACK] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_ATTACK] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Use => {
+                    layout.button_centers[crate::hud_layout::BTN_USE] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_USE] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Block => {
+                    layout.button_centers[crate::hud_layout::BTN_SNEAK] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_SNEAK] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Inventory => {
+                    layout.button_centers[crate::hud_layout::BTN_BAG] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_BAG] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Chat => {
+                    layout.button_centers[crate::hud_layout::BTN_KEYBOARD] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_KEYBOARD] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Pause => {
+                    layout.button_centers[crate::hud_layout::BTN_MENU] = Vec2::new(cx, cy);
+                    layout.button_radii[crate::hud_layout::BTN_MENU] = half.clamp(24.0 * d, 80.0 * d);
+                },
+                TouchControl::Map | TouchControl::Quests => {},
+            }
+        }
+    }
+
+    fn keybind_ui(size: Vec2<f32>) -> (crate::hud_layout::Rect, [crate::hud_layout::Rect; 3], Vec<crate::hud_layout::Rect>) {
+        use crate::hud_layout::Rect;
+        let h = size.y * 0.86;
+        let w = h * 9.0 / 16.0;
+        let diagram = Rect::new(size.x * 0.03, size.y * 0.07, size.x * 0.03 + w, size.y * 0.07 + h);
+        let panel_x = diagram.max.x + size.x * 0.02;
+        let panel_w = (size.x - panel_x - size.x * 0.02).max(120.0);
+        let btn_y = size.y * 0.84;
+        let btn_h = size.y * 0.10;
+        let gap = panel_w * 0.02;
+        let bw = (panel_w - gap * 2.0) / 3.0;
+        let btns = [
+            Rect::new(panel_x, btn_y, panel_x + bw, btn_y + btn_h),
+            Rect::new(panel_x + bw + gap, btn_y, panel_x + 2.0 * bw + gap, btn_y + btn_h),
+            Rect::new(panel_x + 2.0 * (bw + gap), btn_y, panel_x + panel_w, btn_y + btn_h),
+        ];
+        let mut list = Vec::new();
+        let top = size.y * 0.19;
+        let row_h = ((btn_y - top) / 5.0 - 4.0).max(20.0);
+        let col_w = (panel_w - gap) / 2.0;
+        for i in 0..10 {
+            let col = i / 5;
+            let row = i % 5;
+            let x = panel_x + col as f32 * (col_w + gap);
+            let y = top + row as f32 * (row_h + 4.0);
+            list.push(Rect::new(x, y, x + col_w, y + row_h));
+        }
+        (diagram, btns, list)
+    }
+
+    fn handle_keybinds_touch(&mut self, touch: Touch, size: Vec2<f32>, result: &mut TouchResult) {
+        use crate::phone_pages::{DragMode, TouchControl};
+        let pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
+        let (diagram, btns, list) = Self::keybind_ui(size);
+        match touch.phase {
+            TouchPhase::Started => {
+                if btns[0].contains(pos) {
+                    self.visual.keybinds_spots = crate::phone_pages::default_keybinds();
+                    self.visual.keybinds_selected = 0;
+                    self.rebuild();
+                } else if btns[1].contains(pos) {
+                    let _ = crate::phone_pages::save_keybinds(
+                        &self.keybind_dir(),
+                        &self.world_key(),
+                        &self.visual.keybinds_spots,
+                    );
+                } else if btns[2].contains(pos) {
+                    self.visual.keybinds_open = false;
+                    self.kb_drag = None;
+                } else if let Some(i) = list.iter().position(|r| r.contains(pos)) {
+                    self.visual.keybinds_selected = i;
+                } else if diagram.contains(pos) {
+                    let spots = self.visual.keybinds_spots.clone();
+                    let mut hit = None;
+                    for (i, s) in spots.iter().enumerate().rev() {
+                        let w = s.size * diagram.width();
+                        let c = Vec2::new(diagram.min.x + s.x * diagram.width(), diagram.min.y + s.y * diagram.height());
+                        let half = w * 0.5;
+                        if (pos.x - c.x).abs() <= half && (pos.y - c.y).abs() <= half {
+                            let corner = pos.x > c.x + half * 0.45 && pos.y > c.y + half * 0.45;
+                            hit = Some((i, if corner { DragMode::Resize } else { DragMode::Move }));
+                            break;
+                        }
+                    }
+                    if let Some((i, mode)) = hit {
+                        self.visual.keybinds_selected = i;
+                        self.kb_drag = Some((i, mode, pos));
+                    }
+                }
+                result.events.push(Event::TouchState(self.visual.clone()));
+            },
+            TouchPhase::Moved => {
+                if let Some((idx, mode, last)) = self.kb_drag {
+                    let delta = pos - last;
+                    let dx = delta.x / diagram.width().max(1.0);
+                    let dy = delta.y / diagram.height().max(1.0);
+                    let mut spots = self.visual.keybinds_spots.clone();
+                    crate::phone_pages::drag_spot(&mut spots, idx, dx, dy, mode);
+                    self.visual.keybinds_spots = spots;
+                    self.kb_drag = Some((idx, mode, pos));
+                    self.rebuild();
+                    result.events.push(Event::TouchState(self.visual.clone()));
+                }
+            },
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if self.kb_drag.take().is_some() {
+                    let _ = TouchControl::ALL;
+                    self.rebuild();
+                    result.events.push(Event::TouchState(self.visual.clone()));
+                }
+            },
+        }
     }
 
     pub fn handle_touch(
@@ -439,6 +624,10 @@ impl TouchInput {
         }
 
         if self.visual.splash || size.x < 1.0 || size.y < 1.0 {
+            return result;
+        }
+        if self.visual.keybinds_open {
+            self.handle_keybinds_touch(touch, size, &mut result);
             return result;
         }
         let layout = self.visual.layout.clone();
@@ -583,10 +772,20 @@ impl TouchInput {
                         .events
                         .push(Event::CursorPan(Vec2::new(delta.x, delta.y) * sensitivity));
                 } else if let Some(ui) = self.ui_touches.get_mut(&touch.id) {
+                    let dy = pos.y - ui.last_pos.y;
                     ui.last_pos = pos;
                     ui.last_move = Instant::now();
                     if pos.distance(ui.press_pos) > 18.0 * self.metrics.density / 2.0 {
                         ui.moved = true;
+                    }
+                    if dy.abs() > 0.5 {
+                        // One-finger drag scrolls the conrod page.
+                        result.events.push(Event::Ui(crate::ui::Event(
+                            conrod_core::event::Input::Motion(conrod_core::input::Motion::Scroll {
+                                x: 0.0,
+                                y: -(dy as f64),
+                            }),
+                        )));
                     }
                     result
                         .synth_mouse
@@ -842,6 +1041,96 @@ impl TouchOverlay {
         let mut mesh = Mesh::new();
         let layout = &visual.layout;
         if layout.size.x < 1.0 || layout.size.y < 1.0 {
+            self.mesh = mesh;
+            return;
+        }
+
+        // Touch keybinds editor page (s9).
+        if visual.keybinds_open {
+            use crate::phone_pages::TouchControl;
+            let (diagram, btns, list) = TouchInput::keybind_ui(size);
+            push_pixel_rect(&mut mesh, size, diagram.min, diagram.max, Rgba::new(0.04, 0.06, 0.09, 0.55));
+            let border = (size.x.min(size.y) * 0.006).max(2.0);
+            for (a, b) in [
+                (diagram.min, Vec2::new(diagram.max.x, diagram.min.y + border)),
+                (Vec2::new(diagram.min.x, diagram.max.y - border), diagram.max),
+                (diagram.min, Vec2::new(diagram.min.x + border, diagram.max.y)),
+                (Vec2::new(diagram.max.x - border, diagram.min.y), diagram.max),
+            ] {
+                push_pixel_rect(&mut mesh, size, a, b, Rgba::new(0.95, 0.78, 0.35, 0.9));
+            }
+            for (i, s) in visual.keybinds_spots.iter().enumerate() {
+                let w = s.size * diagram.width();
+                let c = Vec2::new(diagram.min.x + s.x * diagram.width(), diagram.min.y + s.y * diagram.height());
+                let selected = i == visual.keybinds_selected;
+                let fill = if selected {
+                    Rgba::new(0.95, 0.78, 0.35, 0.85)
+                } else {
+                    Rgba::new(0.20, 0.55, 0.58, 0.72)
+                };
+                push_pixel_rect(&mut mesh, size, c - Vec2::broadcast(w * 0.5), c + Vec2::broadcast(w * 0.5), fill);
+                if selected {
+                    let h = w * 0.22;
+                    push_pixel_rect(
+                        &mut mesh,
+                        size,
+                        c + Vec2::new(w * 0.5 - h, w * 0.5 - h),
+                        c + Vec2::broadcast(w * 0.5),
+                        Rgba::new(1.0, 1.0, 1.0, 0.95),
+                    );
+                }
+                let label: String = s.control.label().to_uppercase();
+                let px = (w * 0.85 / (label.len() as f32 * 6.0).max(1.0)).min(w * 0.16).max(1.2);
+                draw_label(&mut mesh, size, &label, c, px, Rgba::new(1.0, 0.98, 0.92, 0.95));
+            }
+            let panel_x = diagram.max.x + size.x * 0.02;
+            let title_px = (size.y * 0.045).max(2.0);
+            draw_label_left(
+                &mut mesh,
+                size,
+                "TOUCH KEYBINDS",
+                Vec2::new(panel_x, size.y * 0.04),
+                title_px,
+                Rgba::new(1.0, 0.86, 0.45, 0.98),
+            );
+            let sel = visual.keybinds_spots.get(visual.keybinds_selected).map(|s| s.control.label()).unwrap_or("NONE");
+            draw_label_left(
+                &mut mesh,
+                size,
+                &format!("SELECTED: {}", sel.to_uppercase()),
+                Vec2::new(panel_x, size.y * 0.115),
+                (size.y * 0.024).max(1.5),
+                Rgba::new(0.85, 0.95, 0.98, 0.95),
+            );
+            for (i, r) in list.iter().enumerate() {
+                let active = i == visual.keybinds_selected;
+                let col = if active {
+                    Rgba::new(0.55, 0.40, 0.16, 0.92)
+                } else {
+                    Rgba::new(0.12, 0.20, 0.24, 0.88)
+                };
+                push_pixel_rect(&mut mesh, size, r.min, r.max, col);
+                let label = TouchControl::ALL[i].label().to_uppercase();
+                let px = (r.height() * 0.42).min(r.width() * 0.85 / (label.len() as f32 * 6.0).max(1.0)).max(1.2);
+                draw_label(&mut mesh, size, &label, r.center(), px, Rgba::new(1.0, 0.97, 0.9, 0.95));
+            }
+            let names = ["RESET", "SAVE", "BACK"];
+            for (i, b) in btns.iter().enumerate() {
+                let col = if i == 1 {
+                    Rgba::new(0.20, 0.52, 0.55, 0.92)
+                } else if i == 2 {
+                    Rgba::new(0.50, 0.24, 0.22, 0.92)
+                } else {
+                    Rgba::new(0.35, 0.30, 0.16, 0.92)
+                };
+                push_pixel_rect(&mut mesh, size, b.min, b.max, col);
+                let px = (b.height() * 0.42).min(b.width() * 0.85 / (names[i].len() as f32 * 6.0).max(1.0)).max(1.5);
+                draw_label(&mut mesh, size, names[i], b.center(), px, Rgba::new(1.0, 0.98, 0.9, 0.98));
+            }
+            if self.model.len() < mesh.vertices().len() {
+                self.model = renderer.create_dynamic_model(mesh.vertices().len() * 2);
+            }
+            renderer.update_model(&self.model, &mesh, 0);
             self.mesh = mesh;
             return;
         }

@@ -5,9 +5,9 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s8 APK from the site (About 522 MiB, use Wi-Fi).
-2. Install it over the old build. It has versionCode 8 and versionName 0.1.1.
-3. Start the game. The early loading screen should show a big title, a moving
+1. Download the s9 APK from the site (About 522 MiB, use Wi-Fi).
+2. Install it over the old build. It has versionCode 9 and versionName 0.1.1.
+3. Start the game. The early loading screen shows a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
    to read at arm's length.
 4. When the main menu appears, check the loading screen text and check list
@@ -21,40 +21,43 @@ newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 4. Tap the seed field, type a number (or tap the random seed button).
 5. Check the **Mode** line shows Survival and the Survival button is green.
 6. Scroll the right side up and down: every option and the Play / Generate and
-   Play button must be reachable. Nothing may run off the screen edge.
+   Play button must be reachable.
 7. Tap **Generate and Play** (or **Play** for a fixed world). The world loads
    and the character enters it.
-8. Go back to the main menu (PAUSE, then leave to menu if asked) and start
-   the same world again: it must still be in the list and load.
+8. Go back to the main menu and start the same world again: it stays in the
+   list and loads.
 
-## 2. Portrait and rotation
+## 2. Portrait, rotation and inventory strip width
 The game is locked to **landscape** on purpose (Android manifest setting
-`sensorLandscape`). Portrait play is turned off. Portrait menus still fit.
-1. Turn the phone to portrait while the main menu is open. The menu keeps
-   landscape but the window may briefly shrink: it must redraw and fit, and
-   the menu must not vanish.
-2. In a world, turn the phone 180 degrees (landscape left to landscape right).
-   The picture flips, the world stays loaded, and the game keeps running.
+`sensorLandscape`). Portrait play is off. Portrait menus still fit.
+1. Turn the phone to portrait while the main menu is open: the window redraws
+   and fits, and the menu does not vanish.
+2. In a world, turn the phone 180 degrees: the picture flips and the world
+   keeps running.
 3. Check `startup.log` has a line like `window resized ... (rotation or screen
    change), state kept` and no crash.
+4. **Inventory tab strip at 720 width (s9):** open BAG and count the tabs.
+   On Android the nine tabs are now in two rows (5 on the first row, 4 on the
+   second) so every tab must be fully visible and easy to tap at 720 width.
+   Check in portrait too. If any tab is cut off or overlaps the quick action
+   bar, write down which tab. **Known portrait risk:** the strip is wider than
+   the bag frame if it drops back to one row; check this first.
 
 ## 3. Login, servers and error lines
-1. From the main menu open the login screen. It should fit in landscape with
-   no part cut off at the right or bottom edge.
-2. Tap the server field. The on-screen keyboard opens at the bottom. The
-   field and the **Sign in** button must stay visible above the keyboard.
-3. Type a bad server address and tap **Sign in**. An error line appears in a
-   box. Long errors scroll inside the box and the Okay button is visible.
-4. Tap **Servers**. The list scrolls, each row is easy to tap, and Delete /
-   Back are reachable at the bottom.
+1. From the main menu open the login screen: it fits in landscape with no
+   part cut off.
+2. Tap the server field: the on-screen keyboard opens, the field and
+   **Sign in** stay visible above the keyboard.
+3. Type a bad server address and tap **Sign in**: an error shows in a box that
+   scrolls and has a visible Okay button.
+4. Tap **Servers**, scroll the list, tap Delete / Back.
 5. Tap Back to return to login.
-6. Turn the phone 180 degrees on each of these screens: layout must redraw
-   and still fit.
+6. Turn the phone 180 degrees on each screen: layout redraws and fits.
 
 ## 4. Keyboard and text fields
-1. In game, tap **TXT**. The on-screen keyboard opens.
-2. Type a short chat line and tap Enter. The line is sent.
-3. Tap the keyboard **DONE** key: the keyboard closes.
+1. In game, tap **TXT**: the on-screen keyboard opens.
+2. Type a chat line and tap Enter: the line is sent.
+3. Tap **DONE**: the keyboard closes.
 4. Open the keyboard again and press the phone's **Back** key: the keyboard
    closes and the pause menu does not open.
 5. Repeat typing in the character name field on the character screen.
@@ -63,96 +66,55 @@ The game is locked to **landscape** on purpose (Android manifest setting
 1. Tap **BAG**. Slots are big (5 columns) and easy to hit.
 2. Tap a stack: it highlights. Tap an empty slot: the stack moves there.
 3. Tap stack A, then stack B: the two stacks swap.
-4. Drag a stack onto another slot, hold still about 0.6 s, let go: the stack
-   splits.
+4. Drag a stack onto another slot, hold still about 0.6 s, let go: it splits.
 5. Press and hold on one slot without moving for about 0.6 s, then let go:
-   the item is used / its action opens.
-6. Select a stack and tap the quick **DROP** button: that selected stack is
-   dropped (not the first bag item).
+   the item is used or its action opens.
+6. Select a stack and tap **DROP**: that selected stack is dropped.
+7. Tap the **Recipes** tab and tap the recipe search box: the on-screen
+   keyboard opens. Type a recipe name, close the keyboard and check the list
+   filters.
 
-## 6. Phone settings, pause and battery
-1. Tap **PAUSE**. The pause menu opens.
-2. Tap **Settings**. It should open on the **Phone** tab directly.
-3. Change each option once: quality Low/Medium/High, render scale, view
-   distance, shadows, frame cap, battery saver, HUD scale, hide HUD, readout.
-   Each change must apply at once without restart.
-4. Turn **Battery saver** on: the frame rate is capped at 30 fps and the
-   picture is softer (render scale 0.6). Turn it off again.
-5. Tap **Reset phone options**: sizes, HUD scale, readout and hide HUD return
-   to defaults and quality goes to Low with battery saver off.
-6. Tap **PAUSE** again or **Resume**: the game returns to play.
-7. Heat test: play at High for 10 to 20 minutes in a warm room. If frames
-   stay slow (under about 18 fps on average for 20 s) the game lowers quality
-   one step by itself. Check `startup.log` for a line starting
-   `thermal throttle:` and tell which quality it changed to.
-8. Tap **PHONE** return to play and check touch buttons still work.
-
-## 7. Menus fit
-Check every screen at landscape 1600x720 (turn if needed) and look for text or
-buttons cut off at any edge:
-1. Character creation (all panels scroll left and right).
-2. Settings (all tabs scroll; Phone tab bottom shows Reset and the note).
-3. World list and world options (both sides scroll).
-4. Map screen and its realm list.
-5. Credits and disclaimer text scroll.
-
-## What to send back
-- Which steps failed, with the step number.
-- `files/userdata/amalgam/startup.log` after the session (copy it out with the
-  share log screen or a file manager).
-- A photo of any screen that does not fit or is hard to read.
-
-## 7. Touch settings page (s8)
-1. Open PAUSE, then Settings. The settings page opens on the Phone tab and has
-   five tabs at the left: **Game**, **Graphics**, **Audio**, **Controls**,
-   **Phone**.
+## 6. Touch settings page: big rows (s9)
+1. Tap **PAUSE**, then **Settings**. The new phone settings page must open,
+   not the old PC box. It has five big tabs at the top: **Game**,
+   **Graphics**, **Audio**, **Controls**, **Phone**.
 2. On **Graphics**, change render distance, frame cap (30 / 60), render scale,
-   battery saver and field of view once each with a tap or a slider drag.
-3. On **Audio**, change volume, music, voice, language and subtitles.
-   Language cycles through the installed languages with one tap.
-4. On **Controls**, change look sensitivity.
-5. On **Phone**, check the heat guard line and the start-up self-test line:
-   each check must show Pass or FAIL (Settings, Graphics, Assets, Save folder).
-6. Every row must be at least 48 dp tall and show its current value in words.
-   No row may need the on-screen keyboard.
+   battery saver and field of view with one tap on the left or right button.
+   Each row is tall (at least 48 dp) and shows the value in words, such as
+   "9 chunks", "60 fps", "75 %", "On" / "Off".
+3. On **Audio**, change volume, music, voice, language and subtitles with one
+   tap. Language cycles through the installed languages.
+4. On **Controls**, change look sensitivity, then tap **Open** on **Touch
+   keybinds**.
+5. On **Phone**, change HUD scale, hide HUD, readout and left handed. Check
+   the heat guard row and the self-test rows each say Pass or FAIL.
+6. Drag one finger up and down on the settings list: it must scroll. No row
+   may need the keyboard or a long press.
+7. Tap **Close**: the page closes and the game continues.
 
-## 8. Touch keybinds page (s8)
-1. Open the inventory (BAG) and go to the **Setup** tab, then tap **Keybinds**,
-   or open Settings and Controls.
-2. The touch controls list must show: move stick, jump, attack, use, block,
-   inventory, map, quests, chat, pause.
-3. Move a button in the preview and resize it with a drag. The spot must stay
-   inside the preview.
-4. Save the layout. Close and start the same world again: the layout must be
-   kept for that world only.
-5. Start a different world: it must use the default layout. Tap Reset in the
-   first world to restore defaults.
+## 7. Touch keybinds page (s9)
+1. Open the inventory (BAG), go to **Setup**, tap **Keybinds**. The new touch
+   keybinds page must open, not the keyboard list.
+2. The page shows a phone-shaped diagram with ten controls: move stick, jump,
+   attack, use, block, inventory, map, quests, chat, pause. A list of the ten
+   controls is on the right; tapping a row selects that control.
+3. Drag a control inside the diagram: it moves and stays inside the diagram.
+   Drag its small white corner square: it changes size and stays inside.
+4. Tap **Save**, then **Back**. Start the same world again from the menu: the
+   saved layout must be used by the live touch buttons and stick.
+5. Start a different world: it uses the default layout. In the first world
+   tap **Reset** to restore defaults.
 
-## 9. Inventory hub tabs and recipe search (s8)
-1. Open BAG. The tabs across the top start with **Items**, **Craft**, **Gear**,
-   **Recipes** and still include Skills, Realm, Map, Mods, Setup.
-2. Tap **Recipes**. Tap the recipe search box: the in-game keyboard must open.
-3. Type a recipe name, close the keyboard and check the recipe list filters.
-4. Tap a stack to pick it, long press to split, and check the **Drop** button
-   is visible on screen.
+## 8. Page backgrounds on the phone (s9)
+1. Check these pages: main menu (bg_1), Singleplayer world list (bg_2),
+   character creation (bg_3), Settings (bg_4), Keybinds (bg_5), inventory
+   (bg_6) and map (bg_7).
+2. Each page must show a full screen background picture from the PC art
+   folder (`assets/voxygen/background/bg_1.jpg` to `bg_7.jpg`), fill the
+   screen without stretching, and be dimmed so text stays readable at 720p.
+3. If a file is missing, the page must show the plain dark background with no
+   error or popup.
 
-## 10. Page backgrounds (s8)
-1. Check each page: main menu, Singleplayer, character creation, Settings,
-   Keybinds, inventory and map.
-2. Each page shows a full screen background picture, fills the screen without
-   stretching, and is dimmed so text stays readable at 720p.
-3. If a picture file is missing, the page must show the plain dark background
-   with no error or popup.
-
-## 11. Portrait safety (s8)
-1. Keep the phone in landscape: play stays locked to landscape.
-2. On each page (main menu, Singleplayer, character creation, Settings with
-   all five tabs, Keybinds, inventory hub, map), turn the phone to portrait
-   720x1600 and check no button is cut off.
-3. Pages that still scroll or do not fit in portrait (known):
-   - **Inventory hub tab strip**: nine tabs are drawn in one row; the new
-     Recipes tab widens the strip and may reach the right edge in portrait.
-     Check this first.
-   - **Settings Audio/Game tabs**: long lists scroll inside the page; if a
-     row sits below the bottom edge it must scroll into view.
-   Record any other page that does not fit.
+**Files used:** all seven page art files already exist in the PC folder
+(`bg_1.jpg`, `bg_2.jpg`, `bg_3.jpg`, `bg_4.jpg`, `bg_5.jpg`, `bg_6.jpg`,
+`bg_7.jpg`), so no new art was generated for s9.

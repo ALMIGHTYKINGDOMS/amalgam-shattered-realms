@@ -661,9 +661,33 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.12 s9: phone pages finished (keybinds editor, page backgrounds, big settings rows, tab strip)
+
+**What changed:**
+- **Touch keybinds page** (`touch.rs`, `window.rs`, `hud/mod.rs`): new full-screen editor drawn by the touch overlay from the tested `phone_pages` layout model. It shows a phone-shaped diagram with the ten controls, a ten-row control list, drag to move, drag the white corner to resize (both stay inside the page), and RESET, SAVE, BACK buttons. SAVE writes `touch_keybinds_<world>.txt` in the userdata amalgam folder. The world name is stored when a singleplayer world starts, the saved layout loads on world start and rebuilds the live HUD button and stick positions and sizes. Setup -> Keybinds on Android opens this page; PC keeps the keyboard list.
+- **Page backgrounds** (`hud/img_ids.rs`, `hud/mod.rs`, `menu/main/ui/mod.rs`, `menu/char_selection/ui.rs`): added `bg_1..bg_7` from `assets/voxygen/background` as HUD images. Android main menu uses bg_1, Singleplayer list bg_2, character creation bg_3; HUD draws bg_4 on Settings, bg_5 on Keybinds, bg_6 on inventory and bg_7 on map, fitted without stretching and dimmed at 0.55, with a plain dark fill below. All seven files already existed in the PC art folder; no new art was generated.
+- **Settings as big rows** (`hud/phone_settings.rs`, `hud/mod.rs`, `session/settings_change.rs`): Android now renders a new phone settings page instead of the PC settings window. Five big tabs (Game, Graphics, Audio, Controls, Phone), 68 px rows with label and value in words, and left/right buttons (96 x 56) for one-tap changes: render distance, frame cap 30/60, render scale, battery saver, field of view, look sensitivity, volume, music, voice, subtitles, language, HUD scale, hide HUD, readout and left handed. Heat guard starts the row list; self-test rows show Pass / FAIL / Waiting. Added `Audio::SetVoiceEnabled(bool)` to the settings change path. One-finger drags in the touch overlay become scroll events so the list scrolls without the keyboard or a long press.
+- **Inventory tab strip** (`hud/bag.rs`): on Android the nine tabs draw in two rows (5 + 4) with the quick action bar and hub panel moved down, so every tab stays inside 720 width.
+- **Phone test doc**: `docs/amalgam/ANDROID_PHONE_TESTS.md` updated with one check for each s9 item and the portrait risk note for the inventory strip.
+- `versionCode 9` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
+
+**Release and site:**
+- Pending until the s9 build is published.
+
+**Build (s9):**
+- Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `inventory_tabs` 4 passed, `phone_pages` 9 passed (32 total).
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
+- Release build, Gradle and APK checks recorded after the build.
+
+**Not verified on a phone:** all touch behaviour on the keybinds editor (drag, resize, save, reset, live layout), settings row taps and one-finger scrolling, background images and dimming at 720p, two-row inventory tabs, and portrait 720x1600. No screenshots were taken. Note: Block maps to the SNEAK HUD button, and the Map and Quests spots are shown and saved on the editor diagram but have no live HUD button yet.
+
+---
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` (s8) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s9) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

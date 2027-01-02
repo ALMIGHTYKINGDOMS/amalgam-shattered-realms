@@ -77,6 +77,7 @@ const UI_MAIN: Rgba<u8> = crate::ui::brand::BONE_TINT;
 image_ids_ice! {
     struct Imgs {
         <ImageGraphic>
+        page_bg: "voxygen.background.bg_3",
         frame_bottom: "voxygen.element.ui.generic.frames.banner_bot",
 
         slider_range: "voxygen.element.ui.generic.slider.track",
@@ -2145,14 +2146,18 @@ impl Controls {
             vec![top_text.into(), content]
         };
 
-        Container::new(
+        let root = Container::new(
             Column::with_children(children)
                 .spacing(3)
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
-        .padding(3)
-        .into()
+        .padding(3);
+        if cfg!(target_os = "android") {
+            root.style(style::container::Style::image(imgs.page_bg)).into()
+        } else {
+            root.into()
+        }
     }
 
     fn update(

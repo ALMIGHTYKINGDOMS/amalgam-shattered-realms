@@ -41,6 +41,7 @@ pub enum Audio {
     ToggleCombatMusic(bool),
     SetNumSfxChannels(SfxChannelSettings),
     ResetAudioSettings,
+    SetVoiceEnabled(bool),
 }
 #[derive(Clone)]
 pub enum Chat {
@@ -373,6 +374,10 @@ impl SettingsChange {
                     Audio::AdjustSoundCarryDistance(distance) => {
                         settings.audio.sound_carry_distance = distance;
                         global_state.audio.set_sound_carry_distance(distance);
+                    },
+                    Audio::SetVoiceEnabled(enabled) => {
+                        settings.voice.voice_enabled = enabled;
+                        settings.voice.master_enabled = enabled;
                     },
                     Audio::RainAmbience(rain_ambience_enabled) => {
                         settings.audio.rain_ambience_enabled = rain_ambience_enabled;

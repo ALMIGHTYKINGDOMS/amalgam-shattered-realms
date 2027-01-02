@@ -85,6 +85,8 @@ use quest::Quest;
 use race_choice::RaceChoice;
 use outfit_choice::OutfitChoice;
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "android")]
+mod phone_settings;
 use settings_window::{SettingsTab, SettingsWindow};
 use skillbar::Skillbar;
 use slot_grid::SlotGrid;
@@ -369,6 +371,10 @@ widget_ids! {
         tutorial_window,
         crafting_window,
         settings_window,
+        phone_settings,
+        page_bg_dark,
+        page_bg_img,
+        page_bg_dim,
         group_window,
         subtitles,
 
@@ -2080,6 +2086,40 @@ impl Hud {
             *common::util::DISPLAY_VERSION
         );
         let i18n = &global_state.i18n.read();
+
+        // Phone page backgrounds (s9): fit without stretch, dim 0.55, dark
+        // fallback already under it.
+        #[cfg(target_os = "android")]
+        {
+            let bg = if global_state.window.touch_keybinds_open() {
+                Some(self.imgs.page_bg_5)
+            } else if matches!(self.show.open_windows, Windows::Settings) {
+                Some(self.imgs.page_bg_4)
+            } else if self.show.bag {
+                Some(self.imgs.page_bg_6)
+            } else if self.show.map {
+                Some(self.imgs.page_bg_7)
+            } else {
+                None
+            };
+            if let Some(img) = bg {
+                let (ww, wh) = (ui_widgets.win_w, ui_widgets.win_h);
+                Rectangle::fill_with([ww, wh], conrod_core::color::rgb(0.03, 0.03, 0.04))
+                    .top_left_with_margins_on(ui_widgets.window, 0.0, 0.0)
+                    .set(self.ids.page_bg_dark, ui_widgets);
+                let scale = (ww / 1600.0).max(wh / 900.0);
+                Image::new(img)
+                    .w_h(1600.0 * scale, 900.0 * scale)
+                    .middle_of(ui_widgets.window)
+                    .set(self.ids.page_bg_img, ui_widgets);
+                Rectangle::fill_with(
+                    [ww, wh],
+                    conrod_core::color::rgba(0.0, 0.0, 0.0, crate::phone_pages::BG_DIM),
+                )
+                .top_left_with_margins_on(ui_widgets.window, 0.0, 0.0)
+                .set(self.ids.page_bg_dim, ui_widgets);
+            }
+        }
 
         if self.show.ingame {
             prof_span!("ingame elements");
@@ -4256,8 +4296,13 @@ impl Hud {
                                 self.show.toggle_settings(global_state);
                             },
                             HubAction::OpenKeybinds => {
-                                self.show.toggle_settings(global_state);
-                                self.show.settings_tab = SettingsTab::Keybinds;
+                                #[cfg(target_os = "android")]
+                                global_state.window.touch_open_keybinds();
+                                #[cfg(not(target_os = "android"))]
+                                {
+                                    self.show.toggle_settings(global_state);
+                                    self.show.settings_tab = SettingsTab::Keybinds;
+                                }
                             },
                         }
                     },
@@ -4470,6 +4515,35 @@ impl Hud {
 
         // Settings
         if let Windows::Settings = self.show.open_windows {
+            #[cfg(target_os = "android")]
+            for event in phone_settings::PhoneSettings::new(global_state, &self.imgs, &self.fonts)
+                .set(self.ids.phone_settings, ui_widgets)
+            {
+                match event {
+                    phone_settings::Event::Close => {
+                        #[cfg(feature = "singleplayer")]
+                        global_state.unpause();
+                        self.show.want_grab = true;
+                        self.force_ungrab = false;
+                        global_state
+                            .settings
+                            .save_to_file_warn(&global_state.config_dir);
+                        self.show.settings(false);
+                    },
+                    phone_settings::Event::SettingsChange(settings_change) => {
+                        events.push(Event::SettingsChange(settings_change));
+                    },
+                    phone_settings::Event::OpenKeybinds => {
+                        #[cfg(feature = "singleplayer")]
+                        global_state.unpause();
+                        self.show.want_grab = true;
+                        self.force_ungrab = false;
+                        self.show.settings(false);
+                        global_state.window.touch_open_keybinds();
+                    },
+                }
+            }
+            #[cfg(not(target_os = "android"))]
             for event in SettingsWindow::new(
                 global_state,
                 &self.show,

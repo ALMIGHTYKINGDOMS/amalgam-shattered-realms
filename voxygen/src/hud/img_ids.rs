@@ -25,6 +25,14 @@ image_ids! {
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 
         <ImageGraphic>
+        // Phone page backgrounds (s9)
+        page_bg_1: "voxygen.background.bg_1",
+        page_bg_2: "voxygen.background.bg_2",
+        page_bg_3: "voxygen.background.bg_3",
+        page_bg_4: "voxygen.background.bg_4",
+        page_bg_5: "voxygen.background.bg_5",
+        page_bg_6: "voxygen.background.bg_6",
+        page_bg_7: "voxygen.background.bg_7",
 
         // Checkboxes and Radio buttons
         check: "voxygen.element.ui.generic.buttons.radio.inactive",

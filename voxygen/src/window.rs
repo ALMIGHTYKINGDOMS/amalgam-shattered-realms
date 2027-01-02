@@ -1110,6 +1110,12 @@ impl Window {
     #[cfg(target_os = "android")]
     pub fn touch_world_key(&self) -> String { self.touch.world_key() }
 
+    #[cfg(target_os = "android")]
+    pub fn touch_open_keybinds(&mut self) { self.touch.open_keybinds(); }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_keybinds_open(&self) -> bool { self.touch.keybinds_open() }
+
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
         #[cfg(target_os = "android")]
