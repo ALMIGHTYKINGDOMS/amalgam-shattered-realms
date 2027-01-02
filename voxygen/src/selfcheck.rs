@@ -3,6 +3,8 @@
 //! Runs the startup checks that do not need a window and writes a report file
 //! to `<logs>/selfcheck-report.txt`. Exit code is 0 when all checks pass.
 
+const CONTENT_COUNT_DOC: &str = include_str!("../../docs/amalgam/CONTENT_COUNT.md");
+
 use cpal::traits::HostTrait;
 use std::{
     fs,
@@ -259,6 +261,19 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
             "default world map not found".to_string(),
         );
     }
+    let content_overworld = CONTENT_COUNT_DOC
+        .lines()
+        .find_map(|line| line.strip_prefix("**Overworld subtotal: "))
+        .and_then(|line| line.strip_suffix("**"))
+        .unwrap_or("unknown");
+    let content_total = CONTENT_COUNT_DOC
+        .lines()
+        .find_map(|line| line.strip_prefix("**Whole game total: "))
+        .and_then(|line| line.strip_suffix("**"))
+        .unwrap_or("unknown");
+    out.push_str(&format!(
+        "[INFO] content: overworld subtotal {content_overworld}, whole game total {content_total} (docs/amalgam/CONTENT_COUNT.md)\n"
+    ));
     out.push_str("[INFO] window: skipped, selfcheck never opens a window\n");
     out.push_str("[INFO] world load: full world load needs a game session\n");
 

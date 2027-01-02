@@ -40,6 +40,8 @@ jobs:
         run: pip install --quiet --no-cache-dir pillow
       - name: Release check
         run: python scripts/check-amalgam-brand.py --release
+      - name: Content count report
+        run: python scripts/content_counter.py --check
 
   # Commercial gates stay blocked until the uncredited soundtrack, the name
   # decision, and the release check close. This job reports readiness for paid
