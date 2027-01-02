@@ -1,0 +1,34 @@
+name: Publish Android APK release
+
+on:
+  push:
+    branches:
+      - android-port
+    paths:
+      - '.github/workflows/android-release-asset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from temporary upload
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o app-release.apk "https://filebin.net/amalgam-s6-2027-01-02/app-release.zip"
+          stat -c '%s %n' app-release.apk
+          test "$(stat -c '%s' app-release.apk)" = "547642438"
+          echo "706f92a2d6357a3378e0ef57433f633cdf90ba815c46cfbfe4a84da547ad3aee  app-release.apk" | sha256sum -c -
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create amalgam-android-v0.1.1-s6 app-release.apk \
+            --repo ALMIGHTYKINGDOMS/amalgam-shattered-realms \
+            --target android-port \
+            --title "Amalgam Android 0.1.1 (touch inventory, on-screen keyboard, phone settings)" \
+            --notes "Sixth phone build for Android 8.0+ (arm64). Adds thumb-sized inventory slots (5 columns of 70 px), a DROP quick button that drops the selected stack, long press to split a stack (drag and hold) or open the item action (hold in place), an on-screen keyboard that opens from the TXT button for chat, character names and world names and closes with Done or the system Back key, one Phone settings tab from the pause menu with a Reset phone options button, a UI scale that keeps the settings window inside 1600x720 landscape and 720x1600 portrait screens, and a PAUSE button in the phone HUD that opens the pause menu and resumes play. Keeps the s5 start-up fix, live loading screen and quality tiers. Singleplayer only. 522 MiB APK. Needs a good Wi-Fi connection."
