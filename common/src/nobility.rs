@@ -17,6 +17,12 @@ pub const MAX_DISTRICT_TAX_RATE: u32 = 50;
 pub const DEFAULT_DISTRICT_TAX_RATE: u32 = 10;
 /// Maximum length of a granted noble title.
 pub const MAX_NOBLE_TITLE_LEN: usize = 48;
+/// Coins a noble pays for one festival day.
+pub const FESTIVAL_COST_COINS: u64 = 30;
+/// Market price and sales bonus during an active festival, in percent.
+pub const FESTIVAL_MARKET_BONUS_PERCENT: u32 = 25;
+/// Daily upkeep coins for one noble household retinue.
+pub const RETINUE_UPKEEP_PER_DAY: u64 = 1;
 
 fn default_tax_rate() -> u32 { DEFAULT_DISTRICT_TAX_RATE }
 fn default_loyalty() -> i32 { 55 }
@@ -184,6 +190,54 @@ impl Default for NobleModifiers {
     }
 }
 
+/// Small household kept by a noble and paid from the rent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retinue {
+    #[serde(default = "default_retinue_guards")]
+    pub guards: u32,
+    #[serde(default = "default_retinue_one")]
+    pub stewards: u32,
+    #[serde(default = "default_retinue_one")]
+    pub tax_collectors: u32,
+    /// Days the retinue could not be paid.
+    #[serde(default)]
+    pub unpaid_days: u32,
+    /// Resentment toward the ruler from unpaid upkeep.
+    #[serde(default)]
+    pub resentment: u32,
+}
+
+fn default_retinue_guards() -> u32 { 2 }
+fn default_retinue_one() -> u32 { 1 }
+
+impl Default for Retinue {
+    fn default() -> Self {
+        Self {
+            guards: default_retinue_guards(),
+            stewards: default_retinue_one(),
+            tax_collectors: default_retinue_one(),
+            unpaid_days: 0,
+            resentment: 0,
+        }
+    }
+}
+
+impl Retinue {
+    pub fn size(&self) -> u32 {
+        self.guards
+            .saturating_add(self.stewards)
+            .saturating_add(self.tax_collectors)
+    }
+
+    pub fn upkeep_coins(&self) -> u64 {
+        if self.size() == 0 {
+            0
+        } else {
+            RETINUE_UPKEEP_PER_DAY
+        }
+    }
+}
+
 /// A noble who owns a district.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Noble {
@@ -202,6 +256,9 @@ pub struct Noble {
     /// Coins held by the noble. Part of kingdom coin conservation.
     #[serde(default)]
     pub coins: u64,
+    /// Small household of guards, steward and tax collector.
+    #[serde(default)]
+    pub retinue: Retinue,
 }
 
 fn default_noble_rank() -> NobleRank { NobleRank::CourtAdvisor }
@@ -217,10 +274,245 @@ impl Noble {
             traits: NobleTraits::from_seed(seed),
             title: String::new(),
             coins: 0,
+            retinue: Retinue::default(),
         }
     }
 
     pub fn modifiers(&self) -> NobleModifiers { self.traits.modifiers() }
+}
+
+/// Guild trade type. One guild exists per trade and kingdom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum GuildTrade {
+    Smiths,
+    Farmers,
+    Merchants,
+}
+
+impl GuildTrade {
+    pub const ALL: [GuildTrade; 3] = [GuildTrade::Smiths, GuildTrade::Farmers, GuildTrade::Merchants];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            GuildTrade::Smiths => "smiths",
+            GuildTrade::Farmers => "farmers",
+            GuildTrade::Merchants => "merchants",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            GuildTrade::Smiths => "Smiths Guild",
+            GuildTrade::Farmers => "Farmers Guild",
+            GuildTrade::Merchants => "Merchants Guild",
+        }
+    }
+}
+
+/// One guild with a guild master, dues and a price effect in its trade.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Guild {
+    #[serde(default)]
+    pub id: Uuid,
+    #[serde(default = "default_guild_trade")]
+    pub trade: GuildTrade,
+    #[serde(default)]
+    pub district_id: u32,
+    #[serde(default)]
+    pub master_id: Uuid,
+    #[serde(default)]
+    pub master_name: String,
+    #[serde(default = "default_guild_dues")]
+    pub dues_percent: u32,
+    #[serde(default)]
+    pub dues_collected: u64,
+    /// Price change in this trade in percent. Negative means lower prices.
+    #[serde(default = "default_guild_price_effect")]
+    pub price_effect_percent: i32,
+}
+
+fn default_guild_trade() -> GuildTrade { GuildTrade::Smiths }
+fn default_guild_dues() -> u32 { 5 }
+fn default_guild_price_effect() -> i32 { -5 }
+
+impl Guild {
+    pub fn new(id: Uuid, trade: GuildTrade, district_id: u32) -> Self {
+        let seed = (id.as_u128() as u64) ^ u64::from(district_id) ^ (trade as u64);
+        let master_id = Uuid::from_u128((id.as_u128() ^ u128::from(seed) ^ 0x600D_5EED).max(1));
+        Self {
+            id,
+            trade,
+            district_id,
+            master_id,
+            master_name: format!("Guild Master of {}", trade.label()),
+            dues_percent: default_guild_dues(),
+            dues_collected: 0,
+            price_effect_percent: default_guild_price_effect(),
+        }
+    }
+
+    /// Price multiplier percent for this trade (100 is normal).
+    pub fn price_percent(&self) -> i32 { (100 + self.price_effect_percent).clamp(1, 200) }
+
+    /// Collect guild dues from district production and update the price effect.
+    pub fn advance_day(&mut self, district_production: u64) {
+        let rate = u64::from(self.dues_percent.min(50));
+        let mut dues = district_production.saturating_mul(rate) / 100;
+        if dues == 0 && district_production > 0 && rate > 0 {
+            dues = 1;
+        }
+        self.dues_collected = self.dues_collected.saturating_add(dues);
+        self.price_effect_percent = -(self.dues_percent.min(20) as i32);
+    }
+}
+
+impl Default for GuildTrade {
+    fn default() -> Self { GuildTrade::Smiths }
+}
+
+/// Client-safe guild data for the map and kingdom page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuildView {
+    pub id: Uuid,
+    pub trade: GuildTrade,
+    pub district_id: u32,
+    pub master_name: String,
+    pub dues_percent: u32,
+    pub dues_collected: u64,
+    pub price_effect_percent: i32,
+}
+
+impl Guild {
+    pub fn view(&self) -> GuildView {
+        GuildView {
+            id: self.id,
+            trade: self.trade,
+            district_id: self.district_id,
+            master_name: self.master_name.clone(),
+            dues_percent: self.dues_percent,
+            dues_collected: self.dues_collected,
+            price_effect_percent: self.price_effect_percent,
+        }
+    }
+}
+
+/// A noble-paid festival day on the kingdom calendar.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FestivalDay {
+    #[serde(default)]
+    pub day: u64,
+    #[serde(default)]
+    pub district_id: u32,
+    #[serde(default)]
+    pub noble_id: Uuid,
+    #[serde(default)]
+    pub cost_coins: u64,
+    #[serde(default)]
+    pub decorations: bool,
+    #[serde(default)]
+    pub market_bonus_percent: u32,
+}
+
+/// Client-safe festival data for the map and kingdom page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FestivalView {
+    pub day: u64,
+    pub district_id: u32,
+    pub district_name: String,
+    pub noble_name: String,
+    pub cost_coins: u64,
+    pub decorations: bool,
+    pub market_bonus_percent: u32,
+}
+
+/// Crimes a district guard can respond to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CrimeKind {
+    Theft,
+    Assault,
+}
+
+impl CrimeKind {
+    pub fn key(self) -> &'static str {
+        match self {
+            CrimeKind::Theft => "theft",
+            CrimeKind::Assault => "assault",
+        }
+    }
+
+    pub fn base_jail_days(self) -> u32 {
+        match self {
+            CrimeKind::Theft => 2,
+            CrimeKind::Assault => 4,
+        }
+    }
+
+    pub fn base_fine(self) -> u64 {
+        match self {
+            CrimeKind::Theft => 15,
+            CrimeKind::Assault => 30,
+        }
+    }
+
+    pub fn crime_raise(self) -> i32 {
+        match self {
+            CrimeKind::Theft => 8,
+            CrimeKind::Assault => 14,
+        }
+    }
+}
+
+/// Court decision for a jailed offender.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CourtDecision {
+    Fine,
+    Release,
+}
+
+/// One offender held in a district jail.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JailTerm {
+    #[serde(default)]
+    pub id: Uuid,
+    #[serde(default)]
+    pub offender_name: String,
+    #[serde(default)]
+    pub district_id: u32,
+    #[serde(default = "default_crime_kind")]
+    pub crime: CrimeKind,
+    #[serde(default)]
+    pub days_remaining: u32,
+    #[serde(default)]
+    pub fine_coins: u64,
+    #[serde(default = "default_offender_purse")]
+    pub offender_purse: u64,
+    #[serde(default)]
+    pub paid_fine: u64,
+}
+
+fn default_crime_kind() -> CrimeKind { CrimeKind::Theft }
+fn default_offender_purse() -> u64 { 40 }
+
+/// Result of a crime report and guard response.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrimeReport {
+    pub district_id: u32,
+    pub kind: CrimeKind,
+    pub crime_after: i32,
+    pub guard_responded: bool,
+    pub guards_sent: u32,
+    pub jail_id: Option<Uuid>,
+    pub jail_days: u32,
+}
+
+/// Result of a noble court decision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CourtReport {
+    pub jail_id: Uuid,
+    pub decision: CourtDecision,
+    pub released: bool,
+    pub days_remaining: u32,
+    pub fine_paid: u64,
 }
 
 /// Work priority set by the district noble.
@@ -330,6 +622,15 @@ pub struct District {
     pub rebelling: bool,
     #[serde(default)]
     pub last_update_day: u64,
+    /// Noble castle or manor position inside the district.
+    #[serde(default)]
+    pub castle_pos: Option<Vec3<i32>>,
+    /// Hunger days in this district; raises crime.
+    #[serde(default)]
+    pub hunger: u32,
+    /// Unpaid wage days in this district; raises crime.
+    #[serde(default)]
+    pub unpaid_wages: u32,
 }
 
 /// Income produced by one district day.
@@ -359,7 +660,27 @@ impl District {
             buildings: Vec::new(),
             rebelling: false,
             last_update_day: 0,
+            castle_pos: Some(castle_position(center, radius)),
+            hunger: 0,
+            unpaid_wages: 0,
         }
+    }
+
+    /// Raise crime when a theft or assault is reported.
+    pub fn record_crime_event(&mut self, kind: CrimeKind) -> i32 {
+        self.crime = (self.crime + kind.crime_raise()).clamp(0, 100);
+        self.crime
+    }
+
+    /// True when real causes (hunger, unpaid wages, high tax, corrupt noble)
+    /// should raise crime this day.
+    pub fn crime_causes(&self, noble: Option<&Noble>) -> i32 {
+        let corrupt = noble.is_some_and(|noble| noble.traits.corrupt);
+        let high_tax = (self.tax_rate.min(MAX_DISTRICT_TAX_RATE) as i32 - 15).max(0);
+        (self.hunger as i32).saturating_mul(2)
+            .saturating_add(self.unpaid_wages as i32)
+            .saturating_add(high_tax)
+            .saturating_add(if corrupt { 12 } else { 0 })
     }
 
     /// Advance this district one day. Updates population-driven production,
@@ -407,7 +728,8 @@ impl District {
             + priority.loyalty_delta()
             + building_happiness
             - over_tax
-            - self.crime / 4)
+            - self.crime / 4
+            - noble.map_or(0, |noble| noble.retinue.resentment as i32 / 5))
             .clamp(0, 100);
         self.loyalty = approach(self.loyalty, target_loyalty, 4).clamp(0, 100);
 
@@ -415,6 +737,7 @@ impl District {
             + mods.crime_delta
             + priority.crime_delta()
             + over_tax / 2
+            + self.crime_causes(noble)
             - building_happiness / 2
             - if self.loyalty > 70 { 3 } else { 0 })
         .clamp(0, 100);
@@ -448,7 +771,14 @@ impl District {
 
     pub fn should_rebel(&self) -> bool { self.loyalty <= DISTRICT_REBEL_LOYALTY }
 
-    pub fn map_view(&self, kingdom_id: Uuid, kingdom_name: &str, noble: Option<&Noble>) -> DistrictMapView {
+    pub fn map_view(
+        &self,
+        kingdom_id: Uuid,
+        kingdom_name: &str,
+        noble: Option<&Noble>,
+        guild_master: &str,
+        active_festival: Option<FestivalView>,
+    ) -> DistrictMapView {
         DistrictMapView {
             kingdom_id,
             kingdom_name: kingdom_name.to_string(),
@@ -470,6 +800,10 @@ impl District {
             tax_income: self.tax_income,
             buildings: self.buildings.clone(),
             rebelling: self.rebelling,
+            retinue_size: noble.map_or(0, |noble| noble.retinue.size()),
+            castle_pos: self.castle_pos.or_else(|| Some(castle_position(self.center, self.radius))),
+            guild_master: guild_master.to_string(),
+            active_festival,
         }
     }
 }
@@ -497,6 +831,24 @@ pub struct DistrictMapView {
     pub tax_income: u64,
     pub buildings: Vec<String>,
     pub rebelling: bool,
+    /// Size of the noble's household retinue.
+    #[serde(default)]
+    pub retinue_size: u32,
+    /// Position of the district castle or manor.
+    #[serde(default)]
+    pub castle_pos: Option<Vec3<i32>>,
+    /// Name of the guild master tied to this district.
+    #[serde(default)]
+    pub guild_master: String,
+    /// Active festival on this district today, if any.
+    #[serde(default)]
+    pub active_festival: Option<FestivalView>,
+}
+
+/// Castle or manor position for a district inside its bounds.
+pub fn castle_position(center: Vec3<i32>, radius: i32) -> Vec3<i32> {
+    let offset = (radius / 2).clamp(4, 24);
+    Vec3::new(center.x + offset, center.y, center.z)
 }
 
 fn approach(current: i32, target: i32, divisor: i32) -> i32 {
@@ -579,12 +931,54 @@ mod tests {
         let noble = Noble::new(Uuid::from_u128(7), "Lord Test".into(), NobleRank::Earl, 2);
         district.owner = Some(noble.id);
         district.advance_day(Some(&noble), 2);
-        let view = district.map_view(Uuid::from_u128(1), "Test Realm", Some(&noble));
+        let view = district.map_view(
+            Uuid::from_u128(1),
+            "Test Realm",
+            Some(&noble),
+            "Guild Master Test",
+            None,
+        );
         assert_eq!(view.owner, Some(noble.id));
         assert_eq!(view.owner_name, "Lord Test");
         assert_eq!(view.tax_rate, district.tax_rate);
         assert_eq!(view.loyalty, district.loyalty);
         assert_eq!(view.population, district.population);
         assert_eq!(view.buildings, vec!["farm".to_string(), "town_hall".to_string()]);
+        assert_eq!(view.retinue_size, noble.retinue.size());
+        assert_eq!(view.castle_pos, district.castle_pos);
+        assert_eq!(view.guild_master, "Guild Master Test");
+    }
+
+    #[test]
+    fn crime_grows_from_hunger_unpaid_wages_high_tax_and_corrupt_noble() {
+        let mut district = District::new(1, "Test".into(), Vec3::zero(), 32);
+        district.population = 50;
+        district.tax_rate = 10;
+        let calm = district.crime_causes(None);
+        district.hunger = 3;
+        assert!(district.crime_causes(None) > calm);
+        district.hunger = 0;
+        district.unpaid_wages = 4;
+        assert!(district.crime_causes(None) > calm);
+        district.unpaid_wages = 0;
+        district.tax_rate = 40;
+        assert!(district.crime_causes(None) > calm);
+        let corrupt = Noble {
+            traits: NobleTraits { corrupt: true, ..Default::default() },
+            ..Noble::new(Uuid::nil(), "Corrupt".into(), NobleRank::Baron, 1)
+        };
+        assert!(district.crime_causes(Some(&corrupt)) > district.crime_causes(None));
+    }
+
+    #[test]
+    fn guild_dues_set_price_effect_and_retinue_upkeep_costs_coins() {
+        let mut guild = Guild::new(Uuid::from_u128(5), GuildTrade::Smiths, 1);
+        guild.dues_percent = 7;
+        guild.advance_day(1000);
+        assert_eq!(guild.price_percent(), 93);
+        assert!(guild.dues_collected > 0);
+        let retinue = Retinue::default();
+        assert_eq!(retinue.size(), 4);
+        assert_eq!(retinue.upkeep_coins(), 1);
     }
 }

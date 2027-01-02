@@ -487,6 +487,13 @@ impl Villager {
                     (RoutineActivity::Bed, _) => "I am sleeping at home.".to_string(),
                 }
             }
+            NpcQuestion::District => "I live in this district.".to_string(),
+            NpcQuestion::Tax => "I pay taxes to the local noble.".to_string(),
+            NpcQuestion::Loyalty => "I am loyal to my town.".to_string(),
+            NpcQuestion::Crime => "Crime is quiet here today.".to_string(),
+            NpcQuestion::Jail => "I have never been in jail.".to_string(),
+            NpcQuestion::Dues => "I pay my guild dues.".to_string(),
+            NpcQuestion::Prices => "Prices are fair today.".to_string(),
             NpcQuestion::Memory => {
                 let memory = self
                     .memories
@@ -513,6 +520,81 @@ impl Villager {
                     None => "I have no strong memory yet.".to_string(),
                 }
             }
+        }
+    }
+}
+
+/// New talk roles in the living world: noble, guard, guild master.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServiceRole {
+    Noble,
+    Guard,
+    GuildMaster,
+}
+
+/// Facts a service role uses to answer questions by id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleNpc {
+    pub id: String,
+    pub name: String,
+    pub role: ServiceRole,
+    pub place_id: String,
+    pub place_name: String,
+    pub district_name: String,
+    pub tax_rate: u32,
+    pub loyalty: i32,
+    pub crime: i32,
+    pub jail_days: u32,
+    pub jail_count: u32,
+    pub trade: String,
+    pub dues_percent: u32,
+    pub price_percent: i32,
+}
+
+impl RoleNpc {
+    pub fn answer(&self, question: NpcQuestion) -> String {
+        match question {
+            NpcQuestion::Name => format!("I am {}.", self.name),
+            NpcQuestion::Job => format!("I serve as a {}.", match self.role {
+                ServiceRole::Noble => "noble",
+                ServiceRole::Guard => "guard",
+                ServiceRole::GuildMaster => "guild master",
+            }),
+            NpcQuestion::Workplace => format!("I serve {}. ", self.place_name),
+            NpcQuestion::District => {
+                format!("I rule the district of {}.", self.district_name)
+            }
+            NpcQuestion::Tax => {
+                format!("The district tax is {} percent.", self.tax_rate)
+            }
+            NpcQuestion::Loyalty => {
+                format!("The district loyalty is {}.", self.loyalty)
+            }
+            NpcQuestion::Crime => {
+                format!("The district crime level is {}.", self.crime)
+            }
+            NpcQuestion::Jail => {
+                format!(
+                    "The jail holds {} offenders for {} days.",
+                    self.jail_count, self.jail_days
+                )
+            }
+            NpcQuestion::Dues => {
+                format!(
+                    "The {} guild dues are {} percent.",
+                    self.trade, self.dues_percent
+                )
+            }
+            NpcQuestion::Prices => {
+                format!(
+                    "The {} guild prices are {} percent of normal.",
+                    self.trade, self.price_percent
+                )
+            }
+            NpcQuestion::Household => format!("I keep the household of {}.", self.place_name),
+            NpcQuestion::MoodToday => "I am watchful today.".to_string(),
+            NpcQuestion::DoingNow => format!("I am serving {}.", self.place_name),
+            NpcQuestion::Memory => format!("I remember the history of {}.", self.place_name),
         }
     }
 }

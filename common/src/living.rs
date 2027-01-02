@@ -933,10 +933,17 @@ pub enum NpcQuestion {
     MoodToday,
     DoingNow,
     Memory,
+    District,
+    Tax,
+    Loyalty,
+    Crime,
+    Jail,
+    Dues,
+    Prices,
 }
 
 impl NpcQuestion {
-    pub const ALL: [NpcQuestion; 7] = [
+    pub const ALL: [NpcQuestion; 14] = [
         NpcQuestion::Name,
         NpcQuestion::Household,
         NpcQuestion::Job,
@@ -944,6 +951,13 @@ impl NpcQuestion {
         NpcQuestion::MoodToday,
         NpcQuestion::DoingNow,
         NpcQuestion::Memory,
+        NpcQuestion::District,
+        NpcQuestion::Tax,
+        NpcQuestion::Loyalty,
+        NpcQuestion::Crime,
+        NpcQuestion::Jail,
+        NpcQuestion::Dues,
+        NpcQuestion::Prices,
     ];
 
     pub fn id(self) -> &'static str {
@@ -955,6 +969,13 @@ impl NpcQuestion {
             NpcQuestion::MoodToday => "mood_today",
             NpcQuestion::DoingNow => "doing_now",
             NpcQuestion::Memory => "memory",
+            NpcQuestion::District => "district",
+            NpcQuestion::Tax => "tax",
+            NpcQuestion::Loyalty => "loyalty",
+            NpcQuestion::Crime => "crime",
+            NpcQuestion::Jail => "jail",
+            NpcQuestion::Dues => "dues",
+            NpcQuestion::Prices => "prices",
         }
     }
 
@@ -967,6 +988,13 @@ impl NpcQuestion {
             NpcQuestion::MoodToday => "How do you feel today?",
             NpcQuestion::DoingNow => "What are you doing now?",
             NpcQuestion::Memory => "What do you remember?",
+            NpcQuestion::District => "What district do you rule?",
+            NpcQuestion::Tax => "What is the tax rate?",
+            NpcQuestion::Loyalty => "How loyal is the district?",
+            NpcQuestion::Crime => "How much crime is there?",
+            NpcQuestion::Jail => "Who is in the jail?",
+            NpcQuestion::Dues => "What are the guild dues?",
+            NpcQuestion::Prices => "What are guild prices?",
         }
     }
 

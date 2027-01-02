@@ -27,8 +27,8 @@ use common::{
     trade::{SiteId, SitePrices},
     uid::IdMaps,
     villagers::{
-        PlaceInfo, PlaceKind, RealmStyle, Villager, VillagerJob, hour_from_time_of_day,
-        nearest_hostile, plan_families, plan_residents, site_prices,
+        PlaceInfo, PlaceKind, RealmStyle, RoleNpc, ServiceRole, Villager, VillagerJob,
+        hour_from_time_of_day, nearest_hostile, plan_families, plan_residents, site_prices,
     },
 };
 use common_ecs::{Job, Origin, Phase, System};
@@ -38,7 +38,7 @@ use specs::{
     WriteStorage,
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     path::PathBuf,
     sync::Arc,
@@ -119,6 +119,10 @@ pub struct VillagerStore {
     caravans: Vec<Caravan>,
     next_caravan_id: u32,
     live_caravans: HashMap<u32, Entity>,
+    /// Noble, guard and guild master answers keyed by role NPC id.
+    role_npcs: BTreeMap<String, RoleNpc>,
+    /// Places with an active noble festival today; villagers gather there.
+    festival_places: HashSet<String>,
     last_day: u64,
     dirty: bool,
     last_save: Instant,
@@ -170,6 +174,8 @@ impl VillagerStore {
             caravans: parsed.caravans,
             next_caravan_id: parsed.next_caravan_id,
             live_caravans: HashMap::new(),
+            role_npcs: BTreeMap::new(),
+            festival_places: HashSet::new(),
             last_day: 0,
             dirty: false,
             last_save: Instant::now(),
@@ -278,8 +284,140 @@ impl VillagerStore {
             self.assign_family_households(&info.id, &mut roster, &groups);
             self.rosters.insert(info.id.clone(), roster);
         }
+        self.role_npcs.clear();
+        self.festival_places.clear();
+        for info in self.infos.clone() {
+            let noble_id = format!("noble#{}", info.id);
+            self.role_npcs.insert(
+                noble_id.clone(),
+                RoleNpc {
+                    id: noble_id,
+                    name: format!("Noble of {}", info.name),
+                    role: ServiceRole::Noble,
+                    place_id: info.id.clone(),
+                    place_name: info.name.clone(),
+                    district_name: info.name.clone(),
+                    tax_rate: 10,
+                    loyalty: 55,
+                    crime: 0,
+                    jail_days: 0,
+                    jail_count: 0,
+                    trade: String::new(),
+                    dues_percent: 0,
+                    price_percent: 100,
+                },
+            );
+            let guard_id = format!("guard#{}", info.id);
+            self.role_npcs.insert(
+                guard_id.clone(),
+                RoleNpc {
+                    id: guard_id,
+                    name: format!("Guard of {}", info.name),
+                    role: ServiceRole::Guard,
+                    place_id: info.id.clone(),
+                    place_name: info.name.clone(),
+                    district_name: info.name.clone(),
+                    tax_rate: 0,
+                    loyalty: 0,
+                    crime: 0,
+                    jail_days: 0,
+                    jail_count: 0,
+                    trade: String::new(),
+                    dues_percent: 0,
+                    price_percent: 100,
+                },
+            );
+            let guild_id = format!("guild-master#{}", info.id);
+            self.role_npcs.insert(
+                guild_id.clone(),
+                RoleNpc {
+                    id: guild_id,
+                    name: format!("Guild Master of {}", info.name),
+                    role: ServiceRole::GuildMaster,
+                    place_id: info.id.clone(),
+                    place_name: info.name.clone(),
+                    district_name: info.name.clone(),
+                    tax_rate: 0,
+                    loyalty: 0,
+                    crime: 0,
+                    jail_days: 0,
+                    jail_count: 0,
+                    trade: "smiths".to_string(),
+                    dues_percent: 5,
+                    price_percent: 95,
+                },
+            );
+        }
         self.world_seed = Some(seed);
         self.dirty = true;
+    }
+
+    /// Update which places have an active festival from district centers.
+    pub fn sync_festival_places(&mut self, centers: &[Vec3<i32>]) {
+        self.festival_places.clear();
+        for info in &self.infos {
+            if centers.iter().any(|center| {
+                (center.x - info.center.x).abs() <= 64 && (center.y - info.center.y).abs() <= 64
+            }) {
+                self.festival_places.insert(info.id.clone());
+            }
+        }
+    }
+
+    /// Role NPC facts for one place, used for talk and tests.
+    pub fn role_npc_mut(&mut self, id: &str) -> Option<&mut RoleNpc> {
+        self.role_npcs.get_mut(id)
+    }
+
+    /// Copy live district, jail and guild facts into role NPC answers.
+    pub fn sync_role_facts(&mut self, kingdoms: &[common::kingdom::Kingdom]) {
+        let infos = self.infos.clone();
+        for info in infos {
+            let center = Vec3::new(info.center.x, info.center.y, info.base_z);
+            let Some(kingdom) = kingdoms
+                .iter()
+                .find(|kingdom| kingdom.contains_claim(center))
+            else {
+                continue;
+            };
+            let district = kingdom
+                .districts
+                .iter()
+                .find(|district| district.id == 1)
+                .or_else(|| kingdom.districts.first());
+            let Some(district) = district else {
+                continue;
+            };
+            if let Some(noble) = self.role_npcs.get_mut(&format!("noble#{}", info.id)) {
+                noble.district_name = district.name.clone();
+                noble.tax_rate = district.tax_rate;
+                noble.loyalty = district.loyalty;
+            }
+            let jail_terms: Vec<_> = kingdom
+                .jails
+                .iter()
+                .filter(|jail| jail.district_id == district.id)
+                .collect();
+            if let Some(guard) = self.role_npcs.get_mut(&format!("guard#{}", info.id)) {
+                guard.crime = district.crime;
+                guard.jail_count = jail_terms.len() as u32;
+                guard.jail_days = jail_terms
+                    .iter()
+                    .map(|jail| jail.days_remaining)
+                    .max()
+                    .unwrap_or(0);
+            }
+            if let Some(guild) = kingdom.guilds.first()
+                && let Some(master) = self
+                    .role_npcs
+                    .get_mut(&format!("guild-master#{}", info.id))
+            {
+                master.name = guild.master_name.clone();
+                master.trade = guild.trade.key().to_string();
+                master.dues_percent = guild.dues_percent;
+                master.price_percent = guild.price_percent();
+            }
+        }
     }
 
     /// Make sure every planned family group points at one shared household.
@@ -1184,7 +1322,9 @@ impl VillagerStore {
                 return Some(villager.talk_answer(question, hour, household));
             }
         }
-        None
+        self.role_npcs
+            .get(npc_id)
+            .map(|role| role.answer(question))
     }
 
     /// Current counter price for one item at a villager's shop.
@@ -1527,6 +1667,7 @@ impl<'a> System<'a> for Sys {
         ReadStorage<'a, Health>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, VillagerStore>,
+        ReadExpect<'a, crate::kingdom::KingdomManager>,
     );
 
     const NAME: &'static str = "villagers";
@@ -1549,10 +1690,25 @@ impl<'a> System<'a> for Sys {
             healths,
             mut agents,
             mut store,
+            kingdoms,
         ): Self::SystemData,
     ) {
         store.ensure_world(&world);
         let day = (time.0 / 86_400.0) as u64;
+        let festival_centers: Vec<Vec3<i32>> = kingdoms
+            .kingdoms()
+            .iter()
+            .filter_map(|kingdom| {
+                let festival = kingdom.festival_on(day)?;
+                kingdom
+                    .districts
+                    .iter()
+                    .find(|district| district.id == festival.district_id)
+                    .map(|district| district.center)
+            })
+            .collect();
+        store.sync_festival_places(&festival_centers);
+        store.sync_role_facts(kingdoms.kingdoms());
         let players = (&positions, &clients)
             .join()
             .map(|(pos, _)| pos.0)
@@ -1856,6 +2012,7 @@ impl<'a> System<'a> for Sys {
                 household,
                 hour,
                 time.0,
+                store.festival_places.contains(&live.place_id),
             );
             let flat_dist_sq = (target - pos).xy().magnitude_squared();
             if flat_dist_sq > 3.0 {
@@ -1898,7 +2055,13 @@ fn activity_target(
     household: Option<&Household<String>>,
     hour: f32,
     time_secs: f64,
+    festival: bool,
 ) -> Vec3<f32> {
+    if festival && (7.0..22.0).contains(&hour) {
+        if let Some(info) = info {
+            return place_center_pos(info);
+        }
+    }
     let place = villager
         .routine_place(hour)
         .unwrap_or(RoutinePlace::Home);
@@ -1988,7 +2151,7 @@ fn spawn_place(
             .household
             .and_then(|hh| households.get(&hh));
         let start = villager.last_pos.unwrap_or_else(|| {
-            let base = activity_target(villager, Some(info), household, hour, time.0);
+            let base = activity_target(villager, Some(info), household, hour, time.0, false);
             Vec3::new(base.x, base.y, info.base_z as f32 + 1.0)
         });
         let seed = seed_hash(&villager.id);
@@ -2748,5 +2911,92 @@ mod tests {
         }
         ecs.maintain();
         assert!(!ecs.is_alive(entity), "caravan NPC is removed after it arrives");
+    }
+
+    #[test]
+    fn role_npcs_answer_by_id_about_district_tax_loyalty_crime_jail_dues_prices() {
+        let place = test_place("role-village", PlaceKind::Village, 100, 100);
+        let mut store = test_store_infos(vec![place]);
+        let noble_id = "noble#role-village";
+        let guard_id = "guard#role-village";
+        let guild_id = "guild-master#role-village";
+        {
+            let noble = store.role_npc_mut(noble_id).unwrap();
+            noble.district_name = "Home District".to_string();
+            noble.tax_rate = 12;
+            noble.loyalty = 64;
+        }
+        {
+            let guard = store.role_npc_mut(guard_id).unwrap();
+            guard.crime = 18;
+            guard.jail_count = 1;
+            guard.jail_days = 3;
+        }
+        {
+            let guild = store.role_npc_mut(guild_id).unwrap();
+            guild.trade = "smiths".to_string();
+            guild.dues_percent = 7;
+            guild.price_percent = 93;
+        }
+        let district = store
+            .answer_by_id(noble_id, NpcQuestion::District, 12.0)
+            .unwrap();
+        assert!(district.contains("Home District"), "noble district answer: {district}");
+        let tax = store.answer_by_id(noble_id, NpcQuestion::Tax, 12.0).unwrap();
+        assert!(tax.contains("12 percent"), "noble tax answer: {tax}");
+        let loyalty = store
+            .answer_by_id(noble_id, NpcQuestion::Loyalty, 12.0)
+            .unwrap();
+        assert!(loyalty.contains("64"), "noble loyalty answer: {loyalty}");
+        let crime = store.answer_by_id(guard_id, NpcQuestion::Crime, 12.0).unwrap();
+        assert!(crime.contains("18"), "guard crime answer: {crime}");
+        let jail = store.answer_by_id(guard_id, NpcQuestion::Jail, 12.0).unwrap();
+        assert!(jail.contains("1") && jail.contains("3 days"), "guard jail answer: {jail}");
+        let dues = store.answer_by_id(guild_id, NpcQuestion::Dues, 12.0).unwrap();
+        assert!(dues.contains("7 percent"), "guild dues answer: {dues}");
+        let prices = store
+            .answer_by_id(guild_id, NpcQuestion::Prices, 12.0)
+            .unwrap();
+        assert!(prices.contains("93 percent"), "guild price answer: {prices}");
+    }
+
+    #[test]
+    fn festival_makes_villagers_gather_at_place_center() {
+        let place = test_place("festival-village", PlaceKind::Village, 100, 100);
+        let mut store = test_store_infos(vec![place.clone()]);
+        store.sync_festival_places(&[Vec3::new(100, 100, 64)]);
+        assert!(store.festival_places.contains("festival-village"));
+        let villager = store
+            .rosters
+            .get("festival-village")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive && v.job == VillagerJob::Farmer)
+            .unwrap()
+            .clone();
+        let household = villager
+            .household
+            .and_then(|hh| store.households.get(&hh));
+        let festival_target = activity_target(
+            &villager,
+            Some(&place),
+            household,
+            10.0,
+            36_000.0,
+            true,
+        );
+        assert_eq!(festival_target, place_center_pos(&place));
+        let normal_target = activity_target(
+            &villager,
+            Some(&place),
+            household,
+            10.0,
+            36_000.0,
+            false,
+        );
+        assert_ne!(normal_target, festival_target);
+        // A far festival does not pull this village.
+        store.sync_festival_places(&[Vec3::new(5000, 5000, 64)]);
+        assert!(store.festival_places.is_empty());
     }
 }

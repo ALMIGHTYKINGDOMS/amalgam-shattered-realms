@@ -69,6 +69,45 @@ Checks: district rents only move coins from treasury to the noble; district
 defection moves the noble and their coins to the new kingdom; save reload
 keeps district numbers, noble owners and noble coins.
 
+## Round 5 90-day headless numbers
+
+Test: `kingdom::tests::ninety_day_district_run_keeps_numbers_and_save_reload`
+Same two kingdoms, 4 districts, 90 days, now with Round 5 retinues.
+
+| Measure | Value |
+| --- | ---: |
+| Districts | 4 |
+| Total population | 100 |
+| Total production | 373 |
+| Total district tax income | 52 |
+| Average happiness | 41 |
+| Average loyalty | 43 |
+| Total crime | 68 |
+| Total treasury coins | 9090 |
+| Noble coins | 1350 |
+| Coins paid to retinues | 360 |
+| Total kingdom coins (treasury + nobles + retinue pay) | 10800 |
+
+Coins stay conserved: 9090 + 1350 + 360 = 10800. Test numbers vary
+run-to-run because homes get different noble traits.
+
+## Round 5 living-world rules
+
+- Nobles keep a retinue of 2 guards, 1 steward and 1 tax collector.
+  Upkeep is 1 coin per day, paid from the noble's rent. If the noble cannot
+  pay, unpaid days and resentment rise and district loyalty falls by 2.
+- Each noble district has a castle or manor position in the map data.
+- Each kingdom has 3 guilds (smiths, farmers, merchants), each with a guild
+  master, 5% default dues and a price effect of -5% (95% of normal prices).
+  Changing dues to 8% changes the price effect to -8% (92%).
+- Trade pacts carry a 5 coin toll paid by the arriving caravan to the source
+  kingdom. Breaking a pact stops its caravan route and pending spawn.
+- Noble-paid festival costs 30 noble coins, adds decorations, 25% market
+  bonus and makes villagers gather at the town center instead of working.
+- Crime events raise district crime, a guard responds, and the jail term is
+  2 days for theft and 4 days for assault. Court fine pays 15 or 30 coins;
+  court release frees the offender with no fine.
+
 ## Save compatibility
 
 - Rtsim save version stays at 13 with additive defaulted fields: old version
@@ -86,3 +125,8 @@ keeps district numbers, noble owners and noble coins.
   then get a default home district and noble. District numbers (population,
   production, happiness, loyalty, crime, tax income, tax rate, work priority,
   buildings) all save.
+- Round 5 fields use serde defaults: noble retinue, district castle position,
+  hunger and unpaid wages, kingdom guilds, festivals, jails, festival market
+  bonus, and trade pact toll. A pre-Round-5 save loads, then `ensure_districts`
+  creates the default retinue, guilds and castle position. Old villager saves
+  also get default noble, guard and guild master talk roles on load.
