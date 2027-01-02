@@ -28,6 +28,7 @@ import json
 import os
 import struct
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -36,6 +37,32 @@ ASSETS = ROOT / "assets"
 
 PACK_ORDER = ["music", "extra_languages", "high_resolution_textures", "world_maps"]
 DEFAULT_REPO = "ALMIGHTYKINGDOMS/amalgam-shattered-realms"
+# Best deflate level the Android zip reader (glue) can stream. Stored (0) and
+# deflated (8) entries are both supported by the glue.
+BASE_PACK_COMPRESSLEVEL = 9
+# Size limits checked by test_round6_pack.py (before/after figures are tracked
+# in docs/amalgam/ANDROID_PORT.md).
+BASE_PACK_ZIP_MAX_BYTES = 115 * 1024 * 1024
+BASE_PACK_RAW_MAX_BYTES = 155 * 1024 * 1024
+
+# Fonts the phone UI needs in the base pack. Every other font file and font
+# license moves to extra_languages.
+BASE_FONTS = {
+    "voxygen/font/gonotocurrent.ttf",
+    "voxygen/font/alkhemikal.ttf",
+    "voxygen/font/haxrcorp_4089_cyrillic_altgr_extended.ttf",
+    "voxygen/font/gonotocurrent-license.txt",
+    "voxygen/font/haxrcorp_4089_cyrillic_altgr-license.txt",
+}
+
+# ETC2 terrain atlas files generated for the phone base pack. The source
+# overworld library PNGs they replace are not shipped in any pack: the phone
+# uses these files and the PC build uses the repository assets directly.
+ETC2_TERRAIN_REL = [
+    f"voxygen/texture/overworld_library/precompiled/terrain_{quality}_{map_name}.etc2"
+    for quality in ("full", "half", "low")
+    for map_name in ("albedo", "normal", "roughness")
+]
 
 
 def png_width(path: Path):
@@ -55,6 +82,8 @@ def optional_pack(rel: str, path: Path):
     low = rel.lower()
     if low.startswith("voxygen/audio/soundtrack/"):
         return "music"
+    if low.startswith("voxygen/font/"):
+        return None if low in BASE_FONTS else "extra_languages"
     if low.startswith("voxygen/i18n/"):
         if low.startswith("voxygen/i18n/en/") or low == "voxygen/i18n/readme.md":
             return None
@@ -65,6 +94,11 @@ def optional_pack(rel: str, path: Path):
         return "extra_languages"
     if low.startswith("world/map/"):
         return "world_maps"
+    if low.startswith("voxygen/texture/overworld_library/"):
+        # Item icons stay in the base pack. The 8,352 32 px map PNGs are
+        # replaced by the precompiled ETC2 terrain atlases below.
+        if low.endswith(".png") and not low.startswith("voxygen/texture/overworld_library/icons/"):
+            return "replaced"
     if low.startswith("voxygen/texture/"):
         if low.endswith(".jpg") or low.endswith(".jpeg"):
             return "high_resolution_textures"
@@ -90,6 +124,7 @@ def collect():
     packs = {}
     base = {"bytes": 0, "files": 0}
     test = {"bytes": 0, "files": 0}
+    replaced = {"bytes": 0, "files": 0}
     total = {"bytes": 0, "files": 0}
     for dirpath, _dirnames, filenames in os.walk(ASSETS):
         for name in filenames:
@@ -106,17 +141,39 @@ def collect():
                 test["files"] += 1
                 continue
             pack = optional_pack(rel, path)
-            if pack:
+            if pack == "replaced":
+                replaced["bytes"] += size
+                replaced["files"] += 1
+            elif pack:
                 entry = packs.setdefault(pack, {"bytes": 0, "files": 0})
                 entry["bytes"] += size
                 entry["files"] += 1
             else:
                 base["bytes"] += size
                 base["files"] += 1
-    return base, packs, test, total
+    return base, packs, test, replaced, total
 
 
-def manifest(base, packs, test, total):
+def etc2_expected_bytes():
+    """Total bytes of the 9 precompiled ETC2 terrain atlas files.
+
+    Matches the Rust layout: 2304x1728 library atlas scaled to Full/Half/Low,
+    3 maps, mip levels while both dimensions are multiples of 4, 1 byte per
+    pixel per RGBA8 ETC2 mip level.
+    """
+    widths_heights = [(2304, 1728), (1152, 864), (576, 432)]
+    total = 0
+    for w, h in widths_heights:
+        while True:
+            total += w * h
+            nw, nh = w // 2, h // 2
+            if nw < 4 or nh < 4 or nw % 4 or nh % 4:
+                break
+            w, h = nw, nh
+    return total * 3
+
+
+def manifest(base, packs, test, total, replaced=None):
     def mb(n):
         return round(n / (1024 * 1024), 2)
 
@@ -134,13 +191,24 @@ def manifest(base, packs, test, total):
         "source": "assets/",
         "rules": {
             "music": "voxygen/audio/soundtrack/**",
-            "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files",
+            "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files, plus all fonts except the base font whitelist",
             "high_resolution_textures": "voxygen/texture/**/*.jpg or .jpeg, and PNG files with width >= 512 px",
             "world_maps": "world/map/**",
+            "replaced_by_precompiled": "voxygen/texture/overworld_library/**/*.png except icons/**, replaced in the phone base pack by 9 precompiled ETC2 terrain atlas files",
             "test_only": "test/** (never shipped)",
         },
         "base_pack": {"bytes": base["bytes"], "mb": mb(base["bytes"]), "files": base["files"]},
+        "precompiled_etc2": {
+            "bytes": etc2_expected_bytes(),
+            "files": len(ETC2_TERRAIN_REL),
+            "note": "Generated ETC2 RGBA8 terrain atlas mip chains added to the phone base pack.",
+        },
         "optional_packs": optional,
+        "replaced_by_precompiled": {
+            "bytes": (replaced or {"bytes": 0})["bytes"],
+            "mb": mb((replaced or {"bytes": 0})["bytes"]),
+            "files": (replaced or {"files": 0})["files"],
+        },
         "test_only": {"bytes": test["bytes"], "mb": mb(test["bytes"]), "files": test["files"]},
         "all_assets": {"bytes": total["bytes"], "mb": mb(total["bytes"]), "files": total["files"]},
     }
@@ -164,11 +232,54 @@ def base_files():
                 yield path, rel
 
 
+def precompiled_etc2_files():
+    """Return {relative path: ETC2 bytes} for the 9 phone terrain atlas files.
+
+    Files are cached on disk outside the repository (AMALGAM_ETC2_CACHE or the
+    system temp folder) so repeated pack builds and tests do not re-encode the
+    2,852 library layers. The cache key covers the encoder and the manifest.
+    """
+    if str(ROOT / "scripts/android") not in sys.path:
+        sys.path.insert(0, str(ROOT / "scripts/android"))
+    import etc2_encode
+
+    manifest_path = ASSETS / "voxygen/texture/overworld_library/manifest.ron"
+    encoder_path = Path(__file__).resolve().parent / "etc2_encode.py"
+    digest = hashlib.sha256()
+    digest.update(encoder_path.read_bytes())
+    digest.update(manifest_path.read_bytes())
+    key = digest.hexdigest()[:16]
+    cache_root = Path(
+        os.environ.get("AMALGAM_ETC2_CACHE")
+        or (Path(tempfile.gettempdir()) / "amalgam-etc2-cache")
+    )
+    cache_dir = cache_root / key
+    paths = [cache_dir / rel for rel in ETC2_TERRAIN_REL]
+    if all(p.is_file() and p.stat().st_size > 0 for p in paths):
+        return {rel: (cache_dir / rel).read_bytes() for rel in ETC2_TERRAIN_REL}
+
+    print("Generating precompiled ETC2 terrain atlases (first build, cached after)...")
+    built = etc2_encode.build_precompiled_files(ASSETS, log=print)
+    missing = [rel for rel in ETC2_TERRAIN_REL if rel not in built]
+    if missing:
+        raise SystemExit(f"ETC2 build did not produce: {missing}")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    for rel, data in built.items():
+        target = cache_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(target.suffix + f".tmp{os.getpid()}")
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+    return {rel: built[rel] for rel in ETC2_TERRAIN_REL}
+
+
 def build_base_zip(out_path: Path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     raw_bytes = 0
-    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    # Best deflate level that the Android zip reader (glue) can still stream.
+    # The glue supports stored (0) and deflated (8) entries at any level.
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=BASE_PACK_COMPRESSLEVEL) as zf:
         for path, rel in base_files():
             try:
                 zf.write(path, rel)
@@ -176,6 +287,10 @@ def build_base_zip(out_path: Path):
                 count += 1
             except OSError:
                 continue
+        for rel, data in precompiled_etc2_files().items():
+            zf.writestr(rel, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=BASE_PACK_COMPRESSLEVEL)
+            raw_bytes += len(data)
+            count += 1
     size = out_path.stat().st_size
     print(f"Base pack: {out_path}")
     print(f"  files: {count}")
@@ -300,8 +415,8 @@ def main() -> int:
     if not args.write_manifest and not args.build_base and not args.build_release:
         parser.print_help()
         return 1
-    base, packs, test, total = collect()
-    data = manifest(base, packs, test, total)
+    base, packs, test, replaced, total = collect()
+    data = manifest(base, packs, test, total, replaced)
     if args.write_manifest:
         args.write_manifest.parent.mkdir(parents=True, exist_ok=True)
         args.write_manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -113,6 +113,7 @@ tasks.register('packAssets', Exec) {
         '--build-base', outFile.absolutePath
     inputs.dir file('../../../assets')
     inputs.file file('../../../scripts/android/asset_packs.py')
+    inputs.file file('../../../scripts/android/etc2_encode.py')
     outputs.file outFile
 }
 

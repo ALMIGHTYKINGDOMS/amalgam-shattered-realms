@@ -3,15 +3,21 @@
   "source": "assets/",
   "rules": {
     "music": "voxygen/audio/soundtrack/**",
-    "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files",
+    "extra_languages": "voxygen/i18n/** except en/**, README.md and _manifest.ron files, plus all fonts except the base font whitelist",
     "high_resolution_textures": "voxygen/texture/**/*.jpg or .jpeg, and PNG files with width >= 512 px",
     "world_maps": "world/map/**",
+    "replaced_by_precompiled": "voxygen/texture/overworld_library/**/*.png except icons/**, replaced in the phone base pack by 9 precompiled ETC2 terrain atlas files",
     "test_only": "test/** (never shipped)"
   },
   "base_pack": {
-    "bytes": 175551306,
-    "mb": 167.42,
-    "files": 32789
+    "bytes": 132965654,
+    "mb": 126.81,
+    "files": 24420
+  },
+  "precompiled_etc2": {
+    "bytes": 20855232,
+    "files": 9,
+    "note": "Generated ETC2 RGBA8 terrain atlas mip chains added to the phone base pack."
   },
   "optional_packs": {
     "music": {
@@ -21,9 +27,9 @@
       "note": "Soundtrack music. Without it the game is silent."
     },
     "extra_languages": {
-      "bytes": 32974624,
-      "mb": 31.45,
-      "files": 1688,
+      "bytes": 55729567,
+      "mb": 53.15,
+      "files": 1705,
       "note": "Localization text files except English. Without it the game uses English."
     },
     "high_resolution_textures": {
@@ -39,13 +45,18 @@
       "note": "Prebuilt world map files. Without them a world is generated and its map is drawn."
     }
   },
+  "replaced_by_precompiled": {
+    "bytes": 19828694,
+    "mb": 18.91,
+    "files": 8352
+  },
   "test_only": {
     "bytes": 6380,
     "mb": 0.01,
     "files": 12
   },
   "all_assets": {
-    "bytes": 582289131,
+    "bytes": 582287116,
     "mb": 555.31,
     "files": 35424
   }
