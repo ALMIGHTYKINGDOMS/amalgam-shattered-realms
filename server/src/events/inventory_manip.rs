@@ -86,6 +86,7 @@ event_emitters! {
         change_body: ChangeBodyEvent,
         outcome: Outcome,
         stance: ChangeStanceEvent,
+        quest_progress: common::event::QuestProgressEvent,
     }
 }
 #[derive(SystemData)]
@@ -624,7 +625,9 @@ impl ServerEvent for InventoryManipEvent {
                                 }
                                 Some(InventoryUpdateEvent::Used)
                             } else if let Some(pos) = data.positions.get(entity).map(|p| p.0)
-                                && inventory.get(slot).and_then(|i| i.item_definition_id().itemdef_id()) == Some("common.items.utility.farm_saddle")
+                                && inventory
+                                    .get(slot)
+                                    .is_some_and(|i| i.item_definition_id().itemdef_id() == Some("common.items.utility.farm_saddle"))
                                 && let Some(horse) = (
                                     &data.entities,
                                     &data.bodies,
@@ -1385,6 +1388,17 @@ impl ServerEvent for InventoryManipEvent {
                     // Attempt to insert items into inventory, dropping them if there is not enough
                     // space
                     let items_were_crafted = if let Some(crafted_items) = crafted_items {
+                        for item in &crafted_items {
+                            if let Some(id) = item.item_definition_id().itemdef_id() {
+                                emitters.emit(common::event::QuestProgressEvent {
+                                    entity,
+                                    event: common::quest::QuestEvent::Craft {
+                                        item: id.to_string(),
+                                        amount: 1,
+                                    },
+                                });
+                            }
+                        }
                         let mut dropped: Vec<PickupItem> = Vec::new();
                         for item in crafted_items {
                             if let Err((item, _inserted)) = inventory.push(item) {

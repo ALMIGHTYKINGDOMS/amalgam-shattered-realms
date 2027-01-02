@@ -1830,4 +1830,63 @@ mod tests {
         drop(store);
         let _ = fs::remove_dir_all(&data_dir);
     }
+
+    #[test]
+    fn round6_castle_jail_and_festival_blocks_persist_after_reload() {
+        use common::vol::ReadVol;
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let center = Vec3::new(32, 32, 64);
+        let castle = common::nobility::castle_position(center, 12);
+        let jail = common::nobility::jail_position(center, 12);
+        let mut blocks = common::nobility::castle_blocks(castle);
+        blocks.extend(common::nobility::jail_blocks(jail));
+        blocks.extend(common::nobility::festival_blocks(center));
+        let mutations = blocks
+            .iter()
+            .map(|(pos, block)| BlockMutation {
+                pos: *pos,
+                before: Block::empty(),
+                after: *block,
+            })
+            .collect::<Vec<_>>();
+        let sequence = store
+            .commit(TerrainEditRecord {
+                world_id: common::uuid::Uuid::nil(),
+                sequence: 0,
+                actor: "kingdom".to_string(),
+                character_id: None,
+                timestamp_millis: TerrainPersistence::now_millis(),
+                blocks: mutations,
+                inventory_delta: None,
+            })
+            .unwrap();
+        assert!(sequence >= 1);
+        store.unload_chunk(TerrainPersistence::chunk_key(castle));
+        store.unload_chunk(TerrainPersistence::chunk_key(jail));
+        store.unload_chunk(TerrainPersistence::chunk_key(center));
+        drop(store);
+        let mut reopened = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let mut chunk = TerrainChunk::water(0);
+        for key in [
+            TerrainPersistence::chunk_key(castle),
+            TerrainPersistence::chunk_key(jail),
+            TerrainPersistence::chunk_key(center),
+        ] {
+            reopened.apply_changes(key, &mut chunk);
+        }
+        let wall = blocks
+            .iter()
+            .find(|(pos, _)| pos.x == castle.x + 4 && pos.y == castle.y && pos.z == castle.z + 1)
+            .expect("castle wall block");
+        let origin = TerrainPersistence::chunk_key(wall.0)
+            * TerrainChunk::RECT_SIZE.map(|e| e as i32);
+        let block = chunk
+            .get(wall.0 - origin)
+            .ok()
+            .copied()
+            .expect("reloaded castle block must exist in terrain chunk");
+        assert_eq!(block, wall.1);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
 }

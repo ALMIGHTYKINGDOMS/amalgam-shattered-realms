@@ -45,7 +45,7 @@ use common::{
         DeleteEvent, DestroyEvent, DownedEvent, EmitExt, Emitter, EnergyChangeEvent,
         EntityAttackedHookEvent, EventBus, ExplosionEvent, HealthChangeEvent, HelpDownedEvent,
         KillEvent, KnockbackEvent, LandOnGroundEvent, MakeAdminEvent, ParryHookEvent,
-        PermanentChange, PoiseChangeEvent, RegrowHeadEvent, RemoveLightEmitterEvent, RespawnEvent,
+        PermanentChange, PoiseChangeEvent, QuestProgressEvent, RegrowHeadEvent, RemoveLightEmitterEvent, RespawnEvent,
         ShootEvent, SoundEvent, StartInteractionEvent, StartTeleportingEvent, TeleportToEvent,
         TeleportToPositionEvent, TransformEvent, UpdateMapMarkerEvent,
     },
@@ -57,6 +57,7 @@ use common::{
     mounting::{Mounting, Rider, VolumeRider},
     npc::NPC_NAMES,
     outcome::{BossEventKind, HealthChangeInfo, Outcome},
+    quest::QuestEvent,
     resources::{EntitiesDiedLastTick, ProgramTime, Secs, Time},
     spiral::Spiral2d,
     states::utils::StageSection,
@@ -158,6 +159,7 @@ event_emitters! {
         combo_change: ComboChangeEvent,
         poise_change: PoiseChangeEvent,
         knockback: KnockbackEvent,
+        quest_progress: QuestProgressEvent,
     }
 }
 
@@ -703,6 +705,7 @@ pub struct DestroyEventData<'a> {
     index: ReadExpect<'a, IndexOwned>,
     areas_container: Read<'a, AreasContainer<NoDurabilityArea>>,
     outcomes: Read<'a, EventBus<Outcome>>,
+    quest_progress: Read<'a, EventBus<QuestProgressEvent>>,
     entities_died_last_tick: Write<'a, EntitiesDiedLastTick>,
     melees: WriteStorage<'a, comp::Melee>,
     beams: WriteStorage<'a, comp::Beam>,
@@ -769,6 +772,17 @@ impl ServerEvent for DestroyEvent {
                             .get_species_meta(body)
                             .map(|meta| meta.keyword.as_str())
                             .unwrap_or("other");
+                        if let Some(by) = ev.cause.by
+                            && let Some(attacker) = data.id_maps.uid_entity(by.uid())
+                        {
+                            data.quest_progress.emit_now(QuestProgressEvent {
+                                entity: attacker,
+                                event: QuestEvent::Kill {
+                                    target: body_type.to_string(),
+                                    amount: 1,
+                                },
+                            });
+                        }
 
                         let weapon = match ev.cause.cause {
                             Some(DamageSource::Attack(AttackSource::Melee)) => "melee",

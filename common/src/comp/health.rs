@@ -99,8 +99,9 @@ impl Health {
     }
 
     pub fn set_amount(&mut self, amount: f32) {
+        // `current` and `maximum` are both stored scaled by 256 internally.
         self.current = (amount * Self::SCALING_FACTOR_FLOAT)
-            .clamp(0.0, self.maximum())
+            .clamp(0.0, self.maximum as f32)
             .ceil() as u32;
     }
 

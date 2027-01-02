@@ -153,6 +153,7 @@ pub enum ClientGeneral {
     UpdateMapMarker(comp::MapMarkerChange),
     SetBattleMode(BattleMode),
     KingdomAction(KingdomAction),
+    QuestAction(common::quest::QuestAction),
 
     SpectatePosition(Vec3<f32>),
     SpectateEntity(Option<common::uid::Uid>),
@@ -234,7 +235,8 @@ impl ClientMsg {
                         | ClientGeneral::RequestLossyTerrainCompression { .. }
                         | ClientGeneral::UpdateMapMarker(_)
                         | ClientGeneral::SetBattleMode(_)
-                        | ClientGeneral::KingdomAction(_) => {
+                        | ClientGeneral::KingdomAction(_)
+                        | ClientGeneral::QuestAction(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         ClientGeneral::SpectatePosition(_) | ClientGeneral::SpectateEntity(_) => {

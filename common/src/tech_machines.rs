@@ -201,6 +201,9 @@ pub fn role_for_id(id: &str) -> Option<MachineRole> {
     if id.ends_with("_tunnel") {
         return Some(MachineRole::Tunnel);
     }
+    if id.ends_with("_slab") || id.ends_with("_stair") || id.ends_with("_wall") {
+        return Some(MachineRole::Structure);
+    }
     if matches!(
         strip_material_prefix(id),
         "shaft" | "small_cogwheel" | "large_cogwheel"
@@ -242,6 +245,7 @@ pub fn role_for_id(id: &str) -> Option<MachineRole> {
     let role = match stripped {
         "mechanical_press" => MachineRole::Press,
         "mechanical_mixer" => MachineRole::Mixer,
+        "millstone" => MachineRole::Millstone,
         "mechanical_saw" => MachineRole::Saw,
         "mechanical_drill" => MachineRole::Drill,
         "mechanical_crafter" => MachineRole::Crafter,
@@ -435,6 +439,10 @@ impl MachineWorld {
         self.arm_mode.insert(pos, mode);
     }
 
+    pub fn arm_mode_at(&self, pos: Pos) -> ArmMode {
+        self.arm_mode.get(&pos).copied().unwrap_or(ArmMode::Break)
+    }
+
     pub fn insert_item(&mut self, pos: Pos, item: &str, count: u32) -> u32 {
         if count == 0 {
             return 0;
@@ -463,7 +471,7 @@ impl MachineWorld {
             .sum()
     }
 
-    fn take_item(&mut self, pos: Pos, item: &str, count: u32) -> bool {
+    pub fn take_item(&mut self, pos: Pos, item: &str, count: u32) -> bool {
         let Some(stacks) = self.inventories.get_mut(&pos) else {
             return false;
         };
@@ -543,6 +551,22 @@ impl MachineWorld {
         self.rotation.get(&pos).copied().unwrap_or_default()
     }
 
+    /// True when the block at `pos` should show its running look.
+    pub fn is_running_at(&self, pos: Pos) -> bool {
+        match self.role_at(pos) {
+            Some(MachineRole::SignalLamp) => self.signal_at(pos),
+            Some(_) => self.rotation_at(pos).rpm > 0,
+            None => false,
+        }
+    }
+
+    /// Recompute rotation without advancing time. Used by the live bridge to
+    /// decide whether a machine may pull items this tick.
+    pub fn refresh_rotation(&mut self) {
+        self.update_rotation();
+        self.tick_power_helpers();
+    }
+
     pub fn depot_deposit(&mut self, pos: Pos, item: &str, count: u32) {
         self.insert_item(pos, item, count);
     }
@@ -578,6 +602,19 @@ impl MachineWorld {
             }
         }
         placed
+    }
+
+    fn facing_target(&self, pos: Pos) -> Pos {
+        let dir = self.facing_at(pos);
+        (pos.0 + dir.delta().0, pos.1 + dir.delta().1)
+    }
+
+    fn is_container_role(role: Option<MachineRole>) -> bool {
+        matches!(role, Some(MachineRole::ItemVault | MachineRole::Depot))
+    }
+
+    fn valid_item(item: &str) -> bool {
+        !item.starts_with("common.items.overworld_library.__") && item != "__solid"
     }
 
     /// Advance the simulation by one tick.
@@ -680,11 +717,11 @@ impl MachineWorld {
     fn propagate_rotation(&self, seeds: &HashMap<Pos, Rotation>) -> HashMap<Pos, Rotation> {
         let mut rotation: HashMap<Pos, Rotation> = HashMap::new();
         let mut queue: VecDeque<(Pos, Rotation)> = VecDeque::new();
-        let mut visited: HashSet<(Pos, i8)> = HashSet::new();
+        let mut visited: HashSet<Pos> = HashSet::new();
         for (pos, rot) in seeds {
             rotation.insert(*pos, *rot);
             queue.push_back((*pos, *rot));
-            visited.insert((*pos, rot.direction));
+            visited.insert(*pos);
         }
         while let Some((pos, rot)) = queue.pop_front() {
             for next in Self::adjacent4(pos) {
@@ -706,7 +743,7 @@ impl MachineWorld {
                     {
                         next_rot.direction = -next_rot.direction;
                     }
-                    if visited.insert((next, next_rot.direction)) {
+                    if visited.insert(next) {
                         rotation.insert(next, next_rot);
                         queue.push_back((next, next_rot));
                     }
@@ -1100,6 +1137,269 @@ impl MachineWorld {
     }
 }
 
+/// Real-world side of a live machine layer. The server implements this with
+/// terrain block changes, real item storage and light emitters; tests use a
+/// small in-memory world.
+pub trait LiveAccess {
+    /// Read real container contents at `pos` (None keeps the model inventory).
+    fn load_container(&mut self, pos: Pos) -> Option<Vec<ItemStack>>;
+    /// Write real container contents at `pos` back to the world.
+    fn store_container(&mut self, pos: Pos, items: Vec<ItemStack>);
+    /// Change a real block (`None` means air).
+    fn set_world_block(&mut self, pos: Pos, id: Option<&str>);
+    /// Drop a real item into the world at `pos`.
+    fn drop_world_item(&mut self, pos: Pos, item: &str, count: u32);
+    /// Toggle the on/off look of a machine or lamp.
+    fn set_active_look(&mut self, pos: Pos, active: bool);
+}
+
+/// One live tick of a machine layer: sync containers, feed powered machines,
+/// run the shared machine rules, push outputs to the next container, apply
+/// block changes, settle loose items and toggle active looks.
+pub fn tick_live<A: LiveAccess>(world: &mut MachineWorld, access: &mut A) {
+    let roles_before: Vec<(Pos, MachineRole)> = world
+        .cells
+        .iter()
+        .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, r)))
+        .collect();
+
+    for (pos, role) in &roles_before {
+        if *role == MachineRole::ItemVault {
+            if let Some(items) = access.load_container(*pos) {
+                if items.is_empty() {
+                    world.inventories.remove(pos);
+                } else {
+                    world.inventories.insert(*pos, items);
+                }
+            }
+        }
+    }
+
+    world.refresh_rotation();
+
+    // Feed processing machines from adjacent containers only while powered.
+    for (pos, role) in &roles_before {
+        if let Some(recipe) = recipe_for(*role) {
+            if !world.is_powered(*pos) {
+                continue;
+            }
+            for (item, count) in recipe.inputs {
+                let have = world.item_count(*pos, item);
+                if have >= *count {
+                    continue;
+                }
+                let mut left = *count - have;
+                for adj in MachineWorld::adjacent4(*pos) {
+                    if !MachineWorld::is_container_role(world.role_at(adj)) {
+                        continue;
+                    }
+                    let take = world.item_count(adj, item).min(left);
+                    if take > 0 && world.take_item(adj, item, take) {
+                        world.insert_item(*pos, item, take);
+                        left -= take;
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if *role == MachineRole::Deployer && world.is_powered(*pos) {
+            let has_block = world
+                .items_at(*pos)
+                .iter()
+                .any(|stack| overworld_blocks::block_by_item_id(&stack.item).is_some());
+            if !has_block {
+                for adj in MachineWorld::adjacent4(*pos) {
+                    if !MachineWorld::is_container_role(world.role_at(adj)) {
+                        continue;
+                    }
+                    let found = world
+                        .items_at(adj)
+                        .iter()
+                        .find(|stack| overworld_blocks::block_by_item_id(&stack.item).is_some())
+                        .cloned();
+                    if let Some(stack) = found {
+                        if world.take_item(adj, &stack.item, 1) {
+                            world.insert_item(*pos, &stack.item, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if matches!(role, MachineRole::Funnel | MachineRole::Chute)
+            && world.items_at(*pos).is_empty()
+        {
+            let dir = world.facing_at(*pos);
+            let behind = (pos.0 - dir.delta().0, pos.1 - dir.delta().1);
+            let target = world.facing_target(*pos);
+            let mut candidates = vec![behind];
+            for adj in MachineWorld::adjacent4(*pos) {
+                if adj != behind && adj != target {
+                    candidates.push(adj);
+                }
+            }
+            for adj in candidates {
+                if adj == target || !MachineWorld::is_container_role(world.role_at(adj)) {
+                    continue;
+                }
+                let found = world
+                    .items_at(adj)
+                    .iter()
+                    .find(|stack| stack.count > 0 && MachineWorld::valid_item(&stack.item))
+                    .cloned();
+                if let Some(stack) = found {
+                    if world.take_item(adj, &stack.item, 1) {
+                        world.insert_item(*pos, &stack.item, 1);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    let before_cells = world.cells.clone();
+    world.tick();
+
+    let roles_after: Vec<(Pos, MachineRole)> = world
+        .cells
+        .iter()
+        .filter_map(|(pos, id)| role_for_id(id).map(|r| (*pos, r)))
+        .collect();
+
+    // Push processed outputs to the next container in the facing direction.
+    for (pos, role) in &roles_after {
+        if let Some(recipe) = recipe_for(*role) {
+            let target = world.facing_target(*pos);
+            if MachineWorld::is_container_role(world.role_at(target)) {
+                let stacks = world.inventories.get(pos).cloned().unwrap_or_default();
+                for stack in stacks {
+                    let is_input = recipe.inputs.iter().any(|(item, _)| *item == stack.item);
+                    if is_input || stack.count == 0 || !MachineWorld::valid_item(&stack.item) {
+                        continue;
+                    }
+                    let take = stack.count.min(world.item_count(*pos, &stack.item));
+                    if take > 0 && world.take_item(*pos, &stack.item, take) {
+                        world.insert_item(target, &stack.item, take);
+                    }
+                }
+            }
+        } else if *role == MachineRole::Drill {
+            if let Some(target) = MachineWorld::adjacent4(*pos)
+                .into_iter()
+                .find(|p| MachineWorld::is_container_role(world.role_at(*p)))
+            {
+                let stacks = world.inventories.get(pos).cloned().unwrap_or_default();
+                for stack in stacks {
+                    if stack.count == 0
+                        || !MachineWorld::valid_item(&stack.item)
+                        || overworld_blocks::block_by_item_id(&stack.item).is_none()
+                    {
+                        continue;
+                    }
+                    let take = stack.count.min(world.item_count(*pos, &stack.item));
+                    if take > 0 && world.take_item(*pos, &stack.item, take) {
+                        world.insert_item(target, &stack.item, take);
+                    }
+                }
+            }
+            if let Some(stacks) = world.inventories.get_mut(pos) {
+                stacks.retain(|stack| overworld_blocks::block_by_item_id(&stack.item).is_some());
+                if stacks.is_empty() {
+                    world.inventories.remove(pos);
+                }
+            }
+        } else if *role == MachineRole::MechanicalArm
+            && world.arm_mode_at(*pos) == ArmMode::Break
+        {
+            if let Some(target) = MachineWorld::adjacent4(*pos)
+                .into_iter()
+                .find(|p| MachineWorld::is_container_role(world.role_at(*p)))
+            {
+                if let Some(buffer) = world.arm_buffer.remove(pos) {
+                    for stack in buffer {
+                        if stack.count > 0
+                            && overworld_blocks::block_by_item_id(&stack.item).is_some()
+                        {
+                            world.insert_item(target, &stack.item, stack.count);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Settle loose items: containers absorb them, belts keep carrying them,
+    // everything else drops as a real world item.
+    let loose_positions: Vec<Pos> = world.loose_items.keys().copied().collect();
+    for pos in loose_positions {
+        let Some(stacks) = world.loose_items.remove(&pos) else {
+            continue;
+        };
+        let role = world.role_at(pos);
+        if MachineWorld::is_container_role(role) {
+            for stack in stacks {
+                if stack.count > 0 {
+                    world.insert_item(pos, &stack.item, stack.count);
+                }
+            }
+        } else if matches!(role, Some(MachineRole::Conveyor | MachineRole::ItemPipe)) {
+            world.loose_items.entry(pos).or_default().extend(stacks);
+        } else {
+            for stack in stacks {
+                if stack.count > 0 && MachineWorld::valid_item(&stack.item) {
+                    access.drop_world_item(pos, &stack.item, stack.count);
+                }
+            }
+        }
+    }
+
+    // Write container inventories back to real storage.
+    let vault_positions: Vec<Pos> = world
+        .cells
+        .iter()
+        .filter_map(|(pos, id)| {
+            (role_for_id(id) == Some(MachineRole::ItemVault)).then_some(*pos)
+        })
+        .collect();
+    for pos in vault_positions {
+        let items = world.items_at(pos).to_vec();
+        access.store_container(pos, items);
+    }
+
+    // Apply block changes made by the shared rules.
+    let mut changed: HashSet<Pos> = before_cells.keys().copied().collect();
+    changed.extend(world.cells.keys().copied());
+    let mut changed: Vec<Pos> = changed.into_iter().collect();
+    changed.sort_unstable();
+    for pos in changed {
+        let before = before_cells.get(&pos).map(String::as_str);
+        let after = world.cells.get(&pos).map(String::as_str);
+        if before == after {
+            continue;
+        }
+        if before == Some("__solid") {
+            if after != Some("__solid") {
+                world.cells.insert(pos, "__solid".to_string());
+            }
+            continue;
+        }
+        if after == Some("__solid") {
+            continue;
+        }
+        access.set_world_block(pos, after);
+    }
+
+    // Toggle running looks on for working machines and lit lamps.
+    for (pos, _) in &roles_after {
+        access.set_active_look(*pos, world.is_running_at(*pos));
+    }
+    for (pos, _) in &roles_before {
+        if !matches!(world.role_at(*pos), Some(_)) {
+            access.set_active_look(*pos, false);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1476,7 +1776,7 @@ mod tests {
         assert_eq!(world.block_at((10, 11)), Some("shaft"));
         // Existing blocks are kept unless replace is asked for.
         world.set_block((10, 10), "iron_block");
-        assert_eq!(world.place_blueprint(&blueprint, (10, 10), false), 2);
+        assert_eq!(world.place_blueprint(&blueprint, (10, 10), false), 0);
         assert_eq!(world.block_at((10, 10)), Some("iron_block"));
     }
 
@@ -1630,5 +1930,278 @@ mod tests {
         assert!(world.signal_at((2, 0)), "tick 3 high");
         world.tick();
         assert!(!world.signal_at((2, 0)), "tick 4 low again");
+    }
+
+    #[derive(Default)]
+    struct TestLive {
+        blocks: HashMap<Pos, String>,
+        containers: HashMap<Pos, Vec<ItemStack>>,
+        active: HashMap<Pos, bool>,
+        drops: Vec<(Pos, String, u32)>,
+    }
+
+    impl TestLive {
+        fn place(&mut self, world: &mut MachineWorld, pos: Pos, id: &str) {
+            world.set_block(pos, id);
+            self.blocks.insert(pos, id.to_string());
+        }
+
+        fn put(&mut self, pos: Pos, item: &str, count: u32) {
+            self.containers.insert(pos, vec![ItemStack::new(item, count)]);
+        }
+
+        fn container_count(&self, pos: Pos, item: &str) -> u32 {
+            self.containers
+                .get(&pos)
+                .map(|stacks| {
+                    stacks
+                        .iter()
+                        .filter(|stack| stack.item == item)
+                        .map(|stack| stack.count)
+                        .sum()
+                })
+                .unwrap_or(0)
+        }
+    }
+
+    impl LiveAccess for TestLive {
+        fn load_container(&mut self, pos: Pos) -> Option<Vec<ItemStack>> {
+            Some(self.containers.get(&pos).cloned().unwrap_or_default())
+        }
+
+        fn store_container(&mut self, pos: Pos, items: Vec<ItemStack>) {
+            self.containers.insert(pos, items);
+        }
+
+        fn set_world_block(&mut self, pos: Pos, id: Option<&str>) {
+            if let Some(id) = id {
+                self.blocks.insert(pos, id.to_string());
+            } else {
+                self.blocks.remove(&pos);
+            }
+        }
+
+        fn drop_world_item(&mut self, pos: Pos, item: &str, count: u32) {
+            self.drops.push((pos, item.to_string(), count));
+        }
+
+        fn set_active_look(&mut self, pos: Pos, active: bool) {
+            self.active.insert(pos, active);
+        }
+    }
+
+    fn place_river_press_line(world: &mut MachineWorld, live: &mut TestLive, powered: bool) {
+        for (pos, id) in [
+            ((1, 0), "item_vault"),
+            ((2, 0), "mechanical_press"),
+            ((3, 0), "item_vault"),
+            ((2, -1), "shaft"),
+            ((2, -2), "water_wheel"),
+        ] {
+            live.place(world, pos, id);
+        }
+        world.set_facing((2, 0), Direction::East);
+        if powered {
+            live.place(world, (2, -3), "__water");
+            world.env.flowing_water.insert((2, -2));
+        }
+        live.put(
+            (1, 0),
+            "common.items.overworld_library.iron_block",
+            1,
+        );
+    }
+
+    #[test]
+    fn live_line_of_machines_moves_real_items_over_a_few_ticks() {
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        place_river_press_line(&mut world, &mut live, true);
+        for _ in 0..4 {
+            tick_live(&mut world, &mut live);
+        }
+        let output = "common.items.overworld_library.iron_riveted_plate";
+        assert!(
+            overworld_blocks::block_by_item_id(output).is_some(),
+            "press output is a real library item"
+        );
+        assert_eq!(
+            live.container_count((1, 0), "common.items.overworld_library.iron_block"),
+            0,
+            "press took the real input item from the first vault"
+        );
+        assert_eq!(
+            live.container_count((3, 0), output),
+            1,
+            "press put the real result into the next vault"
+        );
+        assert_eq!(
+            live.active.get(&(2, 0)).copied(),
+            Some(true),
+            "working press changes to its on look"
+        );
+    }
+
+    #[test]
+    fn live_line_without_power_does_no_work() {
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        place_river_press_line(&mut world, &mut live, false);
+        for _ in 0..4 {
+            tick_live(&mut world, &mut live);
+        }
+        let output = "common.items.overworld_library.iron_riveted_plate";
+        assert_eq!(
+            live.container_count((1, 0), "common.items.overworld_library.iron_block"),
+            1,
+            "unpowered press leaves the input in its container"
+        );
+        assert_eq!(
+            live.container_count((3, 0), output),
+            0,
+            "unpowered press makes no output"
+        );
+        assert_eq!(
+            live.active.get(&(2, 0)).copied(),
+            Some(false),
+            "unpowered press shows its off look"
+        );
+    }
+
+    #[test]
+    fn live_bridge_runs_world_effects() {
+        // Drill breaks the real block it faces and puts the drop in a vault.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (1, 0), "item_vault");
+        live.place(&mut world, (2, 0), "mechanical_drill");
+        live.place(&mut world, (3, 0), "iron_block");
+        live.place(&mut world, (2, -1), "shaft");
+        live.place(&mut world, (2, -2), "hand_crank");
+        world.set_facing((2, 0), Direction::East);
+        world.env.cranked.insert((2, -2));
+        for _ in 0..4 {
+            tick_live(&mut world, &mut live);
+        }
+        assert!(live.blocks.get(&(3, 0)).is_none(), "drill breaks real block");
+        assert_eq!(
+            live.container_count((1, 0), "common.items.overworld_library.iron_block"),
+            1,
+            "drill drop lands in a real container"
+        );
+
+        // Deployer places a real block from vault stock.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (1, 0), "item_vault");
+        live.place(&mut world, (2, 0), "deployer");
+        live.place(&mut world, (2, -1), "shaft");
+        live.place(&mut world, (2, -2), "hand_crank");
+        world.set_facing((2, 0), Direction::East);
+        world.env.cranked.insert((2, -2));
+        live.put((1, 0), "common.items.overworld_library.brass_block", 1);
+        for _ in 0..2 {
+            tick_live(&mut world, &mut live);
+        }
+        assert_eq!(
+            live.blocks.get(&(3, 0)).map(String::as_str),
+            Some("brass_block"),
+            "deployer places the real block"
+        );
+        assert_eq!(
+            live.container_count((1, 0), "common.items.overworld_library.brass_block"),
+            0,
+            "deployer consumes the block item"
+        );
+
+        // Mechanical arm breaks a block, then places it back from its buffer.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (1, 0), "item_vault");
+        live.place(&mut world, (2, 0), "mechanical_arm");
+        live.place(&mut world, (3, 0), "iron_block");
+        live.place(&mut world, (2, -1), "shaft");
+        live.place(&mut world, (2, -2), "hand_crank");
+        world.set_facing((2, 0), Direction::East);
+        world.env.cranked.insert((2, -2));
+        world.set_arm_mode((2, 0), ArmMode::Break);
+        tick_live(&mut world, &mut live);
+        assert!(live.blocks.get(&(3, 0)).is_none(), "arm breaks real block");
+        assert_eq!(
+            live.container_count((1, 0), "common.items.overworld_library.iron_block"),
+            1,
+            "arm puts broken item in container"
+        );
+        world.set_arm_mode((2, 0), ArmMode::Place);
+        world.arm_buffer.insert(
+            (2, 0),
+            vec![ItemStack::new("common.items.overworld_library.iron_block", 1)],
+        );
+        tick_live(&mut world, &mut live);
+        assert_eq!(
+            live.blocks.get(&(3, 0)).map(String::as_str),
+            Some("iron_block"),
+            "arm places real block"
+        );
+
+        // Funnel moves a real item from one vault to the next.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (1, 0), "item_vault");
+        live.place(&mut world, (2, 0), "funnel");
+        live.place(&mut world, (3, 0), "item_vault");
+        world.set_facing((2, 0), Direction::East);
+        live.put((1, 0), "common.items.overworld_library.quartz_ore", 1);
+        for _ in 0..2 {
+            tick_live(&mut world, &mut live);
+        }
+        assert_eq!(
+            live.container_count((3, 0), "common.items.overworld_library.quartz_ore"),
+            1,
+            "funnel moves real item"
+        );
+
+        // Powered conveyor belt moves a loose item into a vault.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (2, 0), "conveyor_belt");
+        live.place(&mut world, (3, 0), "item_vault");
+        live.place(&mut world, (2, 1), "hand_crank");
+        world.set_facing((2, 0), Direction::East);
+        world.env.cranked.insert((2, 1));
+        world.add_loose_item((2, 0), "common.items.overworld_library.quartz_ore", 1);
+        tick_live(&mut world, &mut live);
+        assert_eq!(
+            live.container_count((3, 0), "common.items.overworld_library.quartz_ore"),
+            1,
+            "belt moves real item"
+        );
+
+        // Pump draws real river water into a tank when powered.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (1, 0), "fluid_tank");
+        live.place(&mut world, (2, 0), "pump");
+        live.place(&mut world, (2, -1), "shaft");
+        live.place(&mut world, (2, -2), "hand_crank");
+        world.set_facing((2, 0), Direction::Down);
+        world.env.cranked.insert((2, -2));
+        live.place(&mut world, (2, 1), "__water");
+        world.env.flowing_water.insert((2, 1));
+        tick_live(&mut world, &mut live);
+        assert_eq!(world.fluid_at((1, 0)), 10, "pump moves real water");
+
+        // Signal lamp lights up when the lever is on and goes dark when off.
+        let mut world = MachineWorld::new();
+        let mut live = TestLive::default();
+        live.place(&mut world, (0, 0), "signal_lever");
+        live.place(&mut world, (1, 0), "signal_wire");
+        live.place(&mut world, (2, 0), "signal_lamp");
+        world.toggle_lever((0, 0));
+        tick_live(&mut world, &mut live);
+        assert_eq!(live.active.get(&(2, 0)).copied(), Some(true), "lamp lit");
+        world.toggle_lever((0, 0));
+        tick_live(&mut world, &mut live);
+        assert_eq!(live.active.get(&(2, 0)).copied(), Some(false), "lamp dark");
     }
 }

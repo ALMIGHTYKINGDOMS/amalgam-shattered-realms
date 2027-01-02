@@ -8,14 +8,12 @@ use crate::{
 use client::Client;
 use common::{
     assets::{AssetExt, AssetHandle, Ron},
-    comp::{Body, Pos},
     terrain::{Block, CoordinateConversions, TerrainChunk, site::SiteKindMeta},
     vol::{ReadVol, RectRasterableVol},
 };
 use common_state::State;
 use kira::Tween;
 use serde::Deserialize;
-use specs::{Join, WorldExt};
 use std::time::{Duration, Instant};
 use strum::IntoEnumIterator;
 use tracing::warn;
@@ -47,11 +45,6 @@ pub struct AmbienceMgr {
     river_blocks_last_update: Instant,
     distance_to_closest_river_block: Option<f32>,
     river_strength: f32,
-    chatter_strength: f32,
-    market_strength: f32,
-    chatter_last_update: Instant,
-    gust_time: f32,
-    last_update: Instant,
 }
 
 impl AmbienceMgr {
@@ -65,11 +58,6 @@ impl AmbienceMgr {
             river_blocks_last_update: Instant::now(),
             distance_to_closest_river_block: None,
             river_strength: 0.0,
-            chatter_strength: 0.0,
-            market_strength: 0.0,
-            chatter_last_update: Instant::now(),
-            gust_time: 0.0,
-            last_update: Instant::now(),
         }
     }
 
@@ -87,11 +75,6 @@ impl AmbienceMgr {
         }
 
         let ambience_sounds = self.ambience.read();
-
-        // Advance the storm gust swell timer with real elapsed time.
-        let dt = self.last_update.elapsed().as_secs_f32().min(0.25);
-        self.last_update = Instant::now();
-        self.gust_time = (self.gust_time + dt) % 120.0;
 
         self.cam_pos = camera.get_pos_with_focus();
         self.cam_pos_i32 = self.cam_pos.map(|e| e.floor() as i32);
@@ -126,18 +109,12 @@ impl AmbienceMgr {
             });
         }
 
-        // Periodically check nearby chunks for water blocks
+        // Periodically check nearby chunks for river blocks
         if self.river_blocks_last_update.elapsed()
             > Duration::from_secs_f32(RIVER_BLOCK_UPDATE_FREQ)
         {
             self.get_river_blocks(client, terrain);
             self.river_blocks_last_update = Instant::now();
-        }
-
-        // Periodically count nearby villagers to blend settlement chatter
-        if self.chatter_last_update.elapsed() > Duration::from_secs(1) {
-            self.update_chatter(state, client);
-            self.chatter_last_update = Instant::now();
         }
 
         let closest_water_block = self.river_blocks.iter().min_by(|a, b| {
@@ -196,9 +173,8 @@ impl AmbienceMgr {
                     }
                 };
 
-                // Fade to the target volume over a soft crossfade so sounds come
-                // in and out smoothly with no sudden cut.
-                channel.fade_to(target_volume, 2.5);
+                // Fade to the target volume over a short period of time
+                channel.fade_to(target_volume, 1.0);
             }
         }
     }
@@ -330,174 +306,24 @@ impl AmbienceMgr {
                     0.0
                 }
             },
-            AmbienceChannelTag::ForestBirds1
-            | AmbienceChannelTag::ForestBirds2
-            | AmbienceChannelTag::ForestBirds3
-            | AmbienceChannelTag::ForestBirds4 => {
-                let tree_density = client
-                    .current_chunk()
-                    .map(|chunk| chunk.meta().tree_density())
-                    .unwrap_or(0.0);
-                let near_ground =
-                    (1.0 - ((self.cam_pos.z - self.terrain_alt - 8.0).abs() / 90.0).powi(2))
-                        .clamp(0.0, 1.0);
-                let forest = (tree_density * 1.4).clamp(0.0, 1.0) * near_ground;
-                let day = if client.state().get_day_period().is_light() {
-                    1.0
-                } else {
-                    0.0
-                };
-                let dry = (1.0 - client.weather_at_player().rain * 3.0).clamp(0.0, 1.0);
-                let variant = match tag {
-                    AmbienceChannelTag::ForestBirds1 => 0.9,
-                    AmbienceChannelTag::ForestBirds2 => 0.72,
-                    AmbienceChannelTag::ForestBirds3 => 0.82,
-                    _ => 0.64,
-                };
-                forest * day * dry * variant
-            }
-            AmbienceChannelTag::MountainWind => {
-                let tree_density = client
-                    .current_chunk()
-                    .map(|chunk| chunk.meta().tree_density())
-                    .unwrap_or(0.0);
-                let height = ((self.terrain_alt.max(self.cam_pos.z) - 120.0) / 180.0)
-                    .clamp(0.0, 1.0);
-                let wind = (client.weather_at_player().wind.magnitude() / 12.0).min(1.0);
-                height * (0.55 + 0.45 * wind) * (1.0 - tree_density * 0.5)
-            }
-            AmbienceChannelTag::LakeWater => {
-                if let Some(distance) = self.distance_to_closest_river_block {
-                    let hearing_distance = (TerrainChunk::RECT_SIZE.x * 2) as f32;
-                    let listener_factor = ((hearing_distance - distance) / hearing_distance)
-                        .clamp(0.0, 1.0);
-                    let still = (1.0 - self.river_strength * 1.5).clamp(0.0, 1.0);
-                    listener_factor * still
-                } else {
-                    0.0
-                }
-            }
-            AmbienceChannelTag::CaveDrips => {
-                let camera_factor = (-(self.cam_pos.z - self.terrain_alt) / 100.0).max(0.0);
-                if client.current_site() == SiteKindMeta::Cave {
-                    camera_factor * 0.9
-                } else {
-                    0.0
-                }
-            }
-            AmbienceChannelTag::CaveRumble => {
-                let camera_factor = (-(self.cam_pos.z - self.terrain_alt) / 100.0).max(0.0);
-                if client.current_site() == SiteKindMeta::Cave {
-                    camera_factor * 0.8
-                } else {
-                    0.0
-                }
-            }
-            AmbienceChannelTag::VillageChatter => {
-                let rain_damp = (1.0 - client.weather_at_player().rain * 0.5).clamp(0.2, 1.0);
-                self.chatter_strength * rain_damp
-            }
-            AmbienceChannelTag::MarketChatter => {
-                let rain_damp = (1.0 - client.weather_at_player().rain * 0.5).clamp(0.2, 1.0);
-                self.market_strength * rain_damp
-            }
-            AmbienceChannelTag::Crickets => {
-                let temp = client
-                    .current_chunk()
-                    .map(|chunk| chunk.meta().temp())
-                    .unwrap_or(0.0);
-                let temp_c = temp * 30.0 + 15.0;
-                let night = if client.state().get_day_period().is_dark() {
-                    1.0
-                } else {
-                    0.0
-                };
-                let warm = ((temp_c - 4.0) / 6.0).clamp(0.0, 1.0);
-                let dry = (1.0 - client.weather_at_player().rain * 4.0).clamp(0.0, 1.0);
-                let near_ground =
-                    (1.0 - ((self.cam_pos.z - self.terrain_alt - 4.0).abs() / 90.0).powi(2))
-                        .clamp(0.0, 1.0);
-                night * warm * dry * near_ground
-            }
-            AmbienceChannelTag::SnowHush => {
-                let temp = client
-                    .current_chunk()
-                    .map(|chunk| chunk.meta().temp())
-                    .unwrap_or(0.0);
-                let temp_c = temp * 30.0 + 15.0;
-                let cold = ((2.0 - temp_c) / 6.0).clamp(0.0, 1.0);
-                let weather = client.weather_at_player();
-                let precip = (weather.rain * 2.5 + weather.cloud * 0.35).clamp(0.0, 1.0);
-                let camera_factor =
-                    (1.0 - ((self.cam_pos.z - self.terrain_alt).abs() / 75.0).powi(2))
-                        .clamp(0.0, 1.0);
-                let indoor_factor = if audio_settings.indoor_ambience_enabled
-                    && is_indoors(self.cam_pos_i32, client.state())
-                {
-                    0.45
-                } else {
-                    1.0
-                };
-                cold * precip * camera_factor * indoor_factor
-            }
-            AmbienceChannelTag::StormWind => {
-                let tree_density = client
-                    .current_chunk()
-                    .map(|chunk| chunk.meta().tree_density())
-                    .unwrap_or(0.0);
-                let wind_mag = client.weather_at_player().wind.magnitude();
-                let storm = ((wind_mag - 10.0) / 12.0).clamp(0.0, 1.2);
-                let indoor_factor = if audio_settings.indoor_ambience_enabled
-                    && is_indoors(self.cam_pos_i32, client.state())
-                {
-                    0.5
-                } else {
-                    1.0
-                };
-                // Add slow irregular gust swells so the storm wind rises and falls.
-                let gust = 1.0
-                    + 0.28 * (self.gust_time * 0.55).sin().max(0.0).powi(2)
-                    + 0.16 * (self.gust_time * 1.3 + 1.7).sin().max(0.0).powi(3);
-                storm * indoor_factor * (1.0 - tree_density * 0.25) * gust
-            }
             _ => 1.0,
         }
-    }
-
-    fn update_chatter(&mut self, state: &State, client: &Client) {
-        let in_settlement = matches!(client.current_site(), SiteKindMeta::Settlement(_));
-        if !in_settlement {
-            self.chatter_strength = 0.0;
-            self.market_strength = 0.0;
-            return;
-        }
-        let ecs = state.ecs();
-        let positions = ecs.read_storage::<Pos>();
-        let bodies = ecs.read_storage::<Body>();
-        let mut nearby = 0usize;
-        for (pos, body) in (&positions, &bodies).join() {
-            if matches!(body, Body::Humanoid(_))
-                && pos.0.distance_squared(self.cam_pos) < 30.0 * 30.0
-            {
-                nearby += 1;
-            }
-        }
-        let day = if state.get_day_period().is_light() {
-            1.0
-        } else {
-            0.75
-        };
-        self.chatter_strength = 0.75 * day;
-        self.market_strength =
-            ((nearby.saturating_sub(3) as f32) / 8.0).clamp(0.0, 1.0) * day;
     }
 
     fn get_river_blocks(&mut self, client: &Client, terrain: &Terrain) {
         self.river_blocks.clear();
         let mut river_velocities = Vec::new();
-        // Sample a chunk spiral of radius 2 around the player character. Collect
-        // all water blocks so still lakes also blend, not only river chunks.
+        // Sample a chunk spiral of radius 2 around the player character
         if let Some(chonks) = client.chunks_around(2) {
+            // Skip if no river nearby
+            if chonks
+                .iter()
+                .all(|(chonk, _)| !chonk.meta().contains_river())
+            {
+                self.river_strength = 0.0;
+                return;
+            }
+
             for (chonk, chunk_pos) in &chonks {
                 if let Some(block_data) = terrain.get(*chunk_pos) {
                     if block_data.blocks_of_interest.water.is_empty() {
@@ -539,19 +365,6 @@ impl AmbienceChannelTag {
             AmbienceChannelTag::Thunder => 1.0,
             AmbienceChannelTag::RiverLoud => 1.2,
             AmbienceChannelTag::RiverQuiet => 1.0,
-            AmbienceChannelTag::ForestBirds1
-            | AmbienceChannelTag::ForestBirds2
-            | AmbienceChannelTag::ForestBirds3
-            | AmbienceChannelTag::ForestBirds4 => 0.85,
-            AmbienceChannelTag::MountainWind => 1.0,
-            AmbienceChannelTag::LakeWater => 0.9,
-            AmbienceChannelTag::CaveDrips => 0.85,
-            AmbienceChannelTag::CaveRumble => 0.8,
-            AmbienceChannelTag::VillageChatter => 0.7,
-            AmbienceChannelTag::MarketChatter => 0.85,
-            AmbienceChannelTag::Crickets => 0.7,
-            AmbienceChannelTag::SnowHush => 0.75,
-            AmbienceChannelTag::StormWind => 1.15,
         }
     }
 }

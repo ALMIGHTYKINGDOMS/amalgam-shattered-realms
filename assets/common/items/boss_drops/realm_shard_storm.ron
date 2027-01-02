@@ -1,9 +1,9 @@
 ItemDef(
     legacy_name: "Storm Realm Shard",
-    legacy_description: "A realm shard from a story boss. Use it on a complete portal frame for its realm.",
+    legacy_description: "A charged shard won from the Stormcrown Tyrant. Turn it in at Stormreturn Gate.",
     kind: Ingredient(
         descriptor: "",
     ),
     quality: Epic,
-    tags: [],
+    tags: [Utility],
 )

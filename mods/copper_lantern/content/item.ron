@@ -1,0 +1,8 @@
+(
+    id: "copper_lantern",
+    name: "Copper Lantern",
+    description: "A warm copper lantern for long nights.",
+    kind: lantern,
+    stack_size: 10,
+    place_block: Some("copper_lantern"),
+)

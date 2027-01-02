@@ -393,6 +393,7 @@ pub struct CreateKingdomUnitSpawnEvent {
 }
 
 /// Spawns a trade caravan NPC walking a pact route.
+/// Spawns a trade caravan NPC traveling between pact kingdoms.
 pub struct CreateKingdomCaravanEvent {
     pub pos: Pos,
     pub ori: Ori,
@@ -623,6 +624,30 @@ pub struct SmithingActionEvent {
 pub struct KingdomActionEvent {
     pub entity: EcsEntity,
     pub action: crate::kingdom::KingdomAction,
+}
+
+/// Request from a player to view or act on their quest log.
+pub struct QuestActionEvent {
+    pub entity: EcsEntity,
+    pub action: crate::quest::QuestAction,
+}
+
+/// A player talked to an entity with the interact key.
+pub struct QuestTalkEvent {
+    pub entity: EcsEntity,
+    pub npc: Uid,
+}
+
+/// A game event that can advance a player's quest objectives.
+pub struct QuestProgressEvent {
+    pub entity: EcsEntity,
+    pub event: crate::quest::QuestEvent,
+}
+
+/// Request to spawn a quest giver NPC.
+pub struct CreateQuestGiverEvent {
+    pub giver: String,
+    pub pos: Vec3<f32>,
 }
 
 pub struct TeleportToEvent {

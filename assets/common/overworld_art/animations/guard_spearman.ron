@@ -1,0 +1,133 @@
+// Generated noble-life animation set for: guard_spearman
+(
+    family: "guard_spearman",
+    archetype: "humanoid",
+    clips: [
+        (
+            clip: "idle",
+            duration: 2.0,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "torso",
+                    offset: (0.0, 0.0, 0.0),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.5,
+                    bone: "arm_r",
+                    offset: (0.0, 0.01, 0.0),
+                    rotation: (0.0, 0.0, 2.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.0,
+                    bone: "head",
+                    offset: (0.0, 0.0, 0.0),
+                    rotation: (0.0, 8.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.5,
+                    bone: "arm_r",
+                    offset: (0.0, 0.0, 0.0),
+                    rotation: (0.0, 0.0, -2.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 2.0,
+                    bone: "torso",
+                    offset: (0.0, 0.0, 0.0),
+                    rotation: (0.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
+            clip: "walk",
+            duration: 0.9,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "torso",
+                    offset: (0.0, 0.02, -0.3),
+                    rotation: (2.0, 0.0, -14.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.225,
+                    bone: "leg_l",
+                    offset: (0.24, 0.0, 0.0),
+                    rotation: (0.0, 0.0, 24.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.45,
+                    bone: "torso",
+                    offset: (0.0, 0.0, 0.3),
+                    rotation: (0.0, 0.0, 14.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.675,
+                    bone: "leg_r",
+                    offset: (-0.24, 0.0, 0.0),
+                    rotation: (0.0, 0.0, -24.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.9,
+                    bone: "torso",
+                    offset: (0.0, 0.02, -0.3),
+                    rotation: (2.0, 0.0, -14.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+        (
+            clip: "jail_escort_walk",
+            duration: 1.15,
+            looped: true,
+            keyframes: [
+                (
+                    time: 0.0,
+                    bone: "torso",
+                    offset: (0.18, 0.0, 0.0),
+                    rotation: (0.0, 0.0, 10.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.2875,
+                    bone: "arm_l",
+                    offset: (0.2, 0.05, 0.0),
+                    rotation: (0.0, 14.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.575,
+                    bone: "torso",
+                    offset: (0.26, 0.0, 0.12),
+                    rotation: (3.0, 0.0, -4.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 0.8625,
+                    bone: "arm_r",
+                    offset: (0.0, 0.0, 0.18),
+                    rotation: (-14.0, 0.0, 0.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+                (
+                    time: 1.15,
+                    bone: "torso",
+                    offset: (0.18, 0.0, 0.0),
+                    rotation: (0.0, 0.0, 10.0),
+                    scale: (1.0, 1.0, 1.0),
+                ),
+            ],
+        ),
+    ],
+)

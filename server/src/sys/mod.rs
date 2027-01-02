@@ -12,10 +12,12 @@ pub mod invite_timeout;
 pub mod item;
 pub mod kingdom;
 pub mod loot;
+pub mod machines;
 pub mod metrics;
 pub mod msg;
 pub mod object;
 pub mod persistence;
+pub mod quest;
 pub mod pets;
 pub mod sentinel;
 pub mod server_info;
@@ -59,12 +61,14 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<class_path::Sys>(dispatch_builder, &[]);
     dispatch::<object::Sys>(dispatch_builder, &[]);
     dispatch::<wiring::Sys>(dispatch_builder, &[]);
+    dispatch::<machines::Sys>(dispatch_builder, &[]);
     // no dependency, as we only work once per sec anyway.
     dispatch::<chunk_serialize::Sys>(dispatch_builder, &[]);
     // don't depend on chunk_serialize, as we assume everything is done in a SlowJow
     dispatch::<chunk_send::Sys>(dispatch_builder, &[]);
     dispatch::<item::Sys>(dispatch_builder, &[]);
     dispatch::<kingdom::Sys>(dispatch_builder, &[]);
+    dispatch::<quest::Sys>(dispatch_builder, &[]);
     dispatch::<survival::Sys>(dispatch_builder, &[]);
     dispatch::<play::Sys>(dispatch_builder, &[]);
     dispatch::<server_info::Sys>(dispatch_builder, &[]);

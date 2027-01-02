@@ -249,11 +249,39 @@ impl Screen {
                         ),
                 };
 
-                Container::new(Text::new(stage_message).size(fonts.cyri.scale(20)))
+                let text = Container::new(Text::new(stage_message).size(fonts.cyri.scale(20)))
+                    .width(Length::Fill)
+                    .padding(10)
+                    .align_x(Align::Start);
+                let mut children: Vec<Element<'_, Message>> = vec![text.into()];
+                if let Some(progress) = loading_progress(init_stage) {
+                    let progress = progress.clamp(0.0, 1.0);
+                    let fill_width = (300.0 * progress) as u16;
+                    let fill = Container::new(Space::new(Length::Fill, Length::Fill))
+                        .width(Length::Units(fill_width))
+                        .height(Length::Units(8))
+                        .style(style::container::Style::color(
+                            crate::ui::brand::BONE_TINT,
+                        ));
+                    let bar = Container::new(fill)
+                        .width(Length::Units(300))
+                        .height(Length::Units(8))
+                        .align_x(Align::Start)
+                        .style(style::container::Style::color(
+                            crate::ui::brand::INK_PANEL_INNER,
+                        ));
+                    children.push(
+                        Container::new(bar)
+                            .width(Length::Fill)
+                            .padding(10)
+                            .align_x(Align::Start)
+                            .into(),
+                    );
+                }
+                Column::with_children(children)
                     .width(Length::Fill)
                     .height(Length::Fill)
-                    .padding(10)
-                    .align_x(Align::Start)
+                    .align_items(Align::Start)
                     .into()
             };
 
@@ -374,5 +402,57 @@ impl Screen {
             .width(Length::Fill)
             .height(Length::Fill)
             .into()
+    }
+}
+
+/// Progress (0..1) for the loading screen bar, from the current init stage.
+fn loading_progress(stage: &DetailedInitializationStage) -> Option<f32> {
+    match stage {
+        #[cfg(feature = "singleplayer")]
+        DetailedInitializationStage::Singleplayer => Some(0.05),
+        #[cfg(feature = "singleplayer")]
+        DetailedInitializationStage::SingleplayerServer(server_stage) => Some(match server_stage {
+            ServerInitStage::DbMigrations => 0.08,
+            ServerInitStage::DbVacuum => 0.12,
+            ServerInitStage::WorldGen(worldgen_stage) => match worldgen_stage {
+                WorldGenerateStage::WorldSimGenerate(WorldSimStage::Erosion { progress, .. }) => {
+                    let fraction = if *progress > 1.0 {
+                        *progress / 100.0
+                    } else {
+                        *progress
+                    } as f32;
+                    0.15 + 0.4 * fraction.clamp(0.0, 1.0)
+                },
+                WorldGenerateStage::WorldCivGenerate(worldciv_stage) => match worldciv_stage {
+                    WorldCivStage::CivCreation(generated, total) => {
+                        let fraction = if *total > 0 {
+                            *generated as f32 / *total as f32
+                        } else {
+                            0.0
+                        };
+                        0.55 + 0.15 * fraction.clamp(0.0, 1.0)
+                    },
+                    WorldCivStage::SiteGeneration => 0.72,
+                },
+                WorldGenerateStage::EconomySimulation => 0.78,
+                WorldGenerateStage::SpotGeneration => 0.82,
+            },
+            ServerInitStage::StartingSystems => 0.86,
+        }),
+        DetailedInitializationStage::StartingMultiplayer => Some(0.05),
+        DetailedInitializationStage::Client(client_stage) => Some(match client_stage {
+            ClientInitStage::ConnectionEstablish => 0.05,
+            ClientInitStage::WatingForServerVersion => 0.12,
+            ClientInitStage::ServerVersionArrived(_) => 0.18,
+            ClientInitStage::Authentication => 0.25,
+            ClientInitStage::LoadingInitData => 0.4,
+            ClientInitStage::StartingClient => 0.65,
+            ClientInitStage::RequestingPlugins => 0.8,
+        }),
+        DetailedInitializationStage::CreatingRenderPipeline(done, total) => Some(if *total > 0 {
+            0.85 + 0.15 * (*done as f32 / *total as f32).clamp(0.0, 1.0)
+        } else {
+            0.85
+        }),
     }
 }

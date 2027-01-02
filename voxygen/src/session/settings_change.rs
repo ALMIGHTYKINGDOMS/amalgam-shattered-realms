@@ -7,13 +7,14 @@ use crate::{
         AutoPressBehavior, BarNumbers, BuffPosition, ChatTab, CrosshairType, Intro, PressBehavior,
         ScaleChange, ShortcutNumbers, XpBar,
     },
-    render::RenderMode,
+    render::{LightingMode, RenderMode},
     settings::{
         AudioSettings, ChatSettings, ControlSettings, ControllerSettings, Fps, GameplaySettings,
-        GraphicsSettings, HudPositionSettings, InterfaceSettings, audio::AudioVolume,
+        GraphicsSettings, HudPositionSettings, InterfaceSettings, LookMode, audio::AudioVolume,
     },
     window::{FullScreenSettings, MenuInput, Window},
 };
+use common::player_comm::MuteList;
 use common::comp::inventory::InventorySortOrder;
 use i18n::{LanguageMetadata, LocalizationHandle};
 use std::rc::Rc;
@@ -32,14 +33,15 @@ pub enum Audio {
     MuteInstrumentVolume(bool),
     AdjustAmbienceVolume(f32),
     MuteAmbienceVolume(bool),
-    AdjustMobVolume(f32),
-    MuteMobVolume(bool),
-    AdjustSoundCarryDistance(f32),
     RainAmbience(bool),
     IndoorAmbience(bool),
     AdjustMusicSpacing(f32),
     ToggleCombatMusic(bool),
     SetNumSfxChannels(SfxChannelSettings),
+    ToggleVoiceEnabled(bool),
+    ToggleMasterVoice(bool),
+    AdjustVoiceVolume(f32),
+    SetVoiceMuted(MuteList),
     ResetAudioSettings,
 }
 #[derive(Clone)]
@@ -134,6 +136,7 @@ pub enum Graphics {
     ChangeAmbiance(f32),
 
     ChangeRenderMode(Box<RenderMode>),
+    ChangeLookMode(LookMode),
 
     ChangeFullscreenMode(FullScreenSettings),
     ToggleParticlesEnabled(bool),
@@ -158,6 +161,7 @@ pub enum Interface {
     ToggleChat(bool),
     ToggleDraggableWindows(bool),
     ToggleTips(bool),
+    ToggleReduceMotion(bool),
     ToggleBiomeChangePopups(bool),
     ToggleHotkeyHints(bool),
 
@@ -350,22 +354,6 @@ impl SettingsChange {
 
                         global_state.audio.set_ambience_volume(volume_checked);
                     },
-                    Audio::AdjustMobVolume(mob_volume) => {
-                        let volume_checked =
-                            update_volume(&mut settings.audio.mob_volume, mob_volume);
-
-                        global_state.audio.set_mob_volume(volume_checked);
-                    },
-                    Audio::MuteMobVolume(mob_muted) => {
-                        let volume_checked =
-                            update_muted(&mut settings.audio.mob_volume, mob_muted);
-
-                        global_state.audio.set_mob_volume(volume_checked);
-                    },
-                    Audio::AdjustSoundCarryDistance(distance) => {
-                        settings.audio.sound_carry_distance = distance;
-                        global_state.audio.set_sound_carry_distance(distance);
-                    },
                     Audio::RainAmbience(rain_ambience_enabled) => {
                         settings.audio.rain_ambience_enabled = rain_ambience_enabled;
                     },
@@ -385,6 +373,18 @@ impl SettingsChange {
                         global_state.audio.set_num_sfx_channels(num);
                         settings.audio.num_sfx_channels = num;
                     },
+                    Audio::ToggleVoiceEnabled(enabled) => {
+                        settings.voice.voice_enabled = enabled;
+                    },
+                    Audio::ToggleMasterVoice(enabled) => {
+                        settings.voice.master_enabled = enabled;
+                    },
+                    Audio::AdjustVoiceVolume(volume) => {
+                        settings.voice.master_volume = volume.clamp(0.0, 1.0);
+                    },
+                    Audio::SetVoiceMuted(muted) => {
+                        settings.voice.muted = muted;
+                    },
                     Audio::ResetAudioSettings => {
                         let previous_sample_rate = settings.audio.sample_rate;
                         let previous_buffer_size = settings.audio.buffer_size;
@@ -399,8 +399,6 @@ impl SettingsChange {
                         audio.set_ambience_volume(settings.audio.ambience_volume.get_checked());
                         audio.set_sfx_volume(settings.audio.sfx_volume.get_checked());
                         audio.set_instrument_volume(settings.audio.instrument_volume.get_checked());
-                        audio.set_mob_volume(settings.audio.mob_volume.get_checked());
-                        audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
                         audio.set_music_spacing(settings.audio.music_spacing);
                         audio.set_num_sfx_channels(settings.audio.num_sfx_channels);
                     },
@@ -660,6 +658,18 @@ impl SettingsChange {
                     Graphics::ChangeRenderMode(new_render_mode) => {
                         change_render_mode(*new_render_mode, &mut global_state.window, settings);
                     },
+                    Graphics::ChangeLookMode(look_mode) => {
+                        settings.graphics.look_mode = look_mode;
+                        let lighting = match look_mode {
+                            LookMode::Classic => LightingMode::BlinnPhong,
+                            LookMode::Realistic => LightingMode::Ashikhmin,
+                        };
+                        let new_render_mode = RenderMode {
+                            lighting,
+                            ..settings.graphics.render_mode.clone()
+                        };
+                        change_render_mode(new_render_mode, &mut global_state.window, settings);
+                    },
                     Graphics::ChangeFullscreenMode(new_fullscreen_settings) => {
                         global_state
                             .window
@@ -758,6 +768,9 @@ impl SettingsChange {
                     },
                     Interface::ToggleTips(loading_tips) => {
                         settings.interface.loading_tips = loading_tips;
+                    },
+                    Interface::ToggleReduceMotion(reduce_motion) => {
+                        settings.interface.reduce_motion = reduce_motion;
                     },
                     Interface::ToggleBiomeChangePopups(toggle_biome_change_popups) => {
                         settings.interface.toggle_biome_change_popups = toggle_biome_change_popups;

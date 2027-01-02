@@ -58,6 +58,7 @@ gameinput-zoomlock = Camera Zoom Lock
 gameinput-cameraclamp = Camera Clamp
 gameinput-dance = Dance
 gameinput-select = Select Entity
+gameinput-classskill = Class Skill
 gameinput-acceptgroupinvite = Accept Group Invite
 gameinput-declinegroupinvite = Decline Group Invite
 gameinput-cyclecamera = Cycle Camera
@@ -99,3 +100,5 @@ gamepad-dpad_down = Down
 gamepad-dpad_left = Left
 gamepad-dpad_right = Right
 gamepad-unknown = Unknown
+
+gameinput-kingdom = Kingdom

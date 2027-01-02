@@ -178,8 +178,6 @@ fn main() {
     audio.set_sfx_volume(settings.audio.sfx_volume.get_checked());
     audio.set_instrument_volume(settings.audio.instrument_volume.get_checked());
     audio.set_ambience_volume(settings.audio.ambience_volume.get_checked());
-    audio.set_mob_volume(settings.audio.mob_volume.get_checked());
-    audio.set_sound_carry_distance(settings.audio.sound_carry_distance);
     audio.set_music_spacing(settings.audio.music_spacing);
 
     // Load the profile.
@@ -238,6 +236,17 @@ fn main() {
         veloren_voxygen::discord::Discord::Inactive
     };
 
+    let mods_result =
+        common::mods::load_mods(&common::mods::default_mods_dir(), &settings.mods);
+    for message in &mods_result.skipped {
+        warn!("{}", message);
+    }
+    info!(
+        "Loaded {} mod(s), skipped {}",
+        mods_result.mods.iter().filter(|m| m.status.is_loaded()).count(),
+        mods_result.skipped.len()
+    );
+
     let global_state = GlobalState {
         userdata_dir,
         config_dir,
@@ -261,6 +270,7 @@ fn main() {
         #[cfg(feature = "discord")]
         discord,
         args: args.clone(),
+        mod_tables: mods_result.tables,
         frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
     };
 

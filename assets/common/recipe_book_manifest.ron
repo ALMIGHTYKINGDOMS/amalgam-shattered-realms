@@ -3290,7 +3290,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -3353,7 +3352,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -3405,7 +3403,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -3445,7 +3442,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -3474,7 +3470,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -3494,7 +3489,6 @@
             craft_sprite: Some(CraftingBench),
             is_recycling: false,
         ),
-/// MODULAR WEAPONS/SWORDS/SECONDARY COMPONENTS
     "short_hilt": (
         output: ("common.items.modular.weapon.secondary.sword.short", 1),
         inputs: [
@@ -4451,7 +4445,6 @@
         era: Arcane,
         craft_sprite: Some(CraftingBench),
     ),
-    // >>> SURVIVAL_CROPS_FOOD
     "survival_hearthwake_reach_coastal_barley_soup": (
         output: ("common.items.survival.hearthwake_reach.coastal_barley_soup", 1),
         inputs: [
@@ -5238,5 +5231,40 @@
         era: Stone,
         craft_sprite: Some(CraftingBench),
     ),
-    // <<< SURVIVAL_CROPS_FOOD
+    "velorite_feet": (
+        output: ("common.items.armor.mail.velorite.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "velorite_hands": (
+        output: ("common.items.armor.mail.velorite.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.velorite"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_feet": (
+        output: ("common.items.armor.mail.lodestone.foot", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
+    "lodestone_hands": (
+        output: ("common.items.armor.mail.lodestone.hand", 1),
+        inputs: [
+            (Item("common.items.mineral.ingot.lodestone"), 3, false),
+            (Item("common.items.crafting_ing.cloth.wool"), 3, false),
+        ],
+        era: Steel,
+        craft_sprite: Some(Anvil),
+    ),
 }

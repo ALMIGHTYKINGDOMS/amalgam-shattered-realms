@@ -143,12 +143,18 @@ pub fn block_placement_for_item(item_id: &str) -> Option<Block> {
     block_by_item_id(item_id).map(block_from_def)
 }
 
+/// Library block id for a placed overworld library block.
+pub fn id_for_block(block: Block) -> Option<&'static str> {
+    runtime_for(block).map(|runtime| runtime.id)
+}
+
 fn color_key(rgb: (u8, u8, u8)) -> u32 {
     (u32::from(rgb.0) << 16) | (u32::from(rgb.1) << 8) | u32::from(rgb.2)
 }
 
 #[derive(Clone, Copy)]
 struct LibraryRuntime {
+    id: &'static str,
     item_id: &'static str,
     glows: bool,
     tool: ToolKind,
@@ -173,6 +179,7 @@ fn registry() -> &'static hashbrown::HashMap<u32, LibraryRuntime> {
             map.insert(
                 color_key(color),
                 LibraryRuntime {
+                    id: def.id.as_str(),
                     item_id,
                     glows: def.glows,
                     tool: parse_tool(&def.tool),

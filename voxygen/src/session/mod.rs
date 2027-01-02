@@ -368,6 +368,9 @@ impl SessionState {
                     let mut seam_completed = None;
 
                     for inv_event in inv_events {
+                        if matches!(inv_event, InventoryUpdateEvent::Craft) {
+                            self.hud.notify_craft_result(true, "Crafted");
+                        }
                         if matches!(inv_event, InventoryUpdateEvent::Craft)
                             && let Some((pos, _)) = seam_fx
                         {
@@ -479,6 +482,7 @@ impl SessionState {
                         .update(event);
                 },
                 client::Event::KingdomUpdate(view) => self.hud.set_kingdom_state(view),
+                client::Event::QuestUpdate(view) => self.hud.set_quest_state(view),
                 client::Event::VoiceState {
                     from,
                     from_name,
@@ -2555,6 +2559,9 @@ impl PlayState for SessionState {
                                 craft_sprite,
                                 amount,
                             );
+                        } else {
+                            self.hud
+                                .notify_craft_result(false, "Cannot craft: missing ingredients");
                         }
                     },
 
@@ -2692,6 +2699,9 @@ impl PlayState for SessionState {
                     },
                     HudEvent::KingdomAction(action) => {
                         self.client.borrow_mut().send_kingdom_action(action);
+                    },
+                    HudEvent::QuestAction(action) => {
+                        self.client.borrow_mut().send_quest_action(action);
                     },
                     HudEvent::StorageAction { pos, action } => {
                         self.client.borrow_mut().storage_action(pos, action);

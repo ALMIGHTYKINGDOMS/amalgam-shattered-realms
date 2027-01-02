@@ -1,10 +1,11 @@
 use crate::{
     ai::Action,
-    data::{Reports, Sentiments, quest::Quest},
+    data::{Reports, Sentiments, household::HouseholdId, quest::Quest},
     generate::name,
 };
 pub use common::rtsim::{ActorId, Profession};
 use common::{
+    living::{MemoryLine, Mood, RoutineState, Sex, Storehouse},
     character::CharacterId,
     comp::{self, agent::FlightMode, item::ItemDef},
     grid::Grid,
@@ -287,6 +288,35 @@ pub struct Npc {
     #[serde(default)]
     pub job: Option<Job>,
 
+    // Living-world state. Every field has a default so older saves load.
+    #[serde(default)]
+    pub age_days: u32,
+    #[serde(default)]
+    pub sex: Sex,
+    #[serde(default)]
+    pub household: Option<HouseholdId>,
+    #[serde(default)]
+    pub spouse: Option<ActorId>,
+    #[serde(default)]
+    pub children: Vec<ActorId>,
+    #[serde(default)]
+    pub parents: Vec<ActorId>,
+    /// Occupation id matching a job in `assets/common/living_world/npc_life.ron`.
+    #[serde(default)]
+    pub job_id: String,
+    #[serde(default)]
+    pub workplace: Option<Vec3<f32>>,
+    #[serde(default)]
+    pub coins: u32,
+    #[serde(default)]
+    pub storehouse: Storehouse,
+    #[serde(default)]
+    pub mood: Mood,
+    #[serde(default)]
+    pub memory: Vec<MemoryLine>,
+    #[serde(default)]
+    pub routine: RoutineState,
+
     #[serde(skip)]
     pub controller: Controller,
     #[serde(skip)]
@@ -368,6 +398,19 @@ impl Clone for Actor {
                     personality: npc.personality,
                     sentiments: npc.sentiments.clone(),
                     job: npc.job.clone(),
+                    age_days: npc.age_days,
+                    sex: npc.sex,
+                    household: npc.household,
+                    spouse: npc.spouse,
+                    children: npc.children.clone(),
+                    parents: npc.parents.clone(),
+                    job_id: npc.job_id.clone(),
+                    workplace: npc.workplace,
+                    coins: npc.coins,
+                    storehouse: npc.storehouse.clone(),
+                    mood: npc.mood,
+                    memory: npc.memory.clone(),
+                    routine: npc.routine,
                     controller: Default::default(),
                     inbox: Default::default(),
                     brain: Default::default(),
@@ -393,18 +436,61 @@ impl Clone for Actor {
     }
 }
 
+/// Default living-world job id for a role. Existing rtsim professions map onto
+/// the closest job in `npc_life.ron`.
+pub fn default_job_id_for_role(role: &Role) -> &'static str {
+    match role {
+        Role::Civilised(Some(Profession::Farmer)) => "farmer",
+        Role::Civilised(Some(Profession::Merchant)) => "trader",
+        Role::Civilised(Some(Profession::Blacksmith)) => "smith",
+        Role::Civilised(Some(Profession::Guard)) => "guard",
+        Role::Civilised(Some(Profession::Captain)) => "trader",
+        Role::Civilised(Some(Profession::Chef)) => "trader",
+        Role::Civilised(Some(Profession::Alchemist)) => "trader",
+        Role::Civilised(Some(Profession::Herbalist)) => "farmer",
+        Role::Civilised(Some(Profession::Hunter)) => "guard",
+        Role::Civilised(Some(Profession::Adventurer(_))) => "guard",
+        Role::Civilised(Some(Profession::Pirate(_))) => "trader",
+        Role::Civilised(Some(Profession::Cultist)) => "trader",
+        Role::Civilised(None) => "farmer",
+        Role::Wild | Role::Monster | Role::Vehicle => "",
+    }
+}
+
 impl Actor {
     pub const PERM_ENTITY_CONFIG: u32 = 1;
     const PERM_NAME: u32 = 0;
     const PERM_TIME: u32 = 2;
 
     pub fn new_npc(seed: u32, wpos: Vec3<f32>, body: comp::Body, role: Role) -> Self {
+        let job_id = default_job_id_for_role(&role).to_string();
+        let is_civilised = matches!(&role, Role::Civilised(_));
+        let age_days = if is_civilised {
+            24 * common::living::DAYS_PER_YEAR
+                + (seed % 20) * common::living::DAYS_PER_YEAR
+        } else {
+            0
+        };
+        let sex = if seed % 2 == 0 { Sex::Female } else { Sex::Male };
         Self {
             kind: ActorKind::Npc(Npc {
                 personality: Default::default(),
                 sentiments: Default::default(),
                 job: None,
                 known_reports: Default::default(),
+                age_days,
+                sex,
+                household: None,
+                spouse: None,
+                children: Vec::new(),
+                parents: Vec::new(),
+                job_id,
+                workplace: None,
+                coins: if is_civilised { 20 + seed % 80 } else { 0 },
+                storehouse: Default::default(),
+                mood: Default::default(),
+                memory: Vec::new(),
+                routine: Default::default(),
                 controller: Default::default(),
                 inbox: Default::default(),
                 brain: None,

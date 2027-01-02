@@ -163,6 +163,8 @@ fn do_command(
         ServerChatCommand::Buff => handle_buff,
         ServerChatCommand::Build => handle_build,
         ServerChatCommand::Campfire => handle_spawn_campfire,
+        ServerChatCommand::Class => handle_class,
+        ServerChatCommand::ClassPoint => handle_class_point,
         ServerChatCommand::ClearPersistedTerrain => handle_clear_persisted_terrain,
         ServerChatCommand::DeathEffect => handle_death_effect,
         ServerChatCommand::DebugColumn => handle_debug_column,
@@ -4652,6 +4654,345 @@ fn handle_kingdom(
             broadcast_kingdoms(server);
             Ok(())
         },
+        "pay" => {
+            let district_id: u32 = args
+                .get(1)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom pay <district_id> <coins>".to_string()))?;
+            let coins: u64 = args
+                .get(2)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom pay <district_id> <coins>".to_string()))?;
+            let noble = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::kingdom::KingdomManager>()
+                .pay_noble(uuid, district_id, coins)
+                .map_err(crate::kingdom::claim_error_message)?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!("Paid {coins} coins to {}. Noble purse: {} coins.", noble.name, noble.coins)),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "guild" => {
+            let trade = args
+                .get(1)
+                .and_then(|value| match value.as_str() {
+                    "smiths" => Some(common::nobility::GuildTrade::Smiths),
+                    "farmers" => Some(common::nobility::GuildTrade::Farmers),
+                    "merchants" => Some(common::nobility::GuildTrade::Merchants),
+                    _ => None,
+                })
+                .ok_or_else(|| Content::Plain("Usage: /kingdom guild <smiths|farmers|merchants> <master name>".to_string()))?;
+            let name = args[2..].join(" ");
+            let guild = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::kingdom::KingdomManager>()
+                .invite_guild(uuid, trade, &name)
+                .map_err(crate::kingdom::claim_error_message)?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!("Invited {} as master of the {}.", guild.master_name, guild.trade.label())),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "pact" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("");
+            let target_id = args
+                .get(2)
+                .and_then(|value| value.parse::<common::uuid::Uuid>().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom pact <sign|break> <id>".to_string()))?;
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            match action {
+                "sign" => {
+                    let pact = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .sign_trade_pact(uuid, target_id, day)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Signed trade pact with {}. Toll: {} coins.", pact.kingdom_b_name, pact.toll_coins)),
+                    );
+                }
+                "break" => {
+                    let pact = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .cancel_trade_pact(uuid, target_id)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Broke trade pact with {}.", pact.kingdom_b_name)),
+                    );
+                }
+                _ => return Err(Content::Plain("Usage: /kingdom pact <sign|break> <id>".to_string())),
+            }
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "festival" => {
+            let district_id: u32 = args
+                .get(1)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom festival <district_id>".to_string()))?;
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            let report = {
+                let mut kingdoms =
+                    server.state.ecs_mut().write_resource::<crate::kingdom::KingdomManager>();
+                let report = kingdoms
+                    .hold_noble_festival(uuid, district_id, day)
+                    .map_err(crate::kingdom::claim_error_message)?;
+                kingdoms.queue_world_structures(day);
+                report
+            };
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!("Festival called in district {district_id}: {} coins, +{}% market.", report.cost_coins, report.boost)),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "retinue" => {
+            let district_id: u32 = args
+                .get(1)
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom retinue <district_id>".to_string()))?;
+            let view = server
+                .state
+                .ecs()
+                .read_resource::<crate::kingdom::KingdomManager>()
+                .view_for(uuid)
+                .ok_or_else(|| Content::localized("command-kingdom-error-no_kingdom"))?;
+            let district = view
+                .districts
+                .iter()
+                .find(|district| district.district_id == district_id)
+                .ok_or_else(|| crate::kingdom::claim_error_message(common::kingdom::ClaimError::UnknownDistrict))?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!("Retinue of {}: {} guards ({} total). Castle at {:?}.", district.owner_name, district.retinue_size, district.retinue_size, district.castle_pos)),
+            );
+            Ok(())
+        },
+        "jail" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("list");
+            if action == "list" {
+                let view = server
+                    .state
+                    .ecs()
+                    .read_resource::<crate::kingdom::KingdomManager>()
+                    .view_for(uuid)
+                    .ok_or_else(|| Content::localized("command-kingdom-error-no_kingdom"))?;
+                let text = view
+                    .jails
+                    .iter()
+                    .map(|jail| format!("{} ({:?}, {} days, {} coins)", jail.id, jail.crime, jail.days_remaining, jail.fine_coins))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                send_kingdom_info(server, target, Content::Plain(if text.is_empty() { "No prisoners.".to_string() } else { text }));
+                return Ok(());
+            }
+            if action == "noble" {
+                let district_id: u32 = args
+                    .get(2)
+                    .and_then(|value| value.parse().ok())
+                    .ok_or_else(|| Content::Plain("Usage: /kingdom jail noble <district_id> [days]".to_string()))?;
+                let days: u32 = args
+                    .get(3)
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(3);
+                let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+                let term = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::kingdom::KingdomManager>()
+                    .jail_noble(uuid, district_id, days, day)
+                    .map_err(crate::kingdom::claim_error_message)?;
+                send_kingdom_info(
+                    server,
+                    target,
+                    Content::Plain(format!("Noble {} jailed for {} days (term {}).", term.offender_name, term.days_remaining, term.id)),
+                );
+                broadcast_kingdoms(server);
+                return Ok(());
+            }
+            let jail_id = args
+                .get(2)
+                .and_then(|value| value.parse::<common::uuid::Uuid>().ok())
+                .ok_or_else(|| Content::Plain("Usage: /kingdom jail <list|fine|release|noble> <jail_id>".to_string()))?;
+            let decision = match action {
+                "fine" => common::nobility::CourtDecision::Fine,
+                "release" => common::nobility::CourtDecision::Release,
+                _ => return Err(Content::Plain("Usage: /kingdom jail <list|fine|release> <jail_id>".to_string())),
+            };
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            let report = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::kingdom::KingdomManager>()
+                .hold_court(uuid, jail_id, decision, day)
+                .map_err(crate::kingdom::claim_error_message)?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!("Prisoner {}: fine paid {} coins.", if matches!(decision, common::nobility::CourtDecision::Fine) { "fined and released" } else { "released" }, report.fine_paid)),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
+        "feud" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("list");
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            match action {
+                "declare" => {
+                    let district_a: u32 = args
+                        .get(2)
+                        .and_then(|value| value.parse().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud declare <district_a> <district_b>".to_string()))?;
+                    let district_b: u32 = args
+                        .get(3)
+                        .and_then(|value| value.parse().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud declare <district_a> <district_b>".to_string()))?;
+                    let feud = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .declare_district_feud(uuid, district_a, district_b, day)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Feud declared between districts {} and {} (id {}). Ends day {} unless peace or festival.", feud.district_a, feud.district_b, feud.id, feud.ends_day)),
+                    );
+                }
+                "peace" => {
+                    let feud_id = args
+                        .get(2)
+                        .and_then(|value| value.parse::<common::uuid::Uuid>().ok())
+                        .ok_or_else(|| Content::Plain("Usage: /kingdom feud peace <feud_id>".to_string()))?;
+                    let report = server
+                        .state
+                        .ecs_mut()
+                        .write_resource::<crate::kingdom::KingdomManager>()
+                        .pay_feud_peace(uuid, feud_id, day)
+                        .map_err(crate::kingdom::claim_error_message)?;
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain(format!("Paid {} coins for peace between districts {} and {}.", report.cost_coins, report.feud.district_a, report.feud.district_b)),
+                    );
+                }
+                _ => {
+                    send_kingdom_info(
+                        server,
+                        target,
+                        Content::Plain("Usage: /kingdom feud declare <district_a> <district_b> | /kingdom feud peace <feud_id>".to_string()),
+                    );
+                }
+            }
+            broadcast_kingdoms(server);
+            Ok(())
+        }
+        "crime" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("");
+            let kind = match action {
+                "steal" => common::nobility::CrimeKind::Theft,
+                "assault" => common::nobility::CrimeKind::Assault,
+                "corrupt" => common::nobility::CrimeKind::Theft,
+                _ => return Err(Content::Plain("Usage: /kingdom crime <steal|assault|corrupt>".to_string())),
+            };
+            let player_pos = server
+                .state
+                .ecs()
+                .read_storage::<common::comp::Pos>()
+                .get(target)
+                .map(|pos| pos.0)
+                .ok_or_else(|| Content::localized("command-kingdom-error-no_kingdom"))?;
+            let (npc_entity, npc_pos) = {
+                let positions = server.state.ecs().read_storage::<common::comp::Pos>();
+                let store = server.state.ecs().read_resource::<crate::sys::villagers::VillagerStore>();
+                store
+                    .live_entities()
+                    .into_iter()
+                    .filter_map(|entity| {
+                        let pos = positions.get(entity)?.0;
+                        let near = pos.distance_squared(player_pos) <= 64.0;
+                        near.then_some((entity, pos))
+                    })
+                    .min_by(|(_, a), (_, b)| {
+                        a.distance_squared(player_pos)
+                            .total_cmp(&b.distance_squared(player_pos))
+                    })
+                    .ok_or_else(|| Content::Plain("Stand near an overworld NPC first.".to_string()))?
+            };
+            let day = (server.state.ecs().read_resource::<common::resources::TimeOfDay>().0 / 86400.0) as u64;
+            if action == "corrupt" {
+                let crime = server
+                    .state
+                    .ecs_mut()
+                    .write_resource::<crate::kingdom::KingdomManager>()
+                    .corrupt_district(npc_pos, day)
+                    .ok_or_else(|| Content::Plain("No kingdom district at that NPC.".to_string()))?;
+                send_kingdom_info(
+                    server,
+                    target,
+                    Content::Plain(format!("Corrupted the local noble. District crime is now {crime}.")),
+                );
+                broadcast_kingdoms(server);
+                return Ok(());
+            }
+            if action == "assault" {
+                let time = *server.state.ecs().read_resource::<common::resources::Time>();
+                if let Some(mut health) = server
+                    .state
+                    .ecs_mut()
+                    .write_storage::<common::comp::Health>()
+                    .get_mut(npc_entity)
+                {
+                    health.change_by(common::comp::HealthChange {
+                        amount: -8.0,
+                        by: None,
+                        cause: Some(common::combat::DamageSource::Other),
+                        time,
+                        precise: false,
+                        instance: 0,
+                    });
+                }
+            }
+            let report = server
+                .state
+                .ecs_mut()
+                .write_resource::<crate::kingdom::KingdomManager>()
+                .report_overworld_crime(npc_pos, kind, &alias, Some(uuid), day)
+                .ok_or_else(|| Content::Plain("No kingdom district at that NPC.".to_string()))?;
+            send_kingdom_info(
+                server,
+                target,
+                Content::Plain(format!(
+                    "{:?} reported in district {}: crime now {}, guard sent: {}, jail: {}.",
+                    report.kind,
+                    report.district_id,
+                    report.crime_after,
+                    report.guards_sent,
+                    report.jail_id.is_some()
+                )),
+            );
+            broadcast_kingdoms(server);
+            Ok(())
+        },
         _ => Err(Content::localized("command-kingdom-hint")),
     }
 }
@@ -5220,6 +5561,125 @@ fn handle_skill_point(
     } else {
         Err(action.help_content())
     }
+}
+
+fn handle_class(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(path_id) = parse_cmd_args!(args, String) else {
+        return Err(action.help_content());
+    };
+    let Some(def) = common::class_path::path_def(&path_id) else {
+        return Err(Content::Plain(format!(
+            "Unknown class path '{path_id}'. Choose: warrior, ranger, mage, rogue."
+        )));
+    };
+
+    let existing = server
+        .state
+        .ecs()
+        .read_storage::<comp::ClassPath>()
+        .get(target)
+        .and_then(|c| c.path.clone());
+
+    if existing.is_some()
+        && existing.as_deref() != Some(def.id.as_str())
+        && !near_class_shrine(server, target)
+    {
+        return Err(Content::Plain(
+            "You already picked a path. Find a class shrine (magical seal) to change it.".into(),
+        ));
+    }
+
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    if let Some(mut class_path) = class_paths.get_mut(target) {
+        *class_path = comp::ClassPath::new(def.id.clone());
+    } else {
+        class_paths
+            .insert(target, comp::ClassPath::new(def.id.clone()))
+            .map_err(|_| Content::Plain("Could not set class path on that entity".into()))?;
+    }
+    drop(class_paths);
+
+    let active = def
+        .first_active()
+        .map(|s| format!(" Active skill on Z: {}.", s.name))
+        .unwrap_or_default();
+    let msg = Content::Plain(format!(
+        "Class path set to {} ({}) with {} skill rows, {} starter class points and opening passives unlocked.{}",
+        def.name,
+        def.id,
+        def.skills.len(),
+        common::class_path::STARTER_POINTS,
+        active
+    ));
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg.clone()));
+    if client != target {
+        server.notify_client(target, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    }
+    Ok(())
+}
+
+fn handle_class_point(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let amount = parse_cmd_args!(args, u32).unwrap_or(1);
+    let ecs = server.state.ecs_mut();
+    let mut class_paths = ecs.write_storage::<comp::ClassPath>();
+    let Some(mut class_path) = class_paths.get_mut(target) else {
+        return Err(Content::Plain("Entity has no class path component".into()));
+    };
+    class_path.points = class_path.points.saturating_add(amount);
+    let msg = Content::Plain(format!(
+        "Class points: {} (+{}). Use U to open the class skill tree.",
+        class_path.points, amount
+    ));
+    drop(class_paths);
+    let _ = action;
+    server.notify_client(client, ServerGeneral::server_msg(ChatType::CommandInfo, msg));
+    Ok(())
+}
+
+/// True if a class shrine sprite (magical seal) is close to the entity.
+fn near_class_shrine(server: &Server, entity: EcsEntity) -> bool {
+    let Some(pos) = server
+        .state
+        .ecs()
+        .read_storage::<comp::Pos>()
+        .get(entity)
+        .map(|p| p.0)
+    else {
+        return false;
+    };
+    let center = pos.map(|v| v.floor() as i32);
+    let terrain = server
+        .state
+        .ecs()
+        .read_resource::<common::terrain::TerrainGrid>();
+    for dx in -8..=8 {
+        for dz in -8..=8 {
+            for dy in -3..=4 {
+                if terrain
+                    .get(center + Vec3::new(dx, dy, dz))
+                    .ok()
+                    .and_then(|b| b.get_sprite())
+                    == Some(SpriteKind::MagicalSeal)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn parse_skill_tree(skill_tree: &str) -> CmdResult<comp::skillset::SkillGroupKind> {

@@ -508,6 +508,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -3698,6 +3699,7 @@ make_vox_spec!(
          body: _,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {
@@ -4833,6 +4835,7 @@ make_vox_spec!(
          body,
          item_key: _,
          extra,
+         overworld_art: _,
      },
      spec| {
         const DEFAULT_LOADOUT: super::cache::CharacterCacheKey = super::cache::CharacterCacheKey {

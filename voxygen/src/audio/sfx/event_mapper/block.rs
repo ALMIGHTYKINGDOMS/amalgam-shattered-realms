@@ -2,7 +2,7 @@
 /// chunk range of the player and emits ambient sfx
 use crate::{
     AudioFrontend,
-    audio::sfx::{SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
+    audio::sfx::{SFX_DIST_LIMIT_SQR, SfxEvent, SfxTag, SfxTriggerItem, SfxTriggers},
     scene::{Camera, FigureMgr, Terrain, terrain::BlocksOfInterest},
 };
 
@@ -216,7 +216,6 @@ impl EventMapper for BlockEventMapper {
                             let internal_state = self.history.entry(block_pos).or_default();
 
                             let cam_pos = camera.get_pos_with_focus();
-        let carry_distance_sq = audio.get_sound_carry_distance().powi(2);
 
                             let block_pos = block_pos.map(|x| x as f32);
 
@@ -233,7 +232,7 @@ impl EventMapper for BlockEventMapper {
                                     _ => SfxTag::Blocksound,
                                 };
                                 // If the camera is within SFX distance
-                                if (block_pos.distance_squared(cam_pos)) < carry_distance_sq {
+                                if (block_pos.distance_squared(cam_pos)) < SFX_DIST_LIMIT_SQR {
                                     let sfx_trigger_item = triggers.0.get_key_value(&sounds.sfx);
                                     audio.emit_sfx(
                                         sfx_trigger_item,

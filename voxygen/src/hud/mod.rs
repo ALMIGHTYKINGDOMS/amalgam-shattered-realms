@@ -2,6 +2,10 @@
 mod animation;
 mod bag;
 mod inventory_tabs;
+mod recipe_browser;
+mod motion;
+mod toast;
+mod ui_icons;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -18,6 +22,7 @@ mod esc_menu;
 mod group;
 mod hotbar;
 mod kingdom_panel;
+mod quest_log;
 mod storage;
 mod survival;
 mod fishing_smithing;
@@ -69,6 +74,7 @@ use group::Group;
 use img_ids::Imgs;
 use item_imgs::ItemImgs;
 use kingdom_panel::KingdomPanel;
+use quest_log::{QuestLogPanel, QuestTracker};
 use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
@@ -78,6 +84,8 @@ use loot_scroller::LootScroller;
 use map::Map;
 use minimap::{MiniMap, VoxelMinimap};
 use popup::Popup;
+use motion::{PanelMotion, with_alpha};
+use toast::{ToastKind, ToastQueue};
 use prompt_dialog::PromptDialog;
 use quest::Quest;
 use race_choice::RaceChoice;
@@ -335,6 +343,8 @@ widget_ids! {
         map,
         world_map,
         popup,
+        toast_bg,
+        toast_text,
         minimap,
         prompt_dialog,
         race_choice,
@@ -348,6 +358,8 @@ widget_ids! {
         quest,
         diary,
         kingdom_panel,
+        quest_log_panel,
+        quest_tracker,
         mods_panel,
         storage_panel,
         storage_look,
@@ -841,6 +853,7 @@ pub enum Event {
     Dialogue(EcsEntity, rtsim::Dialogue),
     SetBattleMode(BattleMode),
     KingdomAction(common::kingdom::KingdomAction),
+    QuestAction(common::quest::QuestAction),
     StorageAction {
         pos: Vec3<i32>,
         action: common::player_storage::StorageAction,
@@ -1028,6 +1041,7 @@ pub struct Show {
     social: bool,
     diary: bool,
     kingdom: bool,
+    quest_log: bool,
     storage: bool,
     survival_cooking: bool,
     mods: bool,
@@ -1056,6 +1070,8 @@ pub struct Show {
     camera_clamp: bool,
     prompt_dialog: Option<PromptDialogSettings>,
     trade_amount_input_key: Option<TradeAmountInput>,
+    // Recipe keys pinned in the inventory recipe browser (max 8).
+    recipe_pins: Vec<String>,
     // A stack of open menus; the menu in focus should be on top
     focus: Vec<WindowId>,
 }
@@ -1078,6 +1094,7 @@ impl Show {
             social: false,
             diary: false,
             kingdom: false,
+            quest_log: false,
             storage: false,
             survival_cooking: false,
             mods: false,
@@ -1106,6 +1123,7 @@ impl Show {
             camera_clamp: false,
             prompt_dialog: None,
             trade_amount_input_key: None,
+            recipe_pins: Vec::new(),
             focus: Vec::new(),
         }
     }
@@ -1284,6 +1302,38 @@ impl Show {
 
     fn toggle_kingdom(&mut self) { self.kingdom(!self.kingdom) }
 
+    pub fn open_quest_log(&mut self) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.quest_log = true;
+            self.want_grab = false;
+        }
+    }
+
+    fn quest_log(&mut self, open: bool) {
+        if !self.esc_menu {
+            self.social = false;
+            self.quest = false;
+            self.crafting = false;
+            self.crafting_fields.salvage = false;
+            self.set_bag_state(false);
+            self.map = false;
+            self.diary = false;
+            self.kingdom = false;
+            self.quest_log = open;
+            self.want_grab = !self.any_window_requires_cursor();
+        }
+    }
+
+    fn toggle_quest_log(&mut self) { self.quest_log(!self.quest_log) }
+
     fn mods(&mut self, open: bool) {
         if !self.esc_menu {
             self.social = false;
@@ -1347,6 +1397,7 @@ impl Show {
             || self.crafting
             || self.diary
             || self.kingdom
+            || self.quest_log
             || self.storage
             || self.survival_cooking
             || self.mods
@@ -1371,6 +1422,7 @@ impl Show {
             self.quest = false;
             self.diary = false;
             self.kingdom = false;
+            self.quest_log = false;
             self.storage = false;
             self.mods = false;
             self.emote_wheel = false;
@@ -1539,6 +1591,9 @@ pub struct Hud {
     new_loot_messages: VecDeque<LootMessage>,
     new_messages: VecDeque<comp::ChatMsg>,
     new_notifications: VecDeque<UserNotification>,
+    bag_motion: PanelMotion,
+    settings_motion: PanelMotion,
+    toast_queue: ToastQueue,
     speech_bubbles: HashMap<Uid, comp::SpeechBubble>,
     content_bubbles: Vec<(Vec3<f32>, comp::SpeechBubble)>,
     pub persisted_state: Rc<RefCell<PersistedHudState>>,
@@ -1572,6 +1627,7 @@ pub struct Hud {
     outfit_choice_selected: usize,
     class_tree_pending: Vec<ClassTreeKey>,
     kingdom_view: Option<common::kingdom::KingdomView>,
+    quest_view: Option<Box<common::quest::QuestView>>,
     storage_view: Option<common::player_storage::StorageView>,
     storage_look: Option<common::player_storage::StorageInfo>,
     survival_view: common::survival::SurvivalSnapshot,
@@ -1582,6 +1638,8 @@ pub struct Hud {
     comm_channel: CommChannel,
     local_talking: bool,
     voice_speakers: HashMap<Uid, (String, Instant, f32)>,
+    /// True after the player opens a realm portal link in this session.
+    realm_portal_linked: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -1684,6 +1742,9 @@ impl Hud {
             new_loot_messages: VecDeque::new(),
             new_messages: VecDeque::new(),
             new_notifications: VecDeque::new(),
+            bag_motion: PanelMotion::new(),
+            settings_motion: PanelMotion::new(),
+            toast_queue: ToastQueue::new(),
             persisted_state,
             speech_bubbles: HashMap::new(),
             content_bubbles: Vec::new(),
@@ -1721,6 +1782,7 @@ impl Hud {
             outfit_choice_selected: 0,
             class_tree_pending: Vec::new(),
             kingdom_view: None,
+            quest_view: None,
             storage_view: None,
             storage_look: None,
             survival_view: common::survival::SurvivalSnapshot::default(),
@@ -1731,6 +1793,7 @@ impl Hud {
             comm_channel: CommChannel::default(),
             local_talking: false,
             voice_speakers: HashMap::new(),
+            realm_portal_linked: false,
         }
     }
 
@@ -1786,7 +1849,23 @@ impl Hud {
         self.kingdom_view = view;
     }
 
-    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+    pub fn open_quest_log(&mut self) {
+        self.show.open_quest_log();
+        if self.show.quest_log {
+            self.events
+                .push(Event::QuestAction(common::quest::QuestAction::Request));
+        }
+    }
+
+    pub fn set_quest_state(&mut self, view: Box<common::quest::QuestView>) {
+        let has_reward = view.reward_popup.is_some();
+        self.quest_view = Some(view);
+        if has_reward {
+            self.open_quest_log();
+        }
+    }
+
+    fn load_mods_for_ui(prefs: &common::mods::ModPreferences) -> common::mods::ModLoadResult {
         let result = common::mods::load_mods(&common::mods::default_mods_dir(), prefs);
         for message in &result.skipped {
             tracing::warn!("{}", message);
@@ -1797,7 +1876,11 @@ impl Hud {
             tracing::info!("Mod hook {key} fired for UI build ({} UI elements loaded)", result.tables.ui.len());
             let _ = hook;
         }
-        self.mods_result = Some(result);
+        result
+    }
+
+    pub fn refresh_mods(&mut self, prefs: &common::mods::ModPreferences) {
+        self.mods_result = Some(Self::load_mods_for_ui(prefs));
     }
 
     pub fn close_storage(&mut self) {
@@ -1844,6 +1927,26 @@ impl Hud {
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
         let mut events = core::mem::take(&mut self.events);
+        // Find a crafting station in reach for the recipe browser panel.
+        let nearby_craft_sprite = block_interactables
+            .iter()
+            .find_map(|(volume_pos, (block, interactions))| {
+                interactions
+                    .iter()
+                    .any(|i| matches!(i, BlockInteraction::Craft(_)))
+                    .then(|| block.get_sprite().map(|sprite| (*volume_pos, sprite)))
+                    .flatten()
+            });
+        let dt_secs = dt.as_secs_f32();
+        let reduce_motion = global_state.settings.interface.reduce_motion;
+        self.bag_motion
+            .update(dt_secs, self.show.bag, reduce_motion);
+        self.settings_motion.update(
+            dt_secs,
+            matches!(self.show.open_windows, Windows::Settings),
+            reduce_motion,
+        );
+        self.toast_queue.update(dt_secs);
         self.survival_view = client.survival_view().clone();
         self.survival_looked_bed = client.survival_looked_bed();
         self.survival_looked_pot = client.survival_looked_pot();
@@ -2213,6 +2316,31 @@ impl Hud {
                 .read_storage::<comp::Pos>()
                 .get(client.entity())
                 .map_or(Vec3::zero(), |pos| pos.0);
+            // Tracked quest marker on the map, minimap and world view.
+            let quest_marker = self.quest_view.as_ref().and_then(|view| {
+                let target = view.tracker_target?;
+                let tracker = view.tracked.as_ref()?;
+                Some(
+                    common::map::Marker::at(Vec2::new(target[0] as f32, target[1] as f32))
+                        .with_id(("quest_tracker",))
+                        .with_kind(common::map::MarkerKind::BossStory)
+                        .with_label(common::comp::Content::Plain(format!(
+                            "Quest: {}",
+                            tracker.quest_name
+                        )))
+                        .with_quest_flag(true),
+                )
+            });
+            let clear_quest_marker = common::map::Marker::at(Vec2::zero())
+                .with_id(("quest_tracker",));
+            self.extra_markers
+                .retain(|em| !em.marker.is_same(&clear_quest_marker));
+            if let Some(marker) = quest_marker {
+                self.extra_markers.push(map::ExtraMarker {
+                    recv_pos: player_pos.xy(),
+                    marker,
+                });
+            }
             // SCT Output values are called hp_damage and floater.info.amount
             // Numbers are currently divided by 10 and rounded
             if global_state.settings.interface.sct {
@@ -3717,6 +3845,28 @@ impl Hud {
         )
         .set(self.ids.popup, ui_widgets);
 
+        // Craft and keybind toasts.
+        if let Some((toast, alpha)) = self.toast_queue.current() {
+            let text = toast.text.clone();
+            let text_color = match toast.kind {
+                ToastKind::CraftFail => Color::Rgba(1.0, 0.45, 0.4, alpha),
+                ToastKind::CraftSuccess | ToastKind::KeybindSaved => {
+                    Color::Rgba(0.93, 0.89, 0.74, alpha)
+                },
+            };
+            Image::new(self.imgs.button)
+                .w_h(360.0, 36.0)
+                .mid_top_with_margin_on(ui_widgets.window, 78.0)
+                .color(Some(with_alpha(UI_MAIN, alpha)))
+                .set(self.ids.toast_bg, ui_widgets);
+            Text::new(&text)
+                .mid_top_with_margin_on(self.ids.toast_bg, 8.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(15))
+                .color(text_color)
+                .set(self.ids.toast_text, ui_widgets);
+        }
+
         if let Some(prompt_dialog_settings) = &self.show.prompt_dialog {
             // Prompt Dialog
             match PromptDialog::new(
@@ -4069,7 +4219,7 @@ impl Hud {
         drop(persisted_state);
 
         // Bag contents
-        if self.show.bag
+        if (self.show.bag || self.bag_motion.is_visible())
             && let (
                 Some(player_stats),
                 Some(skill_set),
@@ -4110,6 +4260,9 @@ impl Hud {
                 &rbm,
                 poise,
                 &self.menu_events,
+                nearby_craft_sprite,
+                self.bag_motion.alpha(),
+                self.bag_motion.slide_y(),
             )
             .set(self.ids.bag, ui_widgets)
             {
@@ -4184,7 +4337,9 @@ impl Hud {
                             HubAction::OpenMods => {
                                 self.show.toggle_mods();
                                 if self.show.mods {
-                                    self.refresh_mods(&global_state.settings.mods);
+                                    self.mods_result = Some(Self::load_mods_for_ui(
+                                        &global_state.settings.mods,
+                                    ));
                                 }
                             },
                             HubAction::OpenSettings => {
@@ -4231,6 +4386,19 @@ impl Hud {
                                 self.show.toggle_map();
                             },
                         }
+                    },
+                    bag::BagEvent::CraftRecipe {
+                        recipe_key,
+                        craft_sprite,
+                    } => {
+                        events.push(Event::CraftRecipe {
+                            recipe_name: recipe_key,
+                            craft_sprite: craft_sprite.or(self.show.crafting_fields.craft_sprite),
+                            amount: 1,
+                        });
+                    },
+                    bag::BagEvent::TogglePinRecipe(key) => {
+                        recipe_browser::toggle_pin(&mut self.show.recipe_pins, &key);
                     },
                 }
             }
@@ -4397,7 +4565,7 @@ impl Hud {
         }
 
         // Settings
-        if let Windows::Settings = self.show.open_windows {
+        if matches!(self.show.open_windows, Windows::Settings) || self.settings_motion.is_visible() {
             for event in SettingsWindow::new(
                 global_state,
                 &self.show,
@@ -4406,6 +4574,8 @@ impl Hud {
                 i18n,
                 client.server_view_distance_limit(),
                 fps as f32,
+                self.settings_motion.alpha(),
+                self.settings_motion.slide_y(),
             )
             .set(self.ids.settings_window, ui_widgets)
             {
@@ -4421,6 +4591,8 @@ impl Hud {
                         global_state
                             .settings
                             .save_to_file_warn(&global_state.config_dir);
+                        self.toast_queue
+                            .push(ToastKind::KeybindSaved, "Keybinds saved");
 
                         self.show.settings(false)
                     },
@@ -4722,6 +4894,50 @@ impl Hud {
             }
         }
 
+        // Quest tracker HUD
+        QuestTracker::new(
+            &self.fonts,
+            self.quest_view.as_deref(),
+            client
+                .state()
+                .ecs()
+                .read_storage::<comp::Pos>()
+                .get(client.entity())
+                .map_or(Vec3::zero(), |pos| pos.0),
+        )
+        .set(self.ids.quest_tracker, ui_widgets);
+
+        // Quest log panel
+        if self.show.quest_log {
+            for event in QuestLogPanel::new(&self.imgs, &self.fonts, self.quest_view.as_deref())
+                .set(self.ids.quest_log_panel, ui_widgets)
+            {
+                match event {
+                    quest_log::Event::Close => self.show.quest_log(false),
+                    quest_log::Event::Accept { quest_id, giver } => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::Accept {
+                            quest_id,
+                            giver,
+                        }))
+                    },
+                    quest_log::Event::TurnIn { quest_id, giver } => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::TurnIn {
+                            quest_id,
+                            giver,
+                        }))
+                    },
+                    quest_log::Event::Track(quest_id) => {
+                        events.push(Event::QuestAction(common::quest::QuestAction::Track {
+                            quest_id,
+                        }))
+                    },
+                    quest_log::Event::AcknowledgeReward => events.push(Event::QuestAction(
+                        common::quest::QuestAction::AcknowledgeReward,
+                    )),
+                }
+            }
+        }
+
         // Kingdom panel
         if self.show.kingdom {
             for event in KingdomPanel::new(
@@ -4749,12 +4965,16 @@ impl Hud {
                     kingdom_panel::Event::RallyArmy => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::RallyArmy,
                     )),
-                    kingdom_panel::Event::OfferTradePact(target) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::OfferTradePact(target),
-                    )),
-                    kingdom_panel::Event::AcceptTradePact(offer) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::AcceptTradePact(offer),
-                    )),
+                    kingdom_panel::Event::OfferTradePact(target) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::OfferTradePact(target),
+                        ));
+                    },
+                    kingdom_panel::Event::AcceptTradePact(pact) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::AcceptTradePact(pact),
+                        ));
+                    },
                     kingdom_panel::Event::SetHeir(heir) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::SetHeir(heir),
                     )),
@@ -4764,42 +4984,101 @@ impl Hud {
                     kingdom_panel::Event::SetTaxRate(rate) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::SetTaxRate(rate),
                     )),
-                    kingdom_panel::Event::DeliverContract(contract) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::DeliverContract(contract),
-                    )),
-                    kingdom_panel::Event::FoundKingdom(name) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::FoundKingdom(name),
-                    )),
-                    kingdom_panel::Event::UpgradeBuilding(kind) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::UpgradeBuilding(kind),
-                    )),
+                    kingdom_panel::Event::DeliverContract(contract) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::DeliverContract(contract),
+                        ));
+                    },
+                    kingdom_panel::Event::FoundKingdom(name) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::FoundKingdom(name),
+                        ));
+                    },
+                    kingdom_panel::Event::UpgradeBuilding(building) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UpgradeBuilding(building),
+                        ));
+                    },
                     kingdom_panel::Event::StartExpansion => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::StartExpansion,
                     )),
-                    kingdom_panel::Event::CancelBuildJob(job) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::CancelBuildJob(job),
-                    )),
-                    kingdom_panel::Event::UpgradeTownBuilding(pos) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
-                    )),
+                    kingdom_panel::Event::CancelBuildJob(job) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::CancelBuildJob(job),
+                        ));
+                    },
+                    kingdom_panel::Event::UpgradeTownBuilding(pos) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UpgradeTownBuilding(pos),
+                        ));
+                    },
                     kingdom_panel::Event::PutOnPlay => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::PutOnPlay,
                     )),
-                    kingdom_panel::Event::HoldFestival => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::HoldFestival,
-                    )),
+                    kingdom_panel::Event::HoldFestival => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::HoldFestival,
+                        ));
+                    },
                     kingdom_panel::Event::EnchantGear => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::EnchantGear,
-                    )),
-                    kingdom_panel::Event::AssignOffice(office) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::AssignOffice(office, None),
-                    )),
-                    kingdom_panel::Event::UnassignOffice(office) => events.push(Event::KingdomAction(
-                        common::kingdom::KingdomAction::UnassignOffice(office),
                     )),
                     kingdom_panel::Event::FocusNeed(need) => events.push(Event::KingdomAction(
                         common::kingdom::KingdomAction::FocusNeed(need),
                     )),
+                    kingdom_panel::Event::AssignOffice(office) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::AssignOffice(office, None),
+                        ));
+                    },
+                    kingdom_panel::Event::UnassignOffice(office) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::UnassignOffice(office),
+                        ));
+                    },
+                    kingdom_panel::Event::PayNoble(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::PayNoble { district_id, coins: 10 },
+                        ));
+                    },
+                    kingdom_panel::Event::InviteGuild(trade) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::InviteGuild {
+                                trade,
+                                master_name: format!("{} Master", trade.label()),
+                            },
+                        ));
+                    },
+                    kingdom_panel::Event::SignTradePact(target) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::SignTradePact(target),
+                        ));
+                    },
+                    kingdom_panel::Event::BreakTradePact(pact_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::BreakTradePact(pact_id),
+                        ));
+                    },
+                    kingdom_panel::Event::CallFestival(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::CallFestival(district_id),
+                        ));
+                    },
+                    kingdom_panel::Event::FinePrisoner(jail_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::FinePrisoner(jail_id),
+                        ));
+                    },
+                    kingdom_panel::Event::ReleasePrisoner(jail_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::ReleasePrisoner(jail_id),
+                        ));
+                    },
+                    kingdom_panel::Event::ViewRetinue(district_id) => {
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::ViewRetinue(district_id),
+                        ));
+                    },
                 }
             }
         }
@@ -5056,6 +5335,7 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                self.realm_portal_linked,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -5870,6 +6150,22 @@ impl Hud {
         }
     }
 
+    pub fn notify_craft_result(&mut self, success: bool, text: impl Into<String>) {
+        self.toast_queue.push(
+            if success {
+                ToastKind::CraftSuccess
+            } else {
+                ToastKind::CraftFail
+            },
+            text,
+        );
+    }
+
+    pub fn notify_keybind_saved(&mut self) {
+        self.toast_queue
+            .push(ToastKind::KeybindSaved, "Keybinds saved");
+    }
+
     pub fn new_message(&mut self, msg: comp::ChatMsg) { self.new_messages.push_back(msg); }
 
     pub fn new_notification(&mut self, msg: UserNotification) {
@@ -6331,6 +6627,15 @@ impl Hud {
                         if self.show.kingdom {
                             self.events.push(Event::KingdomAction(
                                 common::kingdom::KingdomAction::Request,
+                            ));
+                        }
+                        true
+                    },
+                    GameInput::QuestLog if state => {
+                        self.show.toggle_quest_log();
+                        if self.show.quest_log {
+                            self.events.push(Event::QuestAction(
+                                common::quest::QuestAction::Request,
                             ));
                         }
                         true
@@ -6800,6 +7105,9 @@ impl Hud {
             Outcome::BossEvent { kind, .. } => {
                 self.boss_feedback.on_boss_event(kind);
                 match kind {
+                    BossEventKind::PortalOpened { .. } => {
+                        self.realm_portal_linked = true;
+                    },
                     BossEventKind::DelveCleared { delve } => {
                         if let Some(def) = common::delves::delve(delve) {
                             let marker = common::delves::delve_marker(def, true);

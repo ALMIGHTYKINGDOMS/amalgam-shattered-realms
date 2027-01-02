@@ -2,6 +2,7 @@ pub mod actor;
 pub mod airship;
 pub mod architect;
 pub mod faction;
+pub mod household;
 pub mod nature;
 pub mod quest;
 pub mod report;
@@ -11,6 +12,7 @@ pub mod site;
 pub use self::{
     actor::{Actor, Actors},
     faction::{Faction, FactionId, Factions},
+    household::{Household, HouseholdId, Households},
     nature::Nature,
     quest::Quests,
     report::{Report, ReportId, ReportKind, Reports},
@@ -34,7 +36,7 @@ use std::{
 /// Note that this number does *not* need incrementing on every change: most
 /// field removals/additions are fine. This number should only be incremented
 /// when we wish to perform a *hard purge* of rtsim data.
-pub const CURRENT_VERSION: u32 = 11;
+pub const CURRENT_VERSION: u32 = 13;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Data {
@@ -65,6 +67,16 @@ pub struct Data {
     #[serde(default)]
     pub should_purge: bool,
 
+    #[serde(default)]
+    pub households: Households,
+
+    /// Day counter for the slow living-world clock.
+    #[serde(default)]
+    pub life_day: u32,
+    /// Shared town purse used for wages when a household cannot pay.
+    #[serde(default = "default_kingdom_purse")]
+    pub kingdom_purse: u32,
+
     #[serde(skip)]
     pub airship_sim: AirshipSim,
 }
@@ -86,6 +98,8 @@ impl fmt::Debug for ReadError {
 
 pub type WriteError = rmp_serde::encode::Error;
 
+fn default_kingdom_purse() -> u32 { 1000 }
+
 impl Data {
     pub fn spawn_actor(&mut self, actor: Actor) -> ActorId {
         let home = actor.home;
@@ -97,15 +111,27 @@ impl Data {
     }
 
     pub fn from_reader<R: Read>(reader: R) -> Result<Box<Self>, ReadError> {
-        rmp_serde::decode::from_read(reader)
-            .map_err(ReadError::Load)
-            .and_then(|data: Data| {
-                if data.version == CURRENT_VERSION {
-                    Ok(Box::new(data))
-                } else {
-                    Err(ReadError::VersionMismatch(Box::new(data)))
-                }
-            })
+        let mut data: Data = rmp_serde::decode::from_read(reader).map_err(ReadError::Load)?;
+        if data.version > CURRENT_VERSION {
+            return Err(ReadError::VersionMismatch(Box::new(data)));
+        }
+        data.migrate();
+        Ok(Box::new(data))
+    }
+
+    /// Migrate older saves forward in place instead of purging them.
+    pub fn migrate(&mut self) {
+        let from = self.version;
+        if from < 12 {
+            self.migrate_living_from_legacy();
+        }
+        if from < 13 && self.kingdom_purse == 0 {
+            self.kingdom_purse = default_kingdom_purse();
+        }
+        if from < CURRENT_VERSION {
+            self.version = CURRENT_VERSION;
+        }
+        self.normalize_living();
     }
 
     pub fn write_to<W: Write>(&self, mut writer: W) -> Result<(), WriteError> {
@@ -116,7 +142,10 @@ impl Data {
     /// ready for simulation.
     ///
     /// This might include populating caches, normalising data, etc.
-    pub fn prepare(&mut self) { self.quests.prepare(); }
+    pub fn prepare(&mut self) {
+        self.quests.prepare();
+        self.normalize_living();
+    }
 }
 
 fn rugged_ser_enum_map<

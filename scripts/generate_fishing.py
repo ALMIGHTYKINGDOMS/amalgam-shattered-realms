@@ -302,7 +302,7 @@ def main():
     replace_marker_block(IMAGE_MANIFEST, "    // >>> FISHING_ITEMS\n", "    // <<< FISHING_ITEMS\n", image_body)
     i18n_body = "\n" + "\n".join(i18n_lines) + "\n    "
     replace_marker_block(I18N_MANIFEST, "        // >>> FISHING_ITEMS\n", "        // <<< FISHING_ITEMS\n", i18n_body,
-                         anchor="\n    },\n)")
+                         anchor="\n    },\n    // Templating support")
 
     # Add keys to the default recipe group between stable markers.
     text = DEFAULT_GROUP.read_text(encoding="utf-8")
