@@ -12,6 +12,10 @@ use veloren_world::{
     sim::{DEFAULT_WORLD_MAP, DEFAULT_WORLD_SEED, FileOpts, WorldOpts},
 };
 
+/// Regression budget for this seed on the engine machine, in milliseconds.
+/// Before the A* walkability cache the same seed took about 11.6 s.
+const WORLDGEN_BUDGET_MS: u128 = 10_200;
+
 #[test]
 fn worldgen_fixed_seed_timing() {
     let pool = rayon::ThreadPoolBuilder::new()
@@ -69,4 +73,17 @@ fn worldgen_fixed_seed_timing() {
         println!("  perf {line}");
     }
     perf::reset_all();
+    // A busy shared machine can be slower than the budget, so an explicit
+    // override is allowed for that case. The default stays at 10.2 s.
+    let budget_ms = std::env::var("AMALGAM_WORLDGEN_BUDGET_MS")
+        .ok()
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(WORLDGEN_BUDGET_MS);
+    assert!(
+        elapsed.as_millis() <= budget_ms,
+        "worldgen seed {} took {} ms, over the {} ms budget",
+        DEFAULT_WORLD_SEED,
+        elapsed.as_millis(),
+        budget_ms
+    );
 }

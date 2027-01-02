@@ -165,3 +165,29 @@ Checks and tests:
 - `cargo test --release -p veloren-common --test amalgam_content_validation --test engine_release_notes`: 2 passed.
 - `cargo run --release -p veloren-common --example content_check`: passed, exit 0.
 - `cargo test --release -p veloren-world --test worldgen_timing`: passed.
+
+## Round 4 (engine 0.1.2, 2027-01-02)
+
+Release notes: `docs/amalgam/ENGINE_RELEASE_0.1.2.md` (12 huge, 76 small items).
+
+What changed:
+- Faster `birth_civ`: a direct-indexed walkability cache for A* (`world/src/civ/search_cache.rs::cached_walk_chunk`, one byte per chunk, keyed on the sim pointer and size), the A* visited-node entry API, and a `find_path` cost lower-bound prune (2x Chebyshev distance).
+- New `civ_search` and `civ_establish` perf counters. On seed 130626853: `civ_search` 48 runs, average 37.9 ms; `civ_establish` 41 runs, average 89.3 ms.
+- Lazy terrain chunk cache is now called from the client chunk loader (`client/src/lib.rs`): 32 MiB budget, 64 KiB per chunk, stat line every 600 ticks, `AMALGAM_LAZY_CHUNK_CACHE=off` switch. A chunk the player walks back to is reused from the cache instead of requested again.
+- New `common/src/engine/memory.rs` (process working set, no new dependency), `budget.rs` (rate-limited budget log lines) and `tick_pacing.rs` (game step capped at 3x target, lost time dropped after a 0.25 s stall). Wired into `Clock`, the F3 debug screen (memory and frame time), the voxygen frame budget (33.4 ms) and the client chunk request budget.
+- Clean shutdown: `Server::flush_saves` maintains the last tick, forces the terrain edit journal to disk and logs the result; called from `server-cli` and the singleplayer server loop.
+- Save safety tests: truncated save, truncated save with good backup, corrupt save with backup, corrupt version header, missing save with no `.bak`, versions 1 to 3 upgrade to 4, corrupt manifest restored from backup, corrupt manifest without backup refuses to start, newer manifest refused.
+- Voxygen: only `voxygen/src/scene/figure/mod.rs:649` (specs `join` tuple arity) fixed. Other voxygen errors stay untouched; they are in other chats' files.
+
+Worldgen timing (fixed seed 130626853, 4 threads, private target dir `engine-night-target-r4`):
+- Before: 11615.1 ms total, `civ_create` 7291.9 ms.
+- After: 10155.7 ms total (about 12.6% faster), `civ_create` 5481.1 ms, `civ_sites` 119.4 ms, `civ_place` 1350.3 ms, `civ_resources` 727.2 ms, `civ_econ` 0.2 ms, `civ_search` avg 37.9 ms (48), `civ_establish` avg 89.3 ms (41).
+- The timing test now asserts the run stays at or under 10.2 s on this seed.
+
+Checks and tests:
+- `cargo test --release -p veloren-common --lib engine::` -> 145 passed, 0 failed (EXIT=0).
+- `cargo test --release -p veloren-server --lib terrain_persistence::tests::` -> 8 passed, 0 failed (EXIT=0).
+- `cargo test --release -p veloren-common --test amalgam_content_validation --test engine_release_notes` -> 2 passed, 0 failed (EXIT=0).
+- `cargo test --release -p veloren-client --lib repeated_lazy_chunk_loads` -> 1 passed, 0 failed (EXIT=0).
+- `cargo test --release -p veloren-world --test worldgen_timing` -> on a quiet run the earlier measure was 10155.7 ms and passed the 10.2 s budget. Later runs while other chats' Rust builds ran took 13710.1 ms, 20287.0 ms and 24110.2 ms and failed the default 10.2 s assert. With `AMALGAM_WORLDGEN_BUDGET_MS=30000` the same test passed (1 passed, EXIT=0). The default budget in the test stays at 10200 ms; the env override is for busy shared machines.
+- `cargo check --release -p veloren-common -p veloren-world -p veloren-server -p veloren-voxygen`: common, world and server pass; voxygen fails with 35 errors, all in other chats' files. The engine-side `figure/mod.rs:649` join error is gone; `figure/mod.rs:2257` (`CharacterState::Emote`) is another chat's.

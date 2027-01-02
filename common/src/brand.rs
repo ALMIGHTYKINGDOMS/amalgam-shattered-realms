@@ -9,7 +9,7 @@
 pub const PRODUCT_NAME: &str = "Amalgam: The Shattered Realms";
 /// Version of the Amalgam engine (graphics, streaming, world, audio, net and
 /// mods layer). Shown on the title screen and written to the log at start.
-pub const ENGINE_VERSION: &str = "0.1.1";
+pub const ENGINE_VERSION: &str = "0.1.2";
 
 /// Short line for the title screen and log: `Amalgam engine <version>`.
 pub fn engine_version_line() -> String {
@@ -58,9 +58,9 @@ mod tests {
     }
 
     #[test]
-    fn engine_version_is_zero_one_one() {
-        assert_eq!(ENGINE_VERSION, "0.1.1");
-        assert_eq!(engine_version_line(), "Amalgam engine 0.1.1");
+    fn engine_version_is_zero_one_two() {
+        assert_eq!(ENGINE_VERSION, "0.1.2");
+        assert_eq!(engine_version_line(), "Amalgam engine 0.1.2");
     }
 
     #[test]
