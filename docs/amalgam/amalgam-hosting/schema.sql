@@ -61,3 +61,30 @@ create policy amalgam_events_select_own on public.amalgam_events
   for select to authenticated using (
     exists (select 1 from public.amalgam_servers s where s.id = amalgam_events.server_id and s.user_id = auth.uid())
   );
+
+-- Game purchase records (one row per buyer and product). Written by the Worker only.
+-- status: pending (order saved, no money taken), paid (payment confirmed), refunded, cancelled.
+-- A paid row is the only thing that unlocks the download. The browser never sets status.
+create table if not exists public.amalgam_purchases (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  buyer_email text,
+  product_id text not null,
+  product_name text,
+  status text not null default 'pending' check (status in ('pending', 'paid', 'refunded', 'cancelled')),
+  price numeric(10,2) not null,
+  currency text not null default 'USD',
+  provider text,
+  provider_order_id text,
+  paid_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists amalgam_purchases_user_idx on public.amalgam_purchases (user_id, created_at desc);
+alter table public.amalgam_purchases enable row level security;
+revoke all on public.amalgam_purchases from anon, authenticated;
+grant select on public.amalgam_purchases to authenticated;
+grant all on public.amalgam_purchases to service_role;
+drop policy if exists amalgam_purchases_select_own on public.amalgam_purchases;
+create policy amalgam_purchases_select_own on public.amalgam_purchases
+  for select to authenticated using (auth.uid() = user_id);

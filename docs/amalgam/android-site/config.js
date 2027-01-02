@@ -15,6 +15,15 @@ window.AMALGAM_CONFIG = {
     frames: [],
   },
 
+  // Game for sale. Placeholder price; CommanderDavid sets the final price.
+  // Keep the same product id, price and currency in the worker (PRODUCTS.game).
+  product: {
+    id: "amalgam-game",
+    name: "Amalgam: The Shattered Realms",
+    price: 4.99,
+    currency: "USD",
+  },
+
   currencies: [
     { code: "USD", symbol: "$" },
     { code: "EUR", symbol: "€" },

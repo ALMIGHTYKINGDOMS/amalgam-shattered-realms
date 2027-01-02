@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a class="on" href="download.html" aria-current="page">Download</a>
+      <a href="servers.html">Servers</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Panel</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="page-head">
+    <p class="eyebrow">Get Amalgam</p>
+    <h1>Download for Android</h1>
+    <p class="lead">The game is sold once per Amalgam account. Create an account, buy the game, then download the APK.</p>
+  </div>
+
+  <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+
+  <div class="download-grid">
+    <article class="card download-card">
+      <span class="chip"><i></i>Android 0.1.1 · build s2</span>
+      <h2>Amalgam: The Shattered Realms</h2>
+      <p class="tagline">The phone build with thumb controls, a bag grid, an on-screen keyboard and touch settings. Singleplayer only for now.</p>
+      <div class="price-tag"><b id="priceNow">$4.99</b><span>one-time price, USD</span></div>
+
+      <!-- Signed out -->
+      <div id="signedOut">
+        <p class="meta">An Amalgam account is needed to buy the game. Sign up or sign in on the Account page, then come back here.</p>
+        <a class="btn big" href="account.html#signup">Create account to buy <span class="arrow" aria-hidden="true">→</span></a>
+        <p class="meta" style="margin-top:var(--sp-3)">Already have an account? <a href="account.html#signin">Sign in</a></p>
+      </div>
+
+      <!-- Signed in, not paid -->
+      <div id="signedIn" class="hidden">
+        <p class="meta" id="whoLine"></p>
+        <button id="btnBuy" class="btn big" type="button">Buy Amalgam</button>
+        <div class="lock">
+          <p id="lockText">The APK download stays locked until your purchase is marked paid.</p>
+          <button id="btnCheck" class="btn ghost small" type="button">Check purchase status</button>
+        </div>
+        <p id="buyState" class="note hidden" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- Paid and unlocked -->
+      <div id="unlocked" class="hidden">
+        <p class="note ok" id="unlockedNote">Your account owns Amalgam. You can download the APK.</p>
+        <a class="btn big" href="https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s2/app-release.apk" rel="noopener">Download APK (514 MiB)</a>
+        <dl class="facts">
+          <dt>Version</dt><dd>0.1.1 (build s2)</dd>
+          <dt>Size</dt><dd>514 MiB (539,300,254 bytes)</dd>
+          <dt>Runs on</dt><dd>Android 8.0+ (API 26), arm64 phones</dd>
+          <dt>Game mode</dt><dd>Singleplayer only. Online play is not set up on the phone yet.</dd>
+          <dt>File check</dt><dd>sha256<span class="hash">b2ddee9f96ff2d4242e5deca8717df77bbb66945abc2514b1e5aca3b48d0369d</span></dd>
+        </dl>
+        <p class="note">The file is large. Start the download on Wi-Fi and keep the screen on if your browser pauses it.</p>
+      </div>
+    </article>
+
+    <article class="card">
+      <h2 class="changes-title">What changed in this build</h2>
+      <ul class="changes">
+        <li><strong>Bag and hotbar by touch.</strong> Tap SLOT to pick a hotbar slot. Tap BAG to open the bag grid: tap an item, then tap a cell to move it. Hold on a stack and lift to split it.</li>
+        <li><strong>On-screen keyboard.</strong> Tap TXT to type in chat and name fields.</li>
+        <li><strong>Touch settings.</strong> Open Settings and the Touch tab to change button size, stick size, look speed and the left-handed layout.</li>
+        <li><strong>Resume screen.</strong> A short "Loading world" screen shows when you go back to a saved game, and the game picks your saved character for you.</li>
+        <li><strong>Bigger menus.</strong> Text and menus are larger on a phone screen. ATK, JMP, USE, SLOT, MENU and BAG are labelled on screen.</li>
+      </ul>
+      <p class="note">How to start: install the APK, open Amalgam, tap through the menus and start a singleplayer world. Use the left stick to move and drag the right side to look. Pause and resume to check your world and character come back.</p>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  var C = window.AMALGAM_CONFIG, A = window.AmalgamAuth;
+  var P = C.product, sym = "$";
+  (C.currencies || []).forEach(function (c) { if (c.code === P.currency) sym = c.symbol; });
+  var priceText = sym + Number(P.price).toFixed(2);
+  document.getElementById("priceNow").textContent = priceText;
+  document.getElementById("btnBuy").textContent = "Buy Amalgam - " + priceText;
+
+  var msg = document.getElementById("msg");
+  function say(text, cls) { msg.textContent = text || ""; msg.className = "note " + (cls || "") + (text ? "" : " hidden"); }
+  function show(id) { ["signedOut", "signedIn", "unlocked"].forEach(function (x) { document.getElementById(x).classList.toggle("hidden", x !== id); }); }
+  function paint(ent, purchases, email) {
+    if (ent && ent.paid) {
+      show("unlocked");
+      document.getElementById("unlockedNote").textContent = "Your account owns Amalgam (" + priceText + "). Download the APK below.";
+      return;
+    }
+    show("signedIn");
+    document.getElementById("whoLine").textContent = "Signed in as " + (email || "your account") + ".";
+    var pending = (purchases || []).find(function (p) { return p.productId === P.id && p.status === "pending"; });
+    document.getElementById("lockText").textContent = pending
+      ? "Order saved as pending (" + pending.currencySymbol + Number(pending.price).toFixed(2) + "). The download unlocks when the purchase is marked paid."
+      : "The APK download stays locked until your purchase is marked paid.";
+  }
+  async function load() {
+    var sess = null;
+    try { sess = await A.session(); } catch (_) { sess = null; }
+    if (!sess) { show("signedOut"); return; }
+    try {
+      var d = await A.api("/api/purchases");
+      paint(d.entitlement, d.purchases, sess.email);
+    } catch (e) {
+      if (/session ended|Sign in/.test(e.message)) { A.clear(); show("signedOut"); return; }
+      say("Could not read your purchase. Try again in a moment.", "err");
+      show("signedIn");
+      document.getElementById("whoLine").textContent = "Signed in as " + (sess.email || "your account") + ".";
+    }
+  }
+  document.getElementById("btnBuy").addEventListener("click", async function () {
+    var btn = this, state = document.getElementById("buyState");
+    btn.disabled = true; var old = btn.textContent; btn.innerHTML = '<span class="spinner"></span> Saving purchase...';
+    try {
+      var d = await A.api("/api/purchases", { method: "POST", body: { productId: P.id } });
+      var reason = (d.payment && d.payment.reason) || "Payment is not connected yet.";
+      state.textContent = "Purchase saved as " + d.purchase.status + ". " + reason + " No money was taken. The download stays locked.";
+      state.className = "note";
+      state.classList.remove("hidden");
+      paint(d.entitlement, [d.purchase], A.currentEmail());
+    } catch (e) { say(e.message, "err"); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  });
+  document.getElementById("btnCheck").addEventListener("click", async function () {
+    await load();
+    var state = document.getElementById("buyState");
+    if (!document.getElementById("unlocked").classList.contains("hidden")) say("Your purchase is marked paid. The download is open.", "ok");
+    else say("No paid purchase is on record for this account yet.", "");
+  });
+  load();
+})();
+</script>
+</body>
+</html>

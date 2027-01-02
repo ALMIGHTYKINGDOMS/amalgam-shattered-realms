@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account - Amalgam: The Shattered Realms</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="./" aria-label="Amalgam home">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
+      Amalgam
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="./">Home</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a href="download.html">Download</a>
+      <a href="servers.html">Servers</a>
+      <a class="on" href="account.html" aria-current="page">Account</a>
+    </nav>
+    <a class="btn small header-cta" href="panel.html">Panel</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div class="page-head">
+    <p class="eyebrow">Your account</p>
+    <h1>One account for the game and your servers</h1>
+    <p class="lead">Use your email and a password of at least 6 characters. This account belongs to Amalgam only. Buy the game and manage your servers with it.</p>
+  </div>
+
+  <div id="msg" class="note hidden" role="status" aria-live="polite"></div>
+
+  <!-- Signed out: sign in and sign up on one page -->
+  <div id="signedOut" class="auth-grid">
+    <section class="card" id="signin" aria-labelledby="signin-title">
+      <h2 class="h2" id="signin-title">Sign in</h2>
+      <p class="meta">Already have an Amalgam account? Sign in here.</p>
+      <form id="signInForm" novalidate>
+        <label for="si-email">Email</label>
+        <input id="si-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="si-password">Password</label>
+        <input id="si-password" type="password" autocomplete="current-password" placeholder="Your password" required minlength="6">
+        <div class="row" style="margin-top:14px">
+          <button class="btn" type="submit">Sign in</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="signup" aria-labelledby="signup-title">
+      <h2 class="h2" id="signup-title">Create account</h2>
+      <p class="meta">New here? Make an account to buy the game or host a server.</p>
+      <form id="signUpForm" novalidate>
+        <label for="su-email">Email</label>
+        <input id="su-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="su-password">Password (at least 6 characters)</label>
+        <input id="su-password" type="password" autocomplete="new-password" placeholder="Pick a password" required minlength="6">
+        <div class="row" style="margin-top:14px">
+          <button class="btn" type="submit">Create account</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Signed in -->
+  <div id="signedIn" class="hidden">
+    <div class="card">
+      <div class="acct-line">
+        <div>
+          <p class="eyebrow" style="margin-bottom:4px">Signed in</p>
+          <strong id="who"></strong>
+        </div>
+        <div class="row">
+          <a class="btn small" href="download.html">Get the game</a>
+          <a class="btn small ghost" href="panel.html">Server panel</a>
+          <button id="btnLogout" class="btn small ghost" type="button">Sign out</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="h2">Your purchases</h2>
+      <div id="purchases"><div class="skel" style="width:50%"></div></div>
+      <div class="row" style="margin-top:14px">
+        <a class="btn small ghost" href="download.html">Go to the download page</a>
+        <button id="btnRefresh" class="btn small ghost" type="button">Refresh</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="foot-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+  <p>Amalgam: The Shattered Realms</p>
+  <p>Made by <strong>CommanderDavid</strong></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  var A = window.AmalgamAuth, C = window.AMALGAM_CONFIG;
+  var msg = document.getElementById("msg");
+  function say(text, cls) { msg.textContent = text || ""; msg.className = "note " + (cls || "") + (text ? "" : " hidden"); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  var LABEL = { pending: ["Payment pending", "pay"], paid: ["Paid", "run"], refunded: ["Refunded", "off"], cancelled: ["Cancelled", "off"] };
+
+  async function paintPurchases(ent, rows) {
+    var box = document.getElementById("purchases");
+    box.innerHTML = "";
+    if (!rows.length) {
+      box.appendChild(el("p", "meta", "No purchases yet. Buy Amalgam on the Download page."));
+    } else {
+      rows.forEach(function (p) {
+        var r = el("div", "purchase-row");
+        var left = el("div");
+        left.appendChild(el("strong", "", p.productName || p.productId));
+        left.appendChild(el("div", "meta", p.currencySymbol + Number(p.price).toFixed(2) + " " + p.currency + " · " + new Date(p.createdAt).toLocaleDateString()));
+        var st = LABEL[p.status] || ["", p.status];
+        r.appendChild(left);
+        r.appendChild(el("span", "pill " + st[1], st[0]));
+        box.appendChild(r);
+      });
+    }
+    if (ent && ent.paid) {
+      var ok = el("p", "note ok", "This account owns Amalgam. The APK download is open on the Download page.");
+      box.appendChild(ok);
+    }
+  }
+
+  async function showSignedIn(email) {
+    document.getElementById("signedOut").classList.add("hidden");
+    document.getElementById("signedIn").classList.remove("hidden");
+    document.getElementById("who").textContent = email || A.currentEmail() || "your account";
+    try {
+      var d = await A.api("/api/purchases");
+      await paintPurchases(d.entitlement, d.purchases);
+    } catch (e) {
+      document.getElementById("purchases").textContent = "Could not load your purchases. Retry with Refresh.";
+    }
+  }
+  function showSignedOut() {
+    document.getElementById("signedIn").classList.add("hidden");
+    document.getElementById("signedOut").classList.remove("hidden");
+    if (location.hash === "#signup") document.getElementById("su-email").focus();
+    else if (location.hash === "#signin") document.getElementById("si-email").focus();
+  }
+
+  document.getElementById("signInForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    try {
+      await A.signIn(document.getElementById("si-email").value.trim(), document.getElementById("si-password").value);
+      document.getElementById("si-password").value = ""; say("", ""); await showSignedIn();
+    } catch (e) { say(e.message, "err"); }
+  });
+  document.getElementById("signUpForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    try {
+      await A.signUp(document.getElementById("su-email").value.trim(), document.getElementById("su-password").value);
+      document.getElementById("su-password").value = ""; say("", ""); await showSignedIn();
+    } catch (e) { say(e.message, "err"); }
+  });
+  document.getElementById("btnLogout").addEventListener("click", function () { A.clear(); say("You are signed out.", ""); showSignedOut(); });
+  document.getElementById("btnRefresh").addEventListener("click", function () { showSignedIn(); });
+
+  (async function start() {
+    try { var s = await A.session(); if (s) await showSignedIn(s.email); else showSignedOut(); }
+    catch (_) { A.clear(); showSignedOut(); }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -17,6 +17,12 @@ const PLANS = {
   realm: { id: "realm", name: "Realm", memoryMb: 4096, cpuMillicores: 2000, maxPlayers: 16, prices: { USD: { hourly: 0.04, monthly: 19.99 }, EUR: { hourly: 0.04, monthly: 18.39 }, GBP: { hourly: 0.03, monthly: 15.79 } } },
 };
 
+// Game product for sale. Placeholder price; CommanderDavid sets the final price.
+// Keep in sync with config.js (product). The Worker is the source of truth for a purchase.
+const PRODUCTS = {
+  game: { id: "amalgam-game", name: "Amalgam: The Shattered Realms", price: 4.99, currency: "USD" },
+};
+
 const LOCATIONS = {
   20: "US - East - New York", 22: "Europe - Amsterdam", 23: "US - West - Los Angeles",
   25: "US - Central - Dallas", 26: "UK - London", 27: "Europe - Frankfurt",
@@ -274,6 +280,32 @@ async function startCheckout(env, user, plan, order, body) {
   }
 }
 
+// Payment seam for the game purchase. Payment is not connected yet.
+// Later: PingCore storefront checkout (brand.storefront.checkout) or Stripe Checkout.
+// Return { available: true, url } to send the buyer to a real payment page. Never fake a payment.
+async function startGamePayment(env, user, purchase) {
+  return { available: false, reason: "Payment is not connected yet." };
+}
+
+function publicPurchase(p) {
+  return {
+    id: p.id, productId: p.product_id, productName: p.product_name || PRODUCTS.game.name,
+    status: p.status, price: Number(p.price), currency: p.currency || "USD",
+    currencySymbol: CURRENCY_SYMBOL[p.currency || "USD"] || "$",
+    createdAt: p.created_at, paidAt: p.paid_at || null,
+  };
+}
+function entitlementFrom(rows) {
+  const game = PRODUCTS.game;
+  const paid = rows.find((r) => r.product_id === game.id && r.status === "paid");
+  return { productId: game.id, productName: game.name, price: game.price, currency: game.currency, currencySymbol: CURRENCY_SYMBOL[game.currency] || "$", paid: !!paid, paidPurchaseId: paid ? paid.id : null };
+}
+async function listPurchases(env, userId) {
+  const r = await sb(`/rest/v1/amalgam_purchases?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`, { service: true });
+  if (!r.ok) throw new Error("read");
+  return r.json();
+}
+
 async function handle(req, env) {
   const url = new URL(req.url);
   const p = url.pathname.replace(/\/+$/, "") || "/";
@@ -285,6 +317,62 @@ async function handle(req, env) {
   if (!user) return fail("Sign in with your Amalgam account first.", 401, req);
 
   if (p === "/api/me") return json({ ok: true, user: { id: user.id, email: user.email }, isAdmin: isAdmin(user, env) }, 200, req);
+
+  if (p === "/api/purchases" && method === "GET") {
+    let rows;
+    try { rows = await listPurchases(env, user.id); } catch (_) { return fail("Could not read purchases.", 500, req); }
+    return json({ ok: true, purchases: rows.map(publicPurchase), entitlement: entitlementFrom(rows) }, 200, req);
+  }
+
+  if (p === "/api/purchases" && method === "POST") {
+    let body = {};
+    try { body = await req.json(); } catch (_) { body = {}; }
+    const asked = String(body.productId || PRODUCTS.game.id);
+    if (asked !== PRODUCTS.game.id) return fail("Unknown product.", 400, req);
+    let rows;
+    try { rows = await listPurchases(env, user.id); } catch (_) { return fail("Could not read purchases.", 500, req); }
+    let purchase = rows.find((r) => r.product_id === PRODUCTS.game.id && (r.status === "pending" || r.status === "paid"));
+    if (!purchase) {
+      const product = PRODUCTS.game;
+      const insert = await sb(`/rest/v1/amalgam_purchases`, {
+        service: true, method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          user_id: user.id, buyer_email: user.email || null,
+          product_id: product.id, product_name: product.name,
+          status: "pending", price: product.price, currency: product.currency,
+        }),
+      });
+      if (!insert.ok) return fail("Could not save the purchase.", 500, req);
+      purchase = (await insert.json())[0];
+    }
+    if (purchase.status === "paid") {
+      return json({ ok: true, purchase: publicPurchase(purchase), payment: { available: false, reason: "This account already owns the game." }, entitlement: entitlementFrom(rows) }, 200, req);
+    }
+    const payment = await startGamePayment(env, user, purchase);
+    rows = await listPurchases(env, user.id).catch(() => rows);
+    return json({ ok: true, purchase: publicPurchase(purchase), payment, entitlement: entitlementFrom(rows) }, 201, req);
+  }
+
+  if (p === "/api/admin/purchases" && method === "GET") {
+    if (!isAdmin(user, env)) return fail("Admin access only.", 403, req);
+    const r = await sb(`/rest/v1/amalgam_purchases?order=created_at.desc`, { service: true });
+    if (!r.ok) return fail("Could not read purchases.", 500, req);
+    const rows = await r.json();
+    return json({ ok: true, purchases: rows.map((x) => ({ ...publicPurchase(x), userId: x.user_id, email: x.buyer_email || null })) }, 200, req);
+  }
+
+  const mAdminPaid = p.match(/^\/api\/admin\/purchases\/([0-9a-f-]{36})\/paid$/);
+  if (mAdminPaid && method === "POST") {
+    if (!isAdmin(user, env)) return fail("Admin access only.", 403, req);
+    const r = await sb(`/rest/v1/amalgam_purchases?id=eq.${encodeURIComponent(mAdminPaid[1])}`, {
+      service: true, method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+    });
+    if (!r.ok) return fail("Could not update the purchase.", 500, req);
+    const row = (await r.json())[0];
+    if (!row) return fail("Purchase not found.", 404, req);
+    return json({ ok: true, purchase: { ...publicPurchase(row), userId: row.user_id, email: row.buyer_email || null } }, 200, req);
+  }
 
   if (p === "/api/servers" && method === "GET") {
     const rows = await listOwn(env, user);

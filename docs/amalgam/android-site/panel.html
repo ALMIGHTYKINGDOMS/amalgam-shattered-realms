@@ -19,10 +19,13 @@
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 12 12 22 3 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v6l-3 3 4 3-2 8M12 8l4 4-2 2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".8"/></svg>
       Amalgam
     </a>
-    <nav class="nav" aria-label="Main">
+    <nav class="tabs" aria-label="Main">
       <a href="./">Home</a>
-      <a href="plans.html">Server Plans</a>
-      <a class="on" href="panel.html" aria-current="page">Server Panel</a>
+      <a href="game.html">Game</a>
+      <a href="gallery.html">Gallery</a>
+      <a href="download.html">Download</a>
+      <a href="servers.html">Servers</a>
+      <a href="account.html">Account</a>
     </nav>
     <a class="btn small header-cta" href="#signin">Sign in</a>
   </div>
@@ -73,6 +76,9 @@
 <div class="tablewrap"><table id="adminTable"><thead><tr><th>Owner</th><th>Server</th><th>Plan</th><th>Status</th><th>Hosting id</th><th>Action</th></tr></thead><tbody></tbody></table></div>
 <h2 class="h2" style="margin-top:18px">Admin: accounts</h2>
 <div class="tablewrap"><table id="acctTable"><thead><tr><th>Account</th><th>Servers</th><th>Active</th><th>RAM used</th><th>Hourly quote</th><th>Monthly quote</th><th>Unpaid orders</th></tr></thead><tbody></tbody></table></div>
+<h2 class="h2" style="margin-top:18px">Admin: game purchases</h2>
+<p class="meta">Mark a purchase paid for testing only. Real payment is not connected yet.</p>
+<div class="tablewrap"><table id="purchaseTable"><thead><tr><th>Account</th><th>Product</th><th>Status</th><th>Price</th><th>Created</th><th>Action</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="row" style="justify-content:space-between;margin:4px 0 10px">
@@ -80,7 +86,7 @@
 <span class="meta" id="count"></span>
 </div>
 <div id="servers" class="grid"></div>
-<p class="meta hidden" id="empty">You have no servers yet. <a href="plans.html">Pick a plan</a> to make an order.</p>
+<p class="meta hidden" id="empty">You have no servers yet. <a href="servers.html">Pick a plan</a> to make an order.</p>
 </section>
 </main>
 
@@ -320,6 +326,28 @@
         const tr = el("tr");
         [a.email, String(a.servers), String(a.activeServers), (a.memoryMb / 1024) + " GB", "$" + Number(a.hourlyUsd).toFixed(2) + "/h", "$" + Number(a.monthlyUsd).toFixed(2) + "/mo", String(a.pendingOrders)].forEach(function (t) { tr.appendChild(el("td", "", t)); });
         at.appendChild(tr);
+      });
+      const pt = box.querySelector("#purchaseTable tbody"); pt.innerHTML = "";
+      let pdata = { purchases: [] };
+      try { pdata = await A.api("/api/admin/purchases"); } catch (_) {}
+      if (!pdata.purchases.length) {
+        const tr = el("tr"); const td = el("td", "meta", "No game purchases yet."); td.colSpan = 6; tr.appendChild(td); pt.appendChild(tr);
+      }
+      pdata.purchases.forEach(function (p) {
+        const tr = el("tr");
+        [p.email || "-", p.productName || p.productId, p.status, p.currencySymbol + Number(p.price).toFixed(2) + " " + p.currency, new Date(p.createdAt).toLocaleString()].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        const td = el("td");
+        if (p.status === "pending") {
+          const b = el("button", "btn small", "Mark paid"); b.type = "button";
+          b.addEventListener("click", async function () {
+            const okGo = await confirmAsk("Mark purchase paid?", "Mark " + (p.email || "this account") + " as paid for " + (p.productName || p.productId) + "? For testing only.", "Mark paid");
+            if (!okGo) return; b.disabled = true;
+            try { await A.api("/api/admin/purchases/" + p.id + "/paid", { method: "POST" }); say("Purchase marked paid for " + (p.email || "account") + ".", "ok"); loadAdmin(true); }
+            catch (e) { say(e.message, "err"); b.disabled = false; }
+          });
+          td.appendChild(b);
+        }
+        tr.appendChild(td); pt.appendChild(tr);
       });
     } catch (e) { say("Could not load the admin view. Retry with Refresh.", "err"); }
   }
