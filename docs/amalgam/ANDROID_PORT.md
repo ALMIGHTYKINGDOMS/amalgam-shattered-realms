@@ -780,6 +780,10 @@ The headless proxy has no window, renderer, terrain meshes, GPU textures or worl
 - Gradle `assembleRelease`: BUILD SUCCESSFUL in 1m 13s.
 - APK: 547,369,198 bytes (522 MiB), sha256 `fd6413de4753e6a30d67317f403b6c111ae6ecde446cafb164b026877ab7efb4`; `zipalign -c -P 16 4` exit 0; `apksigner verify` exit 0; aapt2: versionCode 12, versionName 0.1.1, native-code arm64-v8a, launchable activity `com.amalgam.shatteredrealms.AmalgamActivity`, `VIBRATE` permission; `classes.dex` and `lib/arm64-v8a/libamalgam.so` are in the APK.
 
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s12` (title `Amalgam Android 0.1.1 (Android pad input and rumble, pad picture and settings)`), asset `app-release.apk` 547,369,198 bytes, target `android-port`, range request HTTP 206. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s12/app-release.apk`.
+- Site: production direct-upload deployment 2ca808d1-1482-4f73-8e2c-e01f43b736a4 on project `amalgam-shattered-realms`; live `/download` shows build s12, 522 MiB (547,369,198 bytes) and sha256 `fd6413de...7efb4`; all 16 site files match the source and `config.js` says build s12. Release uploaded through filebin (`amalgam-s12-2027-01-02`, stored as `app-release.zip`) and a temporary Actions workflow, removed afterwards.
+
 **Not done or not verified on a phone:** the whole Android bridge on real hardware with a real pad (InputManager add/remove callbacks, key and axis codes per pad model, JNI callbacks while the game runs), touch hide and return, the Controller tab picture lighting from pad events, remap and settings save/reload from the Controller tab, pad vibrator rumble and phone vibrator fallback, the 80 ms guard on the phone, and the no-pad s11 behaviour. No screenshots were taken and no emulator was used.
 
 ---
