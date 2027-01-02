@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dark Wardrobe",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (93, 67, 31)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

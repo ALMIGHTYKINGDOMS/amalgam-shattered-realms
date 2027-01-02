@@ -74,6 +74,7 @@ pub mod overworld_map;
 pub mod animals;
 pub mod overworld_art;
 pub mod overworld_blocks;
+pub mod overworld_round5;
 pub mod overworld_trees;
 pub mod ocean;
 pub mod ocean_bosses;

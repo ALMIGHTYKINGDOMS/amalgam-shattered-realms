@@ -150,17 +150,24 @@ impl ServerEvent for FishingActionEvent {
                         .insert(ev.entity, now + Duration::from_secs_f32(FISHING_COOLDOWN_SECS));
                     match outcome {
                         ReelOutcome::Catch(catch) => {
-                            let item_id = catch.item_id();
-                            let item = comp::Item::new_from_asset(item_id).ok();
+                            let drops = catch.capture_items((runtime.roll * 65535.0) as u32);
                             let mut pushed = false;
-                            if let Some(item) = item
+                            if !drops.is_empty()
                                 && let Some(mut inventory) = inventories.get_mut(ev.entity)
-                                && inventory.push(item).is_ok()
                             {
-                                if let Some(buffer) = buffers.get_mut(ev.entity) {
-                                    buffer.push(comp::InventoryUpdateEvent::Craft);
+                                let mut all_ok = true;
+                                for (_, item) in drops {
+                                    if inventory.push(item).is_err() {
+                                        all_ok = false;
+                                        break;
+                                    }
                                 }
-                                pushed = true;
+                                if all_ok {
+                                    if let Some(buffer) = buffers.get_mut(ev.entity) {
+                                        buffer.push(comp::InventoryUpdateEvent::Craft);
+                                    }
+                                    pushed = true;
+                                }
                             }
                             if pushed {
                                 send_info(client, Content::localized("hud-fishing-caught"));

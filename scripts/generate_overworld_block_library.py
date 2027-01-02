@@ -769,6 +769,35 @@ def add_building() -> None:
                 tool="Pick", station=station, found="Smithies, forges and barracks armourers.")
 
 
+def add_round5_furniture() -> None:
+    # Round 5 parlour and bedroom furniture.
+    r5_found = "Houses, halls, taverns, inns and village squares across the overworld."
+    for sp, title in [("oak", "Oak"), ("pine", "Pine"), ("birch", "Birch"), ("dark", "Dark"), ("cherry", "Cherry")]:
+        add_new("building", f"bench_{sp}", f"{title} Bench", "furniture", "block",
+                WOOD_REF[sp], "furniture", tool="Axe", station="CarpenterTable", found=r5_found)
+    for sp, title in [("oak", "Oak"), ("pine", "Pine"), ("dark", "Dark"), ("cherry", "Cherry")]:
+        add_new("building", f"stool_{sp}", f"{title} Stool", "furniture", "block",
+                WOOD_REF[sp], "furniture", tool="Axe", station="CarpenterTable", found=r5_found)
+    for sp, title in [("oak", "Oak"), ("pine", "Pine"), ("birch", "Birch"), ("dark", "Dark"), ("cherry", "Cherry")]:
+        add_new("building", f"wardrobe_{sp}", f"{title} Wardrobe", "furniture", "block",
+                WOOD_REF[sp], "plank", tool="Axe", station="CarpenterTable", found=r5_found)
+    for sp, title in [("oak", "Oak"), ("pine", "Pine"), ("birch", "Birch"), ("dark", "Dark"), ("cherry", "Cherry")]:
+        add_new("building", f"dresser_{sp}", f"{title} Dresser", "furniture", "block",
+                WOOD_REF[sp], "furniture", tool="Axe", station="CarpenterTable", found=r5_found)
+    for bid, title, rgb in [("red", "Red Woven Rug", (154, 62, 56)), ("blue", "Blue Woven Rug", (62, 86, 148)),
+                            ("green", "Green Woven Rug", (74, 122, 68)), ("gold", "Gold Woven Rug", (196, 156, 62))]:
+        add_new("building", f"rug_{bid}", title, "furniture", "block", rgb, "carpet",
+                tool="Farming", station="Loom", found=r5_found)
+    for sp, title in [("oak", "Oak"), ("pine", "Pine"), ("birch", "Birch")]:
+        add_new("building", f"cot_{sp}", f"{title} Camp Cot", "furniture", "block",
+                WOOD_REF[sp], "bed", tool="Axe", station="CarpenterTable", found=r5_found)
+    for sp, title in [("oak", "Oak"), ("dark", "Dark")]:
+        add_new("building", f"footstool_{sp}", f"{title} Footstool", "furniture", "block",
+                WOOD_REF[sp], "furniture", tool="Axe", station="CarpenterTable", found=r5_found)
+    add_new("building", "mirror_brass", "Brass Mirror", "furniture", "block", (198, 164, 82), "metal",
+            tool="Pick", station="Anvil", found=r5_found)
+    add_new("building", "mirror_oak", "Oak Mirror", "furniture", "block", (164, 132, 82), "furniture",
+            tool="Axe", station="CarpenterTable", found=r5_found)
 def add_plants() -> None:
     found_soil = "Farm plots, garden beds and tilled fields in the overworld."
     for bid, title, rgb, style in [("loam", "Loam Soil", (126, 94, 64), "soil"), ("silt", "Silt Soil", (142, 122, 92), "soil"), ("peat", "Peat Soil", (74, 58, 44), "soil")]:
@@ -1120,6 +1149,7 @@ def build_entries() -> None:
     add_plants()
     add_natural()
     add_tech()
+    add_round5_furniture()
 
 
 # ---------------------------------------------------------------------------

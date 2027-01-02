@@ -7,7 +7,7 @@
 
 use crate::{
     comp::{
-        Inventory,
+        Inventory, Item,
         inventory::slot::EquipSlot,
     },
     terrain::{BiomeKind, BlockKind, TerrainGrid},
@@ -246,6 +246,26 @@ pub enum Catch {
 }
 
 impl Catch {
+    /// Roll the caught fish drop table. The catch flow pushes these items.
+    pub fn capture_items(self, seed: u32) -> Vec<(u32, Item)> {
+        match self {
+            Catch::Fish(id) => {
+                let drops = crate::overworld_round5::roll_fish_catch(id, seed);
+                if !drops.is_empty() {
+                    return drops;
+                }
+                Item::new_from_asset(fish_raw_item_id(id))
+                    .ok()
+                    .map(|item| vec![(1, item)])
+                    .unwrap_or_default()
+            },
+            Catch::Bycatch => Item::new_from_asset(BYCATCH_ITEM)
+                .ok()
+                .map(|item| vec![(1, item)])
+                .unwrap_or_default(),
+        }
+    }
+
     pub fn item_id(self) -> &'static str {
         match self {
             Catch::Fish(id) => match fish(id) {

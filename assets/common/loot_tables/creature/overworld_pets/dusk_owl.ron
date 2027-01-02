@@ -1,0 +1,5 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.feather"), 2, 3),
+    ])),
+]

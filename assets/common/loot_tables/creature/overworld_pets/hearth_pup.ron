@@ -1,0 +1,6 @@
+[
+    (1.0, All([
+        MultiDrop(Item("common.items.food.meat.beast_small_raw"), 1, 2),
+        MultiDrop(Item("common.items.crafting_ing.animal_misc.bone"), 1, 1),
+    ])),
+]

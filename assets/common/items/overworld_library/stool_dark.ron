@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Dark Stool",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (84, 69, 38)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

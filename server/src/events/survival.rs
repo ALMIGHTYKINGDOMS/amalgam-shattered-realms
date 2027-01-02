@@ -380,19 +380,35 @@ impl ServerEvent for SurvivalRequestEvent {
                         continue;
                     };
                     let crop_item_id = plot.crop_item_id.clone();
+                    let crop_id = plot.crop_id.clone();
                     let seed_item_id = plot.seed_item_id.clone();
                     let roll: f32 = rng.random();
                     let (produce, spare_seeds) = survival::harvest_yield(crop, roll);
+                    let mut harvested = common::overworld_round5::roll_crop_harvest(
+                        &crop_id,
+                        &crop_item_id,
+                        (roll * 65535.0) as u32,
+                    );
+                    if harvested.is_empty() {
+                        if let Some(item) = make_item(&crop_item_id, produce) {
+                            harvested.push((produce, item));
+                        }
+                    }
                     let Some(mut inventory) = inventories.get_mut(ev.entity) else {
                         continue;
                     };
-                    let produce_item = make_item(&crop_item_id, produce);
-                    let seed_item = make_item(&seed_item_id, spare_seeds);
-                    let (Some(produce_item), Some(seed_item)) = (produce_item, seed_item) else {
+                    let Some(seed_item) = make_item(&seed_item_id, spare_seeds) else {
                         send_info(client, Content::localized("hud-survival-garden-bag-full"));
                         continue;
                     };
-                    if inventory.push(produce_item).is_err() {
+                    let mut all_pushed = true;
+                    for (_, item) in harvested {
+                        if inventory.push(item).is_err() {
+                            all_pushed = false;
+                            break;
+                        }
+                    }
+                    if !all_pushed {
                         send_info(client, Content::localized("hud-survival-garden-bag-full"));
                         continue;
                     }

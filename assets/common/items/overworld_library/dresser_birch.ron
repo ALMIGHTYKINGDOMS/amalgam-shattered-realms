@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Birch Dresser",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (194, 171, 133)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

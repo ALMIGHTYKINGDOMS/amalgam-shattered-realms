@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Green Woven Rug",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (77, 132, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

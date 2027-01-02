@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pine Bench",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (141, 107, 70)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

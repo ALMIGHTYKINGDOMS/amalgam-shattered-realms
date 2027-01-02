@@ -1,0 +1,10 @@
+ItemDef(
+    legacy_name: "Pine Camp Cot",
+    legacy_description: "Houses, halls, taverns, inns and village squares across the overworld.",
+    kind: Block((
+        block: (kind: Misc, data: (130, 89, 69)),
+        require_replaceable_target: true,
+    )),
+    quality: Common,
+    tags: [],
+)

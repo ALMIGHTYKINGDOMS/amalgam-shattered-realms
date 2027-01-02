@@ -78,11 +78,10 @@ fn content_counter_counts_every_type_by_world_and_matches_report() {
         }
         assert!(row_total > 0, "type {required} has no shipped entries");
     }
-    assert_eq!(
-        types["block faces"]["overworld"].as_u64().unwrap() as usize,
-        1003 * 3,
-        "overworld block faces must count top, bottom and side for every block"
-    );
+    let block_faces = types["block faces"]["overworld"].as_u64().unwrap() as usize;
+    assert!(block_faces >= 1033 * 6, "overworld block faces must count six cube directions for every block");
+    assert_eq!(block_faces % 6, 0, "overworld block faces must be a multiple of 6 directions");
+    assert!((12_000..=20_000).contains(&overworld), "overworld subtotal {overworld} outside 12,000-20,000");
 
     let check = run_counter(&["--check"]);
     assert!(

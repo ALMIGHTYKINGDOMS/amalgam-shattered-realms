@@ -1,5 +1,47 @@
 (
     tracks: [
+        (
+            path: "voxygen.audio.ambience.r5_morning_birds",
+            tag: ForestBirds1,
+            looping: true,
+            start: 0,
+            end: 308700,
+        ),
+        (
+            path: "voxygen.audio.ambience.r5_meadow_wind",
+            tag: ForestBirds2,
+            looping: true,
+            start: 0,
+            end: 352800,
+        ),
+        (
+            path: "voxygen.audio.ambience.r5_village_hearth",
+            tag: VillageChatter,
+            looping: true,
+            start: 0,
+            end: 308700,
+        ),
+        (
+            path: "voxygen.audio.ambience.r5_river_rapids",
+            tag: ForestBirds3,
+            looping: true,
+            start: 0,
+            end: 352800,
+        ),
+        (
+            path: "voxygen.audio.ambience.r5_ruin_dusk",
+            tag: ForestBirds4,
+            looping: true,
+            start: 0,
+            end: 308700,
+        ),
+        (
+            path: "voxygen.audio.ambience.r5_highland_snow",
+            tag: Crickets,
+            looping: true,
+            start: 0,
+            end: 352800,
+        ),
         // (
             // To find sample positions:
             // Use a piece of software such as Audacity. Set the timecode to use samples,

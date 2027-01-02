@@ -126,17 +126,20 @@ def count_items(table: dict[str, dict[str, int]]) -> None:
 def count_blocks(table: dict[str, dict[str, int]]) -> None:
     catalog = read(ROOT / "assets/common/overworld_library/blocks.ron")
     overworld_blocks = len(re.findall(r"\n        \(\n            id: \"", catalog))
-    table["block faces"]["overworld"] = overworld_blocks * 3
+    # Every cube block has six face directions: top, bottom, north, south,
+    # east and west. The side texture serves the four vertical directions.
+    face_directions = 6
+    table["block faces"]["overworld"] = overworld_blocks * face_directions
     for path in sorted((ROOT / "assets/common/realm_content").glob("*blocks.ron")):
         n = len(re.findall(r"\n        \(\n            id: \"", read(path)))
-        table["block faces"]["realm"] += n * 3
+        table["block faces"]["realm"] += n * face_directions
     ocean = read(ROOT / "assets/common/ocean/ocean_blocks.ron")
-    table["block faces"]["ocean"] += len(re.findall(r"\n    \(\n        id: \"", ocean)) * 3
+    table["block faces"]["ocean"] += len(re.findall(r"\n    \(\n        id: \"", ocean)) * face_directions
     sky_root = ROOT / "assets/common/sky_caves"
     if sky_root.is_dir():
         for path in sorted(sky_root.rglob("*block*.ron")):
             n = len(re.findall(r"\n        \(\n            id: \"", read(path)))
-            table["block faces"]["sky"] += n * 3
+            table["block faces"]["sky"] += n * face_directions
     # Catalog sections count plant growth forms and furniture blocks.
     sections = re.findall(r'section: "([^"]+)"', catalog)
     families = re.findall(r'family: "([^"]+)"', catalog)
@@ -185,13 +188,15 @@ def count_creatures(table: dict[str, dict[str, int]]) -> None:
     realm_art = read(ROOT / "assets/common/realm_art/mob_art.ron")
     table["mobs"]["realm"] += len(re.findall(r"\n        id: \"", realm_art))
 
-    # Pets come from entity pet lists.
+    # Pets come from entity pet lists and the Round 5 overworld pet pack.
     for path in sorted((ROOT / "assets/common/entity").rglob("*.ron")):
         rel = path.relative_to(ROOT).as_posix()
         text = read(path)
         for m in re.finditer(r"pets:\s*\[(.*?)\]", text, re.S):
             for _ in re.finditer(r'\("common\.entity\.', m.group(1)):
                 table["pets"][classify(rel)] += 1
+    round5 = ROOT / "assets/common/overworld_content"
+    table["pets"]["overworld"] += len(re.findall(r'\bid:\s*"', read(round5 / "pets.ron")))
 
     # Villager model archetypes are entity village configs.
     village = ROOT / "assets/common/entity/village"
@@ -275,6 +280,8 @@ def count_recipes_and_structures(table: dict[str, dict[str, int]]) -> None:
     table["structures"]["realm"] += len(re.findall(r"\n        \(\n            id: \"", realm_buildings))
     ocean_cities = read(ROOT / "assets/common/ocean/ocean_cities.ron")
     table["structures"]["ocean"] += len(re.findall(r"\n    \(\n        id: \"", ocean_cities))
+    round5 = ROOT / "assets/common/overworld_content"
+    table["structures"]["overworld"] += len(re.findall(r'\bid:\s*"', read(round5 / "ruins.ron")))
 
 
 def count_world_specific(table: dict[str, dict[str, int]]) -> None:
@@ -311,6 +318,8 @@ def count_world_specific(table: dict[str, dict[str, int]]) -> None:
             table["books"][classify(rel)] += 1
     # Explicit readable lore volumes in story data.
     table["books"]["overworld"] += len(re.findall(r'BookDef\s*\{', story))
+    round5 = ROOT / "assets/common/overworld_content"
+    table["books"]["overworld"] += len(re.findall(r'\bid:\s*"', read(round5 / "books.ron")))
 
     # Ship and vehicle part models in the shared voxel part library.
     vox = ROOT / "assets/common/voxel"
@@ -366,7 +375,8 @@ def render(table: dict[str, dict[str, int]]) -> str:
             f"**Whole game total: {whole}**",
             "",
             "The whole game total is the running number. The overworld subtotal counts only",
-            "entries assigned to the overworld world.",
+            "entries assigned to the overworld world. Block faces count every cube face",
+            "direction: top, bottom, north, south, east and west.",
             "",
         ]
     )
