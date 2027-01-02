@@ -181,6 +181,10 @@ impl App {
             discord,
             args: self.args.clone(),
             frame_stats: common::engine::frame_stats::FrameTimeStats::new(120),
+            #[cfg(target_os = "android")]
+            android_resume_pending: false,
+            #[cfg(target_os = "android")]
+            android_auto_character: false,
         };
 
         let mut running = Running {
@@ -188,6 +192,12 @@ impl App {
             states: Vec::new(),
             polled_twice: false,
         };
+
+        #[cfg(target_os = "android")]
+        if self.resume_singleplayer {
+            running.global_state.android_resume_pending = true;
+            info!("Resuming singleplayer world after suspend");
+        }
 
         // Set up the initial play state.
         let initial_state: Box<dyn PlayState> =
@@ -203,7 +213,6 @@ impl App {
         #[cfg(target_os = "android")]
         if self.resume_singleplayer {
             self.resume_singleplayer = false;
-            info!("Resuming singleplayer world after suspend");
             let GlobalState {
                 singleplayer,
                 tokio_runtime,

@@ -93,6 +93,10 @@ impl Default for InterfaceSettings {
             always_show_bars: false,
             enable_poise_bar: true,
             use_health_prefixes: true,
+            #[cfg(target_os = "android")]
+            // Phones have small screens: use a 720p reference so text and menus are larger.
+            ui_scale: ScaleMode::RelativeToWindow([1280.0, 720.0].into()),
+            #[cfg(not(target_os = "android"))]
             ui_scale: ScaleMode::RelativeToWindow([1920.0, 1080.0].into()),
             map_zoom: 10.0,
             map_show_topo_map: true,

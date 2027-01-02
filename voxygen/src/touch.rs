@@ -29,6 +29,27 @@ const BUTTON_COLORS: [[f32; 3]; BUTTON_COUNT] = [
     [0.36, 0.36, 0.40], // Menu / Escape
 ];
 
+const BUTTON_LABELS: [&str; BUTTON_COUNT] = ["ATK", "JMP", "USE", "SLOT", "MENU"];
+
+// Tiny 5x7 pixel font for the touch labels (rows are 5-bit masks).
+fn glyph(c: char) -> [u8; 7] {
+    match c {
+        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
+        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
+        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
+        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
+        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        _ => [0; 7],
+    }
+}
+
 /// Screen-space layout and state of the touch overlay, in physical pixels.
 #[derive(Clone, Debug)]
 pub struct TouchVisual {
@@ -303,7 +324,7 @@ impl TouchOverlay {
             renderer.ui_bind_texture(&tex)
         };
         let mut overlay = Self {
-            model: renderer.create_dynamic_model(64),
+            model: renderer.create_dynamic_model(256),
             locals: renderer.create_ui_bound_locals(&[UiLocals::default()]),
             texture,
             scissor: Aabr {
@@ -362,20 +383,29 @@ impl TouchOverlay {
                 center + Vec2::broadcast(r),
                 Rgba::new(rgb[0], rgb[1], rgb[2], alpha),
             );
-            if i == BTN_HOTBAR {
-                // Four small marks to show that this button cycles hotbar slots.
-                for n in 0..4 {
-                    let inner = Vec2::new(
-                        center.x - r * 0.65 + (r * 1.3) * (n as f32 + 0.5) / 4.0,
-                        center.y,
-                    );
-                    push_pixel_rect(
-                        &mut mesh,
-                        size,
-                        inner - Vec2::broadcast(r * 0.10),
-                        inner + Vec2::broadcast(r * 0.10),
-                        Rgba::new(1.0, 0.95, 0.6, 0.75),
-                    );
+            // Text label (white pixel glyphs) centred on the button.
+            let label = BUTTON_LABELS[i];
+            let cols = (label.len() as f32 * 6.0 - 1.0).max(1.0);
+            let px = (r * 1.45 / cols).min(r * 0.16).max(1.0);
+            let width = cols * px;
+            let height = 7.0 * px;
+            let origin = Vec2::new(center.x - width * 0.5, center.y - height * 0.5);
+            for (ci, ch) in label.chars().enumerate() {
+                let g = glyph(ch);
+                for (row, bits) in g.iter().enumerate() {
+                    for col in 0..5 {
+                        if bits & (1 << (4 - col)) != 0 {
+                            let p = origin
+                                + Vec2::new((ci as f32 * 6.0 + col as f32) * px, row as f32 * px);
+                            push_pixel_rect(
+                                &mut mesh,
+                                size,
+                                p,
+                                p + Vec2::broadcast(px),
+                                Rgba::new(1.0, 0.98, 0.92, 0.90),
+                            );
+                        }
+                    }
                 }
             }
         }

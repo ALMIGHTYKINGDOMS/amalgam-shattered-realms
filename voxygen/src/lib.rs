@@ -88,6 +88,12 @@ pub struct GlobalState {
     pub discord: crate::discord::Discord,
     /// Rolling frame time statistics for the debug screen overlay.
     pub frame_stats: common::engine::frame_stats::FrameTimeStats,
+    /// Android: resume in singleplayer after suspend (kept until login starts).
+    #[cfg(target_os = "android")]
+    pub android_resume_pending: bool,
+    /// Android: select the saved character automatically once the list loads.
+    #[cfg(target_os = "android")]
+    pub android_auto_character: bool,
 }
 
 impl GlobalState {

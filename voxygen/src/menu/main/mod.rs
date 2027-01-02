@@ -106,8 +106,13 @@ impl PlayState for MainMenuState {
             global_state.audio.play_title_music();
         }
 
-        // Reset singleplayer server if it was running already
-        #[cfg(feature = "singleplayer")]
+        // Reset singleplayer server if it was running already, unless Android is
+        // resuming the saved world after a pause.
+        #[cfg(all(feature = "singleplayer", target_os = "android"))]
+        if !global_state.android_resume_pending {
+            global_state.singleplayer = SingleplayerState::None;
+        }
+        #[cfg(all(feature = "singleplayer", not(target_os = "android")))]
         {
             global_state.singleplayer = SingleplayerState::None;
         }
@@ -466,6 +471,12 @@ impl PlayState for MainMenuState {
 
                     let server_info = client.server_info().clone();
                     let server_description = client.server_description().clone();
+
+                    #[cfg(target_os = "android")]
+                    if global_state.android_resume_pending {
+                        global_state.android_resume_pending = false;
+                        global_state.android_auto_character = true;
+                    }
 
                     let char_select = CharSelectionState::new(
                         global_state,
