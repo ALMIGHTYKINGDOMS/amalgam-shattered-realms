@@ -64,6 +64,7 @@ Work next: default the config and log folders to `PlatformBackend::data_dir` whe
 | `voxygen/src/window.rs` | winit window, event loop, wgpu surface | Direct |
 | `voxygen/src/main.rs` | window creation, CLI, panic hook | Direct |
 | `voxygen/src/game_input.rs`, `key_state.rs` | keyboard, mouse, gamepad (gilrs) | Direct |
+| `common/src/engine/input_devices.rs` | pad recognition (Xbox, PlayStation, generic), hot plug in and out, touch/controller switch rule | **Interface** (0.1.7, first half; platform event source not connected yet) |
 | `voxygen/src/hud/*` | touch? none yet; mouse only | Direct |
 | `common/src/engine/input.rs` | input mapping structs, no OS calls | Interface |
 
@@ -93,12 +94,12 @@ Work next: none urgent for PC/Linux; mobile needs lifecycle-aware reconnect.
 | File | What it touches | Status |
 |---|---|---|
 | `common/src/engine/render_backend.rs` | backend plan per OS and clear no-backend error | **Interface** (new in 0.1.6) |
-| `voxygen/src/render/renderer/mod.rs` | wgpu instance, adapter request, backend env override (`WGPU_BACKEND`); still chooses PRIMARY or SECONDARY directly, not yet through `render_backend::select` | **Partial** |
+| `voxygen/src/render/renderer/mod.rs` | wgpu instance and adapter request; backend bits now built from `render_backend::current_plan()` (0.1.7), `WGPU_BACKEND` still overrides | **Interface** for backend choice (0.1.7) |
 | `voxygen/src/render/renderer/*` | wgpu pipelines, buffers, shaders (WGSL) | Direct |
 | `voxygen/src/main.rs` | `ListWgpuBackends` CLI using wgpu `Backends::default()` | Direct |
 | `voxygen/src/scene/terrain/mod.rs` | mesh queue uses engine `FrameGovernor` caps | **Interface** (mesh work) |
 
-Work next: call `render_backend::select` in the renderer adapter setup and map its error to the existing `RenderError::CouldNotFindAdapter` message.
+0.1.7: done. The renderer builds its wgpu backends from the engine plan and logs the clear "no usable graphics backend" message before returning `RenderError::CouldNotFindAdapter` when the plan has nothing compiled in.
 
 ### 1.8 Memory and CPU budgets
 
@@ -147,7 +148,7 @@ Android and iOS backends use environment variables and default paths; the Java/J
 |---|---:|---:|---:|---|
 | PC (`pc`) | 16.6 ms | 33.4 ms | 2048 MiB | cores - 1, clamp 1..12 (8 cores: 7) |
 | High phone (`high_phone`) | 33.4 ms | 33.4 ms | 1024 MiB | cores - 1, clamp 1..6 (8 cores: 6) |
-| 4 GB phone at 720p (`low_phone_4gb_720p`) | 33.4 ms | 33.4 ms | 512 MiB | cores - 1, clamp 1..4 (8 cores: 4) |
+| 4 GB phone at 720p (`low_phone_4gb_720p`) | 33.4 ms | 33.4 ms | 512 MiB (cap; phone total target <= 2048 MiB) | cores - 1, clamp 1..4 (8 cores: 4) |
 
 - Class: PC on desktop; on Android/iOS 6 GiB RAM or more is high phone, else low phone. `AMALGAM_DEVICE_CLASS` overrides (`pc`, `high_phone`, `low_phone_4gb_720p`).
 - Worker threads always come from `available_parallelism` through `worker_threads(cores, reserve, cap)`; there is no fixed thread number. Tests check 1, 2, 4, 8 and 16 cores.
@@ -184,4 +185,4 @@ Launch-to-menu stage times with a window: **not measured.** This project works b
 - **Measured (headless CPU):** engine unit tests, including platform backends and render backend selection; headless start-up stage timings; run log lines with platform, budget and backend plan.
 - **Compiled (Windows target, common crate):** `platform` module with all three backends, `render_backend`, `startup_load` preload helper, governor and stutter code. Server library check passes.
 - **Written, syntax-checked only:** build scripts for Linux, Android, macOS and iOS; `voxygen/src/main.rs` changes (voxygen library blocked by other chats' errors).
-- **Never run on a real device:** Android, iOS, macOS, Linux, Metal backend, OpenGL ES backend, Android/iOS platform backends, any window launch.
+- **Never run on a real device:** Android, iOS, macOS, Linux, Metal backend, OpenGL ES backend, Android/iOS platform backends, any window launch, any real gamepad.

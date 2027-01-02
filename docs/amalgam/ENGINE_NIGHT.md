@@ -333,3 +333,24 @@ Tests and checks:
 - Build scripts: `bash -n` passed for all five files.
 
 Commits: 5ff175c platform interface, budgets, render backend plan, preload; 74b0c3b voxygen main wiring; 442bad4 build scripts; c7a4df7 0.1.6 notes, platform audit, version bump.
+
+## Round 9: engine 0.1.7
+
+Items:
+1. Voxygen build unblocked: all 35 errors fixed in other chats' files now owned on this branch (hud/mod.rs, hud/crafting.rs, hud/fishing_smithing.rs, hud/skillbar.rs, hud/survival.rs, scene/figure/cache.rs, scene/figure/load.rs, scene/figure/mod.rs, scene/particle.rs, scene/simple.rs). `cargo check --release -p veloren-voxygen` passes with 0 errors, so the voxygen library and the `main.rs` binary are type-checked.
+2. Start-up wiring finished: `startup_load::parse_ron_files_parallel` reads and parses the registry RON files once on several threads; `load_registry_for_startup` loads registry files this way plus chosen-language locale files only. Voxygen `main.rs` calls it as the `asset registry (parallel loader)` step (old warm-up call removed). Headless run re-measured with the parser as the after stage: registry after 395.59 ms (2119 KiB, read and RON parse), locale 7.83 ms, texture 2960.68 ms, sound 448.20 ms; stage sum 3812.30 ms after against 12989.24 ms before (3.4 times faster).
+3. Renderer: `voxygen/src/render/renderer/mod.rs` builds wgpu backends from `common::engine::render_backend::current_plan()` (Vulkan Windows/Linux, Metal macOS/iOS, Vulkan then OpenGL ES Android) instead of fixed `PRIMARY | SECONDARY`; empty plan logs the clear "no usable graphics backend" message and returns `RenderError::CouldNotFindAdapter`. `WGPU_BACKEND` override kept.
+4. Memory: constants `PHONE_TOTAL_MEMORY_TARGET_MB = 2048`, `LOW_PHONE_ENGINE_CAP_MB = 512`; test `phone_memory_budgets_hold` checks the 512 MiB cap, engine estimate (low phone 8 + 2 + 1 = 11 MiB) inside the cap and at most half of the 2048 MiB target, and class ordering. Run log line now says `memory cap <n> MiB (phone total target <= 2048 MiB)`. Largest start-up stage by bytes read (headless): sound files 268009 KiB (about 262 MiB), then texture files 50121 KiB (about 49 MiB), registry 2119 KiB, locale for one language 1036 KiB. Engine memory estimate at start-up is small (low phone 11 MiB; PC high setting 32 MiB chunk cache + 8 MiB mesh queue + 64 MiB atlas = 104 MiB).
+5. Input devices first half: `common/src/engine/input_devices.rs` with `GamepadKind` (Xbox, PlayStation, Generic), `recognize_gamepad` (vendor id first, then name), `InputDevices` hot plug in/out returning `PadChange`, and `resolve_mode` touch/controller switch rule with `SWITCH_QUIET_FRAMES = 15`. Remap page not built. Platform event source (gilrs / Android / iOS) not connected yet.
+
+What needs a real window, phone or pad:
+- A window: on-device adapter selection through the new backend plan, Metal/GLES rendering, any launch-to-menu timing. Not run: work is batch/headless only.
+- A phone: Android and iOS builds, mobile backend paths, real memory totals (headless measures bytes read and budget estimates only).
+- A pad: real hot-plug events from gilrs or mobile APIs; the interface and rules are tested headless with synthetic pads.
+
+Tests and checks:
+- `cargo test --release -p veloren-common --lib engine::` -> 179 passed, 0 failed (includes input device layer tests and the phone memory budget test).
+- `cargo test --release -p veloren-common --test startup_headless` -> 1 passed, 0 failed. Before stages sum 12989.24 ms; after stages sum 3812.30 ms: registry 2119 KiB 395.59 ms (read and RON parse), locale 7.83 ms, texture 50121 KiB 2960.68 ms, sound 268009 KiB 448.20 ms. About 3.4 times faster than before.
+- `cargo test --release -p veloren-common --test engine_release_notes` -> passed; notes have 16 huge and 51 small items.
+- `cargo check --release -p veloren-common -p veloren-server` -> passed, 0 errors.
+- `cargo check --release -p veloren-voxygen` -> passed, 0 errors (library and `main.rs` binary type-checked).

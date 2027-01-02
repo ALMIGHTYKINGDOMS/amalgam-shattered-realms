@@ -66,8 +66,10 @@ fn headless_startup_stages_are_timed_and_written_to_the_run_log() {
     assert!(text.contains("platform backend: "));
     assert!(text.contains("device class "));
     assert!(text.contains("worker threads "));
-    assert!(text.contains("memory budget "));
+    assert!(text.contains("memory cap "));
     assert!(text.contains("graphics backend plan: "));
+    assert!(text.contains("phone total target <= 2048 MiB"));
+    assert!(text.contains("registry parsed: "));
     assert!(text.contains("registry files after:"));
     assert!(breakdown.steps().len() >= 4);
     // Real files were loaded.
