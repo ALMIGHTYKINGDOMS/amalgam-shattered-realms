@@ -9,83 +9,105 @@ use std::fmt;
 /// Building types that can be ordered from the Build page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BuildKind {
-    Cottage,
-    Townhouse,
+    House,
     Shop,
-    MarketStall,
     Smithy,
-    Tavern,
-    Bakery,
-    Storehouse,
-    TownHall,
-    Chapel,
-    Mill,
-    Watchtower,
+    Inn,
+    Warehouse,
+    Farm,
     Well,
-    Wall,
+    WallSegment,
+    Tower,
     Gate,
-    Manor,
-    CastleKeep,
+    Barracks,
+    Temple,
+    MarketStall,
+    Workshop,
+    Stable,
+    Bridge,
+    MineEntrance,
 }
 
 impl BuildKind {
     pub const ALL: [Self; 17] = [
-        Self::Cottage,
-        Self::Townhouse,
+        Self::House,
         Self::Shop,
-        Self::MarketStall,
         Self::Smithy,
-        Self::Tavern,
-        Self::Bakery,
-        Self::Storehouse,
-        Self::TownHall,
-        Self::Chapel,
-        Self::Mill,
-        Self::Watchtower,
+        Self::Inn,
+        Self::Warehouse,
+        Self::Farm,
         Self::Well,
-        Self::Wall,
+        Self::WallSegment,
+        Self::Tower,
         Self::Gate,
-        Self::Manor,
-        Self::CastleKeep,
+        Self::Barracks,
+        Self::Temple,
+        Self::MarketStall,
+        Self::Workshop,
+        Self::Stable,
+        Self::Bridge,
+        Self::MineEntrance,
     ];
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Cottage => "Cottage",
-            Self::Townhouse => "Townhouse",
+            Self::House => "House",
             Self::Shop => "Shop",
-            Self::MarketStall => "Market stall",
             Self::Smithy => "Smithy",
-            Self::Tavern => "Tavern",
-            Self::Bakery => "Bakery",
-            Self::Storehouse => "Storehouse",
-            Self::TownHall => "Town hall",
-            Self::Chapel => "Chapel",
-            Self::Mill => "Mill",
-            Self::Watchtower => "Watchtower",
+            Self::Inn => "Inn",
+            Self::Warehouse => "Warehouse",
+            Self::Farm => "Farm",
             Self::Well => "Well",
-            Self::Wall => "Wall",
+            Self::WallSegment => "Wall segment",
+            Self::Tower => "Tower",
             Self::Gate => "Gate",
-            Self::Manor => "Manor",
-            Self::CastleKeep => "Castle keep",
+            Self::Barracks => "Barracks",
+            Self::Temple => "Temple",
+            Self::MarketStall => "Market stall",
+            Self::Workshop => "Workshop",
+            Self::Stable => "Stable",
+            Self::Bridge => "Bridge",
+            Self::MineEntrance => "Mine entrance",
+        }
+    }
+
+    /// Id of the matching overworld building renderer type.
+    pub fn world_kind_id(self) -> &'static str {
+        match self {
+            Self::House => "cottage",
+            Self::Shop => "shop",
+            Self::Smithy => "smithy",
+            Self::Inn => "tavern",
+            Self::Warehouse => "storehouse",
+            Self::Farm => "bakery",
+            Self::Well => "well",
+            Self::WallSegment => "wall_segment",
+            Self::Tower => "watchtower",
+            Self::Gate => "gate",
+            Self::Barracks => "manor",
+            Self::Temple => "chapel",
+            Self::MarketStall => "market_stall",
+            Self::Workshop => "townhouse",
+            Self::Stable => "mill",
+            Self::Bridge => "castle_keep",
+            Self::MineEntrance => "storehouse",
         }
     }
 
     /// True when the building has a door opening in the blueprint preview.
     pub fn has_door(self) -> bool {
-        !matches!(self, Self::Well | Self::Wall | Self::MarketStall)
+        !matches!(self, Self::Well | Self::WallSegment | Self::MarketStall)
     }
 
     /// Base cost weight per level (bigger civic buildings cost more).
     pub fn weight(self) -> u32 {
         match self {
-            Self::Well | Self::Wall | Self::MarketStall => 2,
-            Self::Gate | Self::Cottage => 4,
-            Self::Townhouse | Self::Shop | Self::Bakery => 6,
-            Self::Smithy | Self::Storehouse | Self::Watchtower => 8,
-            Self::Tavern | Self::Mill | Self::Chapel => 10,
-            Self::TownHall | Self::Manor => 14,
-            Self::CastleKeep => 20,
+            Self::Well | Self::WallSegment | Self::MarketStall => 2,
+            Self::Gate | Self::House | Self::MineEntrance => 4,
+            Self::Workshop | Self::Shop | Self::Farm | Self::Stable | Self::Bridge => 6,
+            Self::Smithy | Self::Warehouse | Self::Tower => 8,
+            Self::Inn | Self::Temple => 10,
+            Self::Barracks => 14,
         }
     }
 }
@@ -197,31 +219,31 @@ impl Blueprint {
 fn material_set(level: u8) -> &'static [&'static str] {
     match level.clamp(1, 5) {
         1 => &[
-            "common.items.crafting_ing.wood.logs",
-            "common.items.crafting_ing.stone.fragments",
-            "common.items.crafting_ing.thatch",
+            "common.items.log.wood",
+            "common.items.crafting_ing.stones",
+            "common.items.overworld_library.planks_oak_wall",
         ],
         2 => &[
-            "common.items.crafting_ing.wood.logs",
-            "common.items.crafting_ing.stone.fragments",
-            "common.items.crafting_ing.wood.planks",
+            "common.items.log.wood",
+            "common.items.crafting_ing.stones",
+            "common.items.overworld_library.planks_oak_wall",
         ],
         3 => &[
-            "common.items.crafting_ing.wood.planks",
-            "common.items.crafting_ing.stone.blocks",
-            "common.items.crafting_ing.metal.ingot",
+            "common.items.overworld_library.planks_oak_wall",
+            "common.items.overworld_library.stonefam_cobble_block",
+            "common.items.mineral.ingot.iron",
         ],
         4 => &[
-            "common.items.crafting_ing.stone.blocks",
-            "common.items.crafting_ing.wood.planks",
-            "common.items.crafting_ing.metal.ingot",
-            "common.items.crafting_ing.roof.tiles",
+            "common.items.overworld_library.stonefam_bricks_block",
+            "common.items.overworld_library.planks_oak_wall",
+            "common.items.mineral.ingot.iron",
+            "common.items.overworld_library.roof_tiles_wall",
         ],
         _ => &[
-            "common.items.crafting_ing.stone.blocks",
-            "common.items.crafting_ing.metal.ingot",
-            "common.items.crafting_ing.roof.slate",
-            "common.items.crafting_ing.stone.polished",
+            "common.items.overworld_library.stonefam_polished_block",
+            "common.items.mineral.ingot.steel",
+            "common.items.overworld_library.roof_ridge_slate",
+            "common.items.overworld_library.stonefam_marble_block",
         ],
     }
 }
@@ -266,7 +288,17 @@ fn blueprint_role(kind: BuildKind, level: u8, x: i32, y: i32, z: i32) -> &'stati
 }
 
 fn blueprint_block_id(level: u8, role: &str) -> String {
-    format!("hw_bld_l{}_{}", level.clamp(1, 5), role)
+    format!("bld_l{}_{}", level.clamp(1, 5), role)
+}
+
+/// Footprint size [width, depth] for a building type and level.
+pub fn blueprint_footprint(kind: BuildKind, level: u8) -> [i32; 2] {
+    let _ = level.clamp(1, 5);
+    let weight = kind.weight();
+    [
+        (4 + (weight / 4) as i32).min(9),
+        (3 + (weight / 6) as i32).min(6),
+    ]
 }
 
 /// One blueprint for a building type at a level (1..=5).
@@ -547,6 +579,132 @@ impl CustomBlueprint {
     }
 }
 
+/// Distance in blocks the player may place a site away from themselves.
+pub const MAX_BUILD_DISTANCE: f32 = 32.0;
+
+/// Why a placement spot is refused, in plain words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlacementError {
+    TooFar,
+    InWater,
+    OnSlope,
+    OverlapsBuilding,
+}
+
+impl std::fmt::Display for PlacementError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TooFar => write!(f, "Too far away. Pick a spot within {MAX_BUILD_DISTANCE} blocks."),
+            Self::InWater => write!(f, "This spot is in water. Pick dry ground."),
+            Self::OnSlope => write!(f, "The ground is too steep here. Pick flat ground."),
+            Self::OverlapsBuilding => write!(f, "This spot is inside another building. Pick a clear spot."),
+        }
+    }
+}
+
+/// Validate a player-picked build spot. Heights are the ground heights at the
+/// footprint corners, `occupied` is true when another building already covers it.
+pub fn validate_placement(
+    player_pos: [f32; 3],
+    site_pos: [i32; 3],
+    corner_heights: &[i32],
+    water: bool,
+    occupied: bool,
+) -> Result<(), PlacementError> {
+    let dx = site_pos[0] as f32 - player_pos[0];
+    let dy = site_pos[1] as f32 - player_pos[1];
+    let dz = site_pos[2] as f32 - player_pos[2];
+    if (dx * dx + dy * dy + dz * dz).sqrt() > MAX_BUILD_DISTANCE {
+        return Err(PlacementError::TooFar);
+    }
+    if water {
+        return Err(PlacementError::InWater);
+    }
+    if let (Some(min), Some(max)) = (corner_heights.iter().min(), corner_heights.iter().max()) {
+        if max - min > 1 {
+            return Err(PlacementError::OnSlope);
+        }
+    }
+    if occupied {
+        return Err(PlacementError::OverlapsBuilding);
+    }
+    Ok(())
+}
+
+/// A worker walking to a construction site.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BuildWorker {
+    pub name: String,
+    /// Current world position (x, y, z).
+    pub pos: [f32; 3],
+    pub arrived: bool,
+    pub speed: f32,
+}
+
+/// A server-owned construction site in the overworld.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BuildSite {
+    pub id: u64,
+    pub owner: crate::uuid::Uuid,
+    pub kingdom_id: Option<crate::uuid::Uuid>,
+    pub kind: BuildKind,
+    pub level: u8,
+    pub rotation: u8,
+    /// Base block position of the site.
+    pub pos: [i32; 3],
+    pub footprint: [i32; 2],
+    /// Full material list needed by this blueprint.
+    pub materials: Vec<Material>,
+    /// Materials taken from the player when the order started.
+    pub paid: Vec<Material>,
+    pub assignee: BuildAssignee,
+    pub progress: u32,
+    pub total: u32,
+    pub stage: BuildStage,
+    pub wage_total: u32,
+    pub pay_taken: u32,
+    pub worker: BuildWorker,
+    /// Plain-word reason the worker cannot reach or finish the site.
+    pub reason: Option<String>,
+    /// Plain-word status shown on the Build page.
+    pub status: String,
+}
+
+impl BuildSite {
+    pub fn fraction(&self) -> f32 {
+        if self.total == 0 {
+            1.0
+        } else {
+            (self.progress as f32 / self.total as f32).clamp(0.0, 1.0)
+        }
+    }
+
+    pub fn is_done(&self) -> bool { self.stage == BuildStage::Complete }
+
+    pub fn blocks(&self) -> Option<Blueprint> {
+        Some(blueprint_for(self.kind, self.level))
+    }
+
+    /// Advance site work by `blocks` blocks and update its visible stage.
+    pub fn advance(&mut self, blocks: u32) {
+        if self.reason.is_some() || self.is_done() {
+            return;
+        }
+        self.progress = (self.progress + blocks).min(self.total);
+        self.stage = BuildStage::for_progress(self.progress, self.total);
+        if self.is_done() {
+            self.status = "Complete".to_string();
+        }
+    }
+}
+
+/// All build sites sent to a player, plus an optional plain-word message.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct BuildSiteSnapshot {
+    pub sites: Vec<BuildSite>,
+    pub message: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -574,12 +732,12 @@ mod tests {
             }
         }
         // Higher levels cost more and use more blocks; every blueprint has walls and a roof.
-        let l1 = blueprint_for(BuildKind::Cottage, 1);
-        let l5 = blueprint_for(BuildKind::Cottage, 5);
+        let l1 = blueprint_for(BuildKind::House, 1);
+        let l5 = blueprint_for(BuildKind::House, 5);
         assert!(l5.total_blocks() > l1.total_blocks());
         assert_ne!(l1.materials, l5.materials);
         for level in [1, 3, 5] {
-            let bp = blueprint_for(BuildKind::Cottage, level);
+            let bp = blueprint_for(BuildKind::House, level);
             let roles: std::collections::BTreeSet<&str> =
                 bp.blocks.iter().map(|b| role_of_block(&b.id)).collect();
             for role in ["foundation", "wall", "door", "window", "roof", "ridge", "trim"] {
@@ -617,7 +775,7 @@ mod tests {
                 wage_per_block: 3,
             },
         ] {
-            let bp = blueprint_for(BuildKind::Cottage, 1);
+            let bp = blueprint_for(BuildKind::House, 1);
             let mut stock = stock_with(&bp);
             let order = place_order(bp.clone(), assignee.clone(), &mut stock).unwrap();
             assert_eq!(order.progress, 0);
@@ -639,7 +797,7 @@ mod tests {
 
     #[test]
     fn unaffordable_order_is_rejected_and_stock_kept() {
-        let bp = blueprint_for(BuildKind::CastleKeep, 5);
+        let bp = blueprint_for(BuildKind::Barracks, 5);
         let mut stock = stock_with(&bp);
         let first = bp.materials[0].item.clone();
         *stock.get_mut(&first).unwrap() -= 1;
@@ -665,7 +823,7 @@ mod tests {
 
     #[test]
     fn progress_rises_from_zero_to_done() {
-        let bp = blueprint_for(BuildKind::Tavern, 3);
+        let bp = blueprint_for(BuildKind::Inn, 3);
         let mut stock = stock_with(&bp);
         let mut order = place_order(
             bp,
@@ -717,5 +875,72 @@ mod tests {
         assert_eq!(mats.iter().map(|m| m.count).sum::<u32>(), 3);
         assert!(CustomBlueprint::from_share_string("bad").is_none());
         assert!(CustomBlueprint::from_share_string("BP1;name;id,1,2").is_none());
+    }
+
+    #[test]
+    fn blueprint_material_ids_exist_in_item_registry() {
+        let registry: std::collections::BTreeSet<String> = crate::comp::item::all_item_defs_expect()
+            .into_iter()
+            .collect();
+        for bp in blueprints() {
+            for m in &bp.materials {
+                assert!(
+                    registry.contains(&m.item),
+                    "blueprint material id {} is not a real item",
+                    m.item
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn placement_refuses_slope_water_building_and_far_spots() {
+        let p = [0.0, 0.0, 0.0];
+        assert!(validate_placement(p, [4, 0, 0], &[64, 64, 64, 64], false, false).is_ok());
+        assert_eq!(validate_placement(p, [4, 0, 0], &[64, 66, 64, 64], false, false), Err(PlacementError::OnSlope));
+        assert_eq!(validate_placement(p, [4, 0, 0], &[64, 64, 64, 64], true, false), Err(PlacementError::InWater));
+        assert_eq!(validate_placement(p, [4, 0, 0], &[64, 64, 64, 64], false, true), Err(PlacementError::OverlapsBuilding));
+        assert_eq!(validate_placement(p, [100, 0, 0], &[64, 64, 64, 64], false, false), Err(PlacementError::TooFar));
+    }
+
+    #[test]
+    fn site_advances_through_stages_and_holds_reason() {
+        let bp = blueprint_for(BuildKind::House, 2);
+        let mut site = BuildSite {
+            id: 1,
+            owner: crate::uuid::Uuid::new_v4(),
+            kingdom_id: None,
+            kind: BuildKind::House,
+            level: 2,
+            rotation: 0,
+            pos: [0, 0, 64],
+            footprint: [5, 4],
+            materials: bp.materials.clone(),
+            paid: bp.materials.clone(),
+            assignee: BuildAssignee::Kingdom { settlement: "Town".into() },
+            progress: 0,
+            total: bp.total_blocks(),
+            stage: BuildStage::Foundation,
+            wage_total: 0,
+            pay_taken: 0,
+            worker: BuildWorker { name: "Worker".into(), pos: [0.0, 0.0, 64.0], arrived: true, speed: 2.0 },
+            reason: None,
+            status: "Foundation".into(),
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..100 {
+            seen.insert(format!("{:?}", site.stage));
+            site.advance(1);
+        }
+        assert!(site.is_done());
+        assert_eq!(site.progress, site.total);
+        for stage in ["Foundation", "Walls", "Roof", "Finishing", "Complete"] {
+            assert!(seen.contains(stage), "missing stage {stage}");
+        }
+        let mut blocked = site.clone();
+        blocked.reason = Some("The ground is too steep here.".into());
+        blocked.progress = 0;
+        blocked.advance(5);
+        assert_eq!(blocked.progress, 0);
     }
 }

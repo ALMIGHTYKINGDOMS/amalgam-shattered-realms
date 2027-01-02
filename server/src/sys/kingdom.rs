@@ -12,6 +12,8 @@ use common::{
         CreateKingdomWarHostEvent, EventBus,
     },
     kingdom::{ArmyPhase, PortalTarget, REALM_DEFENSE_POWER_PER_PLAYER},
+    terrain::TerrainGrid,
+    vol::ReadVol,
     realm_portals::realm_display_name,
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
@@ -24,6 +26,7 @@ use specs::{Entities, Entity as EcsEntity, Join, ReadExpect, ReadStorage, WriteE
 use vek::Vec3;
 
 use crate::{
+    build_sites::BuildSiteManager,
     client::Client,
     kingdom::{KingdomManager, broadcast_kingdom_views, send_war_notices},
     sys::realm_portals::PlayerPortalState,
@@ -35,6 +38,7 @@ const PRESENCE_RADIUS: f32 = 512.0;
 
 #[derive(Default)]
 pub struct Sys {
+    last_build_site_step: Option<f64>,
     last_war_host_step: Option<f64>,
     warned_hosts: HashSet<common::uuid::Uuid>,
 }
@@ -58,6 +62,8 @@ impl<'a> System<'a> for Sys {
         WriteStorage<'a, Pos>,
         WriteStorage<'a, Agent>,
         WriteExpect<'a, BlockChange>,
+        WriteExpect<'a, BuildSiteManager>,
+        ReadExpect<'a, TerrainGrid>,
         Entities<'a>,
     );
 
@@ -85,6 +91,8 @@ impl<'a> System<'a> for Sys {
             mut positions,
             mut agents,
             mut block_change,
+            mut build_sites,
+            terrain,
             entities,
         ): Self::SystemData,
     ) {
@@ -97,6 +105,22 @@ impl<'a> System<'a> for Sys {
         let had_world_changes = !world_changes.is_empty();
         for (pos, block) in world_changes {
             block_change.set(pos, block);
+        }
+        let site_dt = match job.own.last_build_site_step {
+            Some(last) => (time.0 - last).clamp(0.0, 0.5) as f32,
+            None => 0.0,
+        };
+        job.own.last_build_site_step = Some(time.0);
+        let (site_changes, sites_changed) = build_sites.tick(site_dt, |pos| {
+            terrain.get(pos).ok().copied()
+        });
+        for (pos, block) in site_changes {
+            block_change.set(pos, block);
+        }
+        if sites_changed {
+            for client in clients.join() {
+                let _ = client.send_fallible(ServerGeneral::BuildSites(build_sites.snapshot()));
+            }
         }
         let mut war_hosts_changed = false;
         let step_due = match job.own.last_war_host_step {

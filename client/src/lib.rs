@@ -135,6 +135,7 @@ pub enum Event {
     Dialogue(Uid, rtsim::Dialogue<true>),
     Gizmos(Vec<Gizmos>),
     KingdomUpdate(Option<common::kingdom::KingdomView>),
+    BuildSites(common::building_plan::BuildSiteSnapshot),
     HearthwakeStory(common::hearthwake_story::StoryStage),
     VoiceState {
         from: Uid,
@@ -3325,6 +3326,9 @@ impl Client {
             },
             ServerGeneral::KingdomUpdate(view) => {
                 frontend_events.push(Event::KingdomUpdate(view));
+            }
+            ServerGeneral::BuildSites(snapshot) => {
+                frontend_events.push(Event::BuildSites(snapshot));
             },
             ServerGeneral::HearthwakeStory(stage) => {
                 self.hearthwake_story = stage;

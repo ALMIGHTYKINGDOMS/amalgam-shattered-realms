@@ -1763,12 +1763,16 @@ fn render_well<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     let bz = b.base_z;
     let cx = b.center.x;
     let cy = b.center.y;
+    let pal = b.theme.palette_for_level(b.level);
+    let stone = pal.foundation;
+    let fence = pal.trim;
+    let roof = pal.ridge;
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+                w.set_id(Vec3::new(x, y, z), stone);
             }
-            w.set_id(Vec3::new(x, y, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+            w.set_id(Vec3::new(x, y, bz - 1), stone);
             for z in bz..(bz + 4) {
                 w.clear(Vec3::new(x, y, z));
             }
@@ -1780,20 +1784,20 @@ fn render_well<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
                 w.set_block(Vec3::new(cx, cy, bz), Block::water(SpriteKind::Empty));
                 w.set_block(Vec3::new(cx, cy, bz - 1), Block::water(SpriteKind::Empty));
             } else {
-                w.set_id(Vec3::new(cx + dx, cy + dy, bz), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+                w.set_id(Vec3::new(cx + dx, cy + dy, bz), stone);
             }
         }
     }
     for (dx, dy) in [(-2, 0), (2, 0), (0, -2), (0, 2)] {
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz), themed_id(b.theme, b.level, "stonefam_cobble_block"));
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 1), themed_id(b.theme, b.level, "wood_oak_fence"));
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 2), themed_id(b.theme, b.level, "roof_ridge_tile"));
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz), stone);
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 1), fence);
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 2), roof);
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 3), roof);
     }
-    w.set_id(Vec3::new(cx, cy - 1, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
-    w.set_id(Vec3::new(cx, cy + 1, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
+    w.set_id(Vec3::new(cx, cy - 1, bz + 3), roof);
+    w.set_id(Vec3::new(cx, cy + 1, bz + 3), roof);
     // Clear a walk-up tile on the south side.
-    w.set_id(Vec3::new(cx, cy + 3, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+    w.set_id(Vec3::new(cx, cy + 3, bz - 1), stone);
     for z in bz..(bz + 3) {
         w.clear(Vec3::new(cx, cy + 3, z));
     }
@@ -1803,12 +1807,16 @@ fn render_market_stall<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, layout:
     let (x0, x1, y0, y1) = b.footprint();
     let bz = b.base_z;
     let cx = b.center.x;
+    let pal = b.theme.palette_for_level(b.level);
+    let base = pal.foundation;
+    let post = pal.pillar;
+    let roof = pal.roof_slate;
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+                w.set_id(Vec3::new(x, y, z), base);
             }
-            w.set_id(Vec3::new(x, y, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+            w.set_id(Vec3::new(x, y, bz - 1), base);
             for z in bz..(bz + 5) {
                 w.clear(Vec3::new(x, y, z));
             }
@@ -1816,12 +1824,12 @@ fn render_market_stall<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, layout:
     }
     for (px, py) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
         for z in bz..(bz + 3) {
-            w.set_id(Vec3::new(px, py, z), themed_id(b.theme, b.level, "wood_oak_log"));
+            w.set_id(Vec3::new(px, py, z), post);
         }
     }
     for y in y0..=y1 {
         for x in x0..=x1 {
-            w.set_id(Vec3::new(x, y, bz + 3), themed_id(b.theme, b.level, "wood_oak_slab"));
+            w.set_id(Vec3::new(x, y, bz + 3), roof);
         }
     }
     let _ = cx;
@@ -1833,24 +1841,29 @@ fn render_market_stall<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, layout:
 fn render_wall_segment<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     let (x0, x1, y0, y1) = b.footprint();
     let bz = b.base_z;
+    let pal = b.theme.palette_for_level(b.level);
+    let base = pal.foundation;
+    let brick = pal.wall_brick;
+    let granite = pal.wall_granite;
+    let cap = pal.ridge;
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+                w.set_id(Vec3::new(x, y, z), base);
             }
             for z in bz..(bz + 6) {
                 w.clear(Vec3::new(x, y, z));
             }
             for z in bz..(bz + 4) {
                 let id = if (x + y) % 5 == 0 {
-                    themed_id(b.theme, b.level, "stonefam_granite_block")
+                    granite
                 } else {
-                    themed_id(b.theme, b.level, "stonefam_bricks_block")
+                    brick
                 };
                 w.set_id(Vec3::new(x, y, z), id);
             }
             if (x & 1) == 0 {
-                w.set_id(Vec3::new(x, y, bz + 4), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
+                w.set_id(Vec3::new(x, y, bz + 4), cap);
             }
         }
     }
@@ -1861,10 +1874,15 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     let bz = b.base_z;
     let cx = b.center.x;
     let cy = b.center.y;
+    let pal = b.theme.palette_for_level(b.level);
+    let base = pal.foundation;
+    let brick = pal.wall_brick;
+    let granite = pal.wall_granite;
+    let cap = pal.ridge;
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+                w.set_id(Vec3::new(x, y, z), base);
             }
             for z in bz..(bz + 10) {
                 w.clear(Vec3::new(x, y, z));
@@ -1882,7 +1900,7 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
                 w.set_block(Vec3::new(x, y, bz), wide_door_block(0));
                 w.set_block(Vec3::new(x, y, bz + 1), wide_door_block(0));
                 for z in (bz + 2)..(bz + 6) {
-                    w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
+                    w.set_id(Vec3::new(x, y, z), cap);
                 }
                 continue;
             }
@@ -1890,14 +1908,14 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
             let height = if tower { 8 } else { 7 };
             for z in bz..(bz + height) {
                 let id = if (x + y + z) % 7 == 0 && tower {
-                    themed_id(b.theme, b.level, "stonefam_granite_block")
+                    granite
                 } else {
-                    themed_id(b.theme, b.level, "stonefam_bricks_block")
+                    brick
                 };
                 w.set_id(Vec3::new(x, y, z), id);
             }
             if tower && (x + y) % 2 == 0 {
-                w.set_id(Vec3::new(x, y, bz + height), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
+                w.set_id(Vec3::new(x, y, bz + height), cap);
             }
         }
     }

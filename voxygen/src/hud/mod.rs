@@ -1877,6 +1877,10 @@ impl Hud {
         }
     }
 
+    pub fn set_build_sites(&mut self, snapshot: common::building_plan::BuildSiteSnapshot) {
+        self.build_model.apply_snapshot(snapshot);
+    }
+
     pub fn set_hearthwake_story(&mut self, stage: common::hearthwake_story::StoryStage) {
         self.hearthwake_stage = stage;
     }
@@ -1994,9 +1998,35 @@ impl Hud {
                 }
             }
         }
-        // Advance build orders while the game runs and emit builder sounds.
+        // Advance local helper orders while the game runs and emit builder sounds.
         for sfx in self.build_model.tick(dt.as_secs_f32().min(0.25)) {
             events.push(Event::UiSfx(sfx));
+        }
+        // Server-owned site stages are read from the snapshot, not local ticks.
+        if self.show.build && self.build_model.placing {
+            let ecs = client.state().ecs();
+            let player_pos = ecs
+                .read_storage::<comp::Pos>()
+                .get(info.viewpoint_entity)
+                .map(|p| p.0);
+            let look_dir = debug_info
+                .as_ref()
+                .map(|d| d.look_dir.to_vec())
+                .or_else(|| {
+                    ecs.read_storage::<comp::Ori>()
+                        .get(info.viewpoint_entity)
+                        .map(|o| o.look_dir().to_vec())
+                });
+            if let (Some(pos), Some(dir)) = (player_pos, look_dir) {
+                let state = client.state();
+                self.build_model.update_ghost(
+                    [pos.x, pos.y, pos.z],
+                    [dir.x, dir.y, dir.z],
+                    |b| state.get_block(Vec3::new(b[0], b[1], b[2])),
+                );
+            } else {
+                self.build_model.ghost = None;
+            }
         }
         if self.show.race_choice && !self.class_tree_pending.is_empty() {
             let pending = core::mem::take(&mut self.class_tree_pending);
@@ -4981,16 +5011,62 @@ impl Hud {
                     build_page::Event::Rotate => self.build_model.rotate(),
                     build_page::Event::ToggleAssignee => self.build_model.toggle_assignee(),
                     build_page::Event::PlaceOrder => {
-                        if let Err(err) = self.build_model.place_selected(&stock) {
-                            self.build_model.message = Some(format!("Cannot place order: {err}"));
+                        self.build_model.placing = true;
+                        self.build_model.ghost = None;
+                        self.build_model.message =
+                            Some("Aim at the ground, then press Confirm site.".to_string());
+                    },
+                    build_page::Event::ConfirmPlace => {
+                        if let Some(ghost) = self.build_model.ghost.clone() {
+                            if ghost.valid {
+                                events.push(Event::KingdomAction(
+                                    common::kingdom::KingdomAction::PlaceBuildSite {
+                                        kind: ghost.kind,
+                                        level: ghost.level,
+                                        rotation: ghost.rotation,
+                                        pos: Vec3::new(
+                                            ghost.pos[0],
+                                            ghost.pos[1],
+                                            ghost.pos[2],
+                                        ),
+                                        assignee: self
+                                            .build_model
+                                            .assignee
+                                            .build_assignee(),
+                                    },
+                                ));
+                                self.build_model.placing = false;
+                                self.build_model.ghost = None;
+                                self.build_model.message =
+                                    Some("Sending site order to server...".to_string());
+                            } else {
+                                self.build_model.message = Some(format!(
+                                    "Cannot build here: {}",
+                                    ghost
+                                        .reason
+                                        .unwrap_or_else(|| "spot refused".to_string())
+                                ));
+                            }
+                        } else {
+                            self.build_model.message =
+                                Some("No aim point yet. Aim at the ground.".to_string());
                         }
                     },
                     build_page::Event::Cancel(id) => {
-                        self.build_model.cancel(id);
+                        events.push(Event::KingdomAction(
+                            common::kingdom::KingdomAction::CancelBuildSite(id),
+                        ));
                     },
                     build_page::Event::Close => {
-                        self.show.build = false;
-                        self.show.want_grab = !self.show.any_window_requires_cursor();
+                        if self.build_model.placing {
+                            self.build_model.placing = false;
+                            self.build_model.ghost = None;
+                            self.build_model.message =
+                                Some("Placement cancelled.".to_string());
+                        } else {
+                            self.show.build = false;
+                            self.show.want_grab = !self.show.any_window_requires_cursor();
+                        }
                     },
                 }
             }
@@ -5338,6 +5414,9 @@ impl Hud {
                 },
                 Some(esc_menu::Event::Build) => {
                     self.show.open_build_panel();
+                    self.events.push(Event::KingdomAction(
+                        common::kingdom::KingdomAction::RequestBuildSites,
+                    ));
                     self.force_ungrab = false;
 
                     // Unpause the game if we are on singleplayer
@@ -6584,6 +6663,11 @@ impl Hud {
                     },
                     GameInput::Build if state => {
                         self.show.toggle_build();
+                        if self.show.build {
+                            self.events.push(Event::KingdomAction(
+                                common::kingdom::KingdomAction::RequestBuildSites,
+                            ));
+                        }
                         true
                     },
                     GameInput::Kingdom if state => {

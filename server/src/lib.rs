@@ -19,6 +19,7 @@ mod data_dir;
 pub mod error;
 pub mod events;
 pub mod input;
+pub mod build_sites;
 pub mod kingdom;
 pub mod location;
 pub mod lod;
@@ -383,6 +384,9 @@ impl Server {
             data_dir,
             common::kingdom::config().clone(),
         ));
+        state
+            .ecs_mut()
+            .insert(build_sites::BuildSiteManager::new(data_dir));
         state.ecs_mut().insert(navy::NavyManager::new());
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),

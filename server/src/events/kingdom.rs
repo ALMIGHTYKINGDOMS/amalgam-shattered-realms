@@ -22,9 +22,12 @@ use common::{
         unit_damage_modifier_for_hit,
     },
     resources::{Time, TimeOfDay},
+    terrain::TerrainGrid,
+    vol::ReadVol,
     uid::Uid,
 };
 use common_net::msg::ServerGeneral;
+use common_state::BlockChange;
 use rand::rng;
 use specs::{DispatcherBuilder, Join, ReadExpect, ReadStorage, WorldExt, WriteExpect, WriteStorage};
 use std::num::NonZeroU32;
@@ -33,6 +36,7 @@ use vek::Vec3;
 
 use crate::{
     Server,
+    build_sites::BuildSiteManager,
     client::Client,
     events::entity_creation::handle_create_npc,
     kingdom::{KingdomManager, broadcast_kingdom_views, claim_error_message, send_war_notices},
@@ -107,6 +111,75 @@ fn take_inventory_item(
             amount = amount.saturating_sub(take.get());
         }
     }
+}
+
+fn broadcast_build_sites(build_sites: &BuildSiteManager, clients: &ReadStorage<Client>) {
+    for client in clients.join() {
+        let _ = client.send_fallible(ServerGeneral::BuildSites(build_sites.snapshot()));
+    }
+}
+
+fn refuse_build_site(
+    build_sites: &mut BuildSiteManager,
+    client: Option<&Client>,
+    clients: &ReadStorage<Client>,
+    message: String,
+) {
+    build_sites.message = Some(message.clone());
+    send_info(client, Content::Plain(message));
+    broadcast_build_sites(build_sites, clients);
+}
+
+fn sample_site_ground(
+    terrain: &TerrainGrid,
+    pos: Vec3<i32>,
+    footprint: [i32; 2],
+) -> Result<(i32, Vec<i32>, bool, bool), String> {
+    let (x0, x1, y0, y1) = crate::build_sites::footprint_bounds(pos.into_array(), footprint);
+    let mut heights = Vec::new();
+    let mut water = false;
+    let mut max_z = i32::MIN;
+    for x in [x0, x1] {
+        for y in [y0, y1] {
+            let mut top = None;
+            for z in (pos.z - 12)..=(pos.z + 12) {
+                if let Ok(block) = terrain.get(Vec3::new(x, y, z)) {
+                    if block.is_liquid() {
+                        water = true;
+                    }
+                    if block.is_filled() {
+                        top = Some(z);
+                    }
+                }
+            }
+            let Some(top) = top else {
+                return Err("The ground is not loaded here. Move closer and try again.".to_string());
+            };
+            if terrain
+                .get(Vec3::new(x, y, top + 1))
+                .is_ok_and(|b| b.is_liquid())
+            {
+                water = true;
+            }
+            heights.push(top);
+            max_z = max_z.max(top);
+        }
+    }
+    let mut occupied = false;
+    for x in x0..=x1 {
+        for y in y0..=y1 {
+            for z in (max_z + 1)..=(max_z + 4) {
+                if terrain
+                    .get(Vec3::new(x, y, z))
+                    .is_ok_and(|b| b.is_filled() && !b.is_liquid())
+                {
+                    occupied = true;
+                    break;
+                }
+            }
+        }
+    }
+    Ok((max_z + 1, heights, water, occupied))
 }
 
 fn npc_builder_from_config(config_path: &str, pos: Vec3<f32>) -> Option<NpcBuilder> {
@@ -203,6 +276,9 @@ impl ServerEvent for KingdomActionEvent {
         ReadExpect<'a, AbilityMap>,
         ReadExpect<'a, MaterialStatManifest>,
         ReadExpect<'a, crate::navy::NavyManager>,
+        WriteExpect<'a, BuildSiteManager>,
+        ReadExpect<'a, TerrainGrid>,
+        WriteExpect<'a, BlockChange>,
     );
 
     fn handle(
@@ -219,6 +295,9 @@ impl ServerEvent for KingdomActionEvent {
             ability_map,
             msm,
             navy,
+            mut build_sites,
+            terrain,
+            mut block_change,
         ): Self::SystemData<'_>,
     ) {
         let day = (time_of_day.0 / 86_400.0).floor().max(0.0) as u64;
@@ -724,6 +803,192 @@ impl ServerEvent for KingdomActionEvent {
                         Err(error) => send_info(client, claim_error_message(error)),
                     }
                 },
+                KingdomAction::RequestBuildSites => {
+                    if let Some(client) = client {
+                        client.send_fallible(ServerGeneral::BuildSites(build_sites.snapshot()));
+                    }
+                }
+                KingdomAction::PlaceBuildSite {
+                    kind,
+                    level,
+                    rotation,
+                    pos,
+                    assignee,
+                } => {
+                    let player_pos = positions
+                        .get(event.entity)
+                        .map(|p| p.0)
+                        .unwrap_or_else(Vec3::zero);
+                    let level = level.clamp(1, 5);
+                    let bp = common::building_plan::blueprint_for(kind, level);
+                    let footprint = common::building_plan::blueprint_footprint(kind, level);
+                    let (base_z, heights, water, occupied) =
+                        match sample_site_ground(&terrain, pos, footprint) {
+                            Ok(sample) => sample,
+                            Err(message) => {
+                                refuse_build_site(
+                                    &mut build_sites,
+                                    client,
+                                    &clients,
+                                    message,
+                                );
+                                continue;
+                            }
+                        };
+                    if let Err(error) = build_sites.validate_spot(
+                        [player_pos.x, player_pos.y, player_pos.z],
+                        [pos.x, pos.y, base_z],
+                        footprint,
+                        &heights,
+                        water,
+                        occupied,
+                    ) {
+                        refuse_build_site(
+                            &mut build_sites,
+                            client,
+                            &clients,
+                            error.to_string(),
+                        );
+                        continue;
+                    }
+                    let total_blocks = bp.total_blocks();
+                    let wage = match &assignee {
+                        common::building_plan::BuildAssignee::HiredBuilder {
+                            wage_per_block, ..
+                        } => wage_per_block.saturating_mul(total_blocks),
+                        common::building_plan::BuildAssignee::Kingdom { .. } => 0,
+                    };
+                    let inventory = inventories.get(event.entity);
+                    let materials_ok = inventory.is_some_and(|inv| {
+                        bp.materials.iter().all(|m| {
+                            count_inventory_item(inv, &m.item) >= u64::from(m.count)
+                        })
+                    });
+                    if !materials_ok {
+                        refuse_build_site(
+                            &mut build_sites,
+                            client,
+                            &clients,
+                            "You do not have all the materials for this order.".to_string(),
+                        );
+                        continue;
+                    }
+                    let pay_ok = inventory.is_some_and(|inv| {
+                        count_inventory_item(inv, "common.items.utility.coins") >= u64::from(wage)
+                    });
+                    if !pay_ok {
+                        refuse_build_site(
+                            &mut build_sites,
+                            client,
+                            &clients,
+                            format!("You need {wage} coins to pay the hired builder."),
+                        );
+                        continue;
+                    }
+                    let kingdom = kingdoms.kingdom_of(uuid);
+                    let kingdom_id = kingdom.map(|k| k.id);
+                    let settlement = kingdom
+                        .map(|k| k.name.clone())
+                        .unwrap_or_else(|| "Your settlement".to_string());
+                    let worker_start = match &assignee {
+                        common::building_plan::BuildAssignee::HiredBuilder { .. } => player_pos,
+                        common::building_plan::BuildAssignee::Kingdom { .. } => {
+                            let center = kingdom
+                                .map(|k| k.capital.unwrap_or(k.claim.center))
+                                .unwrap_or(Vec3::new(pos.x + 5, pos.y + 5, base_z));
+                            Vec3::new(center.x as f32 + 0.5, center.y as f32 + 0.5, base_z as f32)
+                        },
+                    };
+                    let (site, changes) = build_sites.create_site(
+                        uuid,
+                        kingdom_id,
+                        kind,
+                        level,
+                        rotation,
+                        Vec3::new(pos.x, pos.y, base_z),
+                        assignee,
+                        worker_start,
+                        "Bram the builder".to_string(),
+                        settlement,
+                    );
+                    if let Some(mut inv) = inventories.get_mut(event.entity) {
+                        for m in &bp.materials {
+                            take_inventory_item(
+                                &mut inv,
+                                &m.item,
+                                m.count,
+                                &ability_map,
+                                &msm,
+                            );
+                        }
+                        if wage > 0 {
+                            take_inventory_item(
+                                &mut inv,
+                                "common.items.utility.coins",
+                                wage,
+                                &ability_map,
+                                &msm,
+                            );
+                        }
+                    }
+                    for (change_pos, block) in changes {
+                        block_change.set(change_pos, block);
+                    }
+                    build_sites.message = Some(format!(
+                        "Site #{} placed: {} (level {}).",
+                        site.id,
+                        site.kind.display_name(),
+                        site.level
+                    ));
+                    send_info(
+                        client,
+                        Content::Plain(format!(
+                            "Build site #{} started for {} (level {}). {}",
+                            site.id,
+                            site.kind.display_name(),
+                            site.level,
+                            site.assignee.label()
+                        )),
+                    );
+                    broadcast_build_sites(&build_sites, &clients);
+                }
+                KingdomAction::CancelBuildSite(id) => {
+                    match build_sites.cancel_site(uuid, id) {
+                        Ok((refund, pay, changes)) => {
+                            if let Some(mut inv) = inventories.get_mut(event.entity) {
+                                for m in refund {
+                                    if let Ok(mut item) = comp::Item::new_from_asset(&m.item) {
+                                        let _ = item.set_amount(m.count);
+                                        let _ = inv.push(item);
+                                    }
+                                }
+                                if pay > 0 {
+                                    if let Ok(mut coins) =
+                                        comp::Item::new_from_asset("common.items.utility.coins")
+                                    {
+                                        let _ = coins.set_amount(pay);
+                                        let _ = inv.push(coins);
+                                    }
+                                }
+                            }
+                            for (change_pos, block) in changes {
+                                block_change.set(change_pos, block);
+                            }
+                            build_sites.message =
+                                Some(format!("Site #{id} cancelled; materials returned."));
+                            send_info(
+                                client,
+                                Content::Plain(format!(
+                                    "Build site #{id} cancelled. Materials and pay returned."
+                                )),
+                            );
+                            broadcast_build_sites(&build_sites, &clients);
+                        },
+                        Err(message) => {
+                            refuse_build_site(&mut build_sites, client, &clients, message);
+                        },
+                    }
+                }
                 KingdomAction::RaiseWarHost(realm_arg) => {
                     match kingdoms.raise_realm_war_host(uuid, &realm_arg, day) {
                         Ok(_) => {

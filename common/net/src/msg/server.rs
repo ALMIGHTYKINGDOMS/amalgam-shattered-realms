@@ -225,6 +225,8 @@ pub enum ServerGeneral {
     /// The current kingdom view of the receiver, or `None` when the receiver
     /// does not belong to a kingdom.
     KingdomUpdate(Option<KingdomView>),
+    /// All overworld construction sites and their current stage.
+    BuildSites(common::building_plan::BuildSiteSnapshot),
     /// Current chapter step of the Hearthwake Reach story for the receiver.
     HearthwakeStory(common::hearthwake_story::StoryStage),
     // Ingame related AND terrain stream
@@ -460,6 +462,7 @@ impl ServerMsg {
                         | ServerGeneral::SiteEconomy(_)
                         | ServerGeneral::MapMarker(_)
                         | ServerGeneral::KingdomUpdate(_)
+                        | ServerGeneral::BuildSites(_)
                         | ServerGeneral::HearthwakeStory(_)
                         | ServerGeneral::WeatherUpdate(_)
                         | ServerGeneral::LocalWindUpdate(_)

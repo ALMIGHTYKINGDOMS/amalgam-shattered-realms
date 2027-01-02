@@ -4279,6 +4279,18 @@ pub enum KingdomAction {
     FocusNeed(TownNeedKind),
     /// Raise a war host to march on a realm portal and invade that realm.
     RaiseWarHost(String),
+    /// Request the current overworld build site list.
+    RequestBuildSites,
+    /// Place a construction site at a player-picked spot.
+    PlaceBuildSite {
+        kind: crate::building_plan::BuildKind,
+        level: u8,
+        rotation: u8,
+        pos: Vec3<i32>,
+        assignee: crate::building_plan::BuildAssignee,
+    },
+    /// Cancel one of the player's construction sites.
+    CancelBuildSite(u64),
 }
 
 /// Reasons a kingdom claim, farm, building, or unit action can be refused.

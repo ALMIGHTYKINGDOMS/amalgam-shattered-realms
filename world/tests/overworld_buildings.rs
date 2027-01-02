@@ -800,7 +800,7 @@ fn same_building_type_levels_1_3_and_5_differ_in_block_list() {
     let bp_sets: Vec<HashSet<String>> = [1u8, 3, 5]
         .iter()
         .map(|l| {
-            common::building_plan::blueprint_for(common::building_plan::BuildKind::Cottage, *l)
+            common::building_plan::blueprint_for(common::building_plan::BuildKind::House, *l)
                 .blocks
                 .into_iter()
                 .map(|b| format!("{}@{:?}", b.id, b.pos))
@@ -809,4 +809,70 @@ fn same_building_type_levels_1_3_and_5_differ_in_block_list() {
         .collect();
     assert_ne!(bp_sets[0], bp_sets[1]);
     assert_ne!(bp_sets[1], bp_sets[2]);
+}
+
+#[test]
+fn overworld_build_page_types_place_at_levels_1_to_5() {
+    use common::building_plan::{BuildKind, blueprint_footprint};
+    fn world_kind(kind: BuildKind) -> BuildingKind {
+        match kind.world_kind_id() {
+            "cottage" => BuildingKind::Cottage,
+            "townhouse" => BuildingKind::Townhouse,
+            "shop" => BuildingKind::Shop,
+            "market_stall" => BuildingKind::MarketStall,
+            "smithy" => BuildingKind::Smithy,
+            "tavern" => BuildingKind::Tavern,
+            "bakery" => BuildingKind::Bakery,
+            "storehouse" => BuildingKind::Storehouse,
+            "town_hall" => BuildingKind::TownHall,
+            "chapel" => BuildingKind::Chapel,
+            "mill" => BuildingKind::Mill,
+            "watchtower" => BuildingKind::Watchtower,
+            "well" => BuildingKind::Well,
+            "wall_segment" => BuildingKind::WallSegment,
+            "gate" => BuildingKind::Gate,
+            "manor" => BuildingKind::Manor,
+            "castle_keep" => BuildingKind::CastleKeep,
+            _ => panic!("unknown world kind"),
+        }
+    }
+    let mut report = Vec::new();
+    for kind in BuildKind::ALL {
+        let mut level_counts = Vec::new();
+        let mut level_ids = Vec::new();
+        for level in 1..=5u8 {
+            let fp = blueprint_footprint(kind, level);
+            assert!(fp[0] >= 4 && fp[1] >= 3, "bad footprint for {kind:?} level {level}");
+            let marker = make_marker(
+                "town", "town-key", world_kind(kind), Vec2::new(0, 0), 40, true, 0, 0,
+                BuildingTheme::Overworld, RealmStyle::Greenwood, "Overworld town", level,
+            );
+            let mut w = MapWriter::default();
+            render_building(&mut w, &marker, BuildingTheme::Overworld);
+            assert!(!w.cells.is_empty(), "{kind:?} level {level} rendered nothing");
+            let ids: HashSet<&'static str> = w.cells.values().filter_map(|c| c.id).collect();
+            if !matches!(kind, BuildKind::WallSegment | BuildKind::Gate | BuildKind::MarketStall) {
+                assert!(
+                    ids.iter().any(|id| id.contains("roof") || id.contains("ridge") || id.contains("thatch")),
+                    "{kind:?} level {level} has no roof blocks"
+                );
+            }
+            level_counts.push(w.cells.len());
+            level_ids.push(ids);
+        }
+        assert_ne!(level_ids[0], level_ids[2], "{kind:?} level 1 and 3 do not differ");
+        assert_ne!(level_ids[2], level_ids[4], "{kind:?} level 3 and 5 do not differ");
+        assert!(
+            level_counts[4] > level_counts[0],
+            "{kind:?} level 5 is not larger than level 1"
+        );
+        report.push(format!(
+            "{} ({}) levels 1..5 blocks: {:?}",
+            kind.display_name(), kind.world_kind_id(), level_counts
+        ));
+    }
+    assert_eq!(report.len(), 17);
+    for line in report {
+        println!("OVERWORLD_PLACEMENT_REPORT: {line}");
+    }
 }

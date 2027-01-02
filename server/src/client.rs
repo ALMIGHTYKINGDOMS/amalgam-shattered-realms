@@ -205,6 +205,7 @@ impl Client {
                     | ServerGeneral::Knockback(_)
                     | ServerGeneral::SiteEconomy(_)
                     | ServerGeneral::KingdomUpdate(_)
+                    | ServerGeneral::BuildSites(_)
                     | ServerGeneral::HearthwakeStory(_)
                     | ServerGeneral::UpdatePendingTrade(_, _, _)
                     | ServerGeneral::FinishedTrade(_)

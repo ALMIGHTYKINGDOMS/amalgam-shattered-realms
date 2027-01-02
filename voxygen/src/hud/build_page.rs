@@ -9,8 +9,9 @@ use super::{TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN, img_ids::Imgs};
 use crate::audio::sfx::SfxEvent;
 use crate::ui::fonts::Fonts;
 use common::building_plan::{
-    Blueprint, BuildAssignee, BuildKind, BuildOrder, BuildStage, OrderError, Stock, blueprint_for,
-    cost_check, place_order, role_of_block,
+    Blueprint, BuildAssignee, BuildKind, BuildOrder, BuildSite, BuildSiteSnapshot, BuildStage,
+    OrderError, PlacementError, Stock, blueprint_for, blueprint_footprint, cost_check, place_order,
+    role_of_block, validate_placement,
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon,
@@ -55,9 +56,14 @@ widget_ids! {
         orders_title,
         orders_empty,
         order_texts[],
+        order_detail[],
         order_bars[],
         order_bar_bgs[],
         cancel_btns[],
+        ghost_panel,
+        ghost_title,
+        ghost_text,
+        ghost_cells[],
         back_btn,
     }
 }
@@ -116,15 +122,36 @@ impl ActiveBuild {
     }
 }
 
-/// Data model behind the Build page. Kept in the HUD so orders keep running
-/// while the page is closed.
+/// Client-side ghost preview computed from the player's aim point.
+#[derive(Clone, Debug)]
+pub struct GhostPreview {
+    pub kind: BuildKind,
+    pub level: u8,
+    pub rotation: u8,
+    pub pos: [i32; 3],
+    pub footprint: [i32; 2],
+    pub valid: bool,
+    pub reason: Option<String>,
+}
+
+/// Data model behind the Build page. Construction sites and their stages come
+/// from the server; the local fields only hold selection and UI state.
 #[derive(Clone, Debug)]
 pub struct BuildPageModel {
     pub kind_idx: usize,
     pub level: u8,
     pub rotation: u8,
     pub assignee: AssigneeChoice,
+    /// Local test/helper orders (not shown when server sites are present).
     pub orders: Vec<ActiveBuild>,
+    /// Server-owned construction sites.
+    pub sites: Vec<BuildSite>,
+    /// Server snapshot message.
+    pub server_message: Option<String>,
+    /// True while the player is picking a spot in the world.
+    pub placing: bool,
+    /// Current ghost preview, if placing.
+    pub ghost: Option<GhostPreview>,
     /// Materials already committed to active orders.
     pub spent: Stock,
     next_id: u64,
@@ -143,6 +170,10 @@ impl BuildPageModel {
             rotation: 0,
             assignee: AssigneeChoice::Kingdom,
             orders: Vec::new(),
+            sites: Vec::new(),
+            server_message: None,
+            placing: false,
+            ghost: None,
             spent: Stock::new(),
             next_id: 1,
             message: None,
@@ -284,6 +315,119 @@ impl BuildPageModel {
             }
         }
         sounds
+    }
+
+    /// Apply a server build-site snapshot.
+    pub fn apply_snapshot(&mut self, snapshot: BuildSiteSnapshot) {
+        self.sites = snapshot.sites;
+        self.server_message = snapshot.message;
+        self.message = self.server_message.clone();
+        if self
+            .server_message
+            .as_deref()
+            .is_some_and(|m| m.starts_with("Site #"))
+        {
+            self.placing = false;
+            self.ghost = None;
+        }
+    }
+
+    /// Compute a ghost preview from the player's position, facing and terrain
+    /// lookup closure. The closure returns the block at a world position.
+    pub fn update_ghost<F>(
+        &mut self,
+        player_pos: [f32; 3],
+        look_dir: [f32; 3],
+        mut block_at: F,
+    ) where
+        F: FnMut([i32; 3]) -> Option<common::terrain::Block>,
+    {
+        if !self.placing {
+            self.ghost = None;
+            return;
+        }
+        let mut dir = [look_dir[0], look_dir[1], 0.0];
+        let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt();
+        if len < 0.01 {
+            dir = [0.0, 1.0, 0.0];
+        } else {
+            dir[0] /= len;
+            dir[1] /= len;
+        }
+        let tx = (player_pos[0] + dir[0] * 6.0).floor() as i32;
+        let ty = (player_pos[1] + dir[1] * 6.0).floor() as i32;
+        let kind = self.kind();
+        let footprint = blueprint_footprint(kind, self.level);
+        let w = footprint[0];
+        let d = footprint[1];
+        let x0 = tx - w / 2;
+        let x1 = x0 + w - 1;
+        let y0 = ty - d / 2;
+        let y1 = y0 + d - 1;
+        let sample_ground = |x: i32, y: i32, block_at: &mut F| -> (i32, bool) {
+            let start = player_pos[2].floor() as i32 + 6;
+            let mut top = None;
+            let mut water = false;
+            for z in (start - 18)..=start {
+                if let Some(block) = block_at([x, y, z]) {
+                    if block.is_liquid() {
+                        water = true;
+                    }
+                    if block.is_filled() {
+                        top = Some(z);
+                    }
+                }
+            }
+            (top.unwrap_or(start - 18), water)
+        };
+        let mut heights = Vec::new();
+        let mut water = false;
+        for x in [x0, x1] {
+            for y in [y0, y1] {
+                let (z, wet) = sample_ground(x, y, &mut block_at);
+                heights.push(z);
+                water |= wet;
+            }
+        }
+        let max_z = heights.iter().copied().max().unwrap_or(0);
+        let base_z = max_z + 1;
+        let mut occupied = false;
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                for z in (max_z + 1)..=(max_z + 4) {
+                    if let Some(block) = block_at([x, y, z]) {
+                        if block.is_filled() && !block.is_liquid() {
+                            occupied = true;
+                        }
+                    }
+                }
+            }
+        }
+        for site in &self.sites {
+            let sx0 = site.pos[0] - site.footprint[0] / 2;
+            let sx1 = sx0 + site.footprint[0] - 1;
+            let sy0 = site.pos[1] - site.footprint[1] / 2;
+            let sy1 = sy0 + site.footprint[1] - 1;
+            if x0 <= sx1 && x1 >= sx0 && y0 <= sy1 && y1 >= sy0 {
+                occupied = true;
+            }
+        }
+        let check = validate_placement(
+            player_pos,
+            [tx, ty, base_z],
+            &heights,
+            water,
+            occupied,
+        );
+        self.ghost = Some(GhostPreview {
+            kind,
+            level: self.level,
+            rotation: self.rotation,
+            pos: [tx, ty, base_z],
+            footprint,
+            valid: check.is_ok(),
+            reason: check.err().map(|e: PlacementError| e.to_string()),
+        });
     }
 
     pub fn total_cost(&self, stock: &Stock) -> u32 {
@@ -473,6 +617,7 @@ pub enum Event {
     Rotate,
     ToggleAssignee,
     PlaceOrder,
+    ConfirmPlace,
     Cancel(u64),
     Close,
 }
@@ -839,7 +984,13 @@ impl Widget for BuildPage<'_> {
         {
             events.push(Event::ToggleAssignee);
         }
-        let order_label = if check.affordable {
+        let order_label = if self.model.placing {
+            if self.model.ghost.as_ref().is_some_and(|g| g.valid) {
+                "Confirm site"
+            } else {
+                "Spot refused"
+            }
+        } else if check.affordable {
             "Place order"
         } else {
             "Short on materials"
@@ -855,14 +1006,21 @@ impl Widget for BuildPage<'_> {
             .set(state.ids.order_btn, ui)
             .was_clicked()
         {
-            events.push(Event::PlaceOrder);
+            if self.model.placing {
+                events.push(Event::ConfirmPlace);
+            } else {
+                events.push(Event::PlaceOrder);
+            }
         }
         let message = self
             .model
             .message
             .clone()
+            .or_else(|| self.model.server_message.clone())
             .unwrap_or_else(|| {
-                if check.affordable {
+                if self.model.placing {
+                    "Aim at the ground. Green means the spot is allowed.".to_string()
+                } else if check.affordable {
                     "Stock covers this blueprint.".to_string()
                 } else {
                     format!("Short {} material type(s).", check.missing.len())
@@ -885,34 +1043,33 @@ impl Widget for BuildPage<'_> {
             .color(UI_MAIN)
             .top_left_with_margins_on(state.ids.orders_bg, 8.0, 10.0)
             .set(state.ids.orders_title, ui);
-        if self.model.orders.is_empty() {
-            Text::new("No orders yet. Pick a blueprint and place an order.")
+        let order_h = if layout.portrait { 78.0 } else { 86.0 };
+        if self.model.sites.is_empty() {
+            Text::new("No server sites yet. Pick a blueprint and place an order.")
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_COLOR)
                 .top_left_with_margins_on(state.ids.orders_bg, 36.0, 10.0)
                 .set(state.ids.orders_empty, ui);
         }
-        let order_h = if layout.portrait { 58.0 } else { 66.0 };
-        for (i, active) in self.model.orders.iter().enumerate().take(8) {
+        for (i, site) in self.model.sites.iter().enumerate().take(8) {
             let y = 34.0 + i as f64 * order_h;
             if y + order_h > layout.orders.h {
                 break;
             }
-            let stage = active.stage();
+            let stage = site.stage;
             let label = format!(
-                "#{} {} L{} - {} - {}% - {} left ({})",
-                active.id,
-                active.order.blueprint.kind.display_name(),
-                active.order.blueprint.level,
-                active.order.assignee.label(),
-                (active.fraction() * 100.0).round() as u32,
-                if active.order.is_done() {
-                    "done".to_string()
+                "#{} {} L{} - {} - {}% - {}",
+                site.id,
+                site.kind.display_name(),
+                site.level,
+                site.assignee.label(),
+                (site.fraction() * 100.0).round() as u32,
+                if site.is_done() {
+                    "Complete".to_string()
                 } else {
-                    format_time(active.time_left())
-                },
-                stage.label()
+                    stage.label().to_string()
+                }
             );
             Text::new(&label)
                 .font_id(self.fonts.cyri.conrod_id)
@@ -920,23 +1077,40 @@ impl Widget for BuildPage<'_> {
                 .color(TEXT_COLOR)
                 .top_left_with_margins_on(state.ids.orders_bg, y, 10.0)
                 .set(state.ids.order_texts[i], ui);
+            let detail = if let Some(reason) = &site.reason {
+                format!("{} | {} | pay {} coins", site.worker.name, reason, site.pay_taken)
+            } else {
+                format!(
+                    "{} | {} | pay {} coins{}",
+                    site.worker.name,
+                    site.status,
+                    site.pay_taken,
+                    if site.worker.arrived { " | on site" } else { " | walking" }
+                )
+            };
+            Text::new(&detail)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(10))
+                .color(TEXT_COLOR)
+                .top_left_with_margins_on(state.ids.orders_bg, y + 16.0, 10.0)
+                .set(state.ids.order_detail[i], ui);
             // Progress bar.
             let bar_w = (layout.orders.w - 110.0).max(60.0);
             Rectangle::fill_with([bar_w, 8.0], Color::Rgba(0.02, 0.05, 0.06, 0.9))
-                .top_left_with_margins_on(state.ids.orders_bg, y + 22.0, 10.0)
+                .top_left_with_margins_on(state.ids.orders_bg, y + 32.0, 10.0)
                 .set(state.ids.order_bar_bgs[i], ui);
-            let fill_w = (bar_w * active.fraction() as f64).max(1.0);
+            let fill_w = (bar_w * site.fraction() as f64).max(1.0);
             Rectangle::fill_with(
                 [fill_w, 8.0],
-                if active.order.is_done() {
+                if site.is_done() {
                     Color::Rgba(0.30, 0.78, 0.66, 1.0)
                 } else {
                     Color::Rgba(0.95, 0.64, 0.24, 1.0)
                 },
             )
-            .top_left_with_margins_on(state.ids.orders_bg, y + 22.0, 10.0)
+            .top_left_with_margins_on(state.ids.orders_bg, y + 32.0, 10.0)
             .set(state.ids.order_bars[i], ui);
-            if !active.order.is_done()
+            if !site.is_done()
                 && Button::image(self.imgs.button)
                     .w_h(78.0, 26.0)
                     .hover_image(self.imgs.button_hover)
@@ -944,12 +1118,69 @@ impl Widget for BuildPage<'_> {
                     .label("Cancel")
                     .label_font_size(self.fonts.cyri.scale(11))
                     .label_font_id(self.fonts.cyri.conrod_id)
-                    .top_right_with_margins_on(state.ids.orders_bg, y + 10.0, 8.0)
+                    .top_right_with_margins_on(state.ids.orders_bg, y + 4.0, 8.0)
                     .set(state.ids.cancel_btns[i], ui)
                     .was_clicked()
             {
-                events.push(Event::Cancel(active.id));
+                events.push(Event::Cancel(site.id));
             }
+        }
+
+        // ---- Ghost preview overlay while picking a spot ----
+        if let Some(ghost) = self.model.ghost.as_ref() {
+            let gw = 260.0_f64.min(layout.panel.w - 24.0);
+            let gh = 150.0;
+            let gx = layout.panel.x + 12.0;
+            let gy = (layout.panel.bottom() - gh - 56.0).max(layout.panel.y + 12.0);
+            Rectangle::fill_with([gw, gh], Color::Rgba(0.02, 0.06, 0.07, 0.92))
+                .top_left_with_margins_on(win, gy, gx)
+                .set(state.ids.ghost_panel, ui);
+            Text::new(&format!(
+                "Ghost preview - {} L{} at {}, {}, {}",
+                ghost.kind.display_name(),
+                ghost.level,
+                ghost.pos[0],
+                ghost.pos[1],
+                ghost.pos[2]
+            ))
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(11))
+            .color(UI_HIGHLIGHT_0)
+            .top_left_with_margins_on(state.ids.ghost_panel, 6.0, 8.0)
+            .set(state.ids.ghost_title, ui);
+            let cell = 16.0;
+            let cols = ghost.footprint[0].clamp(1, 9);
+            let rows = ghost.footprint[1].clamp(1, 6);
+            let col = if ghost.valid {
+                Color::Rgba(0.30, 0.78, 0.50, 0.85)
+            } else {
+                Color::Rgba(0.86, 0.30, 0.26, 0.85)
+            };
+            for row in 0..rows {
+                for c in 0..cols {
+                    let idx = (row * cols + c) as usize;
+                    if idx >= 54 {
+                        break;
+                    }
+                    Rectangle::fill_with([cell - 2.0, cell - 2.0], col)
+                        .top_left_with_margins_on(
+                            state.ids.ghost_panel,
+                            28.0 + row as f64 * cell,
+                            8.0 + c as f64 * cell,
+                        )
+                        .set(state.ids.ghost_cells[idx], ui);
+                }
+            }
+            let status = ghost
+                .reason
+                .clone()
+                .unwrap_or_else(|| "Allowed. Press Confirm site.".to_string());
+            Text::new(&status)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(10))
+                .color(if ghost.valid { TEXT_COLOR } else { Color::Rgba(1.0, 0.65, 0.55, 1.0) })
+                .top_left_with_margins_on(state.ids.ghost_panel, 34.0 + rows as f64 * cell, 8.0)
+                .set(state.ids.ghost_text, ui);
         }
 
         // ---- Back button in the same place as other pages (bottom right) ----
@@ -1070,5 +1301,36 @@ mod tests {
                 assert!(roles.contains("roof"), "{kind:?} level {level} has no roof");
             }
         }
+    }
+
+    #[test]
+    fn ghost_preview_snaps_and_refuses_water() {
+        use common::terrain::{Block, BlockKind};
+        let mut model = BuildPageModel::new();
+        model.placing = true;
+        let solid = Block::new(BlockKind::Rock, vek::Rgb::new(120, 120, 120));
+        model.update_ghost([0.0, 0.0, 65.0], [0.0, 1.0, 0.0], |b| {
+            if b[2] <= 63 {
+                Some(solid)
+            } else {
+                None
+            }
+        });
+        let ghost = model.ghost.clone().unwrap();
+        assert!(ghost.valid, "flat dry ground should be allowed: {:?}", ghost);
+        assert_eq!(ghost.pos[2], 64);
+        assert_eq!(ghost.footprint, blueprint_footprint(BuildKind::House, 1));
+        model.update_ghost([0.0, 0.0, 65.0], [0.0, 1.0, 0.0], |b| {
+            if b[2] <= 63 {
+                Some(solid)
+            } else if b[2] == 64 {
+                Some(Block::water(common::terrain::SpriteKind::Empty))
+            } else {
+                None
+            }
+        });
+        let ghost = model.ghost.unwrap();
+        assert!(!ghost.valid);
+        assert!(ghost.reason.unwrap_or_default().contains("water"));
     }
 }
