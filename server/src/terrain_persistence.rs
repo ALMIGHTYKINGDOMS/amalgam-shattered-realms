@@ -1102,6 +1102,29 @@ impl TerrainPersistence {
         }
     }
 
+    /// True when the world save folder still accepts new files.
+    pub fn save_folder_available(&self) -> bool { save_io::folder_writable(&self.path) }
+
+    /// Flush the world during a clean shutdown.
+    ///
+    /// If the save folder is not available (removed, read-only or full), the
+    /// server does not panic and does not touch any save file. Pending chunks
+    /// stay in memory, the caller gets `StorageUnavailable`, and the files on
+    /// disk stay exactly as they were.
+    pub fn shutdown(&mut self) -> Result<(), TerrainEditError> {
+        if !self.save_folder_available() {
+            self.storage_failed = true;
+            error!(
+                path = %self.path.display(),
+                "Save folder is unavailable at shutdown; leaving terrain files untouched"
+            );
+            return Err(TerrainEditError::StorageUnavailable);
+        }
+        self.flush()?;
+        self.unload_all();
+        Ok(())
+    }
+
     pub fn flush(&mut self) -> Result<(), TerrainEditError> {
         let sync_result = self
             .journal
@@ -1394,7 +1417,18 @@ impl TerrainPersistence {
 }
 
 impl Drop for TerrainPersistence {
-    fn drop(&mut self) { self.unload_all(); }
+    fn drop(&mut self) {
+        // Never write into a save folder that is gone or not writable: keep
+        // the existing files as they are instead of failing halfway.
+        if self.save_folder_available() {
+            self.unload_all();
+        } else if !self.chunks.is_empty() {
+            error!(
+                path = %self.path.display(),
+                "Save folder is unavailable on drop; skipping terrain chunk writes"
+            );
+        }
+    }
 }
 
 #[derive(Default, Serialize, Deserialize, Clone)]
@@ -1911,6 +1945,53 @@ mod tests {
         assert_eq!(loaded.chunk.blocks.get(&Vec3::new(5, 5, 5)), Some(&b));
         assert_eq!(loaded.chunk.blocks.get(&Vec3::new(6, 5, 5)), Some(&c));
         drop(store);
+        let _ = fs::remove_dir_all(&data_dir);
+    }
+
+    #[test]
+    fn shutdown_with_unavailable_save_folder_keeps_world_and_files() {
+        let data_dir = temp_data_dir();
+        let mut store = TerrainPersistence::new(data_dir.clone(), test_limits());
+        let pos = Vec3::new(5, 5, 5);
+        let placed = block(7, 8, 9);
+        let now = TerrainPersistence::now_millis();
+        store
+            .commit(record("player:u1:Alice", now, pos, Block::empty(), placed))
+            .unwrap();
+        let good_path = store.path.clone();
+        let journal_path = good_path.join("edit.journal");
+        let journal_before = fs::read(&journal_path).unwrap();
+        assert!(store.save_folder_available());
+
+        // Make the save folder unavailable: point it at a regular file.
+        let not_a_folder = data_dir.join("not_a_folder");
+        fs::write(&not_a_folder, b"this is a file").unwrap();
+        store.path = not_a_folder.clone();
+        assert!(!store.save_folder_available());
+
+        let err = store.shutdown().unwrap_err();
+        assert!(matches!(err, TerrainEditError::StorageUnavailable), "{err}");
+        assert!(store.storage_failed);
+        // The world is still in memory and the files were not touched.
+        assert_eq!(store.record_count(), 1);
+        assert!(store.chunks.contains_key(&Vec2::new(0, 0)));
+        assert_eq!(fs::read(&journal_path).unwrap(), journal_before);
+        assert_eq!(fs::read(&not_a_folder).unwrap(), b"this is a file");
+
+        // Once the folder is back, shutdown saves the chunk snapshot and the
+        // edit stays readable after a reopen.
+        store.path = good_path;
+        assert!(store.save_folder_available());
+        store.shutdown().unwrap();
+        assert_eq!(store.record_count(), 1);
+        assert!(store.chunks.is_empty());
+        let world_id = store.world_id;
+        drop(store);
+        let mut reopened = TerrainPersistence::new(data_dir.clone(), test_limits());
+        assert_eq!(reopened.world_id(), world_id);
+        let loaded = reopened.load_chunk_from_disk(Vec2::new(0, 0));
+        assert_eq!(loaded.chunk.blocks.get(&pos), Some(&placed));
+        drop(reopened);
         let _ = fs::remove_dir_all(&data_dir);
     }
 

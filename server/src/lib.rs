@@ -1329,9 +1329,14 @@ impl Server {
                 .state
                 .ecs()
                 .try_fetch_mut::<TerrainPersistence>()
-                .map(|mut terrain| terrain.flush());
+                .map(|mut terrain| terrain.shutdown());
             match result {
                 Some(Ok(())) => info!("Shutdown: flushed terrain edits to disk"),
+                Some(Err(terrain_persistence::TerrainEditError::StorageUnavailable)) => {
+                    error!(
+                        "Shutdown: save folder is unavailable; terrain files were left untouched"
+                    )
+                }
                 Some(Err(error)) => {
                     error!(?error, "Shutdown: failed to flush terrain edits")
                 }
@@ -1887,10 +1892,16 @@ impl Drop for Server {
             .ecs()
             .try_fetch_mut::<TerrainPersistence>()
             .map(|mut terrain_persistence| {
-                info!("Unloading terrain persistence...");
-                terrain_persistence.unload_all();
-                if let Err(error) = terrain_persistence.flush() {
-                    error!(?error, "Failed to flush terrain persistence during shutdown");
+                if terrain_persistence.save_folder_available() {
+                    info!("Unloading terrain persistence...");
+                    terrain_persistence.unload_all();
+                    if let Err(error) = terrain_persistence.flush() {
+                        error!(?error, "Failed to flush terrain persistence during shutdown");
+                    }
+                } else {
+                    error!(
+                        "Save folder is unavailable on drop; terrain files were left untouched"
+                    );
                 }
             });
 
