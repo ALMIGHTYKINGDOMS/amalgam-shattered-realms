@@ -4,60 +4,43 @@
 
 use crate::window::MenuInput;
 
-/// One page of the inventory window.
+/// One page of the inventory window, in strip order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InventoryTab {
+    Items,
+    Craft,
     Gear,
-    Inventory,
-    Crafting,
     Recipes,
     Skills,
-    Kingdoms,
     Map,
     Mods,
-    Settings,
+    Setup,
 }
 
 impl InventoryTab {
-    /// Tab order, left to right, top to bottom.
-    pub const ALL: [InventoryTab; 9] = [
+    /// Tab order, left to right.
+    pub const ALL: [InventoryTab; 8] = [
+        InventoryTab::Items,
+        InventoryTab::Craft,
         InventoryTab::Gear,
-        InventoryTab::Inventory,
-        InventoryTab::Crafting,
         InventoryTab::Recipes,
         InventoryTab::Skills,
-        InventoryTab::Kingdoms,
         InventoryTab::Map,
         InventoryTab::Mods,
-        InventoryTab::Settings,
+        InventoryTab::Setup,
     ];
 
+    /// Exact short title used on the tab strip.
     pub fn title(self) -> &'static str {
         match self {
-            InventoryTab::Gear => "Gear and armour",
-            InventoryTab::Inventory => "Items",
-            InventoryTab::Crafting => "Crafting",
-            InventoryTab::Recipes => "Recipes",
-            InventoryTab::Skills => "Skills and traits",
-            InventoryTab::Kingdoms => "Village and kingdoms",
-            InventoryTab::Map => "Map",
-            InventoryTab::Mods => "Mods",
-            InventoryTab::Settings => "Settings",
-        }
-    }
-
-    /// Short label for the eight-tab strip at the top of the bag window.
-    pub fn short_title(self) -> &'static str {
-        match self {
+            InventoryTab::Items => "Items",
+            InventoryTab::Craft => "Craft",
             InventoryTab::Gear => "Gear",
-            InventoryTab::Inventory => "Items",
-            InventoryTab::Crafting => "Craft",
             InventoryTab::Recipes => "Recipes",
             InventoryTab::Skills => "Skills",
-            InventoryTab::Kingdoms => "Realm",
             InventoryTab::Map => "Map",
             InventoryTab::Mods => "Mods",
-            InventoryTab::Settings => "Setup",
+            InventoryTab::Setup => "Setup",
         }
     }
 
@@ -107,28 +90,19 @@ pub enum QuickAction {
     OpenMap,
 }
 
-/// The quick bar shown under the inventory tabs: action and label.
-pub const QUICK_ACTIONS: [(QuickAction, &str); 5] = [
-    (QuickAction::Craft, "Craft"),
-    (QuickAction::Repair, "Repair"),
-    (QuickAction::EquipGear, "Wear gear"),
-    (QuickAction::Drop, "Drop"),
-    (QuickAction::OpenMap, "Map"),
-];
-
 /// One big action button: label and action.
 pub struct HubButton {
     pub label: &'static str,
     pub action: HubAction,
 }
 
-/// Buttons shown on a hub tab. Gear and Bag have their own content, so they
-/// return an empty list.
+/// Buttons shown on a hub tab. Tabs with their own content return none.
 pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
     match tab {
-        // Gear and Bag hold their own content. The Crafting tab holds the
-        // searchable recipe browser panel.
-        InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting | InventoryTab::Recipes => &[],
+        // Items, Craft, Gear and Recipes hold their own content.
+        InventoryTab::Items | InventoryTab::Craft | InventoryTab::Gear | InventoryTab::Recipes => {
+            &[]
+        },
         InventoryTab::Skills => &[
             HubButton {
                 label: "Skills and traits",
@@ -139,10 +113,6 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
                 action: HubAction::OpenDiary,
             },
         ],
-        InventoryTab::Kingdoms => &[HubButton {
-            label: "Villages and kingdoms",
-            action: HubAction::OpenKingdoms,
-        }],
         InventoryTab::Map => &[HubButton {
             label: "Open the map",
             action: HubAction::OpenMap,
@@ -151,7 +121,7 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
             label: "Open mods",
             action: HubAction::OpenMods,
         }],
-        InventoryTab::Settings => &[
+        InventoryTab::Setup => &[
             HubButton {
                 label: "Open settings",
                 action: HubAction::OpenSettings,
@@ -159,6 +129,10 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
             HubButton {
                 label: "Keybinds",
                 action: HubAction::OpenKeybinds,
+            },
+            HubButton {
+                label: "Villages and kingdoms",
+                action: HubAction::OpenKingdoms,
             },
         ],
     }
@@ -169,21 +143,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_eight_tabs_are_present() {
-        assert_eq!(InventoryTab::ALL.len(), 9);
-        for needed in [
-            InventoryTab::Gear,
-            InventoryTab::Inventory,
-            InventoryTab::Crafting,
-            InventoryTab::Recipes,
-            InventoryTab::Skills,
-            InventoryTab::Kingdoms,
-            InventoryTab::Map,
-            InventoryTab::Mods,
-            InventoryTab::Settings,
-        ] {
-            assert!(InventoryTab::ALL.contains(&needed));
-        }
+    fn all_eight_tabs_are_present_with_required_names() {
+        assert_eq!(InventoryTab::ALL.len(), 8);
+        let titles: Vec<&str> = InventoryTab::ALL.iter().map(|t| t.title()).collect();
+        assert_eq!(
+            titles,
+            vec!["Items", "Craft", "Gear", "Recipes", "Skills", "Map", "Mods", "Setup"]
+        );
     }
 
     #[test]
@@ -193,18 +159,18 @@ mod tests {
             tab = tab.next();
         }
         assert_eq!(tab, InventoryTab::Gear);
-        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Settings);
-        assert_eq!(InventoryTab::Settings.next(), InventoryTab::Gear);
+        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Craft);
+        assert_eq!(InventoryTab::Setup.next(), InventoryTab::Items);
     }
 
     #[test]
     fn page_keys_switch_tabs() {
         let tab = InventoryTab::Gear;
-        assert_eq!(tab.handle_menu_input(MenuInput::PageUp), InventoryTab::Inventory);
-        assert_eq!(tab.handle_menu_input(MenuInput::PageDown), InventoryTab::Settings);
+        assert_eq!(tab.handle_menu_input(MenuInput::PageUp), InventoryTab::Recipes);
+        assert_eq!(tab.handle_menu_input(MenuInput::PageDown), InventoryTab::Craft);
         assert_eq!(
             InventoryTab::Map.handle_menu_input(MenuInput::PageDown),
-            InventoryTab::Kingdoms
+            InventoryTab::Skills
         );
     }
 
@@ -214,7 +180,10 @@ mod tests {
             let buttons = hub_buttons(tab);
             let expected = matches!(
                 tab,
-                InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting | InventoryTab::Recipes
+                InventoryTab::Items
+                    | InventoryTab::Craft
+                    | InventoryTab::Gear
+                    | InventoryTab::Recipes
             );
             assert_eq!(buttons.is_empty(), expected, "tab {:?}", tab);
             assert!(buttons.iter().all(|b| !b.label.is_empty()));

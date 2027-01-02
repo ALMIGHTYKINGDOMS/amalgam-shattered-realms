@@ -315,7 +315,7 @@ impl GraphicsSettings {
             "graphics.entity_view_distance",
             self.entity_view_distance,
             1,
-            32,
+            client::MAX_SELECTABLE_VIEW_DISTANCE,
             d.entity_view_distance,
             report,
         );

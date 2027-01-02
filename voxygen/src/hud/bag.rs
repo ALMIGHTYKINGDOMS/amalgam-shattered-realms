@@ -2,15 +2,18 @@ use super::{
     CRITICAL_HP_COLOR, HudInfo, LOW_HP_COLOR, Show, SlotGrid, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN,
     cr_color,
     img_ids::{Imgs, ImgsRot},
-    inventory_tabs::{HubAction, HubButton, InventoryTab as BagTab, QUICK_ACTIONS, QuickAction, hub_buttons},
+    inventory_tabs::{HubAction, InventoryTab as BagTab, QuickAction, hub_buttons},
     item_imgs::ItemImgs,
+    motion::{self, PanelMotion, PANEL_CLOSE_SECONDS, PIN_FADE_SECONDS},
+    recipe_browser::{RecipeBrowser, RecipeBrowserEvent},
+    ui_icons::{self, ICON_SIZE},
     slot_grid::SlotEvents,
     slots::{ArmorSlot, EquipSlot, SlotManager},
 };
 use crate::{
     GlobalState,
     game_input::GameInput,
-    hud::slot_grid::TabFilters,
+    hud::{controller_icons as icon_utils, slot_grid::TabFilters},
     settings::{
         HudPositionSettings,
         hud_position::{
@@ -19,12 +22,12 @@ use crate::{
         },
     },
     ui::{
-        ImageFrame, ItemTooltip, ItemTooltipManager, ItemTooltipable, Tooltip,
+        ImageFrame, ItemTooltip, ItemTooltipManager, ItemTooltipable, RichText, Tooltip,
         TooltipManager, Tooltipable,
         fonts::Fonts,
         slot::{ContentSize, SlotMaker},
     },
-    window::MenuInput,
+    window::{LastInput, MenuInput},
 };
 use client::Client;
 use common::{
@@ -32,12 +35,17 @@ use common::{
     comp::{
         Body, Energy, Health, Inventory, Poise, SkillSet, Stats,
         inventory::InventorySortOrder,
-        item::{ItemDesc, ItemI18n, MaterialStatManifest},
+        item::{ItemDesc, ItemI18n, MaterialStatManifest, item_key::ItemKey},
     },
+    crafting::CraftingStation,
+    mounting::VolumePos,
     recipe::RecipeBookManifest,
+    terrain::SpriteKind,
 };
 use conrod_core::{
-    Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon, builder_methods, color,
+    Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon,
+    builder_methods, color,
+    position::Relative,
     widget::{self, Button, Image, Rectangle, Scrollbar, State as ConrodState, Text},
     widget_ids,
 };
@@ -189,7 +197,20 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.player_inv_frame_bag
         };
 
-        let mut bg = Image::new(if self.show_stats {
+        let page_art = crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Inventory,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Inventory),
+        );
+        let art_draw = match &page_art {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], *dim);
+                Some(Color::Rgba(c[0], c[1], c[2], 1.0))
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { .. } => None,
+        };
+        let mut bg = Image::new(if art_draw.is_some() {
+            self.imgs.page_bg_inventory
+        } else if self.show_stats {
             self.imgs.inv_bg_stats
         } else if self.show_bag_inv {
             bg_id
@@ -211,7 +232,7 @@ impl<'a> InventoryScroller<'a> {
             bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         }
 
-        bg.color(Some(UI_MAIN)).set(self.bg_ids.bg, ui);
+        bg.color(Some(art_draw.unwrap_or(UI_MAIN))).set(self.bg_ids.bg, ui);
 
         Image::new(if self.show_bag_inv {
             img_id
@@ -306,10 +327,9 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let metrics = slot_metrics(compact_mode);
-        let columns = metrics.columns;
-        let spacing = metrics.spacing;
-        let slot_size = metrics.slot_size;
+        let columns = if compact_mode { 9 } else { 6 };
+        let spacing = if compact_mode { 2.0 } else { 5.8 };
+        let slot_size = if compact_mode { 40.0 } else { 57.8 };
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -332,8 +352,8 @@ impl<'a> InventoryScroller<'a> {
             self.show_salvage,
         )
         .columns(columns)
-        .spacing(if self.details_mode { 0.0 } else { spacing as f64 })
-        .slot_size(if self.details_mode { 20.0 } else { slot_size as f64 })
+        .spacing(if self.details_mode { 0.0 } else { spacing })
+        .slot_size(if self.details_mode { 20.0 } else { slot_size })
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
         .set(state.ids.slot_grid, ui)
@@ -558,40 +578,28 @@ widget_ids! {
     }
 }
 
-/// Hub actions of the Crafting tab. The other hub tabs use `hub_buttons`.
-const CRAFTING_HUB: [HubButton; 4] = [
-    HubButton {
-        label: "Open crafting bench",
-        action: HubAction::OpenCrafting,
-    },
-    HubButton {
-        label: "Repair gear",
-        action: HubAction::OpenRepair,
-    },
-    HubButton {
-        label: "Dismantle gear",
-        action: HubAction::OpenDismantle,
-    },
-    HubButton {
-        label: "Seamcraft",
-        action: HubAction::OpenSeamcraft,
-    },
-];
+fn tab_icon(imgs: &Imgs, tab: BagTab) -> conrod_core::image::Id {
+    ui_icons::inventory_tab_icon(imgs, tab)
+}
 
-/// A hub button press always emits a `BagEvent::HubAction`.
-pub fn hub_click_event(action: HubAction) -> BagEvent { BagEvent::HubAction(action) }
-
-/// A quick bar press always emits a `BagEvent::QuickAction`.
-pub fn quick_click_event(action: QuickAction) -> BagEvent { BagEvent::QuickAction(action) }
-
-/// Slot grid size: thumb-sized columns on the phone, the classic grid on desktop.
-fn slot_metrics(compact_mode: bool) -> crate::touch_inventory::GridMetrics {
-    if cfg!(target_os = "android") {
-        crate::touch_inventory::GridMetrics::phone(compact_mode)
-    } else {
-        crate::touch_inventory::GridMetrics::desktop(compact_mode)
+fn hub_action_icon(imgs: &Imgs, action: HubAction) -> conrod_core::image::Id {
+    match action {
+        HubAction::OpenCrafting => imgs.crafting_ico,
+        HubAction::OpenRepair => imgs.crafting_icon,
+        HubAction::OpenDismantle => imgs.icon_dismantle,
+        HubAction::OpenSeamcraft => imgs.icon_utility,
+        HubAction::OpenSkills => imgs.skilltree_ico,
+        HubAction::OpenDiary => imgs.spellbook_ico,
+        HubAction::OpenKingdoms => imgs.icon_globe,
+        HubAction::OpenMap => imgs.map_button,
+        HubAction::OpenMods => imgs.spellbook_button,
+        HubAction::OpenSettings => imgs.settings,
+        HubAction::OpenKeybinds => imgs.settings_plus,
     }
 }
+
+const BAG_WINDOW_HEIGHT: f64 = 860.0;
+const HUB_TOP: f64 = 182.0;
 
 /// A collection of dependencies needed for tabs, intended to reduce parameter
 /// bloat
@@ -628,8 +636,13 @@ pub enum BagEvent {
     ChangeInventorySortOrder(InventorySortOrder),
     SortInventory(InventorySortOrder),
     SwapEquippedWeapons,
-    HubAction(super::inventory_tabs::HubAction),
-    QuickAction(super::inventory_tabs::QuickAction),
+    HubAction(HubAction),
+    QuickAction(QuickAction),
+    CraftRecipe {
+        recipe_key: String,
+        craft_sprite: Option<(VolumePos, SpriteKind)>,
+    },
+    TogglePinRecipe(String),
 }
 
 #[derive(WidgetCommon)]
@@ -659,6 +672,9 @@ pub struct BagManager<'a> {
     rbm: &'a RecipeBookManifest,
     poise: &'a Poise,
     menu_events: &'a Vec<MenuInput>,
+    nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
+    panel_alpha: f32,
+    panel_offset_y: f64,
 }
 
 impl<'a> BagManager<'a> {
@@ -690,6 +706,9 @@ impl<'a> BagManager<'a> {
         rbm: &'a RecipeBookManifest,
         poise: &'a Poise,
         menu_events: &'a Vec<MenuInput>,
+        nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
+        panel_alpha: f32,
+        panel_offset_y: f64,
     ) -> Self {
         Self {
             global_state,
@@ -716,6 +735,9 @@ impl<'a> BagManager<'a> {
             rbm,
             poise,
             menu_events,
+            nearby_craft_sprite,
+            panel_alpha,
+            panel_offset_y,
         }
     }
 }
@@ -771,6 +793,9 @@ impl Widget for BagManager<'_> {
             self.rbm,
             self.poise,
             self.menu_events,
+            self.nearby_craft_sprite,
+            self.panel_alpha,
+            self.panel_offset_y,
             &state.bg_ids_primary,
         )
         .set(state.ids.primary_bag, ui)
@@ -806,6 +831,9 @@ impl Widget for BagManager<'_> {
                 self.rbm,
                 self.poise,
                 self.menu_events,
+                self.nearby_craft_sprite,
+                self.panel_alpha,
+                self.panel_offset_y,
                 &state.bg_ids_secondary,
             )
             .add_secondary(&state.bg_ids_primary)
@@ -825,20 +853,42 @@ widget_ids! {
         bag_title_dropshadow,
         bag_title,
         close_button,
-        tabs[],
-        quick_btns[],
-        hub_panel,
-        hub_title,
-        hub_btns[],
+        tab_anchor,
+        gear_tab,
+        inventory_tab,
+        //ingredients_tab,
+        //food_tab,
+        //quest_tab,
         gear_tab_content,
         inventory_tab_content,
+        //ingredients_tab_content,
+        //food_tab_content,
+        //quest_tab_content,
+        left_button,
+        right_button,
         draggable_area,
+        tabs[],
+        tab_icons[],
+        quick_buttons[],
+        quick_icons[],
+        hub_title,
+        hub_hint,
+        hub_buttons[],
+        hub_icons[],
+        recipe_browser,
+        pin_slots[],
+        pin_icons[],
     }
 }
 
 pub struct BagWindowState {
     ids: BagWindowIds,
     active_tab: BagTab,
+    pending_recipe: Option<String>,
+    prev_tab: BagTab,
+    recipe_close: f32,
+    pin_fade: f32,
+    shown_pins: Vec<String>,
 }
 
 #[derive(WidgetCommon)]
@@ -868,6 +918,9 @@ pub struct BagWindow<'a> {
     rbm: &'a RecipeBookManifest,
     poise: &'a Poise,
     menu_events: &'a Vec<MenuInput>,
+    nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
+    panel_alpha: f32,
+    panel_offset_y: f64,
     bg_ids: &'a BackgroundIds,
     is_player: bool,
     primary_bg_ids: Option<&'a BackgroundIds>,
@@ -906,6 +959,9 @@ impl<'a> BagWindow<'a> {
         rbm: &'a RecipeBookManifest,
         poise: &'a Poise,
         menu_events: &'a Vec<MenuInput>,
+        nearby_craft_sprite: Option<(VolumePos, SpriteKind)>,
+        panel_alpha: f32,
+        panel_offset_y: f64,
         bg_ids: &'a BackgroundIds,
     ) -> Self {
         Self {
@@ -933,6 +989,9 @@ impl<'a> BagWindow<'a> {
             rbm,
             poise,
             menu_events,
+            nearby_craft_sprite,
+            panel_alpha,
+            panel_offset_y,
             bg_ids,
             is_player: true,
             primary_bg_ids: None,
@@ -999,7 +1058,7 @@ impl<'a> BagWindow<'a> {
             }));
         }
 
-        Rectangle::fill_with([424.0, 38.0], color::TRANSPARENT)
+        Rectangle::fill_with([424.0, 40.0], color::TRANSPARENT)
             .top_left_with_margin_on(self.bg_ids.bg_frame, 0.0)
             .set(state.ids.draggable_area, ui);
     }
@@ -1013,7 +1072,12 @@ impl Widget for BagWindow<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         BagWindowState {
             ids: BagWindowIds::new(id_gen),
-            active_tab: BagTab::Inventory,
+            active_tab: BagTab::Items,
+            pending_recipe: None,
+            prev_tab: BagTab::Items,
+            recipe_close: 0.0,
+            pin_fade: 0.0,
+            shown_pins: Vec::new(),
         }
     }
 
@@ -1057,9 +1121,24 @@ impl Widget for BagWindow<'_> {
         // split screen is being used)
         if block_gear_tab && state.active_tab == BagTab::Gear && is_primary {
             state.update(|s| {
-                s.active_tab = BagTab::Inventory;
+                s.active_tab = BagTab::Items;
             })
         }
+
+        // Short fade of the recipe browser when the player leaves its tab.
+        let dt = self.global_state.clock.real_dt().as_secs_f32();
+        let reduce_motion = self.global_state.settings.interface.reduce_motion;
+        if matches!(state.prev_tab, BagTab::Craft | BagTab::Recipes)
+            && !matches!(state.active_tab, BagTab::Craft | BagTab::Recipes)
+        {
+            state.update(|s| s.recipe_close = PANEL_CLOSE_SECONDS);
+        }
+        if state.prev_tab != state.active_tab {
+            let tab = state.active_tab;
+            state.update(|s| s.prev_tab = tab);
+        }
+        let show_recipe = matches!(state.active_tab, BagTab::Craft | BagTab::Recipes)
+            || state.recipe_close > 0.0;
 
         // Background image/frame
         let bag_pos = if self.is_player {
@@ -1067,14 +1146,23 @@ impl Widget for BagWindow<'_> {
         } else {
             &self.global_state.settings.hud_position.bag.other
         };
-        let bg_img = self.imgs.panel_wood;
-        let bg_frame_img = self.imgs.panel_wood;
+        let bg_img = if self.is_player {
+            self.imgs.player_inv_bg_bag
+        } else {
+            // TODO: Create other background when InventoryScroller is removed
+            self.imgs.player_inv_bg_bag
+        };
+        let bg_frame_img = self.imgs.player_inv_frame_bag;
 
-        let mut bg = Image::new(bg_img).w_h(424.0, 700.0).color(None);
+        let slide_y = self.panel_offset_y;
+        let panel_alpha = self.panel_alpha.clamp(0.0, 1.0);
+        let mut bg = Image::new(bg_img)
+            .w_h(424.0, BAG_WINDOW_HEIGHT)
+            .color(Some(motion::with_alpha(UI_MAIN, panel_alpha)));
         if self.is_player && is_primary {
-            bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
+            bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y - slide_y, bag_pos.x);
         } else if !self.is_player {
-            bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
+            bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y - slide_y, bag_pos.x);
         } else {
             // Split window should be rendered left of the primary window
             if let Some(primary_ids) = self.primary_bg_ids {
@@ -1082,33 +1170,33 @@ impl Widget for BagWindow<'_> {
             } else {
                 // Fallback---shouldn't ever be called, but just in case
                 // Only rendered next to players inventory, so always bottom right
-                bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y, bag_pos.x)
+                bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y - slide_y, bag_pos.x)
             }
         }
         bg.set(self.bg_ids.bg, ui);
 
         Image::new(bg_frame_img)
-            .w_h(424.0, 700.0)
+            .w_h(424.0, BAG_WINDOW_HEIGHT)
             .middle_of(self.bg_ids.bg)
-            .color(None)
+            .color(Some(motion::with_alpha(UI_HIGHLIGHT_0, panel_alpha)))
             .set(self.bg_ids.bg_frame, ui);
 
         // Window title
-        let title_txt: std::borrow::Cow<'_, str> = match state.active_tab {
+        let title_txt: Cow<'_, str> = match state.active_tab {
             BagTab::Gear => self.localized_strings.get_msg("hud-bag-gear-tab"),
-            BagTab::Inventory => self.localized_strings.get_msg("gameinput-inventory"),
-            tab => std::borrow::Cow::Borrowed(tab.title()),
+            BagTab::Items => self.localized_strings.get_msg("gameinput-inventory"),
+            tab => Cow::Borrowed(tab.title()),
         };
         Rectangle::fill_with([0.0, 0.0], color::TRANSPARENT)
             .mid_top_with_margin_on(self.bg_ids.bg_frame, 16.5)
             .set(state.ids.bag_title_anchor, ui);
-        Text::new(&title_txt)
+        Text::new(title_txt.as_ref())
             .x_y_relative_to(state.ids.bag_title_anchor, -2.0, -2.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(22))
             .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
             .set(state.ids.bag_title_dropshadow, ui);
-        Text::new(&title_txt)
+        Text::new(title_txt.as_ref())
             .x_y_relative_to(state.ids.bag_title_dropshadow, 2.0, 2.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(22))
@@ -1138,70 +1226,179 @@ impl Widget for BagWindow<'_> {
                 events.push(BagEvent::Close);
             }
 
-            // Eight wood-and-gold tabs across the top of the bag.
-            let tab_count = BagTab::ALL.len();
-            if state.ids.tabs.len() < tab_count {
-                state.update(|s| s.ids.tabs.resize(tab_count, &mut ui.widget_id_generator()));
+            // Tab strip: one row of eight tabs that fits the 424 wide panel.
+            let tab_len = BagTab::ALL.len();
+            if state.ids.tabs.len() < tab_len {
+                state.update(|s| {
+                    s.ids.tabs.resize(tab_len, &mut ui.widget_id_generator());
+                    s.ids.tab_icons.resize(tab_len, &mut ui.widget_id_generator());
+                });
             }
             for (i, tab) in BagTab::ALL.iter().enumerate() {
-                let active = state.active_tab == *tab;
-                let button = Button::image(if active {
-                    self.imgs.art_button_press
+                let col = i as f64;
+                let row = 0.0;
+                let tab_bg = if state.active_tab == *tab {
+                    self.imgs.selection
                 } else {
-                    self.imgs.art_button
-                })
-                .w_h(44.0, 26.0)
-                .hover_image(self.imgs.art_button_hover)
-                .press_image(self.imgs.art_button_press)
-                .label(tab.short_title())
-                .label_font_id(self.fonts.cyri.conrod_id)
-                .label_font_size(self.fonts.cyri.scale(10))
-                .label_color(TEXT_COLOR);
-                let placed = if i == 0 {
-                    button.top_left_with_margins_on(self.bg_ids.bg_frame, 41.0, 25.5)
-                } else if cfg!(target_os = "android") && i == 5 {
-                    button.top_left_with_margins_on(self.bg_ids.bg_frame, 69.0, 25.5)
-                } else {
-                    button.right_from(state.ids.tabs[i - 1], 3.0)
+                    self.imgs.button
                 };
-                if placed.set(state.ids.tabs[i], ui).was_clicked() {
+                let button = Button::image(tab_bg)
+                    .w_h(49.0, 34.0)
+                    .hover_image(self.imgs.selection_hover)
+                    .press_image(self.imgs.selection_press)
+                    .top_left_with_margins_on(
+                        self.bg_ids.bg_frame,
+                        44.0 + row * 37.0,
+                        8.0 + col * 51.0,
+                    )
+                    .label(tab.title())
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .label_font_size(self.fonts.cyri.scale(10))
+                    .label_color(TEXT_COLOR)
+                    .label_x(Relative::Scalar(7.0));
+                if button.set(state.ids.tabs[i], ui).was_clicked() {
                     let blocked = block_gear_tab && *tab == BagTab::Gear;
                     if !blocked {
                         state.update(|s| s.active_tab = *tab);
                         self.slot_manager.idle();
                     }
                 }
+                Image::new(tab_icon(self.imgs, *tab))
+                    .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
+                    .top_left_with_margins_on(state.ids.tabs[i], 6.0, 3.0)
+                    .set(state.ids.tab_icons[i], ui);
             }
 
-            // Quick action bar under the tabs.
-            let quick_count = QUICK_ACTIONS.len();
-            if state.ids.quick_btns.len() < quick_count {
+            // Quick bar: the most used actions, one click away.
+            let quick_actions = [
+                (QuickAction::Craft, "Craft"),
+                (QuickAction::Repair, "Repair"),
+                (QuickAction::EquipGear, "Wear gear"),
+                (QuickAction::Drop, "Drop"),
+                (QuickAction::OpenMap, "Map"),
+            ];
+            if state.ids.quick_buttons.len() < quick_actions.len() {
                 state.update(|s| {
                     s.ids
-                        .quick_btns
-                        .resize(quick_count, &mut ui.widget_id_generator())
+                        .quick_buttons
+                        .resize(quick_actions.len(), &mut ui.widget_id_generator());
+                    s.ids
+                        .quick_icons
+                        .resize(quick_actions.len(), &mut ui.widget_id_generator());
                 });
             }
-            for (i, (action, label)) in QUICK_ACTIONS.iter().enumerate() {
-                let button = Button::image(self.imgs.art_button)
-                    .w_h(70.0, 24.0)
-                    .hover_image(self.imgs.art_button_hover)
-                    .press_image(self.imgs.art_button_press)
-                    .label(*label)
+            for (i, (action, label)) in quick_actions.iter().enumerate() {
+                if Button::image(self.imgs.button)
+                    .w_h(78.0, 48.0)
+                    .hover_image(self.imgs.button_hover)
+                    .press_image(self.imgs.button_press)
+                    .top_left_with_margins_on(
+                        self.bg_ids.bg_frame,
+                        126.0,
+                        9.0 + i as f64 * 81.0,
+                    )
+                    .label(label)
                     .label_font_id(self.fonts.cyri.conrod_id)
-                    .label_font_size(self.fonts.cyri.scale(11))
-                    .label_color(TEXT_COLOR);
-                let placed = if i == 0 {
-                    button.top_left_with_margins_on(self.bg_ids.bg_frame, if cfg!(target_os = "android") { 99.0 } else { 71.0 }, 29.0)
-                } else {
-                    button.right_from(state.ids.quick_btns[i - 1], 4.0)
-                };
-                if placed.set(state.ids.quick_btns[i], ui).was_clicked() {
+                    .label_font_size(self.fonts.cyri.scale(10))
+                    .label_color(TEXT_COLOR)
+                    .label_y(Relative::Scalar(11.0))
+                    .set(state.ids.quick_buttons[i], ui)
+                    .was_clicked()
+                {
                     if *action == QuickAction::EquipGear {
                         state.update(|s| s.active_tab = BagTab::Gear);
                         self.slot_manager.idle();
+                    } else {
+                        events.push(BagEvent::QuickAction(*action));
                     }
-                    events.push(quick_click_event(*action));
+                }
+                Image::new(ui_icons::quick_action_icon(self.imgs, *action))
+                    .w_h(ICON_SIZE, ICON_SIZE)
+                    .mid_top_with_margin_on(state.ids.quick_buttons[i], 4.0)
+                    .set(state.ids.quick_icons[i], ui);
+            }
+
+            // Pinned recipe strip: up to eight recipes on the left side of the
+            // inventory window. Click one to show it, right-click to unpin.
+            let pins_now = &self.show.recipe_pins;
+            let target_fade = if pins_now.is_empty() { 0.0 } else { 1.0 };
+            let pin_fade = motion::fade_step(
+                state.pin_fade,
+                target_fade,
+                dt,
+                reduce_motion,
+                PIN_FADE_SECONDS,
+            );
+            if (pin_fade - state.pin_fade).abs() > f32::EPSILON {
+                let pins_snapshot = if pins_now.is_empty() {
+                    None
+                } else {
+                    Some(pins_now.clone())
+                };
+                state.update(|s| {
+                    s.pin_fade = pin_fade;
+                    if let Some(pins) = pins_snapshot {
+                        s.shown_pins = pins;
+                    }
+                });
+            }
+            if pin_fade > 0.01 {
+                let pins = if pins_now.is_empty() {
+                    state.shown_pins.clone()
+                } else {
+                    pins_now.clone()
+                };
+                if state.ids.pin_slots.len() < pins.len() {
+                    let len = pins.len();
+                    state.update(|s| {
+                        s.ids
+                            .pin_slots
+                            .resize(len, &mut ui.widget_id_generator());
+                        s.ids
+                            .pin_icons
+                            .resize(len, &mut ui.widget_id_generator());
+                    });
+                }
+                for (i, key) in pins.iter().enumerate() {
+                    let icon_color = Color::Rgba(1.0, 1.0, 1.0, pin_fade);
+                    let slot = Button::image(self.imgs.button)
+                        .w_h(38.0, 38.0)
+                        .hover_image(self.imgs.button_hover)
+                        .press_image(self.imgs.button_press)
+                        .image_color(icon_color)
+                        .top_left_with_margins_on(
+                            self.bg_ids.bg_frame,
+                            44.0 + i as f64 * 42.0,
+                            -44.0,
+                        );
+                    if slot.set(state.ids.pin_slots[i], ui).was_clicked() {
+                        let key = key.clone();
+                        state.update(|s| {
+                            s.active_tab = BagTab::Craft;
+                            s.pending_recipe = Some(key);
+                        });
+                        self.slot_manager.idle();
+                    }
+                    if ui
+                        .widget_input(state.ids.pin_slots[i])
+                        .clicks()
+                        .right()
+                        .count()
+                        > 0
+                    {
+                        events.push(BagEvent::TogglePinRecipe(key.clone()));
+                    }
+                    let icon = self
+                        .item_imgs
+                        .img_ids_or_not_found_img(ItemKey::Simple(key.clone()))
+                        .first()
+                        .copied()
+                        .unwrap_or(self.imgs.not_found);
+                    Image::new(icon)
+                        .w_h(26.0, 26.0)
+                        .middle_of(state.ids.pin_slots[i])
+                        .color(Some(icon_color))
+                        .set(state.ids.pin_icons[i], ui);
                 }
             }
         }
@@ -1320,7 +1517,7 @@ impl Widget for BagWindow<'_> {
                         }
                     }
                 },
-                BagTab::Inventory => {
+                BagTab::Items => {
                     // Inventory tab
                     for event in InventoryMenu::new(
                         &tab_package,
@@ -1359,49 +1556,105 @@ impl Widget for BagWindow<'_> {
                         }
                     }
                 },
+                tab if show_recipe => {
+                    // Searchable recipe browser panel. It also fades out for a
+                    // short time after the player leaves its tab.
+                    let open = matches!(tab, BagTab::Craft | BagTab::Recipes);
+                    let select_request = state.pending_recipe.clone();
+                    let craft_sprite = self.nearby_craft_sprite;
+                    let nearby_station = craft_sprite
+                        .and_then(|(_, sprite)| CraftingStation::from_sprite(sprite));
+                    for event in RecipeBrowser::new(
+                        self.global_state,
+                        self.imgs,
+                        self.item_imgs,
+                        self.fonts,
+                        self.localized_strings,
+                        self.item_i18n,
+                        inventory,
+                        self.rbm,
+                        self.menu_events,
+                        self.bg_ids,
+                        &self.show.recipe_pins,
+                        nearby_station,
+                        craft_sprite,
+                        select_request.as_deref(),
+                        open,
+                    )
+                    .set(state.ids.recipe_browser, ui)
+                    {
+                        match event {
+                            RecipeBrowserEvent::Craft { recipe_key, .. } => {
+                                events.push(BagEvent::CraftRecipe {
+                                    recipe_key,
+                                    craft_sprite,
+                                });
+                            },
+                            RecipeBrowserEvent::TogglePin { recipe_key } => {
+                                events.push(BagEvent::TogglePinRecipe(recipe_key));
+                            },
+                        }
+                    }
+                    if select_request.is_some() {
+                        state.update(|s| s.pending_recipe = None);
+                    }
+                    if !open {
+                        let left = (state.recipe_close - dt).max(0.0);
+                        state.update(|s| s.recipe_close = left);
+                    }
+                },
                 tab => {
-                    // Hub tabs: painted parchment page with big wood-and-gold
-                    // action buttons. Every press emits a `HubAction` event.
-                    let buttons: &[HubButton] = if matches!(tab, BagTab::Crafting | BagTab::Recipes) {
-                        &CRAFTING_HUB
-                    } else {
-                        hub_buttons(tab)
-                    };
-                    Image::new(self.imgs.panel_parchment)
-                        .w_h(380.0, 560.0)
-                        .top_left_with_margins_on(self.bg_ids.bg_frame, if cfg!(target_os = "android") { 130.0 } else { 102.0 }, 22.0)
-                        .color(None)
-                        .set(state.ids.hub_panel, ui);
-                    Text::new(tab.title())
-                        .mid_top_with_margin_on(state.ids.hub_panel, 22.0)
-                        .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(20))
-                        .color(Color::Rgba(0.18, 0.11, 0.05, 1.0))
-                        .set(state.ids.hub_title, ui);
-                    if state.ids.hub_btns.len() < buttons.len() {
+                    // Hub tabs: big buttons with an icon and a label for every
+                    // action of this tab.
+                    let buttons = hub_buttons(tab);
+                    if state.ids.hub_buttons.len() < buttons.len() {
                         state.update(|s| {
                             s.ids
-                                .hub_btns
-                                .resize(buttons.len(), &mut ui.widget_id_generator())
+                                .hub_buttons
+                                .resize(buttons.len(), &mut ui.widget_id_generator());
+                            s.ids
+                                .hub_icons
+                                .resize(buttons.len(), &mut ui.widget_id_generator());
                         });
                     }
+                    Text::new(tab.title())
+                        .mid_top_with_margin_on(self.bg_ids.bg_frame, HUB_TOP)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(20))
+                        .color(TEXT_COLOR)
+                        .set(state.ids.hub_title, ui);
+                    Text::new("Everything is one click away.")
+                        .mid_top_with_margin_on(state.ids.hub_title, -26.0)
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(13))
+                        .color(TEXT_COLOR)
+                        .set(state.ids.hub_hint, ui);
                     for (i, button) in buttons.iter().enumerate() {
-                        let widget = Button::image(self.imgs.art_button)
-                            .w_h(300.0, 52.0)
-                            .hover_image(self.imgs.art_button_hover)
-                            .press_image(self.imgs.art_button_press)
+                        let button_widget = Button::image(self.imgs.button)
+                            .w_h(340.0, 58.0)
+                            .hover_image(self.imgs.button_hover)
+                            .press_image(self.imgs.button_press)
                             .label(button.label)
                             .label_font_id(self.fonts.cyri.conrod_id)
-                            .label_font_size(self.fonts.cyri.scale(17))
-                            .label_color(TEXT_COLOR);
+                            .label_font_size(self.fonts.cyri.scale(18))
+                            .label_color(TEXT_COLOR)
+                            .label_x(Relative::Scalar(20.0));
                         let placed = if i == 0 {
-                            widget.top_left_with_margins_on(state.ids.hub_panel, 80.0, 40.0)
+                            button_widget.top_left_with_margins_on(
+                                self.bg_ids.bg_frame,
+                                HUB_TOP + 44.0,
+                                42.0,
+                            )
                         } else {
-                            widget.down_from(state.ids.hub_btns[i - 1], 12.0)
+                            button_widget.down_from(state.ids.hub_buttons[i - 1], 12.0)
                         };
-                        if placed.set(state.ids.hub_btns[i], ui).was_clicked() {
-                            events.push(hub_click_event(button.action));
+                        if placed.set(state.ids.hub_buttons[i], ui).was_clicked() {
+                            events.push(BagEvent::HubAction(button.action));
                         }
+                        Image::new(hub_action_icon(self.imgs, button.action))
+                            .w_h(26.0, 26.0)
+                            .top_left_with_margins_on(state.ids.hub_buttons[i], 14.0, 12.0)
+                            .set(state.ids.hub_icons[i], ui);
                     }
                 },
             }
@@ -1554,17 +1807,10 @@ impl Widget for InventoryMenu<'_> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let metrics = slot_metrics(compact_mode);
-        let columns = metrics.columns;
-        let spacing = metrics.spacing;
-        let slot_size = metrics.slot_size;
-        let scroll_size = if compact_mode {
-            117
-        } else if cfg!(target_os = "android") {
-            10
-        } else {
-            54
-        };
+        let columns = if compact_mode { 9 } else { 6 };
+        let spacing = if compact_mode { 2.0 } else { 5.8 };
+        let slot_size = if compact_mode { 40.0 } else { 57.8 };
+        let scroll_size = if compact_mode { 117 } else { 54 };
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -1587,8 +1833,8 @@ impl Widget for InventoryMenu<'_> {
             self.show_salvage,
         )
         .columns(columns)
-        .spacing(if self.details_mode { 0.0 } else { spacing as f64 })
-        .slot_size(if self.details_mode { 20.0 } else { slot_size as f64 })
+        .spacing(if self.details_mode { 0.0 } else { spacing })
+        .slot_size(if self.details_mode { 20.0 } else { slot_size })
         .filter(self.filter)
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
@@ -2169,17 +2415,10 @@ impl Widget for GearMenu<'_> {
                 .settings
                 .interface
                 .toggle_compact_item_slots;
-            let metrics = slot_metrics(compact_mode);
-            let columns = metrics.columns;
-            let spacing = metrics.spacing;
-            let slot_size = metrics.slot_size;
-            let scroll_size = if compact_mode {
-                36
-            } else if cfg!(target_os = "android") {
-                15
-            } else {
-                24
-            };
+            let columns = if compact_mode { 9 } else { 6 };
+            let spacing = if compact_mode { 2.0 } else { 5.8 };
+            let slot_size = if compact_mode { 40.0 } else { 57.8 };
+            let scroll_size = if compact_mode { 36 } else { 24 };
 
             // Bag slots
             for event in SlotGrid::new(
@@ -2202,13 +2441,13 @@ impl Widget for GearMenu<'_> {
                 self.show.crafting_fields.salvage,
             )
             .columns(columns)
-            .spacing(if self.show.bag_details { 0.0 } else { spacing as f64 })
+            .spacing(if self.show.bag_details { 0.0 } else { spacing })
             // If the items are in focused, then gear is not (and vice-versa)
             .is_focused(!state.is_focused)
             .slot_size(if self.show.bag_details {
                 20.0
             } else {
-                slot_size as f64
+                slot_size
             })
             .filter(TabFilters::Gear)
             .w_of(state.ids.inv_alignment)
@@ -2404,7 +2643,7 @@ impl Widget for GearMenu<'_> {
             let btn = if i.0 == 0 {
                 if !self.show.bag_menu_split || self.show.trade {
                     // Top left corner of gear tab
-                    btn.top_left_with_margins_on(self.bag_ids.bg_frame, 95.0, 10.0)
+                    btn.top_left_with_margins_on(self.bag_ids.bg_frame, 265.0, 10.0)
                 } else {
                     // Bottom of gear tab
                     btn.top_left_with_margins_on(state.ids.inv_alignment, 10.0, 25.0)
@@ -2477,7 +2716,7 @@ impl Widget for GearMenu<'_> {
                 state.active_gear_slot == 15 && state.is_focused,
                 false,
             )
-            .mid_top_with_margin_on(self.bag_ids.bg_frame, 100.0)
+            .mid_top_with_margin_on(self.bag_ids.bg_frame, 270.0)
             .with_icon(
                 self.tab_package.imgs.head_bg,
                 Vec2::new(32.0, 40.0),
@@ -2698,7 +2937,7 @@ impl Widget for GearMenu<'_> {
                 state.active_gear_slot == 18 && state.is_focused,
                 false,
             )
-            .top_right_with_margins_on(self.bag_ids.bg_frame, 100.0, 5.0)
+            .top_right_with_margins_on(self.bag_ids.bg_frame, 270.0, 5.0)
             .with_icon(
                 self.tab_package.imgs.lantern_bg,
                 Vec2::new(24.0, 38.0),
@@ -2941,42 +3180,5 @@ impl Widget for GearMenu<'_> {
         set_tooltip!(slot, slot_id, item_slot, "hud-bag-bag");
 
         events
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Headless event-flow test: every hub button (all tabs plus the crafting
-    /// hub) and every quick action turns into the matching `BagEvent`.
-    #[test]
-    fn hub_and_quick_buttons_emit_bag_events() {
-        let mut hub_actions: Vec<HubAction> = CRAFTING_HUB.iter().map(|b| b.action).collect();
-        assert!(CRAFTING_HUB.iter().all(|b| !b.label.is_empty()));
-        for tab in BagTab::ALL {
-            for button in hub_buttons(tab) {
-                assert!(!button.label.is_empty(), "empty label on {:?}", tab);
-                hub_actions.push(button.action);
-            }
-        }
-        assert!(hub_actions.contains(&HubAction::OpenCrafting));
-        assert!(hub_actions.contains(&HubAction::OpenMap));
-        assert!(hub_actions.contains(&HubAction::OpenSettings));
-        for action in hub_actions {
-            match hub_click_event(action) {
-                BagEvent::HubAction(clicked) => assert_eq!(clicked, action),
-                _ => panic!("hub action did not emit BagEvent::HubAction"),
-            }
-        }
-
-        assert_eq!(QUICK_ACTIONS.len(), 5);
-        for (action, label) in QUICK_ACTIONS {
-            assert!(!label.is_empty());
-            match quick_click_event(action) {
-                BagEvent::QuickAction(clicked) => assert_eq!(clicked, action),
-                _ => panic!("quick action did not emit BagEvent::QuickAction"),
-            }
-        }
     }
 }

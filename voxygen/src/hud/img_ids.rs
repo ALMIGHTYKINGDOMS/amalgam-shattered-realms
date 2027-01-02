@@ -751,6 +751,11 @@ image_ids! {
         window_3: "voxygen.element.ui.generic.frames.window_3", // unused
         esc_frame: "voxygen.element.ui.generic.frames.esc_menu",
         // Settings
+        page_bg_settings: "voxygen.background.pages.settings",
+        page_bg_keybinds: "voxygen.background.pages.keybinds",
+        page_bg_inventory: "voxygen.background.pages.inventory",
+        page_bg_map: "voxygen.background.pages.map",
+        page_bg_quests: "voxygen.background.pages.quests",
         settings_bg: "voxygen.element.ui.settings.settings_bg",
         settings_frame: "voxygen.element.ui.settings.settings_frame",
 

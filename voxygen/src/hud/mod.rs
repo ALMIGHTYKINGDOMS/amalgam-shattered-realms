@@ -3,6 +3,9 @@ mod animation;
 mod toast;
 mod bag;
 mod inventory_tabs;
+pub mod recipe_browser;
+mod motion;
+mod ui_icons;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -75,6 +78,7 @@ use mods_panel::ModsPanel;
 use comm::{CommHud, EmoteWheel};
 use storage::{StorageLook, StoragePanel};
 use self::toast::{ToastKind, ToastQueue};
+use motion::PanelMotion;
 use shipyard_panel::ShipyardPanel;
 use survival::{CookingEvent, SurvivalCooking, SurvivalHover};
 use fishing_smithing::FishingSmithingHud;
@@ -1071,6 +1075,8 @@ pub struct Show {
     camera_clamp: bool,
     prompt_dialog: Option<PromptDialogSettings>,
     trade_amount_input_key: Option<TradeAmountInput>,
+    // Recipe keys pinned in the inventory recipe browser (max 8).
+    recipe_pins: Vec<String>,
     // A stack of open menus; the menu in focus should be on top
     focus: Vec<WindowId>,
 }
@@ -1110,7 +1116,7 @@ impl Show {
             map: false,
             ingame: true,
             chat_tab_settings_index: None,
-            settings_tab: SettingsTab::Interface,
+            settings_tab: SettingsTab::Game,
             diary_fields: diary::DiaryShow::default(),
             crafting_fields: crafting::CraftingShow::default(),
             social_search_key: None,
@@ -1122,6 +1128,7 @@ impl Show {
             camera_clamp: false,
             prompt_dialog: None,
             trade_amount_input_key: None,
+            recipe_pins: Vec::new(),
             focus: Vec::new(),
         }
     }
@@ -1557,6 +1564,8 @@ pub struct Hud {
     new_loot_messages: VecDeque<LootMessage>,
     new_messages: VecDeque<comp::ChatMsg>,
     new_notifications: VecDeque<UserNotification>,
+    bag_motion: PanelMotion,
+    settings_motion: PanelMotion,
     toast_queue: ToastQueue,
     speech_bubbles: HashMap<Uid, comp::SpeechBubble>,
     content_bubbles: Vec<(Vec3<f32>, comp::SpeechBubble)>,
@@ -1708,6 +1717,8 @@ impl Hud {
             new_loot_messages: VecDeque::new(),
             new_messages: VecDeque::new(),
             new_notifications: VecDeque::new(),
+            bag_motion: PanelMotion::new(),
+            settings_motion: PanelMotion::new(),
             toast_queue: ToastQueue::new(),
             persisted_state,
             speech_bubbles: HashMap::new(),
@@ -2153,6 +2164,27 @@ impl Hud {
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
         let mut events = core::mem::take(&mut self.events);
+        // Find a crafting station in reach for the recipe browser panel.
+        let nearby_craft_sprite = block_interactables
+            .iter()
+            .find_map(|(volume_pos, (block, interactions))| {
+                interactions
+                    .iter()
+                    .any(|i| matches!(i, BlockInteraction::Craft(_)))
+                    .then(|| block.get_sprite().map(|sprite| (*volume_pos, sprite)))
+                    .flatten()
+            });
+        #[cfg(target_os = "android")]
+        let _ = &nearby_craft_sprite;
+        let dt_secs = dt.as_secs_f32();
+        let reduce_motion = global_state.settings.interface.reduce_motion;
+        self.bag_motion
+            .update(dt_secs, self.show.bag, reduce_motion);
+        self.settings_motion.update(
+            dt_secs,
+            matches!(self.show.open_windows, Windows::Settings),
+            reduce_motion,
+        );
         self.survival_view = client.survival_view().clone();
         self.survival_looked_bed = client.survival_looked_bed();
         self.survival_looked_pot = client.survival_looked_pot();
@@ -4452,7 +4484,7 @@ impl Hud {
             crate::touch_bag::set_open(false);
         }
         #[cfg(not(target_os = "android"))]
-        if self.show.bag
+        if (self.show.bag || self.bag_motion.is_visible())
             && let (
                 Some(player_stats),
                 Some(skill_set),
@@ -4493,6 +4525,9 @@ impl Hud {
                 &rbm,
                 poise,
                 &self.menu_events,
+                nearby_craft_sprite,
+                self.bag_motion.alpha(),
+                self.bag_motion.slide_y(),
             )
             .set(self.ids.bag, ui_widgets)
             {
@@ -4583,7 +4618,7 @@ impl Hud {
                                 #[cfg(not(target_os = "android"))]
                                 {
                                     self.show.toggle_settings(global_state);
-                                    self.show.settings_tab = SettingsTab::Keybinds;
+                                    self.show.settings_tab = SettingsTab::Controls;
                                 }
                             },
                         }
@@ -4630,6 +4665,19 @@ impl Hud {
                                 self.show.toggle_map();
                             },
                         }
+                    },
+                    bag::BagEvent::CraftRecipe {
+                        recipe_key,
+                        craft_sprite,
+                    } => {
+                        events.push(Event::CraftRecipe {
+                            recipe_name: recipe_key,
+                            craft_sprite: craft_sprite.or(self.show.crafting_fields.craft_sprite),
+                            amount: 1,
+                        });
+                    },
+                    bag::BagEvent::TogglePinRecipe(key) => {
+                        recipe_browser::toggle_pin(&mut self.show.recipe_pins, &key);
                     },
                 }
             }
@@ -4751,7 +4799,7 @@ impl Hud {
                     },
                     chat::Event::ShowChatTabSettings(tab) => {
                         self.show.chat_tab_settings_index = Some(tab);
-                        self.show.settings_tab = SettingsTab::Chat;
+                        self.show.settings_tab = SettingsTab::Game;
                         self.show.settings(true);
                     },
                     chat::Event::ResizeChat(size) => {
@@ -4808,15 +4856,17 @@ impl Hud {
                 crate::android_keyboard::hide_keyboard();
             }
         }
+        #[cfg(target_os = "android")]
         if let Windows::Settings = self.show.open_windows {
-            #[cfg(target_os = "android")]
             Self::maintain_phone_settings(
                 &mut self.show,
                 &mut self.force_ungrab,
                 global_state,
                 &mut events,
             );
-            #[cfg(not(target_os = "android"))]
+        }
+        #[cfg(not(target_os = "android"))]
+        if matches!(self.show.open_windows, Windows::Settings) || self.settings_motion.is_visible() {
             for event in SettingsWindow::new(
                 global_state,
                 &self.show,
@@ -4825,6 +4875,8 @@ impl Hud {
                 i18n,
                 client.server_view_distance_limit(),
                 fps as f32,
+                self.settings_motion.alpha(),
+                self.settings_motion.slide_y(),
             )
             .set(self.ids.settings_window, ui_widgets)
             {
@@ -4840,11 +4892,10 @@ impl Hud {
                         global_state
                             .settings
                             .save_to_file_warn(&global_state.config_dir);
+                        self.toast_queue
+                            .push(ToastKind::KeybindSaved, "Keybinds saved");
 
                         self.show.settings(false)
-                    },
-                    settings_window::Event::ChangeChatSettingsTab(tab) => {
-                        self.show.chat_tab_settings_index = tab;
                     },
                     settings_window::Event::SettingsChange(settings_change) => {
                         events.push(Event::SettingsChange(settings_change));
@@ -5501,7 +5552,6 @@ impl Hud {
                 self.map_drag,
                 &self.extra_markers,
                 self.realm_portal_linked,
-                self.hearthwake_stage,
             )
             .set(self.ids.map, ui_widgets)
             {

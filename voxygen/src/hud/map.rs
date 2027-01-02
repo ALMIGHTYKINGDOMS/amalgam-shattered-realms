@@ -1,6 +1,6 @@
 use super::{
     MapMarkers, QUALITY_COMMON, QUALITY_EPIC, QUALITY_HIGH, QUALITY_LOW, QUALITY_MODERATE, TEXT_BG,
-    TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0,
+    TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, UI_MAIN,
     img_ids::{Imgs, ImgsRot},
 };
 use crate::{
@@ -35,6 +35,7 @@ use winit::event::MouseButton;
 
 widget_ids! {
     struct Ids {
+        page_art,
         frame,
         bg,
         icon,
@@ -49,8 +50,6 @@ widget_ids! {
         realms_title,
         realms_names[],
         realms_statuses[],
-        chapter_title,
-        chapter_text,
         selected_title,
         selected_desc,
         player_info,
@@ -140,7 +139,6 @@ pub struct Map<'a> {
     map_drag: Vec2<f64>,
     extra_markers: &'a [ExtraMarker],
     portal_linked: bool,
-    hearthwake_stage: common::hearthwake_story::StoryStage,
 }
 impl<'a> Map<'a> {
     pub fn new(
@@ -157,7 +155,6 @@ impl<'a> Map<'a> {
         map_drag: Vec2<f64>,
         extra_markers: &'a [ExtraMarker],
         portal_linked: bool,
-        hearthwake_stage: common::hearthwake_story::StoryStage,
     ) -> Self {
         Self {
             imgs,
@@ -174,7 +171,6 @@ impl<'a> Map<'a> {
             map_drag,
             extra_markers,
             portal_linked,
-            hearthwake_stage,
         }
     }
 }
@@ -308,15 +304,37 @@ impl Widget for Map<'_> {
         .desc_font_size(self.fonts.cyri.scale(12))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
-        // Frame: painted wood and gold trim.
-        Image::new(self.imgs.panel_wood_wide)
+        // Page art behind the map frame.
+        match crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Map,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Map),
+        ) {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], dim);
+                Image::new(self.imgs.page_bg_map)
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .color(Some(Color::Rgba(c[0], c[1], c[2], 1.0)))
+                    .set(state.ids.page_art, ui);
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { color: c } => {
+                Rectangle::fill_with([1280.0, 720.0], Color::Rgba(c[0], c[1], c[2], 1.0))
+                    .wh_of(ui.window)
+                    .middle_of(ui.window)
+                    .set(state.ids.page_art, ui);
+            },
+        }
+        // Frame
+        Image::new(self.imgs.map_bg)
             .w_h(1202.0, 886.0)
             .mid_top_with_margin_on(ui.window, 5.0)
-            .color(None)
+            .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
-        Rectangle::fill_with([1202.0, 886.0], color::TRANSPARENT)
+        Image::new(self.imgs.map_frame)
+            .w_h(1202.0, 886.0)
             .middle_of(state.ids.bg)
+            .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Map Content Alignment
@@ -395,36 +413,17 @@ impl Widget for Map<'_> {
                 .set(state.ids.realms_statuses[i], ui);
         }
 
-        // Current Hearthwake Reach chapter step.
-        let mut info_y = 76.0 + realm_rows.len() as f64 * 19.0 + 6.0;
-        Text::new(&format!(
-            "Chapter: {}",
-            common::hearthwake_story::HEARTHWAKE_CHAPTER
-        ))
-            .top_left_with_margins_on(state.ids.qlog_align, info_y, 8.0)
-            .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(13))
-            .color(TEXT_BLUE_COLOR)
-            .set(state.ids.chapter_title, ui);
-        Text::new(&wrap_text(self.hearthwake_stage.objective(), 30))
-            .top_left_with_margins_on(state.ids.qlog_align, info_y + 20.0, 8.0)
-            .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(11))
-            .color(TEXT_COLOR)
-            .set(state.ids.chapter_text, ui);
-        info_y += 76.0;
-
         // Marker picked by a left click. Hovering already shows the same
         // details in a tooltip.
         if let Some((title, desc)) = state.selected.clone() {
             Text::new(&title)
-                .top_left_with_margins_on(state.ids.qlog_align, info_y, 8.0)
+                .top_left_with_margins_on(state.ids.qlog_align, 286.0, 8.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(13))
                 .color(TEXT_BLUE_COLOR)
                 .set(state.ids.selected_title, ui);
             Text::new(&wrap_text(&desc, 30))
-                .top_left_with_margins_on(state.ids.qlog_align, info_y + 22.0, 8.0)
+                .top_left_with_margins_on(state.ids.qlog_align, 308.0, 8.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(11))
                 .color(TEXT_COLOR)
@@ -1742,9 +1741,9 @@ impl Widget for Map<'_> {
         {
             let ind = {
                 if colored_player_marker {
-                    self.rot_imgs.indicator_mmap_colored.target_player
+                    self.rot_imgs.indicator_mmap_colored.target_north
                 } else {
-                    self.rot_imgs.indicator_mmap.target_player
+                    self.rot_imgs.indicator_mmap.target_north
                 }
             };
             Image::new(ind)

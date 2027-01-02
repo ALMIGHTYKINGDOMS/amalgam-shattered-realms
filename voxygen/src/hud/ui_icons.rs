@@ -208,14 +208,14 @@ pub fn img_id(imgs: &Imgs, icon: UiIcon) -> conrod_core::image::Id {
 
 pub fn inventory_tab_icon(imgs: &Imgs, tab: InventoryTab) -> conrod_core::image::Id {
     let slot = match tab {
+        InventoryTab::Items => IconSlot::TabInventory,
+        InventoryTab::Craft => IconSlot::TabCrafting,
         InventoryTab::Gear => IconSlot::TabGear,
-        InventoryTab::Inventory => IconSlot::TabInventory,
-        InventoryTab::Crafting => IconSlot::TabCrafting,
+        InventoryTab::Recipes => IconSlot::TabCrafting,
         InventoryTab::Skills => IconSlot::TabSkills,
-        InventoryTab::Kingdoms => IconSlot::TabKingdoms,
         InventoryTab::Map => IconSlot::TabMap,
         InventoryTab::Mods => IconSlot::TabMods,
-        InventoryTab::Settings => IconSlot::TabSettings,
+        InventoryTab::Setup => IconSlot::TabSettings,
     };
     img_id(imgs, icon_for_slot(slot))
 }
@@ -241,16 +241,11 @@ pub fn keybind_icon(imgs: &Imgs, slot: IconSlot) -> conrod_core::image::Id {
 
 pub fn settings_tab_icon(imgs: &Imgs, tab: SettingsTab) -> conrod_core::image::Id {
     let slot = match tab {
-        SettingsTab::Interface => IconSlot::SettingsInterface,
-        SettingsTab::Chat => IconSlot::SettingsChat,
-        SettingsTab::Video => IconSlot::SettingsVideo,
-        SettingsTab::Sound => IconSlot::SettingsSound,
-        SettingsTab::Gameplay => IconSlot::SettingsGameplay,
+        SettingsTab::Game => IconSlot::SettingsGameplay,
+        SettingsTab::Graphics => IconSlot::SettingsVideo,
+        SettingsTab::Audio => IconSlot::SettingsSound,
         SettingsTab::Controls => IconSlot::SettingsControls,
-        SettingsTab::Keybinds => IconSlot::SettingsKeybinds,
-        SettingsTab::Lang => IconSlot::SettingsLang,
-        SettingsTab::Networking => IconSlot::SettingsNetworking,
-        SettingsTab::Accessibility => IconSlot::SettingsAccessibility,
+        SettingsTab::Platform => IconSlot::SettingsInterface,
     };
     img_id(imgs, icon_for_slot(slot))
 }
@@ -293,14 +288,14 @@ mod tests {
         for tab in InventoryTab::ALL {
             assert!(matches!(
                 icon_for_slot(match tab {
+                    InventoryTab::Items => IconSlot::TabInventory,
+                    InventoryTab::Craft => IconSlot::TabCrafting,
                     InventoryTab::Gear => IconSlot::TabGear,
-                    InventoryTab::Inventory => IconSlot::TabInventory,
-                    InventoryTab::Crafting => IconSlot::TabCrafting,
+                    InventoryTab::Recipes => IconSlot::TabCrafting,
                     InventoryTab::Skills => IconSlot::TabSkills,
-                    InventoryTab::Kingdoms => IconSlot::TabKingdoms,
                     InventoryTab::Map => IconSlot::TabMap,
                     InventoryTab::Mods => IconSlot::TabMods,
-                    InventoryTab::Settings => IconSlot::TabSettings,
+                    InventoryTab::Setup => IconSlot::TabSettings,
                 }),
                 UiIcon::Gear
                     | UiIcon::Bag

@@ -1,7 +1,10 @@
-//! Simple Keybinds page: every action with its current key.
+//! Keybinds page: every action grouped by category.
 //!
-//! Click a key button and press a new key to change it. If the new key is
-//! already in use, the two actions swap and a warning shows what changed.
+//! Click a key button, then press a new key. The next key press is captured
+//! for that action (no swap), conflicts get a warning line, right click clears
+//! a binding, every category has a reset button, and Reset all restores the
+//! stock table. Changes are saved to settings.ron when the page closes and
+//! right after every reset or clear.
 
 use super::{RESET_BUTTONS_HEIGHT, RESET_BUTTONS_WIDTH};
 
@@ -12,6 +15,7 @@ use crate::{
         TEXT_BIND_CONFLICT_COLOR, TEXT_COLOR, img_ids::Imgs,
         ui_icons::{self, ICON_SIZE, IconSlot},
     },
+    overworld_pages::keybinds_page::{self, KeyCategory},
     session::settings_change::Control::{self as ControlChange, *},
     ui::fonts::Fonts,
     window::RemappingMode,
@@ -23,20 +27,21 @@ use conrod_core::{
     widget_ids,
 };
 use i18n::Localization;
-use strum::IntoEnumIterator;
 
 widget_ids! {
     struct Ids {
         window,
         window_scrollbar,
-        reset_button,
         helper,
         warning,
         bottom_spacer,
+        reset_button,
+        reset_icon,
+        headers[],
+        header_resets[],
         key_labels[],
         key_buttons[],
         key_icons[],
-        reset_icon,
     }
 }
 
@@ -77,9 +82,7 @@ impl Widget for Keybinds<'_> {
     type Style = ();
 
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
-        State {
-            ids: Ids::new(id_gen),
-        }
+        State { ids: Ids::new(id_gen) }
     }
 
     fn style(&self) -> Self::Style {}
@@ -100,146 +103,144 @@ impl Widget for Keybinds<'_> {
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
-        let sorted_inputs: Vec<GameInput> = {
-            let mut v: Vec<GameInput> = GameInput::iter().collect();
-            v.sort();
-            v
-        };
-        if state.ids.key_labels.len() < sorted_inputs.len()
-            || state.ids.key_buttons.len() < sorted_inputs.len()
-            || state.ids.key_icons.len() < sorted_inputs.len()
+        let groups = keybinds_page::grouped_actions();
+        let action_count: usize = groups.iter().map(|(_, a)| a.len()).sum();
+        let group_count = groups.len();
+        if state.ids.key_labels.len() < action_count
+            || state.ids.key_buttons.len() < action_count
+            || state.ids.key_icons.len() < action_count
+            || state.ids.headers.len() < group_count
+            || state.ids.header_resets.len() < group_count
         {
             state.update(|s| {
-                let len = sorted_inputs.len();
-                s.ids
-                    .key_labels
-                    .resize(len, &mut ui.widget_id_generator());
-                s.ids
-                    .key_buttons
-                    .resize(len, &mut ui.widget_id_generator());
-                s.ids
-                    .key_icons
-                    .resize(len, &mut ui.widget_id_generator());
+                let mut id_gen = ui.widget_id_generator();
+                s.ids.key_labels.resize(action_count, &mut id_gen);
+                s.ids.key_buttons.resize(action_count, &mut id_gen);
+                s.ids.key_icons.resize(action_count, &mut id_gen);
+                s.ids.headers.resize(group_count, &mut id_gen);
+                s.ids.header_resets.resize(group_count, &mut id_gen);
             });
         }
 
-        // Helper text and the swap warning at the top of the page.
-        Text::new("Click a key, then press a new key. A key already in use swaps with the other action.")
+        Text::new("Click a key, then press a new key. Right click clears a key. Reset saves at once.")
             .color(TEXT_COLOR)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(15))
-            .top_left_with_margins_on(state.ids.window, 8.0, 8.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .top_left_with_margins_on(state.ids.window, 6.0, 6.0)
             .set(state.ids.helper, ui);
+        let mut previous_element_id = Some(state.ids.helper);
 
-        let warning_text = if let RemappingMode::RemapKeyboard(waiting) =
-            self.global_state.window.remapping_mode
-        {
+        let waiting = match self.global_state.window.remapping_mode {
+            RemappingMode::RemapKeyboard(action) => Some(action),
+            _ => None,
+        };
+        let warning_text = if let Some(waiting) = waiting {
             Some(format!(
-                "Press the new key for {} ...",
+                "Press the new key for {} ...  (Esc cancels)",
                 self.localized_strings.get_msg(waiting.get_localization_key())
             ))
-        } else if let Some((new_input, replaced)) =
-            self.global_state.settings.controls.last_swap
-        {
-            Some(format!(
-                "{} took that key. {} now uses the old key of {}.",
-                self.localized_strings.get_msg(new_input.get_localization_key()),
-                self.localized_strings.get_msg(replaced.get_localization_key()),
-                self.localized_strings.get_msg(new_input.get_localization_key()),
-            ))
         } else {
-            None
+            keybinds_page::conflict_lines(&self.global_state.settings.controls, |input| {
+                self.localized_strings
+                    .get_msg(input.get_localization_key())
+                    .into_owned()
+            })
+            .into_iter()
+            .next()
         };
-        let mut previous_element_id = Some(state.ids.helper);
         if let Some(text) = warning_text {
             Text::new(&text)
                 .color(TEXT_BIND_CONFLICT_COLOR)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(15))
-                .down_from(state.ids.helper, 8.0)
+                .font_size(self.fonts.cyri.scale(14))
+                .down_from(state.ids.helper, 6.0)
                 .set(state.ids.warning, ui);
             previous_element_id = Some(state.ids.warning);
         }
 
         let controls = &self.global_state.settings.controls;
-        for (game_input, ((&text_id, &button_id), &icon_id)) in sorted_inputs.iter().zip(
-            state
-                .ids
-                .key_labels
-                .iter()
-                .zip(state.ids.key_buttons.iter())
-                .zip(state.ids.key_icons.iter()),
-        ) {
-            let (key_string, key_color) = if let RemappingMode::RemapKeyboard(r_input) =
-                self.global_state.window.remapping_mode
-                && r_input == *game_input
-            {
-                (
-                    self.localized_strings
-                        .get_msg("hud-settings-awaitingkey")
-                        .into_owned(),
-                    TEXT_COLOR,
-                )
-            } else if let Some(key) = controls.get_binding(*game_input) {
-                (
-                    format!(
-                        "{} {}",
-                        key.display_string(),
-                        key.try_shortened()
-                            .map_or("".to_owned(), |short| format!("({})", short))
-                    ),
-                    if controls.has_conflicting_bindings(key) {
-                        TEXT_BIND_CONFLICT_COLOR
-                    } else {
-                        TEXT_COLOR
-                    },
-                )
-            } else {
-                (
-                    self.localized_strings
-                        .get_msg("hud-settings-unbound")
-                        .into_owned(),
-                    TEXT_COLOR,
-                )
-            };
-            let loc_key = self
-                .localized_strings
-                .get_msg(game_input.get_localization_key());
-            let text_widget = Text::new(&loc_key)
-                .color(TEXT_COLOR)
+        let mut action_index = 0usize;
+        for (group_i, (category, actions)) in groups.iter().enumerate() {
+            let header_id = state.ids.headers[group_i];
+            let reset_id = state.ids.header_resets[group_i];
+            let header = Text::new(category.label())
+                .color(color::rgba(0.95, 0.74, 0.41, 1.0))
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(18));
-            let button_widget = Button::image(self.imgs.button)
+                .font_size(self.fonts.cyri.scale(17));
+            match previous_element_id {
+                None => header.top_left_with_margins_on(state.ids.window, 12.0, 6.0),
+                Some(prev) => header.down_from(prev, 12.0),
+            }
+            .set(header_id, ui);
+            if Button::image(self.imgs.button)
+                .w_h(92.0, 24.0)
                 .hover_image(self.imgs.button_hover)
                 .press_image(self.imgs.button_press)
-                .label(&key_string)
-                .label_color(key_color)
+                .label("Reset group")
+                .label_color(TEXT_COLOR)
                 .label_font_id(self.fonts.cyri.conrod_id)
-                .label_font_size(self.fonts.cyri.scale(15))
-                .w_h(150.0, 28.0)
-                .label_x(Relative::Scalar(14.0))
-                .label_y(Relative::Scalar(3.0));
-            let text_widget = match previous_element_id {
-                None => text_widget.top_left_with_margins_on(state.ids.window, 10.0, 5.0),
-                Some(prev_id) => text_widget.down_from(prev_id, 10.0),
-            };
-            let text_width = text_widget.get_w(ui).unwrap_or(0.0);
-            text_widget.set(text_id, ui);
-            button_widget
-                .right_from(text_id, 350.0 - text_width)
-                .set(button_id, ui);
-            Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindKey))
-                .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
-                .top_left_with_margins_on(button_id, 4.0, 4.0)
-                .set(icon_id, ui);
+                .label_font_size(self.fonts.cyri.scale(12))
+                .right_from(header_id, 20.0)
+                .set(reset_id, ui)
+                .was_clicked()
+            {
+                events.push(ResetKeyCategory(*category));
+                events.push(SaveKeybindings);
+            }
+            previous_element_id = Some(header_id);
 
-            for _ in ui.widget_input(button_id).clicks().left() {
-                events.push(ChangeBindingKeyboard(*game_input));
+            for &game_input in actions {
+                let text_id = state.ids.key_labels[action_index];
+                let button_id = state.ids.key_buttons[action_index];
+                let icon_id = state.ids.key_icons[action_index];
+                action_index += 1;
+
+                let is_waiting = waiting == Some(game_input);
+                let (key_string, key_color) = if is_waiting {
+                    ("Press a key ...".to_string(), color::rgba(1.0, 0.82, 0.27, 1.0))
+                } else {
+                    match controls.get_binding(game_input) {
+                        Some(binding) => (binding.display_shortest(), TEXT_COLOR),
+                        None => ("Unbound".to_string(), TEXT_BIND_CONFLICT_COLOR),
+                    }
+                };
+                let loc_key = self.localized_strings.get_msg(game_input.get_localization_key());
+                let text_widget = Text::new(&loc_key)
+                    .color(TEXT_COLOR)
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .font_size(self.fonts.cyri.scale(15));
+                let text_widget = match previous_element_id {
+                    None => text_widget.top_left_with_margins_on(state.ids.window, 6.0, 18.0),
+                    Some(prev_id) => text_widget.down_from(prev_id, 4.0),
+                };
+                let text_width = text_widget.get_w(ui).unwrap_or(0.0);
+                text_widget.set(text_id, ui);
+                Button::image(if is_waiting { self.imgs.selection } else { self.imgs.button })
+                    .hover_image(self.imgs.selection_hover)
+                    .press_image(self.imgs.selection_press)
+                    .label(&key_string)
+                    .label_color(key_color)
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .label_font_size(self.fonts.cyri.scale(14))
+                    .w_h(190.0, 26.0)
+                    .label_x(Relative::Scalar(14.0))
+                    .label_y(Relative::Scalar(3.0))
+                    .right_from(text_id, 350.0 - text_width)
+                    .set(button_id, ui);
+                Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindKey))
+                    .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
+                    .top_left_with_margins_on(button_id, 4.0, 4.0)
+                    .set(icon_id, ui);
+
+                for _ in ui.widget_input(button_id).clicks().left() {
+                    events.push(ChangeBindingKeyboard(game_input));
+                }
+                for _ in ui.widget_input(button_id).clicks().right() {
+                    events.push(RemoveBindingKeyboard(game_input));
+                    events.push(SaveKeybindings);
+                }
+                previous_element_id = Some(text_id);
             }
-            for _ in ui.widget_input(button_id).clicks().right() {
-                events.push(RemoveBindingKeyboard(*game_input));
-            }
-            previous_element_id = Some(text_id);
         }
 
         if let Some(prev_id) = previous_element_id {
@@ -247,7 +248,7 @@ impl Widget for Keybinds<'_> {
                 .w_h(RESET_BUTTONS_WIDTH, RESET_BUTTONS_HEIGHT)
                 .hover_image(self.imgs.button_hover)
                 .press_image(self.imgs.button_press)
-                .down_from(prev_id, 20.0)
+                .down_from(prev_id, 18.0)
                 .label(&self.localized_strings.get_msg("hud-settings-reset_keybinds"))
                 .label_font_size(self.fonts.cyri.scale(14))
                 .label_color(TEXT_COLOR)
@@ -258,6 +259,7 @@ impl Widget for Keybinds<'_> {
                 .was_clicked()
             {
                 events.push(ResetKeyBindingsKeyboard);
+                events.push(SaveKeybindings);
             }
             Image::new(ui_icons::keybind_icon(self.imgs, IconSlot::KeybindReset))
                 .w_h(ICON_SIZE, ICON_SIZE)

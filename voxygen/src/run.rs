@@ -2,6 +2,7 @@ use crate::{
     Direction, GlobalState, PlayState, PlayStateResult,
     audio::AudioFrontend,
     menu::main::MainMenuState,
+    overworld_pages::intro_state::IntroState,
     profile::Profile,
     scene::terrain::SpriteRenderContext,
     settings::{AudioOutput, Settings, get_fps},
@@ -388,17 +389,22 @@ impl App {
             }
         }
 
-        // Set up the initial play state.
+        // Set up the initial play state. The opening story intro sits on top of
+        // the main menu while the startup load runs. When it ends it pops and
+        // the main menu is shown.
         let t_menu = st_begin("startup: create main menu");
-        let initial_state: Box<dyn PlayState> =
-            Box::new(MainMenuState::new(&mut running.global_state));
+        running
+            .states
+            .push(Box::new(MainMenuState::new(&mut running.global_state)));
+        running
+            .states
+            .push(Box::new(IntroState::new(&mut running.global_state)));
         st_end("startup: create main menu", t_menu);
         #[cfg(target_os = "android")]
         {
             crate::android::loading_progress(100);
             crate::android::startup_log("menu reached");
         }
-        running.states.push(initial_state);
         if let Some(current_state) = running.states.last_mut() {
             current_state.enter(&mut running.global_state, Direction::Forwards);
             let current_state = current_state.name();
