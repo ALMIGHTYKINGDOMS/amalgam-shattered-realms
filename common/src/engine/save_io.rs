@@ -132,6 +132,30 @@ pub fn restore_backup(path: &Path) -> io::Result<()> {
     write_save_atomic(path, &bytes, false)
 }
 
+/// True when `folder` is a directory that can accept a new file right now.
+/// Checks this by creating and removing a small probe file, so a missing
+/// folder, a read-only folder or a full disk is reported before any real save
+/// file is touched.
+pub fn folder_writable(folder: &Path) -> bool {
+    if !folder.is_dir() {
+        return false;
+    }
+    let probe = folder.join(format!(".save_probe_{}", std::process::id()));
+    match File::create(&probe).and_then(|mut file| {
+        file.write_all(b"probe")?;
+        file.sync_all()
+    }) {
+        Ok(()) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => {
+            let _ = fs::remove_file(&probe);
+            false
+        }
+    }
+}
+
 /// Write a save only when its size is at most `max_bytes`.
 /// The existing save is left unchanged when the limit is hit.
 pub fn write_save_checked(
@@ -166,6 +190,26 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("amalgam_save_io_{name}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn folder_writable_checks_a_real_directory() {
+        let dir = test_dir("writable");
+        assert!(folder_writable(&dir));
+        // The probe file is removed again.
+        let probes = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(".save_probe_"))
+            .count();
+        assert_eq!(probes, 0);
+        let missing = dir.join("missing");
+        assert!(!folder_writable(&missing));
+        let file = dir.join("file.txt");
+        fs::write(&file, b"x").unwrap();
+        assert!(!folder_writable(&file));
+        assert_eq!(fs::read(&file).unwrap(), b"x");
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
