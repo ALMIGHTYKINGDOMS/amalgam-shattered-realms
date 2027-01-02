@@ -125,3 +125,25 @@ tasks.configureEach { task ->
 tasks.named('preBuild').configure {
     dependsOn 'packAssets'
 }
+
+// Build the four optional pack zips and asset-packs.json next to the APK in
+// build/outputs/asset-packs, so a local test APK has its matching packs on
+// disk. The release tag only sets the manifest URLs in the local test build.
+def releasePackTag = providers.gradleProperty('packTag')
+    .getOrElse('amalgam-android-v0.1.1-pack-test')
+tasks.register('releaseAssetPacks', Exec) {
+    def outDir = layout.buildDirectory.dir('outputs/asset-packs').get().asFile
+    doFirst { outDir.mkdirs() }
+    workingDir rootProject.projectDir
+    commandLine 'python', file('../../../scripts/android/asset_packs.py').absolutePath,
+        '--build-release', outDir.absolutePath,
+        '--tag', releasePackTag
+    inputs.dir file('../../../assets')
+    inputs.file file('../../../scripts/android/asset_packs.py')
+    outputs.dir outDir
+}
+tasks.configureEach { task ->
+    if (task.name == 'assembleRelease') {
+        task.finalizedBy 'releaseAssetPacks'
+    }
+}

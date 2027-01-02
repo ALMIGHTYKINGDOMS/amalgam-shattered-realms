@@ -471,7 +471,11 @@ mod tests {
             let res = fs.read("loadout.template", "ron");
             assert_eq!(res.as_ref().unwrap_err().kind(), io::ErrorKind::NotFound);
             let msg = format!("{:#?}", res.unwrap_err());
-            if msg.find("loadout/template.ron").is_none() {
+            // Windows reports the native separator (`loadout\template.ron`),
+            // and the Debug format escapes each backslash once more. Normalize
+            // both so the path check is the same on every platform.
+            let normalized = msg.replace("\\\\", "/").replace('\\', "/");
+            if !normalized.contains("loadout/template.ron") {
                 panic!("error message doesn't contain path:\n{msg}");
             }
         })

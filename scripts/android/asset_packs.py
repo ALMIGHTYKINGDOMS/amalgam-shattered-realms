@@ -213,7 +213,7 @@ def build_pack_zip(pack_name: str, out_path: Path):
     print(f"  raw:   {raw_bytes / (1024 * 1024):.1f} MB")
     print(f"  zip:   {size / (1024 * 1024):.1f} MB ({size} bytes)")
     print(f"  sha256: {sha}")
-    return {"name": pack_name, "size": size, "sha256": sha}
+    return {"name": pack_name, "size": size, "sha256": sha, "unpacked_size": raw_bytes}
 
 
 def build_release(out_dir: Path, repo: str, tag: str):
@@ -228,6 +228,7 @@ def build_release(out_dir: Path, repo: str, tag: str):
             {
                 "name": entry["name"],
                 "size": entry["size"],
+                "unpacked_size": entry["unpacked_size"],
                 "sha256": entry["sha256"],
                 "url": entry["url"],
             }
@@ -239,6 +240,49 @@ def build_release(out_dir: Path, repo: str, tag: str):
     print(f"Release manifest: {manifest_path}")
     print(f"Optional packs total: {total / (1024 * 1024):.1f} MB ({total} bytes)")
     return entries, manifest_path
+
+
+def verify_release_manifest(out_dir: Path, manifest_path: Path):
+    """Check that every manifest entry matches the built zip exactly.
+
+    Raises ValueError when a pack zip is missing, a byte size or sha256 does
+    not match, or the recorded unpacked size disagrees with the zip contents.
+    """
+    data = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    entries = data.get("packs")
+    if not isinstance(entries, list) or len(entries) != len(PACK_ORDER):
+        raise ValueError(f"manifest {manifest_path} must list {len(PACK_ORDER)} packs")
+    names = []
+    for entry in entries:
+        name = entry.get("name")
+        names.append(name)
+        if name not in PACK_ORDER:
+            raise ValueError(f"manifest has unknown pack name: {name!r}")
+        path = Path(out_dir) / f"{name}.zip"
+        if not path.is_file():
+            raise ValueError(f"manifest pack {name} has no zip at {path}")
+        actual_size = path.stat().st_size
+        size = entry.get("size")
+        if size != actual_size:
+            raise ValueError(
+                f"manifest size for {name} is {size}, but {path.name} is {actual_size} bytes"
+            )
+        sha = entry.get("sha256")
+        actual_sha = sha256_file(path)
+        if not isinstance(sha, str) or sha.lower() != actual_sha:
+            raise ValueError(
+                f"manifest sha256 for {name} is {sha}, but {path.name} is {actual_sha}"
+            )
+        with zipfile.ZipFile(path) as zf:
+            actual_unpacked = sum(info.file_size for info in zf.infolist())
+        unpacked = entry.get("unpacked_size")
+        if unpacked != actual_unpacked:
+            raise ValueError(
+                f"manifest unpacked_size for {name} is {unpacked}, but {path.name} unpacks to {actual_unpacked} bytes"
+            )
+    if sorted(names) != sorted(PACK_ORDER):
+        raise ValueError(f"manifest packs are {sorted(names)}, expected {sorted(PACK_ORDER)}")
+    return entries
 
 
 def main() -> int:

@@ -42,7 +42,8 @@ const DEFAULT_MANIFEST_URL: &str =
     "https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/latest/download/asset-packs.json";
 
 /// Small release manifest read by the game: one entry per optional pack with
-/// `name`, `size`, `sha256` and `url`.
+/// `name`, `size`, `sha256` and `url`. `unpacked_size` is optional so older
+/// manifests still load; when it is 0 the unpacked size falls back to `size`.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct PackManifest {
     #[serde(default)]
@@ -55,6 +56,8 @@ pub struct PackManifest {
 pub struct PackEntry {
     pub name: String,
     pub size: u64,
+    #[serde(default)]
+    pub unpacked_size: u64,
     pub sha256: String,
     pub url: String,
 }
@@ -444,11 +447,9 @@ impl PackManager {
         }
 
         let existing = self.part_len(name);
-        let remaining = entry.size.saturating_sub(existing);
-        check_free_space(
-            dir_free_bytes(&self.inner.packs_dir),
-            remaining.saturating_add(16 * 1024 * 1024),
-        )?;
+        // The zip and its unpacked files exist together during extraction, so
+        // the peak is the full zip (`existing + remaining`) plus unpacked files.
+        check_pack_space(dir_free_bytes(&self.inner.packs_dir), name, &entry)?;
 
         let control = Arc::new(DownloadControl::new());
         self.inner
@@ -666,11 +667,36 @@ impl PackManager {
     }
 }
 
-fn check_free_space(available: Option<u64>, needed: u64) -> Result<(), String> {
+const INSTALL_HEADROOM_BYTES: u64 = 16 * 1024 * 1024;
+
+fn pack_unpacked_bytes(entry: &PackEntry) -> u64 {
+    if entry.unpacked_size > 0 {
+        entry.unpacked_size
+    } else {
+        entry.size
+    }
+}
+
+/// Peak space needed while installing a pack: the zip stays on disk while the
+/// unpacked files are written, so both are present at the same time.
+fn pack_peak_bytes(entry: &PackEntry) -> u64 {
+    entry.size.saturating_add(pack_unpacked_bytes(entry))
+}
+
+fn check_pack_space(available: Option<u64>, name: &str, entry: &PackEntry) -> Result<(), String> {
+    let needed = pack_peak_bytes(entry).saturating_add(INSTALL_HEADROOM_BYTES);
     if let Some(available) = available
         && available < needed
     {
-        return Err("Not enough free space. Free up space and try again.".to_owned());
+        return Err(format!(
+            "Not enough free space for the {} pack. Installing needs {} free: {} peak ({} download + {} unpacked) + 16 MB spare. Only {} is free. Free up space and try again.",
+            display_name(name),
+            format_mb(needed),
+            format_mb(pack_peak_bytes(entry)),
+            format_mb(entry.size),
+            format_mb(pack_unpacked_bytes(entry)),
+            format_mb(available),
+        ));
     }
     Ok(())
 }
@@ -1517,7 +1543,8 @@ mod tests {
                 "packs": [
                     {
                         "name": "music",
-                        "size": 260155178,
+                        "size": 255492344,
+                        "unpacked_size": 260155178,
                         "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
                         "url": "https://github.com/example/repo/releases/download/v1/music.zip"
                     }
@@ -1526,7 +1553,8 @@ mod tests {
         )
         .unwrap();
         let entry = manifest.entry("music").unwrap();
-        assert_eq!(entry.size, 260155178);
+        assert_eq!(entry.size, 255492344);
+        assert_eq!(entry.unpacked_size, 260155178);
         assert_eq!(entry.sha256.len(), 64);
         assert!(entry.url.ends_with("/music.zip"));
     }
@@ -1561,6 +1589,7 @@ mod tests {
         let entry = PackEntry {
             name: PACK_EXTRA_LANGUAGES.to_owned(),
             size: zip.len() as u64,
+            unpacked_size: zip.len() as u64,
             sha256: sha256_bytes(&zip),
             url: "https://example.invalid/extra_languages.zip".to_owned(),
         };
@@ -1595,6 +1624,7 @@ mod tests {
         let entry = PackEntry {
             name: PACK_MUSIC.to_owned(),
             size: zip.len() as u64,
+            unpacked_size: zip.len() as u64,
             sha256: "0".repeat(64),
             url: "https://example.invalid/music.zip".to_owned(),
         };
@@ -1629,11 +1659,35 @@ mod tests {
     }
 
     #[test]
-    fn free_space_check_reports_plain_error() {
-        assert!(check_free_space(Some(100), 50).is_ok());
-        assert!(check_free_space(None, u64::MAX).is_ok());
-        let err = check_free_space(Some(100), 200).unwrap_err();
-        assert!(err.contains("Not enough free space"));
+    fn peak_space_check_uses_zip_plus_unpacked_and_reports_clear_message() {
+        let entry = PackEntry {
+            name: PACK_MUSIC.to_owned(),
+            size: 255_492_344,
+            unpacked_size: 260_155_178,
+            sha256: "0".repeat(64),
+            url: "https://example.invalid/music.zip".to_owned(),
+        };
+        // Music peak: 243.7 MB zip + 248.1 MB unpacked = 491.8 MB, plus 16 MB spare.
+        assert_eq!(pack_peak_bytes(&entry), 515_647_522);
+        assert!(check_pack_space(Some(100_000_000), PACK_MUSIC, &entry).is_err());
+        let needed = pack_peak_bytes(&entry) + INSTALL_HEADROOM_BYTES;
+        assert!(check_pack_space(Some(needed), PACK_MUSIC, &entry).is_ok());
+        assert!(check_pack_space(None, PACK_MUSIC, &entry).is_ok());
+        let err = check_pack_space(Some(needed - 1), PACK_MUSIC, &entry).unwrap_err();
+        assert!(err.contains("Not enough free space for the Music pack"), "{err}");
+        assert!(err.contains("507.8 MB free"), "{err}");
+        assert!(err.contains("491.8 MB peak"), "{err}");
+        assert!(err.contains("243.7 MB download"), "{err}");
+        assert!(err.contains("248.1 MB unpacked"), "{err}");
+        assert!(err.contains("16 MB spare"), "{err}");
+        assert!(err.contains("is free"), "{err}");
+
+        // Older manifests have no unpacked_size: fall back to the zip size.
+        let old = PackEntry {
+            unpacked_size: 0,
+            ..entry
+        };
+        assert_eq!(pack_peak_bytes(&old), 510_984_688);
     }
 
     #[test]

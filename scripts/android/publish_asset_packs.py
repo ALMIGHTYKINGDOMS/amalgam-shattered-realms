@@ -51,11 +51,22 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if shutil.which("gh") is None:
+    if not args.dry_run and shutil.which("gh") is None:
         print("GitHub CLI 'gh' was not found in PATH. Install it and log in first.", file=sys.stderr)
         return 1
 
     if not args.dry_run:
+        auth = subprocess.run(
+            ["gh", "auth", "status"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if auth.returncode != 0:
+            print(
+                f"`gh` is not logged in. Run `gh auth login` (or set GH_TOKEN) with write access to {args.repo}.",
+                file=sys.stderr,
+            )
+            return 1
         result = subprocess.run(
             ["gh", "release", "view", args.tag, "--repo", args.repo],
             stdout=subprocess.DEVNULL,
@@ -77,13 +88,33 @@ def main() -> int:
 
     try:
         entries, manifest_path = asset_packs.build_release(out_dir, args.repo, args.tag)
+        try:
+            asset_packs.verify_release_manifest(out_dir, manifest_path)
+        except ValueError as err:
+            print(f"Manifest check failed: {err}", file=sys.stderr)
+            return 1
+        print("Manifest check passed: every size, unpacked_size and sha256 matches the built zips.")
         pack_files = [out_dir / f"{entry['name']}.zip" for entry in entries]
         files = [str(path) for path in pack_files] + [str(manifest_path)]
 
         if args.dry_run:
             print("Dry run: would upload these release assets:")
-            for path in files:
-                print(f"  {path}")
+            for entry in entries:
+                path = out_dir / f"{entry['name']}.zip"
+                print(
+                    f"  {path}  {entry['size']} bytes  unpacked {entry['unpacked_size']} bytes  "
+                    f"sha256 {entry['sha256']}"
+                )
+            print(f"  {manifest_path}  url asset-packs.json")
+            if shutil.which("gh") is None:
+                gh_note = "gh is not installed in this PATH"
+            else:
+                gh_note = "gh is installed"
+            print(
+                f"Dry run: tag {args.tag} on {args.repo}; nothing was uploaded. "
+                f"A real upload needs an existing release, `gh auth login` (or GH_TOKEN) with "
+                f"write access to {args.repo}, and gh installed ({gh_note})."
+            )
             return 0
 
         # Upload the packs first, then the manifest, so the game never sees a

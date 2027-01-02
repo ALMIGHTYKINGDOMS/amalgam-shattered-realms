@@ -9,7 +9,7 @@
     "test_only": "test/** (never shipped)"
   },
   "base_pack": {
-    "bytes": 175551303,
+    "bytes": 175551306,
     "mb": 167.42,
     "files": 32789
   },
@@ -45,7 +45,7 @@
     "files": 12
   },
   "all_assets": {
-    "bytes": 582289128,
+    "bytes": 582289131,
     "mb": 555.31,
     "files": 35424
   }

@@ -1,5 +1,5 @@
 // Realm damage-type effects and node pickup effect.
-(
+{
     "hit.physical": (
         kind: "hit",
         damage_type: "physical",
@@ -88,4 +88,4 @@
         particles: 16,
         colour: [250, 222, 112],
     ),
-)
+}
