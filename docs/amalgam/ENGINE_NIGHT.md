@@ -221,3 +221,27 @@ Checks and tests:
 - `cargo test --release -p veloren-client --lib repeated_lazy_chunk_loads` -> 1 passed (EXIT=0).
 - `cargo test --release -p veloren-client --lib chunk_cache_stays_under_budget` -> first run failed on a wrong expected hit count in the test (512 hits expected 516); a type fix followed; final run: 1 passed, 0 failed (EXIT=0).
 - Voxygen: no voxygen file was changed in this round; the 35 errors in other chats' files stay as they were.
+
+## Round 6 (engine 0.1.4, 2027-01-02)
+
+Release notes: `docs/amalgam/ENGINE_RELEASE_0.1.4.md` (14 huge, 52 small items).
+
+What changed:
+- Run log (`common/src/engine/run_log.rs`): one plain log per run with product, version, device and GPU line, steps, errors, size cap and rotation keeping 10 runs.
+- Startup breakdown (`common/src/engine/startup.rs`): per-step timings written into the run log. Wired into voxygen `main.rs` for the setup steps (startup log and config, settings, tokio runtime, audio, profile, i18n, window, sprite render context). The asset/registry/save/first-chunk-batch steps use the same timer API but are not wired into the session yet.
+- Frame governor (`common/src/engine/frame_governor.rs`): per-frame mesh and upload caps, budget check, ordered detail drops and recovery after 120 calm frames. Wired into `GlobalState::maintain` (level changes go to tracing and the run log). Mesh/upload capping is not yet called by the renderer's mesh worker and chunk upload code.
+- Memory settings (`common/src/engine/memory_profile.rs`): low/medium/high from total RAM (`memory::total_ram_bytes`), override `AMALGAM_MEMORY_SETTING`; sets chunk cache, mesh queue and texture atlas size. Client chunk cache takes the detected budget.
+- Rotating saves (`save_io::write_save_rotating`): keep the last 5 (main + 5 backups), backup log line. Server terrain manifest uses it. `read_save_validated` and `SaveMigrator::recover_file` fall back to the newest good backup and repair the main file without overwriting good backups.
+
+Numbers and tests:
+- Frame budget scripted camera walk (1100 deterministic frames, 33.4 ms budget): before the governor p99 49.5 ms, max 49.5 ms, 132 of 1100 frames over budget; after p99 33.1 ms, max 34.0 ms, 1 of 1100 frames over budget (first frame of the render hitch), work left 0, detail level reached 1 and returned after calm frames (2 level changes).
+- Memory settings: low = 8 MiB chunk cache (128 chunks), mesh queue 32, atlas 512; medium = 16 MiB (256), queue 64, atlas 1024; high = 32 MiB (512), queue 128, atlas 2048. Long-walk test (2000 chunks of 64 KiB) never passes the budget and evicts on every setting.
+- Rotating saves: main plus `.bak`, `.bak.1` to `.bak.4` (5 previous saves kept); a truncated main file recovers the previous good save and leaves the good backup intact.
+- Run log: 12 runs leave 10 files; header has version, device, GPU; size cap holds; a folder that is a file is safe.
+- Engine tests: `cargo test --release -p veloren-common --lib engine::` -> 165 passed, 0 failed (EXIT=0). First run had 2 failures in the new tests (detail step index order, a bad test validator) and both were fixed.
+- `cargo test --release -p veloren-common --lib brand::` -> 4 passed.
+- `cargo test --release -p veloren-common --test engine_release_notes` -> 1 passed (checks 0.1.0 to 0.1.4).
+- `cargo check --release -p veloren-common -p veloren-server` -> passed (EXIT=0).
+- `cargo check --release -p veloren-voxygen` -> fails with 35 errors, all in other chats' files (same count as 0.1.3). `voxygen/src/lib.rs` and `client/src/lib.rs` changes compiled clean; the voxygen binary `main.rs` was not type-checked because the library fails first, so the startup log wiring in `main.rs` is not compile-verified.
+- Not run in this round: server terrain persistence tests (manifest writer now uses rotating saves; server library check passed).
+- Not measured: full launch-to-playable load time. That needs a real window launch, which is not allowed in batch/headless mode. The startup breakdown and run log are wired for the setup steps only; asset load, registry load, save load and first chunk batches still need wiring in the session code.
