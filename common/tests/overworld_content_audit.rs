@@ -25,7 +25,7 @@ fn item_exists(item_id: &str) -> bool {
     };
     repo()
         .join("assets/common/items")
-        .join(format!("{rel}.ron"))
+        .join(format!("{}.ron", rel.replace('.', "/")))
         .is_file()
 }
 
