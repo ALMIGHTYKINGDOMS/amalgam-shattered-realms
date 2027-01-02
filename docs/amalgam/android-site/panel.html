@@ -193,8 +193,9 @@
     const bar = el("div", "bar"); bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Memory use"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(pct));
     const fill = el("i"); fill.style.width = pct + "%"; bar.appendChild(fill); card.appendChild(bar);
 
-    const cost = "$" + Number(s.hourlyUsd).toFixed(2) + " per hour or $" + Number(s.monthlyUsd).toFixed(2) + " per month";
-    card.appendChild(el("p", "meta", "Cost: " + cost + (s.status === "awaiting_payment" ? " (quote, no money taken)" : "")));
+    const sym = s.currencySymbol || "$";
+    const cost = sym + Number(s.hourlyUsd).toFixed(2) + " per hour or " + sym + Number(s.monthlyUsd).toFixed(2) + " per month" + (s.currency && s.currency !== "USD" ? " (" + s.currency + ")" : "");
+    card.appendChild(el("p", "meta", "Cost: " + cost + (s.status === "awaiting_payment" ? " (estimate, no money taken; final price set at checkout)" : "")));
     if (s.note) card.appendChild(el("p", "meta", s.note));
 
     const actions = el("div", "row"); actions.style.marginTop = "6px";

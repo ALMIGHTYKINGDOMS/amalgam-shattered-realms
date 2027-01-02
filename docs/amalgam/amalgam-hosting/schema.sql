@@ -12,6 +12,7 @@ create table if not exists public.amalgam_servers (
   location_name text,
   hourly_usd numeric(10,4) not null,
   monthly_usd numeric(10,2) not null,
+  currency text not null default 'USD',
   status text not null default 'awaiting_payment',
   pingcore_deployment_id bigint,
   pingcore_server_id bigint,

@@ -9,10 +9,12 @@ const GAME_ID = 242; // Amalgam: The Shattered Realms on PingCore
 const WORKSPACE_LIMITS = { memoryMb: 4096, servers: 2, cpuMillicores: 4000, cdnGb: 5 };
 
 // Keep in sync with config.js in the site source (the page shows these to players).
+// Prices set by CommanderDavid. Keep in sync with config.js. EUR and GBP use fixed approximate rates.
+const CURRENCY_SYMBOL = { USD: "$", EUR: "\u20ac", GBP: "\u00a3" };
 const PLANS = {
-  shard: { id: "shard", name: "Shard", memoryMb: 2048, cpuMillicores: 2000, maxPlayers: 8, hourlyUsd: 0.09, monthlyUsd: 5.99 },
-  seam: { id: "seam", name: "Seam", memoryMb: 3072, cpuMillicores: 2000, maxPlayers: 12, hourlyUsd: 0.14, monthlyUsd: 8.99 },
-  realm: { id: "realm", name: "Realm", memoryMb: 4096, cpuMillicores: 2000, maxPlayers: 16, hourlyUsd: 0.19, monthlyUsd: 11.99 },
+  shard: { id: "shard", name: "Shard", memoryMb: 2048, cpuMillicores: 2000, maxPlayers: 8, prices: { USD: { hourly: 0.02, monthly: 9.99 }, EUR: { hourly: 0.02, monthly: 9.19 }, GBP: { hourly: 0.02, monthly: 7.89 } } },
+  seam: { id: "seam", name: "Seam", memoryMb: 3072, cpuMillicores: 2000, maxPlayers: 12, prices: { USD: { hourly: 0.03, monthly: 14.99 }, EUR: { hourly: 0.03, monthly: 13.79 }, GBP: { hourly: 0.02, monthly: 11.84 } } },
+  realm: { id: "realm", name: "Realm", memoryMb: 4096, cpuMillicores: 2000, maxPlayers: 16, prices: { USD: { hourly: 0.04, monthly: 19.99 }, EUR: { hourly: 0.04, monthly: 18.39 }, GBP: { hourly: 0.03, monthly: 15.79 } } },
 };
 
 const LOCATIONS = {
@@ -145,7 +147,8 @@ async function enrich(env, row, opts) {
     planName: (PLANS[row.plan_id] && PLANS[row.plan_id].name) || row.plan_id,
     memoryMb: row.memory_mb, cpuMillicores: row.cpu_millicores, maxPlayers: row.max_players,
     locationId: row.location_id, locationName: row.location_name,
-    hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd),
+    hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd), currency: row.currency || "USD",
+    currencySymbol: CURRENCY_SYMBOL[row.currency || "USD"] || "$",
     status: row.status, paymentStatus: row.payment_status || "unpaid",
     live: false, running: null, address: null, playersOnline: null, memoryUsedMb: null,
     uptimeSeconds: null, createdAt: row.created_at, ownerEmail: row.owner_email || null,
@@ -253,8 +256,8 @@ async function startCheckout(env, user, plan, order, body) {
   try {
     const res = await pc(env, path, "POST", {
       userId: link.pingcore_user_id, email: user.email, gameId: GAME_ID,
-      memoryMb: plan.memoryMb, players: plan.maxPlayers, planId: plan.id,
-      currency: body.currency || "USD", promoCode: body.promoCode || undefined,
+      memoryMb: plan.memoryMb, players: plan.maxPlayers, planId: plan.id, price: (plan.prices || {})[currency] || { hourly: 0.02, monthly: 9.99 },
+      currency: (plan.prices && Object.prototype.hasOwnProperty.call(plan.prices, String(body.currency || ""))) ? String(body.currency) : "USD", promoCode: body.promoCode || undefined,
       returnUrl: "https://amalgam-shattered-realms.pages.dev/panel?paid=1&order=" + order.id,
       cancelUrl: "https://amalgam-shattered-realms.pages.dev/plans?cancelled=1",
     });
@@ -295,6 +298,8 @@ async function handle(req, env) {
     try { body = await req.json(); } catch (_) { return fail("Invalid request.", 400, req); }
     const plan = findPlan(String(body.planId || ""));
     if (!plan) return fail("Pick a valid plan.", 400, req);
+    const currency = Object.prototype.hasOwnProperty.call(plan.prices, String(body.currency || "")) ? String(body.currency) : "USD";
+    const price = plan.prices[currency];
     const locId = Number(body.locationId);
     if (!Object.prototype.hasOwnProperty.call(LOCATIONS, String(locId))) return fail("Pick a valid server location.", 400, req);
     const name = String(body.name || "").trim().slice(0, 40);
@@ -309,7 +314,7 @@ async function handle(req, env) {
         user_id: user.id, owner_email: user.email || null, name, plan_id: plan.id,
         memory_mb: plan.memoryMb, cpu_millicores: plan.cpuMillicores, max_players: plan.maxPlayers,
         location_id: locId, location_name: LOCATIONS[String(locId)],
-        hourly_usd: plan.hourlyUsd, monthly_usd: plan.monthlyUsd, status: "awaiting_payment",
+        hourly_usd: price.hourly, monthly_usd: price.monthly, currency, status: "awaiting_payment",
       }),
     });
     if (!insert.ok) return fail("Could not save the order.", 500, req);
@@ -319,9 +324,9 @@ async function handle(req, env) {
     if (checkout.available && checkout.orderId) await addEvent(env, row, user, "checkout", "Checkout page opened");
     return json({
       ok: true,
-      order: { id: row.id, name: row.name, planId: row.plan_id, status: row.status, hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd), locationName: row.location_name },
+      order: { id: row.id, name: row.name, planId: row.plan_id, status: row.status, hourlyUsd: Number(row.hourly_usd), monthlyUsd: Number(row.monthly_usd), currency, currencySymbol: CURRENCY_SYMBOL[currency] || "$", locationName: row.location_name },
       checkout,
-      costNote: `Quote: $${Number(plan.hourlyUsd).toFixed(2)} per hour or $${Number(plan.monthlyUsd).toFixed(2)} per month.`,
+      costNote: `Estimate: ${CURRENCY_SYMBOL[currency] || "$"}${Number(price.hourly).toFixed(2)} per hour or ${CURRENCY_SYMBOL[currency] || "$"}${Number(price.monthly).toFixed(2)} per month. The final price is set at checkout by the site owner.`,
     }, 201, req);
   }
 

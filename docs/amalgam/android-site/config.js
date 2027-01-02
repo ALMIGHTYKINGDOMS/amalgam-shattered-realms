@@ -1,5 +1,6 @@
 // Amalgam site config. Change prices and plans here.
-// Keep the same plans in the worker (docs/amalgam/amalgam-hosting/worker.js, PLANS).
+// Keep the same plans and prices in the worker (docs/amalgam/amalgam-hosting/worker.js, PLANS).
+// Prices are set by CommanderDavid. EUR and GBP use fixed approximate rates (1 USD = 0.92 EUR = 0.79 GBP).
 window.AMALGAM_CONFIG = {
   apiBase: "https://amalgam-hosting-api.amalgam-essentials.workers.dev",
   supabaseUrl: "https://zpmxxokungnfoxzhkvbj.supabase.co",
@@ -13,25 +14,46 @@ window.AMALGAM_CONFIG = {
     frames: ["assets/frame-0.jpg", "assets/frame-1.jpg", "assets/frame-2.jpg", "assets/frame-3.jpg", "assets/frame-4.jpg"],
   },
 
-  currencies: ["USD", "EUR", "GBP"],
+  currencies: [
+    { code: "USD", symbol: "$" },
+    { code: "EUR", symbol: "€" },
+    { code: "GBP", symbol: "£" },
+  ],
 
   // PingCore game 242 allows 2048 to 8192 MB in 256 MB steps and 2 CPU cores.
   // The current PingCore workspace holds 4 GB memory and 2 servers, so 4 GB is the top plan.
+  // Cost basis: PingCore $3.50 per GB per month, x 1.45 resource multiplier = about $5.08 per GB per month.
+  // Retail: Shard 2 GB $9.99/mo, Seam 3 GB $14.99/mo, Realm 4 GB $19.99/mo. Prices are set by CommanderDavid.
   plans: [
     {
       id: "shard", name: "Shard", memoryMb: 2048, cpuMillicores: 2000, maxPlayers: 8,
-      hourlyUsd: 0.09, monthlyUsd: 5.99, tagline: "For a small group of friends.",
-      includes: ["Up to 8 players", "2 GB RAM and 2 CPU cores", "Any of the 9 server locations", "Panel on this site: start, stop, restart, console, activity log", "Supporter thank-you credit (opt-in)"],
+      prices: {
+        USD: { hourly: 0.02, monthly: 9.99 },
+        EUR: { hourly: 0.02, monthly: 9.19 },
+        GBP: { hourly: 0.02, monthly: 7.89 },
+      },
+      tagline: "For a small group of friends.",
+      includes: ["Up to 8 players", "2 GB memory (RAM) for your server", "2 CPU cores", "Any of the 9 server locations", "Your own control page on this site: start, stop, restart, server log, activity log", "Supporter thank-you credit (opt-in)"],
     },
     {
       id: "seam", name: "Seam", memoryMb: 3072, cpuMillicores: 2000, maxPlayers: 12,
-      hourlyUsd: 0.14, monthlyUsd: 8.99, tagline: "A bigger realm with room to build.",
-      includes: ["Up to 12 players", "3 GB RAM and 2 CPU cores", "Any of the 9 server locations", "Panel on this site: start, stop, restart, console, activity log", "Supporter thank-you credit (opt-in)"],
+      prices: {
+        USD: { hourly: 0.03, monthly: 14.99 },
+        EUR: { hourly: 0.03, monthly: 13.79 },
+        GBP: { hourly: 0.02, monthly: 11.84 },
+      },
+      tagline: "A bigger realm with room to build.",
+      includes: ["Up to 12 players", "3 GB memory (RAM) for your server", "2 CPU cores", "Any of the 9 server locations", "Your own control page on this site: start, stop, restart, server log, activity log", "Supporter thank-you credit (opt-in)"],
     },
     {
       id: "realm", name: "Realm", memoryMb: 4096, cpuMillicores: 2000, maxPlayers: 16,
-      hourlyUsd: 0.19, monthlyUsd: 11.99, tagline: "The full Amalgam player count.",
-      includes: ["Up to 16 players", "4 GB RAM and 2 CPU cores", "Any of the 9 server locations", "Panel on this site: start, stop, restart, console, activity log", "Supporter thank-you credit (opt-in)"],
+      prices: {
+        USD: { hourly: 0.04, monthly: 19.99 },
+        EUR: { hourly: 0.04, monthly: 18.39 },
+        GBP: { hourly: 0.03, monthly: 15.79 },
+      },
+      tagline: "The full Amalgam player count.",
+      includes: ["Up to 16 players", "4 GB memory (RAM) for your server", "2 CPU cores", "Any of the 9 server locations", "Your own control page on this site: start, stop, restart, server log, activity log", "Supporter thank-you credit (opt-in)"],
     },
   ],
 

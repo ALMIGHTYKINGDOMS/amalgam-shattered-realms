@@ -84,12 +84,44 @@ npx wrangler secret put PINGCORE_STOREFRONT_CHECKOUT_PATH --name amalgam-hosting
 - Admin view (`ADMIN_EMAILS`): all servers, owner, plan, hosting id, Create server button for paid orders, workspace use against 4 GB / 2 servers, and a per-account table.
 - Phone layout, visible focus rings, no keys or raw upstream errors in the browser (the Worker maps errors to plain text).
 
-## Plans
+## Plans and prices
 
 Prices are in `../android-site/config.js` (shown on the site) and in `PLANS` in
-`worker.js` (checked on order). Change both together. PingCore game 242 allows
-2048 to 8192 MB in 256 MB steps, 1 to 16 players, and 2 CPU cores. The current
-PingCore workspace holds 4 GB memory and 2 servers, so 4 GB is the top plan.
+`worker.js` (checked on order). Change both together. Prices are set by
+CommanderDavid. PingCore game 242 allows 2048 to 8192 MB in 256 MB steps, 1 to
+16 players, and 2 CPU cores. The current PingCore workspace holds 4 GB memory
+and 2 servers, so 4 GB is the top plan.
+
+PingCore resource cost is $3.50 per GB per month. Game 242 has Resource Value
+Multiplier 1.45, so PingCore charges about $5.08 per GB per month
+(1.45 x $3.50 = $5.075).
+
+| Plan | Players | RAM | CPU | Per hour | Per month | PingCore cost per month |
+|---|---|---|---|---|---|---|
+| Shard | 8 | 2 GB | 2 cores | $0.02 | $9.99 | $10.15 |
+| Seam | 12 | 3 GB | 2 cores | $0.03 | $14.99 | $15.23 |
+| Realm | 16 | 4 GB | 2 cores | $0.04 | $19.99 | $20.30 |
+
+EUR and GBP prices use fixed approximate rates (1 USD = 0.92 EUR = 0.79 GBP):
+
+| Plan | EUR per hour | EUR per month | GBP per hour | GBP per month |
+|---|---|---|---|---|
+| Shard | 0.02 | 9.19 | 0.02 | 7.89 |
+| Seam | 0.03 | 13.79 | 0.02 | 11.84 |
+| Realm | 0.04 | 18.39 | 0.03 | 15.79 |
+
+Notes on the numbers:
+
+- The site price is an estimate. The PingCore checkout page sets the final price.
+- PingCore's resource cost per month is $0.16 (Shard), $0.24 (Seam) and $0.31
+  (Realm) more than the site monthly price, about 1.6% more. The site monthly
+  price is below that resource cost, so the final checkout total can be a few
+  cents higher, plus any taxes or fees Stripe adds.
+- 720 hours at the hourly price is $14.40 / $21.60 / $28.80, more than the
+  monthly price. The monthly price is a cap for a full month, so monthly is
+  cheaper than paying hourly for a full month.
+- PingCore's hourly charge, if it bills by resource hours, is about $0.014 /
+  $0.021 / $0.028 per hour, less than the site hourly price.
 
 ## Hero media
 
