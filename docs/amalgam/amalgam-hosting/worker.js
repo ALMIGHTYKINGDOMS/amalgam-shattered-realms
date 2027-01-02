@@ -17,11 +17,19 @@ const PLANS = {
   realm: { id: "realm", name: "Realm", memoryMb: 4096, cpuMillicores: 2000, maxPlayers: 16, prices: { USD: { hourly: 0.04, monthly: 19.99 }, EUR: { hourly: 0.04, monthly: 18.39 }, GBP: { hourly: 0.03, monthly: 15.79 } } },
 };
 
-// Game product for sale. Placeholder price; CommanderDavid sets the final price.
-// Keep in sync with config.js (product). The Worker is the source of truth for a purchase.
+// Game editions for sale. Prices are set by CommanderDavid. Keep in sync with config.js (products).
+// The Worker is the source of truth for the price, discount and split of a purchase.
 const PRODUCTS = {
-  game: { id: "amalgam-game", name: "Amalgam: The Shattered Realms", price: 4.99, currency: "USD" },
+  "amalgam-game": { id: "amalgam-game", name: "Base", fullName: "Amalgam: The Shattered Realms - Base edition", price: 19.99, currency: "USD" },
+  "amalgam-explorer": { id: "amalgam-explorer", name: "Explorer", fullName: "Amalgam: The Shattered Realms - Explorer edition", price: 29.99, currency: "USD" },
+  "amalgam-collectors": { id: "amalgam-collectors", name: "Collector's", fullName: "Amalgam: The Shattered Realms - Collector's edition", price: 39.99, currency: "USD", collector: true },
 };
+// Creator store split and Collector's discount. Keep in sync with config.js (store).
+const SPLIT = { creatorPercent: 50, ownerPercent: 50 };
+const COLLECTORS_DISCOUNT_PERCENT = 5;
+const LISTING_KINDS = ["skin", "mod", "modpack"];
+const MAX_FILE_BYTES = 3 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 
 const LOCATIONS = {
   20: "US - East - New York", 22: "Europe - Amsterdam", 23: "US - West - Los Angeles",
@@ -280,30 +288,92 @@ async function startCheckout(env, user, plan, order, body) {
   }
 }
 
-// Payment seam for the game purchase. Payment is not connected yet.
+// Payment seam for game purchases and store listings. Payment is not connected yet.
 // Later: PingCore storefront checkout (brand.storefront.checkout) or Stripe Checkout.
 // Return { available: true, url } to send the buyer to a real payment page. Never fake a payment.
-async function startGamePayment(env, user, purchase) {
+async function startGamePayment(env, user, purchase, meta) {
   return { available: false, reason: "Payment is not connected yet." };
 }
 
+function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+// All money maths lives here on the server. Never trust a price from the browser.
+function pricing(subtotal, discountPercent) {
+  const sub = round2(subtotal);
+  const dp = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+  const discountAmount = round2(sub * dp / 100);
+  const total = round2(sub - discountAmount);
+  const creatorAmount = round2(total * SPLIT.creatorPercent / 100);
+  const ownerAmount = round2(total - creatorAmount);
+  return { subtotal: sub, discountPercent: dp, discountAmount, total, creatorPercent: SPLIT.creatorPercent, ownerPercent: SPLIT.ownerPercent, creatorAmount, ownerAmount, currency: "USD" };
+}
+function paidEditions(rows) {
+  const out = [];
+  for (const r of rows) if (r.status === "paid" && PRODUCTS[r.product_id] && !out.includes(r.product_id)) out.push(r.product_id);
+  return out;
+}
+function isCollector(rows) { return paidEditions(rows).includes("amalgam-collectors"); }
+function entitlementFrom(rows) {
+  const owned = paidEditions(rows);
+  const collector = owned.includes("amalgam-collectors");
+  return { productId: "amalgam-game", paid: owned.length > 0, ownedProductIds: owned, collector, discountPercent: collector ? COLLECTORS_DISCOUNT_PERCENT : 0 };
+}
+function catalogFor(rows) {
+  const owned = paidEditions(rows);
+  const disc = owned.includes("amalgam-collectors") ? COLLECTORS_DISCOUNT_PERCENT : 0;
+  const editions = Object.values(PRODUCTS).map((p) => ({
+    id: p.id, name: p.name, fullName: p.fullName, basePrice: p.price,
+    ...pricing(p.price, disc), owned: owned.includes(p.id),
+  }));
+  return { currency: "USD", discountPercent: disc, editions };
+}
 function publicPurchase(p) {
+  const sym = CURRENCY_SYMBOL[p.currency || "USD"] || "$";
   return {
-    id: p.id, productId: p.product_id, productName: p.product_name || PRODUCTS.game.name,
-    status: p.status, price: Number(p.price), currency: p.currency || "USD",
-    currencySymbol: CURRENCY_SYMBOL[p.currency || "USD"] || "$",
+    id: p.id, productId: p.product_id, productName: p.product_name || (PRODUCTS[p.product_id] ? PRODUCTS[p.product_id].fullName : p.product_id),
+    status: p.status, price: Number(p.price), subtotal: Number(p.subtotal == null ? p.price : p.subtotal),
+    discountPercent: Number(p.discount_percent || 0), discountAmount: Number(p.discount_amount || 0),
+    creatorPercent: Number(p.creator_percent || SPLIT.creatorPercent), ownerPercent: Number(p.owner_percent || SPLIT.ownerPercent),
+    creatorAmount: Number(p.creator_amount == null ? round2(Number(p.price) * SPLIT.creatorPercent / 100) : p.creator_amount),
+    ownerAmount: Number(p.owner_amount == null ? round2(Number(p.price) - round2(Number(p.price) * SPLIT.creatorPercent / 100)) : p.owner_amount),
+    listingId: p.listing_id || null, currency: p.currency || "USD", currencySymbol: sym,
     createdAt: p.created_at, paidAt: p.paid_at || null,
   };
-}
-function entitlementFrom(rows) {
-  const game = PRODUCTS.game;
-  const paid = rows.find((r) => r.product_id === game.id && r.status === "paid");
-  return { productId: game.id, productName: game.name, price: game.price, currency: game.currency, currencySymbol: CURRENCY_SYMBOL[game.currency] || "$", paid: !!paid, paidPurchaseId: paid ? paid.id : null };
 }
 async function listPurchases(env, userId) {
   const r = await sb(`/rest/v1/amalgam_purchases?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`, { service: true });
   if (!r.ok) throw new Error("read");
   return r.json();
+}
+function publicListing(l, withReview) {
+  const out = {
+    id: l.id, title: l.title, kind: l.kind, description: l.description,
+    price: Number(l.price), currency: l.currency || "USD", currencySymbol: CURRENCY_SYMBOL[l.currency || "USD"] || "$",
+    creatorName: l.creator_name, hasImage: !!l.has_image, createdAt: l.created_at,
+  };
+  if (withReview) { out.status = l.status; out.reviewNote = l.review_note || null; out.fileName = l.file_name || null; out.fileSize = l.file_size || null; out.creatorUserId = l.creator_user_id; }
+  return out;
+}
+function cleanBase64(data) {
+  const s = String(data || "");
+  const i = s.indexOf("base64,");
+  const raw = i >= 0 ? s.slice(i + 7) : s;
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(raw.slice(0, 200))) return null;
+  const b = raw.replace(/\s+/g, "");
+  if (!b || b.length % 4 !== 0) return null;
+  return b;
+}
+function base64Size(b64) {
+  let pad = 0;
+  if (b64.endsWith("==")) pad = 2; else if (b64.endsWith("=")) pad = 1;
+  return Math.floor(b64.length * 3 / 4) - pad;
+}
+function safeFileName(n) { return String(n || "file").replace(/[^\w.\- ]+/g, "_").slice(0, 80) || "file"; }
+function safeType(t) { return String(t || "application/octet-stream").replace(/[^\w.+/-]+/g, "").slice(0, 80) || "application/octet-stream"; }
+function decodeBase64(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
 }
 
 async function handle(req, env) {
@@ -313,6 +383,23 @@ async function handle(req, env) {
   if (method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (p === "/api/health") return json({ ok: true, pingcoreConfigured: !!env.PINGCORE_API_KEY, supabaseConfigured: !!env.SUPABASE_SERVICE_ROLE_KEY, storefrontPathSet: !!env.PINGCORE_STOREFRONT_CHECKOUT_PATH, gameId: GAME_ID }, 200, req);
 
+  // Public store browse: live listings and their pictures only.
+  if (p === "/api/store/listings" && method === "GET") {
+    const r = await sb(`/rest/v1/amalgam_listings?status=eq.live&order=created_at.desc`, { service: true });
+    if (!r.ok) return fail("Could not read listings.", 500, req);
+    const rows = await r.json();
+    return json({ ok: true, listings: rows.map((l) => publicListing(l, false)), split: SPLIT, collectorDiscountPercent: COLLECTORS_DISCOUNT_PERCENT }, 200, req);
+  }
+  const mImage = p.match(/^\/api\/store\/listings\/([0-9a-f-]{36})\/image$/);
+  if (mImage && method === "GET") {
+    const r = await sb(`/rest/v1/amalgam_listing_files?listing_id=eq.${mImage[1]}`, { service: true });
+    const row = r.ok ? (await r.json())[0] : null;
+    if (!row || !row.image_b64) return fail("No picture.", 404, req);
+    try {
+      return new Response(decodeBase64(row.image_b64), { status: 200, headers: { "Content-Type": row.image_type || "image/jpeg", "Cache-Control": "public, max-age=300" } });
+    } catch (_) { return fail("No picture.", 404, req); }
+  }
+
   const user = await currentUser(req);
   if (!user) return fail("Sign in with your Amalgam account first.", 401, req);
 
@@ -321,36 +408,158 @@ async function handle(req, env) {
   if (p === "/api/purchases" && method === "GET") {
     let rows;
     try { rows = await listPurchases(env, user.id); } catch (_) { return fail("Could not read purchases.", 500, req); }
-    return json({ ok: true, purchases: rows.map(publicPurchase), entitlement: entitlementFrom(rows) }, 200, req);
+    return json({ ok: true, purchases: rows.map(publicPurchase), entitlement: entitlementFrom(rows), catalog: catalogFor(rows) }, 200, req);
   }
 
   if (p === "/api/purchases" && method === "POST") {
     let body = {};
     try { body = await req.json(); } catch (_) { body = {}; }
-    const asked = String(body.productId || PRODUCTS.game.id);
-    if (asked !== PRODUCTS.game.id) return fail("Unknown product.", 400, req);
     let rows;
     try { rows = await listPurchases(env, user.id); } catch (_) { return fail("Could not read purchases.", 500, req); }
-    let purchase = rows.find((r) => r.product_id === PRODUCTS.game.id && (r.status === "pending" || r.status === "paid"));
+    const collector = isCollector(rows);
+    const disc = collector ? COLLECTORS_DISCOUNT_PERCENT : 0;
+
+    // Store listing purchase. Price, discount and split come from the server only.
+    const listingId = body.listingId ? String(body.listingId) : "";
+    if (listingId) {
+      if (!/^[0-9a-f-]{36}$/.test(listingId)) return fail("Pick a valid listing.", 400, req);
+      const lr = await sb(`/rest/v1/amalgam_listings?id=eq.${encodeURIComponent(listingId)}`, { service: true });
+      const listing = lr.ok ? (await lr.json())[0] : null;
+      if (!listing || listing.status !== "live") return fail("This listing is not for sale.", 404, req);
+      if (listing.creator_user_id === user.id) return fail("You cannot buy your own listing.", 400, req);
+      let purchase = rows.find((r) => r.listing_id === listingId && (r.status === "pending" || r.status === "paid"));
+      if (purchase && purchase.status === "paid") {
+        return json({ ok: true, purchase: publicPurchase(purchase), payment: { available: false, reason: "This account already bought this listing." }, entitlement: entitlementFrom(rows), catalog: catalogFor(rows) }, 200, req);
+      }
+      if (!purchase) {
+        const pr = pricing(listing.price, disc);
+        const insert = await sb(`/rest/v1/amalgam_purchases`, {
+          service: true, method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            user_id: user.id, buyer_email: user.email || null,
+            product_id: "store-listing", product_name: listing.title,
+            status: "pending", price: pr.total, currency: "USD",
+            subtotal: pr.subtotal, discount_percent: pr.discountPercent, discount_amount: pr.discountAmount,
+            creator_percent: pr.creatorPercent, owner_percent: pr.ownerPercent,
+            creator_amount: pr.creatorAmount, owner_amount: pr.ownerAmount,
+            listing_id: listing.id, seller_user_id: listing.creator_user_id,
+          }),
+        });
+        if (!insert.ok) return fail("Could not save the purchase.", 500, req);
+        purchase = (await insert.json())[0];
+      }
+      const payment = await startGamePayment(env, user, purchase, { listingId: listing.id });
+      return json({ ok: true, purchase: publicPurchase(purchase), payment, entitlement: entitlementFrom(rows), catalog: catalogFor(rows) }, 201, req);
+    }
+
+    // Edition purchase.
+    const product = PRODUCTS[String(body.productId || "")];
+    if (!product) return fail("Pick a valid edition.", 400, req);
+    if (paidEditions(rows).includes(product.id)) {
+      const ownedRow = rows.find((r) => r.status === "paid" && r.product_id === product.id);
+      return json({ ok: true, purchase: publicPurchase(ownedRow), payment: { available: false, reason: "This account already owns this edition." }, entitlement: entitlementFrom(rows), catalog: catalogFor(rows) }, 200, req);
+    }
+    let purchase = rows.find((r) => r.product_id === product.id && r.status === "pending");
     if (!purchase) {
-      const product = PRODUCTS.game;
+      const pr = pricing(product.price, disc);
       const insert = await sb(`/rest/v1/amalgam_purchases`, {
         service: true, method: "POST", headers: { Prefer: "return=representation" },
         body: JSON.stringify({
           user_id: user.id, buyer_email: user.email || null,
-          product_id: product.id, product_name: product.name,
-          status: "pending", price: product.price, currency: product.currency,
+          product_id: product.id, product_name: product.fullName,
+          status: "pending", price: pr.total, currency: product.currency,
+          subtotal: pr.subtotal, discount_percent: pr.discountPercent, discount_amount: pr.discountAmount,
+          creator_percent: pr.creatorPercent, owner_percent: pr.ownerPercent,
+          creator_amount: pr.creatorAmount, owner_amount: pr.ownerAmount,
         }),
       });
       if (!insert.ok) return fail("Could not save the purchase.", 500, req);
       purchase = (await insert.json())[0];
     }
-    if (purchase.status === "paid") {
-      return json({ ok: true, purchase: publicPurchase(purchase), payment: { available: false, reason: "This account already owns the game." }, entitlement: entitlementFrom(rows) }, 200, req);
-    }
-    const payment = await startGamePayment(env, user, purchase);
+    const payment = await startGamePayment(env, user, purchase, { productId: product.id });
     rows = await listPurchases(env, user.id).catch(() => rows);
-    return json({ ok: true, purchase: publicPurchase(purchase), payment, entitlement: entitlementFrom(rows) }, 201, req);
+    return json({ ok: true, purchase: publicPurchase(purchase), payment, entitlement: entitlementFrom(rows), catalog: catalogFor(rows) }, 201, req);
+  }
+
+  // Creator account and listings.
+  if (p === "/api/creator/me" && method === "GET") {
+    const r = await sb(`/rest/v1/amalgam_creators?user_id=eq.${encodeURIComponent(user.id)}`, { service: true });
+    const row = r.ok ? (await r.json())[0] : null;
+    return json({ ok: true, creator: row ? { displayName: row.display_name, makes: row.makes, licenceAccepted: !!row.licence_accepted, status: row.status } : null }, 200, req);
+  }
+
+  if (p === "/api/creator/apply" && method === "POST") {
+    let body = {};
+    try { body = await req.json(); } catch (_) { return fail("Invalid request.", 400, req); }
+    const displayName = String(body.displayName || "").trim().slice(0, 60);
+    const makes = String(body.makes || "").trim().slice(0, 300);
+    if (displayName.length < 2) return fail("Enter a creator name of 2 to 60 characters.", 400, req);
+    if (makes.length < 2) return fail("Say what you make (skins, mods or modpacks).", 400, req);
+    if (body.licenceAccepted !== true) return fail("Tick the licence box to apply.", 400, req);
+    const saved = await sb(`/rest/v1/amalgam_creators`, {
+      service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ user_id: user.id, display_name: displayName, makes, licence_accepted: true, status: "pending", updated_at: new Date().toISOString() }),
+    });
+    if (!saved.ok) return fail("Could not save your application.", 500, req);
+    const row = (await saved.json())[0];
+    return json({ ok: true, creator: { displayName: row.display_name, makes: row.makes, licenceAccepted: true, status: row.status } }, 201, req);
+  }
+
+  if (p === "/api/creator/listings" && method === "GET") {
+    const r = await sb(`/rest/v1/amalgam_listings?creator_user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`, { service: true });
+    if (!r.ok) return fail("Could not read your listings.", 500, req);
+    return json({ ok: true, listings: (await r.json()).map((l) => publicListing(l, true)) }, 200, req);
+  }
+
+  if (p === "/api/creator/listings" && method === "POST") {
+    const cr = await sb(`/rest/v1/amalgam_creators?user_id=eq.${encodeURIComponent(user.id)}`, { service: true });
+    const creator = cr.ok ? (await cr.json())[0] : null;
+    if (!creator) return fail("Apply for a creator account first.", 409, req);
+    if (creator.status === "rejected") return fail("Your creator application was rejected.", 403, req);
+    let body = {};
+    try { body = await req.json(); } catch (_) { return fail("Invalid request.", 400, req); }
+    const title = String(body.title || "").trim().slice(0, 80);
+    const kind = String(body.kind || "");
+    const description = String(body.description || "").trim().slice(0, 600);
+    const price = round2(Number(body.price));
+    if (title.length < 2) return fail("Give the listing a title of 2 to 80 characters.", 400, req);
+    if (!LISTING_KINDS.includes(kind)) return fail("Pick skin, mod or modpack.", 400, req);
+    if (description.length < 5) return fail("Add a short description of 5 to 600 characters.", 400, req);
+    if (!Number.isFinite(price) || price < 0 || price > 9999) return fail("Enter a price from 0 to 9999.", 400, req);
+    const f = body.file || {};
+    const fileB64 = cleanBase64(f.dataBase64);
+    if (!fileB64) return fail("Attach a file for the listing.", 400, req);
+    const fileSize = base64Size(fileB64);
+    if (fileSize < 1) return fail("The file is empty.", 400, req);
+    if (fileSize > MAX_FILE_BYTES) return fail("The file is too large. The limit is 3 MB.", 413, req);
+    let imgB64 = null, imgSize = 0, imgName = null, imgType = null;
+    if (body.image && body.image.dataBase64) {
+      imgB64 = cleanBase64(body.image.dataBase64);
+      if (!imgB64) return fail("The picture could not be read.", 400, req);
+      imgSize = base64Size(imgB64);
+      if (imgSize > MAX_IMAGE_BYTES) return fail("The picture is too large. The limit is 1 MB.", 413, req);
+      imgName = safeFileName(body.image.name);
+      imgType = safeType(body.image.type);
+    }
+    const insert = await sb(`/rest/v1/amalgam_listings`, {
+      service: true, method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        creator_user_id: user.id, creator_name: creator.display_name, title, kind, description,
+        price, currency: "USD", status: "in_review",
+        file_name: safeFileName(f.name), file_type: safeType(f.type), file_size: fileSize, has_image: !!imgB64,
+      }),
+    });
+    if (!insert.ok) return fail("Could not save the listing.", 500, req);
+    const listing = (await insert.json())[0];
+    const fr = await sb(`/rest/v1/amalgam_listing_files`, {
+      service: true, method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ listing_id: listing.id, file_name: safeFileName(f.name), file_type: safeType(f.type), file_size: fileSize, file_b64: fileB64, image_name: imgName, image_type: imgType, image_size: imgB64 ? imgSize : null, image_b64: imgB64 }),
+    });
+    if (!fr.ok) {
+      await sb(`/rest/v1/amalgam_listings?id=eq.${encodeURIComponent(listing.id)}`, { service: true, method: "DELETE" });
+      return fail("Could not store the listing file.", 500, req);
+    }
+    return json({ ok: true, listing: publicListing(listing, true), note: "Listing saved for review. It goes live after an admin approves it." }, 201, req);
   }
 
   if (p === "/api/admin/purchases" && method === "GET") {
@@ -372,6 +581,36 @@ async function handle(req, env) {
     const row = (await r.json())[0];
     if (!row) return fail("Purchase not found.", 404, req);
     return json({ ok: true, purchase: { ...publicPurchase(row), userId: row.user_id, email: row.buyer_email || null } }, 200, req);
+  }
+
+  if (p === "/api/admin/listings" && method === "GET") {
+    if (!isAdmin(user, env)) return fail("Admin access only.", 403, req);
+    const r = await sb(`/rest/v1/amalgam_listings?order=created_at.desc`, { service: true });
+    if (!r.ok) return fail("Could not read listings.", 500, req);
+    return json({ ok: true, listings: (await r.json()).map((l) => publicListing(l, true)) }, 200, req);
+  }
+
+  const mAdminListing = p.match(/^\/api\/admin\/listings\/([0-9a-f-]{36})\/(approve|reject|remove)$/);
+  if (mAdminListing && method === "POST") {
+    if (!isAdmin(user, env)) return fail("Admin access only.", 403, req);
+    const action = mAdminListing[2];
+    let body = {};
+    try { body = await req.json(); } catch (_) { body = {}; }
+    const reason = String(body.reason || "").trim().slice(0, 300);
+    if (action === "reject" && reason.length < 2) return fail("Give a reason for the rejection.", 400, req);
+    const patch = action === "approve"
+      ? { status: "live", review_note: null }
+      : action === "reject"
+        ? { status: "rejected", review_note: reason }
+        : { status: "removed", review_note: reason || null };
+    const r = await sb(`/rest/v1/amalgam_listings?id=eq.${encodeURIComponent(mAdminListing[1])}`, {
+      service: true, method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ ...patch, reviewed_by: user.email || null, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+    });
+    if (!r.ok) return fail("Could not update the listing.", 500, req);
+    const row = (await r.json())[0];
+    if (!row) return fail("Listing not found.", 404, req);
+    return json({ ok: true, listing: publicListing(row, true) }, 200, req);
   }
 
   if (p === "/api/servers" && method === "GET") {

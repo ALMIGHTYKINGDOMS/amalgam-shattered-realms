@@ -15,13 +15,31 @@ window.AMALGAM_CONFIG = {
     frames: [],
   },
 
-  // Game for sale. Placeholder price; CommanderDavid sets the final price.
-  // Keep the same product id, price and currency in the worker (PRODUCTS.game).
-  product: {
-    id: "amalgam-game",
-    name: "Amalgam: The Shattered Realms",
-    price: 4.99,
-    currency: "USD",
+  // Game editions for sale. Prices are set by CommanderDavid.
+  // Keep the same ids, names and prices in the worker (PRODUCTS). The worker is the price source for a purchase.
+  products: [
+    {
+      id: "amalgam-game", name: "Base", price: 19.99, currency: "USD",
+      tagline: "The full game.",
+      includes: ["The full Amalgam game", "Singleplayer on Android (0.1.1 build s2)", "All base races, classes and skills", "All free updates to the base game"],
+    },
+    {
+      id: "amalgam-explorer", name: "Explorer", price: 29.99, currency: "USD",
+      tagline: "Everything in Base, plus a starter set.",
+      includes: ["Everything in Base", "Starter set", "2 extra origins", "2 extra classes", "3 extra skill branches"],
+    },
+    {
+      id: "amalgam-collectors", name: "Collector's", price: 39.99, currency: "USD",
+      tagline: "Everything in Explorer, plus more.",
+      includes: ["Everything in Explorer", "A larger skill branch set", "Extra starter looks", "Supporter badge", "5% off future realms and store listings"],
+    },
+  ],
+
+  // Store split and Collector's discount. The worker holds the same numbers and computes all money on the server.
+  store: {
+    creatorPercent: 50,
+    ownerPercent: 50,
+    collectorDiscountPercent: 5,
   },
 
   currencies: [

@@ -25,6 +25,7 @@
       <a href="gallery.html">Gallery</a>
       <a href="download.html">Download</a>
       <a href="servers.html">Servers</a>
+      <a href="store.html">Store</a>
       <a href="account.html">Account</a>
     </nav>
     <a class="btn small header-cta" href="#signin">Sign in</a>
@@ -79,6 +80,9 @@
 <h2 class="h2" style="margin-top:18px">Admin: game purchases</h2>
 <p class="meta">Mark a purchase paid for testing only. Real payment is not connected yet.</p>
 <div class="tablewrap"><table id="purchaseTable"><thead><tr><th>Account</th><th>Product</th><th>Status</th><th>Price</th><th>Created</th><th>Action</th></tr></thead><tbody></tbody></table></div>
+<h2 class="h2" style="margin-top:18px">Admin: listing review</h2>
+<p class="meta">Nothing goes live without approval. Approve, reject with a reason, or take a live listing down.</p>
+<div class="tablewrap"><table id="listingTable"><thead><tr><th>Creator</th><th>Listing</th><th>Kind</th><th>Price</th><th>Status</th><th>Note</th><th>Action</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div class="row" style="justify-content:space-between;margin:4px 0 10px">
@@ -348,6 +352,45 @@
           td.appendChild(b);
         }
         tr.appendChild(td); pt.appendChild(tr);
+      });
+      const lt = box.querySelector("#listingTable tbody"); lt.innerHTML = "";
+      let ldata = { listings: [] };
+      try { ldata = await A.api("/api/admin/listings"); } catch (_) {}
+      if (!ldata.listings.length) {
+        const tr = el("tr"); const td = el("td", "meta", "No creator listings yet."); td.colSpan = 7; tr.appendChild(td); lt.appendChild(tr);
+      }
+      ldata.listings.forEach(function (l) {
+        const tr = el("tr");
+        [l.creatorName || "-", l.title, l.kind, "$" + Number(l.price).toFixed(2), l.status, l.reviewNote || "-"].forEach(function (t) { tr.appendChild(el("td", "", t)); });
+        const td = el("td");
+        const acts = el("div", "row");
+        async function act(action, body, label, title, text, yes) {
+          const okGo = await confirmAsk(title, text, yes);
+          if (!okGo) return;
+          try { await A.api("/api/admin/listings/" + l.id + "/" + action, { method: "POST", body: body || {} }); say(label + " done for " + l.title + ".", "ok"); loadAdmin(true); }
+          catch (e) { say(e.message, "err"); }
+        }
+        if (l.status !== "live") {
+          const b = el("button", "btn small", "Approve"); b.type = "button";
+          b.addEventListener("click", function () { act("approve", {}, "Approve", "Approve listing?", "Put \"" + l.title + "\" live in the store for " + (l.creatorName || "this creator") + "?", "Approve"); });
+          acts.appendChild(b);
+        }
+        if (l.status !== "rejected" && l.status !== "removed") {
+          const b = el("button", "btn small danger", "Reject"); b.type = "button";
+          b.addEventListener("click", function () {
+            const reason = window.prompt("Reason for rejecting \"" + l.title + "\"?");
+            if (reason == null) return;
+            if (reason.trim().length < 2) { say("Give a reason for the rejection.", "err"); return; }
+            act("reject", { reason: reason.trim() }, "Reject", "Reject listing?", "Reject \"" + l.title + "\" with the reason you entered?", "Reject");
+          });
+          acts.appendChild(b);
+        }
+        if (l.status === "live") {
+          const b = el("button", "btn small ghost", "Take down"); b.type = "button";
+          b.addEventListener("click", function () { act("remove", {}, "Take down", "Take listing down?", "Remove \"" + l.title + "\" from the live store?", "Take down"); });
+          acts.appendChild(b);
+        }
+        td.appendChild(acts); tr.appendChild(td); lt.appendChild(tr);
       });
     } catch (e) { say("Could not load the admin view. Retry with Refresh.", "err"); }
   }
