@@ -1360,7 +1360,7 @@ impl Widget for BagWindow<'_> {
                 tab => {
                     // Hub tabs: painted parchment page with big wood-and-gold
                     // action buttons. Every press emits a `HubAction` event.
-                    let buttons: &[HubButton] = if tab == BagTab::Crafting {
+                    let buttons: &[HubButton] = if matches!(tab, BagTab::Crafting | BagTab::Recipes) {
                         &CRAFTING_HUB
                     } else {
                         hub_buttons(tab)

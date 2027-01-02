@@ -289,6 +289,7 @@ pub struct TouchInput {
     button_touches: HashMap<u64, usize>,
     ui_touches: HashMap<u64, UiTouch>,
     hotbar_slot: usize,
+    world: String,
 }
 
 impl TouchInput {
@@ -316,6 +317,7 @@ impl TouchInput {
             button_touches: HashMap::new(),
             ui_touches: HashMap::new(),
             hotbar_slot: 0,
+            world: String::new(),
         }
     }
 
@@ -341,6 +343,15 @@ impl TouchInput {
 
     /// Update the start-up check lines on the loading screen.
     pub fn set_checks(&mut self, checks: StartupChecks) { self.visual.checks = checks; }
+
+    pub fn open_keyboard(&mut self) {
+        self.visual.keyboard_open = true;
+        self.visual.shift = false;
+    }
+
+    pub fn set_world(&mut self, world: &str) { self.world = world.to_owned(); }
+
+    pub fn world_key(&self) -> String { self.world.clone() }
 
     /// Update the window metrics (size, safe-area insets, density) and rebuild
     /// the layout when anything changed.

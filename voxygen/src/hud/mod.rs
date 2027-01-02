@@ -4214,6 +4214,8 @@ impl Hud {
                             HubAction::OpenCrafting => {
                                 global_state.profile.tutorial.event_open_crafting();
                                 self.show.open_crafting_tab(CraftingTab::All, None);
+                                #[cfg(target_os = "android")]
+                                global_state.window.touch_open_keyboard();
                             },
                             HubAction::OpenRepair => {
                                 self.show.open_crafting_tab(CraftingTab::All, None);

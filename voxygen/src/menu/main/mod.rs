@@ -595,6 +595,12 @@ impl PlayState for MainMenuState {
                 },
                 #[cfg(feature = "singleplayer")]
                 MainMenuEvent::StartSingleplayer => {
+                    #[cfg(target_os = "android")]
+                    if let SingleplayerState::Init(ref init) = global_state.singleplayer
+                        && let Some(world) = init.current.map(|i| &init.worlds[i])
+                    {
+                        global_state.window.set_touch_world_key(&world.name);
+                    }
                     global_state.singleplayer.run(
                         &global_state.tokio_runtime,
                         &global_state.settings.language.selected_language,

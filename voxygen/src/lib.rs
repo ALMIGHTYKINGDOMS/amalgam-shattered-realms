@@ -23,6 +23,7 @@ pub mod device_report;
 pub mod hud_layout;
 pub mod quality;
 pub mod touch_inventory;
+pub mod phone_pages;
 pub mod cli;
 pub mod cmd;
 mod credits;

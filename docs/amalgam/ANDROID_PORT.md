@@ -635,9 +635,32 @@ David's s3 report: the APK did not crash; it showed the white Android logo splas
 
 ---
 
+### 9.11 s8: phone pages match PC pages (touch settings, keybinds, hub tabs, backgrounds, portrait)
+
+**What changed:**
+- **Phone pages module** (`phone_pages.rs`, 9 tests): page background table with art keys in the PC page art folder (`voxygen.background.bg_1..bg_7`), uniform cover fit (`fit_rect`, no stretch), dim level 0.55, and dark fallback when the art key is missing (`resolve_art` returns `None`). Five settings tabs (Game, Graphics, Audio, Controls, Phone) with 68 px rows and words for every value: render distance, frame cap, render scale, battery saver, heat guard, field of view, look sensitivity, volume, music, voice, language, subtitles, startup self-test list. Keybind model for the ten touch controls (move stick, jump, attack, use, block, inventory, map, quests, chat, pause), default preview layout, drag move and resize clamped to the page, per-world save/load in `touch_keybinds_<world>.txt` with default fallback for missing or broken files. Inventory hub tab list starts with Items, Craft, Gear, Recipes and recipe search opens the keyboard. Portrait 720x1600 fit report.
+- **Settings window** (`hud/settings_window/mod.rs`, `touch.rs`): on Android the tab strip shows Game, Graphics, Audio, Controls and Phone. The Phone tab adds the heat guard state line and the four start-up self-test results (Pass / FAIL / Waiting), read from the touch overlay checks.
+- **Inventory hub** (`inventory_tabs.rs`, `bag.rs`, `hud/mod.rs`): new `Recipes` tab (nine tabs total). Labels on the phone start with **Items**, **Craft**, **Gear**, **Recipes**. Recipes shows the recipe browser hub; opening it on Android opens the in-game keyboard for the search box. Gear/Items tabs and tap/long-press split and visible DROP are unchanged from s6.
+- **World key and keyboard hooks** (`window.rs`, `touch.rs`, `menu/main/mod.rs`): touch overlay stores the current singleplayer world name, opens the keyboard on request and exposes the startup check states.
+- `versionCode 8` (versionName 0.1.1). No manifest, Java activity, Gradle signing or glue crate edits.
+
+**Release and site:**
+- Pending until the s8 build is published.
+
+**Build (s8):**
+- Desktop tests: `hud_layout` 5 passed, `touch_inventory` 14 passed, `quality` 7 passed, `inventory_tabs` 4 passed, `phone_pages` 9 passed.
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed, no errors.
+- Release build, Gradle and APK checks recorded after the build.
+
+**Not verified on a phone:** the five settings tabs and row sizes, self-test and heat guard lines, keybind drag/resize/save per world and preview page, recipe keyboard opening, page background rendering, and portrait fit at 720x1600. The touch keybinds page UI hooks and background image drawing in each conrod/iced page need the phone test; `phone_pages` gives the tested layout and persistence model but the drag interaction on the preview is not yet wired to the live touch overlay in all pages. Known portrait risk: the nine-tab inventory strip.
+
+---
+
+---
+
 ## 7. What is next
 
-1. Install `app-release.apk` (s7) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
+1. Install `app-release.apk` (s8) on the phone and follow `docs/amalgam/ANDROID_PHONE_TESTS.md` step by step. Send the newest game log and `startup.log` if something fails.
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.

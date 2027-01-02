@@ -5,8 +5,8 @@ group, write "OK" or what went wrong in a note. If something fails, send the
 newest game log and `files/userdata/amalgam/startup.log` (last 200 lines).
 
 ## 0. Install and start
-1. Download the s7 APK from the site (About 522 MiB, use Wi-Fi).
-2. Install it over the old build. It has versionCode 7 and versionName 0.1.1.
+1. Download the s8 APK from the site (About 522 MiB, use Wi-Fi).
+2. Install it over the old build. It has versionCode 8 and versionName 0.1.1.
 3. Start the game. The early loading screen should show a big title, a moving
    spinner, the step name, a timer and a progress bar. All text must be easy
    to read at arm's length.
@@ -101,3 +101,58 @@ buttons cut off at any edge:
 - `files/userdata/amalgam/startup.log` after the session (copy it out with the
   share log screen or a file manager).
 - A photo of any screen that does not fit or is hard to read.
+
+## 7. Touch settings page (s8)
+1. Open PAUSE, then Settings. The settings page opens on the Phone tab and has
+   five tabs at the left: **Game**, **Graphics**, **Audio**, **Controls**,
+   **Phone**.
+2. On **Graphics**, change render distance, frame cap (30 / 60), render scale,
+   battery saver and field of view once each with a tap or a slider drag.
+3. On **Audio**, change volume, music, voice, language and subtitles.
+   Language cycles through the installed languages with one tap.
+4. On **Controls**, change look sensitivity.
+5. On **Phone**, check the heat guard line and the start-up self-test line:
+   each check must show Pass or FAIL (Settings, Graphics, Assets, Save folder).
+6. Every row must be at least 48 dp tall and show its current value in words.
+   No row may need the on-screen keyboard.
+
+## 8. Touch keybinds page (s8)
+1. Open the inventory (BAG) and go to the **Setup** tab, then tap **Keybinds**,
+   or open Settings and Controls.
+2. The touch controls list must show: move stick, jump, attack, use, block,
+   inventory, map, quests, chat, pause.
+3. Move a button in the preview and resize it with a drag. The spot must stay
+   inside the preview.
+4. Save the layout. Close and start the same world again: the layout must be
+   kept for that world only.
+5. Start a different world: it must use the default layout. Tap Reset in the
+   first world to restore defaults.
+
+## 9. Inventory hub tabs and recipe search (s8)
+1. Open BAG. The tabs across the top start with **Items**, **Craft**, **Gear**,
+   **Recipes** and still include Skills, Realm, Map, Mods, Setup.
+2. Tap **Recipes**. Tap the recipe search box: the in-game keyboard must open.
+3. Type a recipe name, close the keyboard and check the recipe list filters.
+4. Tap a stack to pick it, long press to split, and check the **Drop** button
+   is visible on screen.
+
+## 10. Page backgrounds (s8)
+1. Check each page: main menu, Singleplayer, character creation, Settings,
+   Keybinds, inventory and map.
+2. Each page shows a full screen background picture, fills the screen without
+   stretching, and is dimmed so text stays readable at 720p.
+3. If a picture file is missing, the page must show the plain dark background
+   with no error or popup.
+
+## 11. Portrait safety (s8)
+1. Keep the phone in landscape: play stays locked to landscape.
+2. On each page (main menu, Singleplayer, character creation, Settings with
+   all five tabs, Keybinds, inventory hub, map), turn the phone to portrait
+   720x1600 and check no button is cut off.
+3. Pages that still scroll or do not fit in portrait (known):
+   - **Inventory hub tab strip**: nine tabs are drawn in one row; the new
+     Recipes tab widens the strip and may reach the right edge in portrait.
+     Check this first.
+   - **Settings Audio/Game tabs**: long lists scroll inside the page; if a
+     row sits below the bottom edge it must scroll into view.
+   Record any other page that does not fit.

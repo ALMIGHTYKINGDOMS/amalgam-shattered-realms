@@ -242,16 +242,54 @@ impl Widget for SettingsWindow<'_> {
             events.push(Event::ResetBindingMode); // stop input mapping if window closed
         }
 
-        // Tabs
-        if state.ids.tabs.len() < SettingsTab::iter().len() {
+        // Tabs. On the phone show the five touch tabs: Game, Graphics, Audio,
+        // Controls, Phone.
+        let tabs: Vec<SettingsTab> = {
+            #[cfg(target_os = "android")]
+            {
+                SettingsTab::iter()
+                    .filter(|t| {
+                        matches!(
+                            t,
+                            SettingsTab::Gameplay
+                                | SettingsTab::Video
+                                | SettingsTab::Sound
+                                | SettingsTab::Controls
+                                | SettingsTab::Touch
+                        )
+                    })
+                    .collect()
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                SettingsTab::iter().collect()
+            }
+        };
+        if state.ids.tabs.len() < tabs.len() {
             state.update(|s| {
                 s.ids
                     .tabs
-                    .resize(SettingsTab::iter().len(), &mut ui.widget_id_generator())
+                    .resize(tabs.len(), &mut ui.widget_id_generator())
             });
         }
-        for (i, settings_tab) in SettingsTab::iter().enumerate() {
-            let tab_name = self.localized_strings.get_msg(settings_tab.name_key());
+        for (i, settings_tab) in tabs.into_iter().enumerate() {
+            let tab_name: String = {
+                #[cfg(target_os = "android")]
+                {
+                    match settings_tab {
+                        SettingsTab::Gameplay => "Game".to_owned(),
+                        SettingsTab::Video => "Graphics".to_owned(),
+                        SettingsTab::Sound => "Audio".to_owned(),
+                        SettingsTab::Controls => "Controls".to_owned(),
+                        SettingsTab::Touch => "Phone".to_owned(),
+                        _ => self.localized_strings.get_msg(settings_tab.name_key()).to_string(),
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.localized_strings.get_msg(settings_tab.name_key()).to_string()
+                }
+            };
             let mut button = Button::image(if self.show.settings_tab == settings_tab {
                 self.imgs.selection
             } else {

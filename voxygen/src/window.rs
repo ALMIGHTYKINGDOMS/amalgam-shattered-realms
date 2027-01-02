@@ -1098,6 +1098,18 @@ impl Window {
         self.touch.set_checks(checks);
     }
 
+    #[cfg(target_os = "android")]
+    pub fn touch_checks(&self) -> crate::touch::StartupChecks { self.touch.visual().checks }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_open_keyboard(&mut self) { self.touch.open_keyboard(); }
+
+    #[cfg(target_os = "android")]
+    pub fn set_touch_world_key(&mut self, world: &str) { self.touch.set_world(world); }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_world_key(&self) -> String { self.touch.world_key() }
+
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
         #[cfg(target_os = "android")]
