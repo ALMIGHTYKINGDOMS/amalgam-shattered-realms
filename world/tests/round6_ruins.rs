@@ -88,6 +88,7 @@ fn loot_table_path(table_id: &str) -> Result<PathBuf, String> {
         .strip_prefix("common.loot_tables.")
         .ok_or_else(|| format!("not a common loot table id: {table_id}"))?;
     Ok(assets_dir()
+        .join("common")
         .join("loot_tables")
         .join(relative.replace('.', "/") + ".ron"))
 }
@@ -97,6 +98,7 @@ fn item_path(item_id: &str) -> Result<PathBuf, String> {
         .strip_prefix("common.items.")
         .ok_or_else(|| format!("not a common item id: {item_id}"))?;
     Ok(assets_dir()
+        .join("common")
         .join("items")
         .join(relative.replace('.', "/") + ".ron"))
 }
@@ -324,8 +326,11 @@ fn round6_new_ruins_generate_with_unique_loot_and_no_town_overlap() {
         let cp = ensure_chunk(&world, index_ref, &mut chunks, chest_wpos);
         let chunk = &chunks[&cp];
         let local = chest_wpos.map(|e| e.rem_euclid(CHUNK));
+        // The builder uses the live terrain height at the place center, which
+        // can be a few blocks above the planned base_z, so scan the whole
+        // chunk column.
         let mut found = false;
-        for z in (place.base_z - 3)..=(place.base_z + 3) {
+        for z in chunk.get_min_z()..=chunk.get_max_z() {
             let rpos = Vec3::new(local.x, local.y, z);
             if let Some(cfg) = chunk.meta().sprite_cfg_at(rpos)
                 && cfg.loot_table.as_deref() == Some(expected_table.as_str())
@@ -346,14 +351,12 @@ fn round6_new_ruins_generate_with_unique_loot_and_no_town_overlap() {
     for place in new_ruins(plan) {
         let rg = place.radius.max(4);
         let mut has_chest = false;
-        for dx in (-rg..=rg).step_by(4) {
-            for dy in (-rg..=rg).step_by(4) {
+        for dx in -rg..=rg {
+            for dy in -rg..=rg {
                 let wp = place.center + Vec2::new(dx, dy);
                 let cp = ensure_chunk(&world, index_ref, &mut chunks, wp);
                 let chunk = &chunks[&cp];
-                for z in (place.base_z - 2)..=(place.base_z + 3) {
-                    let rpos = wp.map(|e| e.rem_euclid(CHUNK)).map(|e| e as usize);
-                    let _ = rpos;
+                for z in chunk.get_min_z()..=chunk.get_max_z() {
                     if let Ok(block) =
                         chunk.get(Vec3::new(wp.x.rem_euclid(CHUNK), wp.y.rem_euclid(CHUNK), z))
                         && block.get_sprite() == Some(SpriteKind::Chest)
