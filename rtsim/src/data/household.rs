@@ -102,6 +102,7 @@ impl Data {
             members: Vec::new(),
             storehouse,
             shop_stock,
+            shop_target: Storehouse::new(),
             coins,
             owner: None,
         });
@@ -119,6 +120,7 @@ impl Data {
             members: Vec::new(),
             storehouse: Storehouse::new(),
             shop_stock: Storehouse::new(),
+            shop_target: Storehouse::new(),
             coins: 0,
             owner: None,
         });
@@ -129,6 +131,7 @@ impl Data {
         let id = self.households.next_id.max(1);
         self.households.next_id = id + 1;
         let (storehouse, shop_stock, coins) = seed_for_job(job_id);
+        let shop_target = job_def(job_id).map(|job| job.shop_target()).unwrap_or_default();
         self.households.households.insert(id, Household {
             id,
             place_id: site.map(|site| format!("{site:?}")).unwrap_or_default(),
@@ -136,6 +139,7 @@ impl Data {
             members: Vec::new(),
             storehouse,
             shop_stock,
+            shop_target,
             coins,
             owner: None,
         });

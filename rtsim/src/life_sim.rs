@@ -5,8 +5,10 @@ use crate::data::{Data, actor::{Actor, Presence}};
 use common::{
     comp,
     living::{
-        ADULT_AGE_DAYS, ELDER_AGE_DAYS, MemoryKind, MemoryLine, Sex, Storehouse,
-        npc_life_data, store_add, store_take,
+        ADULT_AGE_DAYS, LIFE_SEED, MemoryKind, Sex, Storehouse, age_one_day,
+        apply_mood_reason, arrive_caravan, birth_allowed, can_marry_pair, death_chance_for_age,
+        dispatch_caravan, event_due, life_roll, npc_life_data, push_memory, store_add, store_take,
+        text_salt,
     },
     rtsim::{ActorId, Profession, Role},
 };
@@ -28,6 +30,7 @@ pub struct DayReport {
     pub births: u32,
     pub deaths: u32,
     pub mourning: u32,
+    pub caravans: u32,
 }
 
 impl DayReport {
@@ -42,6 +45,7 @@ impl DayReport {
         self.births += other.births;
         self.deaths += other.deaths;
         self.mourning += other.mourning;
+        self.caravans += other.caravans;
     }
 }
 
@@ -85,9 +89,7 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
     let alive = alive_civilised(data);
     for id in &alive {
         if let Some(npc) = data.actors.get_mut(*id).and_then(|a| a.npc_mut()) {
-            npc.age_days = npc.age_days.saturating_add(1);
-            npc.mood.grief = (npc.mood.grief - life.mood_limits.grief_decay_per_day).max(0);
-            npc.mood.clamp();
+            age_one_day(&mut npc.age_days, &mut npc.mood, &life.mood_limits);
         }
     }
 
@@ -255,8 +257,79 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
         }
     }
 
+    // Realm trade by caravan: a town with a smith sells tools to a town
+    // without one. Goods leave the smith household and arrive with the buyer;
+    // coins move from buyer household to seller household.
+    if event_due(day, 7) {
+        let ids: Vec<u32> = data.households.households.keys().copied().collect();
+        let tool = "common.items.weapons.sword.iron_sword";
+        let has_job = |hh_id: u32, job: &str| {
+            data.households
+                .get(hh_id)
+                .is_some_and(|hh| {
+                    hh.members.iter().any(|member| {
+                        data.actors
+                            .get(*member)
+                            .and_then(|actor| actor.npc())
+                            .is_some_and(|npc| npc.job_id == job)
+                    })
+                })
+        };
+        let source = ids
+            .iter()
+            .copied()
+            .find(|hh_id| {
+                has_job(*hh_id, "smith")
+                    && data
+                        .households
+                        .get(*hh_id)
+                        .is_some_and(|hh| hh.storehouse.get(tool).copied().unwrap_or(0) >= 1)
+            });
+        if let Some(source_id) = source {
+            let price = data
+                .households
+                .get(source_id)
+                .map(|hh| hh.price_for(tool))
+                .unwrap_or(1);
+            let target = ids
+                .iter()
+                .copied()
+                .find(|hh_id| {
+                    *hh_id != source_id
+                        && !has_job(*hh_id, "smith")
+                        && data.households.get(*hh_id).is_some_and(|hh| {
+                            hh.coins >= price
+                                && !hh.storehouse.contains_key(tool)
+                                && !hh.shop_stock.contains_key(tool)
+                        })
+                });
+            if let Some(target_id) = target {
+                let target_clone = data.households.get(target_id).cloned();
+                let caravan = target_clone.as_ref().and_then(|to| {
+                    data.households
+                        .get_mut(source_id)
+                        .and_then(|from| {
+                            dispatch_caravan(day / 7, from, to, tool, 1, price, day, 1)
+                        })
+                });
+                if let Some(caravan) = caravan
+                    && let Some(mut to) = data.households.households.remove(&target_id)
+                {
+                    let arrived = data
+                        .households
+                        .get_mut(source_id)
+                        .is_some_and(|from| arrive_caravan(&caravan, from, &mut to));
+                    data.households.households.insert(target_id, to);
+                    if arrived {
+                        report.caravans += 1;
+                    }
+                }
+            }
+        }
+    }
+
     // Slow-clock life events.
-    if events.marriage_interval_days > 0 && day % events.marriage_interval_days == 0 {
+    if event_due(day, events.marriage_interval_days) {
         let candidates: Vec<ActorId> = alive
             .iter()
             .copied()
@@ -296,13 +369,19 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
                 else {
                     continue;
                 };
-                if a_sex == b_sex || a_age < ADULT_AGE_DAYS || b_age < ADULT_AGE_DAYS {
+                if !can_marry_pair(
+                    &events,
+                    a_age,
+                    a_sex,
+                    b_age,
+                    b_sex,
+                    same_town(data, a_hh, b_hh),
+                    are_close_kin(data, a, b),
+                ) {
                     continue;
                 }
-                if !same_town(data, a_hh, b_hh) || are_close_kin(data, a, b) {
-                    continue;
-                }
-                if rng.random_range(0..100) < events.marriage_chance_percent {
+                let salt = text_salt(&format!("marriage{a:?}{b:?}"));
+                if life_roll(LIFE_SEED, day, salt) < events.marriage_chance_percent {
                     marry_couple(data, a, b, day);
                     used.insert(a);
                     used.insert(b);
@@ -313,7 +392,7 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
         }
     }
 
-    if events.birth_interval_days > 0 && day % events.birth_interval_days == 0 {
+    if event_due(day, events.birth_interval_days) {
         let couples = living_couples(data);
         for (a, b) in couples {
             let Some((a_sex, a_age, a_hh, a_children)) = data
@@ -336,17 +415,14 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
                 } else {
                     (b, a, b_age, a_age, b_hh.or(a_hh), b_children.max(a_children))
                 };
-            if mother_age < ADULT_AGE_DAYS
-                || mother_age > events.max_birth_age_days
-                || father_age < ADULT_AGE_DAYS
-                || child_count >= events.max_children_per_household as usize
-            {
+            if !birth_allowed(&events, mother_age, father_age, child_count) {
                 continue;
             }
             let Some(hh_id) = hh_id.filter(|hh| data.households.get(*hh).is_some()) else {
                 continue;
             };
-            if rng.random_range(0..100) < events.birth_chance_percent {
+            let salt = text_salt(&format!("birth{a:?}{b:?}"));
+            if life_roll(LIFE_SEED, day, salt) < events.birth_chance_percent {
                 if birth_child(data, mother, father, hh_id, day, &mut rng).is_some() {
                     report.births += 1;
                 }
@@ -354,7 +430,7 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
         }
     }
 
-    if events.death_check_interval_days > 0 && day % events.death_check_interval_days == 0 {
+    if event_due(day, events.death_check_interval_days) {
         let death_ids: Vec<ActorId> = alive
             .iter()
             .copied()
@@ -363,14 +439,9 @@ pub fn advance_life_day(data: &mut Data) -> DayReport {
                 else {
                     return false;
                 };
-                let chance = if age_days >= ELDER_AGE_DAYS {
-                    events.elder_death_chance_percent
-                } else if age_days >= ADULT_AGE_DAYS {
-                    events.adult_death_chance_percent
-                } else {
-                    0
-                };
-                chance > 0 && rng.random_range(0..100) < chance
+                let chance = death_chance_for_age(age_days, &events);
+                let salt = text_salt(&format!("death{id:?}"));
+                chance > 0 && life_roll(LIFE_SEED, day, salt) < chance
             })
             .collect();
         for id in death_ids {
@@ -407,15 +478,7 @@ fn remember_day(
     other: Option<ActorId>,
     note: &str,
 ) {
-    if npc.memory.len() >= common::living::MAX_MEMORY_LINES {
-        npc.memory.remove(0);
-    }
-    npc.memory.push(MemoryLine {
-        day,
-        kind,
-        other,
-        note: note.to_string(),
-    });
+    push_memory(&mut npc.memory, day, kind, other, note);
 }
 
 fn same_town(data: &Data, a_hh: Option<u32>, b_hh: Option<u32>) -> bool {
@@ -486,18 +549,7 @@ fn merge_households(data: &mut Data, from: u32, into: u32) {
     };
     let members = from_hh.members.clone();
     if let Some(target) = data.households.get_mut(into) {
-        for (item, amount) in from_hh.storehouse {
-            store_add(&mut target.storehouse, &item, amount);
-        }
-        for (item, amount) in from_hh.shop_stock {
-            store_add(&mut target.shop_stock, &item, amount);
-        }
-        target.coins = target.coins.saturating_add(from_hh.coins);
-        for member in members.iter().copied() {
-            if !target.members.contains(&member) {
-                target.members.push(member);
-            }
-        }
+        target.merge_from(&from_hh);
     }
     data.households.households.remove(&from);
     for member in members {
@@ -555,9 +607,7 @@ fn marry_couple(data: &mut Data, a: ActorId, b: ActorId, day: u32) {
         {
             npc.household = Some(target_hh);
             npc.spouse = Some(if id == a { b } else { a });
-            npc.mood.happiness = (npc.mood.happiness + 300).clamp(-500, 1000);
-            npc.mood.loneliness = (npc.mood.loneliness - 250).max(0);
-            npc.mood.clamp();
+            apply_mood_reason(&mut npc.mood, "married", npc_life_data());
             remember_day(npc, day, MemoryKind::Married, Some(if id == a { b } else { a }), "married");
         }
     }
@@ -631,9 +681,7 @@ fn birth_child(
             if !npc.children.contains(&child_id) {
                 npc.children.push(child_id);
             }
-            npc.mood.happiness = (npc.mood.happiness + 250).clamp(-500, 1000);
-            npc.mood.grief = (npc.mood.grief - 50).max(0);
-            npc.mood.clamp();
+            apply_mood_reason(&mut npc.mood, "child_born", npc_life_data());
             remember_day(npc, day, MemoryKind::ChildBorn, Some(child_id), "child born");
         }
     }
@@ -722,6 +770,7 @@ mod tests {
         let Some(hh) = data.households.get_mut(hh_id) else {
             return;
         };
+        hh.shop_target = target.clone();
         for (item, amount) in &target {
             store_add(&mut hh.storehouse, item, amount.saturating_mul(3));
             store_add(&mut hh.shop_stock, item, *amount);
@@ -878,7 +927,7 @@ mod tests {
             "NINETY_DAY_REPORT start_population={start_population} end_population={end_population} \
              households={} coins_before={before} coins_after={after} wages_paid={} wages_unpaid={} \
              produced_goods={} restock_moved={} food_sold={} marriages={} births={} deaths={} \
-             shortfall_shops={} mourning={} death_memory_holders={memory_deaths}",
+             shortfall_shops={} mourning={} death_memory_holders={memory_deaths} caravans={}",
             data.households.len(),
             totals.wages_paid,
             totals.wages_unpaid,
@@ -890,8 +939,10 @@ mod tests {
             totals.deaths,
             totals.shortfall_shops,
             totals.mourning,
+            totals.caravans,
         );
         assert!(totals.wages_paid > 0);
+        assert!(totals.caravans > 0, "expected caravan trade in 90 days: {totals:?}");
         assert!(totals.food_sold > 0);
         assert!(totals.restock_moved > 0 || totals.produced_goods > 0);
         assert!(totals.mourning > 0);

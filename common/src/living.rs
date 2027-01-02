@@ -3,6 +3,7 @@
 
 use crate::{
     assets::{AssetExt, Ron},
+    kingdom::{BuildingKind, StructureKind, TownBuildingKind},
     rtsim::ActorId,
     villagers::VillagerJob,
 };
@@ -21,6 +22,118 @@ pub const MAX_MEMORY_LINES: usize = 12;
 pub type Storehouse = BTreeMap<String, u32>;
 
 pub const SHOP_SHORTFALL: &str = "Shortfall: this shop has nothing to sell.";
+pub const PRICE_FLOOR_PERCENT: u32 = 50;
+pub const PRICE_CEILING_PERCENT: u32 = 200;
+
+/// Price for one item from real shop supply. Scarce stock costs more, plenty
+/// costs less, with a floor and a ceiling.
+pub fn supply_price(base_price: u32, stock: u32, target: u32) -> u32 {
+    if base_price == 0 {
+        return 0;
+    }
+    let target = target.max(1) as u64;
+    let stock = stock as u64;
+    let percent = if stock <= target {
+        100 + ((target - stock) * 100 / target) as u32
+    } else {
+        let excess = stock - target;
+        let drop = (excess * 100 / (target * 2)) as u32;
+        100u32.saturating_sub(drop)
+    };
+    let percent = percent.clamp(PRICE_FLOOR_PERCENT, PRICE_CEILING_PERCENT);
+    (base_price.saturating_mul(percent) / 100).max(1)
+}
+
+/// Base coin price for a shop item from the villager job goods list.
+pub fn item_base_price(item: &str) -> u32 {
+    for job in VillagerJob::ALL {
+        if let Some(offer) = job.goods().iter().find(|offer| offer.item == item) {
+            return offer.price;
+        }
+    }
+    8
+}
+
+/// A real building id from the kingdom building lists, or an alias.
+pub fn canonical_building_id(id: &str) -> Option<&'static str> {
+    let id = id.trim().to_ascii_lowercase();
+    let alias = match id.as_str() {
+        "forge" => "smithy",
+        "shop" => "general_store",
+        "mill" => "windmill",
+        "market" => "market_square",
+        "watchtower" => "barracks",
+        "forest" => "sawmill",
+        "farm" => "farm",
+        "keep" => "town_hall",
+        other => other,
+    };
+    if let Some(kind) = BuildingKind::from_id(alias) {
+        return Some(kind.id());
+    }
+    if let Some(kind) = TownBuildingKind::from_id(alias) {
+        return Some(kind.id());
+    }
+    for kind in [
+        StructureKind::Mine,
+        StructureKind::Sawmill,
+        StructureKind::Quarry,
+        StructureKind::Tavern,
+        StructureKind::WallSegment,
+        StructureKind::Gate,
+    ] {
+        if kind.id() == alias {
+            return Some(kind.id());
+        }
+    }
+    None
+}
+
+pub fn building_exists(id: &str) -> bool { canonical_building_id(id).is_some() }
+
+/// Workplace building id for a living-world job id in `npc_life.ron`.
+pub fn workplace_for_job(job_id: &str) -> Option<&'static str> {
+    let workplace = match job_id {
+        "farmer" => "grain_farm",
+        "miner" => "mine",
+        "lumberjack" => "sawmill",
+        "smith" => "smithy",
+        "trader" => "market_square",
+        "guard" => "barracks",
+        "noble" | "king" => "town_hall",
+        _ => return None,
+    };
+    canonical_building_id(workplace)
+}
+
+/// Workplace building id for every job name in `docs/amalgam/KINGDOM_JOBS.md`.
+pub fn workplace_for_documented_job(name: &str) -> Option<&'static str> {
+    let id = match name.trim().to_ascii_lowercase().as_str() {
+        "builder" => "town_hall",
+        "lumberjack" => "sawmill",
+        "miner" => "mine",
+        "quarryman" => "quarry",
+        "farmer" => "grain_farm",
+        "fisher" => "fishing_dock",
+        "hunter" => "general_store",
+        "herbalist" | "healer" => "healers_clinic",
+        "carpenter" | "mason" | "courier" => "warehouse",
+        "blacksmith" => "smithy",
+        "tailor" => "tailor",
+        "cook" | "brewer" => "tavern",
+        "enchanter" => "enchanter",
+        "baker" => "bakery",
+        "innkeeper" | "stablehand" => "inn",
+        "shopkeeper" => "general_store",
+        "merchant" => "market_square",
+        "clerk" | "captain" => "town_hall",
+        "teacher" => "school",
+        "bard" | "actor" => "drama_stage",
+        "guard" | "militia" | "archer" | "knight" => "barracks",
+        _ => return None,
+    };
+    canonical_building_id(id)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaleError {
@@ -49,6 +162,9 @@ pub struct Household<M = String> {
     /// Goods currently on the shop counter. Restocked only from `storehouse`.
     #[serde(default)]
     pub shop_stock: Storehouse,
+    /// Per-item stock target for the shop counter.
+    #[serde(default)]
+    pub shop_target: Storehouse,
     #[serde(default)]
     pub coins: u32,
     #[serde(default)]
@@ -64,8 +180,79 @@ impl<M> Household<M> {
             members: Vec::new(),
             storehouse,
             shop_stock,
+            shop_target: Storehouse::new(),
             coins,
             owner: None,
+        }
+    }
+
+    /// Current price for one item, driven by the counter stock against its
+    /// target. Scarce costs more; plenty costs less; floor and ceiling apply.
+    pub fn price_for(&self, item: &str) -> u32 {
+        let stock = self.shop_stock.get(item).copied().unwrap_or(0);
+        let target = self.shop_target.get(item).copied().unwrap_or(10);
+        supply_price(item_base_price(item), stock, target)
+    }
+
+    /// Price list for every item this shop has ever stocked.
+    pub fn shop_prices(&self) -> BTreeMap<String, u32> {
+        let mut items: Vec<String> = self
+            .shop_target
+            .keys()
+            .chain(self.shop_stock.keys())
+            .cloned()
+            .collect();
+        items.sort();
+        items.dedup();
+        items
+            .into_iter()
+            .map(|item| {
+                let price = self.price_for(&item);
+                (item, price)
+            })
+            .collect()
+    }
+
+    /// Average supply price factor for the existing Good-based trade window.
+    pub fn supply_multiplier(&self) -> f32 {
+        let mut total = 0u32;
+        let mut count = 0u32;
+        for (item, target) in &self.shop_target {
+            if *target == 0 {
+                continue;
+            }
+            let base = item_base_price(item).max(1);
+            let price = self.price_for(item);
+            total += price * 100 / base;
+            count += 1;
+        }
+        if count == 0 {
+            1.0
+        } else {
+            (total as f32 / count as f32 / 100.0).clamp(0.5, 2.0)
+        }
+    }
+
+    /// Add another household's goods, stock and coins into this one.
+    pub fn merge_from(&mut self, from: &Household<M>)
+    where M: Clone + PartialEq {
+        for (item, amount) in &from.storehouse {
+            store_add(&mut self.storehouse, item, *amount);
+        }
+        for (item, amount) in &from.shop_stock {
+            store_add(&mut self.shop_stock, item, *amount);
+        }
+        for (item, amount) in &from.shop_target {
+            let slot = self.shop_target.entry(item.clone()).or_insert(0);
+            if *amount > *slot {
+                *slot = *amount;
+            }
+        }
+        self.coins = self.coins.saturating_add(from.coins);
+        for member in &from.members {
+            if !self.members.contains(member) {
+                self.members.push(member.clone());
+            }
         }
     }
 
@@ -94,6 +281,79 @@ impl<M> Household<M> {
     }
 
     pub fn shop_shortfall(&self) -> bool { self.shop_stock.is_empty() }
+}
+
+/// One realm trade shipment carried from one household to another. Coins stay
+/// in the two households and move on arrival; goods are removed from the
+/// source storehouse when the caravan leaves.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Caravan {
+    pub id: u32,
+    pub from_household: u32,
+    pub to_household: u32,
+    pub from_place: String,
+    pub to_place: String,
+    pub item: String,
+    pub amount: u32,
+    pub coins: u32,
+    pub depart_day: u32,
+    pub arrive_day: u32,
+}
+
+/// Send a caravan. Returns None when the source lacks goods or the buyer
+/// cannot pay. The goods leave the source storehouse at once.
+pub fn dispatch_caravan<M>(
+    id: u32,
+    from: &mut Household<M>,
+    to: &Household<M>,
+    item: &str,
+    amount: u32,
+    price_per_item: u32,
+    depart_day: u32,
+    travel_days: u32,
+) -> Option<Caravan> {
+    if amount == 0 || from.id == to.id {
+        return None;
+    }
+    let coins = amount.checked_mul(price_per_item.max(1))?;
+    if to.coins < coins {
+        return None;
+    }
+    if !store_take(&mut from.storehouse, item, amount) {
+        return None;
+    }
+    Some(Caravan {
+        id,
+        from_household: from.id,
+        to_household: to.id,
+        from_place: from.place_id.clone(),
+        to_place: to.place_id.clone(),
+        item: item.to_string(),
+        amount,
+        coins,
+        depart_day,
+        arrive_day: depart_day.saturating_add(travel_days.max(1)),
+    })
+}
+
+/// Deliver a caravan. Moves coins from buyer to seller and adds the goods to
+/// the buyer storehouse. Returns false when the buyer no longer has the coins;
+/// the caller can keep the caravan and try again later.
+pub fn arrive_caravan<M>(
+    caravan: &Caravan,
+    from: &mut Household<M>,
+    to: &mut Household<M>,
+) -> bool {
+    if from.id != caravan.from_household || to.id != caravan.to_household {
+        return false;
+    }
+    if to.coins < caravan.coins {
+        return false;
+    }
+    to.coins -= caravan.coins;
+    from.coins = from.coins.saturating_add(caravan.coins);
+    store_add(&mut to.storehouse, &caravan.item, caravan.amount);
+    true
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -525,6 +785,196 @@ pub fn job_id_for_villager(job: VillagerJob) -> &'static str {
     }
 }
 
+/// SplitMix64 step, used by the shared slow life-event clock.
+pub fn life_hash(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = x;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+pub const LIFE_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+
+/// Shared deterministic 0..100 roll for slow life events. Both rtsim and the
+/// server use this exact function so the same day seed gives the same chance.
+pub fn life_roll(seed: u64, day: u32, salt: u64) -> u32 {
+    (life_hash(seed ^ (day as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ salt) % 100) as u32
+}
+
+/// Hash a text id into a salt for `life_roll`.
+pub fn text_salt(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |a, b| {
+        (a ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+pub fn event_due(day: u32, interval_days: u32) -> bool {
+    interval_days > 0 && day % interval_days == 0
+}
+
+pub fn death_chance_for_age(age_days: u32, events: &LifeEventsData) -> u32 {
+    if age_days >= ELDER_AGE_DAYS {
+        events.elder_death_chance_percent
+    } else if age_days >= ADULT_AGE_DAYS {
+        events.adult_death_chance_percent
+    } else {
+        0
+    }
+}
+
+pub fn can_marry_pair(
+    events: &LifeEventsData,
+    age_a: u32,
+    sex_a: Sex,
+    age_b: u32,
+    sex_b: Sex,
+    same_town: bool,
+    close_kin: bool,
+) -> bool {
+    let _ = events;
+    same_town
+        && !close_kin
+        && sex_a != sex_b
+        && age_a >= ADULT_AGE_DAYS
+        && age_b >= ADULT_AGE_DAYS
+        && age_a <= 70 * DAYS_PER_YEAR
+        && age_b <= 70 * DAYS_PER_YEAR
+}
+
+pub fn birth_allowed(
+    events: &LifeEventsData,
+    mother_age: u32,
+    father_age: u32,
+    child_count: usize,
+) -> bool {
+    mother_age >= ADULT_AGE_DAYS
+        && mother_age <= events.max_birth_age_days
+        && father_age >= ADULT_AGE_DAYS
+        && child_count < events.max_children_per_household as usize
+}
+
+/// One shared ageing step: grow one day, fade grief, clamp mood.
+pub fn age_one_day(age_days: &mut u32, mood: &mut Mood, limits: &MoodLimitsData) {
+    *age_days = age_days.saturating_add(1);
+    mood.grief = (mood.grief - limits.grief_decay_per_day).max(0);
+    mood.clamp();
+}
+
+/// Add a death or wedding mood change using the data table when present.
+pub fn apply_mood_reason(mood: &mut Mood, reason: &str, data: &NpcLifeData) {
+    if let Some(delta) = data.mood_deltas.iter().find(|delta| delta.reason == reason) {
+        mood.happiness += delta.happiness;
+        mood.grief += delta.grief;
+        mood.hunger += delta.hunger;
+        mood.tiredness += delta.tiredness;
+        mood.safety += delta.safety;
+        mood.loneliness += delta.loneliness;
+    }
+    mood.clamp();
+}
+
+pub fn push_memory(
+    memories: &mut Vec<MemoryLine>,
+    day: u32,
+    kind: MemoryKind,
+    other: Option<ActorId>,
+    note: &str,
+) {
+    if memories.len() >= MAX_MEMORY_LINES {
+        memories.remove(0);
+    }
+    memories.push(MemoryLine {
+        day,
+        kind,
+        other,
+        note: note.to_string(),
+    });
+}
+
+pub fn memory_kind_label(kind: MemoryKind) -> &'static str {
+    match kind {
+        MemoryKind::MetPlayer => "met a traveller",
+        MemoryKind::Traded => "traded goods",
+        MemoryKind::SoldGood => "sold goods",
+        MemoryKind::TownEvent => "town news",
+        MemoryKind::SpouseDied => "my spouse died",
+        MemoryKind::ParentDied => "my parent died",
+        MemoryKind::ChildDied => "my child died",
+        MemoryKind::Married => "I was married",
+        MemoryKind::ChildBorn => "a child was born to my family",
+        MemoryKind::Inherited => "I inherited a home",
+        MemoryKind::TaughtRecipe => "I learned a recipe",
+    }
+}
+
+pub fn mood_label(mood: &Mood) -> &'static str {
+    if mood.grief > 200 {
+        "grieving"
+    } else if mood.hunger > 600 {
+        "hungry"
+    } else if mood.tiredness > 600 {
+        "tired"
+    } else if mood.happiness >= 550 {
+        "happy"
+    } else if mood.happiness < 0 {
+        "low"
+    } else {
+        "calm"
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NpcQuestion {
+    Name,
+    Household,
+    Job,
+    Workplace,
+    MoodToday,
+    DoingNow,
+    Memory,
+}
+
+impl NpcQuestion {
+    pub const ALL: [NpcQuestion; 7] = [
+        NpcQuestion::Name,
+        NpcQuestion::Household,
+        NpcQuestion::Job,
+        NpcQuestion::Workplace,
+        NpcQuestion::MoodToday,
+        NpcQuestion::DoingNow,
+        NpcQuestion::Memory,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            NpcQuestion::Name => "name",
+            NpcQuestion::Household => "household",
+            NpcQuestion::Job => "job",
+            NpcQuestion::Workplace => "workplace",
+            NpcQuestion::MoodToday => "mood_today",
+            NpcQuestion::DoingNow => "doing_now",
+            NpcQuestion::Memory => "memory",
+        }
+    }
+
+    pub fn question(self) -> &'static str {
+        match self {
+            NpcQuestion::Name => "What is your name?",
+            NpcQuestion::Household => "Who is in your household?",
+            NpcQuestion::Job => "What is your job?",
+            NpcQuestion::Workplace => "Where do you work?",
+            NpcQuestion::MoodToday => "How do you feel today?",
+            NpcQuestion::DoingNow => "What are you doing now?",
+            NpcQuestion::Memory => "What do you remember?",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|q| q.id() == id.trim().to_ascii_lowercase())
+    }
+}
+
 pub fn store_add(store: &mut Storehouse, item: &str, amount: u32) {
     if amount == 0 {
         return;
@@ -544,4 +994,58 @@ pub fn store_take(store: &mut Storehouse, item: &str, amount: u32) -> bool {
         store.remove(item);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scarce_costs_more_and_plentiful_costs_less_with_floor_and_ceiling() {
+        let base = 20;
+        let target = 10;
+        let scarce = supply_price(base, 0, target);
+        let low = supply_price(base, 2, target);
+        let normal = supply_price(base, target, target);
+        let plenty = supply_price(base, 20, target);
+        let flooded = supply_price(base, 10_000, target);
+        assert_eq!(normal, base);
+        assert_eq!(scarce, base * PRICE_CEILING_PERCENT / 100);
+        assert_eq!(plenty, plenty.min(low).max(normal / 2));
+        assert!(low > normal, "low stock {low} should cost more than {normal}");
+        assert!(scarce >= low, "empty shop {scarce} should cost at least {low}");
+        assert!(plenty < normal, "plenty {plenty} should cost less than {normal}");
+        assert_eq!(flooded, base * PRICE_FLOOR_PERCENT / 100);
+    }
+
+    #[test]
+    fn caravan_dispatch_and_arrival_move_stock_and_conserve_coins() {
+        let mut from: Household<String> = Household::new(
+            1,
+            "smith_town".to_string(),
+            Vec3::zero(),
+            Storehouse::from([("common.items.weapons.sword.iron_sword".to_string(), 10)]),
+            Storehouse::new(),
+            0,
+        );
+        let mut to: Household<String> = Household::new(
+            2,
+            "farm_town".to_string(),
+            Vec3::zero(),
+            Storehouse::new(),
+            Storehouse::new(),
+            100,
+        );
+        let item = "common.items.weapons.sword.iron_sword";
+        let caravan = dispatch_caravan(7, &mut from, &to, item, 2, 15, 5, 2).unwrap();
+        assert_eq!(caravan.arrive_day, 7);
+        assert_eq!(from.storehouse.get(item), Some(&8));
+        assert_eq!(to.storehouse.get(item), None);
+        assert_eq!(from.coins + to.coins, 100);
+        assert!(arrive_caravan(&caravan, &mut from, &mut to));
+        assert_eq!(to.storehouse.get(item), Some(&2));
+        assert_eq!(to.coins, 70);
+        assert_eq!(from.coins, 30);
+        assert_eq!(from.coins + to.coins, 100);
+    }
 }

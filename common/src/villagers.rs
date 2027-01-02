@@ -6,7 +6,10 @@
 //! a freshly generated world agree.
 
 use crate::{
-    living::{RoutineActivity, RoutinePlace, RoutineState, Sex, routine_state_for_job},
+    living::{
+        Household, MemoryLine, Mood, NpcQuestion, RoutineActivity, RoutinePlace, RoutineState, Sex,
+        canonical_building_id, job_def, memory_kind_label, mood_label, routine_state_for_job,
+    },
     trade::{Good, SitePrices},
 };
 use hashbrown::HashMap;
@@ -370,6 +373,12 @@ pub struct Villager {
     /// Personal coins saved between server runs.
     #[serde(default)]
     pub coins: u32,
+    /// Current mood for talk answers and slow life events.
+    #[serde(default)]
+    pub mood: Mood,
+    /// Short memory lines for talk answers. Saved with the villager.
+    #[serde(default)]
+    pub memories: Vec<MemoryLine>,
 }
 
 impl Villager {
@@ -407,6 +416,104 @@ impl Villager {
 
     pub fn trades(&self) -> bool {
         !self.goods().is_empty()
+    }
+
+    /// Real building id for this job's workplace from `npc_life.ron`.
+    pub fn workplace_building(&self) -> &'static str {
+        job_def(self.job.life_job_id())
+            .map(|job| job.workplace.as_str())
+            .and_then(canonical_building_id)
+            .unwrap_or("town_hall")
+    }
+
+    /// Answer one small question from this NPC's own record.
+    pub fn talk_answer(
+        &self,
+        question: NpcQuestion,
+        hour: f32,
+        household: Option<&Household<String>>,
+    ) -> String {
+        let building = self.workplace_building().replace('_', " ");
+        match question {
+            NpcQuestion::Name => format!("My name is {}.", self.name),
+            NpcQuestion::Household => match household {
+                Some(hh) if hh.owner.as_deref() == Some(self.id.as_str()) => format!(
+                    "I am the head of household #{} with {} members.",
+                    hh.id,
+                    hh.members.len()
+                ),
+                Some(hh) => format!(
+                    "I live in household #{} with {} members.",
+                    hh.id,
+                    hh.members.len()
+                ),
+                None => "I have no household.".to_string(),
+            },
+            NpcQuestion::Job => format!("I work as a {}.", self.job.label()),
+            NpcQuestion::Workplace => format!("I work at the {}.", building),
+            NpcQuestion::MoodToday => format!(
+                "Today I feel {} (happiness {}, grief {}).",
+                mood_label(&self.mood),
+                self.mood.happiness,
+                self.mood.grief
+            ),
+            NpcQuestion::DoingNow => {
+                let state = self.routine_state(hour);
+                let activity = state.map(|s| s.activity).unwrap_or(RoutineActivity::Bed);
+                let place = state.map(|s| s.place).unwrap_or(RoutinePlace::Home);
+                match (activity, place) {
+                    (RoutineActivity::Work, RoutinePlace::Work) => {
+                        format!("I am working at the {}.", building)
+                    },
+                    (RoutineActivity::Work, _) => {
+                        format!("I am heading to work at the {}.", building)
+                    }
+                    (RoutineActivity::Meal, RoutinePlace::Tavern) => {
+                        "I am eating at the tavern.".to_string()
+                    }
+                    (RoutineActivity::Meal, _) => "I am eating at home.".to_string(),
+                    (RoutineActivity::Market, _) => "I am at the market.".to_string(),
+                    (RoutineActivity::Evening, RoutinePlace::Tavern) => {
+                        "I am relaxing at the tavern.".to_string()
+                    }
+                    (RoutineActivity::Evening, RoutinePlace::TownHall) => {
+                        "I am at the town hall.".to_string()
+                    }
+                    (RoutineActivity::Evening, RoutinePlace::Shrine) => {
+                        "I am at the shrine.".to_string()
+                    }
+                    (RoutineActivity::Evening, _) => "I am out for the evening.".to_string(),
+                    (RoutineActivity::Wake, _) => "I am waking up at home.".to_string(),
+                    (RoutineActivity::Bed, _) => "I am sleeping at home.".to_string(),
+                }
+            }
+            NpcQuestion::Memory => {
+                let memory = self
+                    .memories
+                    .iter()
+                    .rev()
+                    .find(|line| {
+                        matches!(
+                            line.kind,
+                            crate::living::MemoryKind::ChildBorn
+                                | crate::living::MemoryKind::Married
+                                | crate::living::MemoryKind::SpouseDied
+                                | crate::living::MemoryKind::ParentDied
+                                | crate::living::MemoryKind::ChildDied
+                                | crate::living::MemoryKind::Inherited
+                        )
+                    })
+                    .or_else(|| self.memories.last());
+                match memory {
+                    Some(line) => format!(
+                        "On day {}, {}.",
+                        line.day,
+                        memory_kind_label(line.kind)
+                    ),
+                    None => "I have no strong memory yet.".to_string(),
+                }
+            }
+        }
     }
 }
 
@@ -710,6 +817,8 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 children: Vec::new(),
                 parents: Vec::new(),
                 coins: 0,
+                mood: Mood::default(),
+                memories: Vec::new(),
             }
         })
         .collect()
@@ -986,5 +1095,73 @@ mod tests {
             .expect("farmer");
         assert_eq!(farmer.routine_place(10.0), Some(RoutinePlace::Work));
         assert_eq!(farmer.routine_place(23.0), Some(RoutinePlace::Home));
+    }
+
+    #[test]
+    fn every_living_job_has_real_workplace_and_work_routine() {
+        let life = crate::living::npc_life_data();
+        assert!(!life.jobs.is_empty());
+        for job in &life.jobs {
+            assert!(
+                crate::living::building_exists(&job.workplace),
+                "job {} has missing workplace building {}",
+                job.id,
+                job.workplace
+            );
+            let mapped = crate::living::workplace_for_job(&job.id)
+                .unwrap_or_else(|| panic!("job {} has no workplace mapping", job.id));
+            assert_eq!(canonical_building_id(&job.workplace), Some(mapped));
+            let routine = life
+                .routine_for_job(&job.id)
+                .unwrap_or_else(|| panic!("job {} has no routine", job.id));
+            let work_block = routine
+                .blocks
+                .iter()
+                .find(|block| {
+                    block.activity == RoutineActivity::Work && block.place == RoutinePlace::Work
+                })
+                .unwrap_or_else(|| panic!("routine for {} has no Work block", job.id));
+            let hour = work_block.start_hour as f32 + 0.5;
+            let state = routine.state_at(hour).unwrap();
+            assert_eq!(state.activity, RoutineActivity::Work);
+            assert_eq!(state.place, RoutinePlace::Work);
+        }
+        for job in VillagerJob::ALL {
+            let life_job = job.life_job_id();
+            let def = job_def(life_job).unwrap_or_else(|| panic!("missing job def {life_job}"));
+            assert!(crate::living::building_exists(&def.workplace));
+        }
+    }
+
+    #[test]
+    fn every_documented_kingdom_job_has_real_workplace_building() {
+        let doc = include_str!("../../docs/amalgam/KINGDOM_JOBS.md");
+        let mut count = 0;
+        for line in doc.lines() {
+            let line = line.trim();
+            if !line.starts_with('|') {
+                continue;
+            }
+            let cells: Vec<&str> = line
+                .trim_matches('|')
+                .split('|')
+                .map(str::trim)
+                .collect();
+            if cells.len() < 5 {
+                continue;
+            }
+            let job = cells[0];
+            if job == "Job" || job.starts_with('-') || job.is_empty() {
+                continue;
+            }
+            count += 1;
+            let building = crate::living::workplace_for_documented_job(job)
+                .unwrap_or_else(|| panic!("no workplace mapping for documented job {job}"));
+            assert!(
+                crate::living::building_exists(building),
+                "documented job {job} points at missing building {building}"
+            );
+        }
+        assert!(count >= 25, "parsed only {count} documented jobs");
     }
 }

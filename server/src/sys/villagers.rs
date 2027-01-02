@@ -17,8 +17,10 @@ use common::{
     },
     event::{DeleteEvent, EventBus},
     living::{
-        ADULT_AGE_DAYS, Household, RoutinePlace, SHOP_SHORTFALL, Storehouse, job_def,
-        npc_life_data, store_add, store_take,
+        ADULT_AGE_DAYS, Caravan, Household, LIFE_SEED, MemoryKind, Mood, NpcQuestion, RoutinePlace,
+        SHOP_SHORTFALL, Sex, Storehouse, age_one_day, apply_mood_reason, arrive_caravan, birth_allowed,
+        can_marry_pair, death_chance_for_age, dispatch_caravan, event_due, job_def, life_roll,
+        npc_life_data, push_memory, store_add, store_take, text_salt,
     },
     resources::{Time, TimeOfDay},
     rtsim::NpcActivity,
@@ -63,6 +65,10 @@ struct VillagerSave {
     kingdom_purse: u32,
     #[serde(default)]
     next_household_id: u32,
+    #[serde(default)]
+    caravans: Vec<Caravan>,
+    #[serde(default)]
+    next_caravan_id: u32,
 }
 
 /// Old round-one save shape: one household record keyed by villager id.
@@ -110,9 +116,20 @@ pub struct VillagerStore {
     households: BTreeMap<u32, Household<String>>,
     kingdom_purse: u32,
     next_household_id: u32,
+    caravans: Vec<Caravan>,
+    next_caravan_id: u32,
     last_day: u64,
     dirty: bool,
     last_save: Instant,
+}
+
+struct ParsedVillagerSave {
+    villagers: Vec<Villager>,
+    households: BTreeMap<u32, Household<String>>,
+    kingdom_purse: u32,
+    next_household_id: u32,
+    caravans: Vec<Caravan>,
+    next_caravan_id: u32,
 }
 
 impl Default for VillagerStore {
@@ -122,11 +139,19 @@ impl Default for VillagerStore {
 impl VillagerStore {
     pub fn load_from(path: PathBuf) -> Self {
         let text = fs::read_to_string(&path).ok();
-        let (villagers, households, kingdom_purse, next_household_id) = text
+        let parsed = text
             .as_deref()
             .map(parse_villager_save)
-            .unwrap_or_else(|| (Vec::new(), BTreeMap::new(), default_purse(), 1));
-        let saved_pool = villagers
+            .unwrap_or_else(|| ParsedVillagerSave {
+                villagers: Vec::new(),
+                households: BTreeMap::new(),
+                kingdom_purse: default_purse(),
+                next_household_id: 1,
+                caravans: Vec::new(),
+                next_caravan_id: 1,
+            });
+        let saved_pool = parsed
+            .villagers
             .into_iter()
             .map(|v| (v.id.clone(), v))
             .collect();
@@ -138,9 +163,11 @@ impl VillagerStore {
             spawned: HashMap::new(),
             live: HashMap::new(),
             saved_pool,
-            households,
-            kingdom_purse,
-            next_household_id,
+            households: parsed.households,
+            kingdom_purse: parsed.kingdom_purse,
+            next_household_id: parsed.next_household_id,
+            caravans: parsed.caravans,
+            next_caravan_id: parsed.next_caravan_id,
             last_day: 0,
             dirty: false,
             last_save: Instant::now(),
@@ -170,6 +197,8 @@ impl VillagerStore {
             households: self.households.clone(),
             kingdom_purse: self.kingdom_purse,
             next_household_id: self.next_household_id,
+            caravans: self.caravans.clone(),
+            next_caravan_id: self.next_caravan_id,
         })
         .map_err(|error| std::io::Error::other(error.to_string()))?;
         fs::write(&self.path, text)
@@ -196,13 +225,21 @@ impl VillagerStore {
         if self.world_seed == Some(seed) && !self.infos.is_empty() {
             return;
         }
-        self.infos = world
+        let infos = world
             .overworld_places()
             .places
             .iter()
             .enumerate()
             .map(|(i, place)| place.villager_info(seed, i))
             .collect();
+        self.ensure_places(infos, seed);
+    }
+
+    /// Build rosters and migrate saved people for a set of places. Extracted
+    /// from `ensure_world` so headless tests can load a save without a full
+    /// world.
+    fn ensure_places(&mut self, infos: Vec<PlaceInfo>, seed: u32) {
+        self.infos = infos;
         self.rosters.clear();
         self.spawned.clear();
         self.live.clear();
@@ -221,9 +258,21 @@ impl VillagerStore {
                         planned.age_days = saved.age_days;
                         planned.sex = saved.sex;
                         planned.coins = saved.coins;
+                        planned.mood = saved.mood;
+                        planned.memories = saved.memories.clone();
                     }
                 }
             }
+            // Keep villagers born in play (they are not in the planned roster).
+            let planned_ids: std::collections::HashSet<String> =
+                roster.iter().map(|v| v.id.clone()).collect();
+            let extra: Vec<Villager> = self
+                .saved_pool
+                .values()
+                .filter(|v| v.place_id == info.id && !planned_ids.contains(&v.id))
+                .cloned()
+                .collect();
+            roster.extend(extra);
             self.assign_family_households(&info.id, &mut roster, &groups);
             self.rosters.insert(info.id.clone(), roster);
         }
@@ -262,6 +311,7 @@ impl VillagerStore {
                 self.next_household_id = hh_id + 1;
                 let mut storehouse = Storehouse::new();
                 let mut shop_stock = Storehouse::new();
+                let mut shop_target = Storehouse::new();
                 for villager in &members {
                     if let Some(job) = job_def(villager.job.life_job_id()) {
                         let target = job.shop_target();
@@ -270,6 +320,10 @@ impl VillagerStore {
                             let slot = shop_stock.entry(item.clone()).or_insert(0);
                             if *amount > *slot {
                                 *slot = *amount;
+                            }
+                            let tslot = shop_target.entry(item.clone()).or_insert(0);
+                            if *amount > *tslot {
+                                *tslot = *amount;
                             }
                         }
                         for item in &job.produces {
@@ -285,12 +339,37 @@ impl VillagerStore {
                     shop_stock,
                     600,
                 );
+                household.shop_target = shop_target;
                 household.members = group.clone();
                 household.owner = Some(group[0].clone());
                 self.households.insert(hh_id, household);
                 hh_id
             };
+            let mut targets_to_add = Storehouse::new();
+            for villager in &members {
+                if let Some(job) = job_def(villager.job.life_job_id()) {
+                    for (item, amount) in job.shop_target() {
+                        let slot = targets_to_add.entry(item).or_insert(0);
+                        if amount > *slot {
+                            *slot = amount;
+                        }
+                    }
+                }
+            }
             if let Some(household) = self.households.get_mut(&hh_id) {
+                if household.place_id.is_empty() {
+                    household.place_id = place_id.to_string();
+                }
+                if household.shop_target.is_empty() {
+                    household.shop_target = targets_to_add;
+                } else {
+                    for (item, amount) in targets_to_add {
+                        let slot = household.shop_target.entry(item).or_insert(0);
+                        if amount > *slot {
+                            *slot = amount;
+                        }
+                    }
+                }
                 for id in group {
                     if !household.members.contains(id) {
                         household.members.push(id.clone());
@@ -389,17 +468,38 @@ impl VillagerStore {
             return;
         }
         self.last_day = day;
+        let day32 = day as u32;
         let life = npc_life_data();
-        let price = life.household.coins_per_food_purchase.max(1);
-        let all_goods = |roster: &[Villager], v: &Villager| {
-            let _ = roster;
-            job_def(v.job.life_job_id()).map(|job| job.shop_target())
-        };
+        let events = life.life_events.clone();
 
-        // Wages and work production.
+        // Caravan arrivals first, before any household spends coins.
+        let due: Vec<Caravan> = self
+            .caravans
+            .iter()
+            .filter(|caravan| caravan.arrive_day <= day32)
+            .cloned()
+            .collect();
+        for caravan in due {
+            let arrived = if let Some(mut to) = self.households.remove(&caravan.to_household) {
+                let ok = self
+                    .households
+                    .get_mut(&caravan.from_household)
+                    .is_some_and(|from| arrive_caravan(&caravan, from, &mut to));
+                self.households.insert(caravan.to_household, to);
+                ok
+            } else {
+                false
+            };
+            if arrived {
+                self.caravans.retain(|c| c.id != caravan.id);
+                self.dirty = true;
+            }
+        }
+
+        // Wages, ageing and work production.
         for roster in self.rosters.values_mut() {
             for v in roster.iter_mut().filter(|v| v.alive) {
-                v.age_days = v.age_days.saturating_add(1);
+                age_one_day(&mut v.age_days, &mut v.mood, &life.mood_limits);
                 if v.age_days < ADULT_AGE_DAYS {
                     continue;
                 }
@@ -413,7 +513,7 @@ impl VillagerStore {
                 let mut paid = false;
                 if let Some(hh) = self.households.get_mut(&hh_id) {
                     if hh.coins >= wage {
-                        hh.coins = hh.coins.saturating_sub(wage);
+                        hh.coins -= wage;
                         paid = true;
                     }
                     for item in &job.produces {
@@ -421,47 +521,47 @@ impl VillagerStore {
                             store_add(&mut hh.storehouse, &item.item, item.amount);
                         }
                     }
-                }
-                if !paid && self.kingdom_purse >= wage {
-                    self.kingdom_purse = self.kingdom_purse.saturating_sub(wage);
-                    paid = true;
-                }
-                if paid {
-                    v.coins = v.coins.saturating_add(wage);
-                }
-            }
-        }
-
-        // Restock shop counters from each household's own storehouse.
-        let mut targets: HashMap<u32, Storehouse> = HashMap::new();
-        for roster in self.rosters.values() {
-            for v in roster.iter().filter(|v| v.alive) {
-                let Some(hh_id) = v.household else {
-                    continue;
-                };
-                if let Some(target) = all_goods(roster, v) {
-                    let entry = targets.entry(hh_id).or_default();
-                    for (item, amount) in target {
-                        let slot = entry.entry(item).or_insert(0);
+                    for (item, amount) in job.shop_target() {
+                        let slot = hh.shop_target.entry(item).or_insert(0);
                         if amount > *slot {
                             *slot = amount;
                         }
                     }
                 }
+                if !paid && self.kingdom_purse >= wage {
+                    self.kingdom_purse -= wage;
+                    paid = true;
+                }
+                if paid {
+                    v.coins = v.coins.saturating_add(wage);
+                    apply_mood_reason(&mut v.mood, "paid_wage", life);
+                } else {
+                    apply_mood_reason(&mut v.mood, "unpaid_wage", life);
+                    push_memory(
+                        &mut v.memories,
+                        day32,
+                        MemoryKind::TownEvent,
+                        None,
+                        "unpaid wage",
+                    );
+                }
             }
         }
-        for (hh_id, target) in targets {
-            if let Some(hh) = self.households.get_mut(&hh_id) {
+
+        // Restock shop counters from each household's own storehouse.
+        for hh in self.households.values_mut() {
+            if !hh.shop_target.is_empty() {
+                let target = hh.shop_target.clone();
                 hh.restock_shop(&target);
                 self.dirty = true;
             }
         }
 
-        // Food purchases between households.
+        // Food purchases between households at the seller's supply price.
         let hh_ids: Vec<u32> = self.households.keys().copied().collect();
         for roster in self.rosters.values_mut() {
             for v in roster.iter_mut() {
-                if !v.alive || v.age_days < ADULT_AGE_DAYS || v.coins < price {
+                if !v.alive || v.age_days < ADULT_AGE_DAYS {
                     continue;
                 }
                 let Some(buyer_hh) = v.household else {
@@ -481,11 +581,14 @@ impl VillagerStore {
                             })
                             .map(|(item, _)| item.clone())
                     {
-                        sale = Some((seller_hh, item));
-                        break;
+                        let price = hh.price_for(&item);
+                        if v.coins >= price {
+                            sale = Some((seller_hh, item, price));
+                            break;
+                        }
                     }
                 }
-                let Some((seller_hh, item)) = sale else {
+                let Some((seller_hh, item, price)) = sale else {
                     continue;
                 };
                 if self
@@ -500,17 +603,569 @@ impl VillagerStore {
                         store_add(&mut hh.storehouse, &item, 1);
                     }
                     v.coins = v.coins.saturating_sub(price);
+                    v.mood.hunger = (v.mood.hunger - 200).max(0);
+                    v.mood.clamp();
                     self.dirty = true;
                 }
+            }
+        }
+
+        // Caravan trade: a town with a smith sells tools to a town without one.
+        if event_due(day32, 7) {
+            let tool = "common.items.weapons.sword.iron_sword";
+            let mut source = None;
+            for (place_id, roster) in &self.rosters {
+                for v in roster
+                    .iter()
+                    .filter(|v| v.alive && v.job == VillagerJob::Blacksmith)
+                {
+                    if let Some(hh_id) = v.household
+                        && let Some(hh) = self.households.get(&hh_id)
+                        && hh.storehouse.get(tool).copied().unwrap_or(0) >= 1
+                    {
+                        source = Some((hh_id, place_id.clone()));
+                        break;
+                    }
+                }
+                if source.is_some() {
+                    break;
+                }
+            }
+            if let Some((source_hh, source_place)) = source {
+                let price = self
+                    .households
+                    .get(&source_hh)
+                    .map(|hh| hh.price_for(tool))
+                    .unwrap_or(1);
+                let mut target_hh = None;
+                for (place_id, roster) in &self.rosters {
+                    if *place_id == source_place {
+                        continue;
+                    }
+                    if roster
+                        .iter()
+                        .any(|v| v.alive && v.job == VillagerJob::Blacksmith)
+                    {
+                        continue;
+                    }
+                    for v in roster.iter().filter(|v| v.alive) {
+                        if let Some(hh_id) = v.household
+                            && let Some(hh) = self.households.get(&hh_id)
+                            && hh.coins >= price
+                            && !hh.storehouse.contains_key(tool)
+                            && !hh.shop_stock.contains_key(tool)
+                        {
+                            target_hh = Some(hh_id);
+                            break;
+                        }
+                    }
+                    if target_hh.is_some() {
+                        break;
+                    }
+                }
+                if let Some(target_id) = target_hh {
+                    let to = self.households.get(&target_id).cloned();
+                    if let Some(to) = to {
+                        let caravan_id = self.next_caravan_id.max(1);
+                        let caravan = self
+                            .households
+                            .get_mut(&source_hh)
+                            .and_then(|from| {
+                                dispatch_caravan(
+                                    caravan_id,
+                                    from,
+                                    &to,
+                                    tool,
+                                    1,
+                                    price,
+                                    day32,
+                                    3,
+                                )
+                            });
+                        if let Some(caravan) = caravan {
+                            self.next_caravan_id = caravan_id + 1;
+                            self.caravans.push(caravan);
+                            self.dirty = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Slow-clock life events.
+        if event_due(day32, events.marriage_interval_days) {
+            let mut marriages = Vec::new();
+            for (place_id, roster) in &self.rosters {
+                let candidates: Vec<(String, Sex, u32)> = roster
+                    .iter()
+                    .filter(|v| {
+                        v.alive && v.spouse.is_none() && v.age_days >= ADULT_AGE_DAYS
+                    })
+                    .map(|v| (v.id.clone(), v.sex, v.age_days))
+                    .collect();
+                let mut used = std::collections::HashSet::new();
+                for i in 0..candidates.len() {
+                    if used.contains(&i) {
+                        continue;
+                    }
+                    for j in (i + 1)..candidates.len() {
+                        if used.contains(&j) {
+                            continue;
+                        }
+                        let (a_id, a_sex, a_age) = &candidates[i];
+                        let (b_id, b_sex, b_age) = &candidates[j];
+                        let kin = roster_kin(roster, a_id, b_id);
+                        if !can_marry_pair(
+                            &events,
+                            *a_age,
+                            *a_sex,
+                            *b_age,
+                            *b_sex,
+                            true,
+                            kin,
+                        ) {
+                            continue;
+                        }
+                        let salt = text_salt(&format!("marriage{a_id}{b_id}"));
+                        if life_roll(LIFE_SEED, day32, salt) < events.marriage_chance_percent {
+                            marriages.push((place_id.clone(), a_id.clone(), b_id.clone()));
+                            used.insert(i);
+                            used.insert(j);
+                            break;
+                        }
+                    }
+                }
+            }
+            for (place_id, a_id, b_id) in marriages {
+                self.marry_villagers(&place_id, &a_id, &b_id, day32);
+            }
+        }
+
+        if event_due(day32, events.birth_interval_days) {
+            let mut births = Vec::new();
+            for (place_id, roster) in &self.rosters {
+                for v in roster.iter().filter(|v| v.alive) {
+                    let Some(spouse_id) = v.spouse.as_ref() else {
+                        continue;
+                    };
+                    if v.id > *spouse_id {
+                        continue;
+                    }
+                    let Some(other) = roster
+                        .iter()
+                        .find(|o| o.alive && o.id == *spouse_id)
+                    else {
+                        continue;
+                    };
+                    if other.spouse.as_deref() != Some(v.id.as_str()) {
+                        continue;
+                    }
+                    let (mother, father) = if v.sex == Sex::Female {
+                        (v, other)
+                    } else {
+                        (other, v)
+                    };
+                    let Some(hh_id) = mother.household.or(father.household) else {
+                        continue;
+                    };
+                    if !self.households.contains_key(&hh_id) {
+                        continue;
+                    }
+                    let child_count = mother.children.len().max(father.children.len());
+                    if !birth_allowed(&events, mother.age_days, father.age_days, child_count) {
+                        continue;
+                    }
+                    let salt = text_salt(&format!("birth{}{}", v.id, other.id));
+                    if life_roll(LIFE_SEED, day32, salt) >= events.birth_chance_percent {
+                        continue;
+                    }
+                    let mut child = mother.clone();
+                    let mut suffix = 0u32;
+                    let child_id = loop {
+                        let candidate = format!("{place_id}#b{day32}-{suffix}");
+                        suffix += 1;
+                        if !roster.iter().any(|p| p.id == candidate)
+                            && !births.iter().any(|(_, c, _, _, _): &(String, Villager, String, String, u32)| c.id == candidate)
+                        {
+                            break candidate;
+                        }
+                    };
+                    child.id = child_id.clone();
+                    child.name = format!(
+                        "{} the Younger",
+                        mother
+                            .name
+                            .split_whitespace()
+                            .last()
+                            .unwrap_or("Child")
+                    );
+                    child.job = VillagerJob::Farmer;
+                    child.age_days = 0;
+                    child.sex = if life_roll(
+                        LIFE_SEED,
+                        day32,
+                        text_salt(&format!("childsex{child_id}")),
+                    ) % 2
+                        == 0
+                    {
+                        Sex::Female
+                    } else {
+                        Sex::Male
+                    };
+                    child.household = Some(hh_id);
+                    child.spouse = None;
+                    child.children = Vec::new();
+                    child.parents = vec![mother.id.clone(), father.id.clone()];
+                    child.coins = 0;
+                    child.alive = true;
+                    child.last_pos = None;
+                    child.voice = format!("A young voice of {}.", mother.place_name);
+                    child.mood = Mood {
+                        happiness: 100,
+                        ..Default::default()
+                    };
+                    child.memories = Vec::new();
+                    births.push((
+                        place_id.clone(),
+                        child,
+                        mother.id.clone(),
+                        father.id.clone(),
+                        hh_id,
+                    ));
+                }
+            }
+            for (place_id, child, mother_id, father_id, hh_id) in births {
+                let child_id = child.id.clone();
+                if let Some(roster) = self.rosters.get_mut(&place_id) {
+                    for parent_id in [&mother_id, &father_id] {
+                        if let Some(parent) = roster.iter_mut().find(|v| &v.id == parent_id) {
+                            if !parent.children.contains(&child_id) && parent.id != child_id {
+                                parent.children.push(child_id.clone());
+                            }
+                            let is_mother = &parent.id == &mother_id;
+                            apply_mood_reason(&mut parent.mood, "child_born", life);
+                            if is_mother || parent.id == father_id {
+                                push_memory(
+                                    &mut parent.memories,
+                                    day32,
+                                    MemoryKind::ChildBorn,
+                                    None,
+                                    "child born",
+                                );
+                            }
+                        }
+                    }
+                    roster.push(child);
+                }
+                if let Some(hh) = self.households.get_mut(&hh_id) {
+                    if !hh.members.contains(&child_id) {
+                        hh.members.push(child_id);
+                    }
+                }
+                self.dirty = true;
+            }
+        }
+
+        if event_due(day32, events.death_check_interval_days) {
+            let mut deaths = Vec::new();
+            for (place_id, roster) in &self.rosters {
+                for v in roster.iter().filter(|v| v.alive) {
+                    let chance = death_chance_for_age(v.age_days, &events);
+                    if chance > 0
+                        && life_roll(LIFE_SEED, day32, text_salt(&format!("death{}", v.id)))
+                            < chance
+                    {
+                        deaths.push((place_id.clone(), v.id.clone()));
+                    }
+                }
+            }
+            for (place_id, id) in deaths {
+                self.kill_villager(&place_id, &id, day32);
+            }
+        }
+
+        // Every living villager must belong to an existing household.
+        let missing: Vec<(String, String, Vec3<f32>)> = self
+            .rosters
+            .iter()
+            .flat_map(|(place_id, roster)| {
+                roster
+                    .iter()
+                    .filter(|v| {
+                        v.alive
+                            && v.household
+                                .is_none_or(|hh| !self.households.contains_key(&hh))
+                    })
+                    .map(|v| (place_id.clone(), v.id.clone(), v.home))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for (place_id, id, home) in missing {
+            let hh_id = self.next_household_id.max(1);
+            self.next_household_id = hh_id + 1;
+            let mut hh = Household::new(
+                hh_id,
+                place_id.clone(),
+                home,
+                Storehouse::new(),
+                Storehouse::new(),
+                0,
+            );
+            hh.members.push(id.clone());
+            hh.owner = Some(id.clone());
+            self.households.insert(hh_id, hh);
+            if let Some(v) = self.villager_mut(&place_id, &id) {
+                v.household = Some(hh_id);
             }
         }
         self.dirty = true;
     }
 
+    fn marry_villagers(&mut self, place_id: &str, a_id: &str, b_id: &str, day: u32) {
+        let Some(roster) = self.rosters.get(place_id) else {
+            return;
+        };
+        let Some(a) = roster.iter().find(|v| v.id == a_id) else {
+            return;
+        };
+        let Some(b) = roster.iter().find(|v| v.id == b_id) else {
+            return;
+        };
+        let a_hh = a.household;
+        let b_hh = b.household;
+        let home = self
+            .households
+            .get(&a_hh.unwrap_or(0))
+            .or_else(|| self.households.get(&b_hh.unwrap_or(0)))
+            .map(|hh| hh.home_pos)
+            .unwrap_or(a.home);
+        let target_hh = match (a_hh, b_hh) {
+            (Some(ha), Some(hb)) if ha != hb => {
+                if let Some(from) = self.households.remove(&hb) {
+                    if let Some(target) = self.households.get_mut(&ha) {
+                        target.merge_from(&from);
+                    }
+                    for member in &from.members {
+                        for v in self.rosters.values_mut().flat_map(|r| r.iter_mut()) {
+                            if v.id == *member {
+                                v.household = Some(ha);
+                            }
+                        }
+                    }
+                }
+                ha
+            }
+            (Some(ha), _) => ha,
+            (None, Some(hb)) => hb,
+            (None, None) => {
+                let id = self.next_household_id.max(1);
+                self.next_household_id = id + 1;
+                let mut hh = Household::new(
+                    id,
+                    place_id.to_string(),
+                    home,
+                    Storehouse::new(),
+                    Storehouse::new(),
+                    0,
+                );
+                hh.owner = Some(a_id.to_string());
+                self.households.insert(id, hh);
+                id
+            }
+        };
+        let life = npc_life_data();
+        if let Some(roster) = self.rosters.get_mut(place_id) {
+            let a_idx = roster.iter().position(|v| v.id == a_id);
+            let b_idx = roster.iter().position(|v| v.id == b_id);
+            if let (Some(ai), Some(bi)) = (a_idx, b_idx) {
+                let (left, right) = roster.split_at_mut(ai.max(bi));
+                let (a_mut, b_mut) = if ai < bi {
+                    (&mut left[ai], &mut right[0])
+                } else {
+                    (&mut right[0], &mut left[bi])
+                };
+                for (me, other) in [(a_mut, b_id), (b_mut, a_id)] {
+                    me.spouse = Some(other.to_string());
+                    me.household = Some(target_hh);
+                    apply_mood_reason(&mut me.mood, "married", life);
+                    push_memory(&mut me.memories, day, MemoryKind::Married, None, "married");
+                }
+            }
+        }
+        if let Some(hh) = self.households.get_mut(&target_hh) {
+            for id in [a_id, b_id] {
+                if !hh.members.iter().any(|m| m == id) {
+                    hh.members.push(id.to_string());
+                }
+            }
+            if hh.owner.is_none() {
+                hh.owner = Some(a_id.to_string());
+            }
+        }
+        self.dirty = true;
+    }
+
+    fn kill_villager(&mut self, place_id: &str, dead_id: &str, day: u32) {
+        let Some(roster) = self.rosters.get(place_id) else {
+            return;
+        };
+        let Some(dead) = roster.iter().find(|v| v.id == dead_id).cloned() else {
+            return;
+        };
+        let life = npc_life_data();
+        let hh_id = dead.household;
+        let heir = {
+            let is_alive = |id: &str| {
+                id != dead_id
+                    && self
+                        .rosters
+                        .get(place_id)
+                        .is_some_and(|r| r.iter().any(|v| v.id == id && v.alive))
+            };
+            dead.spouse
+                .as_deref()
+                .filter(|id| is_alive(id))
+                .map(str::to_string)
+                .or_else(|| {
+                    dead.children
+                        .iter()
+                        .find(|id| is_alive(id))
+                        .cloned()
+                })
+                .or_else(|| {
+                    dead.parents
+                        .iter()
+                        .find(|id| is_alive(id))
+                        .cloned()
+                })
+        };
+        if let Some(roster) = self.rosters.get_mut(place_id) {
+            if let Some(v) = roster.iter_mut().find(|v| v.id == dead_id) {
+                v.alive = false;
+                v.coins = 0;
+            }
+            for v in roster.iter_mut().filter(|v| v.alive) {
+                if v.spouse.as_deref() == Some(dead_id) {
+                    v.spouse = None;
+                    apply_mood_reason(&mut v.mood, "spouse_died", life);
+                    push_memory(&mut v.memories, day, MemoryKind::SpouseDied, None, "spouse died");
+                }
+                if v.parents.iter().any(|p| p == dead_id) {
+                    v.parents.retain(|p| p != dead_id);
+                    apply_mood_reason(&mut v.mood, "parent_died", life);
+                    push_memory(&mut v.memories, day, MemoryKind::ParentDied, None, "parent died");
+                }
+                if v.children.iter().any(|c| c == dead_id) {
+                    v.children.retain(|c| c != dead_id);
+                    apply_mood_reason(&mut v.mood, "child_died", life);
+                    push_memory(&mut v.memories, day, MemoryKind::ChildDied, None, "child died");
+                }
+            }
+            if let Some(heir_id) = &heir
+                && let Some(heir_v) = roster.iter_mut().find(|v| &v.id == heir_id)
+            {
+                heir_v.coins = heir_v.coins.saturating_add(dead.coins);
+                apply_mood_reason(&mut heir_v.mood, "inherited", life);
+                push_memory(
+                    &mut heir_v.memories,
+                    day,
+                    MemoryKind::Inherited,
+                    None,
+                    "inherited home and coins",
+                );
+            }
+        }
+        if let Some(hh_id) = hh_id {
+            let mut heir_moves = None;
+            if let Some(hh) = self.households.get_mut(&hh_id) {
+                hh.members.retain(|m| m != dead_id);
+                let heir_id = heir.clone().or_else(|| hh.members.first().cloned());
+                if let Some(heir_id) = heir_id {
+                    if !hh.members.contains(&heir_id) {
+                        hh.members.push(heir_id.clone());
+                    }
+                    hh.owner = Some(heir_id.clone());
+                    heir_moves = Some(heir_id);
+                } else {
+                    hh.owner = None;
+                }
+            }
+            if let Some(heir_id) = heir_moves {
+                // If the heir lived in another household, move them into this one.
+                let old_hh = self
+                    .rosters
+                    .get(place_id)
+                    .and_then(|r| r.iter().find(|v| v.id == heir_id))
+                    .and_then(|v| v.household);
+                if let Some(old) = old_hh.filter(|old| *old != hh_id) {
+                    if let Some(old_hh) = self.households.get_mut(&old) {
+                        old_hh.members.retain(|m| m != &heir_id);
+                    }
+                }
+                if let Some(v) = self.villager_mut(place_id, &heir_id) {
+                    v.household = Some(hh_id);
+                }
+            }
+        }
+        if heir.is_none() {
+            // No kin took the personal coins. Give them to the kingdom purse.
+            self.kingdom_purse = self.kingdom_purse.saturating_add(dead.coins);
+        }
+        self.dirty = true;
+    }
+
+    /// Answer one small question for a living NPC by id.
+    pub fn answer_by_id(&self, npc_id: &str, question: NpcQuestion, hour: f32) -> Option<String> {
+        for roster in self.rosters.values() {
+            if let Some(villager) = roster.iter().find(|v| v.id == npc_id && v.alive) {
+                let household = villager
+                    .household
+                    .and_then(|hh| self.households.get(&hh));
+                return Some(villager.talk_answer(question, hour, household));
+            }
+        }
+        None
+    }
+
+    /// Current counter price for one item at a villager's shop.
+    pub fn shop_price_for_entity(&self, entity: Entity, item: &str) -> Option<u32> {
+        let live = self.live.get(&entity)?;
+        let hh = live.villager.household.and_then(|hh| self.households.get(&hh))?;
+        Some(hh.price_for(item))
+    }
+
+    #[cfg(test)]
+    pub fn reserve_total_coins_for_test(&self) -> u64 { self.total_coins() }
+
+    #[cfg(test)]
+    pub fn total_coins(&self) -> u64 {
+        let mut total = self.kingdom_purse as u64;
+        for hh in self.households.values() {
+            total += hh.coins as u64;
+        }
+        for roster in self.rosters.values() {
+            for v in roster {
+                total += v.coins as u64;
+            }
+        }
+        total
+    }
+
     pub fn prices_for_entity(&self, entity: Entity) -> Option<SitePrices> {
         let live = self.live.get(&entity)?;
         let info = self.info(&live.place_id)?;
-        Some(site_prices(info))
+        let mut prices = site_prices(info);
+        if let Some(hh) = live
+            .villager
+            .household
+            .and_then(|hh| self.households.get(&hh))
+        {
+            let factor = hh.supply_multiplier();
+            for value in prices.values.values_mut() {
+                *value *= factor;
+            }
+        }
+        Some(prices)
     }
 
     /// Line said when a player talks to a villager. The town crier also names
@@ -579,14 +1234,22 @@ impl VillagerStore {
     }
 }
 
-fn parse_villager_save(
-    text: &str,
-) -> (Vec<Villager>, BTreeMap<u32, Household<String>>, u32, u32) {
+fn parse_villager_save(text: &str) -> ParsedVillagerSave {
     if let Ok(save) = serde_json::from_str::<VillagerSave>(text) {
         let next = save
             .next_household_id
             .max(save.households.keys().next_back().map_or(1, |id| id + 1));
-        return (save.villagers, save.households, save.kingdom_purse, next);
+        let next_caravan = save
+            .next_caravan_id
+            .max(save.caravans.iter().map(|c| c.id + 1).max().unwrap_or(1));
+        return ParsedVillagerSave {
+            villagers: save.villagers,
+            households: save.households,
+            kingdom_purse: save.kingdom_purse,
+            next_household_id: next,
+            caravans: save.caravans,
+            next_caravan_id: next_caravan,
+        };
     }
     if let Ok(legacy) = serde_json::from_str::<LegacyVillagerSave>(text) {
         let mut households = BTreeMap::new();
@@ -621,9 +1284,38 @@ fn parse_villager_save(
                 v.household = by_member.get(&v.id).copied();
             }
         }
-        return (villagers, households, default_purse(), next_id);
+        return ParsedVillagerSave {
+            villagers,
+            households,
+            kingdom_purse: default_purse(),
+            next_household_id: next_id,
+            caravans: Vec::new(),
+            next_caravan_id: 1,
+        };
     }
-    (Vec::new(), BTreeMap::new(), default_purse(), 1)
+    ParsedVillagerSave {
+        villagers: Vec::new(),
+        households: BTreeMap::new(),
+        kingdom_purse: default_purse(),
+        next_household_id: 1,
+        caravans: Vec::new(),
+        next_caravan_id: 1,
+    }
+}
+
+fn roster_kin(roster: &[Villager], a_id: &str, b_id: &str) -> bool {
+    let Some(a) = roster.iter().find(|v| v.id == a_id) else {
+        return true;
+    };
+    let Some(b) = roster.iter().find(|v| v.id == b_id) else {
+        return true;
+    };
+    a.parents.iter().any(|p| p == b_id)
+        || b.parents.iter().any(|p| p == a_id)
+        || a.children.iter().any(|c| c == b_id)
+        || b.children.iter().any(|c| c == a_id)
+        || a.spouse.as_deref() == Some(b_id)
+        || b.spouse.as_deref() == Some(a_id)
 }
 
 fn household_home(villager: &Villager) -> Vec3<f32> { villager.home }
@@ -849,6 +1541,48 @@ impl<'a> System<'a> for Sys {
                     });
                 }
                 store.dirty = true;
+            } else if near && is_spawned {
+                // Spawn people born after the place first spawned.
+                let hour = hour_from_time_of_day(time_of_day.0);
+                let existing: Vec<String> = store
+                    .spawned
+                    .get(&info.id)
+                    .map(|spawned| spawned.iter().map(|s| s.villager_id.clone()).collect())
+                    .unwrap_or_default();
+                let missing: Vec<Villager> = store
+                    .rosters
+                    .get(&info.id)
+                    .into_iter()
+                    .flatten()
+                    .filter(|v| v.alive && !existing.contains(&v.id))
+                    .cloned()
+                    .collect();
+                if !missing.is_empty() {
+                    let placed = spawn_place(
+                        info,
+                        &missing,
+                        hour,
+                        &entities,
+                        &lazy,
+                        &mut id_maps,
+                        &time,
+                        &store.households,
+                    );
+                    for (v, entity) in placed {
+                        store.spawned.entry(info.id.clone()).or_default().push(
+                            SpawnedVillager {
+                                entity,
+                                villager_id: v.id.clone(),
+                            },
+                        );
+                        store.live.insert(entity, LiveVillager {
+                            place_id: info.id.clone(),
+                            villager_id: v.id.clone(),
+                            villager: v,
+                        });
+                    }
+                    store.dirty = true;
+                }
             } else if !near && is_spawned {
                 let close = players.iter().any(|pos| {
                     let dx = pos.x - info.center.x as f32;
@@ -899,6 +1633,28 @@ impl<'a> System<'a> for Sys {
             let Some(pos) = positions.get(entity).map(|p| p.0) else {
                 continue;
             };
+            // Use the live roster record so births, marriages and deaths show.
+            if let Some(current) = store
+                .rosters
+                .get(&live.place_id)
+                .and_then(|roster| roster.iter().find(|v| v.id == live.villager_id))
+                .cloned()
+            {
+                if !current.alive {
+                    store.live.remove(&entity);
+                    for spawned in store.spawned.values_mut() {
+                        spawned.retain(|item| item.entity != entity);
+                    }
+                    if entities.is_alive(entity) {
+                        delete_emitter.emit(DeleteEvent(entity));
+                    }
+                    store.dirty = true;
+                    continue;
+                }
+                if let Some(live_mut) = store.live.get_mut(&entity) {
+                    live_mut.villager = current;
+                }
+            }
             if healths.get(entity).is_some_and(|health| health.is_dead) {
                 store.store_position(&live.place_id, &live.villager_id, pos, false);
                 continue;
@@ -1155,11 +1911,11 @@ mod tests {
 
     #[test]
     fn old_villager_save_without_households_loads() {
-        let (villagers, households, purse, next) = parse_villager_save(r#"{"villagers":[]}"#);
-        assert!(villagers.is_empty());
-        assert!(households.is_empty());
-        assert!(purse > 0);
-        assert_eq!(next, 1);
+        let parsed = parse_villager_save(r#"{"villagers":[]}"#);
+        assert!(parsed.villagers.is_empty());
+        assert!(parsed.households.is_empty());
+        assert!(parsed.kingdom_purse > 0);
+        assert_eq!(parsed.next_household_id, 1);
     }
 
     #[test]
@@ -1182,15 +1938,356 @@ mod tests {
                 "p#000": {"home": [1.0,2.0,3.0], "members": ["p#000"], "storehouse": {"common.items.food.carrot": 4}, "coins": 25}
             }
         }"#;
-        let (villagers, households, purse, next) = parse_villager_save(legacy);
-        assert_eq!(villagers.len(), 1);
-        assert_eq!(villagers[0].household, Some(1));
-        assert_eq!(households.len(), 1);
-        let hh = households.get(&1).unwrap();
+        let parsed = parse_villager_save(legacy);
+        assert_eq!(parsed.villagers.len(), 1);
+        assert_eq!(parsed.villagers[0].household, Some(1));
+        assert_eq!(parsed.households.len(), 1);
+        let hh = parsed.households.get(&1).unwrap();
         assert_eq!(hh.coins, 25);
         assert_eq!(hh.storehouse.get("common.items.food.carrot"), Some(&4));
         assert_eq!(hh.members, vec!["p#000".to_string()]);
-        assert!(purse > 0);
-        assert_eq!(next, 2);
+        assert!(parsed.kingdom_purse > 0);
+        assert_eq!(parsed.next_household_id, 2);
+    }
+
+    fn test_place(id: &str, kind: PlaceKind, cx: i32, cy: i32) -> PlaceInfo {
+        PlaceInfo {
+            id: id.to_string(),
+            name: format!("Place {id}"),
+            kind,
+            center: vek::Vec2::new(cx, cy),
+            base_z: 40,
+            radius: match kind {
+                PlaceKind::Village => 28,
+                PlaceKind::Town => 66,
+                _ => 22,
+            },
+            layout: 0,
+            facing: vek::Vec2::new(1, 0),
+            realm: RealmStyle::Greenwood,
+        }
+    }
+
+    fn test_store_infos(infos: Vec<PlaceInfo>) -> VillagerStore {
+        let mut store = VillagerStore::test_default();
+        store.ensure_places(infos, 4242);
+        store
+    }
+
+    #[test]
+    fn daily_economy_tick_pays_wages_restocks_and_conserves_coins() {
+        let place = test_place("eco-village", PlaceKind::Village, 100, 100);
+        let mut store = test_store_infos(vec![place]);
+        let before = store.total_coins();
+        assert!(before > 0);
+        store.daily_tick(1);
+        let once = store.total_coins();
+        assert_eq!(before, once, "coins must be conserved on the first day");
+        let roster = store.rosters.get("eco-village").unwrap();
+        assert!(roster.iter().any(|v| v.alive && v.coins > 0), "wages should be paid");
+        assert!(store.households.values().any(|hh| !hh.shop_target.is_empty()));
+        assert!(
+            store
+                .households
+                .values()
+                .any(|hh| hh.shop_stock.values().all(|amount| *amount > 0)),
+            "shop counters should hold stock"
+        );
+        // The same day must not tick twice.
+        store.daily_tick(1);
+        assert_eq!(once, store.total_coins());
+        for day in 2..=90 {
+            store.daily_tick(day);
+        }
+        assert_eq!(
+            before,
+            store.total_coins(),
+            "coins must stay conserved over 90 days"
+        );
+    }
+
+    #[test]
+    fn server_world_loads_old_round_one_villagers_json_and_migrates_it() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::current_dir().unwrap().join("target");
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join(format!(
+            "amalgam-villagers-round1-{}-{stamp}.json",
+            std::process::id()
+        ));
+        let legacy = r#"{
+            "villagers": [{
+                "id": "legacy-village#000",
+                "place_id": "legacy-village",
+                "place_name": "Legacy Village",
+                "name": "Ada Ashdown",
+                "job": "Farmer",
+                "home": [8.0, 8.0, 41.0],
+                "work": [10.0, 8.0, 41.0],
+                "schedule": {"wake_hour":6,"work_start":7,"work_end":18,"dusk_hour":19,"sleep_hour":21},
+                "voice": "hello",
+                "realm": "Greenwood",
+                "alive": true
+            }],
+            "households": {
+                "legacy-village#000": {
+                    "home": [8.0, 8.0, 41.0],
+                    "members": ["legacy-village#000"],
+                    "storehouse": {"common.items.food.carrot": 4},
+                    "coins": 25
+                }
+            }
+        }"#;
+        let _ = fs::remove_file(&path);
+        fs::write(&path, legacy).unwrap();
+        let mut store = VillagerStore::load_from(path.clone());
+        assert_eq!(store.kingdom_purse, 1000);
+        assert_eq!(store.households.get(&1).unwrap().coins, 25);
+        let place = test_place("legacy-village", PlaceKind::Village, 0, 0);
+        store.ensure_places(vec![place], 99);
+        let roster = store.rosters.get("legacy-village").unwrap();
+        let v = roster
+            .iter()
+            .find(|v| v.id == "legacy-village#000")
+            .expect("saved round-one villager must load into the roster");
+        assert_eq!(v.household, Some(1));
+        let hh = store.households.get(&1).unwrap();
+        assert!(hh.members.contains(&"legacy-village#000".to_string()));
+        assert_eq!(hh.coins, 25);
+        assert_eq!(hh.storehouse.get("common.items.food.carrot"), Some(&4));
+        assert_eq!(hh.owner, Some("legacy-village#000".to_string()));
+        assert_eq!(hh.place_id, "legacy-village");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn server_caravan_moves_tools_from_a_smith_town_to_a_town_without_one() {
+        let smith_town = test_place("caravan-smith", PlaceKind::Village, 1000, 1000);
+        let farm_town = test_place("caravan-farm", PlaceKind::Village, 2000, 1000);
+        let mut store = test_store_infos(vec![smith_town, farm_town]);
+        let tool = "common.items.weapons.sword.iron_sword";
+        // Make sure the second town has no smith.
+        for v in store.rosters.get_mut("caravan-farm").unwrap() {
+            if v.job == VillagerJob::Blacksmith {
+                v.job = VillagerJob::Farmer;
+            }
+        }
+        // Give the smith household tools to sell and the buyer coins.
+        let smith = store
+            .rosters
+            .get("caravan-smith")
+            .unwrap()
+            .iter()
+            .find(|v| v.job == VillagerJob::Blacksmith)
+            .unwrap()
+            .clone();
+        let smith_hh = smith.household.unwrap();
+        store
+            .households
+            .get_mut(&smith_hh)
+            .unwrap()
+            .storehouse
+            .insert(tool.to_string(), 3);
+        let buyer = store
+            .rosters
+            .get("caravan-farm")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive)
+            .unwrap()
+            .clone();
+        let buyer_hh = buyer.household.unwrap();
+        {
+            let hh = store.households.get_mut(&buyer_hh).unwrap();
+            hh.coins = 500;
+            hh.storehouse.remove(tool);
+            hh.shop_stock.remove(tool);
+        }
+        let before_source = store.reserve_total_coins_for_test();
+        let before_goods = store.households.get(&smith_hh).unwrap().storehouse.get(tool).copied().unwrap_or(0);
+        let before_buyer = store.households.get(&buyer_hh).unwrap().storehouse.get(tool).copied().unwrap_or(0);
+        store.daily_tick(7);
+        assert!(!store.caravans.is_empty(), "a caravan should leave on day 7");
+        // The smith also made one tool that day, so the source keeps its level
+        // or drops by one after one tool leaves on the caravan.
+        assert!(
+            store.households.get(&smith_hh).unwrap().storehouse.get(tool).copied().unwrap_or(0)
+                <= before_goods
+        );
+        store.daily_tick(10);
+        assert!(store.caravans.is_empty(), "the caravan should arrive on day 10");
+        let buyer_after = {
+            let hh = store.households.get(&buyer_hh).unwrap();
+            hh.storehouse.get(tool).copied().unwrap_or(0)
+                + hh.shop_stock.get(tool).copied().unwrap_or(0)
+        };
+        assert_eq!(buyer_after, before_buyer + 1, "caravan goods must reach the buyer");
+        assert!(store.total_coins() > 0);
+        let _ = before_source;
+    }
+
+    #[test]
+    fn server_slow_life_events_birth_death_marriage_and_inheritance() {
+        let place = test_place("life-village", PlaceKind::Village, 200, 200);
+        let mut store = test_store_infos(vec![place]);
+        // Make the eldest member the owner so inheritance is visible.
+        for hh in store.households.values_mut() {
+            if let Some(elder) = hh.members.last().cloned() {
+                hh.owner = Some(elder);
+            }
+        }
+        let owners_before: Vec<Option<String>> =
+            store.households.values().map(|hh| hh.owner.clone()).collect();
+        let before = store.total_coins();
+        let start_alive = store
+            .rosters
+            .get("life-village")
+            .unwrap()
+            .iter()
+            .filter(|v| v.alive)
+            .count();
+        for day in 1..=90 {
+            store.daily_tick(day);
+        }
+        let roster = store.rosters.get("life-village").unwrap();
+        let end_alive = roster.iter().filter(|v| v.alive).count();
+        let births = roster
+            .iter()
+            .filter(|v| v.memories.iter().any(|m| m.kind == MemoryKind::ChildBorn) && v.alive)
+            .count();
+        let deaths = start_alive as i32 - end_alive as i32 + {
+            let inherited = roster
+                .iter()
+                .filter(|v| v.memories.iter().any(|m| m.kind == MemoryKind::Inherited))
+                .count();
+            // deaths are checked directly below by dead roster entries
+            let _ = inherited;
+            0
+        };
+        let dead_count = roster.iter().filter(|v| !v.alive).count();
+        let marriages = roster
+            .iter()
+            .filter(|v| v.memories.iter().any(|m| m.kind == MemoryKind::Married))
+            .count();
+        let inherited = roster
+            .iter()
+            .filter(|v| v.alive && v.memories.iter().any(|m| m.kind == MemoryKind::Inherited))
+            .count();
+        let owners_after: Vec<Option<String>> =
+            store.households.values().map(|hh| hh.owner.clone()).collect();
+        assert!(births > 0, "expected a birth in 90 days");
+        assert!(dead_count > 0, "expected a death in 90 days: {deaths}");
+        assert!(marriages > 0, "expected a marriage in 90 days");
+        assert!(
+            inherited > 0 || owners_before != owners_after,
+            "expected a house to pass to an heir"
+        );
+        assert_eq!(before, store.total_coins(), "coins conserved through life events");
+        for v in roster.iter().filter(|v| v.alive) {
+            let hh = v
+                .household
+                .and_then(|id| store.households.get(&id))
+                .unwrap_or_else(|| panic!("living villager {} has no household", v.id));
+            assert!(hh.members.contains(&v.id));
+        }
+    }
+
+    #[test]
+    fn npc_answers_live_mourning_and_household_head_questions() {
+        let place = test_place("talk-village", PlaceKind::Village, 300, 300);
+        let mut store = test_store_infos(vec![place]);
+        let live_id = store
+            .rosters
+            .get("talk-village")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive && v.job == VillagerJob::Farmer)
+            .unwrap()
+            .id
+            .clone();
+        let live = store
+            .rosters
+            .get("talk-village")
+            .unwrap()
+            .iter()
+            .find(|v| v.id == live_id)
+            .unwrap()
+            .clone();
+        for question in NpcQuestion::ALL {
+            let answer = store
+                .answer_by_id(&live_id, question, 10.0)
+                .expect("live NPC must answer");
+            assert!(!answer.is_empty(), "empty answer for {question:?}");
+        }
+        assert!(
+            store
+                .answer_by_id(&live_id, NpcQuestion::Name, 10.0)
+                .unwrap()
+                .contains(&live.name)
+        );
+        assert!(
+            store
+                .answer_by_id(&live_id, NpcQuestion::Workplace, 10.0)
+                .unwrap()
+                .contains("grain farm")
+        );
+
+        // Mourning NPC answers mood and memory from its own record.
+        let mourner_id = store
+            .rosters
+            .get("talk-village")
+            .unwrap()
+            .iter()
+            .find(|v| v.alive && v.id != live_id)
+            .unwrap()
+            .id
+            .clone();
+        {
+            let mourner = store
+                .rosters
+                .get_mut("talk-village")
+                .unwrap()
+                .iter_mut()
+                .find(|v| v.id == mourner_id)
+                .unwrap();
+            mourner.mood.grief = 600;
+            push_memory(
+                &mut mourner.memories,
+                5,
+                MemoryKind::SpouseDied,
+                None,
+                "spouse died",
+            );
+        }
+        let mood = store
+            .answer_by_id(&mourner_id, NpcQuestion::MoodToday, 12.0)
+            .unwrap();
+        assert!(mood.contains("grieving"), "mourning mood answer: {mood}");
+        let memory = store
+            .answer_by_id(&mourner_id, NpcQuestion::Memory, 12.0)
+            .unwrap();
+        assert!(memory.contains("spouse died"), "memory answer: {memory}");
+
+        // Household head names its household and role.
+        let (head_id, hh_id) = store
+            .households
+            .iter()
+            .find_map(|(id, hh)| hh.owner.clone().map(|owner| (owner, *id)))
+            .expect("a household head");
+        let answer = store
+            .answer_by_id(&head_id, NpcQuestion::Household, 12.0)
+            .unwrap();
+        assert!(answer.contains(&format!("household #{hh_id}")));
+        assert!(answer.contains("head of household"));
+        assert!(
+            store
+                .answer_by_id(&head_id, NpcQuestion::DoingNow, 10.0)
+                .unwrap()
+                .len()
+                > 0
+        );
     }
 }
