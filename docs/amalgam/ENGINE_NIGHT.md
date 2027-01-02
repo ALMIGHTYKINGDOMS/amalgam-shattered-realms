@@ -137,3 +137,31 @@ Notes for merge:
 - `a0970c7` touches `server/src/cmd.rs`, `server/src/state_ext.rs`, `server/src/persistence/*`, `server/src/character_creator.rs`, `server/src/lib.rs`. Resolve conflicts in favour of the latest `amalgam-rebrand` work if the repair chat already fixed the same errors.
 - The 3 allowlisted missing block item recipes in the content test will disappear once the block chat lands those items; the test still passes.
 - After merging, run `cargo check --release -p veloren-common -p veloren-server` and the two new tests.
+
+## Round 3 (engine 0.1.1, 2027-01-01)
+
+Commits: `dd9b28f` (engine modules, content check tool, lazy cache, save fallback and migration, release unwind guard, perf counters, version 0.1.1), `3e70be8` (world nearest-site grid, town suitability order, civ stage counters), `e03263d` (server manifest backup restore). Release notes: `docs/amalgam/ENGINE_RELEASE_0.1.1.md` (12 huge, 55 small items).
+
+What changed:
+- Content check moved into `common/src/engine/content_check.rs`, shared by the test and a new example tool `content_check`. Extra checks: empty item/recipe/loot/entity files, invalid PNG headers, bad loot path parts. Counts from the final run: items=5298 recipe_files=11 recipe_refs=4166 missing_recipe_items=0 loot_tables=454 loot_item_refs=1875 missing_loot_items=0 mobs=315 wild_or_boss_without_loot=0 missing_loot_tables=0 common_pngs=16694 placeholder_textures=0 empty_files=0 known_missing_items=3.
+- `common/src/engine/lazy_assets.rs`: byte-budget LRU cache with load-on-first-use, stats and refusal of oversized assets. Not yet wired into the client asset loader.
+- `save_io`: `read_save_with_backup`, `restore_backup`, `write_save_checked`. `save_version`: format version 4 (`content_revision`), `migrate_text`, `upgrade_file` with backup and refusal to write corrupt or newer saves back. Server terrain manifest now falls back to `world.ron.bak` when the main manifest is missing or corrupt.
+- `panic_guard`: `PanicPolicy`, `GuardOutcome`, `guard_tick_with_policy`, richer `GuardStats`. Dev and release profiles now use `panic = "unwind"`, so the guard works in release builds.
+- `perf`: new civ counters (`civ_create`, `civ_sites`, `civ_place`, `civ_resources`, `civ_econ`), `report_nonzero`, `format_line`, `sample_per_sec`, `Counter::merge`.
+- World generation: the natural resource pass now uses an exact nearest-site grid (`world/src/civ/nearest_site.rs`, checked against brute force including ties). Town suitability checks land before reading neighbour chunks and reuses one chunk lookup.
+
+Worldgen timing (fixed seed 130626853, 4 threads):
+- Round 2 baseline on a heavily shared machine: 34786.3 ms (not directly comparable).
+- Run after the grid change: 13279.7 ms total. Split: `civ_create` 8342.2 ms, `civ_sites` 121.1 ms, `civ_place` 1420.8 ms, `civ_resources` 738.6 ms, `civ_econ` 0.1 ms.
+- Run after the town suitability reorder: 11615.1 ms total. Split: `civ_create` 7291.9 ms, `civ_sites` 118.0 ms, `civ_place` 1271.7 ms, `civ_resources` 708.5 ms, `civ_econ` 0.1 ms. That is about 12.5% faster than the first run.
+- The largest remaining part is `civ_create` (about 7.3 s of 11.6 s). Next round should attack `birth_civ`/site search there.
+
+Checks and tests:
+- `cargo check --release -p veloren-common`: passed.
+- `cargo check --release -p veloren-world`: passed.
+- `cargo check --release -p veloren-server`: passed (5m59s, EXIT=0).
+- `cargo check --release -p veloren-voxygen`: fails with 36 errors, all in other chats' files (UI `hud/*`, input/settings variants, emote `CharacterState::Emote`/`EmoteAnimation`, `FigureKey.overworld_art`, `Particle.crack_pos`, `Outcome::PortalHum`, `scene/simple.rs` argument counts). One engine-side error remains in `voxygen/src/scene/figure/mod.rs:649` (specs `join` tuple arity).
+- `cargo test --release -p veloren-common --lib engine::`: 120 passed, 0 failed.
+- `cargo test --release -p veloren-common --test amalgam_content_validation --test engine_release_notes`: 2 passed.
+- `cargo run --release -p veloren-common --example content_check`: passed, exit 0.
+- `cargo test --release -p veloren-world --test worldgen_timing`: passed.

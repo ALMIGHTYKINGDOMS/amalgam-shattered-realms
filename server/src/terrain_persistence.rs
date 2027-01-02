@@ -231,7 +231,7 @@ impl TerrainPersistence {
         });
 
         let manifest_path = root.join("world.ron");
-        let mut manifest = if manifest_path.exists() {
+        let manifest = if manifest_path.exists() {
             let (bytes, used_backup) = save_io::read_save_with_backup(&manifest_path)
                 .unwrap_or_else(|error| {
                     panic!("Failed to load terrain manifest: {error}");

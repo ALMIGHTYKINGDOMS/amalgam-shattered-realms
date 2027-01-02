@@ -79,7 +79,17 @@ lazy asset caching, and engine performance counters for world generation.
 - World timing test now prints every nonzero engine counter, so the civ breakdown is visible.
 - Engine version constant and title line now show 0.1.1.
 
-## Check results
+## Check results (2027-01-01)
 
-The exact check and test results from the 0.1.1 round are in the round report
-and in `docs/amalgam/ENGINE_NIGHT.md` (round 3 section).
+- `cargo check --release -p veloren-common`: passed.
+- `cargo check --release -p veloren-world`: passed.
+- `cargo check --release -p veloren-server`: passed (5m59s, `EXIT=0`).
+- `cargo check --release -p veloren-voxygen`: still fails with errors in other chats' feature files (UI, input, emote, crafting event, figure keys, particles). See the round report for the file list.
+- `cargo test --release -p veloren-common --lib engine::`: 120 passed, 0 failed.
+- `cargo test --release -p veloren-common --test amalgam_content_validation`: 1 passed. Counts: items=5298 recipe_files=11 recipe_refs=4166 missing_recipe_items=0 loot_tables=454 loot_item_refs=1875 missing_loot_items=0 mobs=315 wild_or_boss_without_loot=0 missing_loot_tables=0 common_pngs=16694 placeholder_textures=0 empty_files=0 known_missing_items=3.
+- `cargo test --release -p veloren-common --test engine_release_notes`: 1 passed (0.1.0: 16 huge, 89 small; 0.1.1: 12 huge, 55 small).
+- `cargo run --release -p veloren-common --example content_check`: passed, exit code 0.
+- `cargo test --release -p veloren-world --test worldgen_timing`: passed.
+  - First measured run after the grid change: 13279.7 ms total; `civ_create` 8342.2 ms, `civ_sites` 121.1 ms, `civ_place` 1420.8 ms, `civ_resources` 738.6 ms, `civ_econ` 0.1 ms.
+  - After the town suitability reorder: 11615.1 ms total; `civ_create` 7291.9 ms, `civ_sites` 118.0 ms, `civ_place` 1271.7 ms, `civ_resources` 708.5 ms, `civ_econ` 0.1 ms.
+  - Round 2 baseline on a heavily shared machine was 34786.3 ms; that number is not directly comparable to today's runs.
