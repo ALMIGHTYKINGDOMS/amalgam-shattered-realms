@@ -1424,6 +1424,8 @@ impl ServerEvent for MineBlockEvent {
         let mut sound_event_emitter = sound_events.emitter();
         let mut outcome_emitter = outcomes.emitter();
         for ev in events {
+            let mode = settings.gameplay.mode;
+            let creative = mode.is_creative();
             if !block_change.can_set_block(ev.pos) {
                 continue;
             }
@@ -1433,7 +1435,7 @@ impl ServerEvent for MineBlockEvent {
             if block_before.mine_tool().is_none() {
                 continue;
             }
-            if !can_reach_block(ev.entity, ev.pos, &positions, &bodies, &scales) {
+            if !creative && !can_reach_block(ev.entity, ev.pos, &positions, &bodies, &scales) {
                 continue;
             }
             let now = Instant::now();
@@ -1448,7 +1450,7 @@ impl ServerEvent for MineBlockEvent {
             let siege_extra_hits = player_uuid
                 .map(|uuid| kingdoms.siege_mining_extra_hits(uuid, ev.pos))
                 .unwrap_or(0);
-            if presence.is_some() {
+            if presence.is_some() && !creative {
                 let Some(character_id) = character_id else {
                     continue;
                 };
@@ -1490,7 +1492,9 @@ impl ServerEvent for MineBlockEvent {
                 }
                 if !edit_guard.allow_rate(
                     character_id.0,
-                    settings.gameplay.player_edit_limits.max_edits_per_second,
+                    mode.max_edits_per_second(
+                        settings.gameplay.player_edit_limits.max_edits_per_second,
+                    ),
                     now,
                 ) {
                     terrain_editing::notify_mining_refusal(
@@ -1515,13 +1519,17 @@ impl ServerEvent for MineBlockEvent {
             if let Some(rule) = block_before.mining_rule() {
                 let profile = mining::profile_for_block(&block_before);
                 let damage = edit_guard.mining_hit(ev.entity, ev.pos, block_before, time.0);
-                let required_hits = mining::required_hits(
-                    rule.required_hits,
-                    &profile,
-                    ev.tool,
-                    active_quality,
-                )
-                .saturating_add(siege_extra_hits);
+                let required_hits = if mode.instant_break() {
+                    1
+                } else {
+                    mining::required_hits(
+                        rule.required_hits,
+                        &profile,
+                        ev.tool,
+                        active_quality,
+                    )
+                    .saturating_add(siege_extra_hits)
+                };
                 if damage < required_hits {
                     outcome_emitter.emit(Outcome::DamagedBlock {
                         pos: ev.pos,
@@ -1566,15 +1574,17 @@ impl ServerEvent for MineBlockEvent {
                 } else {
                     rule.drop
                 };
-                let drop_item =
-                    drop_definition
-                        .and_then(|definition| match comp::Item::new_from_asset(definition) {
+                let drop_item = if mode.keeps_drops() {
+                    drop_definition.and_then(|definition| match comp::Item::new_from_asset(definition) {
                             Ok(item) => Some(item),
                             Err(error) => {
                                 error!(?error, definition, "Mining drop item is invalid");
                                 None
                             },
-                        });
+                        })
+                } else {
+                    None
+                };
                 let inventory_slot = drop_item.as_ref().and_then(|item| {
                     let inventory = inventories.get(ev.entity)?;
                     let slot = terrain_editing::find_inventory_push_slot(inventory, item)?;
@@ -2108,6 +2118,8 @@ impl ServerEvent for PlaceBlockIntentEvent {
     ) {
         for ev in events {
             let now = Instant::now();
+            let mode = settings.gameplay.mode;
+            let creative = mode.is_creative();
             let player = players.get(ev.entity);
             let presence = presences.get(ev.entity);
             let character_id = presence.and_then(|presence| presence.kind.character_id());
@@ -2178,14 +2190,19 @@ impl ServerEvent for PlaceBlockIntentEvent {
                 || placing_storehouse_upgrade
                 || placing_structure
                 || placing_town_building.is_some();
-            if let Err(reason) = terrain_editing::check_edit_permission(
-                settings.gameplay.player_edit_policy,
-                can_builds.get(ev.entity),
-                &build_areas,
-                &kingdoms,
-                player.map(|player| player.uuid()),
-                ev.pos,
-            ) {
+            let permission_result = if creative {
+                Ok(())
+            } else {
+                terrain_editing::check_edit_permission(
+                    settings.gameplay.player_edit_policy,
+                    can_builds.get(ev.entity),
+                    &build_areas,
+                    &kingdoms,
+                    player.map(|player| player.uuid()),
+                    ev.pos,
+                )
+            };
+            if let Err(reason) = permission_result {
                 // Claim buildings are checked by the kingdom rules below even
                 // when the server edit policy is restrictive; the claim rules
                 // still reject banners inside another kingdom's land.
@@ -2211,11 +2228,15 @@ impl ServerEvent for PlaceBlockIntentEvent {
                     reject!(reason);
                 }
             }
-            if !edit_guard.allow_rate(
-                character_id.0,
-                settings.gameplay.player_edit_limits.max_edits_per_second,
-                now,
-            ) {
+            if !creative
+                && !edit_guard.allow_rate(
+                    character_id.0,
+                    mode.max_edits_per_second(
+                        settings.gameplay.player_edit_limits.max_edits_per_second,
+                    ),
+                    now,
+                )
+            {
                 reject!(TerrainEditRejectReason::RateLimited);
             }
             let Some(old_block) = terrain.get(ev.pos).ok().copied() else {
@@ -2242,7 +2263,7 @@ impl ServerEvent for PlaceBlockIntentEvent {
             let scale = scales.get(ev.entity).map_or(1.0, |scale| scale.0);
             let eye = player_pos.0 + Vec3::unit_z() * body.eye_height(scale);
             let target_center = ev.pos.map(|e| e as f32 + 0.5);
-            if eye.distance(target_center) > MAX_INTERACT_RANGE {
+            if eye.distance(target_center) > mode.edit_reach() {
                 reject!(TerrainEditRejectReason::OutOfReach);
             }
             let (mut new_block, item_definition) = {
@@ -2435,23 +2456,25 @@ impl ServerEvent for PlaceBlockIntentEvent {
             };
             edit_guard.clear_cell(ev.pos);
             block_change.set(ev.pos, new_block);
-            let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
-                inventory.take_amount(
-                    ev.slot,
-                    NonZeroU32::new(1).expect("1 is non-zero"),
-                    &ability_map,
-                    &msm,
-                )
-            });
-            match consumed {
-                Some(item) => {
-                    if let Some(buffer) = inventory_update_buffers.get_mut(ev.entity) {
-                        buffer.push(InventoryUpdateEvent::Consumed((&item).into()));
-                    }
-                },
-                None => {
-                    error!(?ev.pos, "Inventory item vanished before placement consumption");
-                },
+            if !creative {
+                let consumed = inventories.get_mut(ev.entity).and_then(|mut inventory| {
+                    inventory.take_amount(
+                        ev.slot,
+                        NonZeroU32::new(1).expect("1 is non-zero"),
+                        &ability_map,
+                        &msm,
+                    )
+                });
+                match consumed {
+                    Some(item) => {
+                        if let Some(buffer) = inventory_update_buffers.get_mut(ev.entity) {
+                            buffer.push(InventoryUpdateEvent::Consumed((&item).into()));
+                        }
+                    },
+                    None => {
+                        error!(?ev.pos, "Inventory item vanished before placement consumption");
+                    },
+                }
             }
             if is_banner {
                 if let Some(name) = founded_name {

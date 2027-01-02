@@ -15,6 +15,7 @@ mod class_skills;
 mod class_tree;
 mod crafting;
 mod diary;
+mod creative;
 mod esc_menu;
 mod group;
 mod hotbar;
@@ -66,6 +67,7 @@ use class_skills::ClassSkillBar;
 use class_tree::ClassTree;
 use crafting::Crafting;
 use diary::{Diary, SelectedSkillTree};
+use creative::CreativePalette;
 use esc_menu::EscMenu;
 use group::Group;
 use img_ids::Imgs;
@@ -366,6 +368,8 @@ widget_ids! {
         buttons,
         buffs,
         esc_menu,
+        creative_palette,
+        needs_text,
         pause_overlay,
         social_window,
         quest_window,
@@ -1049,6 +1053,7 @@ pub struct Show {
     quest: bool,
     group_menu: bool,
     esc_menu: bool,
+    creative_palette: bool,
     open_windows: Windows,
     map: bool,
     ingame: bool,
@@ -1102,6 +1107,7 @@ impl Show {
             quest: false,
             group_menu: false,
             esc_menu: false,
+            creative_palette: false,
             open_windows: Windows::None,
             map: false,
             ingame: true,
@@ -5252,8 +5258,25 @@ impl Hud {
             self.map_drag = Vec2::zero();
         }
 
+        // Current world mode (synced by the server) and Survival needs.
+        let (active_mode, survival_needs) = {
+            let ecs = client.state().ecs();
+            let mode = ecs
+                .read_storage::<comp::ActiveWorldMode>()
+                .get(client.entity())
+                .map(|m| m.0);
+            let needs = ecs
+                .read_storage::<comp::SurvivalNeeds>()
+                .get(client.entity())
+                .copied();
+            (mode, needs)
+        };
+        let creative = active_mode.is_some_and(|m| m.is_creative());
+
         if self.show.esc_menu {
-            match EscMenu::new(&self.imgs, &self.fonts, i18n).set(self.ids.esc_menu, ui_widgets) {
+            match EscMenu::new(&self.imgs, &self.fonts, i18n, creative)
+                .set(self.ids.esc_menu, ui_widgets)
+            {
                 Some(esc_menu::Event::OpenSettings(tab)) => {
                     self.show.open_setting_tab(tab);
                 },
@@ -5281,8 +5304,67 @@ impl Hud {
 
                     events.push(Event::CharacterSelection)
                 },
+                Some(esc_menu::Event::SwitchToSurvival) => {
+                    self.show.esc_menu = false;
+                    self.show.want_grab = true;
+                    self.force_ungrab = false;
+                    #[cfg(feature = "singleplayer")]
+                    global_state.unpause();
+                    events.push(Event::SendCommand(
+                        "world_mode".into(),
+                        vec!["survival".to_string()],
+                    ));
+                },
+                Some(esc_menu::Event::OpenCreativePalette) => {
+                    self.show.esc_menu = false;
+                    self.show.creative_palette = true;
+                    self.show.want_grab = true;
+                    self.force_ungrab = false;
+                    #[cfg(feature = "singleplayer")]
+                    global_state.unpause();
+                },
                 None => {},
             }
+        }
+
+        if self.show.creative_palette {
+            if creative {
+                for event in CreativePalette::new(&self.imgs, &self.fonts, i18n)
+                    .set(self.ids.creative_palette, ui_widgets)
+                {
+                    match event {
+                        creative::Event::Command(name, args) => {
+                            events.push(Event::SendCommand(name, args));
+                        },
+                        creative::Event::Close => {
+                            self.show.creative_palette = false;
+                        },
+                    }
+                }
+            } else {
+                self.show.creative_palette = false;
+            }
+        }
+
+        // Hunger and thirst bars for Survival and Hardcore.
+        if let (Some(mode), Some(needs)) = (active_mode, survival_needs)
+            && !mode.is_creative()
+        {
+            let text = i18n
+                .get_msg_ctx(
+                    "hud-needs",
+                    &i18n::fluent_args! {
+                        "hunger" => format!("{:.0}", needs.hunger),
+                        "thirst" => format!("{:.0}", needs.thirst),
+                    },
+                )
+                .to_string();
+            Text::new(&text)
+                .color(TEXT_COLOR)
+                .bottom_left_with_margins_on(ui_widgets.window, 120.0, 20.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(16))
+                .set(self.ids.needs_text, ui_widgets);
         }
 
         let mut indicator_offset = 40.0;

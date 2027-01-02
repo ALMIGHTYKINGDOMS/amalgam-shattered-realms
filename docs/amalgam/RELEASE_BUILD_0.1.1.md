@@ -125,3 +125,37 @@ Each branch merged separately, one commit each, both features kept:
 - New client exe in a real game session (menu -> world load -> character creation/outfit -> gameplay) on David's PC: only `--selfcheck` and the automated tests were run headless here.
 - Linux server zip/workflow has not run on GitHub Actions yet.
 - Standalone server was only started headless with `--no-auth -n` for a short time (no client connected).
+
+## Game modes (game-modes branch)
+
+The `game-modes` branch adds per-world Survival, Creative and Hardcore modes to Amalgam 0.1.1. Design details are in `docs/amalgam/GAME_MODES.md`.
+
+### Huge
+
+- Per-world mode selection: each singleplayer world is created in Survival, Creative or Hardcore, shown on the world list as `[Survival]`, `[Creative]` or `[Hardcore]`, and saved in `meta.ron` V3 plus `world_mode.json` (V1/V2 worlds load as Survival).
+- Mode settings panel in world select: Survival and Creative switch from the panel; Hardcore has a warning and confirm screen, locks the mode forever and can only be chosen before world generation.
+- Creative: flight (`CanFly`, gravity off, vertical input up to 10 m/s), no damage, full health and energy, instant block break in one hit, no drops, no item consumption on placement, reach 64 blocks and fast edit rate (at least 256 edits/s), claim permission bypass for building.
+- Creative palette: search over the real `common.items.*` asset list, press to get a stack of 64 (`/give_item`), time day/night, weather clear/rain/storm, spawn sheep/wolf, clone and delete structure buttons.
+- Creative pause menu: Creative Palette button and Switch to Survival button, plus the note that drops and achievements are off while Creative is active (achievement flag reserved; no achievement subsystem exists yet).
+- New commands: `/world_mode <survival|creative>`, `/clone_structure <dx> <dy> <dz> [radius]`, `/delete_structure [radius]`, `/survival_goals`.
+- Survival hunger and thirst: 100 hunger in 40 minutes and 100 thirst in 30 minutes, sitting stops drain, food restores 35 hunger/10 thirst, drink restores 40 thirst/10 hunger, zero needs deal 1.0 damage/s, sitting heals 0.25/s; needs saved per character in `survival_needs.json`.
+- Hardcore: one life, death writes `dead = true` to the world state file, blocks respawn, and the world list shows `[DEAD]` with a description and no Play button; the dead lock survives reload and the world can be viewed but not entered.
+- Hardcore difficulty changes: food and healing x0.5, hunger/thirst drain x1.5, night incoming damage x1.25, rest healing x0.5.
+- Survival night danger and clear early goals: night incoming damage x1.10, `hud-survival-goals` HUD hint and `/survival_goals` chat command list gather wood, craft tools, eat and drink, build a shelter and set a waypoint.
+- World-select Dead state and singleplayer guard: a dead Hardcore world cannot be started even if a start message is sent, and `meta.ron` is upgraded to V3 with backward-compatible loading of V1 and V2.
+
+### Small
+
+- New `common/src/world_mode.rs` module holding `WorldMode`, `WorldModeState`, `ActiveWorldMode`, `SurvivalNeeds` and `CanFly` with shared rule numbers and state-file helpers.
+- Shared enums only gained new variants: three new ECS components registered in `common/state` and synced in `common/net`, plus four new chat command variants.
+- Hunger/thirst HUD line for Survival and Hardcore (`hud-needs`); hidden in Creative.
+- Food and drink items now restore hunger/thirst through the existing consumable use path; no existing recipe, item or tool numbers were rebalanced.
+- `server::Settings::singleplayer` reads the world mode from `world_mode.json`; multiplayer uses `GameplaySettings.mode` with a serde default of Survival.
+- i18n keys added in `assets/voxygen/i18n/en/common.ftl` for mode names, dead text, Hardcore warning, goals, pause-menu buttons, palette labels and needs line.
+- Tests: 4 in `veloren-common::world_mode` and 3 in `veloren-server::world_mode` covering mode keys, Hardcore death persistence and reload lock, Survival not dead, mode switching and needs numbers.
+- Design document `docs/amalgam/GAME_MODES.md` with the 0.1.1 content survey, exact mode rules and numbers, UI, saved data, multiplayer interaction and the ranked top 10 remaining play-loop gaps.
+
+### Not tested
+
+- No live client was run: UI layout and feel of the new mode panel, confirmation overlay, palette, pause-menu buttons and needs HUD were not viewed.
+- Creative flight controls and multiplayer non-admin Creative command permissions were not played.

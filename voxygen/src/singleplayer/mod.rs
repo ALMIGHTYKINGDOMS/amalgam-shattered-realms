@@ -77,6 +77,10 @@ impl SingleplayerState {
                 error!("Failed to get the current world.");
                 return;
             };
+            if world.dead {
+                error!("This Hardcore world is dead and cannot be entered.");
+                return;
+            }
             let server_data_dir = world.path.clone();
 
             let mut settings = server::Settings::singleplayer(&server_data_dir);
@@ -110,6 +114,7 @@ impl SingleplayerState {
             settings.map_file = Some(file_opts);
             settings.world_seed = world.seed;
             settings.day_length = world.day_length;
+            settings.gameplay.mode = world.mode;
 
             let (stop_server_s, stop_server_r) = unbounded();
 

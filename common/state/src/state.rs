@@ -288,6 +288,9 @@ impl State {
         // Register server -> all clients synced components.
         ecs.register::<comp::Body>();
         ecs.register::<comp::Hardcore>();
+        ecs.register::<comp::ActiveWorldMode>();
+        ecs.register::<comp::SurvivalNeeds>();
+        ecs.register::<comp::CanFly>();
         ecs.register::<comp::body::parts::Heads>();
         ecs.register::<comp::Player>();
         ecs.register::<comp::Stats>();

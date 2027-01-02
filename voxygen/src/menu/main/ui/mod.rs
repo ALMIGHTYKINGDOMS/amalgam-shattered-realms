@@ -128,6 +128,7 @@ pub enum WorldChange {
     MapKind(common::resources::MapKind),
     ErosionQuality(f32),
     DefaultGenOps,
+    Mode(common::world_mode::WorldMode),
 }
 
 #[cfg(feature = "singleplayer")]
@@ -145,6 +146,32 @@ impl WorldChange {
             WorldChange::MapKind(kind) => gen_opts.map_kind = kind,
             WorldChange::ErosionQuality(q) => gen_opts.erosion_quality = q,
             WorldChange::DefaultGenOps => world.gen_opts = Some(Default::default()),
+            WorldChange::Mode(mode) => {
+                if world.dead {
+                    return;
+                }
+                if world.mode.is_hardcore() {
+                    return;
+                }
+                if mode.is_hardcore() {
+                    if world.is_generated {
+                        return;
+                    }
+                    world.mode = mode;
+                    let _ = common::world_mode::save_mode_state(
+                        &world.path,
+                        &common::world_mode::WorldModeState {
+                            mode,
+                            dead: false,
+                        },
+                    );
+                } else if let Some(state) =
+                    common::world_mode::switch_world_mode(&world.path, mode)
+                {
+                    world.mode = state.mode;
+                    world.dead = state.dead;
+                }
+            },
         }
     }
 }

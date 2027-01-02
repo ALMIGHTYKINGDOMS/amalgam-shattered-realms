@@ -1,8 +1,9 @@
 use common::{
     DamageSource,
     comp::{
-        Body, CapsulePrism, CharacterState, Collider, Density, HealthChange, Immovable, Mass, Ori,
-        PhysicsState, Pos, PosVelOriDefer, PreviousPhysCache, Projectile, Scale, Stats, Sticky, Vel,
+        Body, CanFly, CapsulePrism, CharacterState, Collider, Controller, Density, HealthChange,
+        Immovable, Mass, Ori, PhysicsState, Pos, PosVelOriDefer, PreviousPhysCache, Projectile,
+        Scale, Stats, Sticky, Vel,
         body::ship::{self, figuredata::VOXEL_COLLIDER_MANIFEST},
         fluid_dynamics::{Fluid, Wings},
         inventory::item::armor::Friction,
@@ -160,6 +161,8 @@ pub struct PhysicsRead<'a> {
     bodies: ReadStorage<'a, Body>,
     densities: ReadStorage<'a, Density>,
     stats: ReadStorage<'a, Stats>,
+    controllers: ReadStorage<'a, Controller>,
+    can_flys: ReadStorage<'a, CanFly>,
     weather: Option<Read<'a, WeatherGrid>>,
     time_of_day: Read<'a, TimeOfDay>,
     time: Read<'a, Time>,
@@ -723,6 +726,7 @@ impl PhysicsData<'_> {
             read.scales.maybe(),
             !&read.is_riders,
             !&read.is_volume_riders,
+            &read.entities,
         )
             .par_join()
             .for_each_init(
@@ -743,6 +747,7 @@ impl PhysicsData<'_> {
                     scale,
                     _,
                     _,
+                    entity,
                 )| {
                     let in_loaded_chunk = read
                         .terrain
@@ -765,7 +770,24 @@ impl PhysicsData<'_> {
                         // to lag (as observed in the 0.9 release party).
                         let dt = DeltaTime(read.dt.0.min(0.1));
 
-                        match physics_state.in_fluid {
+                        if read.can_flys.get(entity).is_some() {
+                            // Creative flight: ignore gravity and move up with
+                            // jump, down with sneak. Horizontal control comes
+                            // from the normal movement states.
+                            let move_z = read
+                                .controllers
+                                .get(entity)
+                                .map_or(0.0, |c| c.inputs.move_z);
+                            let target_z = if move_z > 0.1 {
+                                10.0
+                            } else if move_z < -0.1 {
+                                -10.0
+                            } else {
+                                0.0
+                            };
+                            vel.0.z += (target_z - vel.0.z) * (dt.0 * 8.0).min(1.0);
+                        } else {
+                            match physics_state.in_fluid {
                             None => {
                                 vel.0.z -= dt.0 * GRAVITY;
                             },
@@ -796,6 +818,7 @@ impl PhysicsData<'_> {
                                 )
                                 .0
                             },
+                            }
                         }
                     }
                 },

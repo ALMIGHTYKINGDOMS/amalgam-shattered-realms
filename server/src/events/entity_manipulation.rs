@@ -221,6 +221,9 @@ pub struct HealthChangeEventData<'a> {
     agents: WriteStorage<'a, Agent>,
     healths: WriteStorage<'a, Health>,
     heads: WriteStorage<'a, Heads>,
+    settings: Read<'a, Settings>,
+    players: ReadStorage<'a, Player>,
+    time_of_day: Read<'a, common::resources::TimeOfDay>,
 }
 
 impl ServerEvent for HealthChangeEvent {
@@ -230,6 +233,27 @@ impl ServerEvent for HealthChangeEvent {
         let mut emitters = data.events.get_emitters();
         let mut rng = rand::rng();
         for ev in events {
+            // World mode damage rules for players.
+            let mut change = ev.change;
+            let mode = data.settings.gameplay.mode;
+            if data.players.contains(ev.entity) {
+                if mode.is_creative() && change.amount < 0.0 {
+                    // Creative players take no damage.
+                    continue;
+                }
+                if change.amount > 0.0 {
+                    // Hardcore food and healing are halved.
+                    change.amount *= mode.heal_multiplier();
+                }
+                if change.amount < 0.0 {
+                    let day = data.time_of_day.day();
+                    let is_night = day >= 20.0 * 3600.0 || day < 5.0 * 3600.0;
+                    if is_night {
+                        // Day and night danger: night hits are harder.
+                        change.amount *= mode.night_damage_multiplier();
+                    }
+                }
+            }
             // Bloodstone full set: heal the attacker for 5% of damage dealt.
             if ev.change.amount < 0.0
                 && let Some(by) = ev.change.by
@@ -265,7 +289,7 @@ impl ServerEvent for HealthChangeEvent {
                 .get(ev.entity, &data.entities)
             {
                 // Skip damage if invincible.
-                if ev.change.amount < 0.0 &&
+                if change.amount < 0.0 &&
                     // None indicates invincibility.
                     combat::compute_protection(inventory, &data.msm).is_none()
                 {
@@ -273,13 +297,13 @@ impl ServerEvent for HealthChangeEvent {
                 }
 
                 // If the change amount was not zero
-                let changed = health.change_by(ev.change);
+                let changed = health.change_by(change);
                 if let Some(mut heads) = heads {
                     // We want some hp to be left for a headless body, so we divide by (max amount
                     // of heads + 2)
                     let hp_per_head = health.maximum() / (heads.capacity() as f32 + 2.0);
                     let target_heads = (health.current() / hp_per_head) as usize;
-                    if heads.amount() > 0 && ev.change.amount < 0.0 && heads.amount() > target_heads
+                    if heads.amount() > 0 && change.amount < 0.0 && heads.amount() > target_heads
                     {
                         for _ in target_heads..heads.amount() {
                             if let Some(head) = heads.remove_one(&mut rng, *data.time) {
@@ -309,7 +333,7 @@ impl ServerEvent for HealthChangeEvent {
                             actor,
                             cause,
                             health.fraction(),
-                            ev.change.amount,
+                            change.amount,
                         );
                     }
                 }
@@ -320,12 +344,12 @@ impl ServerEvent for HealthChangeEvent {
                     emitters.emit(Outcome::HealthChange {
                         pos: pos.0,
                         info: HealthChangeInfo {
-                            amount: ev.change.amount,
-                            by: ev.change.by,
+                            amount: change.amount,
+                            by: change.by,
                             target: *uid,
-                            cause: ev.change.cause,
-                            precise: ev.change.precise,
-                            instance: ev.change.instance,
+                            cause: change.cause,
+                            precise: change.precise,
+                            instance: change.instance,
                         },
                     });
                 }
@@ -336,7 +360,7 @@ impl ServerEvent for HealthChangeEvent {
                     } else {
                         emitters.emit(DestroyEvent {
                             entity: ev.entity,
-                            cause: ev.change,
+                            cause: change,
                         });
                     }
                 }
@@ -344,7 +368,7 @@ impl ServerEvent for HealthChangeEvent {
 
             // This if statement filters out anything under 5 damage, for DOT ticks
             // TODO: Find a better way to separate direct damage from DOT here
-            let damage = -ev.change.amount;
+            let damage = -change.amount;
             if damage > 5.0
                 && let Some(agent) = data.agents.get_mut(ev.entity)
             {
@@ -733,6 +757,8 @@ pub struct DestroyEventData<'a> {
     orientations: ReadStorage<'a, comp::Ori>,
     combos: ReadStorage<'a, comp::Combo>,
     gameplay_metrics: ReadExpect<'a, GameplayMetrics>,
+    settings: Read<'a, Settings>,
+    data_dir: ReadExpect<'a, crate::data_dir::DataDir>,
 }
 
 /// Handle an entity dying. If it is a player, it will send a message to all
@@ -758,6 +784,16 @@ impl ServerEvent for DestroyEvent {
             if let Some(mut health) = data.healths.get_mut(ev.entity) {
                 if !health.is_dead {
                     health.is_dead = true;
+
+                    // A player death in a Hardcore world ends the world on disk.
+                    if data.players.contains(ev.entity)
+                        && data.settings.gameplay.mode.is_hardcore()
+                    {
+                        crate::world_mode::record_player_death(
+                            &data.data_dir.path,
+                            data.settings.gameplay.mode,
+                        );
+                    }
 
                     if let Some(pos) = data.positions.get(ev.entity).copied() {
                         data.entities_died_last_tick.0.push((ev.entity, pos));
@@ -1704,6 +1740,7 @@ impl ServerEvent for RespawnEvent {
         ReadStorage<'a, Client>,
         ReadStorage<'a, Hardcore>,
         ReadStorage<'a, comp::Waypoint>,
+        Read<'a, Settings>,
     );
 
     fn handle(
@@ -1719,11 +1756,15 @@ impl ServerEvent for RespawnEvent {
             clients,
             hardcore,
             waypoints,
+            settings,
         ): Self::SystemData<'_>,
     ) {
         for RespawnEvent(entity) in events {
-            // Hardcore characters cannot respawn
-            if !hardcore.contains(entity) && clients.contains(entity) {
+            // Hardcore characters and Hardcore worlds cannot respawn.
+            if !hardcore.contains(entity)
+                && settings.gameplay.mode.allows_respawn()
+                && clients.contains(entity)
+            {
                 let respawn_point = waypoints
                     .get(entity)
                     .map(|wp| wp.get_pos())

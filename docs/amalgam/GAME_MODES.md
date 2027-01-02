@@ -1,0 +1,273 @@
+# Amalgam: The Shattered Realms - Game Modes Design
+
+Status: implemented for the 0.1.1 `game-modes` branch (source of truth: this document plus `common/src/world_mode.rs`).
+Audience: players, server admins and developers.
+
+This document describes three per-world modes: **Survival**, **Creative** and **Hardcore**.
+It starts from what the 0.1.1 repository actually contains, then gives the exact rules and numbers of each mode, and ends with the ten largest play-loop gaps that remain.
+
+---
+
+## 1. Survey of what exists today
+
+The modes are built on top of the real 0.1.1 content. Nothing in this list was invented for the modes; each item is a real system in the repository.
+
+### 1.1 Characters and progression
+
+- **Races (6):** Human, Orc, Dwarf, Elf, Draugr, Danari (`assets/voxygen/i18n/en/common.ftl` species keys; `common/src/comp/body.rs`).
+- **Classes:** 13 class definitions in the asset tree (`assets/common/classes`) plus the four class paths Warrior, Ranger, Mage and Rogue offered by the `/class` command and the class shrine (`common/src/cmd.rs`, `server/src/cmd.rs` `handle_class`). The character-creation book, class skill tree and outfit selection were added in the 0.1.1 merge wave and are not changed by this branch.
+- **Skills and stats:** skill trees, stats, buffs, poise, energy, combo and class abilities exist in `common/src/comp` and `common/src/states`. The HUD diary shows character, skills, recipes and bestiary (`voxygen/src/hud/diary.rs`).
+- **Tech eras:** the Seamforge research system (`comp::TechEra`) lets a character advance an era by spending materials.
+
+### 1.2 Items, crafting and tools
+
+- **Item catalogue:** `common.items.*` asset tree, loaded by `common::comp::inventory::item::try_all_item_defs()` / `all_items_expect()`. This is the real list used by the Creative item picker.
+- **Tool tiers and durability:** tools have quality and material tiers; mining uses `common::mining::required_hits(rule, profile, tool, quality)` and `mining::profile_for_block`, so a block needs more hits with a weak tool and fewer with a strong one. Tool durability (`Item::durability_lost`, `increment_damage`) is already applied on mining, gathering and combat use.
+- **Crafting stations:** the world already places real crafting sprites (crafting benches, forge, anvil, seamforge, campfire, cooking and survival stations) and the recipe list is data-driven in `assets/common/recipes`.
+- **Wood -> iron -> steel progression:** bronze, iron and steel ingots already exist (`Material::Bronze/Iron/Steel`, `common.items.mineral.ingot.*`), with wood/stone starter tools and recipes in the asset tree. The modes do not rebalance these recipes; they reuse them.
+
+### 1.3 Survival content already present
+
+- **Food and farming:** `assets/common/recipes/survival/crops_food.ron`, the Survival garden plot and cooking actions (`common/src/survival.rs`, `server/src/events/survival.rs`, HUD survival cooking panel). Food uses the `ItemKind::Consumable` component with `ConsumableKind::Food`, `ComplexFood` and `Drink`.
+- **Rest:** characters can sit (`CharacterActivity`/`Stance`, `CharacterState::Sit`). Up to 0.1.1 sitting only changed the pose and animation.
+- **Death and respawn:** characters have `Health`, downed state and a `Respawn` control event; the server handles `RespawnEvent`; `/respawn` sends the player to their waypoint. There was no per-world death rule and no hunger or thirst.
+- **Day and night:** `TimeOfDay`, `DAY_LENGTH_DEFAULT` (day length is a world setting) and the night check used by the rest of the server. Up to 0.1.1 night changed light and mob spawns but had no mode-specific damage.
+- **Per-character Hardcore component:** `comp::Hardcore` already existed and deletes a hardcore character on logout. It is a character flag, not a world mode; world Hardcore in this document is separate and saved on the world.
+
+### 1.4 World content and simulation
+
+- **Real world generators and content:** overworld biomes, sites, civs, NPCs, wildlife spawn tables (`assets/world/wildlife`), dungeons, sky caves, ocean, navy, mythic beasts, Hearthwake delve bosses, kingdom claims, structures, farms, town buildings, wiring, rtsim economy and quests. The 0.1.1 merge wave added mythic beasts, sky caves, navy/pirates, ocean and Hearthwake, and the release notes list them (`docs/amalgam/RELEASE_BUILD_0.1.1.md`).
+- **Mobs:** over 260 mob entries (`assets/common/overworld_art/mob_art.ron`, `common/tests/overworld_mobs.rs`), with NPC names and `get_npc_name`.
+- **Saved world:** singleplayer worlds live in `singleplayer_worlds/<world>/` with `meta.ron` (V1 and V2 before this branch; V3 now adds `mode` and `dead`) and, once generated, `map.bin`. Server worlds keep settings in `server_config/settings.ron` and saves in `saves/`.
+- **Existing admin/chat commands used by the modes:** `/give_item`, `/spawn`, `/time`, `/weather_zone`, `/respawn`, `/kill`, `/class`, `/sky`, `/set_waypoint`, `/rollback_edits` and the kingdom/building commands. The command enum is `common::cmd::ServerChatCommand`.
+- **Editing rules:** the server has build areas, claim permissions (`terrain_editing::check_edit_permission`), a per-player edit rate limit (`max_edits_per_second`), a reach check (`MAX_INTERACT_RANGE`), `BlockChange` for per-tick block edits and `TerrainGrid` for reading live blocks. Terrain persistence can journal edits (`server/src/terrain_persistence.rs`).
+
+### 1.5 What did not exist before this branch
+
+- No world-level mode field and no mode UI in the singleplayer world selector.
+- No hunger, thirst, starvation or dehydration.
+- No Creative flight, instant break, item palette or structure clone/delete commands.
+- No Hardcore world death lock, dead marker in the world list or respawn block.
+- No achievement subsystem anywhere in the tree (the modes still carry the rule "achievements off in Creative" as a `WorldMode::keeps_achievements` flag so a future achievement system can respect it).
+
+---
+
+## 2. Shared mode model
+
+All modes are defined in `common/src/world_mode.rs` so that client, server and tests agree on every number.
+
+### 2.1 Storage
+
+Each world stores its mode twice:
+
+1. **`meta.ron` (V3, singleplayer):** `mode: WorldMode` and `dead: bool`, written next to `name`, `gen_opts`, `seed`, `day_length`. V1 and V2 worlds load with `mode = Survival`, `dead = false` and are rewritten as V3 when saved.
+2. **`world_mode.json` (live state, all worlds):** `{ "mode": "...", "dead": false }`. The server writes this file when a Hardcore player dies or when an admin changes the mode; voxygen reads it when loading the world list (`load_or_init_mode_state`) and writes it when the mode is changed in the mode settings screen. A dead Hardcore world therefore stays locked after a restart or reload.
+
+Server mode comes from `server::Settings::singleplayer(world_dir)`, which reads `world_mode.json`; multiplayer servers take `GameplaySettings.mode` from `server_config/settings.ron` (serde default: Survival). The server syncs the active mode to clients as the `ActiveWorldMode` component on the player entity; clients read it to show the pause-menu mode buttons, Creative palette and hunger/thirst HUD.
+
+### 2.2 Mode table
+
+| Rule | Survival | Creative | Hardcore |
+| --- | --- | --- | --- |
+| Purpose | The normal game | Free building and testing | Survival with one life |
+| Player damage | Normal | None (negative health changes are dropped) | Normal, night x1.25 |
+| Night incoming damage | x1.10 | x1.00 | x1.25 |
+| Healing from food/consumables | x1.0 | N/A (full health) | x0.5 |
+| Hunger/Thirst drain multiplier | x1.0 | 0 (needs removed) | x1.5 |
+| Respawn after death | Allowed | Allowed | Blocked; world marked dead |
+| Death ends the world | No | No | Yes, saved to `world_mode.json` |
+| Mode switching | To/from Creative in the mode settings screen | To/from Survival in the mode settings screen | Locked forever |
+| Drops from mining | On | Off | On |
+| Achievements | On | Off (flag reserved; no subsystem yet) | On |
+| Edit reach | 5.5 blocks | 64 blocks | 5.5 blocks |
+| Edit rate limit | Server setting | `max(server setting, 256)` per second | Server setting |
+| Block break | Normal hits via tool tier | 1 hit | Normal hits via tool tier |
+| Item use on placement | Consumes 1 | Does not consume | Consumes 1 |
+| Flight | No | Yes (`CanFly` component) | No |
+| Health and energy | Normal | Full health and energy every tick | Normal |
+| Sleep/rest | Sitting stops hunger/thirst drain | N/A | Sitting stops hunger/thirst drain |
+| World list marker | `[Survival]` | `[Creative]` | `[Hardcore]`, `[DEAD]` after death |
+
+Numbers live as functions on `WorldMode`: `takes_damage`, `instant_break`, `unlimited_items`, `keeps_drops`, `keeps_achievements`, `allows_respawn`, `allows_mode_switch`, `heal_multiplier`, `needs_decay_multiplier`, `night_damage_multiplier`, `edit_reach`, `max_edits_per_second`.
+
+### 2.3 Base survival needs (implemented in this branch)
+
+Hunger and thirst are real components now, replacing the "missing piece" noted in the survey:
+
+- `common::world_mode::SurvivalNeeds { hunger: f32, thirst: f32 }`, default 100/100.
+- **Hunger drain:** 100 points in 40 minutes = `100 / 2400 = 0.0417` per second at multiplier 1.
+- **Thirst drain:** 100 points in 30 minutes = `100 / 1800 = 0.0556` per second at multiplier 1.
+- Hardcore multiplies both drains by 1.5; Creative has no needs component (and the tick system removes it).
+- **Resting (sitting) stops the drain entirely.** There is no bed/sleep cutscene in 0.1.1; sitting is the implemented rest action.
+- **Food restores** 35 hunger and 10 thirst, multiplied by the mode heal multiplier. **Drink restores** 40 thirst and 10 hunger, multiplied by the mode heal multiplier. Hardcore therefore restores half.
+- **Starvation/dehydration:** at 0 hunger or 0 thirst the player takes 1.0 damage per second through a `HealthChangeEvent` (so damage rules still apply; Creative has no needs).
+- **Rest healing:** sitting heals 0.25 health per second times the mode heal multiplier.
+- Needs are saved per player UUID to `survival_needs.json` via `server::world_mode::NeedsStore`, so they survive logout/restart without a database migration. The server tick system (`server/src/sys/world_mode.rs`) syncs `ActiveWorldMode`, updates `SurvivalNeeds`, adds/removes `CanFly`, keeps Creative players at full health/energy and writes needs periodically.
+
+### 2.4 Saved data summary
+
+| Data | Where | Written by |
+| --- | --- | --- |
+| World mode (list copy) | `meta.ron` V3 `mode` | voxygen world selector |
+| Dead flag (list copy) | `meta.ron` V3 `dead` | voxygen world selector |
+| Live mode and dead lock | `world_mode.json` | server on death/command; voxygen on mode change |
+| Hunger and thirst | `survival_needs.json` | server tick system |
+| Terrain edits | Existing world/terrain persistence | server (unchanged) |
+| Characters, inventory, skills | Existing DB/character saves | server (unchanged) |
+
+---
+
+## 3. Survival mode
+
+### 3.1 Who it is for
+
+New players and players who want the intended Amalgam loop: explore, gather, craft, eat, drink, build and fight through day and night.
+
+### 3.2 What differs from the other modes
+
+- It is the normal game rules with hunger, thirst, rest, night danger and respawn active.
+- No free flight, no instant break, no item palette; placement consumes items and mining drops items.
+- The early game wires existing systems instead of replacing them: wood/stone tools -> bronze/iron/steel ingots and tools via existing recipes; garden plots and cooking recipes from `crops_food.ron`; campfires; class shrines and skills; waypoints for respawn.
+
+### 3.3 Exact rules and numbers
+
+- Damage/healing multipliers: x1.0.
+- Hunger/thirst drain: base rates above, x1.0; sitting stops drain.
+- Night (20:00-05:00 in server time): incoming damage x1.10.
+- Starvation damage: 1.0/s at zero hunger or thirst.
+- Rest healing: 0.25/s while sitting.
+- Respawn: allowed after death through the normal respawn flow / `/respawn` to the player's waypoint; the world is not marked dead.
+- Mining/placing: existing reach (`MAX_INTERACT_RANGE`, mode value 5.5), rate limit from server settings, permission and claim checks unchanged, drops on, items consumed on placement. Tool tier and durability rules unchanged.
+
+### 3.4 UI
+
+- **World select:** `[Survival]` next to the world name; the mode settings panel has Survival selected and shows the Survival early goals line.
+- **Pause menu:** standard menu (no Creative buttons).
+- **HUD:** hunger and thirst line (`Hunger N / Thirst N`) and the early goals hint key `hud-survival-goals`. `/survival_goals` prints the same early goals in chat: gather wood, craft tools, eat and drink, build a shelter, set a waypoint.
+
+### 3.5 What is saved
+
+Mode `Survival` and `dead = false` in `meta.ron` and `world_mode.json`; hunger and thirst per character in `survival_needs.json`; everything else through the existing character and world saves.
+
+### 3.6 Multiplayer interaction
+
+A multiplayer server has one `GameplaySettings.mode` for all players. A Survival server accepts players of any client; the server rules win (clients only read `ActiveWorldMode` for UI). Mode changes are admin-only (`/world_mode survival|creative`, Admin role) and are refused for Hardcore or dead worlds.
+
+---
+
+## 4. Creative mode
+
+### 4.1 Who it is for
+
+Builders, players who want to test designs or show the world to friends, and players who want a sandbox without hunger or danger.
+
+### 4.2 What differs
+
+- Free flight, no damage, instant block break, no item consumption, reach 64, fast edit rate, no hunger/thirst, full health and energy.
+- Full item pick menu with search in the Creative palette, unlimited stacks in practice (placement never consumes and the palette gives items in stacks of 64; "unlimited" means blocks and items are not used up when placed).
+- Time and weather control, mob/NPC spawn, clone and delete structure tools from the palette.
+- Mining drops are off.
+- Achievements are off while Creative is active; the world list shows `[Creative]` and the mode settings panel says drops and achievements are off while Creative is active.
+- Creative can be switched back to Survival from the pause menu (and from the mode settings screen in world select); the switch is saved.
+
+### 4.3 Exact rules and numbers
+
+- **Flight:** `CanFly` is added to Creative players by the server tick system. In `common/systems/src/phys/mod.rs`, entities with `CanFly` ignore gravity, hold vertical speed at 0 when no vertical input, rise at up to 10 m/s when vertical move input is positive and descend at up to 10 m/s when it is negative; horizontal movement stays in the normal movement states. Swim-up/swim-down keys drive the vertical input (default controls bind these keys; on the ground Jump also works through normal movement).
+- **No damage:** in `server/src/events/entity_manipulation.rs`, any negative `HealthChangeEvent` on a player in Creative is dropped before it applies.
+- **Full health/energy:** the Creative tick sets player health and energy to full each tick.
+- **Instant break:** `MineBlockEvent` uses `required_hits = 1` in Creative regardless of tool tier or block hardness and skips the tool/reach/rate checks that would slow building.
+- **No drops:** mining drop item is `None` in Creative; bonus drop rolls are therefore also off.
+- **No item use:** `PlaceBlockIntentEvent` skips inventory consumption in Creative.
+- **No permission/reach block:** Creative skips the claim/build-area permission check and the `can_reach_block` check, and uses reach 64 (`WorldMode::edit_reach`), while ordering and invalid-target checks stay. Rate limit becomes `max(configured, 256)` edits per second.
+- **No needs:** `SurvivalNeeds` is not attached/removed for Creative, and the tick removes it if present. No starvation or rest healing.
+- **Big build area / no collapse:** existing terrain and build areas are used; Creative reach 64 and rate 256 make large builds practical, and there is no structural collapse system in 0.1.1 to disable. Kingdom claim checks are skipped for Creative edits so a Creative builder is not blocked by claims.
+- **Time and weather:** palette buttons send `/time morning`, `/time night`, `/weather_zone clear|rain|storm 500 600` (existing commands).
+- **Spawn mobs/NPCs:** palette spawn buttons send `/spawn enemy <entity> 1` (existing command uses the real entity config names, e.g. `common.entity.wild.peaceful.sheep`, `common.entity.wild.aggressive.wolf`).
+- **Clone/delete structures:** new commands `/clone_structure <dx> <dy> <dz> [radius]` copies a cube of radius around the player (default 4, max 32) to the offset using `TerrainGrid` reads and `BlockChange` writes; `/delete_structure [radius]` clears the cube to air. Both are admin commands and are called by the palette with defaults offset `0 8 0` radius 4 and radius 4.
+
+### 4.4 UI
+
+- **World select:** `[Creative]` next to the world name; the mode settings panel shows Creative selected, its description ("Free flight, no damage, instant break, unlimited items and build tools. Drops and achievements are off while Creative is active.") and the Creative goals line. Creative can be chosen before first generation and switched Survival <-> Creative in the mode settings panel at any time on a non-Hardcore, non-dead world.
+- **Pause menu:** in Creative the pause menu adds **Creative Palette** and **Switch to Survival**. Switch to Survival sends `/world_mode survival` and closes the menu.
+- **Creative palette:** overlay with a search box (`TextEdit`) over all `common.items.*` asset ids, up to 16 matching item buttons (press gives 64 via `/give_item`), buttons for time day/night, weather clear/rain/storm, spawn sheep/wolf, clone structure, delete structure, and Close.
+- **HUD:** hunger/thirst line is hidden; Creative players see the normal HUD.
+
+### 4.5 What is saved
+
+Mode `Creative` in `meta.ron` and `world_mode.json`; a switch back to Survival is saved immediately. Structures and terrain edits persist through the existing world/terrain persistence. Palette inventory gains are normal items (Creative only prevents consumption on placement; items themselves are saved with the character).
+
+### 4.6 Multiplayer interaction
+
+On a Creative server all connected players get Creative rules; admin status still gates `/give_item`, `/spawn`, `/time`, `/weather_zone`, `/clone_structure`, `/delete_structure` and `/world_mode`. On a mixed multiplayer server the mode is server-wide, not per player: a Survival server does not let a client fly or break instantly. Creative does not change other players' Survival worlds; switching is refused when the world is Hardcore or dead.
+
+---
+
+## 5. Hardcore mode
+
+### 5.1 Who it is for
+
+Experienced players who want one life and a permanent record of how far they got.
+
+### 5.2 What differs
+
+- Survival rules with harder food and healing, faster hunger/thirst, deadlier night and no respawn.
+- Death ends the world: the server writes `dead = true` to `world_mode.json` on player death and blocks `RespawnEvent`; the singleplayer world list reads that file and shows `[Hardcore] [DEAD]`, hides the Play button and shows "This Hardcore world ended. It can be viewed but not entered." The world settings remain viewable (only mode buttons are disabled).
+- The mode is locked: Hardcore cannot be switched to or from. A non-generated world can be created as Hardcore only through the confirmation screen.
+
+### 5.3 Exact rules and numbers
+
+- Healing from food/consumables: x0.5; rest healing x0.5.
+- Hunger/thirst drain: x1.5 (hunger 100 in ~26.7 minutes, thirst 100 in 20 minutes).
+- Night incoming damage: x1.25.
+- Starvation damage: 1.0/s (same event path, defence applies).
+- Respawn: `RespawnEvent` is refused in Hardcore; on death `DestroyEvent` calls `world_mode::record_world_death` and the state file is marked dead before the world can be re-entered.
+- Mode switch: `WorldMode::allows_mode_switch()` is false; `switch_world_mode` and `/world_mode` refuse; the world list disables the mode buttons.
+- World list: dead worlds show the warning text and no Play button; `singleplayer::run` also refuses to start a dead world as a second guard.
+- Existing per-character `comp::Hardcore` (deletes hardcore characters on logout) is untouched and independent.
+
+### 5.4 UI
+
+- **Creation:** choosing Hardcore in the mode settings panel opens a confirmation overlay: "Hardcore gives you one life. Death ends the world and it can never be entered again." Yes applies Hardcore, No cancels. Hardcore can only be chosen before the world has been generated.
+- **World list:** `[Hardcore]` marker; after death `[Hardcore] [DEAD]`, red dead description, no Play button.
+- **Pause menu/HUD:** standard Survival HUD with hunger/thirst line; no Creative buttons.
+- **Mode settings panel:** shows the goals line and "Hardcore worlds cannot change mode."
+
+### 5.5 What is saved
+
+`mode = Hardcore` and `dead = true` in `world_mode.json` and copied into `meta.ron` V3 on save. On reload `load_map` reads `world_mode.json` over the meta copy, so the dead lock survives restarts. Needs are saved as in Survival.
+
+### 5.6 Multiplayer interaction
+
+A Hardcore multiplayer server has one shared mode. Any player death in it marks the world dead on disk and locks respawn for everyone; an admin cannot switch it out of Hardcore. Other servers and worlds are unaffected.
+
+---
+
+## 6. Ranked top 10 play-loop gaps (what still needs work)
+
+Each gap is grounded in the real 0.1.1 code; sizes are rough effort (small: days, medium: weeks, large: months of one developer).
+
+1. **No guided first-hour objective chain (medium).** The modes now show an early-goals line and `/survival_goals`, but the HUD tutorial (`voxygen/src/hud/tutorial.rs`) is still a small event tutorial and there is no quest that walks a new player from wood to tool to food to shelter. A new player sees a huge world, many crafting sprites and no ordered next step.
+2. **No bed/sleep or spawn-point system (medium).** Sitting stops needs drain and respawn uses the waypoint, but there is no bed block, no sleep-to-skip-night and no per-bed spawn. New players die at night far from their waypoint and have to walk back.
+3. **Crafting progression is not surfaced (medium).** Recipes, stations, bronze/iron/steel and tool tiers exist in assets and the diary, but there is no clear in-game "what can I make next / where is the station" progression. Players must guess which station and materials unlock the next tier.
+4. **No achievement system (medium).** Creative carries `keeps_achievements = false`, but 0.1.1 has no achievements at all, so "achievements off in Creative" cannot yet be observed by players and long-term goals are missing.
+5. **Survival cooking/garden loop is isolated (medium).** `survival.rs`, `crops_food.ron` and the cooking panel work, but hunger/thirst are new and food is mostly optional; there is no spoilage, no crop growth feedback loop tied to needs, and no clear reason to farm beyond healing.
+6. **Item/economy balance across the merge wave is unmeasured (large).** 0.1.1 merged mythic beasts, sky caves, navy, ocean and Hearthwake; loot tables, drop rates, rtsim economy and tool-durability costs were not rebalanced for a single coherent loop. A new player can meet wildly different reward scales.
+7. **Night danger is thin (small to medium).** Night now raises damage x1.10 (x1.25 Hardcore), but there is no dedicated night mob wave, no light/shelter safety check and no warning countdown. Night is darker and slightly more painful, not yet a real survival phase.
+8. **World list and persistence are singleplayer-centric (medium).** Mode selection, dead-world UI and V3 `meta.ron` live in voxygen's singleplayer selector; a multiplayer server has one `GameplaySettings.mode` and no per-world mode screen. Admins must edit `/world_mode` in chat, and the server has no mode-config UI.
+9. **Clone/delete structure tools are basic (small to medium).** `/clone_structure` copies only a cube around the player with axis offset and `/delete_structure` clears a cube; there is no preview, rotation, named storage or undo. Creative building is usable but clumsy for large works.
+10. **Creative palette commands are admin-only in multiplayer (small).** On a singleplayer Creative world the player is admin so everything works; on a multiplayer Creative server non-admin players get the palette but `/give_item`, `/spawn`, `/time`, `/weather_zone`, `/clone_structure` and `/delete_structure` are rejected by role. Allowing these commands for Creative-mode players or adding a dedicated Creative permission is the next step.
+
+---
+
+## 7. Test coverage added by this branch
+
+- `common::world_mode::tests`: mode key round trip; Hardcore death saved and still locked after reload (and second death is a no-op, dead world cannot switch mode); Survival is not marked dead after a death and can switch to Creative; needs decay/rest/heal numbers including Hardcore and Creative multipliers. (4 tests in `veloren-common`.)
+- `server::world_mode::tests`: Hardcore world record+reload lock; Survival not dead; needs store round trip. (3 tests in `veloren-server`.)
+- Existing `common::cmd` sorted-command tests cover the new command keywords and argument specs.
+
+## 8. Not verified without a live client
+
+- In-game look and layout of the new world-select mode panel, Hardcore confirmation overlay, Creative palette, pause-menu buttons and hunger/thirst text were checked only by compilation, not visually.
+- Creative flight input mapping on a real keyboard (whether the default SwimUp/SwimDown keys are comfortable alongside Jump) was not played.
+- Multiplayer Creative non-admin command permissions, join flow and mode sync were not run with a live client.
+- Hardcore death by real gameplay (rather than unit tests on the state file and handler code) was not played.

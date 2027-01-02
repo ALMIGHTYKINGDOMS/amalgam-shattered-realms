@@ -17,6 +17,8 @@ widget_ids! {
         menu_button_4,
         menu_button_5,
         menu_button_6,
+        menu_button_7,
+        menu_button_8,
     }
 }
 
@@ -25,17 +27,24 @@ pub struct EscMenu<'a> {
     imgs: &'a Imgs,
     fonts: &'a Fonts,
     localized_strings: &'a Localization,
+    creative: bool,
 
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
 
 impl<'a> EscMenu<'a> {
-    pub fn new(imgs: &'a Imgs, fonts: &'a Fonts, localized_strings: &'a Localization) -> Self {
+    pub fn new(
+        imgs: &'a Imgs,
+        fonts: &'a Fonts,
+        localized_strings: &'a Localization,
+        creative: bool,
+    ) -> Self {
         Self {
             imgs,
             fonts,
             localized_strings,
+            creative,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -51,6 +60,8 @@ pub enum Event {
     Logout,
     Quit,
     Close,
+    SwitchToSurvival,
+    OpenCreativePalette,
 }
 
 impl Widget for EscMenu<'_> {
@@ -71,7 +82,7 @@ impl Widget for EscMenu<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
 
         Image::new(self.imgs.esc_frame)
-            .w_h(240.0, 380.0)
+            .w_h(240.0, 460.0)
             .color(Some(Color::Rgba(1.0, 1.0, 1.0, 0.9)))
             .middle_of(ui.window)
             .set(state.ids.esc_bg, ui);
@@ -178,6 +189,40 @@ impl Widget for EscMenu<'_> {
         {
             return Some(Event::Quit);
         };
+        if self.creative {
+            // Creative palette
+            if Button::image(self.imgs.button)
+                .mid_bottom_with_margin_on(state.ids.menu_button_6, -55.0)
+                .w_h(210.0, 50.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label(&self.localized_strings.get_msg("hud-creative-palette"))
+                .label_y(conrod_core::position::Relative::Scalar(3.0))
+                .label_color(TEXT_COLOR)
+                .label_font_size(self.fonts.cyri.scale(18))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .set(state.ids.menu_button_7, ui)
+                .was_clicked()
+            {
+                return Some(Event::OpenCreativePalette);
+            };
+            // Switch back to Survival
+            if Button::image(self.imgs.button)
+                .mid_bottom_with_margin_on(state.ids.menu_button_7, -55.0)
+                .w_h(210.0, 50.0)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .label(&self.localized_strings.get_msg("esc_menu-switch_survival"))
+                .label_y(conrod_core::position::Relative::Scalar(3.0))
+                .label_color(TEXT_COLOR)
+                .label_font_size(self.fonts.cyri.scale(18))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .set(state.ids.menu_button_8, ui)
+                .was_clicked()
+            {
+                return Some(Event::SwitchToSurvival);
+            };
+        }
         None
     }
 }

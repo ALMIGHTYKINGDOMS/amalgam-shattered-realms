@@ -22,6 +22,9 @@ macro_rules! synced_components {
         $macro! {
             body: Body,
             hardcore: Hardcore,
+            active_world_mode: ActiveWorldMode,
+            survival_needs: SurvivalNeeds,
+            can_fly: CanFly,
             stats: Stats,
             buffs: Buffs,
             auras: Auras,
@@ -132,6 +135,18 @@ impl NetSync for Body {
 }
 
 impl NetSync for Hardcore {
+    const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
+}
+
+impl NetSync for ActiveWorldMode {
+    const SYNC_FROM: SyncFrom = SyncFrom::ClientEntity;
+}
+
+impl NetSync for SurvivalNeeds {
+    const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
+}
+
+impl NetSync for CanFly {
     const SYNC_FROM: SyncFrom = SyncFrom::AnyEntity;
 }
 

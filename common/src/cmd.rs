@@ -384,6 +384,7 @@ pub enum ServerChatCommand {
     Class,
     ClassPoint,
     ClearPersistedTerrain,
+    CloneStructure,
     Contest,
     Cook,
     CreateLocation,
@@ -392,6 +393,7 @@ pub enum ServerChatCommand {
     DebugWays,
     Defend,
     DeleteLocation,
+    DeleteStructure,
     DestroyTethers,
     Dig,
     DisconnectAllPlayers,
@@ -476,6 +478,7 @@ pub enum ServerChatCommand {
     Spawn,
     Spot,
     Sudo,
+    SurvivalGoals,
     Tell,
     Tether,
     Time,
@@ -492,6 +495,7 @@ pub enum ServerChatCommand {
     Whitelist,
     Wiring,
     World,
+    WorldMode,
 }
 
 impl ServerChatCommand {
@@ -663,6 +667,18 @@ impl ServerChatCommand {
             ServerChatCommand::ClearPersistedTerrain => cmd(
                 vec![Integer("chunk_radius", 6, Required)],
                 Content::localized("command-clear_persisted_terrain-desc"),
+                Some(Admin),
+            ),
+            ServerChatCommand::CloneStructure => cmd(
+                vec![
+                    Integer("dx", 0, Required),
+                    Integer("dy", 0, Required),
+                    Integer("dz", 0, Required),
+                    Integer("radius", 4, Optional),
+                ],
+                Content::Plain(
+                    "Copy a cube of blocks around you to a new offset: /clone_structure <dx> <dy> <dz> [radius]".to_string(),
+                ),
                 Some(Admin),
             ),
             ServerChatCommand::DeathEffect => cmd(
@@ -1155,6 +1171,22 @@ impl ServerChatCommand {
                 Content::localized("command-world-desc"),
                 None,
             ),
+            ServerChatCommand::WorldMode => cmd(
+                vec![Enum(
+                    "mode",
+                    vec!["survival".to_string(), "creative".to_string()],
+                    Required,
+                )],
+                Content::Plain(
+                    "Change this world between Survival and Creative".to_string(),
+                ),
+                Some(Admin),
+            ),
+            ServerChatCommand::SurvivalGoals => cmd(
+                vec![],
+                Content::Plain("Show the early Survival goals".to_string()),
+                None,
+            ),
             ServerChatCommand::MakeVolume => cmd(
                 vec![Integer("size", 15, Optional)],
                 Content::localized("command-make_volume-desc"),
@@ -1174,6 +1206,13 @@ impl ServerChatCommand {
                 vec![Any("name", Required)],
                 Content::localized("command-delete_location-desc"),
                 Some(Moderator),
+            ),
+            ServerChatCommand::DeleteStructure => cmd(
+                vec![Integer("radius", 4, Optional)],
+                Content::Plain(
+                    "Clear a cube of blocks around you: /delete_structure [radius]".to_string(),
+                ),
+                Some(Admin),
             ),
             ServerChatCommand::WeatherZone => cmd(
                 vec![
@@ -1363,6 +1402,7 @@ impl ServerChatCommand {
             ServerChatCommand::Campfire => "campfire",
             ServerChatCommand::Cook => "cook",
             ServerChatCommand::ClearPersistedTerrain => "clear_persisted_terrain",
+            ServerChatCommand::CloneStructure => "clone_structure",
             ServerChatCommand::DeathEffect => "death_effect",
             ServerChatCommand::DebugColumn => "debug_column",
             ServerChatCommand::DebugWays => "debug_ways",
@@ -1462,12 +1502,15 @@ impl ServerChatCommand {
             ServerChatCommand::Version => "version",
             ServerChatCommand::SetWaypoint => "set_waypoint",
             ServerChatCommand::Wiring => "wiring",
+            ServerChatCommand::SurvivalGoals => "survival_goals",
+            ServerChatCommand::WorldMode => "world_mode",
             ServerChatCommand::Whitelist => "whitelist",
             ServerChatCommand::World => "world",
             ServerChatCommand::MakeVolume => "make_volume",
             ServerChatCommand::Location => "location",
             ServerChatCommand::CreateLocation => "create_location",
             ServerChatCommand::DeleteLocation => "delete_location",
+            ServerChatCommand::DeleteStructure => "delete_structure",
             ServerChatCommand::WeatherZone => "weather_zone",
             ServerChatCommand::Lightning => "lightning",
             ServerChatCommand::Scale => "scale",

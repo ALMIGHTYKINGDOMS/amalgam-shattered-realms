@@ -1,4 +1,5 @@
 use common::resources::MapKind;
+use common::world_mode::WorldMode;
 use i18n::Localization;
 use iced::{
     Align, Button, Column, Container, Length, Row, Scrollable, Slider, Space, Text, TextInput,
@@ -8,7 +9,7 @@ use rand::RngExt;
 use vek::Rgba;
 
 use crate::{
-    menu::main::ui::{FILL_FRAC_TWO, WorldsChange},
+    menu::main::ui::{FILL_FRAC_TWO, WorldChange, WorldsChange},
     ui::{
         fonts::IcedFonts,
         ice::{
@@ -31,6 +32,7 @@ const INPUT_TEXT_SIZE: u16 = 20;
 pub enum Confirmation {
     Regenerate(usize),
     Delete(usize),
+    Hardcore(usize),
 }
 
 #[derive(Default)]
@@ -59,6 +61,10 @@ pub struct Screen {
     delete_world: button::State,
     regenerate_map: button::State,
     generate_map: button::State,
+
+    mode_survival: button::State,
+    mode_creative: button::State,
+    mode_hardcore: button::State,
 
     pub confirmation: Option<Confirmation>,
 }
@@ -91,24 +97,33 @@ impl Screen {
         let list_items = self
             .worlds_buttons
             .iter_mut()
-            .zip(
-                worlds
-                    .worlds
-                    .iter()
-                    .enumerate()
-                    .map(|(i, w)| (Some(i), &w.name)),
-            )
-            .map(|(state, (i, map))| {
-                let color = if i == worlds.current {
+            .zip(worlds.worlds.iter().enumerate())
+            .map(|(state, (i, world))| {
+                let color = if Some(i) == worlds.current {
                     (97, 255, 18)
                 } else {
                     (97, 97, 25)
                 };
+                let mode_key = match world.mode {
+                    WorldMode::Survival => "main-singleplayer-mode_survival",
+                    WorldMode::Creative => "main-singleplayer-mode_creative",
+                    WorldMode::Hardcore => "main-singleplayer-mode_hardcore",
+                };
+                let mut label = format!(
+                    "{}  [{}]",
+                    world.name,
+                    i18n.get_msg(mode_key)
+                );
+                if world.dead {
+                    label.push_str("  [");
+                    label.push_str(&i18n.get_msg("main-singleplayer-mode_dead"));
+                    label.push(']');
+                }
                 let button = Button::new(
                     state,
                     Row::with_children(vec![
                         Space::new(Length::FillPortion(5), Length::Units(0)).into(),
-                        Text::new(map)
+                        Text::new(label)
                             .width(Length::FillPortion(95))
                             .size(fonts.cyri.scale(25))
                             .vertical_alignment(iced::VerticalAlignment::Center)
@@ -122,7 +137,7 @@ impl Screen {
                         .image_color(Rgba::new(color.0, color.1, color.2, 192)),
                 )
                 .min_height(56)
-                .on_press(Message::WorldChanged(super::WorldsChange::SetActive(i)));
+                .on_press(Message::WorldChanged(super::WorldsChange::SetActive(Some(i))));
                 Row::with_children(vec![
                     Space::new(Length::FillPortion(3), Length::Units(0)).into(),
                     button.width(Length::FillPortion(92)).into(),
@@ -219,6 +234,104 @@ impl Screen {
                 .padding(Padding::new().horizontal(7).top(5))
                 .into(),
             ];
+
+            // Mode settings screen: the only place where a world's mode can
+            // be selected or changed. Hardcore locks the mode and dead worlds
+            // cannot be entered.
+            gen_content.push(
+                Text::new(i18n.get_msg("main-singleplayer-mode_settings"))
+                    .size(SLIDER_TEXT_SIZE)
+                    .horizontal_alignment(iced::HorizontalAlignment::Center)
+                    .into(),
+            );
+            gen_content.push(
+                Text::new(i18n.get_msg(match world.mode {
+                    WorldMode::Survival => "main-singleplayer-goals_survival",
+                    WorldMode::Creative => "main-singleplayer-goals_creative",
+                    WorldMode::Hardcore => "main-singleplayer-goals_hardcore",
+                }))
+                .size(fonts.cyri.scale(14))
+                .horizontal_alignment(iced::HorizontalAlignment::Center)
+                .into(),
+            );
+            if world.dead {
+                gen_content.push(
+                    Text::new(i18n.get_msg("main-singleplayer-mode_dead_desc"))
+                        .size(fonts.cyri.scale(15))
+                        .color([0.914, 0.235, 0.235])
+                        .horizontal_alignment(iced::HorizontalAlignment::Center)
+                        .into(),
+                );
+            }
+            if world.mode.is_hardcore() && !world.dead {
+                gen_content.push(
+                    Text::new(i18n.get_msg("main-singleplayer-mode_locked"))
+                        .size(fonts.cyri.scale(13))
+                        .horizontal_alignment(iced::HorizontalAlignment::Center)
+                        .into(),
+                );
+            }
+            let mode_locked = world.dead || world.mode.is_hardcore();
+            let survival_msg = (!mode_locked && world.mode != WorldMode::Survival)
+                .then(|| message(WorldChange::Mode(WorldMode::Survival)));
+            let creative_msg = (!mode_locked && world.mode != WorldMode::Creative)
+                .then(|| message(WorldChange::Mode(WorldMode::Creative)));
+            let hardcore_msg = (!mode_locked
+                && !world.is_generated
+                && world.mode != WorldMode::Hardcore)
+            .then(|| Message::WorldConfirmation(Confirmation::Hardcore(i)));
+            macro_rules! mode_button {
+                ($state:expr, $key:expr, $active:expr, $msg:expr) => {{
+                    let color = if $active {
+                        (97, 255, 18)
+                    } else {
+                        (97, 97, 25)
+                    };
+                    let button = Button::new(
+                        $state,
+                        Text::new(i18n.get_msg($key))
+                            .size(fonts.cyri.scale(15))
+                            .horizontal_alignment(iced::HorizontalAlignment::Center),
+                    )
+                    .style(
+                        style::button::Style::new(imgs.selection)
+                            .hover_image(imgs.selection_hover)
+                            .press_image(imgs.selection_press)
+                            .image_color(Rgba::new(color.0, color.1, color.2, 192)),
+                    )
+                    .width(Length::FillPortion(1))
+                    .min_height(26);
+                    match $msg {
+                        Some(msg) => Element::from(button.on_press(msg)),
+                        None => Element::from(button),
+                    }
+                }};
+            }
+            gen_content.push(
+                Row::with_children(vec![
+                    mode_button!(
+                        &mut self.mode_survival,
+                        "main-singleplayer-mode_survival",
+                        world.mode == WorldMode::Survival,
+                        survival_msg
+                    ),
+                    mode_button!(
+                        &mut self.mode_creative,
+                        "main-singleplayer-mode_creative",
+                        world.mode == WorldMode::Creative,
+                        creative_msg
+                    ),
+                    mode_button!(
+                        &mut self.mode_hardcore,
+                        "main-singleplayer-mode_hardcore",
+                        world.mode == WorldMode::Hardcore,
+                        hardcore_msg
+                    ),
+                ])
+                .spacing(4)
+                .width(Length::Units(280))
+                .into(),
+            );
 
             let seed = world.seed;
             let seed_str = i18n.get_msg("main-singleplayer-seed");
@@ -568,21 +681,23 @@ impl Screen {
 
             gen_content.push(Row::with_children(world_buttons).into());
 
-            let play_button = Container::new(neat_button(
-                &mut self.play_button,
-                i18n.get_msg(if world.is_generated || world.gen_opts.is_none() {
-                    "main-singleplayer-play"
-                } else {
-                    "main-singleplayer-generate_and_play"
-                }),
-                FILL_FRAC_TWO,
-                button_style,
-                Some(Message::SingleplayerPlay),
-            ))
-            .center_x()
-            .max_width(200);
+            if !world.dead {
+                let play_button = Container::new(neat_button(
+                    &mut self.play_button,
+                    i18n.get_msg(if world.is_generated || world.gen_opts.is_none() {
+                        "main-singleplayer-play"
+                    } else {
+                        "main-singleplayer-generate_and_play"
+                    }),
+                    FILL_FRAC_TWO,
+                    button_style,
+                    Some(Message::SingleplayerPlay),
+                ))
+                .center_x()
+                .max_width(200);
 
-            gen_content.push(play_button.into());
+                gen_content.push(play_button.into());
+            }
 
             let gen_opts = Column::with_children(gen_content).align_items(Align::Center);
 
@@ -621,11 +736,24 @@ impl Screen {
                     Message::WorldChanged(WorldsChange::Delete(*i)),
                     i,
                 ),
+                Confirmation::Hardcore(i) => (
+                    "main-singleplayer-hardcore_warning",
+                    Message::WorldChanged(WorldsChange::CurrentWorldChange(
+                        WorldChange::Mode(WorldMode::Hardcore),
+                    )),
+                    i,
+                ),
             };
 
             if let Some(name) = worlds.worlds.get(*index).map(|world| &world.name) {
+                let warning = i18n.get_msg_ctx(text, &i18n::fluent_args! { "world_name" => name });
+                let label = if matches!(confirmation, Confirmation::Hardcore(_)) {
+                    warning.into_owned()
+                } else {
+                    warning.to_string()
+                };
                 let over_content = Column::with_children(vec![
-                    Text::new(i18n.get_msg_ctx(text, &i18n::fluent_args! { "world_name" => name }))
+                    Text::new(label)
                         .size(fonts.cyri.scale(24))
                         .into(),
                     Row::with_children(vec![

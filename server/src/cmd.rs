@@ -85,8 +85,8 @@ use common_net::{
     sync::WorldSyncExt,
 };
 use common_state::{
-    Areas, AreasContainer, BattleModeChangeArea, BuildArea, NoDurabilityArea, SpecialAreaError,
-    State,
+    Areas, AreasContainer, BattleModeChangeArea, BlockChange, BuildArea, NoDurabilityArea,
+    SpecialAreaError, State,
 };
 use core::{cmp::Ordering, convert::TryFrom};
 use hashbrown::{HashMap, HashSet};
@@ -179,8 +179,10 @@ fn do_command(
         ServerChatCommand::Class => handle_class,
         ServerChatCommand::ClassPoint => handle_class_point,
         ServerChatCommand::ClearPersistedTerrain => handle_clear_persisted_terrain,
+        ServerChatCommand::CloneStructure => handle_clone_structure,
         ServerChatCommand::Cook => crate::cmd_ocean::handle_cook,
         ServerChatCommand::DeathEffect => handle_death_effect,
+        ServerChatCommand::DeleteStructure => handle_delete_structure,
         ServerChatCommand::DebugColumn => handle_debug_column,
         ServerChatCommand::DebugWays => handle_debug_ways,
         ServerChatCommand::Defend => crate::cmd_ocean::handle_defend,
@@ -294,6 +296,8 @@ fn do_command(
         ServerChatCommand::Wiring => handle_spawn_wiring,
         ServerChatCommand::Whitelist => handle_whitelist,
         ServerChatCommand::World => handle_world,
+        ServerChatCommand::WorldMode => handle_world_mode,
+        ServerChatCommand::SurvivalGoals => handle_survival_goals,
         ServerChatCommand::MakeVolume => handle_make_volume,
         ServerChatCommand::Location => handle_location,
         ServerChatCommand::CreateLocation => handle_create_location,
@@ -681,6 +685,167 @@ fn handle_drop_all(
         );
     }
 
+    Ok(())
+}
+
+fn handle_world_mode(
+    server: &mut Server,
+    client: EcsEntity,
+    _target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let Some(name) = args.first() else {
+        return Err(Content::Plain(
+            "Usage: /world_mode <survival|creative>".to_string(),
+        ));
+    };
+    let mode = match name.to_ascii_lowercase().as_str() {
+        "survival" => common::world_mode::WorldMode::Survival,
+        "creative" => common::world_mode::WorldMode::Creative,
+        _ => {
+            return Err(Content::Plain(
+                "Mode must be survival or creative.".to_string(),
+            ));
+        },
+    };
+    let data_dir = server.data_dir();
+    let state = crate::world_mode::switch_mode(&data_dir.path, mode).ok_or_else(|| {
+        Content::Plain("This world cannot change mode.".to_string())
+    })?;
+    server.settings_mut().gameplay.mode = state.mode;
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(format!("World mode is now {:?}.", state.mode)),
+        ),
+    );
+    Ok(())
+}
+
+fn handle_survival_goals(
+    server: &mut Server,
+    client: EcsEntity,
+    _target: EcsEntity,
+    _args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(
+                "Early goals: gather wood, craft tools, eat and drink, build a shelter, set a waypoint."
+                    .to_string(),
+            ),
+        ),
+    );
+    Ok(())
+}
+
+fn structure_center(server: &Server, target: EcsEntity) -> CmdResult<Vec3<i32>> {
+    server
+        .state
+        .read_storage::<comp::Pos>()
+        .get(target)
+        .map(|pos| pos.0.map(|e| e.floor() as i32))
+        .ok_or_else(|| Content::Plain("No position for target.".to_string()))
+}
+
+fn handle_clone_structure(
+    server: &mut Server,
+    _client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let (dx, dy, dz, radius) = parse_cmd_args!(args, i32, i32, i32, i32);
+    let (Some(dx), Some(dy), Some(dz)) = (dx, dy, dz) else {
+        return Err(Content::Plain(
+            "Usage: /clone_structure <dx> <dy> <dz> [radius]".to_string(),
+        ));
+    };
+    let radius = radius.unwrap_or(4).clamp(0, 32);
+    let center = structure_center(server, target)?;
+    let offset = Vec3::new(dx, dy, dz);
+    let blocks: Vec<(Vec3<i32>, Block)> = {
+        let terrain = server
+            .state
+            .ecs()
+            .read_resource::<common::terrain::TerrainGrid>();
+        let mut source = Vec::new();
+        for x in -radius..=radius {
+            for y in -radius..=radius {
+                for z in -radius..=radius {
+                    let pos = center + Vec3::new(x, y, z);
+                    if let Ok(block) = terrain.get(pos) {
+                        source.push((pos, *block));
+                    }
+                }
+            }
+        }
+        source
+    };
+    let count = blocks.len();
+    {
+        let mut block_change = server
+            .state
+            .ecs_mut()
+            .write_resource::<BlockChange>();
+        for (pos, block) in blocks {
+            let dest = pos + offset;
+            if block_change.can_set_block(dest) {
+                block_change.set(dest, block);
+            }
+        }
+    }
+    server.notify_client(
+        _client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(format!("Cloned {} blocks by {:?}.", count, offset)),
+        ),
+    );
+    Ok(())
+}
+
+fn handle_delete_structure(
+    server: &mut Server,
+    client: EcsEntity,
+    target: EcsEntity,
+    args: Vec<String>,
+    _action: &ServerChatCommand,
+) -> CmdResult<()> {
+    let radius = parse_cmd_args!(args, i32);
+    let radius = radius.unwrap_or(4).clamp(0, 32);
+    let center = structure_center(server, target)?;
+    let air = Block::air(SpriteKind::Empty);
+    let mut count = 0usize;
+    {
+        let mut block_change = server
+            .state
+            .ecs_mut()
+            .write_resource::<BlockChange>();
+        for x in -radius..=radius {
+            for y in -radius..=radius {
+                for z in -radius..=radius {
+                    let pos = center + Vec3::new(x, y, z);
+                    if block_change.can_set_block(pos) {
+                        block_change.set(pos, air);
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    server.notify_client(
+        client,
+        ServerGeneral::server_msg(
+            ChatType::CommandInfo,
+            Content::Plain(format!("Cleared {} blocks.", count)),
+        ),
+    );
     Ok(())
 }
 

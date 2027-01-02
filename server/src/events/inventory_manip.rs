@@ -137,6 +137,8 @@ pub struct InventoryManipData<'a> {
     masses: ReadStorage<'a, comp::Mass>,
     tech_eras: WriteStorage<'a, comp::TechEra>,
     races: ReadStorage<'a, comp::Race>,
+    settings: Read<'a, crate::Settings>,
+    needs: WriteStorage<'a, comp::SurvivalNeeds>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, common::rtsim::ActorId>,
 }
@@ -768,9 +770,22 @@ impl ServerEvent for InventoryManipEvent {
                             {
                                 match &*item.kind() {
                                     ItemKind::Consumable {
-                                        effects, container, ..
+                                        effects, container, kind,
                                     } => {
                                         maybe_effect = Some(effects.clone());
+                                        if let Some(mut needs) = data.needs.get_mut(entity) {
+                                            let mode = data.settings.gameplay.mode;
+                                            match kind {
+                                                comp::inventory::item::ConsumableKind::Food
+                                                | comp::inventory::item::ConsumableKind::ComplexFood => {
+                                                    needs.eat_food(mode);
+                                                },
+                                                comp::inventory::item::ConsumableKind::Drink => {
+                                                    needs.drink(mode);
+                                                },
+                                                _ => {}
+                                            }
+                                        }
 
                                         if let Some(container) = container
                                             && let Ok(container_item) =

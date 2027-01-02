@@ -111,6 +111,10 @@ pub struct GameplaySettings {
     /// Server limits for ordinary player terrain edits.
     #[serde(default)]
     pub player_edit_limits: PlayerEditLimits,
+    /// World game mode. Singleplayer reads this from the world save,
+    /// network servers default to Survival.
+    #[serde(default)]
+    pub mode: common::world_mode::WorldMode,
 }
 
 impl Default for GameplaySettings {
@@ -120,6 +124,7 @@ impl Default for GameplaySettings {
             explosion_burn_marks: true,
             player_edit_policy: PlayerEditPolicy::default(),
             player_edit_limits: PlayerEditLimits::default(),
+            mode: common::world_mode::WorldMode::default(),
         }
     }
 }
@@ -366,6 +371,10 @@ impl Settings {
         // Singleplayer worlds let the controlling character build and mine by
         // default; network servers keep the `Disabled` default from settings.
         settings.gameplay.player_edit_policy = PlayerEditPolicy::ServerWide;
+        // The world's saved mode is the source of truth for singleplayer.
+        if let Some(state) = common::world_mode::load_mode_state(path) {
+            settings.gameplay.mode = state.mode;
+        }
         settings
     }
 

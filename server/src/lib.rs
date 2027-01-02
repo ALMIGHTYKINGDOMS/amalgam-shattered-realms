@@ -38,6 +38,7 @@ pub mod sys;
 #[cfg(feature = "persistent_world")]
 pub mod terrain_persistence;
 mod terrain_editing;
+pub mod world_mode;
 #[cfg(not(feature = "worldgen"))] mod test_world;
 
 #[cfg(feature = "worldgen")] mod weather;
@@ -387,6 +388,7 @@ impl Server {
         state.ecs_mut().insert(DataDir {
             path: data_dir.to_owned(),
         });
+        state.ecs_mut().insert(world_mode::NeedsStore::for_path(data_dir));
 
         state.ecs_mut().insert(Vec::<ChunkRequest>::new());
         state
